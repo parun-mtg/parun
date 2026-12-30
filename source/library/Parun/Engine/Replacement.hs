@@ -1901,7 +1901,8 @@ sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (
 -- static ability has made a bystander what the criterion asks. The scenario
 -- cr-614-12a-ambush-commander-on-jund-devours-none-of-the-forests-it-will-animate
 -- proves it. The criterion's own context is the live state's, which describes
--- the entering permanent.
+-- the entering permanent: a fence, since no printed criterion reads that
+-- permanent's characteristics.
 sacrificeCandidatesOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidatesOnEntry pid entering filter_ gs =
   let board = Projection.boardAsEntering gs

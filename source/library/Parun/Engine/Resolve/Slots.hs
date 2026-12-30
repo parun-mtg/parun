@@ -1,10 +1,9 @@
 {-# LANGUAGE Safe #-}
 
 -- The static reading of an effect: which slots it defines and reads, which
--- object and player references it carries, whether its slots are exhaustive
--- and whether it reads X or the mana spent on it. Pure over the effect's
--- shape; Parun.CardSpec's lints and Parun.Engine.Resolve.Effect both ask it.
--- Split out of Parun.Engine.Resolve for size; nothing here resolves anything.
+-- object and player references it carries, whether its slots are exhaustive and
+-- whether it reads X or the mana spent on it. Pure over the effect's shape;
+-- nothing here resolves anything.
 module Parun.Engine.Resolve.Slots where
 
 import qualified Control.Monad as Monad
@@ -397,9 +396,8 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- The read side of the D4 dataflow lint: WHICH slots, and HOW MANY recipients
--- apiece (a slot read through an ObjectRef can hold CR 601.2c's "up to two").
--- These combinators join, taking the conservative arity wherever two reads
--- disagree; written out rather than left to Map's left-biased Monoid.
+-- apiece. These combinators take the conservative arity wherever two reads
+-- disagree, unlike Map's left-biased Monoid.
 joinTwo :: Map.Map SlotName.SlotName SlotArity.SlotArity -> Map.Map SlotName.SlotName SlotArity.SlotArity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 joinTwo = Map.unionWith min
 
@@ -419,27 +417,15 @@ moreTimes again = case again of
   Again.AskPlayer _ -> Nothing
   Again.MoreTimes quantity -> Just quantity
 
--- The slots a Quantity reads. Quantity.objectSlots names an object and
--- evaluates against it, so a slot naming several leaves
--- Parun.Engine.Filter.soleInSlot with nothing to pick and the whole number
--- unanswered: SlotArity.One. Every other slot QuantitySlot.slots reports is a
--- Quantity.InSlot, which reads the slot's amount instead
--- (Parun.Engine.Binding.amountOf): SlotArity.Amount.
+-- The slots a Quantity reads. Quantity.objectSlots evaluates against one
+-- object, so a slot naming several leaves the number unanswered: SlotArity.One.
+-- Every other slot QuantitySlot.slots reports is a Quantity.InSlot, which reads
+-- the slot's amount: SlotArity.Amount. Map.union is left-biased, so a slot read
+-- both ways is One.
 --
--- Both halves are reported so that the keys stay QuantitySlot.slots' whole
--- answer: the D4 dataflow lint counts an InSlot read; see #2774. Map.union is
--- left-biased, so a slot read both ways is One.
---
--- Two further halves neither of those two functions reports:
---
---   - QuantitySlot.nestedRefs': a PlayerRef buried in the number (Dream Salvage),
---     and CR 400.7j's Scope.OverBound, which names a slot outright (Psychic
---     Miasma). The arities are playerRefSlots' rather than One: EachInSlot takes
---     every player a slot names and CR 400.7j's fold every object.
---   - Every nested Count's filter (QuantitySlot.nestedCounts). A Filter.IsBound
---     under a fold is judged against the resolving object's bindings, as one on
---     an effect's own field is (Caldera Breaker), so it is classified by
---     filterSlotsOf too.
+-- Neither function reports a PlayerRef or CR 400.7j's Scope.OverBound buried in
+-- the number (QuantitySlot.nestedRefs, at playerRefSlots' arities), nor a
+-- nested Count's filter, judged against the resolving object's bindings.
 quantitySlots :: Quantity.Type.Quantity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 quantitySlots quantity =
   joinSlots
@@ -450,13 +436,10 @@ quantitySlots quantity =
           <> fmap (either playerRefSlots (\x -> Map.singleton x SlotArity.Many)) (Set.toList (QuantitySlot.nestedRefs quantity))
     )
 
--- The slots a CR 608.2g repetition's budget or per-quality bound reads, Rod of
--- Absorption's X.
+-- The slots a CR 608.2g repetition's budget or per-quality bound reads.
 repetitionSlots :: CastRepetition.CastRepetition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 repetitionSlots = joinSlots . fmap quantitySlots . repetitionQuantities
 
--- The Quantities a CR 608.2g repetition carries: Rod of Absorption's weight
--- and budget, or what a per-quality bound counts among.
 repetitionQuantities :: CastRepetition.CastRepetition -> [Quantity.Type.Quantity]
 repetitionQuantities repetition =
   let membersOf within filter_ = Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members)
@@ -470,17 +453,13 @@ repetitionQuantities repetition =
         CastRepetition.WithinTotal total -> totalCapQuantities (Just total)
         CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> casts : totalCapQuantities total
 
--- The Quantities an entry rider carries: CR 122.6's count per counter kind, which
--- a card may write as anything a Quantity spells. A position the three walkers
--- below would otherwise pass over -- every arm that reads a rider matches it as
--- `_` -- so the reads are spelled out here and each walker goes through this.
--- CR 611.2e's effects carry theirs through Projection.quantitiesOf, as
--- ModifyTarget's modification does.
+-- The Quantities an entry rider carries: CR 122.6's count per counter kind, and
+-- those of CR 611.2e's effects. Every arm that reads a rider matches it as `_`,
+-- so each walker below must go through this.
 riderQuantities :: EntryRiders.EntryRiders Quantity.Type.Quantity ability -> [Quantity.Type.Quantity]
 riderQuantities riders = Map.elems (EntryRiders.counters riders) <> foldMap Projection.quantitiesOf (EntryRiders.characteristics riders)
 
--- The Quantity a MoveToZone's placement carries, CR 401.7's depth: Unexpectedly
--- Absent's X. The walkers read it beside riderQuantities.
+-- The Quantity a MoveToZone's placement carries (CR 401.7).
 placementQuantities :: LibraryPlacement.LibraryPlacement -> [Quantity.Type.Quantity]
 placementQuantities placement = case placement of
   LibraryPlacement.Stated _ -> []
@@ -492,9 +471,7 @@ placementQuantities placement = case placement of
 
 -- The Quantities an Effect.Create's token card carries that the creating effect
 -- evaluates rather than the token (CR 111.3): the printed power and toughness
--- of every face, and nothing else. Phyrexian Rebirth's "where X is the number
--- of creatures destroyed this way" reads this resolution's slots, so slotsOf,
--- ownSlotsAreExhaustive and hasRead have to report it.
+-- of every face, and nothing else.
 --
 -- It has to widen together with
 -- Parun.Engine.Resolve.Common.bakeTokenCharacteristics: a box baked there but
@@ -506,16 +483,13 @@ tokenBoxQuantities card =
     (\face -> foldMap (pure . Power.unwrap) (Face.power face) <> foldMap (pure . Toughness.unwrap) (Face.toughness face))
     (Card.Type.faces card)
 
--- Every Quantity an Effect.Create evaluates: each kind's count and its card's
--- box (tokenBoxQuantities), the die's result and the riders'.
 createQuantities :: Create.Create Card.Type.Card ability -> [Quantity.Type.Quantity]
 createQuantities create =
   foldMap (\part -> CreatePart.quantity part : tokenBoxQuantities (CreatePart.card part)) (Create.parts create)
     <> fmap ShownDie.result (Maybe.maybeToList (Create.die create))
     <> riderQuantities (Create.riders create)
 
--- CR 110.2a's instructed player and CR 303.4f's host chooser, the references an
--- entry rider holds.
+-- CR 110.2a's instructed player and CR 303.4f's host chooser.
 riderPlayerRefs :: EntryRiders.EntryRiders count ability -> [PlayerRef.PlayerRef]
 riderPlayerRefs riders =
   let instructed = entryControllerRefs (EntryRiders.under riders)
@@ -525,8 +499,7 @@ riderPlayerRefs riders =
         Nothing -> []
    in instructed <> chooser
 
--- CR 110.2a's named players, the references an entry's putter and control
--- hold. An owner is none.
+-- CR 110.2a's named players. An owner is none.
 entryControllerRefs :: EntryController.EntryController -> [PlayerRef.PlayerRef]
 entryControllerRefs under = case under of
   EntryController.Instructed who -> [who]
@@ -534,19 +507,14 @@ entryControllerRefs under = case under of
   EntryController.Stated who -> Maybe.maybeToList who
   EntryController.Divided (EntryDivision.MkEntryDivision putter _ other) -> [putter, other]
 
--- The slots an entry rider reads: CR 509.4's specified block, CR 303.4i's
--- attachment, CR 508.4's specified attack, CR 702.116a's narrowed one and CR
--- 110.2a's division. Each but the division read singly, the attachment even
--- where the printing writes "up to one target" (Preston Garvey, Minuteman): the
--- arity is how many the effect may read.
+-- The slots an entry rider reads. Each but CR 110.2a's division is read singly,
+-- the attachment even where the printing writes "up to one target": the arity
+-- is how many the effect may read.
 riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =
   let attacked = case EntryRiders.attacking riders of
         Just (EntryAttack.SameAs slot) -> oneSlot slot
-        -- CR 702.116a's slot, read singly too: the rule names ONE player, whom
-        -- the token attacks or whose planeswalker it does.
         Just (EntryAttack.UnderPlayer slot) -> oneSlot slot
-        -- CR 508.4's specified player, read singly for the same reason.
         Just (EntryAttack.ThatPlayer slot) -> oneSlot slot
         Just EntryAttack.Chosen -> Map.empty
         Nothing -> Map.empty
@@ -558,7 +526,6 @@ riderSlots riders =
         Just (EntryHost.Specified slot) -> oneSlot slot
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
-      -- CR 110.2a's objects handed to another player.
       divided = case EntryRiders.under riders of
         EntryController.Instructed _ -> Map.empty
         EntryController.EachOwner -> Map.empty
@@ -566,59 +533,37 @@ riderSlots riders =
         EntryController.Divided division -> Map.singleton (EntryDivision.slot division) SlotArity.Many
    in joinSlots [attacked, blocked, hosted, divided, foldMap oneSlot (EntryRiders.countersOf riders)]
 
--- The slots a PlayerRef reads. InSlot, HolderOfBound, OwnersOfExiledBy,
--- ChosenPlayerOfBound, RelativeToBound and Attacking name one at arity One, EachInSlot,
--- EachPlayerExcept and EachOpponentExcept one at arity Many, and HoldersOfBound
--- each of its slots at arity Many; the rest name
--- none, and the arms below carry the reason for each arity that is not
--- self-evident.
+-- The slots a PlayerRef reads. Arity One where a slot naming several would name
+-- no one player, controller or source.
 playerRefSlots :: PlayerRef.PlayerRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 playerRefSlots ref = case ref of
-  -- Every player the slot names is excluded -- CR 104.2c's winning team is
-  -- several.
+  -- CR 104.2c: the slot may name a whole team.
   PlayerRef.EachPlayerExcept slot -> Map.singleton slot SlotArity.Many
-  -- CR 702.116a's excluded seat, read the same way.
   PlayerRef.EachOpponentExcept slot -> Map.singleton slot SlotArity.Many
-  -- Read at arity one: a slot naming several players is no one perspective.
   PlayerRef.RelativeToBound _ slot -> Map.singleton slot SlotArity.One
   PlayerRef.Relative _ -> Map.empty
   PlayerRef.InSlot slot -> Map.singleton slot SlotArity.One
-  -- Read at arity MANY, which is the whole of what parts it from the arm above.
   PlayerRef.EachInSlot slot -> Map.singleton slot SlotArity.Many
   PlayerRef.Specific _ -> Map.empty
-  -- Specific's answer: the baked object is named outright.
   PlayerRef.HolderOfObject _ _ -> Map.empty
   -- The granting resolution's slots, read as the grant applies.
   PlayerRef.AtGrant inner -> playerRefSlots inner
   PlayerRef.Candidate -> Map.empty
-  -- Read at arity one: a slot naming several objects names no one controller,
-  -- owner or host.
   PlayerRef.HolderOfBound _ _ slot -> Map.singleton slot SlotArity.One
-  -- Read at arity MANY: the plural of the arm above.
   PlayerRef.HoldersOfBound _ _ slots -> Map.fromList (fmap (\slot -> (slot, SlotArity.Many)) (NonEmpty.toList slots))
-  -- Read at arity one for that arm's reason: a slot naming several objects
-  -- names no one source a pile is linked to.
   PlayerRef.OwnersOfExiledBy _ slot -> Map.singleton slot SlotArity.One
-  -- Read at arity one for that arm's reason.
   PlayerRef.PlayerHostOfBound slot -> Map.singleton slot SlotArity.One
-  -- Read at arity one for that arm's reason.
   PlayerRef.AttackedByBound _ slot -> Map.singleton slot SlotArity.One
-  -- Read at arity one: CR 508.5a determines it for one attacking creature.
+  -- CR 508.5a determines it for one attacking creature.
   PlayerRef.DefendingPlayerOfBound slot -> Map.singleton slot SlotArity.One
-  -- Read at arity one for that arm's reason: a slot naming several objects names
-  -- no one chooser. So is the player OtherChosenPlayers leaves out.
   PlayerRef.ChosenPlayerOfBound slot choice -> joinSlots [Map.singleton slot SlotArity.One, Functor.getConst (QuantitySlot.overPlayerChoiceSlots (\x -> Functor.Const (Map.singleton x SlotArity.One)) choice)]
-  -- Read at arity one for that arm's reason: a slot naming several players names
-  -- no one player to have been attacked.
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
   PlayerRef.Neighbor _ -> Map.empty
   PlayerRef.LostTheGame -> Map.empty
-  -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
--- The slots a Chooser reads: only BoundInSlot, and only ever one player.
 chooserSlots :: Chooser.Chooser -> Map.Map SlotName.SlotName SlotArity.SlotArity
 chooserSlots chooser = case chooser of
   Chooser.TheController -> Map.empty
@@ -626,51 +571,33 @@ chooserSlots chooser = case chooser of
   Chooser.TheControllerInEach -> Map.empty
   Chooser.BoundInSlot slot -> Map.singleton slot SlotArity.One
 
--- The slots a ZoneScope reads. Only InSlot names one, and at arity Many: the
--- reader takes the whole recipient set, so "each of up to two target players'
--- graveyards" would be seen whole.
+-- The slots a ZoneScope reads.
 zoneScopeSlots :: ZoneScope.ZoneScope -> Map.Map SlotName.SlotName SlotArity.SlotArity
 zoneScopeSlots scope = case scope of
   ZoneScope.Scoped _ -> Map.empty
   ZoneScope.InSlot slot -> Map.singleton slot SlotArity.Many
-  -- Arity ONE, where the arm above is Many: Hour of Glory's "its controller"
-  -- names the controller of the ONE object the slot holds, so a plural slot
-  -- aimed here would have no singular answer -- PlayerRef.HolderOfBound's
-  -- reading, one type over. A blocker slot names one object too.
+  -- Arity One: "its controller" names that of the ONE object the slot holds. A
+  -- blocker slot names one object too.
   ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
-  -- Already resolved: names no slot.
   ZoneScope.BoundPlayer _ -> Map.empty
 
 -- The slots an ObjectRef reads. Reporting a scope's slot does not make the
--- swept cards targets (CR 115.10a): what CR 608.2b judges is still the card's
--- own target slot.
+-- swept cards targets (CR 115.10a).
 --
--- The PlayerRefs the per-player arms hold are taken from objectRefPlayerRefs
--- below, so no arm of the case names one.
+-- The PlayerRefs the per-player arms hold come from objectRefPlayerRefs, so no
+-- arm of the case names one.
 objectRefSlots :: ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRefs ref))) $ case ref of
   ObjectRef.InSlot slot -> Map.singleton slot SlotArity.Many
-  -- InSlot's read of the slot, never a target (CR 115.10a).
+  -- Never a target (CR 115.10a).
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> Map.fromList (fmap (\named -> (named, SlotArity.Many)) (slot : Foldable.toList among))
-  -- Rain of Daggers' "all creatures target opponent controls": the sweep's
-  -- HeldByBound is the only read of its target slot.
   ObjectRef.EachMatching filter_ -> filterSlotsOf filter_
-  -- Reported because the D4 dataflow lint reads this: a card whose only use of
-  -- a target slot is the scope (Angel of Finality) would otherwise declare a
-  -- target nothing reads.
-  --
-  -- Joined with the Filter's own reads: Rat King, Verminister's sweep names its
-  -- target slot only there. Proved by Parun.AbilitySlotLintSpec's "every slot
-  -- an activated ability reads is bound for its activation, and every slot it
-  -- declares is read". The Filter reads of the hand, library, owned, exiled,
-  -- encoded, stack, library-walk, chosen-card and random arms below are
-  -- regression fences: no card in data/cards/ reads a slot only through one.
+  -- The scope is reported because a card whose only use of a target slot is the
+  -- scope would otherwise declare a target nothing reads; the Filter's, because
+  -- one may name its target slot only there (Parun.AbilitySlotLintSpec). The
+  -- Filter reads of most arms below are regression fences.
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard scope filter_) -> joinTwo (zoneScopeSlots scope) (filterSlotsOf filter_)
   ObjectRef.EachCardInYourHand -> Map.empty
-  -- The arm above's scope over the hidden per-player zones, reported for its
-  -- reason: Amnesia's ONLY use of its target slot is this scope, so dropping the
-  -- read would have the D4 dataflow lint call that target unread. The optional
-  -- Filter's reads are joined as the arm above joins its own.
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
@@ -678,81 +605,34 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachSpell filter_ -> filterSlotsOf filter_
   ObjectRef.EachAbility filter_ -> filterSlotsOf filter_
   ObjectRef.EachOnStack filter_ -> filterSlotsOf filter_
-  -- The seat is objectRefPlayerRefs' half, joined at the head (Deflecting
-  -- Palm's HolderOfBound); the narrowing Filter and Condition are reads like a
-  -- sweep's.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who whose) -> joinSlots (foldMap filterSlotsOf who : fmap quantitySlots (foldMap conditionQuantities whose))
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> quantitySlots count
-  -- The arm above's count, each match's weight and the card cap: the SEAT is
-  -- objectRefPlayerRefs' half. What a MATCH is is a Filter, whose reads are
-  -- joined as a sweep's are.
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
-  -- TopOfLibrary's read over the other ordered pile: the count and the Filter,
-  -- the SEAT being objectRefPlayerRefs' half.
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_ _) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
-  -- Both halves name a slot: WHO CHOOSES through the Chooser, and WHOSE
-  -- graveyards through the scope -- reported for EachCardInGraveyard's reason,
-  -- since Grasping Tentacles' scope is a read of the slot its own mill targets.
-  --
-  -- Joined with the COUNT's own slots, TopOfLibrary's arm above and for its
-  -- reason, and with the Filter's, EachCardInGraveyard's.
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total _) -> joinSlots ([chooserSlots chooser, zoneScopeSlots scope, filterSlotsOf filter_] <> fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
-  -- CR 402.3: the choosers own the hands, so the PlayerRef is reported by
-  -- objectRefPlayerRefs rather than here; the COUNT's slots, the Filter's and
-  -- the onePer's are this arm's.
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ filter_ count onePer) -> joinSlots (filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count)))
-  -- The candidates come from a slot, reported because the D4 dataflow lint
-  -- checks a group one clause binds and a later one reads. Many, not One: the
-  -- ref reads every member of the group to offer them.
-  --
-  -- Joined with the count's own slots and the Filter's; the chooser's are the
-  -- generic playerRefSlots fold this case is joined into (Intuition's target
-  -- opponent).
+  -- Many: the ref reads every member of the group to offer them.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer _ _ _ _ _ _) -> joinSlots (Map.singleton slot SlotArity.Many : filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
-  -- The arm above's read, for its reasons: the candidates come from a slot, and
-  -- the ref reads every member of the group to match them.
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
-  -- The seats whose hand or library randomness reads are ChosenCardInHand's,
-  -- and reported where that arm's are; the COUNT is TopOfLibrary's read, for its
-  -- reason, and the Filter's are a sweep's.
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ filter_ count) -> joinTwo (filterSlotsOf filter_) (quantitySlots count)
-  -- ChosenCardInGraveyard's read with the chooser struck out: the graveyards
-  -- come through the scope, and the COUNT is TopOfLibrary's read.
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ count) -> joinSlots [zoneScopeSlots scope, filterSlotsOf filter_, quantitySlots count]
-  -- The pool's own reads.
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
-  -- EachMatching's answer: the candidates come off the battlefield, so only the
-  -- Filter reads a slot of its own. The CHOOSER's slots are the generic
-  -- playerRefSlots fold this case is joined into, ChosenCardFromAmong's route
-  -- above, which is what makes a chooser's slot a read. The CEILING is TopOfLibrary's read.
-  -- The Filter's read is a REGRESSION FENCE: no card in data/cards/ reads a slot
-  -- only through this Filter, so dropping it leaves the suite green.
   ObjectRef.ChosenPermanents choice -> joinSlots (filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
-  -- The host is read out of the slot, and the Filter over what is attached to
-  -- it may name slots of its own.
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
-  -- The attacker is read out of the slot.
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
-  -- The attached object is read out of the slot, and the Filter over its host
-  -- may name slots of its own.
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
-  -- The Filter over the damage source may name slots of its own.
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
-  -- The Filters over the source and over a permanent dealt the damage, the
-  -- arm above's reason.
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) ->
     joinSlots
       ( filterSlotsOf by : do
           DamageRecipient.Permanent _ qualifier <- Set.toList recipients
           pure (filterSlotsOf qualifier)
       )
-  -- Every ref's own reads; the PlayerRefs are objectRefPlayerRefs', which recurses.
   ObjectRef.AllOf refs -> joinSlots (fmap objectRefSlots (NonEmpty.toList refs))
   -- The granting resolution's slots, read as the grant applies.
   ObjectRef.AtGrant inner -> objectRefSlots inner
   ObjectRef.Specific _ -> Map.empty
 
--- The Quantities a battlefield choice reads: its count and its total.
 chosenPermanentsQuantities :: ChosenPermanents.ChosenPermanents -> [Quantity.Type.Quantity]
 chosenPermanentsQuantities choice = Foldable.toList (HowMany.quantity (ChosenPermanents.count choice)) <> totalCapQuantities (ChosenPermanents.total choice)
 
@@ -765,7 +645,6 @@ pickedActSlots act = case act of
   PickedAct.PutCounter _ -> Map.empty
   PickedAct.PutOntoBattlefield -> Map.empty
 
--- The Quantity a search's printed portion reads: its top count.
 searchPortionQuantities :: Maybe SearchPortion.SearchPortion -> [Quantity.Type.Quantity]
 searchPortionQuantities portion = case portion of
   Just (SearchPortion.Top count) -> [count]
@@ -776,8 +655,7 @@ totalCapQuantities :: Maybe TotalCap.TotalCap -> [Quantity.Type.Quantity]
 totalCapQuantities = foldMap (\(TotalCap.MkTotalCap weight most) -> [weight, most])
 
 -- The Quantities an ObjectRef carries. Every payload is destructured
--- positionally rather than as `{}`, which would keep compiling when one gains a
--- Quantity field.
+-- positionally: a `{}` would keep compiling when one gains a Quantity field.
 objectRefQuantities :: ObjectRef.ObjectRef -> [Quantity.Type.Quantity]
 objectRefQuantities ref = case ref of
   ObjectRef.InSlot _ -> []
@@ -791,37 +669,17 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachSpell _ -> []
   ObjectRef.EachAbility _ -> []
   ObjectRef.EachOnStack _ -> []
-  -- The narrowing Condition's, both sides of each comparison.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ _ whose) -> foldMap conditionQuantities whose
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> [count]
-  -- The arm above's count, measured in MATCHES rather than in cards, what each
-  -- match weighs, and the cap in cards.
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
-  -- The library arm's depth over CR 404.1's ordered pile.
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _ _) -> [count]
-  -- How many cards each chooser picks out of a graveyard or a hand -- Fall of
-  -- the Thran's and Aquatic Subtlety's printed two. A REGRESSION FENCE for the
-  -- ChosenCardFromAmong arm below's reason: every count in the pool is a
-  -- Literal, which reads no slot.
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ _ count _) -> Foldable.toList (HowMany.quantity count)
-  -- How many cards are picked out of the group -- Ancestral Memories' printed
-  -- two, the library walks' counts above being the only other ObjectRef numbers.
-  -- A REGRESSION FENCE rather than proven behaviour: every count in the pool is a
-  -- Literal, which reads no slot, so dropping this leaves the suite green. The
-  -- total's two Quantities are fenced likewise.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ count total _ _ _ _ _ _ _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
-  -- How many cards randomness names out of each hand or library -- Fall's
-  -- printed two, the Gates' one. A REGRESSION FENCE for the arm above's reason:
-  -- every count in the pool is a Literal, which reads no slot.
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ _ count) -> [count]
-  -- How many cards randomness names out of each graveyard -- Make a Wish's
-  -- printed two. The arm above's regression fence, for its reason.
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ count) -> [count]
   ObjectRef.OneAmong _ inner -> objectRefQuantities inner
-  -- At most how many permanents are chosen -- Teferi, Hero of Dominaria's
-  -- printed two.
   ObjectRef.ChosenPermanents choice -> chosenPermanentsQuantities choice
   ObjectRef.AttachedToBound _ -> []
   ObjectRef.AttackedBy _ -> []
@@ -833,11 +691,9 @@ objectRefQuantities ref = case ref of
   ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefQuantities refs
 
--- Every PlayerRef nested in one ObjectRef -- effectPlayerRefs' other half, and
--- the seat a per-player walk counts against. objectRefSlots takes its player
--- reads from here, so a reference dropped here stops being reported there.
---
--- No wildcard, objectRefQuantities' discipline above.
+-- Every PlayerRef nested in one ObjectRef. objectRefSlots takes its player
+-- reads from here, so a reference dropped here stops being reported there. No
+-- wildcard.
 objectRefPlayerRefs :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
 objectRefPlayerRefs ref = case ref of
   ObjectRef.InSlot _ -> []
@@ -851,36 +707,25 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachSpell _ -> []
   ObjectRef.EachAbility _ -> []
   ObjectRef.EachOnStack _ -> []
-  -- The reference IS a seat, so it is its own whole answer here.
   ObjectRef.Players (PlayersWho.MkPlayersWho player _ _) -> [player]
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _) -> [player]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
-  -- Whose graveyard, the two library walks' own read over CR 400.1's other
-  -- per-player zone.
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _ _) -> [player]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player _ _ _) -> [player]
-  -- The seat that picks out of the group (Animal Magnetism's opponent), and the
-  -- one that takes a pile (CR 700.3). No card observes this report: the D4
-  -- dataflow lint subtracts a slot the mode's own ChoosePlayer defines, the
-  -- only kind a printed chooser names. Parun.CardSpec's planted
-  -- objectRefPlayerRefPositions pins it, and this arm's sibling below.
+  -- The seat that picks out of the group, and the one that takes a pile
+  -- (CR 700.3). No card observes this report; Parun.CardSpec's planted
+  -- objectRefPlayerRefPositions pins it and ChosenPermanents'.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ _ _ _ _ chooser pileChooser _ _ _) -> chooser : Foldable.toList pileChooser
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
-  -- The one seat whose hand or library is reached.
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ player _ _) -> [player]
-  -- ChosenCardInGraveyard's answer: the graveyards are named by a ZoneScope,
-  -- which is not a PlayerRef, and randomness names no seat at all.
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ _) -> []
   ObjectRef.OneAmong _ inner -> objectRefPlayerRefs inner
-  -- The seat that picks off the battlefield -- Wormfang Crab's opponent, and
-  -- by default CR 608.2c's resolving controller. Pinned as the arm above is.
   ObjectRef.ChosenPermanents choice -> [ChosenPermanents.chooser choice]
   ObjectRef.AttachedToBound _ -> []
   ObjectRef.AttackedBy _ -> []
   ObjectRef.HostOfBound _ -> []
   ObjectRef.LastDamagerController _ -> []
-  -- The players a recipient names, the damage's own read.
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _) -> do
     DamageRecipient.Player player <- Set.toList recipients
     pure player
@@ -889,48 +734,43 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefPlayerRefs refs
 
--- The refs a group to choose among names: a pile's slot, and no ref for the
--- sectors, which are designations.
+-- The refs a group to choose among names; sectors are designations and name
+-- none.
 groupingRefs :: Grouping.Grouping -> [ObjectRef.ObjectRef]
 groupingRefs grouping = case grouping of
   Grouping.Sectors -> []
   Grouping.Piles slots -> fmap ObjectRef.InSlot (NonEmpty.toList slots)
 
--- Every ObjectRef this one effect holds, its own only: a nested effect's refs
--- are its own answer here, reached by whichever caller recurses, and a ref
--- inside a child visited whole (a Duration, a replacement) is that child's.
+-- Every ObjectRef this one effect holds, its own only: not a nested effect's,
+-- nor one inside a child visited whole (a Duration, a replacement).
 --
--- The single enumeration of where an ObjectRef sits in an opcode. Nothing
--- forces a field widened to an ObjectRef to be added here; slotsOf's corpus
--- lints and Parun.CardSpec's planted objectRefPositions cover that.
+-- Nothing forces a field widened to an ObjectRef to be added here; slotsOf's
+-- corpus lints and Parun.CardSpec's planted objectRefPositions cover that.
 effectObjectRefs :: Effect.Effect card ability -> [ObjectRef.ObjectRef]
 effectObjectRefs effect = case effect of
-  -- The batch CR 702.85b's actions choose from.
+  -- CR 702.85b.
   Effect.AsYouCascade slot -> [ObjectRef.InSlot slot]
-  -- CR 700.3: the piles an earlier instruction bound, and what the choice is for.
+  -- CR 700.3.
   Effect.ChooseGroup choice -> groupingRefs (ChooseGroup.among choice) <> Foldable.toList (ChooseGroup.about choice)
   -- CR 116.2c's effects, which no caller's recursion reaches.
   Effect.LaterPayment x -> foldMap effectObjectRefs (LaterPayment.effects x)
   _ -> Functor.getConst (Children.effectChildren Children.effectLeaves {Children.onObjectRef = \ref -> Functor.Const [ref]} effect)
 
 -- Every PlayerRef this one effect holds in a field of its own: not the ones
--- nested in an ObjectRef it carries (objectRefPlayerRefs), not the ones nested
--- in a Quantity (Parun.Engine.Quantity's readers), and not a nested effect's.
+-- nested in an ObjectRef (objectRefPlayerRefs), in a Quantity
+-- (Parun.Engine.Quantity's readers), or in a nested effect.
 --
--- The single enumeration of where a PlayerRef sits in an opcode. The arms that
--- hold a reference read it through the payload's accessor, so a new field
--- beside it cannot be absorbed in argument order. Nothing forces a field
--- widened to a PlayerRef to be added here; slotsOf's corpus lints and
--- Parun.CardSpec's planted playerRefPositions cover that.
+-- Nothing forces a field widened to a PlayerRef to be added here; slotsOf's
+-- corpus lints and Parun.CardSpec's planted playerRefPositions cover that. Read
+-- a reference through the payload's accessor, so a new field beside it cannot
+-- be absorbed in argument order.
 --
 -- The arms carrying a Duration join durationPlayerRefs exactly where slotsOf
--- joins durationSlots. What ArmDelayedTrigger captures (CR 603.7c) is the
--- ability it arms' to say, save the player its onset names, which the arming
--- itself reads.
+-- joins durationSlots. What ArmDelayedTrigger captures (CR 603.7c) is the armed
+-- ability's to say, save the player its onset names, which the arming reads.
 --
 -- Exhaustive, not over Parun.Engine.Children: a classification, each arm
--- choosing which nested references (a duration's, a rider's, an onset's) it
--- joins.
+-- choosing which nested references it joins.
 effectPlayerRefs :: Effect.Effect card ability -> [PlayerRef.PlayerRef]
 effectPlayerRefs effect = case effect of
   Effect.DealDamage {} -> []
@@ -986,7 +826,6 @@ effectPlayerRefs effect = case effect of
   Effect.ExchangeLifeTotals {} -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> foldMap exchangedPlayerRefs [one, other] <> durationPlayerRefs duration
   Effect.ExchangeZones x -> [ExchangeZones.player x]
-  -- Each side's players are its ref's, objectRefPlayerRefs' half.
   Effect.ExchangeCardZones {} -> []
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.LoseGame ref -> [ref]
@@ -1064,11 +903,8 @@ effectPlayerRefs effect = case effect of
       Onset.Immediately -> []
       Onset.FromThatExtraTurn -> []
       Onset.FromThatCombatPhase _ -> []
-  -- CR 400.1's zone reference, which lives inside the permission payloads rather
-  -- than in a field of the opcode -- so the walk is
-  -- Parun.Engine.PlayerEffect.playerRefsIn's and this arm joins it in, which is
-  -- what puts Sen Triplets' "that player's hand" slot into slotsOf's answer.
-  -- The players the effect covers too: Reflector Mage's "that creature's owner".
+  -- The references inside the permission payload, and the players the effect
+  -- covers.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ affected playerEffect) -> Functor.getConst (Children.affectedPlayersChildren (Functor.Const . pure) affected) <> PlayerEffect.playerRefsIn playerEffect
   Effect.RequireBlock {} -> []
   Effect.Prohibit {} -> []
@@ -1076,8 +912,6 @@ effectPlayerRefs effect = case effect of
     Just (RecipientRef.Players ref) -> ref : durationPlayerRefs duration
     Just (RecipientRef.Permanents _) -> durationPlayerRefs duration
     Nothing -> durationPlayerRefs duration
-  -- The players a slot names, where the restriction is aimed at them (Chaos
-  -- Dragon's "those players").
   Effect.ForbidAttack (ForbidAttack.MkForbidAttack _ _ aimedAt) -> case fmap AimedAt.defenders aimedAt of
     Just (AimedPlayers.EachInSlot slot) -> [PlayerRef.EachInSlot slot]
     _ -> []
@@ -1098,20 +932,13 @@ effectPlayerRefs effect = case effect of
   Effect.ItBecomes {} -> []
   Effect.ExileHaunting {} -> []
   Effect.PlaySubgame {} -> []
-  -- The seat that picks -- Choose Your Champion's target opponent -- and the
-  -- one whose opponents are offered (Shared Fate's drawing player).
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
-  -- The players left out -- Territorial Hellkite's, by the creature it attacked with.
   Effect.ChoosePlayerAtRandom choice -> Maybe.maybeToList (ChoosePlayerAtRandom.excluding choice)
   Effect.ChooseDamageSource {} -> []
   Effect.ChooseCastSpell {} -> []
-  -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
-  -- one that picks a pile (CR 700.3).
   Effect.ChoosePermanents choice -> ChosenPermanents.chooser (ChoosePermanents.permanents choice) : Foldable.toList (ChoosePermanents.pileChooser choice)
-  -- The seat that picks a group -- Hostile Negotiations' opponent.
   Effect.ChooseGroup choice -> [ChooseGroup.chooser choice]
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
-  -- The seats that flip -- Mana Clash's target opponent among them (CR 705.2).
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
@@ -1120,8 +947,6 @@ effectPlayerRefs effect = case effect of
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
-  -- The seat that picks -- Pale Wayfarer's "its controller" -- or the seats
-  -- that each do, Expert-Level Safe's "you and target opponent".
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
@@ -1129,9 +954,8 @@ effectPlayerRefs effect = case effect of
   Effect.Adapt {} -> []
   Effect.Amass (Amass.Type.MkAmass ref _ _ _) -> [ref]
   Effect.Blight (Blight.Type.MkBlight ref _ _) -> [ref]
-  -- Rule 701.66a reaches no player the card did not target.
   Effect.Earthbend {} -> []
-  -- Rule 701.65a names the owner of each exiled card, whom no slot can hold.
+  -- CR 701.65a names the owner of each exiled card, whom no slot can hold.
   Effect.Airbend {} -> []
   Effect.Assimilate {} -> []
   Effect.TemptWithTheRing -> []
@@ -1149,16 +973,12 @@ effectPlayerRefs effect = case effect of
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover ref _ _) -> [ref]
   Effect.Learn -> []
-  -- The printing's own references: who cloaks, and whose library the top
-  -- card comes off where it is not their own.
   Effect.Cloak (Cloak.MkCloak who _ _ _ _) -> [who]
-  -- CR 701.62a's: whose library the two cards come off.
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread ref _ _) -> [ref]
   Effect.Venture {} -> []
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players _ _ _ _ _ _ _) -> [players]
-  -- CR 701.38a's specified player, the seat the vote starts with.
+  -- CR 701.38a's specified player, the starting seat.
   Effect.Vote (Vote.MkVote starter _ _ _) -> [starter]
-  -- Who bids beside CR 109.5's "you".
   Effect.Bid bid -> [Bid.bidders bid]
   Effect.TakeExtraTurn takeExtraTurn -> [TakeExtraTurn.player takeExtraTurn]
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary named _ _) -> Maybe.maybeToList named
@@ -1170,10 +990,8 @@ effectPlayerRefs effect = case effect of
   Effect.OfferCast (OfferCast.MkOfferCast _ _ caster _ _ _ _ _ _ _) -> [caster]
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
-  -- CR 601.3's "that player", the seat the permission is written for.
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
   Effect.GrantCopyCast x -> durationPlayerRefs (GrantCopyCast.duration x) <> [GrantCopyCast.player x]
-  -- CR 406.3's looker.
   Effect.GrantLookAtExiled x -> [GrantLookAtExiled.player x]
   Effect.MakePlotted {} -> []
   Effect.MakeForetold {} -> []
@@ -1188,10 +1006,7 @@ effectPlayerRefs effect = case effect of
     Again.MoreTimes _ -> Maybe.maybeToList otherChooser
   Effect.RepeatIf {} -> []
   Effect.Heal {} -> []
-  -- CR 115.7d's chooser (Psychic Battle's revealer of the greatest mana value).
   Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
-  -- CR 115.7's players the targets change to (Ricochet) or may not (Chef's
-  -- Kiss).
   Effect.ChangeTargets change -> flip foldMap (ChangeTargets.newTargetRefs change) $ \recipients -> case recipients of
     RecipientRef.Players ref -> [ref]
     RecipientRef.Permanents _ -> []
@@ -1214,10 +1029,7 @@ productionPlayerRefs production = case production of
   ManaProduction.ColorAmong _ -> []
   ManaProduction.ManaCostOf _ -> []
 
--- The slots a production reads: the tapped permanent's types, the objects a
--- "could produce" filter names (Squandered Resources' sacrificed land, CR
--- 106.7), and those a colour-among filter names (Omnath, Locus of All's
--- looked-at card) or a mana-cost filter does (Charmed Pendant's milled card).
+-- The slots a production reads (CR 106.7).
 productionSlots :: ManaProduction.ManaProduction -> Map.Map SlotName.SlotName SlotArity.SlotArity
 productionSlots production = case production of
   ManaProduction.OfType _ -> Map.empty
@@ -1235,39 +1047,33 @@ productionSlots production = case production of
   ManaProduction.ColorAmong among -> filterSlotsOf (ColorAmong.among among)
   ManaProduction.ManaCostOf manaCostOf -> filterSlotsOf (ManaCostOf.among manaCostOf)
 
--- The slots a MonarchTarget reads: only the targeted arm names one.
 monarchTargetSlots :: MonarchTarget.MonarchTarget -> Map.Map SlotName.SlotName SlotArity.SlotArity
 monarchTargetSlots target = case target of
   MonarchTarget.TheController -> Map.empty
   MonarchTarget.ControllerOfSource -> Map.empty
   MonarchTarget.InSlot slot -> Map.singleton slot SlotArity.One
 
--- WithController reads one target; BetweenTargets takes both sides out of one
--- slot (CR 601.2c) and so must see the whole set.
+-- BetweenTargets takes both sides out of one slot (CR 601.2c), so it must see
+-- the whole set.
 exchangeSidesSlots :: ExchangeSides.ExchangeSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 exchangeSidesSlots sides = case sides of
   ExchangeSides.WithController slot -> Map.singleton slot SlotArity.One
   ExchangeSides.BetweenTargets slot -> Map.singleton slot SlotArity.Many
 
--- The ObjectRef one side of a CR 701.12g exchange holds: a power or a
--- toughness names its creature, a life total names none.
 exchangedObjectRefs :: ExchangedValue.ExchangedValue -> [ObjectRef.ObjectRef]
 exchangedObjectRefs value = case value of
   ExchangedValue.LifeTotal _ -> []
   ExchangedValue.Power ref -> [ref]
   ExchangedValue.Toughness ref -> [ref]
 
--- exchangedObjectRefs' twin one type over: a life total names its player.
 exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef.PlayerRef]
 exchangedPlayerRefs value = case value of
   ExchangedValue.LifeTotal ref -> [ref]
   ExchangedValue.Power _ -> []
   ExchangedValue.Toughness _ -> []
 
--- exchangeSidesSlots one type over: WithinSlot takes both permanents out of
--- one slot -- CR 601.2c's target or CR 608.2d's choices -- and BetweenSlots
--- each slot's group, so both must see the whole set, where WithSource reads
--- the one permanent or spell beside CR 113.7's source object.
+-- WithinSlot takes both permanents out of one slot (CR 601.2c, 608.2d) and
+-- BetweenSlots each slot's group, so both must see the whole set.
 controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many
@@ -1283,11 +1089,10 @@ sequenceSlots defined = joinSlots . snd . Traversable.mapAccumL (\seen effect ->
 -- Exhaustive, not over Parun.Engine.Children: a classification, every slot judged a read or a definition, at its reader's arity.
 slotsOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectRefs effect))) (joinSlots (fmap playerRefSlots (effectPlayerRefs effect)))) $ case effect of
-  -- The dealer is a read like any other (CR 120.2b), and of every object the
-  -- slot names: each deals (CR 608.2f), and an amount reading that slot reads
-  -- it one dealer at a time, so its singular read is no claim on the slot. A
-  -- sweep of dealers is effectObjectRefs' half, and the slot is no read at all:
-  -- the arm itself binds each dealer there.
+  -- Every object the dealer slot names deals (CR 120.2b, 608.2f), and an amount
+  -- reading that slot reads it one dealer at a time, so its singular read is no
+  -- claim on the slot. Under a sweep of dealers the slot is no read at all: the
+  -- arm itself binds each dealer there.
   --
   -- Unprinted: several dealers under an instruction that states or tallies
   -- excess damage (CR 120.4a, 120.10). Its dealer stays one object, so
@@ -1299,19 +1104,15 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
           Just slot | Maybe.isJust sweep -> Map.delete slot amounts
           Just slot | Maybe.isNothing excess && Maybe.isNothing excessTally -> Map.insert slot SlotArity.Many amounts
           _ -> joinTwo amounts (maybe Map.empty oneSlot dealer)
-  -- BOTH fighters: CR 701.14a reads each one's power against the other, so a
-  -- slot named by only one half would still look dangling. A paired fight
-  -- reads each slot's whole group, and one slot named as both its pair.
+  -- A paired fight reads each slot's whole group (CR 701.14a), and one slot
+  -- named as both its pair.
   Effect.Fight (Fight.MkFight first second _ _ paired) ->
     let arity = if paired || first == second then SlotArity.Many else SlotArity.One
      in joinTwo (Map.singleton first arity) (Map.singleton second arity)
-  -- The modification's own quantities read slots too, through
-  -- Projection.quantitiesOf. The per-object name is subtracted: the arm itself
-  -- binds it while it freezes, and nowhere else. A frozen lend's Filter is
-  -- matched as the effect begins (Common.expandGrant), so its slots are read
-  -- here too: Quicksilver Elemental's "target creature", Havengul Lich's "that
-  -- card". A granted keyword's quality baked from a slot is read the same way
-  -- (Keyword.slotBakedQuality): Samite Elder's "that permanent's colors".
+  -- The per-object name is subtracted: the arm itself binds it while it
+  -- freezes, and nowhere else. A frozen lend's Filter is matched as the effect
+  -- begins (Common.expandGrant), and a granted keyword's quality baked from a
+  -- slot likewise (Keyword.slotBakedQuality), so both are read here.
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ each) ->
     let grants = case modification of
           Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
@@ -1319,53 +1120,37 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
           _ -> Map.empty
      in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) grants
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
-  -- The count is a read too: The Last Agni Kai's "add that much {R}" names
-  -- the slot its fight bound.
   Effect.AddMana (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
   Effect.Firebend (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
-  -- The actor is effectPlayerRefs' half, joined at the head; the FILTER is a
-  -- read like Search's, a card naming a slot in it being read here.
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_) -> filterSlotsOf filter_
-  -- Both refs are effectPlayerRefs' half.
   Effect.MoveMana {} -> Map.empty
-  -- The count and the FILTER: both references are effectPlayerRefs' half, and a
-  -- search filter naming a slot is a read like any other now that the arm
-  -- matches it in the resolution's own context -- Bifurcate's "with the same
-  -- name as target nontoken creature" is the whole of what its target slot is
-  -- for, so without this the D4 dataflow lint would call that slot unread.
+  -- A target slot may be read by the filter alone (Bifurcate).
   Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
     joinTwo
       (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
-      -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
-      -- names no one host for "an Aura card that could enchant that creature" to
-      -- be about, which is what Parun.Engine.Filter.soleInSlot already reports.
-      -- A portion's slot is read whole: Phyrexian Portal's pile.
+      -- CR 701.3a's fixed host is read at arity ONE: a slot naming several
+      -- objects names no one host. A portion's slot is read whole.
       (joinTwo (maybe Map.empty oneSlot subject) (case portion of Just (SearchPortion.Among slot) -> Map.singleton slot SlotArity.Many; Just (SearchPortion.Top _) -> Map.empty; Nothing -> Map.empty))
   Effect.ExileAllGraveyards -> Map.empty
-  -- The whole set: the arm gives every recipient in the slot its counters.
+  -- The arm gives every recipient in the slot its counters.
   Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
   Effect.Rethrow -> Map.empty
-  -- A READ: the slot names the permanent whose stored results are rerolled.
   Effect.RerollStoredResults slot -> oneSlot slot
-  -- CR 201.4's name is not an object, so the choice binds no slot of its own and
-  -- the restriction Filter names none either -- a Filter reads a slot only
-  -- through BoundSlots.boundSlots, and no card writes one of those atoms here. The
-  -- CHOOSER's slot is effectPlayerRefs' half, joined at the head above (Petra
-  -- Sphinx's "target player").
-  -- The group the names are drawn from, ChosenCardFromAmong's read.
+  -- CR 201.4's name is not an object, so the choice binds no slot. No card's
+  -- restriction Filter reads one, so it is not reported. The group is the
+  -- names' source.
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
-  -- The objects whose subtypes are offered, the arm above's read.
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton y SlotArity.Many) (ChooseQuality.among choice)
-  -- No slot: the card comes from outside the game, where CR 400.11c lets nothing
-  -- target and so nothing was announced (CR 601.2c).
+  -- No slot: the card comes from outside the game, where CR 400.11c lets
+  -- nothing target.
   Effect.FromOutsideTheGame _ -> Map.empty
   Effect.ExileThisSpell -> Map.empty
-  -- The count only: the slot is a DEFINITION, Amass's reason below.
+  -- The slot is a DEFINITION.
   Effect.Bolster (Bolster.MkBolster quantity _) -> quantitySlots quantity
   Effect.Adapt quantity -> quantitySlots quantity
-  -- The COUNT only: the amass slot is a DEFINITION, not a read, Create's reason.
+  -- The amass slot is a DEFINITION.
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> quantitySlots quantity
-  -- The count and the blighters; the slot is a DEFINITION, Amass's reason above.
+  -- The slot is a DEFINITION.
   Effect.Blight (Blight.Type.MkBlight _ quantity _) -> quantitySlots quantity
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> quantitySlots quantity
   Effect.Airbend {} -> Map.empty
@@ -1391,25 +1176,19 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExileHandThenDraw -> Map.empty
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
-  -- The players are effectPlayerRefs' half, joined at the head above.
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
-  -- The object vote's listed choices are a Filter and nothing else: the starter
-  -- is effectPlayerRefs' half, joined at the head above, and the slot this
-  -- WRITES is boundSlots' half. A word vote reads no slot at all -- its words
-  -- are the slots it writes -- and neither does a player vote.
+  -- The slot a vote WRITES is boundSlots' half.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
     VoteChoices.Objects objects -> filterSlotsOf (VoteObjects.filter objects)
     VoteChoices.Words _ -> Map.empty
     VoteChoices.Players _ -> Map.empty
-  -- The opening bid is the read; the two slots are boundSlots' half.
+  -- The two slots are boundSlots' half.
   Effect.Bid bid -> quantitySlots (Bid.opening bid)
   Effect.RestartGame _ -> Map.empty
   Effect.ControlPlayerNext next -> oneSlot (ControlPlayerNext.slot next)
   Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer slot _) -> oneSlot slot
-  -- The three slot fields are DEFINITIONS, not reads; they belong to boundSlots
-  -- below.
+  -- The three slot fields are DEFINITIONS.
   Effect.Destroy {} -> Map.empty
-  -- The ref is the whole read, and the head above already took it.
   Effect.Sacrifice {} -> Map.empty
   Effect.TurnFaceDown {} -> Map.empty
   Effect.TurnFaceUp {} -> Map.empty
@@ -1418,22 +1197,20 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ReselectAttack _ -> Map.empty
   Effect.JoinAttack _ -> Map.empty
   Effect.BecomesBlocked slot -> oneSlot slot
-  -- SlotArity.Many, unlike the arm above: CR 601.2c gives this one instance of
-  -- the word "target" exactly two recipients and resolution reads both.
+  -- CR 601.2c gives this one "target" exactly two recipients and resolution
+  -- reads both.
   Effect.SwitchBlockers slot -> Map.singleton slot SlotArity.Many
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks firstSlot secondSlot) -> insertOne firstSlot (oneSlot secondSlot)
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement duration _) -> joinTwo (joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)) (foldMap moveDurationSlots duration)
-  -- CR 121.1's bound slot is a DEFINITION, not a read: see boundSlots below.
+  -- CR 121.1's bound slot is a DEFINITION.
   Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> quantitySlots quantity
-  -- The tally's slot and CR 701.17c's are DEFINITIONS, not reads: see boundSlots
-  -- below.
+  -- The tally's slot and CR 701.17c's are DEFINITIONS.
   Effect.Mill (Mill.MkMill _ quantity _ _) -> quantitySlots quantity
-  -- The bound slot is a DEFINITION, not a read.
+  -- The bound slot is a DEFINITION.
   Effect.Reveal {} -> Map.empty
-  -- The bound slot is a DEFINITION, not a read.
+  -- The bound slot is a DEFINITION.
   Effect.LookAt {} -> Map.empty
-  -- The two slots are DEFINITIONS (boundSlots below); the reads are the
-  -- proposition's.
+  -- The two slots are DEFINITIONS.
   Effect.Guess guess -> case Guess.subject guess of
     GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
     GuessSubject.SecretNumber _ -> Map.empty
@@ -1449,18 +1226,14 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Arrange _ -> Map.empty
   Effect.Connive (Connive.MkConnive quantity _) -> quantitySlots quantity
   Effect.Discard subject -> case subject of
-    -- The bound slot is a DEFINITION, not a read, so it is not joined in here.
-    -- The discarders are a PlayerRef, reported at the head with every other one.
+    -- The bound slot is a DEFINITION.
     Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> quantitySlots quantity
     Discard.These {} -> Map.empty
-    -- The ceiling's read joined with what the card filter reads. The discarders
-    -- are a PlayerRef, reported at the head with every other one.
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) _) ->
       joinTwo (maybe Map.empty quantitySlots atMost) (filterSlotsOf filter_)
   Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> quantitySlots quantity
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.ExchangeLifeTotals x -> exchangeSidesSlots (LifeExchange.sides x)
-  -- Both sides' references are effectObjectRefs' and effectPlayerRefs' halves.
   Effect.ExchangeValues x -> durationSlots (ExchangeValues.duration x)
   Effect.ExchangeZones {} -> Map.empty
   Effect.ExchangeCardZones {} -> Map.empty
@@ -1472,38 +1245,25 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.DecreaseSpeed d -> quantitySlots (SpeedDecrease.quantity d)
-  -- Create's slot is a definition, not a read. CR 111.2's creator is reported
-  -- at the head with every other PlayerRef. CR 509.4's blocking rider names the
-  -- attacker the token enters blocking (Flash Foliage), and the token's own
-  -- printed P/T is defined by the creating effect (CR 111.3,
-  -- tokenBoxQuantities), so both are reads.
+  -- Create's slot is a DEFINITION. The token's printed P/T is defined by the
+  -- creating effect (CR 111.3, tokenBoxQuantities), so it is a read.
   Effect.Create create -> joinSlots [joinSlots (fmap quantitySlots (createQuantities create)), riderSlots (Create.riders create)]
-  -- The COUNT, a reference pick's bound and the host it enters attached to: the
-  -- conjure's other candidates are literal card data, and the conjurer is
-  -- reported at the head with every other PlayerRef.
+  -- The conjure's other candidates are literal card data.
   Effect.Conjure conjure -> joinSlots (foldMap (pure . oneSlot) (conjureHost conjure) <> fmap quantitySlots (conjureQuantities conjure))
-  -- CR 607.1d: the exiled cards whose links move to the token, a read of
-  -- every card the slot holds (CR 607.3).
+  -- CR 607.1d: the exiled cards whose links move to the token.
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
-  -- The DURATION reads slots, ModifyTarget's arm above; the two refs are
-  -- effectObjectRefs' half.
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
   Effect.SetX (SetX.MkSetX value _) -> joinSlots (fmap quantitySlots (NewX.quantities value))
-  -- The Duration and Condition each carry Quantities; a Quantity.InSlot is a read.
-  -- The ROW's own Filters and Quantities are READS too (replacementRowReads):
-  -- Filter.IsBound in one names an object an earlier effect of this same
-  -- resolution defined (Dire Fleet Daredevil's "that spell"), which is what the
+  -- The ROW's own Filters and Quantities are READS too: Filter.IsBound in one
+  -- names an object an earlier effect of this resolution defined, which the
   -- row's captured environment answers at CR 616.1.
   Effect.Replace (Replace.MkReplace duration _ _ condition re) ->
     joinSlots [durationSlots duration, joinSlots (fmap conditionSlots (Maybe.maybeToList condition)), replacementRowSlots re]
   Effect.SkipPhase x -> joinSlots [durationSlots (SkipPhase.duration x), quantitySlots (SkipPhase.count x)]
-  -- CR 615.5's rider reads slots of its own, so its reads join this effect's,
-  -- less the reserved amount and source slots, which Resolve.runPreventionRider
-  -- binds.
-  --
-  -- The card-authored filters are reads too: the recipient description and CR
-  -- 609.7b's printed source properties ride the installed row, and CR 609.7a's
+  -- CR 615.5's rider reads, less the reserved slots Resolve.runPreventionRider
+  -- binds. The card-authored filters are reads too: the recipient description
+  -- and CR 609.7b's source properties ride the installed row, and CR 609.7a's
   -- chosen-source predicate is asked once as this effect resolves.
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> joinSlots [durationSlots duration, riderSlotsOf effects]
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ whatRecipient _ chosenSource whatSource quantity rider) ->
@@ -1513,35 +1273,27 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
         joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
-  -- The same reads, minus the shield size this opcode does not carry; the
-  -- printed source properties are rechecked at the damage event (CR 615.9).
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
     joinSlots
       [ durationSlots duration,
         joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
-  -- The arm above's reads: a duration, the recipient description, CR
-  -- 609.7a's chosen-source predicate, CR 609.7b's printed one, and the rider.
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
     joinSlots [durationSlots duration, joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])), riderSlotsOf rider]
-  -- CR 614.9's redirection reads what PreventNextDamage reads, minus a rider it
-  -- cannot carry: the recipient and source descriptions ride the row, CR
-  -- 609.7a's chosen-source predicate is asked once here, and the counted amount
-  -- is evaluated once here too.
+  -- CR 614.9.
   Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ whatRecipient _ _ chosenSource _ whatSource _ _) ->
     joinSlots
       [ durationSlots duration,
         joinSlots (fmap quantitySlots (Maybe.maybeToList amount)),
         joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource]))
       ]
-  -- The bound slot is a DEFINITION, not a read: see boundSlots below.
+  -- The bound slot is a DEFINITION.
   Effect.Counter {} -> Map.empty
   Effect.PutCounters put -> joinSlots (fmap (quantitySlots . PutCountersPart.quantity) (Foldable.toList (PutCounters.parts put)))
   Effect.Divide divide -> joinSlots (fmap quantitySlots [Divide.quantity divide, Divide.fewest divide])
   -- CR 122.8 reads its tally off ONE object (or one event's, under
-  -- Binding.thoseKinds), so `from` is read singly, where the
-  -- destination is an ObjectRef and may sweep.
+  -- Binding.thoseKinds), so `from` is read singly.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> oneSlot from
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _ _) -> case among of
     CounterKindsFrom.KindsOn _ -> Map.empty
@@ -1549,19 +1301,15 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
-  -- CR 122.5's pair: both sides are ObjectRefs, joined at slotsOf's head. The
-  -- count reads slots of its own (Black Panther, Wakandan King's "all +1/+1
-  -- counters"). The bound slot is a definition, not a read: see boundSlots
-  -- below.
+  -- CR 122.5's pair is joined at the head. The bound slot is a DEFINITION.
   --
   -- Both sides report SlotArity.Many, but a slot the count names as an object
-  -- still comes out One: joinTwo is Map.unionWith min, so Black Panther's
-  -- `land` keeps the arity that says "up to two target creatures" cannot fill
-  -- it.
+  -- still comes out One, through joinTwo's `min`, so "up to two target
+  -- creatures" cannot fill it.
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> joinSlots (fmap (quantitySlots . PlayerCountersPart.quantity) (Foldable.toList (PlayerCounters.parts gain)))
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
-  -- The SlotName is a DEFINITION, not a read; it belongs to boundSlots below.
+  -- The SlotName is a DEFINITION.
   Effect.PayAny payload -> foldMap quantitySlots (PayAny.upTo payload)
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
@@ -1583,60 +1331,42 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Transform _ -> Map.empty
   Effect.Convert _ -> Map.empty
   Effect.Flip _ -> Map.empty
-  -- The combined back face is literal card data and names no slot; the riders
-  -- can (CR 508.4's specified attack), Create's arm's reading.
+  -- The combined back face is literal card data and names no slot.
   Effect.Meld (Meld.MkMeld _ _ riders) -> riderSlots riders
   Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _ phasingIn) -> joinTwo (foldMap moveDurationSlots duration) (foldMap filterSlotsOf phasingIn)
   Effect.AddPhases _ -> Map.empty
   Effect.AddStep _ -> Map.empty
   Effect.EndTurn -> Map.empty
   Effect.EndCombatPhase -> Map.empty
-  -- Both refs are the generic folds' half, joined at the head.
   Effect.GainControl {} -> Map.empty
   Effect.ExchangeControl sides -> controlSidesSlots sides
   Effect.ArmDelayedTrigger {} -> Map.empty
-  -- The seat AffectedPlayers.Named names is effectPlayerRefs' half. Beside it,
-  -- CR 601.2c's recipient a stored damage-pattern effect names (Whippoorwill's
-  -- "that creature"), at arity Many: Resolve.bakeDamagePatternRecipient stores
-  -- one effect per recipient. Then the numbers the effect fixes as it is stored
-  -- (Mutated Cultist's tallies), and the slots its Filters name, captured into
-  -- the row (Vexing Shusher's "target spell").
+  -- CR 601.2c's recipient a stored damage-pattern effect names, at arity Many:
+  -- Resolve.bakeDamagePatternRecipient stores one effect per recipient. Then
+  -- the numbers the effect fixes as it is stored, and the slots its Filters
+  -- name, captured into the row.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) ->
     joinSlots
       [ joinSlots (fmap (\slot -> Map.singleton slot SlotArity.Many) (PlayerEffect.boundRecipientSlots playerEffect)),
         joinSlots (fmap quantitySlots (PlayerEffect.resolutionQuantitiesIn playerEffect)),
         playerEffectFilterSlots playerEffect
       ]
-  -- RequireAttack's reading below, for a Matching blocker or class.
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker _) -> joinTwo (durationSlots duration) (joinTwo (matchingSlots blocker) (foldMap matchingSlots attacker))
   Effect.Prohibit (Prohibit.MkProhibit _ duration affected) -> joinTwo (durationSlots duration) (matchingSlots affected)
-  -- RequireAttack's reading below; a slot naming the defenders is reported at
-  -- the head.
   Effect.ForbidAttack (ForbidAttack.MkForbidAttack duration affected aimedAt) -> joinTwo (durationSlots duration) (joinTwo (matchingSlots affected) (foldMap filterSlotsOf (aimedAt >>= AimedAt.permanents)))
-  -- The class is a FILTER read, RequireAttack's Matching arm below.
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred _) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (filterSlotsOf barred))
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (foldMap conditionSlots while))
-  -- CR 508.1b's two sides are reported at the head when a ref names the
-  -- creatures; a Matching class is a FILTER read, Search's, and the Duration is
-  -- ModifyTarget's -- Taunt's "target player" is read by both and nothing else.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration attacker _) ->
     joinTwo (durationSlots duration) (matchingSlots attacker)
   Effect.CreateEmblem {} -> Map.empty
-  -- CR 726.1's crown names a target slot only in the InSlot arm.
   Effect.BecomeMonarch target -> monarchTargetSlots (Crowned.player target)
-  -- CR 727.1 names no target slot at all: neither InitiativeTarget arm reads one.
   Effect.TakeTheInitiative _ -> Map.empty
-  -- A READ: the slot names the permanent gaining the designation. CR 701.37c's
-  -- X is an AMOUNT the same resolution may have bound, Effect.Create's count
-  -- posture, so its own slots are joined in.
+  -- CR 701.37c's X is an amount the same resolution may have bound.
   Effect.Designate (Designate.MkDesignate _ slot value) -> joinTwo (oneSlot slot) (joinSlots (fmap quantitySlots (Foldable.toList value)))
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ slot) -> oneSlot slot
   Effect.Undesignate _ -> Map.empty
-  -- The permanents are the effect's ObjectRef, read at the head through
-  -- effectObjectRefs. WHICH half is chosen at resolution and is no slot of any
-  -- kind.
+  -- WHICH half is chosen at resolution and is no slot.
   Effect.SetHalfLocked _ -> Map.empty
-  -- A READ, Designate's: the slot names where the counter goes.
   Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () () ()) -> oneSlot slot
   Effect.BecomeProtector slot -> oneSlot slot
   Effect.Mentor slot -> oneSlot slot
@@ -1648,60 +1378,43 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.AttachAsThoughCreature slot -> oneSlot slot
   Effect.AttachTarget (AttachTarget.MkAttachTarget slot _) -> oneSlot slot
   Effect.AttachTargetToEach (AttachTarget.MkAttachTarget slot _) -> oneSlot slot
-  -- Two READS: the binding the entrant sits in and the slot the card targeted.
-  -- Both are read rather than bound, so both belong here; CardSpec's
-  -- declared-equals-read lint subtracts the reserved `became` from this side.
+  -- Two READS. CardSpec's declared-equals-read lint subtracts the reserved
+  -- `became` from this side.
   Effect.AttachBound (AttachBound.MkAttachBound subject destination) -> joinSlots [oneSlot subject, oneSlot destination]
-  -- The movers are effectObjectRefs' half; the destination FILTER is a read like
-  -- Search's (Glamer Spinners' "with the same controller" as its target).
   Effect.AttachAll (AttachAll.MkAttachAll _ destination) -> filterSlotsOf destination
-  -- CR 730.1/730.1b: the slot is a DEFINITION (the subgame's winner), not a read.
+  -- CR 730.1/730.1b: the slot is a DEFINITION (the subgame's winner).
   Effect.PlaySubgame _ -> Map.empty
-  -- The slot is a DEFINITION, chosen as this effect is applied (CR 608.2d); the
-  -- excluded players are a READ at arity MANY, as EachPlayerExcept's are, and
-  -- the narrowing Filter's reads are joined as a sweep's.
+  -- The slot is a DEFINITION (CR 608.2d); the excluded players and the
+  -- narrowing Filter are READS.
   Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
-  -- A DEFINITION only, for ChoosePlayer's reason.
+  -- A DEFINITION only.
   Effect.ChooseGroup _ -> Map.empty
-  -- The slot is a DEFINITION; the excluded players are effectPlayerRefs' half.
+  -- The slot is a DEFINITION.
   Effect.ChoosePlayerAtRandom _ -> Map.empty
-  -- The slot is a DEFINITION; the reads are the Filter's.
+  -- The slot is a DEFINITION.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
-  -- The slot is a DEFINITION; the reads are the act's, the ceiling's and the
-  -- Filter's, and the chooser is a PlayerRef, reported at the head with every
-  -- other one.
+  -- The slot is a DEFINITION.
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) ->
     joinSlots (maybe Map.empty pickedActSlots act : filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
-  -- A definition for the result slot (boundSlots below), but the instruction's
-  -- own count and CR 706.2 modifier are reads of what an earlier effect of this
-  -- resolution bound (CR 608.2c). A regression fence, like the two arms below:
-  -- leaving this Map.empty leaves Neverwinter Hydra's and Gale's Redirection's
-  -- scenarios green.
+  -- The result slot is a DEFINITION, but the count and CR 706.2 modifier read
+  -- what an earlier effect of this resolution bound (CR 608.2c). A regression
+  -- fence, like the two arms below.
   Effect.RollDie rollDie -> quantitySlots (RollDie.count rollDie) <> maybe Map.empty quantitySlots (RollDie.modifier rollDie)
-  -- And a DEFINITION too, on top of the slots the coin count reads.
+  -- The result slot is a DEFINITION.
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
     FlipCount.Coins coins -> quantitySlots coins
     FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> quantitySlots coins
     FlipCount.UntilLoss {} -> Map.empty
-  -- The slots the turn count reads (Ral Zarek's tally of heads).
   Effect.TakeExtraTurn takeExtraTurn -> quantitySlots (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> Map.empty
   Effect.Ante {} -> Map.empty
-  -- The slots the ticket-cost cap reads (Pin Collection's X).
   Effect.PutSticker putSticker -> foldMap quantitySlots (PutSticker.ticketCap putSticker)
   Effect.SetOwner {} -> Map.empty
   Effect.ExchangeOwnership {} -> Map.empty
-  -- The arm above's library read, reported at the head; nothing is shuffled into
-  -- it, so there is no ref beside it either.
   Effect.Shuffle {} -> Map.empty
-  -- The REFERENCE alone: the caster is a PlayerRef and is reported at the head.
-  -- This one is a read, bound by an earlier effect of the list (CR 400.7) where
-  -- it names a slot at all.
-  -- And the slots Rod of Absorption's total reads (its X), and those CR
-  -- 702.85a's restriction reads (Electrodominance's X).
+  -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
   Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _) -> joinSlots [maybe Map.empty objectRefSlots ref, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
-  -- A reference pick's bound, CreateCopy's originalQuantities.
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
@@ -1709,31 +1422,26 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- What the body reads from outside the loop, and what its per-member gate
   -- reads. The loop's own member slot, what an earlier body instruction bound,
   -- Binding.chosenForOthers and a loop over numbers' Binding.gatePlayers are
-  -- the loop's own definitions (boundSlots below), so they are no read: an
-  -- optional clause holding only such reads would otherwise be judged inert
-  -- before the loop has run (Parun.Engine.Resolve.clauseIsInert; Bruna, Light
-  -- of Alabaster).
+  -- the loop's own definitions, so no read: an optional clause holding only
+  -- such reads would otherwise be judged inert before the loop has run
+  -- (Parun.Engine.Resolve.clauseIsInert).
   Effect.ForEach loop@(ForEach.MkForEach _ _ slot _ _ gate _ _) -> joinTwo (maybe Map.empty payGateSlots gate) (sequenceSlots (Set.fromList [slot, Binding.chosenForOthers]) (Foldable.toList (Children.loopBodies loop)))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate _) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.insert slot (foldMap (const (Set.singleton Binding.gatePlayers)) gate)) (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifDone <> ifAgain)))
-  -- What the process and the "if" read, and the condition itself: a read of
-  -- what the process bound, which boundSlots below defines.
+  -- The condition reads what the process bound, which boundSlots defines.
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> joinSlots (conditionSlots condition : fmap slotsOf (Foldable.toList (process <> ifHolds)))
   Effect.Heal _ -> Map.empty
   Effect.ChooseNewTargets _ -> Map.empty
   Effect.ChangeTargets _ -> Map.empty
 
 -- Every PlayerRef nested in a Duration: the seat CR 611.2a's window is counted
--- against. durationSlots' twin one type over, and read by effectPlayerRefs
--- rather than here, so the slot it names reaches Parun.EffectLintSpec's singly-read classification the way every other
--- reference does.
+-- against. Read by effectPlayerRefs, so the slot it names reaches
+-- Parun.EffectLintSpec's singly-read classification.
 durationPlayerRefs :: Duration.Duration -> [PlayerRef.PlayerRef]
 durationPlayerRefs duration = case duration of
   Duration.UntilEndOfNextTurnOf ref -> [ref]
   Duration.UntilNextTurnOf ref -> [ref]
-  -- The seat the WINDOW is counted against, read exactly as the arm above's is.
   Duration.DuringNextOf next -> [NextWindowOf.player next]
-  -- CR 109.5's "you" is no reference at all.
   Duration.DuringYourNextTurn -> []
   Duration.DuringThatExtraTurn -> []
   Duration.DuringThatCombatPhase _ -> []
@@ -1743,18 +1451,15 @@ durationPlayerRefs duration = case duration of
   Duration.UntilNextStepOf next -> [NextStepOf.player next]
   Duration.UntilEndOfYourNextTurn -> []
   Duration.UntilEndOfNextTurn -> []
-  -- A Condition's own references are Quantity.bakePlayerRef's half, reached
-  -- through conditionSlots rather than through a list of references.
+  -- A Condition's own references are reached through conditionSlots.
   Duration.ForAsLongAs _ _ -> []
   Duration.UntilPaid untilPaid -> [UntilPaid.payer untilPaid]
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
   Duration.UntilUsed _ -> []
-  -- A criterion's seats are Filter atoms, reached through durationSlots.
   Duration.UntilEvent _ -> []
 
--- CR 610.3: the one object whose leaving ends the move
--- (Parun.Engine.MoveDuration.watchedObject).
+-- CR 610.3: the one object whose leaving ends the move.
 moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName SlotArity.SlotArity
 moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
@@ -1770,8 +1475,6 @@ durationSlots duration = case duration of
   Duration.UntilNextStepOf next -> playerRefSlots (NextStepOf.player next)
   Duration.UntilEndOfYourNextTurn -> Map.empty
   Duration.UntilEndOfNextTurn -> Map.empty
-  -- The seat the window is counted against, read exactly as every other
-  -- PlayerRef position is (CR 601.2c).
   Duration.UntilEndOfNextTurnOf ref -> playerRefSlots ref
   Duration.UntilNextTurnOf ref -> playerRefSlots ref
   Duration.DuringNextOf next -> playerRefSlots (NextWindowOf.player next)
@@ -1779,29 +1482,25 @@ durationSlots duration = case duration of
   Duration.DuringThatExtraTurn -> Map.empty
   Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
-  -- A Cost reads no slot: the activation cost of an ability is not walked by
-  -- modeSlots either, and CR 116.2c's price is paid outside any resolution, so
-  -- there is no binding environment for it to name. The payer is a reference,
-  -- durationPlayerRefs' half.
+  -- A Cost reads no slot: CR 116.2c's price is paid outside any resolution, so
+  -- there is no binding environment for it to name.
   Duration.UntilPaid _ -> Map.empty
   Duration.UntilEndOfCombat -> Map.empty
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
-  -- No slot either: Expiry.WhenUsed reads the effect's own Filter, which is
-  -- walked wherever that effect's payload is (Parun.Engine.PlayerEffect), not
-  -- here. The slot it may name is WRITTEN, after the resolution (boundSlots).
+  -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
+  -- effect's payload is. The slot it may name is WRITTEN (boundSlots).
   Duration.UntilUsed _ -> Map.empty
-  -- CR 611.2a: a cast's criterion may name a seat by slot, which
+  -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
   Duration.UntilEvent DurationEvent.SourceTurnedFaceDown -> Map.empty
   Duration.UntilEvent DurationEvent.Planeswalked {} -> Map.empty
   Duration.UntilEvent DurationEvent.SourceExiledCard -> Map.empty
   Duration.UntilEvent DurationEvent.SourceLeftBattlefield -> Map.empty
   Duration.UntilEvent (DurationEvent.SpellCast criterion) -> filterSlotsOf criterion
-  -- CR 601.2i / 400.7: the card the slot bound, baked the same way.
+  -- CR 601.2i / 400.7: baked the same way.
   Duration.UntilEvent (DurationEvent.BoundCardCast slot) -> oneSlot slot
   Duration.UntilEvent (DurationEvent.CardCast _) -> Map.empty
 
--- Both sides of a comparison are a Quantity, and either may read a slot.
 conditionSlots :: Condition.Type.Condition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 conditionSlots condition = case condition of
   Condition.Type.Compares c ->
@@ -1811,117 +1510,80 @@ conditionSlots condition = case condition of
   Condition.Type.During _ -> Map.empty
   Condition.Type.IsNumber _ measured -> quantitySlots measured
 
--- Everything one waiting ROW can name a slot with: the Filters and the Quantities
--- of its pattern and its rewrite. ONE declaration for THREE consumers:
--- replacementRowSlots reports it as what the effect reads (CR 603.3b),
--- installDamageRow and the Effect.Replace arm restrict what the row CAPTURES to
--- it, and referredToSources reads that map back (CR 609.7a). A read missing here
--- is one the row cannot answer at the event, and neither -Werror nor the card
--- dataflow lint catches it.
+-- Everything one waiting ROW can name a slot with: the Filters and the
+-- Quantities of its pattern and its rewrite. Read by replacementRowSlots
+-- (CR 603.3b), by installDamageRow and the Effect.Replace arm, which restrict
+-- what the row CAPTURES to it, and by referredToSources (CR 609.7a). A read
+-- missing here is one the row cannot answer at the event, and neither -Werror
+-- nor the card dataflow lint catches it, so no wildcard.
 --
--- SYNTACTIC rather than per-reader: a slot NAME anywhere in the row's data is an
--- object it refers to, whether or not a reader builds a slot-aware Filter.Context
--- today.
---
--- No wildcard. The nested EFFECTS a rewrite or a CR 615.5 rider carries are
--- replacementRowEffects' answer.
+-- SYNTACTIC rather than per-reader: a slot NAME anywhere in the row's data is
+-- an object it refers to, whether or not a reader builds a slot-aware
+-- Filter.Context today. The nested EFFECTS are replacementRowEffects' answer.
 replacementRowReads :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 replacementRowReads re = case re of
-  -- The rewrite is a Zone, a LibraryPosition and Bools (Parun.Types.ZoneChangeR),
-  -- plus a linked trigger's effects replacementRowEffects answers for; only
-  -- the arrival counters' amounts can name a slot beside the pattern.
+  -- Only the arrival counters' amounts can name a slot beside the pattern.
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR pat _ _ _ _ _ counters _) -> ([ZoneChangePattern.whatObject pat], foldMap (Map.elems . WithCounters.counters) counters)
   ReplacementEffect.EntryR (EntryR.MkEntryR pat rewrite) -> addFilter pat (entryRewriteReads rewrite)
   ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _) ->
     let (filters, quantities) = damageRewriteReads rewrite
      in (DamagePattern.whatSource pat : (Maybe.maybeToList (DamagePattern.whatRecipient pat) <> filters), foldMap (pure . ComparedTo.threshold) (DamagePattern.whatAmount pat) <> quantities)
-  -- CR 614.1a's printed subject (Pyramids' "target land"); the rewrite's
-  -- instead-effects are replacementRowEffects' answer.
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching _) -> (Maybe.maybeToList matching, [])
-  -- The rewrite is one Scaling, which is a constructor and a Natural.
   ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> ([CounterPattern.onWhat pat], [])
-  -- The pattern's Filter over what the token is; the scaling is a number and
-  -- the appended token is card data of its own, so neither reads a slot.
-  -- CR 707.2: so does the permanent a copying row names.
+  -- The appended token is card data of its own, but a copying row names a
+  -- permanent (CR 707.2).
   ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _ _) -> (TokenPattern.whatToken pat : foldMap tokenPlusReads plus, [])
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR pat _ _ rewrite) -> addFilter pat (turnUpRewriteReads rewrite)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.AsCopy asCopy)) -> addFilter pat (asCopyReads asCopy)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.ChooseQuality quality)) -> (pat : chosenQualityReads quality, [])
-  -- The effects are replacementRowEffects' answer.
   ReplacementEffect.TransformR (TransformR.MkTransformR pat _) -> ([pat], [])
   ReplacementEffect.SetInMotionR _ -> ([], [])
-  -- CR 614.1a's printed subject; the instead-effects are replacementRowEffects'
-  -- answer.
   ReplacementEffect.UntapR (UntapR.MkUntapR matching _ _) -> (Maybe.maybeToList matching, [])
-  -- A LifeLossPattern is one ControllerRelation and one LifeLossCause, and no arm
-  -- of LifeLossRewrite carries a Filter or a Quantity: no read at all.
   ReplacementEffect.LifeLossR {} -> ([], [])
-  -- One ControllerRelation and one Scaling: no read at all, LifeLossR's answer.
   ReplacementEffect.LifeGainR {} -> ([], [])
-  -- The Filter over the permanent; the kind and the floor read no slot.
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
-  -- The cause's source Filter, plus what the REWRITE carries, which
-  -- drawRewriteReads below reports.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
   ReplacementEffect.InstructionR {} -> ([], [])
   ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
-  -- One ControllerRelation; the effects run instead are replacementRowEffects'.
   ReplacementEffect.GameLossR {} -> ([], [])
   ReplacementEffect.CounteringR {} -> ([], [])
   ReplacementEffect.PlaneswalkR {} -> ([], [])
   ReplacementEffect.PhaseR _ -> ([], [])
 
--- A row's pattern Filter joined onto what its rewrite reads.
 addFilter :: Filter.Type.Filter Keyword.Type.Keyword -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity]) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 addFilter filter_ (filters, quantities) = (filter_ : filters, quantities)
 
--- What an ENTRY rewrite reads, beside its row's pattern. No wildcard,
--- replacementRowReads' discipline. Every arm is a REGRESSION FENCE: no
--- Effect.Replace row in data/cards/ carries a rewrite naming a slot, but a read
--- left out is a slot the installed row does not carry, answered vacuously at the
--- event.
+-- No wildcard. Every arm is a REGRESSION FENCE: no Effect.Replace row in
+-- data/cards/ carries a rewrite naming a slot, but a read left out is a slot
+-- the installed row does not carry, answered vacuously at the event.
 entryRewriteReads :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 entryRewriteReads rewrite = case rewrite of
-  -- CR 707.9e's additional counters are Quantities beside the eligible filter,
-  -- and read at the entry exactly as the CR 614.1c row's below are.
   EntryRewrite.AsCopy asCopy -> asCopyReads asCopy
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
   EntryRewrite.ChoosePlayer {} -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
-  -- CR 614.1c's count per kind, evaluated as the row applies and against the ROW's
-  -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
-  -- reads the captured map. The KINDS beside them cannot name a slot.
+  -- CR 614.1c's counts are evaluated as the row applies, against the ROW's
+  -- Context, so a Quantity.InSlot in one reads the captured map.
   EntryRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
   EntryRewrite.ChoiceOfCounters choice -> ([], Map.elems (WithCounters.counters (ChoiceOfCounters.from choice)))
-  -- The permanents the kinds are read off, judged in the ROW's Context too.
   EntryRewrite.WithCounterOfEachKind filter_ -> ([filter_], [])
-  -- The counter half is WithCounters' answer, and CR 614.1c's granted keywords
-  -- name no slot: a keyword may CARRY a Filter (CR 702.14c's landwalk), and that
-  -- Filter is judged against the board rather than against a resolution's
-  -- bindings -- the answer AsCopy's exceptions get above, whose CR 707.9a
-  -- keywords are not reported either. A quoted ability's slots are its own,
-  -- bound when IT resolves, CopyException.GainAbility's answer.
+  -- A granted keyword names no slot: a Filter it carries (CR 702.14c) is judged
+  -- against the board, not a resolution's bindings. A quoted ability's slots
+  -- are its own, bound when IT resolves.
   EntryRewrite.EntersWith entersWith -> ([], foldMap (Map.elems . WithCounters.counters) (EntersWith.counters entersWith))
   EntryRewrite.UnderControlOf _ -> ([], [])
-  -- The permanents the sacrifice may take, and beside them CR 702.82a's
-  -- per-sacrifice multiplier and CR 613.2a's size, Quantities that may name a
-  -- slot exactly as the WithCounters arm above is.
   EntryRewrite.ActOnPermanents sacrifice -> ([ActOnPermanents.filter sacrifice], ActOnPermanents.each sacrifice : foldMap (\pt -> [CharacteristicPT.power pt, CharacteristicPT.toughness pt]) (ActOnPermanents.size sacrifice))
   EntryRewrite.PayToEnter payment -> ([PayToEnter.filter payment], [])
-  -- The cards the reveal may show, the sacrifice's shape one zone over.
   EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])
-  -- The cards the exile may take, and the count beside them, a Quantity read at
-  -- the entry exactly as the WithCounters arm's above is.
   EntryRewrite.ExileFromGraveyard exile -> ([ExileFromGraveyard.filter exile], Foldable.toList (HowMany.quantity (ExileFromGraveyard.count exile)) <> [ExileFromGraveyard.each exile])
-  -- The destinations the entering permanent may arrive attached to, the arm
-  -- above's shape one zone over: a Filter over battlefield permanents, reported
-  -- here although an entry replacement has no resolution whose slots it could
-  -- name (Parun.Engine.Event.Core evaluates it under a bare Filter.contextFor).
+  -- Reported although an entry replacement has no resolution whose slots it
+  -- could name: Parun.Engine.Event.Core evaluates it under a bare
+  -- Filter.contextFor.
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
@@ -1934,8 +1596,6 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.EntersTapState _ -> ([], [])
   EntryRewrite.Prepared -> ([], [])
   EntryRewrite.EntersAttacking -> ([], [])
-  -- The price's Filter, and the waiver's Quantities, asked at the entry as the
-  -- WithCounters arm's are.
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) ->
     let waived = foldMap conditionQuantities unless_ <> foldMap (Map.elems . WithCounters.counters) counters
      in case price of
@@ -1944,17 +1604,13 @@ entryRewriteReads rewrite = case rewrite of
           EntryPrice.Behold filter_ -> ([filter_], waived)
           EntryPrice.ReturnToHand filter_ -> ([filter_], waived)
           EntryPrice.PutExiledIntoGraveyard exiled -> ([ExiledToGraveyard.filter exiled], waived)
-  -- The cap, a Quantity read at the entry as the WithCounters arm's is.
   EntryRewrite.PayAnyLife cap -> ([], Foldable.toList cap)
   EntryRewrite.EntersTransformed -> ([], [])
-  -- The nested effects' reads are replacementRowEffects' answer rather than this
-  -- one's, for the reason replacementRowReads' header gives.
+  -- The nested effects' reads are replacementRowEffects' answer.
   EntryRewrite.RunEffects _ _ -> ([], [])
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteReads rewrites
 
--- What a TURN-UP rewrite reads. entryRewriteReads' two shapes and its discipline:
--- CR 702.37b's count is evaluated against the row's Context, and CR 303.4k's host
--- description is a Filter.
+-- No wildcard, as in entryRewriteReads.
 turnUpRewriteReads :: TurnUpRewrite.TurnUpRewrite ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
@@ -1964,9 +1620,7 @@ turnUpRewriteReads rewrite = case rewrite of
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
 -- amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
--- domain's slot (CR 608.2h), as the IsBound atom reading the same slot. The
--- duration names no slot -- every arm an AsCopy states is one durationSlots
--- answers empty for.
+-- domain's slot (CR 608.2h). Every duration an AsCopy states names no slot.
 asCopyReads :: AsCopy.AsCopy ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 asCopyReads asCopy =
   let clause part = foldMap conditionQuantities (CopyClause.condition part) <> foldMap (Map.elems . WithCounters.counters) (CopyClause.counters part)
@@ -1976,11 +1630,10 @@ asCopyReads asCopy =
         CopyDomain.InPile _ -> []
    in (AsCopy.eligible asCopy : domain, Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
 
--- Every Quantity a Condition holds, those nested under a disjunction or a
--- conjunction included. A Quantity carries card text on two axes, the Filter of
--- every Count under it and the Filter a CR 122.1b keyword counter hides under
--- its CounterKind, so a traversal that reaches a Condition's Counts directly
--- misses the second.
+-- Every Quantity a Condition holds. A Quantity carries card text on two axes,
+-- the Filter of every Count under it and the Filter a CR 122.1b keyword counter
+-- hides under its CounterKind: a traversal reaching a Condition's Counts
+-- directly misses the second.
 conditionQuantities :: Condition.Type.Condition -> [Quantity.Type.Quantity]
 conditionQuantities condition = case condition of
   Condition.Type.Compares c -> [Compares.measured c, Compares.threshold c]
@@ -1989,15 +1642,12 @@ conditionQuantities condition = case condition of
   Condition.Type.During _ -> []
   Condition.Type.IsNumber _ measured -> [measured]
 
--- What a DRAW rewrite reads, entryRewriteReads' discipline. SYNTACTIC: a slot
--- NAME is declared though Filter.IsBound answers nothing for a card outside the
--- game (CR 400.11c).
+-- SYNTACTIC: a slot NAME is declared though Filter.IsBound answers nothing for
+-- a card outside the game (CR 400.11c).
 drawRewriteReads :: DrawRewrite.DrawRewrite effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 drawRewriteReads rewrite = case rewrite of
   DrawRewrite.GainLife _ -> ([], [])
   DrawRewrite.FromOutsideTheGame payload -> ([FromOutsideTheGame.filter payload], [])
-  -- CR 702.52a's dredge carries a bare count: no Filter, and the N is the
-  -- keyword's own rather than a Quantity a slot could name.
   DrawRewrite.Dredge _ -> ([], [])
   DrawRewrite.YouDraw -> ([], [])
   DrawRewrite.OthersMayPayLife _ -> ([], [])
@@ -2008,12 +1658,10 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.KeepOneOfTopThenDraw keep -> ([], Foldable.toList keep)
   DrawRewrite.RunEffects _ _ -> ([], [])
 
--- The slots a player effect's own Filters read (a Filter.IsBound), through
--- Parun.Engine.Children's walk: what slotsOf reports for Effect.AffectPlayers and
--- what Parun.Engine.Resolve.Arms.Objects.affectPlayers captures into the stored
--- row, replacementRowSlots' posture (Vexing Shusher's "target spell"). A
--- spend-as-though clause's Filters too, which the player walk passes whole: Grell
--- Philosopher's "those abilities" is IsBound Binding.thisAbility.
+-- The slots a player effect's own Filters read: what slotsOf reports for
+-- Effect.AffectPlayers and what Parun.Engine.Resolve.Arms.Objects.affectPlayers
+-- captures into the stored row. The player walk passes a spend-as-though clause
+-- whole, so its Filters are walked here.
 playerEffectFilterSlots :: PlayerEffect.Type.PlayerEffect -> Map.Map SlotName.SlotName SlotArity.SlotArity
 playerEffectFilterSlots =
   let filters :: Filter.Type.Filter Keyword.Type.Keyword -> Functor.Const [Map.Map SlotName.SlotName SlotArity.SlotArity] (Filter.Type.Filter Keyword.Type.Keyword)
@@ -2021,32 +1669,24 @@ playerEffectFilterSlots =
       spending = Children.spendManaAsThoughChildren Children.manaLeaves {Children.manaCriterion = filters}
    in joinSlots . Functor.getConst . Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = filters, Children.playerSpending = spending}
 
--- replacementRowReads as a slot map. Arity One for every FILTER read, a
--- Filter.IsBound being a membership test rather than a target slot; the QUANTITY
--- half is quantitySlots' answer, so a Quantity.InSlot reports SlotArity.Amount --
--- CR 614.1c's WithCounters, CR 702.37b's and DrawRewrite.KeepOneOfTopThenDraw's
--- count can carry one, as can a damage Scale's AddMore. The two capture sites take Map.keysSet, so the arity reaches only slotsOf's
--- Replace arm.
+-- replacementRowReads as a slot map. The two capture sites take Map.keysSet, so
+-- the arity reaches only slotsOf's Replace arm.
 replacementRowSlots :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 replacementRowSlots re =
   let (filters, quantities) = replacementRowReads re
       nested = Map.withoutKeys (joinSlots (fmap slotsOf (replacementRowEffects re))) (replacedEventSlots re)
    in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> [nested] <> fmap relationSlots (relationsOf re))
 
--- The reserved slots the REPLACED event binds for a row's nested effects,
--- riderSlotsOf's exemption one carrier over: they are no read of the installing
--- resolution. Parun.Engine.Resolve.Effect.runDamageRewriteEffect publishes a
--- damage row's amount under Binding.eventAmount, Soul Echo's "for each 1 damage
--- ... remove an echo counter"; Parun.AbilitySlotLintSpec's "no dangling
--- triggered-ability slot" fails without it. Every other row exempts nothing, so
--- its reads stay declared.
+-- The reserved slots the REPLACED event binds for a row's nested effects, so no
+-- read of the installing resolution:
+-- Parun.Engine.Resolve.Effect.runDamageRewriteEffect publishes a damage row's
+-- amount (Parun.AbilitySlotLintSpec).
 replacedEventSlots :: ReplacementEffect.ReplacementEffect card ability effect -> Set.Set SlotName.SlotName
 replacedEventSlots re = case re of
   ReplacementEffect.DamageR _ -> Set.singleton Binding.eventAmount
   _ -> Set.empty
 
--- The slot a ControllerRelation.InSlot names, at arity Many: the install bakes
--- every player the slot holds (Parun.Engine.Resolve.Arms.Objects's Effect.Replace arm).
+-- Arity Many: the install bakes every player the slot holds.
 relationSlots :: ControllerRelation.ControllerRelation -> Map.Map SlotName.SlotName SlotArity.SlotArity
 relationSlots rel = case rel of
   ControllerRelation.InSlot slot -> Map.singleton slot SlotArity.Many
@@ -2055,16 +1695,14 @@ relationSlots rel = case rel of
   ControllerRelation.Among _ -> Map.empty
   ControllerRelation.Neighbor _ _ -> Map.empty
 
--- Every ControllerRelation one row's pattern carries.
 relationsOf :: ReplacementEffect.ReplacementEffect card ability effect -> [ControllerRelation.ControllerRelation]
 relationsOf = Functor.getConst . overRelations (Functor.Const . pure)
 
 -- CR 614.1: every ControllerRelation one row's pattern carries, as a traversal,
--- so the read above and the install's bake cannot disagree about where they sit.
+-- so relationsOf and the install's bake cannot disagree about where they sit.
 --
--- No wildcard, replacementRowReads' discipline: an arm whose pattern comes to
--- carry a relation must answer here, or an InSlot in it is never baked and admits
--- nobody.
+-- No wildcard: an arm whose pattern comes to carry a relation must answer here,
+-- or an InSlot in it is never baked and admits nobody.
 overRelations :: (Applicative f) => (ControllerRelation.ControllerRelation -> f ControllerRelation.ControllerRelation) -> ReplacementEffect.ReplacementEffect card ability effect -> f (ReplacementEffect.ReplacementEffect card ability effect)
 overRelations f re =
   let overSubject subject = case subject of
@@ -2088,7 +1726,7 @@ overRelations f re =
           let pat = LifeLossR.matching r
            in (\w -> ReplacementEffect.LifeLossR r {LifeLossR.matching = pat {LifeLossPattern.whose = w}}) <$> f (LifeLossPattern.whose pat)
         ReplacementEffect.LifeGainR r -> (\w -> ReplacementEffect.LifeGainR r {LifeGainR.whose = w}) <$> f (LifeGainR.whose r)
-        -- CR 109.5's relation rides the Filter (Filter.HeldBy Holder.Controller), EntryR's answer.
+        -- The relation rides the Filter (CR 109.5).
         ReplacementEffect.CounterLossR _ -> pure re
         ReplacementEffect.DrawR r -> (\w -> ReplacementEffect.DrawR r {DrawR.whose = w}) <$> f (DrawR.whose r)
         ReplacementEffect.DrawCountR r -> (\w -> ReplacementEffect.DrawCountR r {DrawCountR.whose = w}) <$> f (DrawCountR.whose r)
@@ -2104,8 +1742,8 @@ overRelations f re =
         ReplacementEffect.DamageR r ->
           let pat = DamageR.matching r
            in (\w -> ReplacementEffect.DamageR r {DamageR.matching = pat {DamagePattern.whoRecipient = w}}) <$> traverse f (DamagePattern.whoRecipient pat)
-        -- CR 109.5's relation rides EntryR's Filter (Filter.HeldBy Holder.Controller); the
-        -- other four name no player at all.
+        -- EntryR's relation rides its Filter (CR 109.5); the other four name no
+        -- player.
         ReplacementEffect.EntryR _ -> pure re
         ReplacementEffect.DestructionR _ -> pure re
         ReplacementEffect.TurnUpR _ -> pure re
@@ -2114,31 +1752,21 @@ overRelations f re =
         ReplacementEffect.SetInMotionR _ -> pure re
         ReplacementEffect.UntapR _ -> pure re
 
--- The card-authored effect programs one waiting row carries: CR 614.1c's "as
--- [this permanent] enters, [do something]", CR 614.1a's "instead [do
--- something]", and CR 615.5's additional effect on a DamageR.
+-- The card-authored effect programs one waiting row carries (CR 614.1a, 614.1c,
+-- 615.5).
 --
--- Apart from replacementRowReads because what a nested effect reads is
--- slotsOf's answer, which each consumer wants through its own recursion.
---
--- No wildcard: an arm that comes to nest a program must answer here rather than
--- have its reads go undeclared.
---
--- Proved by Synthetic Proxy Strike's scenario under
--- data/scenarios/damage-replacement/: dropping this answer leaves its nested
--- Destroy's slot unannounced at cast (CR 601.2c) and uncaptured at install (CR
--- 609.7a).
+-- No wildcard: an arm that comes to nest a program must answer here, or its
+-- reads go undeclared: a slot unannounced at cast (CR 601.2c) and uncaptured at
+-- install (CR 609.7a; data/scenarios/damage-replacement/).
 replacementRowEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRowEffects re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entryRewriteEffects rewrite
-  -- CR 615.5's rider and CR 614.1a's instead-effects both, and in that order:
-  -- the rider is the card's own field beside the rewrite.
+  -- CR 615.5's rider, then CR 614.1a's instead-effects.
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _ _) -> Foldable.toList riders <> damageRewriteEffects rewrite
-  -- CR 603.11's linked trigger resolves as its own ability, entryRewriteEffects'
-  -- reason for AsCopy's. A redirect's riders (CR 614.6) are printed only on
-  -- static abilities in data/cards/, which no resolution installs.
+  -- CR 603.11's linked trigger resolves as its own ability. A redirect's riders
+  -- (CR 614.6) are printed only on static abilities in data/cards/, which no
+  -- resolution installs.
   ReplacementEffect.ZoneChangeR _ -> []
-  -- CR 614.1a's instead-effects (Crackling Emergence).
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.RunEffects effects -> Foldable.toList effects
     DestructionRewrite.Regenerate rider -> Foldable.toList rider
@@ -2149,11 +1777,9 @@ replacementRowEffects re = case re of
   ReplacementEffect.TokenR _ -> []
   ReplacementEffect.TurnUpR _ -> []
   ReplacementEffect.AttachR _ -> []
-  -- CR 701.27i's "as [this permanent] transforms, [do something]".
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer _)) -> []
   ReplacementEffect.SetInMotionR _ -> []
-  -- CR 614.1a's instead-effects (Edge of Malacol).
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite) -> case rewrite of
     UntapRewrite.RunEffects effects -> Foldable.toList effects
     UntapRewrite.RemoveStunCounter -> []
@@ -2168,26 +1794,21 @@ replacementRowEffects re = case re of
   ReplacementEffect.DieRollR _ -> []
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
-  -- CR 614.1a's "instead [do something]" for a loss of the game (Lich's Mirror).
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
-  -- CR 614.1a's "instead [do something]" for a countering (Guile).
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
-  -- CR 614.10b's action after a skip (Time Vault).
   ReplacementEffect.PhaseR r -> (case PhaseR.rewrite r of PhaseRewrite.Skip -> []; PhaseRewrite.MaySkipFor effects -> Foldable.toList effects)
 
--- The filters a choice of a quality reads (Children.chosenQualityChildren).
 chosenQualityReads :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> [Filter.Type.Filter Keyword.Type.Keyword]
 chosenQualityReads = Functor.getConst . Children.chosenQualityChildren (const (Functor.Const [])) (const (Functor.Const [])) (\filter_ -> Functor.Const [filter_])
 
--- The program an ENTRY rewrite runs. entryRewriteReads' discipline: no wildcard,
--- so a second arm that nests one is asked here rather than losing its reads.
+-- No wildcard: a second arm that nests a program must answer here.
 entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RunEffects _ effects -> Foldable.toList effects
-  -- CR 707.9g's linked trigger is not run by the rewrite: it resolves as its own
-  -- ability, under the bindings Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so
-  -- nothing it reads is the row's to capture.
+  -- CR 707.9g's linked trigger resolves as its own ability, under the bindings
+  -- Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so nothing it reads is
+  -- the row's to capture.
   EntryRewrite.AsCopy _ -> []
   EntryRewrite.ChoiceOf _ -> []
   EntryRewrite.ChoiceByCoinFlip _ -> []
@@ -2220,8 +1841,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.EntersTransformed -> []
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteEffects rewrites
 
--- The program a DAMAGE rewrite runs. entryRewriteEffects' twin, and its
--- discipline: no wildcard.
+-- No wildcard: a second arm that nests a program must answer here.
 damageRewriteEffects :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.RunEffects effects ifCant -> Foldable.toList (effects <> ifCant)
@@ -2240,11 +1860,6 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.AlsoToSourceController -> []
   DamageRewrite.HealSourceFirst -> []
 
--- What a damage REWRITE reads, entryRewriteReads' twin: CR 614.9's printed
--- destination, a Filter, and CR 702.64a's ceiling, a Quantity read against the
--- row's Context as each event applies (Parun.Engine.Event's PreventUpTo arm).
--- No wildcard, replacementRowSlots' discipline: a later rewrite describing
--- something must answer here rather than have its slot reads go undeclared.
 tokenPlusReads :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Type.Keyword]
 tokenPlusReads plus = case plus of
   TokenPlus.One _ -> []
@@ -2252,6 +1867,8 @@ tokenPlusReads plus = case plus of
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
 
+-- No wildcard: a later rewrite describing something must answer here, or its slot
+-- reads go undeclared.
 damageRewriteReads :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 damageRewriteReads rewrite = case rewrite of
   DamageRewrite.RedirectMatching f -> ([f], [])
@@ -2264,45 +1881,36 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> ([], [])
   DamageRewrite.PreventUpTo _ quantity -> ([], [quantity])
   DamageRewrite.PreventHalf _ -> ([], [])
-  -- Taii Wakeen, Perfect Shot's "plus X".
   DamageRewrite.Scale (Scaling.AddMore quantity) -> ([], [quantity])
   DamageRewrite.Scale (Scaling.Multiply _) -> ([], [])
   DamageRewrite.Scale (Scaling.Subtract _) -> ([], [])
   DamageRewrite.Scale Scaling.Halve -> ([], [])
   DamageRewrite.Scale (Scaling.Exactly quantity) -> ([], [quantity])
-  -- The nested effects are replacementRowEffects' answer above, not a read of
-  -- the rewrite's own.
+  -- The nested effects are replacementRowEffects' answer.
   DamageRewrite.RunEffects _ _ -> ([], [])
   DamageRewrite.TurnFaceUp -> ([], [])
   DamageRewrite.AlsoToSourceController -> ([], [])
   DamageRewrite.HealSourceFirst -> ([], [])
 
--- One Filter's slot reads, each at the arity its atom reads it with
--- (BoundSlots.slotArities): Many for an atom taking the whole set, which since
--- Binding.objectsBySlot is every target of a multi-target slot at resolution too.
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 filterSlotsOf = BoundSlots.slotArities
 
--- filterSlotsOf over a damage shield's described recipient, less IsTarget's
--- Binding.announcedTargets: the damage event frames that one with the targets
--- of the spell or ability causing it (DamageEvent.causeTargets), not this
--- resolution.
+-- Less IsTarget's Binding.announcedTargets: the damage event frames that one
+-- with the targets of the spell or ability causing it
+-- (DamageEvent.causeTargets), not this resolution.
 damageRecipientSlotsOf :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSlotsOf)
 
--- filterSlotsOf over a per-quality bound's Filter, and quantitySlots over its
--- tally's members Count: every card type names no slot.
 onePerSlotsOf :: OnePer.OnePer -> Map.Map SlotName.SlotName SlotArity.SlotArity
 onePerSlotsOf per = case per of
   OnePer.ColorAmong among -> filterSlotsOf among
   OnePer.Owner -> Map.empty
   OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> quantitySlots (Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members))) among
 
--- filterSlotsOf over a sweep's optional Filter: none names no slot.
 maybeFilterSlots :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 maybeFilterSlots = maybe Map.empty filterSlotsOf
 
--- A CR 615.5 rider's slot reads, less the reserved amount and source slots that
+-- A CR 615.5 rider's slot reads, less the reserved slots
 -- Parun.Engine.Resolve.Effect.runPreventionRider binds as the rider runs.
 riderSlotsOf :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlotsOf rider =
@@ -2310,17 +1918,15 @@ riderSlotsOf rider =
     (joinSlots (fmap slotsOf (Foldable.toList rider)))
     (Set.fromList [Binding.eventAmount, Binding.offeredDamage, Binding.preventedDamageSource])
 
--- CR 603.3b: is slotsOf's answer the whole of what applying this effect reads
--- off the resolving object's bindings? Engine.orderInert may elide CR 603.3b's
--- ordering prompt only for an ability that reads nothing.
+-- Is slotsOf's answer the whole of what applying this effect reads off the
+-- resolving object's bindings? Engine.orderInert may elide CR 603.3b's ordering
+-- prompt only for an ability that reads nothing.
 --
--- It is not where ArmDelayedTrigger captures what the ability it arms reads (CR
--- 603.7c), a Duration slotsOf's arm drops names a slot (CR 611.2b), a PlayerRef
--- is nested in a Quantity (Quantity.slotsAreExhaustive's half), or CR 726.2's
--- ControllerOfSource reads the trigger-source slot, which is not a target.
---
--- The Quantities nested in this effect's ObjectRefs are taken from
--- effectObjectRefs here, so no arm of the case below names a ref.
+-- It is not where ArmDelayedTrigger captures what the ability it arms reads
+-- (CR 603.7c), a Duration slotsOf's arm drops names a slot (CR 611.2b), a
+-- PlayerRef is nested in a Quantity (Quantity.slotsAreExhaustive's half), or
+-- CR 726.2's ControllerOfSource reads the trigger-source slot, which is not a
+-- target.
 slotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 slotsAreExhaustive effect = Foldable.all (Foldable.all Quantity.slotsAreExhaustive . objectRefQuantities) (effectObjectRefs effect) && ownSlotsAreExhaustive effect
 
@@ -2346,7 +1952,6 @@ deferredSlots delayed effect = case effect of
 
 -- Every slot a trigger condition reads: outright, through a Filter, a state
 -- trigger's Condition or a player reference, nested conditions' included.
--- Parun.CardSpec's walk of this name is the outright, singular half alone.
 triggerConditionSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 triggerConditionSlots =
   Functor.getConst
@@ -2363,11 +1968,11 @@ triggerConditionSlots =
         }
 
 -- slotsAreExhaustive's half that is not an ObjectRef's: this opcode's own
--- fields, and its nested effects through the recursion back into it.
+-- fields and its nested effects.
 --
 -- No wildcard: a new opcode must answer here as well as in slotsOf. The `{}`
--- arms answer a constant, so a new FIELD on one is not forced.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- arms answer a constant, so a new FIELD on one is not forced. Not over
+-- Parun.Engine.Children: a classification.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
   Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
@@ -2380,10 +1985,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Firebend _ -> True
   Effect.ActivateManaAbilities _ -> True
   Effect.MoveMana _ -> True
-  -- The COUNT's own nested reads. The filter's are exhaustive by construction:
-  -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
-  -- what a Filter reads, and no Filter atom carries a Quantity for
-  -- Quantity.slotsAreExhaustive to be about.
+  -- The filter's reads are exhaustive by construction: no Filter atom carries a
+  -- Quantity.
   Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
   Effect.ExileAllGraveyards -> True
   Effect.Proliferate _ -> True
@@ -2438,8 +2041,6 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.BecomesBlocked _ -> True
   Effect.SwitchBlockers _ -> True
   Effect.ExchangeBlocks _ -> True
-  -- The entry rider nests a Quantity of its own, CR 122.6's count per kind; the
-  -- ref's is effectObjectRefs' above.
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.all Quantity.slotsAreExhaustive (riderQuantities riders <> placementQuantities placement)
   Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
@@ -2476,27 +2077,17 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.DecreaseSpeed d -> Quantity.slotsAreExhaustive (SpeedDecrease.quantity d)
   -- CR 111.1's token is minted with empty bindings, so its card is literal text
-  -- but for the printed P/T box, which CR 111.3 has the creating effect define.
-  -- Its entry riders are not either: CR 122.6's count per kind is the effect
-  -- speaking, read in the resolution's own slots.
+  -- but for the P/T box the creating effect defines (CR 111.3).
   Effect.Create create -> Foldable.all Quantity.slotsAreExhaustive (createQuantities create)
-  -- Every WRITTEN candidate is literal text THROUGHOUT, unlike Create's token
-  -- above: nothing bakes a conjured card's printed box, so
-  -- Parun.Engine.Resolve.Effect hands the one it picks to Event.conjure exactly
-  -- as written, and a DUPLICATE reads its card off the board rather than out of
-  -- the opcode. The COUNT is the effect speaking, read in the resolution's own
-  -- slots -- CreateCopy's arm below reads its own ref the same way, which is to
-  -- say not at all.
+  -- Every WRITTEN candidate is literal text THROUGHOUT, unlike Create's token:
+  -- nothing bakes a conjured card's printed box. A DUPLICATE reads its card off
+  -- the board.
   Effect.Conjure conjure -> Foldable.all Quantity.slotsAreExhaustive (conjureQuantities conjure)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
   Effect.SetX (SetX.MkSetX value _) -> Foldable.all Quantity.slotsAreExhaustive (NewX.quantities value)
-  -- The ReplacementEffect's own reads are replacementRowReads', and slotsOf
-  -- reports them through replacementRowSlots: its Filters name no target slot, and
-  -- the Quantities a counter rewrite counts with are asked here. The effects a
-  -- rewrite or a CR 615.5 rider nests are asked through their own recursion, the
-  -- posture the three prevention opcodes below take with their riders.
+  -- slotsOf reports the row's Filters through replacementRowSlots.
   Effect.Replace (Replace.MkReplace duration _ _ condition re) ->
     durationSlotsAreExhaustive duration
       && Foldable.all conditionSlotsAreExhaustive condition
@@ -2514,15 +2105,12 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Counter {} -> True
   Effect.PutCounters put -> Foldable.all (Quantity.slotsAreExhaustive . PutCountersPart.quantity) (PutCounters.parts put)
   Effect.Divide divide -> Foldable.all Quantity.slotsAreExhaustive [Divide.quantity divide, Divide.fewest divide]
-  -- No Quantity at all: CR 122.8 names neither a kind nor a count.
   Effect.PutCountersFrom {} -> True
   Effect.PutCounterOfEachKind {} -> True
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
-  -- The count the moved kinds may write. CR 122.5's GIVER carries the other one,
-  -- through the ObjectRef it became when the first side was widened to a group,
-  -- and it is effectObjectRefs' above -- an arm reading the kinds alone kept
-  -- compiling (#2729).
+  -- CR 122.5's GIVER may carry a count too, through its ObjectRef, which is
+  -- effectObjectRefs' half.
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> Foldable.all (Quantity.slotsAreExhaustive . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
@@ -2547,8 +2135,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Transform _ -> True
   Effect.Convert _ -> True
   Effect.Flip _ -> True
-  -- The combined face is interned with EMPTY bindings, CreateEmblem's reason, so
-  -- its text is literal.
+  -- The combined face is interned with EMPTY bindings, so its text is literal.
   Effect.Meld _ -> True
   Effect.PhaseOut _ -> True
   Effect.AddPhases _ -> True
@@ -2562,28 +2149,24 @@ ownSlotsAreExhaustive effect = case effect of
   -- CR 603.7c: the armed ability inherits what it reads of this object's
   -- environment.
   Effect.ArmDelayedTrigger {} -> False
-  -- GainControl's reason for the Duration.
+  -- slotsOf's arm drops this Duration too.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ playerEffect) ->
     Map.null (durationSlots duration) && durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (PlayerEffect.resolutionQuantitiesIn playerEffect)
-  -- slotsOf reports the Duration and a Matching class's Filter, RequireAttack's
-  -- reading below.
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration _ _ _) -> durationSlotsAreExhaustive duration
   Effect.Prohibit (Prohibit.MkProhibit _ duration _) -> durationSlotsAreExhaustive duration
   Effect.ForbidAttack (ForbidAttack.MkForbidAttack duration _ _) ->
     Map.null (durationSlots duration) && durationSlotsAreExhaustive duration
-  -- slotsOf reports the Duration and the class's Filter, ModifyTarget's and
-  -- Search's readings.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration _ _) -> durationSlotsAreExhaustive duration
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _ _) -> durationSlotsAreExhaustive duration
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration _ _ while) -> durationSlotsAreExhaustive duration && Foldable.all conditionSlotsAreExhaustive while
-  -- CR 114.2's emblem is minted with EMPTY bindings, so its card is literal text.
+  -- Minted with EMPTY bindings, so its card is literal text (CR 114.2).
   Effect.CreateEmblem _ -> True
   Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.TheController) -> True
-  -- The one arm answering NO: CR 726.2 reads Binding.triggerSource.
+  -- CR 726.2 reads Binding.triggerSource.
   Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.ControllerOfSource) -> False
   Effect.BecomeMonarch (Crowned.MkCrowned _ (MonarchTarget.InSlot _)) -> True
   Effect.TakeTheInitiative InitiativeTarget.TheController -> True
-  -- CR 727.2 reads Binding.triggerSource, Effect.BecomeMonarch ControllerOfSource's answer.
+  -- CR 727.2 reads Binding.triggerSource.
   Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource -> False
   Effect.Designate (Designate.MkDesignate _ _ value) -> Foldable.all Quantity.slotsAreExhaustive value
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> True
@@ -2602,11 +2185,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AttachTargetToEach (AttachTarget.MkAttachTarget _ _) -> True
   Effect.AttachBound (AttachBound.MkAttachBound _ _) -> True
   Effect.AttachAll (AttachAll.MkAttachAll _ _) -> True
-  -- CR 730.1b: a DEFINITION, and the subgame reads no binding of the outer game.
   Effect.PlaySubgame _ -> True
-  -- slotsOf reports the excluded players' slot and the narrowing Filter's.
   Effect.ChoosePlayer _ -> True
-  -- PlaySubgame's answer: a definition reads no slot.
   Effect.ChooseGroup _ -> True
   Effect.ChoosePlayerAtRandom _ -> True
   Effect.ChooseDamageSource _ -> True
@@ -2629,8 +2209,6 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.OfferNotedCopy {} -> True
   Effect.GrantPlayFromExile grant -> durationSlotsAreExhaustive (GrantPlayFromExile.duration grant) && Foldable.all conditionSlotsAreExhaustive (GrantPlayFromExile.condition grant)
   Effect.GrantCopyCast grant -> durationSlotsAreExhaustive (GrantCopyCast.duration grant) && Foldable.all conditionSlotsAreExhaustive (GrantCopyCast.recopy grant)
-  -- PreventNextDamage's answer for the body, plus its own ref's: a PlayerRef
-  -- nested in the DEPTH is one slotsOf cannot see.
   Effect.ForEach loop@(ForEach.MkForEach _ _ _ _ _ gate _ _) -> Foldable.all slotsAreExhaustive (Children.loopBodies loop) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body gate _) -> Quantity.slotsAreExhaustive upTo && Foldable.all slotsAreExhaustive body && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
   Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> Foldable.all Quantity.slotsAreExhaustive (moreTimes again) && Foldable.all conditionSlotsAreExhaustive gate && Foldable.all slotsAreExhaustive (body <> ifDone <> ifAgain) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) payGate
@@ -2639,7 +2217,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseNewTargets _ -> True
   Effect.ChangeTargets _ -> True
 
--- CR 611.2b: only ForAsLongAs reads anything, through its Condition.
+-- Only ForAsLongAs can answer False (CR 611.2b).
 durationSlotsAreExhaustive :: Duration.Duration -> Bool
 durationSlotsAreExhaustive duration = case duration of
   Duration.UntilEndOfTurn -> True
@@ -2648,8 +2226,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.UntilNextStepOf _ -> True
   Duration.UntilEndOfYourNextTurn -> True
   Duration.UntilEndOfNextTurn -> True
-  -- playerRefSlots' answer is complete for every arm: a PlayerRef names at
-  -- most one slot and nothing nested inside it names another.
+  -- playerRefSlots' answer is complete for every arm.
   Duration.UntilEndOfNextTurnOf _ -> True
   Duration.UntilNextTurnOf _ -> True
   Duration.DuringNextOf _ -> True
@@ -2657,15 +2234,12 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.DuringThatExtraTurn -> True
   Duration.DuringThatCombatPhase _ -> True
   Duration.ForAsLongAs condition _ -> conditionSlotsAreExhaustive condition
-  -- durationSlots' answer: a Cost reads no slot, and its payer names at most one,
-  -- so the enumeration is complete.
   Duration.UntilPaid _ -> True
   Duration.UntilEndOfCombat -> True
   Duration.UntilEndOfCombatOnYourNextTurn -> True
   Duration.UntilUsed _ -> True
   Duration.UntilEvent _ -> True
 
--- conditionSlots' mirror: both sides are a Quantity.
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
 conditionSlotsAreExhaustive condition = case condition of
   Condition.Type.Compares c ->
@@ -2675,8 +2249,6 @@ conditionSlotsAreExhaustive condition = case condition of
   Condition.Type.During _ -> True
   Condition.Type.IsNumber _ measured -> Quantity.slotsAreExhaustive measured
 
--- conditionSlots' mirror for a static read: does either side of any
--- comparison make it?
 conditionHasRead :: StaticRead.StaticRead -> Condition.Type.Condition -> Bool
 conditionHasRead wanted condition = case condition of
   Condition.Type.Compares c -> Quantity.hasRead wanted (Compares.measured c) || Quantity.hasRead wanted (Compares.threshold c)
@@ -2691,40 +2263,32 @@ conditionHasRead wanted condition = case condition of
 -- Parun.Engine.Cost.recordXShares).
 --
 -- When an existing opcode gains a Quantity field, add its arm here by hand: an
--- arm written `{} -> False` keeps compiling. A Quantity nested in an ObjectRef
--- is taken from effectObjectRefs ahead of the case.
---
--- Exhaustive, not over Parun.Engine.Children: a classification, each arm
--- choosing which of its positions can make the read.
+-- arm written `{} -> False` keeps compiling. Exhaustive, not over
+-- Parun.Engine.Children: a classification.
 hasRead :: StaticRead.StaticRead -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
 hasRead wanted =
   let isX = wanted == StaticRead.ReadsX
-      -- A ref's filter too: Ugin, the Spirit Dragon's "mana value X or less".
+      -- A ref's filter too, "mana value X or less".
       refHasRead ref = Foldable.any (Quantity.hasRead wanted) (objectRefQuantities ref) || (isX && Map.member Binding.variableX (objectRefSlots ref))
       effectHasRead effect = Foldable.any refHasRead (effectObjectRefs effect) || effectOwnHasRead effect
       filterHasRead f = isX && Map.member Binding.variableX (filterSlotsOf f)
       classHasRead restricted = isX && Map.member Binding.variableX (matchingSlots restricted)
-      -- effectHasRead's half that is not an ObjectRef's: this opcode's own fields,
-      -- and its nested effects through the recursion back into hasRead.
       effectOwnHasRead effect = case effect of
         Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
         Effect.Fight {} -> False
-        -- Untamed Might's "+X/+X" sits inside the Modification, not on the effect.
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Foldable.any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
         Effect.ChangeText {} -> False
-        -- Wizard's Rockets' "Add X mana".
         Effect.AddMana addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.Firebend addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.ActivateManaAbilities _ -> False
         Effect.MoveMana _ -> False
-        -- The filter too: Citanul Flute's "mana value X or less" compares against
-        -- X itself (Operand.AmountInSlot), which no Quantity holds.
+        -- The filter too: "mana value X or less" compares against X itself
+        -- (Operand.AmountInSlot), which no Quantity holds.
         Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False
         Effect.RerollStoredResults _ -> False
-        -- No Quantity: rule 201.4 chooses one name and states no count.
         Effect.ChooseCardName _ -> False
         Effect.ChooseQuality _ -> False
         Effect.FromOutsideTheGame _ -> False
@@ -2774,8 +2338,6 @@ hasRead wanted =
         Effect.BecomesBlocked _ -> False
         Effect.SwitchBlockers _ -> False
         Effect.ExchangeBlocks _ -> False
-        -- The entry rider is a nested position of its own, CR 122.6's count per
-        -- kind, and no ObjectRef holds it.
         Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.any (Quantity.hasRead wanted) (riderQuantities riders <> placementQuantities placement)
         Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.hasRead wanted quantity
@@ -2811,20 +2373,18 @@ hasRead wanted =
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
-        -- The token's printed P/T box reaches CR 601.2b's X too: it is the
-        -- creating effect's number (tokenBoxQuantities).
+        -- The token's printed P/T box is the creating effect's number too
+        -- (tokenBoxQuantities).
         Effect.Create create -> Foldable.any (Quantity.hasRead wanted) (createQuantities create)
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
         Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
         Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
         Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x) <> copyExceptionQuantities (BecomeCopy.exceptions x))
-        -- CR 601.2b's X reaches the effects a rewrite or a CR 615.5 rider nests,
-        -- the three prevention opcodes' posture with their own riders.
-        -- Aladdin's Lamp's count sits on the row, not on an effect it holds.
+        -- CR 601.2b's X reaches the effects a rewrite or a CR 615.5 rider
+        -- nests, and the row's own counts.
         Effect.Replace (Replace.MkReplace _ _ _ _ re) -> hasRead wanted (replacementRowEffects re) || Foldable.any (Quantity.hasRead wanted) (snd (replacementRowReads re))
         Effect.SkipPhase skipPhase -> Quantity.hasRead wanted (SkipPhase.count skipPhase)
-        -- CR 601.2b's X reaches the rider too.
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ quantity rider) -> Quantity.hasRead wanted quantity || hasRead wanted (Foldable.toList rider)
         Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> hasRead wanted (Foldable.toList effects)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
@@ -2840,8 +2400,6 @@ hasRead wanted =
         Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
         Effect.GainPlayerCounters gain -> Foldable.any (Quantity.hasRead wanted . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
-        -- CR 107.14 / 119.4's amount is asked for as the spell resolves, never CR
-        -- 601.2b's announced X.
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
         Effect.ChooseNumber number -> Foldable.any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
@@ -2864,7 +2422,6 @@ hasRead wanted =
         Effect.Convert _ -> False
         Effect.Flip _ -> False
         Effect.Meld _ -> False
-        -- Time and Tide's phase-in filter, read as refHasRead reads a ref's.
         Effect.PhaseOut payload -> Foldable.any filterHasRead (PhaseOut.phasingIn payload)
         Effect.AddPhases _ -> False
         Effect.AddStep _ -> False
@@ -2874,8 +2431,6 @@ hasRead wanted =
         Effect.ExchangeControl _ -> False
         Effect.ArmDelayedTrigger {} -> False
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) -> Foldable.any (Quantity.hasRead wanted) (PlayerEffect.resolutionQuantitiesIn playerEffect)
-        -- The stored classes, read as refHasRead reads a ref's filter: Droning
-        -- Bureaucrats' "mana value X".
         Effect.RequireBlock (RequireBlock.MkRequireBlock _ blocker attacker _) -> classHasRead blocker || Foldable.any classHasRead attacker
         Effect.Prohibit (Prohibit.MkProhibit _ _ affected) -> classHasRead affected
         Effect.ForbidAttack (ForbidAttack.MkForbidAttack _ affected aimedAt) -> classHasRead affected || Foldable.any filterHasRead (aimedAt >>= AimedAt.permanents)
@@ -2908,39 +2463,25 @@ hasRead wanted =
         Effect.ChoosePlayerAtRandom _ -> False
         Effect.ChooseDamageSource _ -> False
         Effect.ChooseCastSpell _ -> False
-        -- The filter too: Valki, God of Lies's "a creature card exiled with Valki
-        -- with mana value X".
         Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))
-        -- CR 706.2's modifier and CR 706.1's count are ordinary Quantities, so
-        -- either may be the X the caster announced (CR 601.2b; Neverwinter
-        -- Hydra's "roll X dice").
         Effect.RollDie rollDie -> Quantity.hasRead wanted (RollDie.count rollDie) || Foldable.any (Quantity.hasRead wanted) (RollDie.modifier rollDie)
-        -- The number of coins is an ordinary Quantity, so it may be the X the
-        -- caster announced (Flock of Rabid Sheep's "flip X coins"), as may the
-        -- most an until-loss flip makes.
         Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
           FlipCount.Coins coins -> Quantity.hasRead wanted coins
           FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> Quantity.hasRead wanted coins
           FlipCount.UntilLoss {} -> False
-        -- The number of turns is an ordinary Quantity too.
         Effect.TakeExtraTurn takeExtraTurn -> Quantity.hasRead wanted (TakeExtraTurn.count takeExtraTurn)
         Effect.ShuffleIntoLibrary {} -> False
         Effect.Ante {} -> False
-        -- The ticket-cost cap may be the X announced for the spell that became
-        -- the source (Pin Collection, CR 107.3m).
         Effect.PutSticker putSticker -> Foldable.any (Quantity.hasRead wanted) (PutSticker.ticketCap putSticker)
         Effect.SetOwner {} -> False
         Effect.ExchangeOwnership {} -> False
         Effect.Shuffle {} -> False
-        -- Illusionary Mask's "whose mana cost could be paid by ... the mana you
-        -- spent on {X}" reads that mana.
-        -- The restriction too: Kaho, Minamo Historian's "mana value X".
+        -- "The mana you spent on {X}" reads that mana.
         Effect.OfferCast offer -> Foldable.any (Quantity.hasRead wanted) (repetitionQuantities (OfferCast.repetition offer)) || (wanted == StaticRead.ReadsManaSpentOnX && CastOffer.payableFromSpent (OfferCast.offer offer)) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (CastOffer.restriction (OfferCast.offer offer)))
         Effect.OfferNamedCopy x -> Foldable.any (Quantity.hasRead wanted) (namedCopyQuantities x)
         Effect.OfferNotedCopy {} -> False
         Effect.GrantPlayFromExile {} -> False
         Effect.GrantCopyCast {} -> False
-        -- CR 608.2f's body is an effect list like any other, so an X inside it counts.
         Effect.ForEach loop -> hasRead wanted (Foldable.toList (Children.loopBodies loop))
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body _ _) -> Quantity.hasRead wanted upTo || hasRead wanted (Foldable.toList body)
         Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain _ _) -> Foldable.any (Quantity.hasRead wanted) (moreTimes again) || Foldable.any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifDone <> ifAgain))
@@ -2950,108 +2491,86 @@ hasRead wanted =
         Effect.ChangeTargets _ -> False
    in Foldable.any effectHasRead
 
--- | The slot a Destroy's `permanents` writes, whichever reading it keeps.
 destroyedPermanentsSlot :: DestroyedPermanents.DestroyedPermanents -> SlotName.SlotName
 destroyedPermanentsSlot permanents = case permanents of
   DestroyedPermanents.Destroyed slot -> slot
   DestroyedPermanents.Died slot -> slot
 
--- slotsOf's mirror for ONE effect: the slots it BINDS rather than reads, which
--- is also the set Parun.CardSpec's reserved-name sweep ranges over. Exhaustive
--- deliberately: a wildcard would file a new bind position under "binds nothing"
--- in both the dataflow lint and that sweep, with no diagnostic.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- slotsOf's mirror for ONE effect: the slots it BINDS, which is also the set
+-- Parun.CardSpec's reserved-name sweep ranges over. No wildcard: it would file
+-- a new bind position under "binds nothing" in both the dataflow lint and that
+-- sweep, with no diagnostic. Not over Parun.Engine.Children: a classification.
 boundSlots :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 boundSlots effect = case effect of
   -- CR 400.7: the incarnation minted at the destination.
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
-  -- MoveToZone's reason: the anted incarnations (CR 400.7).
+  -- CR 400.7: the anted incarnations.
   Effect.Ante (Ante.MkAnte _ _ mSlot) -> foldMap Set.singleton mSlot
-  -- MoveToZone's reason: the shuffled-in incarnations (CR 400.7).
+  -- CR 400.7: the shuffled-in incarnations.
   Effect.ShuffleIntoLibrary shuffleIntoLibrary -> foldMap Set.singleton (ShuffleIntoLibrary.slot shuffleIntoLibrary)
   -- CR 123.6e: the placed sticker.
   Effect.PutSticker putSticker -> foldMap Set.singleton (PutSticker.bound putSticker)
   Effect.SetOwner {} -> Set.empty
   Effect.ExchangeOwnership {} -> Set.empty
-  -- The tokens this Create minted, for CR 603.7c's delayed trigger to name.
+  -- The tokens this Create minted (CR 603.7c).
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
-  -- Create's reason: the conjured cards, for CR 603.7c.
+  -- The conjured cards.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
-  -- Create's reason: the copy tokens minted, for CR 603.7c.
+  -- The copy tokens minted.
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
   -- CR 400.7h: the spell the offered cast put on the stack.
   Effect.OfferCast offer -> foldMap Set.singleton (OfferCast.slot offer)
-  -- Binds nothing: no new object comes into existence.
   Effect.BecomeCopy {} -> Set.empty
   -- CR 707.10: the copies put onto the stack.
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
   Effect.PlaySubgame slot -> Set.singleton slot
-  -- CR 608.2d: the player this effect chose.
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
   Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)
   Effect.ChooseCastSpell choice -> Set.fromList [ChooseCastSpell.player choice, ChooseCastSpell.spell choice]
-  -- CR 608.2d: the permanents this effect's chooser picked.
   Effect.ChoosePermanents choice -> Set.singleton (ChoosePermanents.slot choice) <> foldMap Set.singleton (ChoosePermanents.rest choice)
   Effect.ChooseGroup choice -> Set.singleton (ChooseGroup.slot choice)
-  -- CR 706.4: the result the roller used, and, where the card reads it, the
-  -- other result of the same instruction, for a later effect of this resolution
-  -- to read as Quantity.InSlot.
-  -- The players at one end of the results, where several rolled.
+  -- CR 706.4: the result the roller used, the other result of the same
+  -- instruction, and the players at one end of the results.
   Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
-  -- CR 705.2: how many of the instruction's flips the flipping player won (or
-  -- how many coins came up heads), and, where the card reads it, how many they
-  -- lost, for a later effect of this resolution to read as Quantity.InSlot --
-  -- or, where the coins belong to objects or players, those on either side.
+  -- CR 705.2: the flips won (or heads), and those lost; where the coins belong
+  -- to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
-  -- Three slots CR 701.8's destruction may define: how many permanents it
-  -- ACTUALLY destroyed, for a later "for each ... destroyed this way"; the cards
-  -- it put into a graveyard, for a later clause that NAMES them (CR 400.7's
-  -- incarnations); and the PERMANENTS it destroyed, for a later clause that
-  -- walks them one at a time.
+  -- CR 701.8: how many permanents it ACTUALLY destroyed, the cards it put into
+  -- a graveyard (CR 400.7's incarnations), and the PERMANENTS it destroyed.
   Effect.Destroy (Destroy.MkDestroy _ _ mSlot mBuried mPermanents) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mBuried <> foldMap (Set.singleton . destroyedPermanentsSlot) mPermanents
-  -- How many permanents CR 701.21a actually sacrificed, Destroy's `slot`, and
-  -- WHICH, Destroy's `permanents`.
+  -- How many permanents CR 701.21a actually sacrificed, and WHICH.
   Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect _ _ mSacrificed mPermanents) -> foldMap Set.singleton mSacrificed <> foldMap Set.singleton mPermanents
-  -- The PERMANENTS an edict sacrificed, Destroy's `permanents`, and the cards it
-  -- put into a graveyard, Destroy's `buried`.
+  -- The PERMANENTS an edict sacrificed, and the cards it put into a graveyard.
   Effect.PlayerSacrifices playerSacrifices -> foldMap Set.singleton (PlayerSacrifices.permanents playerSacrifices) <> foldMap Set.singleton (PlayerSacrifices.buried playerSacrifices)
-  -- How many milled cards matched the tally's filter (CR 729.1), and WHICH cards
-  -- the mill put in the graveyard, for a later clause that names them (CR
-  -- 701.17c). Two slots and not one: a card may write either without the other.
+  -- How many milled cards matched the tally's filter, and WHICH cards the mill
+  -- put in the graveyard (CR 701.17c). A card may write either without the
+  -- other.
   Effect.Mill (Mill.MkMill _ _ mTally mSlot) -> foldMap (Set.singleton . MillTally.slot) mTally <> foldMap Set.singleton mSlot
-  -- The cards CR 701.20a's reveal showed, where the card named a slot. Optional,
-  -- where LookAt's is not: the GameEvent.Revealed in the log is a record already.
   Effect.Reveal (Reveal.MkReveal _ mSlot _) -> foldMap Set.singleton mSlot
-  -- The cards CR 701.20e's look showed, for a later clause to name.
   Effect.LookAt (LookAt.MkLookAt _ slot _) -> Set.singleton slot
   Effect.Guess guess -> Set.insert (Guess.right guess) $ case Guess.subject guess of
     GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
   Effect.Scry {} -> Set.empty
-  -- Mill's reason: the incarnations the graveyard moves minted (CR 400.7).
+  -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Fateseal {} -> Set.empty
-  -- CR 701.30b / 701.30d: whether the controller won, and, where the card
-  -- reads it, the opponent they clashed with.
+  -- CR 701.30b / 701.30d.
   Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap (foldMap Set.singleton) [Clash.opponent clash, Clash.winner clash, Clash.winningCard clash]
   Effect.AsYouCascade {} -> Set.empty
   Effect.Explore {} -> Set.empty
   Effect.Assemble {} -> Set.empty
   Effect.Reassemble {} -> Set.empty
   Effect.Crank -> Set.empty
-  -- CR 608.2c: the cards arranged, for a later "the rest" to exclude.
   Effect.Arrange payload -> foldMap Set.singleton (Arrange.slot payload)
   Effect.Connive {} -> Set.empty
-  -- CR 120.4b's damage actually dealt, summed over every recipient, for Syphon
-  -- Soul's "the damage dealt this way" (Parun.Types.DealDamage.tally), and the
-  -- objects it reached, for Incinerate's "a creature dealt damage this way", and
-  -- CR 120.10's excess, for Goblin Negotiation's "excess damage dealt this way".
+  -- The damage actually dealt over every recipient (CR 120.4b), the objects it
+  -- reached, and the excess (CR 120.10).
   Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
-  -- CR 120.10's excess again, The Last Agni Kai's "is dealt excess damage this
-  -- way".
+  -- CR 120.10's excess.
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
   Effect.ModifyTarget {} -> Set.empty
   Effect.ChangeText {} -> Set.empty
@@ -3063,30 +2582,27 @@ boundSlots effect = case effect of
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
   Effect.ExileAllGraveyards -> Set.empty
-  -- The permanents this proliferate ACTUALLY put a counter on, PutCounters' `slot`.
+  -- The permanents this proliferate ACTUALLY put a counter on.
   Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
-  -- Binds nothing: the name goes on the SOURCE (ObjectChoices.names) and is read
-  -- back off it by Filter.HasChosenName, so no slot carries it.
+  -- The name goes on the SOURCE (ObjectChoices.names), not in a slot.
   Effect.ChooseCardName _ -> Set.empty
   Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame _ -> Set.empty
   Effect.ExileThisSpell -> Set.empty
-  -- CR 701.39a's creature, the one the bolstering player chose.
+  -- CR 701.39a's creature.
   Effect.Bolster (Bolster.MkBolster _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Adapt _ -> Set.empty
-  -- CR 701.47c's "the amassed Army": the creature the amasser chose.
+  -- CR 701.47c's "the amassed Army".
   Effect.Amass (Amass.Type.MkAmass _ _ _ mSlot) -> foldMap Set.singleton mSlot
-  -- CR 701.68c's "blighted creature", the rule one over and the same shape.
+  -- CR 701.68c's "blighted creature".
   Effect.Blight (Blight.Type.MkBlight _ _ mSlot) -> foldMap Set.singleton mSlot
-  -- Binding.earthbentLand is stamped by Parun.Engine.Resolve.Effect, not defined
-  -- here: it is a reserved slot the engine writes for its own delayed ability,
-  -- and reporting it would make every earthbending card fail Parun.CardSpec's
-  -- reserved-binding sweep.
+  -- Binding.earthbentLand is a reserved slot the engine stamps for its own
+  -- delayed ability; reporting it would make every earthbending card fail
+  -- Parun.CardSpec's reserved-binding sweep.
   Effect.Earthbend _ -> Set.empty
-  -- Binding.airbentObjects is stamped by the MoveToZone Parun.Engine.Airbend
-  -- mints, and is reserved for the same reason Binding.earthbentLand is.
+  -- Binding.airbentObjects is reserved likewise.
   Effect.Airbend _ -> Set.empty
   -- The reserved slots Parun.Engine.Assimilate's instructions name live in the
   -- arm's own `legal` and are never stored.
@@ -3104,28 +2620,23 @@ boundSlots effect = case effect of
   Effect.Populate mSlot -> foldMap Set.singleton mSlot
   Effect.TimeTravel -> Set.empty
   Effect.Recruit -> Set.empty
-  -- CR 701.57c's discovered card, as it was in exile, for a later clause.
+  -- CR 701.57c's discovered card, as it was in exile.
   Effect.Discover (Discover.MkDiscover _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Learn -> Set.empty
-  -- The permanents the cloaks put onto the battlefield (CR 701.58a), for
-  -- Cryptic Coat's "attach this Equipment to it".
+  -- The permanents the cloaks put onto the battlefield (CR 701.58a).
   Effect.Cloak (Cloak.MkCloak _ _ _ _ mSlot) -> foldMap Set.singleton mSlot
-  -- The permanents the manifests put onto the battlefield (CR 701.62a), for
-  -- Valgavoth's Onslaught's "those creatures".
+  -- The permanents the manifests put onto the battlefield (CR 701.62a).
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
   Effect.Note {} -> Set.empty
-  -- CR 701.38a: the objects tied for most votes, for the later effect that
-  -- acts on them (Council's Judgment's exile). For a word vote it is one slot
-  -- per word, each holding that word's tally for the clause connected to it
-  -- (CR 701.38b, Plea for Power). For a player vote it is the one slot holding
-  -- every player's tally (Mob Verdict).
+  -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
+  -- word, holding its tally (CR 701.38b); a player vote one slot holding every
+  -- player's tally.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
     VoteChoices.Objects objects -> Set.singleton (VoteObjects.slot objects) <> foldMap Set.singleton (VoteObjects.others objects)
     VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
     VoteChoices.Players players -> Set.singleton (VotePlayers.slot players)
-  -- The high bid and the high bidder, for the instructions that act on them.
   Effect.Bid (Bid.MkBid _ _ highBid highBidder) -> Set.fromList [highBid, highBidder]
   Effect.RestartGame _ -> Set.empty
   Effect.ControlPlayerNext _ -> Set.empty
@@ -3143,23 +2654,16 @@ boundSlots effect = case effect of
   -- they arrived in, the players who drew them, those a replacement drew, and
   -- those of a resized instruction.
   Effect.Draw (Draw.MkDraw _ _ mSlot mDrawers mCounted mAmong _) -> foldMap (foldMap Set.singleton) [mSlot, mDrawers, mCounted, mAmong]
-  -- CR 701.9a's cards "discarded this way", as CR 400.7's incarnations.
-  --
-  -- PROVEN rather than fenced: Psychic Miasma's second clause counts over CR
-  -- 400.7j's fold of this slot, Resolve.modeSlots folds a clause's condition and
-  -- quantitySlots above reports that scope, so emptying this arm reddens
-  -- Parun.CardSpec's "no dangling or unused slots".
+  -- CR 701.9a's cards "discarded this way", as CR 400.7's incarnations
+  -- (Parun.CardSpec).
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _) -> foldMap Set.singleton mDiscarded
     Discard.These (TheseDiscard.MkTheseDiscard _ mDiscarded) -> foldMap Set.singleton mDiscarded
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) -> foldMap Set.singleton mDiscarded
-  -- How much life was ACTUALLY lost, summed over the players the instruction
-  -- named, for rule 702.101a's "the total life lost this way"
-  -- (Parun.Types.LifeLoss.tally).
+  -- How much life was ACTUALLY lost, summed over the players (CR 702.101a).
   Effect.LoseLife (LifeLoss.MkLifeLoss _ _ _ mTally) -> foldMap Set.singleton mTally
   Effect.GainLife {} -> Set.empty
-  -- How much life the controller lost in the exchange, for Mister Negative's
-  -- "draw that many cards" (Parun.Types.LifeExchange.tally).
+  -- How much life the controller lost in the exchange.
   Effect.ExchangeLifeTotals x -> foldMap Set.singleton (LifeExchange.tally x)
   Effect.ExchangeValues _ -> Set.empty
   Effect.ExchangeZones _ -> Set.empty
@@ -3172,36 +2676,30 @@ boundSlots effect = case effect of
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
   Effect.DecreaseSpeed {} -> Set.empty
-  -- A name the nested effects author, the three prevention opcodes' posture with
-  -- their own riders.
   Effect.Replace (Replace.MkReplace _ _ _ _ re) -> foldMap boundSlots (replacementRowEffects re)
   Effect.SkipPhase {} -> Set.empty
-  -- The shield itself binds nothing; CR 615.5's rider is an effect list, so a
-  -- name IT authors is a name this card authors. All three shields.
+  -- CR 615.5's rider is an effect list, so a name IT authors is this card's.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
   Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> foldMap boundSlots effects
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.RedirectDamage {} -> Set.empty
-  -- How many spells this countering ACTUALLY countered, for a "for each spell
-  -- countered this way", and which (Psychic Rebuttal's "copy the spell countered
-  -- this way"), and the permanents whose abilities were (CR 113.7).
+  -- How many spells were ACTUALLY countered and which, and the permanents whose
+  -- abilities were (CR 113.7).
   Effect.Counter (Counter.MkCounter _ mSlot mSources mInstead) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mSources <> foldMap (foldMap Set.singleton . CounterDestination.slot) mInstead
-  -- The permanents this placement ACTUALLY put a counter on, Destroy's `slot`.
+  -- The permanents this placement ACTUALLY put a counter on.
   Effect.PutCounters putCounters -> foldMap Set.singleton (PutCounters.slot putCounters)
   Effect.Divide divide -> Set.singleton (Divide.slot divide)
   Effect.PutCountersFrom {} -> Set.empty
   Effect.PutCounterOfEachKind payload -> foldMap Set.singleton (PutCounterOfEachKind.tally payload)
-  -- CR 122.1: how many counters the removal actually took off, where the card
-  -- reads it back -- Destroy's count slot one opcode over.
+  -- CR 122.1: how many counters the removal actually took off.
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
   Effect.RemoveCountersAmong removeCounters -> foldMap Set.singleton (RemoveCountersAmong.tally removeCounters)
-  -- How many counters CR 122.5 ACTUALLY moved, for a "that much life".
+  -- How many counters CR 122.5 ACTUALLY moved.
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.GainPlayerCounters {} -> Set.empty
   Effect.RemovePlayerCounters removal -> foldMap Set.singleton (RemovePlayerCounters.tally removal)
-  -- CR 107.14 / 119.4: how much the payer paid, for a later effect of the
-  -- same resolution to read as Quantity.InSlot.
+  -- CR 107.14 / 119.4: how much the payer paid.
   Effect.PayAny payload -> Set.singleton (PayAny.slot payload)
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot _ _ _ _) -> Set.singleton slot
   Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
@@ -3226,7 +2724,7 @@ boundSlots effect = case effect of
   -- CR 701.42a's melded permanent is bound to nothing: no printing names it later
   -- in its own instruction list.
   Effect.Meld _ -> Set.empty
-  -- How many named permanents actually phased out, Destroy's `slot`.
+  -- How many named permanents actually phased out.
   Effect.PhaseOut phaseOut -> foldMap Set.singleton (PhaseOut.slot phaseOut)
   Effect.AddPhases _ -> Set.empty
   Effect.AddStep _ -> Set.empty
@@ -3236,8 +2734,8 @@ boundSlots effect = case effect of
   Effect.GainControl (GainControl.MkGainControl _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.ExchangeControl _ -> Set.empty
   Effect.ArmDelayedTrigger {} -> Set.empty
-  -- CR 611.2a: Savage Summoning's "that spell", the spell whose cast uses the
-  -- grant up, bound after this resolution by Parun.Engine.Cast.bindUser.
+  -- CR 611.2a: the spell whose cast uses the grant up, bound after this
+  -- resolution by Parun.Engine.Cast.bindUser.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot) _ _) -> foldMap Set.singleton slot
   Effect.AffectPlayers {} -> Set.empty
   Effect.RequireBlock {} -> Set.empty
@@ -3272,9 +2770,8 @@ boundSlots effect = case effect of
   Effect.OfferNotedCopy {} -> Set.empty
   Effect.GrantPlayFromExile {} -> Set.empty
   Effect.GrantCopyCast {} -> Set.empty
-  -- The loop's member slot, plus every name the BODY authors -- which the loop
-  -- really does leave bound once it is over, to the union across its members
-  -- (Parun.Engine.Resolve.Arms.Zones's arm).
+  -- The loop's member slot, plus every name the BODY authors, left bound once
+  -- the loop is over to the union across its members.
   Effect.ForEach loop -> Set.insert (ForEach.slot loop) (foldMap boundSlots (Children.loopBodies loop))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ slot body _ _) -> Set.insert slot (foldMap boundSlots body)
   Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> foldMap boundSlots (body <> ifDone <> ifAgain)
@@ -3283,35 +2780,30 @@ boundSlots effect = case effect of
   Effect.ChooseNewTargets _ -> Set.empty
   Effect.ChangeTargets _ -> Set.empty
 
--- CR 608.2b: the ONE recipient still legal in `slot`, for a reader that can take
--- only one -- nothing when the slot named none, its target became illegal, or it
--- names SEVERAL (Binding.oneBySlot). Parun.AbilitySlotLintSpec's "no
--- multi-target slot is read one at a time" keeps a card from aiming one of those
--- at such a reader.
+-- CR 608.2b: the ONE recipient still legal in `slot`: nothing when the slot
+-- named none, its target became illegal, or it names SEVERAL
+-- (Binding.oneBySlot). Parun.AbilitySlotLintSpec's "no multi-target slot is
+-- read one at a time" keeps a card from aiming one of those at such a reader.
 legalOne :: SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe Recipient.Recipient
 legalOne slot legal = Map.lookup slot (Binding.oneBySlot legal)
 
--- The same read for a reader that takes them ALL, CR 608.2b's illegal ones
--- already dropped.
+-- Every recipient still legal in `slot` (CR 608.2b).
 legalMany :: SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient]
 legalMany slot legal = Set.toList (Map.findWithDefault Set.empty slot legal)
 
 -- The players a PlayerRef names DURING a resolution, read from the slots this
--- resolution filled rather than the source's bindings -- Parun.Engine.Players'
--- one reading of every arm, with CR 608.2h's last known information answering
--- who controlled or owned an object the clause has already moved. Nobody where
--- that reading is unanswerable: an unfilled or illegal slot is a no-op (CR
--- 608.2b). In PlayerId order; a caller with an ordering rule imposes it.
+-- resolution filled rather than the source's bindings, with CR 608.2h's last
+-- known information for an object the clause has already moved. Nobody where
+-- the slot is unfilled or illegal (CR 608.2b). In PlayerId order; a caller with
+-- an ordering rule imposes it.
 playerRefPlayers :: Resolution.Resolution -> GameState.GameState -> PlayerRef.PlayerRef -> [PlayerId.PlayerId]
 playerRefPlayers resolution gs =
   Maybe.fromMaybe [] . Players.named (resolutionReads resolution gs) gs
 
--- What a resolution of `resolving`, an ability of @source@, reads
--- (Players.resolution), off CR 608.2h's last known controller and owner and
--- the choices of the abilities it came with (Game.readingAcquisition), cut to
--- the range Plane.rangePerspective gives it. A plural object read also sees
--- the groups this resolution bound (Binding.objectsBySlot), Destroy's
--- `permanents` among them; the singular one keeps to `legal`.
+-- What a resolution of `resolving`, an ability of @source@, reads, cut to the
+-- range Plane.rangePerspective gives it. A plural object read also sees the
+-- groups this resolution bound (Binding.objectsBySlot); the singular one keeps
+-- to `legal`.
 resolutionReads :: Resolution.Resolution -> GameState.GameState -> Players.Reads
 resolutionReads resolution gs =
   let groups = Binding.objectsBySlot (Resolution.legal resolution) (slotBindings (Resolution.resolving resolution) gs)
@@ -3321,10 +2813,8 @@ resolutionReads resolution gs =
         }
 
 -- CR 608.2d: the candidates an ObjectRef.ChosenPermanents offers, out of its
--- zone. The battlefield's are battlefieldMatching's below; any other zone's are
--- its cards (Game.cardsIn) the Filter matches, in APNAP order of owner and then
--- ascending ObjectId, matched in this effect's context (CR 109.5; Mirror of
--- Fate's "face-up exiled cards you own").
+-- zone. Outside the battlefield, its cards the Filter matches, in APNAP order
+-- of owner and then ascending ObjectId.
 --
 -- After them, the same read over the chooser's ownZones, where the chooser ref
 -- names one seat; Parun.Codec.ChosenPermanents refuses the ref that can name
@@ -3332,8 +2822,7 @@ resolutionReads resolution gs =
 chosenCandidates :: Resolution.Resolution -> GameState.GameState -> ChosenPermanents.ChosenPermanents -> [ObjectId.ObjectId]
 chosenCandidates resolution gs choice =
   let -- CR 614.12a: an as-enters choice is made before the permanent enters, so
-      -- it can't name the entering subject (Scratch.enteringSubjects; Scheming
-      -- Fence's scenario).
+      -- it can't name the entering subject (Scratch.enteringSubjects).
       shared = case ChosenPermanents.zone choice of
         Zone.Battlefield -> filter (\x -> Map.notMember x (Scratch.enteringSubjects (GameState.scratch gs))) (battlefieldMatching resolution gs (ChosenPermanents.filter choice))
         zone -> Foldable.concatMap (inZoneOf zone) (Game.apnapOrder gs)
@@ -3347,9 +2836,8 @@ chosenCandidates resolution gs choice =
 
 -- CR 800.4i: the permanents a departed player the Filter names controlled just
 -- before leaving, matched as they were then, for an instruction that only reads
--- them -- Miss Highwater's "each artifact and creature they controlled". By the
--- ids they had: one its controller only borrowed may be live under its owner,
--- the rest are last known information (CR 608.2h).
+-- them. By the ids they had: one its controller only borrowed may be live under
+-- its owner, the rest are last known information (CR 608.2h).
 -- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
 departedMatching :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 departedMatching resolution gs filter_ =
@@ -3357,49 +2845,40 @@ departedMatching resolution gs filter_ =
       held = Count.departedHoldings (effectViewOf resolution gs) context gs Zone.Battlefield
    in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
 
--- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
--- 608.2f's APNAP order. Shared by ObjectRef.EachMatching and chosenCandidates,
--- so the sweep and the offer cannot disagree about what matches.
+-- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into
+-- CR 608.2f's APNAP order. Shared by ObjectRef.EachMatching and
+-- chosenCandidates, so the sweep and the offer cannot disagree about what
+-- matches.
 --
--- CR 303.4b's host is read live, so an Aura moved between the trigger and its
--- resolution acts on the host it has now.
+-- CR 303.4b's host is read live.
 --
--- Through effectContext, so the resolution's own slot bindings ride along:
--- Showstopping Surprise's "each other creature" is `Not (IsBound "target")`,
--- and Filter.IsBound answers False for every candidate against an empty slot
--- map, so a bare contextFor here would silently sweep in its own target.
+-- Through effectContext, never a bare contextFor: Filter.IsBound answers False
+-- for every candidate against an empty slot map, so "each other creature" (`Not
+-- (IsBound "target")`) would silently sweep in its own target.
 battlefieldMatching :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 battlefieldMatching resolution gs filter_ =
   let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
       viewOf = Projection.viewsOf gs
-      -- CR 603.2's player slots baked in, exactly as Parun.Engine.Target.bakeSlots
-      -- does it for a MODE's target filter and off the same map: Filter.matches
-      -- answers Filter.HeldByBound False wherever the Context binds its
-      -- slot to no one player, so an unbaked "that player controls" sweeps nobody rather than sweeping wrong.
-      -- Total War's "destroy all untapped non-Wall creatures that player
-      -- controls" is the phrase, and Total War's scenarios under
-      -- data/scenarios/card-trigger/ are what prove it.
+      -- CR 603.2's player slots baked in: Filter.matches answers
+      -- Filter.HeldByBound False wherever the Context binds its slot to no one
+      -- player, so an unbaked "that player controls" sweeps nobody
+      -- (data/scenarios/card-trigger/).
       baked = Filter.bakeBound (Binding.playerSlots (slotBindings (Resolution.resolving resolution) gs)) Map.empty Map.empty (const Nothing) filter_
       grants = Projection.controlGrants gs
-      -- CR 801.10 / 801.5a: only permanents in the controller's range, so the
-      -- sweep and the ChosenPermanents offer agree -- every one for CR 801.18's
-      -- planar source (Plane.rangePerspective).
+      -- CR 801.10 / 801.5a: only permanents in the controller's range, or every
+      -- one for CR 801.18's planar source.
       reach = Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs
       -- CR 608.2d: the OfEachOtherCandidate operand compares against the rest
-      -- of what matches (Filter.amongCandidates) -- Juxtapose's "the creature
-      -- you each control with the greatest mana value".
+      -- of what matches.
       matching =
         Filter.amongCandidates context viewOf baked $
           filter
             (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach)
             -- CR 614.12: less a batch an entry loop or its as-enters effects
-            -- hold off the battlefield (Scratch.enteringBeside; Ixidron), and,
-            -- for an entering permanent's own as-enters effect, less that
-            -- permanent (Scratch.enteringSubjects), which is not there yet to
-            -- be sacrificed (CR 701.21a), unless the filter names it:
-            -- Neverwinter Hydra's counters go on it. The scenario
-            -- cr-614-12-overlaid-terrain-entering-as-a-land-does-not-sacrifice-itself
-            -- proves the second.
+            -- hold off the battlefield (Scratch.enteringBeside), and, for an
+            -- entering permanent's own as-enters effect, less that permanent
+            -- (Scratch.enteringSubjects), unless the filter names it
+            -- (cr-614-12-overlaid-terrain-entering-as-a-land-does-not-sacrifice-itself).
             (Set.toList (Set.difference (GameState.battlefield gs) (Set.union (Scratch.enteringBeside scratch) subjects)))
       scratch = GameState.scratch gs
       subjects
@@ -3413,12 +2892,10 @@ battlefieldMatching resolution gs filter_ =
    in List.sortOn (\oid -> (seat oid, oid)) matching
 
 -- CR 508.1b / 608.2h: the player or planeswalker each creature the slot holds
--- is attacking, read live, or off CR 608.2h's record for one that has left
--- (Game.attackTargetWithLastKnown). A creature attacking a battle, or nothing
--- (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
--- permanent answers by its card types now, not by the announcement (CR 506.4e);
--- proved by the scenario
--- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle.
+-- is attacking, live or as last known. A creature attacking a battle, or
+-- nothing (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
+-- permanent answers by its card types now, not by the announcement (CR 506.4e;
+-- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle).
 attackedBy :: Resolution.Resolution -> GameState.GameState -> SlotName.SlotName -> [Recipient.Recipient]
 attackedBy resolution gs slot =
   let planeswalker oid = if Projection.isPlaneswalkerOf oid gs then Just (Recipient.ToPlaneswalker oid) else Nothing
@@ -3430,54 +2907,43 @@ attackedBy resolution gs slot =
 
 -- The objects an ObjectRef names during a resolution, for every arm whose
 -- answer is a read. The arms that are a CR 608.2d question answer [] here and
--- are carried out by the opcode arms that reach the Game monad. InSlot takes
--- every recipient CR 608.2b left legal (CR 601.2c); a slot bound to a group is
--- answered before that question, a group being a definition rather than a
--- target (CR 115.10a).
---
--- EachMatching folds the battlefield (CR 109.2) through battlefieldMatching
--- above, and EachCardInGraveyard CR 400.1's per-player graveyards (CR 109.2a).
+-- are carried out by the opcode arms that reach the Game monad.
 --
 -- The list is fixed at the moment the caller runs (CR 608.2h). The caller owes
 -- CR 608.2f's other half: it hands the whole list to its funnel as one batch
 -- rather than calling it per element.
 --
--- A caller that stores a continuous effect owes CR 611.2c: the set is
--- determined when the effect begins, so it freezes this answer as
--- Affected.TheseObjects, less what CR 702.26e leaves out
+-- A caller that stores a continuous effect owes CR 611.2c: it freezes this
+-- answer as Affected.TheseObjects, less what CR 702.26e leaves out
 -- (Resolve.Effect.frozenAffected). Nothing enforces it; such a caller must not
 -- reach for Affected.Matching, a static ability's set.
 --
 -- The arms folding over per-player zones answer in APNAP order (CR 608.2f),
 -- then ascending ObjectId; the arms over a shared zone keep that zone's own
--- order. `forEachOrder` is where CR 608.2f's secondary sentence and CR
--- 701.44d's per-seat choice open, and both ask rather than reading this order.
+-- order. CR 608.2f's secondary sentence and CR 701.44d's per-seat choice are
+-- asked in `forEachOrder`.
 objectRefObjects :: Resolution.Resolution -> GameState.GameState -> ObjectRef.ObjectRef -> [ObjectId.ObjectId]
 objectRefObjects resolution gs ref = case ref of
   ObjectRef.InSlot slot -> case slotGroup slot (Resolution.resolving resolution) gs of
-    -- The slot names every object bound there as a group, all at once. Ahead of
-    -- the target read and not subject to `legal`: a group binding is a definition,
-    -- never a target (CR 115.10a). slotGroup says why being ahead is safe.
+    -- Ahead of the target read and not subject to `legal`: a group binding is a
+    -- definition, never a target (CR 115.10a). slotGroup says why being ahead
+    -- is safe.
     Just group -> Foldable.toList group
     Nothing -> Maybe.mapMaybe Recipient.objectOf (legalMany slot (Resolution.legal resolution))
   ObjectRef.EachMatching filter_ -> battlefieldMatching resolution gs filter_
-  -- A CR 608.2d question, so this pure sweep answers nothing for it: the
-  -- candidates are battlefieldMatching's, but WHICH of them the instruction names
-  -- is the chooser's, and Resolve.Effect.askingObjects is where it is asked. Under
-  -- an opcode that never reaches that function this empty answer is an inert
-  -- card-data error, which Parun.EffectLintSpec's inertChoosers rejects at load
-  -- time.
+  -- A CR 608.2d question, asked in Resolve.Effect.askingObjects. Under an
+  -- opcode that never reaches that function this empty answer is an inert
+  -- card-data error, which Parun.EffectLintSpec's inertChoosers rejects.
   ObjectRef.ChosenPermanents _ -> []
   -- CR 303.4b read off each object the slot holds: what is attached to it now,
   -- or, once it has left, CR 608.2h's record of what was attached as it left,
-  -- still on the battlefield. CR 704.5n has unattached an Equipment from a
-  -- creature that died before its dies trigger resolves (Rhuk, Hexgold Nabber).
+  -- still on the battlefield: CR 704.5n unattaches an Equipment before a dies
+  -- trigger resolves (cass-hand-of-vengeance-*).
   --
   -- In the graveyard instead, CR 400.7f's finding: what each id attached to a
   -- departed host became where its one logged move put it into a graveyard; a
   -- host still here has buried nothing. One move and no further, as
-  -- Game.publicIncarnations reads CR 400.7j. Proved by the Cass, Hand of
-  -- Vengeance scenarios.
+  -- Game.publicIncarnations reads CR 400.7j.
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ zone) ->
     let hosts = objectRefObjects resolution gs (ObjectRef.InSlot slot)
         departedWith host
@@ -3494,45 +2960,37 @@ objectRefObjects resolution gs ref = case ref of
                 buried arrival = Game.zoneOf arrival gs == Just Zone.Graveyard && Filter.matches context (viewOf arrival) filter_
              in Foldable.concatMap (\oid -> filter buried (Game.arrivalsOf WhichTurn.ThisTurn oid gs)) (Set.toList (foldMap departedWith hosts))
           _ -> filter (\x -> Set.member x attached) (battlefieldMatching resolution gs filter_)
-  -- The attacked planeswalkers; an attacked player is no object, so only
-  -- objectRefRecipients names one.
+  -- An attacked player is no object; objectRefRecipients names one.
   ObjectRef.AttackedBy slot -> Maybe.mapMaybe Recipient.objectOf (attackedBy resolution gs slot)
   -- CR 608.2h: the host each object the slot holds has now, or had as it last
-  -- existed (Game.hostAsLastExisted), by the id it had then. A host that has
-  -- since moved is a new object (CR 400.7), so an opcode over that id acts on
-  -- nothing but a copy, which Common.castableCopy makes from its last known
-  -- information (CR 707.12). The scenario
-  -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved
-  -- proves it. "Enchanted creature" asks no Filter of a host that is no
-  -- creature any more:
+  -- existed, by the id it had then. A host that has since moved is a new object
+  -- (CR 400.7), so an opcode over that id acts on nothing but a copy, which
+  -- Common.castableCopy makes from its last known information (CR 707.12;
+  -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved).
+  -- "Enchanted creature" asks no Filter of a host that is no creature any more:
   -- docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md.
-  -- A Filter reads the host as it is now (matchingFromAmong), so a departed one
-  -- matches nothing. `leftFirst` keeps a host that left before the slot's
-  -- object did:
+  -- A Filter reads the host as it is now, so a departed one matches nothing.
+  -- `leftFirst` keeps a host that left before the slot's object did:
   -- docs/decisions/whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md.
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ leftFirst) ->
     let hostOf = if leftFirst then Game.hostWithLastKnown else Game.hostAsLastExisted
         hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> hostOf x gs) (objectRefObjects resolution gs (ObjectRef.InSlot slot)))
      in maybe hosts (\f -> matchingFromAmong resolution gs f hosts) filter_
-  -- Names a player and so no object; objectRefRecipients names them.
+  -- Names a player, so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []
-  -- CR 120.1 / 608.2h: the sources of this turn's damage the payload admits, the
-  -- source judged as it dealt the damage (Filter.dealtByView) in the resolving
-  -- controller's context, so "you controlled at the time" reads the deal-time
-  -- controller. Once each, in the order each first dealt such damage, by the id
-  -- it dealt it under: one that has since left is last known information (CR
-  -- 608.2h), never the object it became (CR 400.7).
+  -- CR 120.1 / 608.2h: the sources of this turn's damage the payload admits,
+  -- each judged as it dealt the damage, so "you controlled at the time" reads
+  -- the deal-time controller. Once each, in the order each first dealt such
+  -- damage, by the id it dealt it under, never the object it became (CR 400.7).
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources dealt by) ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         views = Count.historyViews (effectViewOf resolution gs) context gs (EventShape.SourceDealtDamage dealt) (fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs)))
      in ListUtils.nubOrd (Maybe.mapMaybe Filter.identity (filter (\view -> Filter.matches context view by) views))
-  -- CR 400.7j's finding, read back: each object the slot holds, followed through
-  -- the whole game's logged zone changes to the objects it is now -- and, given an
-  -- `among`, kept only where that slot holds the incarnation too (CR 400.7j).
-  -- The scenario ante-bronze-tablet-destroyed-in-response-trades-only-the-target
-  -- proves the `among` half, and
-  -- heart-shaped-herb-cannot-return-a-darksteel-colossus-from-its-library the
-  -- public-zone `reach`.
+  -- CR 400.7j: each object the slot holds, followed through the whole game's
+  -- logged zone changes to the objects it is now; given an `among`, kept only
+  -- where that slot holds the incarnation too
+  -- (ante-bronze-tablet-destroyed-in-response-trades-only-the-target,
+  -- heart-shaped-herb-cannot-return-a-darksteel-colossus-from-its-library).
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among reach) ->
     let held named = objectRefObjects resolution gs (ObjectRef.InSlot named)
         follow = case reach of
@@ -3540,36 +2998,27 @@ objectRefObjects resolution gs ref = case ref of
           Reach.AnyZone -> Game.currentIncarnations
         followed = Foldable.concatMap (\x -> follow x gs) (held slot)
      in maybe followed (\named -> filter (\x -> Foldable.elem x (held named)) followed) among
-  -- Each ref's objects in the order written, an object two refs name once.
   ObjectRef.AllOf refs -> ListUtils.nubOrd (Foldable.concatMap (objectRefObjects resolution gs) refs)
-  -- EachMatching's sweep with CR 109.2's battlefield default switched off by the
-  -- card's own words (CR 109.2a), over CR 400.1's per-player zone. Whose
-  -- graveyards is Target.zoneScopePlayers -- either the perspective's own
-  -- reading of CR 109.5 or the players another slot of this announcement targets
-  -- -- and what matches within each is graveyardCardsOf.
+  -- CR 109.2a over CR 400.1's per-player graveyards. Whose is
+  -- Target.zoneScopePlayers: CR 109.5's perspective, or the players another
+  -- slot of this announcement targets.
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard scope filter_) ->
-    -- With CR 303.4b's host filled for Animate Dead's "return enchanted
-    -- creature card".
+    -- With CR 303.4b's host filled for "return enchanted creature card".
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
      in Foldable.concatMap (\pid -> graveyardCardsOf context gs pid filter_) (Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs)
-  -- Only the resolving controller's hand, in the zone's own order (CR 402.3).
-  -- CR 901.12c: each member's, for a planar source in Two-Headed Giant
-  -- (Plane.planarYous) --
-  -- data/scenarios/planechase/cr-901-12c-academy-at-tolaria-west-s-chaos-discards-each-member-s-hand.json.
+  -- Only the resolving controller's hand, in the zone's own order (CR 402.3),
+  -- or each member's for a planar source in Two-Headed Giant (CR 901.12c;
+  -- data/scenarios/planechase/cr-901-12c-academy-at-tolaria-west-s-chaos-discards-each-member-s-hand.json).
   -- A move reads the controller's own hand instead (CR 810.5,
   -- Resolve.Arms.Zones.moveToZone).
   ObjectRef.EachCardInYourHand -> Foldable.concatMap (\you -> Game.cardsIn Zone.Hand you gs) (Plane.planarYous (Resolution.source resolution) (Resolution.controller resolution) gs)
   -- CR 109.2a over the hands or libraries Target.zoneScopePlayers names, in
   -- APNAP order (CR 608.2f) across seats, and within a seat in the zone's own
-  -- order: a hand's, which no rule reads (CR 402.3), or a library's, top card
-  -- first (CR 401.2). CR 108.2 keeps a token out (Game.cardsIn).
+  -- order. CR 108.2 keeps a token out (Game.cardsIn). Not a search
+  -- (CR 701.23a), so no shuffle.
   --
-  -- Not a search (CR 701.23a) and so no shuffle (CR 701.24).
-  --
-  -- effectContext and not Filter.contextFor, so a filter reading a slot is not
-  -- vacuously False here: data/scenarios/resolve's Hour of Glory scenarios,
-  -- whose sweep is Filter.Shares Name Bound over the target the first clause
-  -- exiled, prove it.
+  -- effectContext and not Filter.contextFor, or a filter reading a slot is
+  -- vacuously False here (data/scenarios/resolve).
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden scope mFilter) ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         inZone = case hidden of
@@ -3580,12 +3029,11 @@ objectRefObjects resolution gs ref = case ref of
            in maybe cards (\filter_ -> Filter.amongCandidates context (Projection.viewsOf gs) filter_ cards) mFilter
      in Foldable.concatMap held (Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs)
   -- Every zone at once, in ascending id. CR 108.2 keeps a token and a copy out
-  -- of "card"; Game.isCardObject is that classification, a regression fence.
-  -- data/scenarios/static-discharge-intensifies.json proves the owner test and
-  -- the reach into a hand.
+  -- of "card" (Game.isCardObject;
+  -- data/scenarios/static-discharge-intensifies.json).
   --
-  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map:
-  -- data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json.
+  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map
+  -- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
   ObjectRef.EachCard filter_ ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         viewOf = Projection.viewsOf gs
@@ -3598,22 +3046,18 @@ objectRefObjects resolution gs ref = case ref of
   -- (CR 400.1).
   --
   -- Only what the exiling abilities paired with the resolving one exiled
-  -- (Binding.isLinkedExile, CR 607.5).
-  -- data/scenarios/wormfang-crab-returns-only-what-its-own-trigger-exiled.json
-  -- proves it.
+  -- (Binding.isLinkedExile, CR 607.5;
+  -- data/scenarios/wormfang-crab-returns-only-what-its-own-trigger-exiled.json).
   --
-  -- An ability referring back to what its own earlier instruction exiled
-  -- (Hanweir Battlements) names the slot that instruction bound instead (CR
-  -- 400.7j, 608.2c).
+  -- An ability referring back to what its own earlier instruction exiled names
+  -- the slot that instruction bound instead (CR 400.7j, 608.2c).
   --
   -- A named pile is the cards that one ability exiled: another exiling ability
-  -- of the same object is not read. Parun.ResolveSpec's "CR 607.2a Synthetic
-  -- Split Reliquary returns only what its warden ability exiled" proves it.
+  -- of the same object is not read (Parun.ResolveSpec).
   --
   -- The top card is the pile's first, linkedPile answering in arrival order,
-  -- which a shuffled move takes from Prompt.Shuffle (CR 701.24a).
-  -- data/scenarios/parallel-thoughts-replaces-a-draw-with-the-top-card-of-its-pile.json
-  -- proves it.
+  -- which a shuffled move takes from Prompt.Shuffle (CR 701.24a;
+  -- data/scenarios/parallel-thoughts-replaces-a-draw-with-the-top-card-of-its-pile.json).
   ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile mFilter top departed) ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         viewOf = Count.orLastKnown (Just . Projection.viewsOf gs) gs
@@ -3626,9 +3070,8 @@ objectRefObjects resolution gs ref = case ref of
           | departed = Set.toAscList (Game.everExiled reader acquisition pile (Resolution.source resolution) gs)
           | otherwise = Game.linkedPile (Just (Resolution.controller resolution)) reader acquisition pile (Resolution.source resolution) gs
      in (if top then take 1 else id) (filter stated held)
-  -- CR 702.99b's relation, the arm above's shape over Links.encoded. Keyed
-  -- on the source's id alone, so a trigger whose creature has since left still
-  -- finds the card it last had encoded (CR 608.2h).
+  -- CR 702.99b. Keyed on the source's id alone, so a trigger whose creature has
+  -- since left still finds the card it last had encoded (CR 608.2h).
   ObjectRef.EachCardEncodedOnSource mFilter ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         viewOf = Projection.viewsOf gs
@@ -3638,12 +3081,9 @@ objectRefObjects resolution gs ref = case ref of
      in filter
           (\oid -> Map.lookup oid (Links.encoded (GameState.links gs)) == Just (Resolution.source resolution) && stated oid)
           (Set.toList (GameState.exile gs))
-  -- CR 109.2b's reading of a description carrying the word "spell" -- the
-  -- stack, not the battlefield. Game.isSpell keeps the abilities sharing the
-  -- zone out (CR 112.1), a classification of the object's kind and not of its
-  -- identity. In the STACK's own order, top first (CR 405.2), not APNAP: one
-  -- shared zone has an order the rules already read. Read LIVE (CR 608.2h). In
-  -- Grand Melee, the resolving object's own marker's stack
+  -- CR 109.2b: "spell" means the stack. In the STACK's own order, top first
+  -- (CR 405.2), not APNAP, and read LIVE (CR 608.2h). In Grand Melee, the
+  -- resolving object's own marker's stack
   -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
   ObjectRef.EachSpell filter_ ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
@@ -3651,44 +3091,36 @@ objectRefObjects resolution gs ref = case ref of
      in filter
           (\oid -> Game.isSpell oid gs && Filter.matches context (viewOf oid) filter_)
           (TurnRegisters.stack (GameState.turn gs))
-  -- CR 113.9's second sentence, "effects that specifically counter abilities":
-  -- the arm above with Game.isAbility in place of Game.isSpell, the SIBLING
-  -- classification and never its complement. A mana ability is never here to be
-  -- swept (CR 605.3b), and a static ability never uses the stack at all (CR
-  -- 113.9). Same order, top first (CR 405.2), and read LIVE (CR 608.2h).
+  -- CR 113.9. Game.isAbility is the SIBLING classification of Game.isSpell,
+  -- never its complement. Same order, read LIVE.
   ObjectRef.EachAbility filter_ ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         viewOf = Projection.viewsOf gs
      in filter
           (\oid -> Game.isAbility oid gs && Filter.matches context (viewOf oid) filter_)
           (TurnRegisters.stack (GameState.turn gs))
-  -- CR 405.1's whole zone: the two arms above without their classification, since
-  -- a sentence naming spells AND abilities names everything the stack holds. Same
-  -- order, top first (CR 405.2), and read LIVE (CR 608.2h).
+  -- CR 405.1's whole zone. Same order, read LIVE.
   ObjectRef.EachOnStack filter_ ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         viewOf = Projection.viewsOf gs
      in filter
           (\oid -> Filter.matches context (viewOf oid) filter_)
           (TurnRegisters.stack (GameState.turn gs))
-  -- Names players and so no objects at all.
   ObjectRef.Players _ -> []
-  -- CR 401.2's ordered pile, whose head is the top (CR 121.1). The depth is
-  -- taken from each named library, top first, and a shorter library gives what
+  -- CR 401.2's ordered pile, top first (CR 121.1). A shorter library gives what
   -- it has (CR 609.3). Delivered in the turn order (CR 608.2f, 101.4), which
   -- also drops a player CR 800.4 removed.
   --
-  -- The depth is a Quantity evaluated here (CR 608.2h), off the announcement CR
-  -- 601.2b left on the resolving object, so `resolving` rather than `source` is
-  -- the announcedOn id, and once per library, with that library's player as the
-  -- recipient (Warp World). A depth that will not evaluate, or evaluates
-  -- negative, is zero cards (CR 107.2, 107.1b), a regression fence.
+  -- The depth is evaluated here (CR 608.2h), off the announcement CR 601.2b
+  -- left on the resolving object, so `resolving` rather than `source` is the
+  -- announcedOn id, and once per library, with that library's player as the
+  -- recipient. A depth that will not evaluate, or evaluates negative, is zero
+  -- cards (CR 107.2, 107.1b).
   --
-  -- Cards, so a token waiting in the library for CR 704.5d (CR 111.7) is passed
-  -- over: data/scenarios/warp-world-counts-a-token-but-reveals-only-cards.json.
+  -- Cards, so a token waiting in the library for CR 704.5d is passed over
+  -- (data/scenarios/warp-world-counts-a-token-but-reveals-only-cards.json).
   --
-  -- The Bottom end counts the same way from the pile's other end (The Temporal
-  -- Anchor), the cards named top first all the same.
+  -- The Bottom end's cards are named top first all the same.
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player count deck end) ->
     let named = playerRefPlayers resolution gs player
         viewOf = effectViewOf resolution gs
@@ -3700,28 +3132,25 @@ objectRefObjects resolution gs ref = case ref of
      in Foldable.concatMap
           (\pid -> fromEnd pid (deckCards deck pid gs))
           (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
-  -- The arm above's walk with its Quantity counting matches rather than cards.
-  -- The card whose match brings the tally up to the count is in the prefix
-  -- (Treasure Hunt's "until you reveal a nonland card").
+  -- TopOfLibrary's walk with its Quantity counting matches rather than cards.
+  -- The card whose match brings the tally up to the count is in the prefix.
   --
-  -- Each match adds its weight, read against that card's projection: 1 for a
-  -- tally of matches, the card's mana value (CR 202.3) for Improvisation
-  -- Capstone's total. An unevaluable or negative weight adds nothing (CR 107.2,
-  -- 107.1b). Proved by
-  -- data/scenarios/improvisation-capstone-exiles-until-total-mana-value-4.json.
+  -- Each match adds its weight, read against that card's projection. An
+  -- unevaluable or negative weight adds nothing (CR 107.2, 107.1b;
+  -- data/scenarios/improvisation-capstone-exiles-until-total-mana-value-4.json).
   --
-  -- A library whose matches fall short of the count is given up whole (CR
-  -- 609.3), and the rest of the instruction is then performed on all of it (CR
-  -- 101.3). A count of zero names nothing, an unevaluable or negative one being
-  -- clamped to it.
+  -- A library whose matches fall short of the count is given up whole
+  -- (CR 609.3), and the rest of the instruction is then performed on all of it
+  -- (CR 101.3). A count of zero names nothing, an unevaluable or negative one
+  -- being clamped to it.
   --
   -- Per named library and in APNAP order. The Filter is matched against each
-  -- card's own projection as the walk reaches it (CR 608.2c), in this
-  -- resolution's context. Cards only, as above.
+  -- card's own projection as the walk reaches it (CR 608.2c). Cards only, as
+  -- above.
   --
   -- A cap ends the walk after that many cards whether or not the count is
-  -- reached; it is clamped like the count. Proved by
-  -- data/scenarios/thought-dissector-stops-after-x-cards.json.
+  -- reached; it is clamped like the count
+  -- (data/scenarios/thought-dissector-stops-after-x-cards.json).
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player filter_ weight count cap deck) ->
     let named = playerRefPlayers resolution gs player
         viewOf = effectViewOf resolution gs
@@ -3739,16 +3168,14 @@ objectRefObjects resolution gs ref = case ref of
               oid : rest -> oid : walkDown (if matches oid then remaining - min remaining (weighs oid) else remaining) rest
         walk pid = walkDown wanted (maybe id (List.genericTake . clamped) cap (deckCards deck pid gs))
      in Foldable.concatMap walk (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
-  -- CR 404.1's ordered pile, whose top is the newest arrival, the last member:
+  -- CR 404.1's ordered pile, whose top is the newest arrival, the LAST member:
   -- Game.insertIntoZone appends a graveyard arrival where it prepends a library
   -- one, and Game.topDown reads it from that end. TopOfLibrary's depth and
-  -- clamp, per named graveyard in APNAP order (CR 608.2f, 101.4); a graveyard
-  -- shallower than the depth is given up whole (CR 609.3). No prompt, CR 404.2
-  -- fixing the order. The depth counts only the cards matching the Filter, each
-  -- against its own projection (CR 608.2h). Proved by
-  -- data/scenarios/corpse-dance-returns-the-top-creature-card-past-a-newer-noncreature.json.
-  -- The Bottom end counts the same way from the oldest arrival, proved by
-  -- data/scenarios/phyrexian-furnace-exiles-the-bottom-card-not-the-top.json.
+  -- clamp, per named graveyard in APNAP order. No prompt, CR 404.2 fixing the
+  -- order. The depth counts only the cards matching the Filter
+  -- (data/scenarios/corpse-dance-returns-the-top-creature-card-past-a-newer-noncreature.json).
+  -- The Bottom end counts from the oldest arrival
+  -- (data/scenarios/phyrexian-furnace-exiles-the-bottom-card-not-the-top.json).
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player count filter_ end) ->
     let named = playerRefPlayers resolution gs player
         viewOf = effectViewOf resolution gs
@@ -3761,26 +3188,23 @@ objectRefObjects resolution gs ref = case ref of
      in Foldable.concatMap
           (\pid -> fromEnd pid (filter matches (Game.topDown Zone.Graveyard pid gs)))
           (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
-  -- A card somebody CHOOSES is a QUESTION, and this function cannot ask one;
-  -- Resolve.Common.askingObjects does, ChosenPermanents' note above.
+  -- A QUESTION, which Resolve.Common.askingObjects asks.
   ObjectRef.ChosenCardInGraveyard {} -> []
   ObjectRef.ChosenCardInHand {} -> []
   ObjectRef.ChosenCardFromAmong {} -> []
-  -- The arm above's plural, answered here rather than deferred: "all land cards
-  -- revealed this way" asks nobody anything. The members are InSlot's own read
+  -- Asks nobody anything, so answered here. The members are InSlot's own read
   -- of the slot, so the sentence naming the matches and a later one naming the
-  -- rest cannot see different groups, narrowed by the ref's Filter as the
-  -- effect executes (CR 608.2h). The group's mint order survives (CR 608.2f).
+  -- rest cannot see different groups. The group's mint order survives
+  -- (CR 608.2f).
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
     matchingFromAmong resolution gs filter_ $
       objectRefObjects resolution gs (ObjectRef.InSlot slot)
   -- LEFT STANDING it names nothing: baked as its grant applies
   -- (Resolve.Common.bakeAtGrant).
   ObjectRef.AtGrant _ -> []
-  -- CR 607.2a: only the cards still in the exile zone, one that left being a
-  -- new object (CR 400.7), so its last known information is never read:
-  -- data/scenarios/massimo-the-magician-s-creature-copies-nothing-once-the-exiled-card-is-gone.json
-  -- proves it.
+  -- CR 607.2a: only the cards still in the exile zone, never last known
+  -- information
+  -- (data/scenarios/massimo-the-magician-s-creature-copies-nothing-once-the-exiled-card-is-gone.json).
   ObjectRef.Specific oids -> filter (\oid -> Maybe.isJust (Game.lookupObject oid gs)) (Set.toList oids)
   -- Randomness, answered for real by Resolve.Common.askingObjects.
   ObjectRef.RandomCard _ -> []
@@ -3800,11 +3224,8 @@ deckCards deck pid gs = case deck of
   Just kind -> Game.sideDeckOf kind (Plane.deckHolder kind pid gs) gs
 
 -- The cards in ONE player's graveyard matching the filter, in ascending
--- ObjectId. The filter is matched in THIS EFFECT's context -- the caller's, so
--- CR 109.5's "you" is the resolving controller rather than whoever is choosing,
--- and the resolution's own slots ride along: Deadly Brew's "another permanent
--- card" reads `IsBound` over the slot its own sacrifice defined, which a bare
--- contextFor would answer False for on every candidate.
+-- ObjectId. `context` is THIS EFFECT's (CR 109.5), slots included: a bare
+-- contextFor would answer `IsBound` False on every candidate.
 graveyardCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 graveyardCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
@@ -3814,21 +3235,19 @@ graveyardCardsOf context gs pid filter_ =
             (Game.cardsIn Zone.Graveyard pid gs)
         )
 
--- The cards in one player's hand matching the filter. The filter is matched in
--- this effect's context, so `controller` is CR 109.5's "you" rather than
--- whoever is choosing. An OfEachOtherCandidate operand compares within this one
--- hand (CR 608.2d, Filter.amongCandidates; Draconic Fealty).
+-- The cards in one player's hand matching the filter, in this effect's context
+-- (CR 109.5). An OfEachOtherCandidate operand compares within this one hand
+-- (CR 608.2d).
 --
--- Not sorted, unlike graveyardCardsOf: the candidates keep the zone's own
--- order, which no rule reads (CR 402.3).
+-- Not sorted: the candidates keep the zone's own order, which no rule reads
+-- (CR 402.3).
 handCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 handCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
    in Filter.amongCandidates context viewOf filter_ (Game.cardsIn Zone.Hand pid gs)
 
--- The cards in ONE player's library matching the filter: handCardsOf one
--- hidden zone over, and SORTED, graveyardCardsOf's order: CR 401.2 keeps the
--- library's order from everyone, so the candidates must not carry it.
+-- The cards in ONE player's library matching the filter, SORTED: CR 401.2 keeps
+-- the library's order from everyone, so the candidates must not carry it.
 libraryCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 libraryCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
@@ -3838,17 +3257,15 @@ libraryCardsOf context gs pid filter_ =
             (Game.cardsIn Zone.Library pid gs)
         )
 
--- The cards in ONE player's hidden zone matching the filter: handCardsOf or
--- libraryCardsOf, each keeping its own order.
 hiddenCardsOf :: HiddenZone.HiddenZone -> Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 hiddenCardsOf zone = case zone of
   HiddenZone.Hand -> handCardsOf
   HiddenZone.Library -> libraryCardsOf
 
--- The objects a Create bound into `slot` as a group, read off the resolving
--- stack object's live bindings rather than out of `chosen`, which projects CR
--- 601.2c's targets only, so a later effect of the same resolution can name what
--- an earlier Create minted.
+-- The objects bound into `slot` as a group, read off the resolving stack
+-- object's live bindings rather than out of `chosen`, which holds CR 601.2c's
+-- targets only, so a later effect of the same resolution can name what an
+-- earlier one minted.
 --
 -- A Just here wins over the slot's target, which would skip a CR 608.2b
 -- re-validation. A payment of several objects carries both fields, naming the
@@ -3856,25 +3273,23 @@ hiddenCardsOf zone = case zone of
 -- ("no delayed ability declares a target slot under a name its card defines")
 -- rules the case out.
 --
--- Less a phased-out member (CR 702.26b), which every reader of a group owes:
--- the scenario thatcher-revolt-phased-out-token-outlives-the-sacrifice.
+-- Less a phased-out member (CR 702.26b;
+-- thatcher-revolt-phased-out-token-outlives-the-sacrifice).
 slotGroup :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Seq.Seq ObjectId.ObjectId)
 slotGroup slot resolving gs = Seq.filter (\x -> Map.notMember x (GameState.phasedOut gs)) <$> Binding.objectsOf slot (resolvingBindings resolving gs)
 
 -- What an attach to a slot may move to: every object of a group binding, a
 -- definition and so never a target (CR 115.10a), or else the one legal
--- recipient. Shared by the attaching arms and CR 608.2d's offer.
+-- recipient.
 attachDestinations :: SlotName.SlotName -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> [Recipient.Recipient]
 attachDestinations slot resolving legal gs = case fmap Foldable.toList (slotGroup slot resolving gs) of
   Just group@(_ : _) -> fmap Recipient.ToObject group
   _ -> Maybe.maybeToList (legalOne slot legal)
 
--- The bindings of the object whose own resolution this is, live while it is
--- still on the stack and CR 608.2h's last known information once it is not.
---
--- A spell can move itself (Chronomantic Escape, CR 201.5), and CR 400.7 then
--- deletes the id the clause after it would read its slots off.
--- Snapshots.stackArchive holds that object's bindings as of the move.
+-- The bindings of the object whose own resolution this is, live while it is on
+-- the stack and CR 608.2h's last known information once it is not: a spell can
+-- move itself (CR 201.5), and CR 400.7 then deletes the id the next clause
+-- would read its slots off.
 --
 -- Parun.Engine.Resolve.Common's overHolderBindings writes both maps, so the two
 -- cannot drift. The read prefers the live board, since CR 702.50a's epic files
@@ -3886,69 +3301,57 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
   Nothing -> maybe Map.empty Object.bindings (Map.lookup resolving (Snapshots.stackArchive (GameState.snapshots gs)))
 
 -- The context every effect of a resolution evaluates its quantities and its
--- ref-borne filters in: CR 109.5's "you" is the resolving controller, the
--- source frames CR 113.7, and the resolution's slots ride along through
--- Projection.framedBySlots.
+-- ref-borne filters in.
 --
 -- Of the target half, only the recipients CR 608.2b left legal. A slot naming
--- several legal objects names all of them (Binding.objectsBySlot): "CR 601.2c
--- Command the Dreadhorde deals damage equal to the total mana value of both its
--- targets" in data/scenarios/target proves it.
+-- several legal objects names all of them (Binding.objectsBySlot;
+-- data/scenarios/target).
 --
 -- The groups and the amounts come in beside `legal` rather than through it: a
 -- group is a definition and never a target (CR 115.10a), so they are read live
 -- off the resolving object (slotBindings), and a slot an earlier clause defined
 -- is visible to a later one (CR 608.2c).
 --
--- CR 607.2d's chosen values come from Parun.Engine.Projection.framedWith, with
--- the source's projected characteristics (CR 702.85a's cascade, CR 702.60a's
--- ripple), and this is their only filler on the resolution side.
+-- This is the only filler of CR 607.2d's chosen values on the resolution side.
 -- Parun.FilterPositionLintSpec holds a card to the positions this fills.
 effectContext :: GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContext gs resolution bindings =
-  -- CR 115.1's "could target", for Beamsplitter Mage's "choose one of those
-  -- creatures" (framedByRetargets).
+  -- CR 115.1's "could target".
   framedByRetargets gs bindings . framedByMana bindings $
     Projection.framedBySlots
       gs
       (Binding.recipientsBySlot (Resolution.legal resolution) bindings)
       -- CR 607.2d: the source's choices (CR 113.7), read live, since a later
-      -- clause is read against a name an earlier one chose (CR 608.2c; Petra
-      -- Sphinx's "if that card has the chosen name"). CR 608.2h's last-known
-      -- reader is inside choicesOf, for the source that has already left
-      -- (Conjurer's Ban). CR 607.5: only the choices of the abilities the
-      -- resolving one came with (Game.readingAcquisition).
+      -- clause is read against a name an earlier one chose (CR 608.2c).
+      -- choicesOf holds CR 608.2h's last-known reader. CR 607.5: only the
+      -- choices of the abilities the resolving one came with
+      -- (Game.readingAcquisition).
       (Projection.framedWith (SourceContext.choicesOf (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Resolution.source resolution) gs) (Resolution.source resolution) gs (Filter.contextIn gs (Just (Resolution.controller resolution)) (Just (Resolution.source resolution))))
         { -- CR 608.2c: the numbers earlier clauses of THIS resolution stamped on
-          -- slots, for the Filter.Measures operand that compares a candidate
-          -- against one (AmountInSlot) -- Localized Destruction's "power equal to
-          -- the amount of {E} paid this way". Live off the resolving object, the
-          -- group half's own read, so a clause reads what the clause before it bound.
+          -- slots, for the Filter.Measures operand AmountInSlot. Live off the
+          -- resolving object.
           Filter.boundAmounts = Map.mapMaybe Binding.Type.amount bindings,
           Filter.slotStickers = Map.mapMaybe Binding.Type.sticker bindings,
           Filter.slotVotes = Map.mapMaybe Binding.Type.votes bindings,
           -- CR 607.5: the resolving ability's own name, so what it means by
           -- "exiled with" its source is its own pair's. A REGRESSION FENCE: no
           -- ability in data/cards/ an object can acquire reads a quantity or a
-          -- filter of its pile as it resolves; its EachCardInExiledPile is
-          -- objectRefObjects' own resolvingAbilityName read.
+          -- filter of its pile as it resolves.
           Filter.reader = resolvingAbilityName (Resolution.resolving resolution) gs,
           -- CR 107.2 / 208.3: an amount over a noncreature's missing power or
-          -- toughness reads 0 for that operand (Drizzt Do'Urden made an
-          -- enchantment by One with the Stars).
+          -- toughness reads 0 for that operand.
           Filter.zeroMissingPowerToughness = True,
           Filter.recallsDeparted = True,
-          -- CR 601.2h / 602.2b: what paid for the resolving object itself, an
-          -- activation's record being on the ability and not its source
-          -- (Object.manaSpent).
+          -- CR 601.2h / 602.2b: what paid for the resolving object itself: an
+          -- activation's record is on the ability and not its source.
           Filter.spentColors = spentColorsOf (Resolution.resolving resolution) gs,
-          -- CR 106.7, read as the instruction is followed (CR 608.2c): Mana
-          -- Web's scenarios prove it.
+          -- CR 106.7, read as the instruction is followed (CR 608.2c;
+          -- mana-web-*).
           Filter.couldProduce = Production.couldProduce gs
         }
 
 -- CR 106.1a / 106.12a: a slot holding mana has that mana's colours, for Shares
--- Color Bound -- C.A.M.P.'s "shares a color with the mana that land produced".
+-- Color Bound.
 --
 -- Unprinted: a slot's mana compared outside a clause's own "if";
 -- Parun.FilterPositionLintSpec's "CR 106.12a no card compares colors with a
@@ -3963,10 +3366,8 @@ spentColorsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
 spentColorsOf resolving = maybe Set.empty (ManaSymbolText.colorsOf . Object.manaSpent) . Game.lookupObject resolving
 
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
--- object -- CR 701.10b's "that creature" under ModifyTarget's `each`. Re-framed
--- through Projection.framedBySlots with the narrowed map rather than by
--- overriding slotObjects, so every slot-derived field (names, controllers,
--- toughness) reads that one object too.
+-- object. Re-framed through Projection.framedBySlots rather than by overriding
+-- slotObjects, so every slot-derived field reads that one object too.
 effectContextNaming :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContextNaming slot oid gs resolution bindings =
   Projection.framedBySlots
@@ -3974,32 +3375,25 @@ effectContextNaming slot oid gs resolution bindings =
     (Map.insert slot (Set.singleton (Recipient.ToObject oid)) (Binding.recipientsBySlot (Resolution.legal resolution) bindings))
     (effectContext gs resolution bindings)
 
--- Every object a resolution's TARGET slots name, CR 608.2b's legal ones only:
--- what effectViewOf below answers through CR 608.2h's last-known reader.
+-- Every object a resolution's TARGET slots name, CR 608.2b's legal ones only.
 effectTargetObjects :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId
 effectTargetObjects = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList)
 
--- The GROUP bindings a resolution has made so far, read LIVE off the resolving
--- object (CR 608.2c): a slot an earlier clause of this same resolution defined is
--- part of the state a later one is read against, which is exactly what "from
--- among them" needs. By the name the effect wrote, as slotGroup above reads it.
+-- The bindings a resolution has made so far, read LIVE off the resolving
+-- object: a slot an earlier clause defined is part of the state a later one is
+-- read against (CR 608.2c).
 slotBindings :: ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
 slotBindings = resolvingBindings
 
--- CR 608.2h's reader for one resolution: Projection.viewWithLastKnown, which
--- answers the source off its last known information, widened to every object a
--- slot of this resolution names.
+-- CR 608.2h's reader for one resolution: Projection.viewWithLastKnown, widened
+-- to every object a slot of this resolution names.
 --
 -- A target is one: `legal` already omits a target CR 608.2b found illegal, so a
 -- slot's object that is gone now was moved by an earlier instruction of this
--- same resolution. The scenario "CR 608.2h Swords to Plowshares gains its
--- controller the exiled creature's power" in data/scenarios/resolve proves it.
+-- same resolution (data/scenarios/resolve).
 --
--- So are Binding.sacrificedPermanent, which CR 601.2h's payment put in a
--- graveyard as a new object (Jarad, Golgari Lich Lord),
--- Binding.departedPermanent (CR 603.10a; Resourceful Defense), and a member of
--- a group the resolution has bound so far, read live off `resolving` (Consume's
--- "its power").
+-- So are Binding.sacrificedPermanent (CR 601.2h), Binding.departedPermanent
+-- (CR 603.10a), and a member of a group the resolution has bound so far.
 --
 -- Any other id keeps viewWithLastKnown's blank for a gone object.
 effectViewOf :: Resolution.Resolution -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
@@ -4010,22 +3404,18 @@ effectViewOf resolution gs =
           then Projection.viewWithLastKnownAnywhere gs oid
           else Projection.viewWithLastKnown (Resolution.source resolution) gs oid
 
--- The members of a group that a ref's own Filter matches: the shared half of "a
--- card from among them" and "all cards from among them", so the two cannot come
--- apart.
+-- The members of a group that a ref's own Filter matches, in this effect's
+-- context (CR 109.5). Shared by "a card from among them" and "all cards from
+-- among them", so the two cannot come apart. The caller's order survives, which
+-- for a group is mint order (CR 608.2f).
 --
--- Matched in this effect's context (CR 109.5's "you" is the resolving
--- controller and not whoever is choosing) against the CR 613 projection. The
--- caller's order survives, which for a group is mint order (CR 608.2f).
---
--- Through effectViewOf, so a member that no longer exists answers from CR
--- 608.2h's last known information and one with none filed matches nothing:
--- data/scenarios/damage-replacement/cr-608-2h-a-creature-source-that-has-left-is-still-a-creature-source-so-its-cont.json
--- proves it.
+-- Through effectViewOf, so a member that no longer exists answers from
+-- CR 608.2h's last known information and one with none filed matches nothing
+-- (data/scenarios/damage-replacement/cr-608-2h-a-creature-source-that-has-left-is-still-a-creature-source-so-its-cont.json).
 --
 -- Through Filter.amongCandidates, so an Operand.OfEachOtherCandidate compares
--- each member against the other members the rest of the Filter admits (CR
--- 608.2c): data/scenarios/stronghold-gambit/ proves it.
+-- each member against the other members the rest of the Filter admits
+-- (CR 608.2c; data/scenarios/stronghold-gambit/).
 matchingFromAmong :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 matchingFromAmong = matchingFromAmongWith (const id)
 
@@ -4036,61 +3426,43 @@ matchingFromAmongWith amend resolution gs filter_ members =
       viewOf = effectViewOf resolution gs
    in fmap fst (Filter.amongCandidates context snd filter_ (Maybe.mapMaybe (\oid -> fmap ((,) oid . amend oid) (viewOf oid)) members))
 
--- Every slot one target slot reads: its pool's, its filter's, and its CR 202.3
--- computed bound's. Its own name is not among them, CR 601.2c binding it only
--- once it has been answered.
+-- Every slot one target slot reads. Its own name is not among them, CR 601.2c
+-- binding it only once it has been answered.
 --
 -- Asked of each place a card declares a target slot: Mode.targetSlots, whose
 -- reads must pair with the mode's declarations; and Face.enchant (CR 303.4a)
--- and its granted twin Modification.GainEnchant (Cloudform, CR 702.103b's
--- bestow), whose slot is in no mode's declared set and is read after any
--- granting announcement is gone. Those two may read no slot: Parun.CardSpec's
--- "an enchant slot reads no slot, printed or granted".
+-- and its granted twin Modification.GainEnchant, whose slot is in no mode's
+-- declared set and is read after any granting announcement is gone. Those two
+-- may read no slot: Parun.CardSpec's "an enchant slot reads no slot, printed or
+-- granted".
 targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName.SlotName SlotArity.SlotArity
 targetSlotSlots slot =
-  -- CR 601.2c's "that player" of a "for each opponent" slot is bound by the
-  -- slot itself (Target.announcedSlots), so it is not a read of anything else;
-  -- nor is the seat announcing it (SlotChooser.slot, Target.stampChoosers).
+  -- A "for each opponent" slot's "that player" is bound by the slot itself
+  -- (Target.announcedSlots), so it is no read of anything else; nor is the seat
+  -- announcing it (SlotChooser.slot, Target.stampChoosers).
   maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot)
     . maybe id Map.delete (SlotChooser.slot =<< TargetSlot.chooser slot)
     $ joinSlots
       [ poolSlot (TargetSlot.pool slot),
-        -- Every slot the slot's own FILTER names -- CR 603.2's "target artifact or
-        -- enchantment that player controls" -- at the arity its atom reads it,
-        -- so Graceful Takedown's "other target creature", Not (IsBound
-        -- "enchanted"), reads its any-number sibling whole.
         maybeFilterSlots (TargetSlot.filter slot),
         maybeFilterSlots (TargetSlot.asCast slot),
-        -- And every slot its CR 202.3 computed bound names (Venerable
-        -- Warsinger's X, the trigger's own event amount,
-        -- Parun.Engine.Binding.eventAmount), which Target.slotContext answers.
-        -- Reporting it is what catches a card whose bound names an amount its
-        -- condition does not supply
-        -- (Parun.Engine.Event.Binding.eventBindingSlots); a planted card proves
-        -- that.
-        --
-        -- quantitySlots' whole answer, so a bound naming a slot only through a
-        -- PlayerRef buried inside the number or through CR 400.7j's
-        -- Scope.OverBound is visible. Parun.AbilitySlotLintSpec's "the lint
-        -- itself catches a computed bound naming a slot through a player"
-        -- proves it.
+        -- CR 202.3's computed bound. Reporting it catches a card whose bound
+        -- names an amount its condition does not supply
+        -- (Parun.Engine.Event.Binding.eventBindingSlots;
+        -- Parun.AbilitySlotLintSpec).
         maybe Map.empty quantitySlots (TargetSlot.amount slot),
-        -- CR 601.2c's computed COUNT is a Quantity too, and names slots the same
-        -- way its bound does, so it is reported beside it or a slot named only
-        -- there would dangle.
+        -- CR 601.2c's computed COUNT.
         maybe Map.empty quantitySlots (SlotCount.quantity (TargetSlot.count slot)),
-        -- CR 601.2d's divided total names slots the same way (Rolling Thunder's X).
+        -- CR 601.2d's divided total.
         maybe Map.empty quantitySlots (TargetSlot.divided slot),
-        -- CR 601.2c's total cap names slots the same way (Fire Lord Sozin's X).
+        -- CR 601.2c's total cap.
         joinSlots (fmap quantitySlots (totalCapQuantities (TargetSlot.total slot))),
-        -- And the seat a CR 115.1 chooser names through a binding -- Curse of
-        -- Inertia's "that attacking player", Necrotic Plague's "its controller"
-        -- -- which its condition must supply.
+        -- The seat a CR 115.1 chooser names through a binding, which its
+        -- condition must supply.
         maybe Map.empty (playerRefSlots . SlotChooser.player) (TargetSlot.chooser slot)
       ]
 
--- Every slot a whole MODE reads: every clause's (clauseSlots), and every slot
--- a target slot's own pool, filter or bound names.
+-- Every slot a whole MODE reads.
 modeSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 modeSlots mode =
   joinSlots
@@ -4098,36 +3470,26 @@ modeSlots mode =
       joinSlots (fmap targetSlotSlots (Map.elems (Mode.targetSlots mode)))
     ]
 
--- Every slot one CLAUSE reads: its effects', the payer CR 118.12a's "unless [a
--- player] pays" names, every slot that gate's own "for each" counts over, every
--- slot a gate's described cost reads a mana cost off, and every slot a CR
--- 701.46a "if" tests. A payer, multiplier, gate or asker slot no effect also
--- reads would otherwise dangle, and CR 702.33g's "that part of the ability"
--- (Parun.Engine.Cast.clauseTargetSlotNames) is the clause whole: Risk Factor's
--- target opponent is named only by its asker.
+-- Every slot one CLAUSE reads. A payer, multiplier, gate or asker slot no
+-- effect also reads would otherwise dangle, and CR 702.33g's "that part of the
+-- ability" (Parun.Engine.Cast.clauseTargetSlotNames) is the clause whole.
 clauseSlots :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 clauseSlots clause =
   joinSlots
     [ joinSlots (fmap slotsOf (Foldable.toList (Clause.effects clause))),
-      -- The gate: CR 118.12 scopes a resolution cost to its clause.
       maybe Map.empty payGateSlots (Clause.payGate clause),
-      -- The ASKER, for its reason: CR 603.5's "may" is scoped to a clause too,
-      -- and Jungle Wayfinder's names the table rather than a slot -- but Risk
-      -- Factor's names its target.
+      -- The ASKER of CR 603.5's "may".
       case Clause.optionality clause of
         Optionality.Mandatory -> Map.empty
         Optionality.Optional ref _ -> playerRefSlots ref,
-      -- The branch CHOOSER, for the same reason one rider over: CR 608.2d's
-      -- announcement is scoped to a clause pair and its reference may name a
-      -- slot.
+      -- CR 608.2d's branch CHOOSER.
       maybe Map.empty (playerRefSlots . OrElse.chooser) (Clause.orElse clause),
       -- The slot a per-member either-or walks (CR 608.2f).
       maybe Map.empty (\loop -> Map.singleton (OrElseLoop.members loop) SlotArity.Many) (OrElse.forEach =<< Clause.orElse clause),
-      -- The CR 701.46a "if", which CR 608.2c lets read what an earlier clause of
-      -- the same resolution bound: Psychic Miasma's "if a land card is discarded
-      -- this way" counts over CR 400.7j's fold of the slot its first clause
-      -- binds. A gate is the ONLY place a card may read a slot and perform
-      -- nothing, so a read reported nowhere else dangles here.
+      -- CR 701.46a's "if" may read what an earlier clause of the same
+      -- resolution bound (CR 608.2c). A gate is the ONLY place a card may read
+      -- a slot and perform nothing, so a read reported nowhere else dangles
+      -- here.
       maybe Map.empty conditionSlots (Clause.condition clause)
     ]
 
@@ -4151,14 +3513,11 @@ workedOutSlots effect = case effect of
   Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
   _ -> Set.empty
 
--- Every slot a CR 118.12 gate reads, wherever it rides (a clause, or a CR
--- 608.2f loop's ForEach.payGate): its payer; its "for each" multiplier and its
--- chosen X, which payGatePaidBy evaluates against the resolution's own context;
--- the slot a described cost reads its mana part off (Parun.Types.CostBasis,
--- Flash), at arity One since a slot naming several names no one mana cost; and
--- every slot a component of the cost names, at arity One for the same reason
--- (Warden of the Grove's endure, Parun.Engine.Cost.counterHolder). Not CR
--- 107.3's X, which the gate substitutes before any component reads it
+-- Every slot a CR 118.12 gate reads, wherever it rides: its payer, multiplier
+-- and chosen X; the slot a described cost reads its mana part off, at arity One
+-- since a slot naming several names no one mana cost; and every slot a
+-- component of the cost names, at arity One for the same reason. Not CR 107.3's
+-- X, which the gate substitutes before any component reads it
 -- (Parun.Engine.Resolve.Common.gateCostOf).
 payGateSlots :: PayGate.PayGate -> Map.Map SlotName.SlotName SlotArity.SlotArity
 payGateSlots gate =
@@ -4171,15 +3530,12 @@ payGateSlots gate =
           joinSlots (fmap quantitySlots (foldMap Children.gateXQuantities (PayGate.x gate))),
           maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
           joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
-          -- Tresserhorn's Lord, Returned's "have target opponent draw".
           joinSlots (fmap playerRefSlots (foldMap costPlayers (CostChoice.unwrap (PayGate.cost gate)))),
-          -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
-          -- Filter.IsBound at Binding.became.
           joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))
         ]
 
--- The slot a target pool draws its candidates from, if it draws them from one
--- (CR 400.1's per-player graveyard), read singly.
+-- The slot a target pool draws its candidates from (CR 400.1's per-player
+-- graveyard), read singly.
 poolSlot :: Pool.Pool -> Map.Map SlotName.SlotName SlotArity.SlotArity
 poolSlot pool = case pool of
   Pool.Creatures -> Map.empty
@@ -4199,16 +3555,14 @@ poolSlot pool = case pool of
     ZoneScope.BoundPlayer _ -> Map.empty
   Pool.CardsInExile -> Map.empty
   Pool.CardsInAnte -> Map.empty
-  -- The graveyard half's scope; the partner names no slot.
+  -- The partner names no slot.
   Pool.CardsInGraveyardAnd _ scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
     ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
 
--- Every slot a TRIGGERED ability reads: each mode's (modeSlots), its shared
--- clauses', its CR 603.4 intervening "if"'s, and its fixed amounts'. CR
--- 805.4d's "refers to that player" is asked of it.
+-- Every slot a TRIGGERED ability reads.
 triggeredAbilitySlots :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 triggeredAbilitySlots ability =
   joinSlots
@@ -4218,8 +3572,6 @@ triggeredAbilitySlots ability =
           <> fmap modeSlots (Foldable.toList (Modal.modes (TriggeredAbility.modal ability)))
     )
 
--- The quantities a conjure reads: its count, and a reference pick's bound
--- (Parun.Types.FromReference's amount).
 conjureQuantities :: Conjure.Conjure card -> [Quantity.Type.Quantity]
 conjureQuantities conjure =
   Conjure.quantity conjure : case Conjure.cards conjure of
@@ -4236,8 +3588,6 @@ conjureHost conjure = case Conjure.destination conjure of
   ConjureDestination.Exile -> Nothing
   ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
 
--- The quantities a copy's original reads: a reference pick's bound
--- (Parun.Types.FromReference's amount).
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
 originalQuantities original = case original of
   CopyOriginal.OfObject {} -> []
@@ -4245,32 +3595,25 @@ originalQuantities original = case original of
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
 
--- The numbers a copy's exceptions state, read in the resolution's own slots
--- (Common.settleCopyExceptions).
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
 
--- The quantities a named copy's names read: a reference pick's bound
--- (Parun.Types.FromReference's amount).
 namedCopyQuantities :: OfferNamedCopy.OfferNamedCopy -> [Quantity.Type.Quantity]
 namedCopyQuantities x = case OfferNamedCopy.names x of
   NamedCopySource.Unchosen {} -> []
   NamedCopySource.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
   NamedCopySource.SameManaCostAs ref from -> objectRefQuantities ref <> Maybe.maybeToList (FromReference.amount from)
 
--- | CR 115.1's kind of the spell or ability `resolving` is, which CR 608.2b's
--- re-check and CR 115.7's and CR 707.10c's re-choices hand the targeting
--- funnel (Parun.Engine.TargetRestriction reads it). Every caller holds an object
--- it has just looked up on the stack, so the Spell an object of no kind gets is
--- never answered.
+-- | CR 115.1's kind of the spell or ability `resolving` is. Every caller holds
+-- an object it has just looked up on the stack, so the Spell an object of no
+-- kind gets is never answered.
 resolvingKind :: ObjectId.ObjectId -> GameState.GameState -> StackObjectKind.StackObjectKind
 resolvingKind resolving gs = Maybe.fromMaybe StackObjectKind.Spell (Game.stackObjectKind resolving gs)
 
--- | CR 607.2a's name for the ability resolving as `resolving`: an activated or
--- triggered ability's name, which is how a linked reference names one of two
--- exiling abilities of an object, and how one another object lent names its
--- pair (Binding.isLinkedExile, CR 607.5). Nothing for every other kind of
--- object, none of which carries a name a reference could state.
+-- | CR 607.2a's name for the ability resolving as `resolving`, which is how a
+-- linked reference names one of two exiling abilities of an object, and how one
+-- another object lent names its pair (Binding.isLinkedExile, CR 607.5). Nothing
+-- for every other kind of object.
 resolvingAbilityName :: ObjectId.ObjectId -> GameState.GameState -> Maybe AbilityName.AbilityName
 resolvingAbilityName resolving gs = abilityNameOf . Object.source =<< Game.lookupObject resolving gs
 
@@ -4289,9 +3632,8 @@ abilityNameOf src = case src of
   Source.OfEmblem _ -> Nothing
 
 -- | CR 115.1: every target requirement the spell or ability resolving as
--- `resolving` could have, in every mode (Target.requirementsOf), with CR
--- 612.1's text changes applied as its own slots are. A spell's are its face's,
--- its enchant slot's and any spliced text's.
+-- `resolving` could have, in every mode, with CR 612.1's text changes applied.
+-- A spell's are its face's, its enchant slot's and any spliced text's.
 resolvingRequirements :: ObjectId.ObjectId -> GameState.GameState -> [TargetSlot.TargetSlot]
 resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
   Nothing -> []
@@ -4315,13 +3657,11 @@ resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
      in fmap (Projection.rewriteTargetSlot (Projection.textChangesAffecting resolving gs)) printed
 
 -- A resolving spell's projected modes: only its chosen ones (CR 608.2c /
--- 700.2), with every text change affecting it applied (CR 612). Modes rather
--- than a flat effect list because CR 603.5's "may" belongs to a clause within a
--- mode.
+-- 700.2), with every text change affecting it applied (CR 612).
 --
--- The mode's target slots are rewritten by targetSlotsOf instead: CR 608.2b
--- re-reads them off the spell's face, which unions in CR 303.4a's enchant slot
--- and, for CR 702.96b's overloaded spell, drops them all.
+-- The mode's target slots are targetSlotsOf's instead: CR 608.2b re-reads them
+-- off the spell's face, which unions in CR 303.4a's enchant slot and, for
+-- CR 702.96b's overloaded spell, drops them all.
 modesOf :: ObjectId.ObjectId -> GameState.GameState -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 modesOf oid gs = case Game.lookupObject oid gs of
   Nothing -> []
@@ -4334,7 +3674,6 @@ modesOf oid gs = case Game.lookupObject oid gs of
           rewriteClause c =
             c
               { Clause.effects = fmap rewrite (Clause.effects c),
-                -- A clause gate's Filters are printed words CR 612.1 changes.
                 Clause.condition = fmap (Projection.rewriteCondition changes) (Clause.condition c)
               }
           rewriteMode m = m {Mode.clauses = fmap rewriteClause (Mode.clauses m)}
@@ -4342,29 +3681,23 @@ modesOf oid gs = case Game.lookupObject oid gs of
           -- makes it the spell's text, so CR 612's changes reach it too.
           fmap (fmap rewriteMode) (Card.chosenModes chosen face <> Game.splicedModes obj gs)
 
--- The slots a Matching class's Filter reads (CR 611.2c), Search's reading.
 matchingSlots :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 matchingSlots restricted = case restricted of
   RestrictedCreatures.Named _ -> Map.empty
   RestrictedCreatures.Matching f -> filterSlotsOf f
 
--- CR 608.2b: a target can stop being legal because an effect changed the spell's
--- text, so the re-check measures the spell's own slots with CR 612.1's changes
--- applied. Off the face rather than off modesOf, which has no room for CR
--- 303.4a's enchant slot. Both readers -- the fizzle test and resolveSpellWith's
--- per-effect skip -- go through this, so they cannot disagree.
+-- CR 608.2b: a target can stop being legal because an effect changed the
+-- spell's text, so the re-check measures the spell's own slots with CR 612.1's
+-- changes applied. Off the face rather than off modesOf, which has no room for
+-- CR 303.4a's enchant slot. Both readers, the fizzle test and
+-- resolveSpellWith's per-effect skip, must go through this.
 targetSlotsOf :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 targetSlotsOf obj oid gs face =
   if Keyword.castOverloaded (Object.castUsing obj)
     then
-      -- CR 702.96b: a spell cast for its overload cost has no targets for CR
-      -- 608.2b to re-read, as the announcement found
-      -- (Parun.Engine.Cast.castProposed).
-      --
-      -- A regression fence: the announcement leaves the slot unbound, so every
-      -- reader here already answers the same with the printed map. A copy's
-      -- retarget (CR 707.10d) would observe it, and no test copies an
-      -- overloaded spell.
+      -- CR 702.96b: an overloaded spell has no targets for CR 608.2b to
+      -- re-read. A regression fence: the announcement leaves the slot unbound,
+      -- so every reader here already answers the same with the printed map.
       Map.empty
     else
       -- CR 608.2b: a "for each opponent" slot is re-judged per copy it bound.
@@ -4372,17 +3705,13 @@ targetSlotsOf obj oid gs face =
         fmap
           (Projection.rewriteTargetSlot (Projection.textChangesAffecting oid gs))
           -- CR 303.4a's slot comes off the projection and not off `face`, the
-          -- only reading that sees a granted enchant ability (CR 702.103b's
-          -- bestow).
-          --
-          -- CR 702.47d's slots ride beside the face's: the spliced text is the
-          -- spell's own (CR 702.47c).
+          -- only reading that sees a granted enchant ability (CR 702.103b). The
+          -- spliced text's slots ride beside the face's (CR 702.47c, 702.47d).
           (Map.union (Card.modesTargetSlotsGiven (Projection.enchantOf oid gs) (Object.mutating obj) (Binding.modesOf (Object.bindings obj)) face) (Game.splicedTargetSlots obj gs))
 
--- The targets a spell or ability on the stack currently has, per slot. Every
--- recipient-valued binding restricted to the slots the object actually declares
--- a target in: Binding.targetsOf reports the reserved ones too, and CR 115.10b
--- says "you" indicates no target.
+-- The targets a spell or ability on the stack currently has, per slot,
+-- restricted to the slots it declares a target in: Binding.targetsOf reports
+-- the reserved ones too (CR 115.10b).
 --
 -- Read off the live bindings rather than off what an announcement chose, so it
 -- answers for a copy whose targets CR 707.10c has just changed.
@@ -4392,12 +3721,7 @@ targetsOnStack oid gs =
     obj <- Game.lookupObject oid gs
     pure (Map.restrictKeys (Binding.targetsOf (Object.bindings obj)) (Map.keysSet (stackTargetSlots obj oid gs)))
 
--- CR 601.2c: the target slots an object on the stack declares, a classification
--- off its Source.
---
--- A card-backed object reads its face (targetSlotsOf over
--- Projection.spellFaceOf, CR 707.2). An ability has no card behind it (CR
--- 113.1c), so its slots come off the modal its Source carries.
+-- CR 601.2c: the target slots an object on the stack declares.
 --
 -- CR 612.1's rewrite (Projection.rewriteTargetSlot) is applied on the
 -- card-backed half alone: Parun.Engine.Activate's announcement and
@@ -4408,16 +3732,14 @@ stackTargetSlots :: Object.Object -> ObjectId.ObjectId -> GameState.GameState ->
 stackTargetSlots obj oid gs =
   let chosen = Binding.modesOf (Object.bindings obj)
       fromFace = maybe Map.empty (targetSlotsOf obj oid gs) (Projection.spellFaceOf oid gs)
-      -- CR 603.2's player slots baked in, off the object's OWN bindings -- the
-      -- map Parun.Engine.Engine.placeBorne baked with as the ability went on the
-      -- stack, and which CR 707.10 copied onto a copy verbatim. Not optional:
-      -- Filter.HeldByBound answers False wherever `matches` reaches it
-      -- with no slotPlayers entry, so an unbaked slot admits nobody, and CR 707.10c's prompt would then be
-      -- elided as "settled" while the copy silently kept the original's target
-      -- (Questing Beast's "that player" under Lithoform Engine).
+      -- CR 603.2's player slots baked in, off the object's OWN bindings, which
+      -- CR 707.10 copied onto a copy verbatim. Not optional: Filter.HeldByBound
+      -- answers False with no slotPlayers entry, so an unbaked slot admits
+      -- nobody, and CR 707.10c's prompt would be elided as "settled" while the
+      -- copy silently kept the original's target.
       baked = Target.bakeModal (Binding.playerSlots (Object.bindings obj))
-      -- The per-player copies the announcement bound, as CR 608.2b reads them. A
-      -- REGRESSION FENCE: no test copies or re-targets a per-player ability.
+      -- The per-player copies the announcement bound (CR 608.2b). A REGRESSION
+      -- FENCE: no test copies or re-targets a per-player ability.
       copies = Target.boundCopies (Map.keysSet (Object.bindings obj))
    in case Object.source obj of
         Source.OfAbility a -> copies (Modal.Engine.modesTargetSlots chosen (baked (ActivatedAbility.modal (ActivatedAbilitySource.ability a))))
@@ -4433,26 +3755,21 @@ stackTargetSlots obj oid gs =
 
 -- CR 707.10d and 707.10e's shared test: for each candidate, the target maps the
 -- copy would carry if every instance of the word "target" named that candidate.
--- A candidate that cannot fill them all is dropped. CR 603.4's intervening "if"
--- asks it too, through framedByRetargets below.
+-- A candidate that cannot fill them all is dropped.
 --
 -- A slot the original filled with two targets keeps nobody: every one of the
 -- copy's targets must be the same object, and one object cannot fill two
 -- instances of "target" in one slot.
 --
--- Legality is measured against `judged`, the object the caller picks:
--- copyStatedTargets passes a hypothetical copy minted on a scratch board, while
--- copyForEachTargets and framedByRetargets pass the original. It is judged from
--- `perspective`'s seat, which each caller also names. The slots being written
--- are dropped from the environment, so a sibling read is not answered off the
+-- Legality is measured against `judged` from `perspective`'s seat, both of
+-- which the caller picks: copyStatedTargets passes a hypothetical copy minted
+-- on a scratch board, the others the original. The slots being written are
+-- dropped from the environment, so a sibling read is not answered off the
 -- target it is about to replace.
 --
 -- A candidate is matched against the offered recipients by referent, since the
 -- pool that offers a permanent tags it (Recipient.ToCreature) where the ref
 -- that named it did not.
---
--- An original that has left the stack is read as it last existed (CR 608.2h),
--- through lastKnownOriginal below.
 copyRetargets :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> [(Recipient.Recipient, Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))]
 copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
   let gs = lastKnownOriginal judged live
@@ -4473,24 +3790,20 @@ copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
   pure (Maybe.mapMaybe pick candidates)
 
 -- CR 608.2h: the board with a copy's ORIGINAL as it last existed. A spell that
--- has left the stack is put back into the object map off Snapshots.stackArchive,
--- in no zone's list, so every live reader of its face, slots, targets and
--- controller answers its last known information while nothing else on the board
--- can see it. A live original answers the board unchanged. data/scenarios/copy's
--- cr-608-2h-ivy-* (Ivy, Gleeful Spellthief) and cr-608-2h-zada-* prove the
--- stated and the for-each roads.
+-- has left the stack is put back into the object map, in no zone's list, so
+-- every live reader of its face, slots, targets and controller answers its last
+-- known information while nothing else on the board can see it
+-- (data/scenarios/copy's cr-608-2h-ivy-* and cr-608-2h-zada-*).
 lastKnownOriginal :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs))) of
   (Nothing, Just obj) -> gs {GameState.objects = Map.insert original obj (GameState.objects gs)}
   _ -> gs
 
--- CR 603.4 with CR 115.1 / 707.10e: `context` framed so Filter.CouldBeTargetedBy
--- asks copyRetargets' question of the object a slot of these bindings holds, so
--- an intervening "if" and the choice it guards (Beamsplitter Mage's "other
--- creatures that spell could target ... choose one of those creatures") cannot
--- disagree: both checks and effectContext frame through here. Judged from the
--- original's controller (CR 109.5), copyForEachTargets' seat, and off its last
--- known information where it has left the stack (CR 608.2h).
+-- CR 603.4 with CR 115.1 / 707.10e: `context` framed so
+-- Filter.CouldBeTargetedBy asks copyRetargets' question of the object a slot of
+-- these bindings holds, so an intervening "if" and the choice it guards cannot
+-- disagree: both must frame through here. Judged from the original's controller
+-- (CR 109.5).
 framedByRetargets :: GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
 framedByRetargets live bindings context =
   let objects = Binding.objectsOfSlots (Binding.recipientsBySlot (Binding.targetsOf bindings) bindings)
@@ -4505,10 +3818,7 @@ framedByRetargets live bindings context =
 -- Filter.WouldDestroy. Nothing for every other instruction, a destruction
 -- nested inside another one included: Equinox's rulings (2004-10-04) count
 -- neither an indirect destruction nor one only a choice or a game rule brings
--- about.
---
--- Exhaustive, not over Parun.Engine.Children: a classification, every atom
--- judged by someone reading it.
+-- about. Exhaustive, not over Parun.Engine.Children: a classification.
 foreseen :: Effect.Effect card ability -> Maybe (Foreseen.Foreseen ability)
 foreseen effect = case effect of
   Effect.Destroy d -> Just (Foreseen.Destroys (Destroy.ref d))
@@ -4714,9 +4024,8 @@ foreseen effect = case effect of
   Effect.WinGame {} -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made
--- and nothing random -- Equinox's rulings (2008-10-01, 2004-10-04)? A choice
--- or a random pick answers what the resolution would do only once it is made.
--- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
+-- and nothing random (Equinox's rulings, 2008-10-01, 2004-10-04)? Exhaustive,
+-- not over Parun.Engine.Children: a classification.
 namesWithoutChoice :: ObjectRef.ObjectRef -> Bool
 namesWithoutChoice ref = case ref of
   ObjectRef.InSlot _ -> True

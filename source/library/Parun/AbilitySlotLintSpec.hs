@@ -946,10 +946,10 @@ crossModeCardOffends face =
   Foldable.any Target.crossModeReads (Face.spell (CardSpec.ownFace face) : fmap ActivatedAbility.modal (Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face))
 
 -- Does this face pick modes at random somewhere the draw never runs? Only a
--- trigger's placement draws them, and only for a settled instruction that is
--- itself the draw (Modal.drawsModes): a spell or activated ability would ask its
--- player, and so would a draw under "you may". Printed on triggers and on
--- playtest spells only (gap #14011).
+-- trigger's placement and a spell's cast draw them, and only for a settled
+-- instruction that is itself the draw (Modal.drawsModes): an activated ability
+-- would ask its player, and so would a draw under "you may". Printed on triggers
+-- and spells only (MTGJSON "choose ... at random" before bullets, 2026-12-30).
 randomModesCardOffends :: (CardSpec.Surveyable a) => a -> Bool
 randomModesCardOffends face =
   let picks selection = case selection of
@@ -961,8 +961,8 @@ randomModesCardOffends face =
         ModeSelection.ChooseInstead ci -> underMay (ChooseInstead.ordinary ci) || underMay (ChooseInstead.instead ci)
         ModeSelection.ChooseOptionally inner -> picks inner
         _ -> False
-   in Foldable.any (picks . Modal.selection) (Face.spell (CardSpec.ownFace face) : fmap ActivatedAbility.modal (Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face))
-        || Foldable.any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face)
+   in Foldable.any (picks . Modal.selection . ActivatedAbility.modal) (Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face)
+        || Foldable.any (underMay . Modal.selection) (Face.spell (CardSpec.ownFace face) : fmap TriggeredAbility.modal (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face))
 
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
@@ -1792,13 +1792,13 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (\modal -> crossModeCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
     Spec.assertBool s (Foldable.any (\modal -> crossModeCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
   -- CR 700.2a/700.2b: modes picked at random are drawn as a trigger is put on
-  -- the stack and nowhere else (gap #14011).
-  Spec.it s "no spell or activated ability picks its modes at random" $ do
+  -- the stack or a spell is cast, and nowhere else.
+  Spec.it s "no activated ability picks its modes at random" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted randomModesCardOffends . snd) pool)
-    Spec.assertEqWith s "random modes are a trigger's" (fmap (S.nameOf . Printing.card) offenders) []
-  -- The lint itself, on Typhoid Mary's modes moved onto its spell and onto an
-  -- activated ability, and put under a "you may".
-  Spec.it s "the lint itself catches a spell or activated ability picking its modes at random" $ do
+    Spec.assertEqWith s "random modes are a trigger's or a spell's" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on Typhoid Mary's modes moved onto an activated ability,
+  -- and put under a "you may", on its trigger and on its spell.
+  Spec.it s "the lint itself catches an activated ability picking its modes at random" $ do
     mary <- S.printingOf s registry "Typhoid Mary, Fractured"
     let face = S.combinedFace mary
         abilities = Face.triggeredAbilities face
@@ -1806,8 +1806,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         activated modal = (CardSpec.modalActivated []) {ActivatedAbility.modal = modal}
         optional modal = modal {Modal.selection = ModeSelection.ChooseOptionally (Modal.selection modal)}
     Spec.assertBool s (not (randomModesCardOffends face)) "the real card's trigger is accepted"
-    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
-    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
+    Spec.assertBool s (not (Foldable.any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals)) "and so are its modes as a spell"
+    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "as an activated ability they are rejected"
+    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.spell = optional modal}) modals) "and as a spell under a may"
     Spec.assertBool s (randomModesCardOffends face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = optional (TriggeredAbility.modal ability)}) abilities}) "and under a may"
     let granting ability = StaticAbility.MkStaticAbility (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Triggered ability)))
         granted f = face {Face.triggeredAbilities = [], Face.staticAbilities = fmap (\ability -> granting ability {TriggeredAbility.modal = f (TriggeredAbility.modal ability)}) abilities}

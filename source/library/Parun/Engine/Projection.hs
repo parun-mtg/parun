@@ -228,13 +228,10 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 layer :: Rewrite.Modification -> Layer.Layer
 layer m = case m of
   Modification.GainKeyword _ -> Layer.Ability
-  -- The keyword it hands out is materialised in applyModification, but the ARM
-  -- is an ability-adding effect wherever it is classified (CR 613.1f).
+  -- CR 613.1f.
   Modification.GainKeywordAtManaCost _ -> Layer.Ability
-  -- CR 613.1f, not layer 4: CR 702.5a makes enchant a static ABILITY, so
-  -- granting one is an ability-adding effect however much the clause it comes
-  -- from ("becomes an Aura enchantment with enchant creature") also changes
-  -- types.
+  -- CR 613.1f, not layer 4: enchant is a static ABILITY (CR 702.5a), whatever
+  -- the clause it comes from does to types.
   Modification.GainEnchant _ -> Layer.Ability
   Modification.LoseEnchant _ -> Layer.Ability
   Modification.GainCastingPermission _ -> Layer.Ability
@@ -245,15 +242,9 @@ layer m = case m of
   Modification.GainLentKeyword _ -> Layer.Ability
   Modification.GainAbilitiesOfStickers _ -> Layer.Ability
   Modification.LoseAllAbilities _ -> Layer.Ability
-  -- CR 613.1f again, and the same layer as the wipe above: what differs is the
-  -- SCOPE of the removal, never when it applies.
+  -- CR 613.1f: what a removal names changes its scope, never its layer.
   Modification.LoseNamedAbility _ -> Layer.Ability
-  -- CR 613.1f a third time: the removal that names a rule-702 keyword sits in
-  -- the same layer as the grant it undoes, so CR 613.7's timestamp is the only
-  -- thing that decides which of the two the object ends up with.
   Modification.LoseKeyword _ -> Layer.Ability
-  -- CR 613.1f a fourth time: what a removal NAMES -- an instance, a family or
-  -- nothing at all -- changes its scope and never its layer.
   Modification.LoseKeywordFamily _ -> Layer.Ability
   Modification.CantHaveKeyword _ -> Layer.Ability
   Modification.SetBasePowerToughness {} -> Layer.SetPT
@@ -262,19 +253,14 @@ layer m = case m of
   Modification.ChosenSubtype {} -> Layer.Type
   Modification.CreatureSubtype {} -> Layer.Type
   Modification.AddEverySubtype _ -> Layer.Type
-  -- CR 613.1d. Proved by the
-  -- a-later-urborg-makes-a-named-land-a-swamp-again scenario: a later Urborg,
-  -- Tomb of Yawgmoth makes a land Alpine Moon named a Swamp again, so a
-  -- swampwalker can't be blocked.
+  -- CR 613.1d (a-later-urborg-makes-a-named-land-a-swamp-again).
   Modification.LoseEverySubtype _ -> Layer.Type
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> Layer.Type
-  -- CR 613.1d, and a regression fence rather than a proved behaviour: no board
-  -- orders a Subtype against an effect in another layer, so answering
-  -- Layer.Ability here leaves the scenarios and the projection specs green
-  -- (mutated 2026-10-27).
+  -- CR 613.1d. Unproven: no board orders a Subtype against an effect in another
+  -- layer.
   Modification.Subtype {} -> Layer.Type
-  -- CR 613.1d, the same fence: no board orders Haunted Plate Mail's removal
-  -- against an effect in another layer.
+  -- CR 613.1d. Unproven: no board orders Haunted Plate Mail's removal against
+  -- an effect in another layer.
   Modification.RemoveSubtype _ -> Layer.Type
   Modification.CardType {} -> Layer.Type
   Modification.LoseCardType _ -> Layer.Type
@@ -282,9 +268,7 @@ layer m = case m of
   Modification.RemoveSupertype _ -> Layer.Type
   Modification.ChangeWord {} -> Layer.Text
   Modification.ChosenColorWord -> Layer.Text
-  -- CR 613.1c: CR 612.5 is a text-changing effect, so it shares layer 3 with
-  -- the word swap above. Answering any other layer leaves the suite
-  -- green, since nothing else in this unit reads the layer directly.
+  -- CR 613.1c: CR 612.5 is a text-changing effect.
   Modification.ExchangeTextBoxes -> Layer.Text
   Modification.AddNamesMatching _ -> Layer.Text
   Modification.SetName _ -> Layer.Text
@@ -296,15 +280,13 @@ layer m = case m of
   Modification.ChosenColor _ -> Layer.Color
   Modification.SwitchPowerToughness -> Layer.SwitchPT
   Modification.AssignCombatDamage _ -> Layer.Rules
-  -- CR 613.11, the sibling above's layer: a rules change, not an ability.
+  -- CR 613.11: a rules change, not an ability.
   Modification.AssignCombatDamageAs {} -> Layer.Rules
-  -- CR 613.1f, GainKeyword's arm: no rule 613 sublayer is CR 702.184c's or
-  -- 702.179d's own, so this joins the other ability-shaping grants at layer 6.
-  -- Nothing else in the layer system reads or writes PC.controllerGrants, so
-  -- ordering against a P/T or type-changing modification never bites.
+  -- CR 613.1f: no rule 613 sublayer is CR 702.184c's or 702.179d's own. Nothing
+  -- else in the layer system reads or writes PC.controllerGrants, so its order
+  -- never matters.
   Modification.GrantsController _ -> Layer.Ability
-  -- CR 613.11, AssignCombatDamage's layer: how a cost counts the creature, a
-  -- rules change and not a characteristic.
+  -- CR 613.11: how a cost counts the creature, not a characteristic.
   Modification.TapsCounting {} -> Layer.Rules
   -- No CR 613.1 layer: intensity is not a characteristic (CR 109.3), so it
   -- applies after every layer, with CR 613.11's rules-modifying effects.
@@ -312,8 +294,7 @@ layer m = case m of
   Modification.LoyaltyIsToughness -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
-  -- CR 613.11: goaded is a designation (CR 701.15b), a rules change and not a
-  -- characteristic.
+  -- CR 613.11: goaded is a designation (CR 701.15b), not a characteristic.
   Modification.Goaded _ -> Layer.Rules
 
 -- | CR 113.11: is `keyword` one an object barred from these can't have?
@@ -346,10 +327,9 @@ wordSwapsOf src gs m = case m of
 unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
 unlessTaken taken keyword = if taken keyword then Nothing else Just keyword
 
--- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the subtype words
--- in the type line, the rules text, the keywords (CR 702.14a) and the CDA (CR
--- 208.2a / 604.3), and to the colour words in the rules text and keywords.
--- applyModification's two word-swap arms, where the rest of the story is told.
+-- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the subtype
+-- words in the type line, the rules text, the keywords (CR 702.14a) and the CDA
+-- (CR 208.2a / 604.3), and to the colour words in the rules text and keywords.
 applyWordSwaps :: [ChangeWord.ChangeWord] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyWordSwaps swaps pc =
   let pairs = fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) swaps
@@ -363,9 +343,8 @@ applyWordSwaps swaps pc =
         pc
           { PC.keywords = keywords,
             -- Only the copiable ones (Face.lentKeywords) are here yet: layer 6
-            -- lends the rest after this layer (CR 612.3). The scenario
-            -- artificial-evolution-rewrites-the-book-of-vile-darkness-s-vecna-s-lent-champion
-            -- proves it.
+            -- lends the rest after this layer (CR 612.3;
+            -- artificial-evolution-rewrites-the-book-of-vile-darkness-s-vecna-s-lent-champion).
             PC.lentKeywords = fmap (\lent -> lent {LentKeyword.keyword = WordSwap.rewriteKeyword pairs (LentKeyword.keyword lent)}) (PC.lentKeywords pc),
             PC.activatedAbilities = fmap (Rewrite.rewriteActivatedAbility pairs) (PC.activatedAbilities pc),
             PC.triggeredAbilities = fmap (Rewrite.rewriteTriggeredAbility pairs) (PC.triggeredAbilities pc),
@@ -389,9 +368,9 @@ applyWordSwaps swaps pc =
 -- reaching `oid`.
 --
 -- CR 201.2a / 613.1f: the source's names as this layer stands, off the running
--- board (withCharacteristicsOf cannot reach inside the fold); the scenarios
--- under data/scenarios/marvin-murderous-mimic prove it. Count.withSourceSlot
--- binds CR 113.7's source slot.
+-- board, since withCharacteristicsOf cannot reach inside the fold
+-- (data/scenarios/marvin-murderous-mimic). Count.withSourceSlot binds CR
+-- 113.7's source slot.
 --
 -- CR 508.5a: for a source with no attack of its own, the defending player is
 -- determined for each attacking creature the effect applies to
@@ -409,17 +388,16 @@ modificationContext viewOf src gs oid =
 -- Apply one modification to characteristics-in-progress. P/T quantities are
 -- evaluated against the current state (CR 611.3a); a resolution's are already
 -- frozen to literals (CR 608.2h / 611.2d). CR 109.5: `src` supplies the
--- perspective and the InSlot binding source. A CDA instead builds its context
+-- perspective and the InSlot binding source, where a CDA's context is built
 -- from the object's own controller (applyCharacteristicPT, CR 604.3a(3)).
 --
--- `unitTypes` is the card types the whole effect leaves the object with (CR
+-- `unitTypes` is the card types the WHOLE effect leaves the object with (CR
 -- 205.3d, cardTypesAfter), which every correspondence question asks rather than
 -- the fold's running value. `stamp` is that effect's CR 613.7 timestamp, which
--- a granted player ability carries out of the fold (CR 613.7a). `affected` is
--- that effect's set, which says whether a granted static or rules ability is a
--- stored grant's. `lenderOf` answers a static lend's lender
--- (Modification.GainCardAbilities) as this layer stands. Lazy: every other arm
--- ignores it.
+-- a granted player ability carries out of the fold (CR 613.7a). `affected` says
+-- whether a granted static or rules ability is a stored grant's. `lenderOf`
+-- answers a static lend's lender (Modification.GainCardAbilities) as this layer
+-- stands; lazy, since every other arm ignores it.
 applyModification :: (ObjectId.ObjectId -> PC.ProjectedCharacteristics) -> Count.ViewOf -> ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> ObjectId.ObjectId -> Set.Set CardType.CardType -> Affected.Affected -> Rewrite.Modification -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
   let context = modificationContext viewOf src gs oid
@@ -429,13 +407,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
             chosen = Maybe.fromMaybe Set.empty (Game.currentChoice Chosen.Colors src gs)
             stampedBy limit attacher = maybe False ((<= limit) . Object.timestamp) (Game.lookupObject attacher gs)
             already = foldMap (\g -> filter (stampedBy (Object.timestamp g)) (Set.toList (Game.attachments oid gs))) granter
-            -- CR 702.16a / 613.1f: the colours of the permanents the group
-            -- admits, read off the running board in the granter's frame, so
-            -- layer 5 has written them. CR 607.2a / 406.1: the card types of
-            -- the exiled cards the group admits, the granter's pile among them
-            -- (Mirror Golem). CR 702.16a: the receiver's own colours, for "each
-            -- of its colors". CR 202.3: the mana values of the permanents the
-            -- group admits.
+            -- CR 702.16a / 613.1f: the admitted permanents' colours, read off
+            -- the running board in the granter's frame, so layer 5 has written
+            -- them; their mana values (CR 202.3); the card types of the
+            -- admitted exiled cards, the granter's pile among them (CR 607.2a /
+            -- 406.1); or the receiver's own colours.
             admitted group = Seq.filter (\v -> Filter.matches context v group)
             shared trait anchor = case (trait, anchor) of
               (Trait.Color, Anchor.Evaluated) ->
@@ -449,81 +425,73 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               _ -> Nothing
             baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (Game.chosenPlayerOf src gs) (View.controllerOf src gs) already shared k
          in -- CR 113.11: no effect or keyword counter adds a keyword the
-            -- object can't have, whichever came first. The scenarios under
-            -- data/scenarios/archetype-of-courage prove the static grant, the
-            -- counter and the resolution. CR 607.5a: a quality baked empty is no
-            -- ability, which the granted-ability cr-607-5a scenarios and
-            -- earnest-fellowship-grants-a-colorless-creature-no-ability prove.
+            -- object can't have, whichever came first
+            -- (data/scenarios/archetype-of-courage). CR 607.5a: a quality baked
+            -- empty is no ability
+            -- (earnest-fellowship-grants-a-colorless-creature-no-ability).
             if Keyword.qualityAdmitsNothing baked || barred (PC.barredKeywords receiver) baked
               then receiver
               else receiver {PC.keywords = Map.insertWith (+) baked 1 (PC.keywords receiver)}
    in case m of
-        -- CR 613.1f layer 6: a grant adds an ability, so two grants of the same
-        -- keyword count twice. Keyword.grantedBy bakes the granter, its entry
-        -- choices, its controller and its earlier attachments into the keyword
-        -- (CR 702.16n, 607.2d, 702.14a, 702.16p); Parun.AuraSpec's White Ward,
-        -- Cho-Manno's Blessing and Benevolent Blessing cases and
-        -- data/scenarios/'s Traveler's Cloak scenario prove them.
+        -- CR 613.1f: two grants of the same keyword count twice.
+        -- Keyword.grantedBy bakes the granter, its entry choices, its
+        -- controller and its earlier attachments into the keyword (CR 702.16n,
+        -- 607.2d, 702.14a, 702.16p; Parun.AuraSpec,
+        -- travelers-cloak-gives-the-enchanted-creature-landwalk-of-the-chosen-type).
         Modification.GainKeyword k -> granting k
-        -- CR 613.1f layer 6 / CR 202.1a: the same grant, with the keyword's
-        -- [cost] read off the receiving object: "the scavenge cost is equal to
-        -- its mana cost".
+        -- CR 613.1f / 202.1a: the same grant, with the keyword's [cost] read
+        -- off the receiving object.
         --
-        -- Read from `pc` rather than from the face: CR 707.2's copiable mana
-        -- cost, so a copy is priced at what it copies. Nothing when there is
-        -- none, which is CR 118.6's unpayable cost.
+        -- Read from `pc` rather than from the face, so a copy is priced at what
+        -- it copies (CR 707.2). Nothing when there is no mana cost, which is CR
+        -- 118.6's unpayable cost.
         --
         -- An {X} copied out of the mana cost stays an {X} (CR 107.3a): CR
-        -- 107.3g's zero settles the card's mana value where it lies (CR
-        -- 202.3e), not this alternative cost. data/scenarios/cast's
-        -- cr-107-3a-a-granted-flashback-x-r scenario proves it. Encore's stays
-        -- too (Araumi of the Dead Tide's 2020-11-10 ruling); scavenge's is 0,
-        -- which Keyword.withCost settles.
+        -- 107.3g's zero settles the card's mana value (CR 202.3e), not this
+        -- alternative cost (data/scenarios/cast). Encore's stays too (Araumi of
+        -- the Dead Tide's 2020-11-10 ruling); scavenge's is 0, which
+        -- Keyword.withCost settles.
         --
-        -- Baked by `granting` as GainKeyword's is: Scotty, Miracle Worker's
-        -- Filter.IsSource names Scotty.
+        -- Baked by `granting`, so a Filter.IsSource in the keyword names the
+        -- granter.
         Modification.GainKeywordAtManaCost keyword ->
           granting (Keyword.withCost keyword (Just pc))
-        -- CR 613.1f layer 6 / CR 702.5c: an APPEND, since "if an Aura has
-        -- multiple instances of enchant, all of them apply" -- the printed
-        -- instances are in the seed and this adds to them, so
-        -- Parun.Engine.Card.foldEnchant conjoins the two exactly as it conjoins two
-        -- printed ones.
+        -- CR 613.1f / 702.5c: an APPEND to the printed instances, since all of
+        -- them apply.
         Modification.GainEnchant slot ->
           pc {PC.enchant = PC.enchant pc <> [slot]}
-        -- CR 613.1f layer 6: the instance named, and only it -- CR 702.5c's
-        -- other instances stay.
+        -- CR 613.1f / 702.5c: the instance named, and only it.
         Modification.LoseEnchant slot ->
           pc {PC.enchant = filter (/= slot) (PC.enchant pc)}
-        -- CR 613.1f layer 6 / CR 601.3: an APPEND beside the printed ones.
+        -- CR 613.1f / 601.3: an APPEND beside the printed ones.
         Modification.GainCastingPermission permission ->
           pc {PC.castingPermissions = PC.castingPermissions pc <> [permission]}
-        -- CR 613.1f layer 6: one whole quoted ability, appended to the
-        -- receiver's own (CR 113.7). The case is on CR 113.3's ability kind,
-        -- which decides only which list it joins.
+        -- CR 613.1f: one whole quoted ability, appended to the receiver's own
+        -- (CR 113.7). The case is on CR 113.3's ability kind, which decides
+        -- only which list it joins.
         --
         -- A static ability a resolution granted joins only
         -- storedStaticAbilities (CR 113.12): its set is fixed (CR 611.2c), so
         -- its effect is gathered before this fold runs. One another static
         -- ability grants is recorded, since only this fold knows who it
         -- reaches; withStaticGrants reads it back. A rule ability (CR 613.11)
-        -- takes the same split; grantedRuleAbilities reads both. A player
-        -- ability (CR 613.10) is recorded here whoever grants it.
+        -- takes the same split. A player ability (CR 613.10) is recorded here
+        -- whoever grants it.
         --
         -- CR 113.2c: an ability printing a once-only rider is named for its
         -- granter (Binding.acquiredFrom), so a new granter's is unspent and one
         -- regained from the same granter is still spent
-        -- (docs/decisions/a-rider-ability-regained-from-one-granter-stays-spent.md,
-        -- and The Well Rested files in data/scenarios). CR 607.1a / 607.5: so
-        -- is every ability another object lends, linking what it exiles to its
-        -- own pair (Binding.isLinkedExile); one the receiver grants itself
-        -- stays unnamed.
+        -- (docs/decisions/a-rider-ability-regained-from-one-granter-stays-spent.md;
+        -- well-rested-*). CR 607.1a / 607.5: so is every ability another object
+        -- lends, linking what it exiles to its own pair
+        -- (Binding.isLinkedExile); one the receiver grants itself stays
+        -- unnamed.
         Modification.GainAbility g -> case g of
-          -- The cost names its granter by id (Binding.grantingPermanent);
-          -- data/scenarios' Fishing Pole files prove each names its own. The
-          -- effect does too (bakeGranter). One that reads its granter by slot
-          -- is named for it, so Binding.setGranter can bind the slot as it is
-          -- activated or put on the stack (CR 608.2h).
+          -- The cost names its granter by id (Binding.grantingPermanent;
+          -- fishing-pole-*), and so does the effect (bakeGranter). One that
+          -- reads its granter by slot is named for it, so Binding.setGranter
+          -- can bind the slot as it is activated or put on the stack (CR
+          -- 608.2h).
           GrantedAbility.Activated a ->
             pc {PC.activatedAbilities = PC.activatedAbilities pc <> [bakeGranterActivated src (namedForGranter src oid a)]}
           GrantedAbility.Triggered t ->
@@ -536,20 +504,18 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           GrantedAbility.Static sa -> case affected of
             Affected.TheseObjects _ -> pc {PC.storedStaticAbilities = PC.storedStaticAbilities pc <> [sa]}
             _ -> pc {PC.grantedStaticAbilities = PC.grantedStaticAbilities pc <> [(stamp, sa)]}
-          -- Parun.ObjectRestrictionSpec's Zurgo group proves it.
+          -- (Parun.ObjectRestrictionSpec)
           GrantedAbility.Rules rules -> case affected of
             Affected.TheseObjects _ -> pc {PC.storedRuleAbilities = PC.storedRuleAbilities pc <> rules}
             _ -> pc {PC.grantedRuleAbilities = PC.grantedRuleAbilities pc <> rules}
           -- CR 614.1 / 113.7: replacementsOf reads this list off the finished
-          -- projection, so the row is the receiver's and its IsSource is the
-          -- receiver. data/scenarios/cast-permission's "CR 613.1f The Eighth Doctor's
-          -- quoted replacement exiles the permanent it was granted to" proves it.
+          -- projection, so its IsSource is the receiver
+          -- (data/scenarios/cast-permission).
           GrantedAbility.Replacement r ->
             pc {PC.replacementEffects = PC.replacementEffects pc <> [r]}
-          -- CR 613.10: a player ability applies after the layers, so the fold
-          -- only records it; Parun.Engine.PlayerEffect reads it off the finished
-          -- projection with the receiver as its source (CR 113.7).
-          -- Parun.PlayerEffectSpec's NerdRage group proves it.
+          -- CR 613.10: applies after the layers, so the fold only records it;
+          -- Parun.Engine.PlayerEffect reads it off the finished projection with
+          -- the receiver as its source (CR 113.7; Parun.PlayerEffectSpec).
           GrantedAbility.Player p ->
             pc {PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> [(stamp, costRowForGranter src oid p)]}
           -- CR 601.2f: recorded for Parun.Engine.Cost.selfReductions, which reads
@@ -564,25 +530,21 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           -- which reads it off the projection of the card being cast.
           GrantedAbility.SelfSpendManaAsThough clause ->
             pc {PC.grantedSpendManaAsThough = PC.grantedSpendManaAsThough pc <> [clause]}
-        -- CR 702.165a's grant never reaches a STORED effect: Resolve.Common's
-        -- expandGrant turns it into the ordinary GainKeyword and GainAbility
-        -- arms above as the ability resolves, so nothing with this
-        -- modification is ever put in StoredEffects.continuousEffects. The
-        -- identity keeps the walk total, which is the posture SetController's
-        -- arm below takes.
+        -- CR 702.165a's grant is never STORED: Resolve.Common's expandGrant
+        -- turns it into the GainKeyword and GainAbility arms above as the
+        -- ability resolves. The identity keeps the walk total.
         Modification.GainAbilitiesOfSource _ -> pc
         -- CR 702.1c / 613.1f: a static ability's grant, one GainKeyword per
-        -- distinct keyword the designator names among the objects in the zone
-        -- its Filter matches, read each time the fold runs. A resolving
-        -- ability's is expanded first (Resolve.Common's expandGrant) and never
-        -- reaches here.
+        -- distinct keyword the designator names, read each time the fold runs.
+        -- A resolving ability's is expanded first (Resolve.Common's
+        -- expandGrant) and never reaches here.
         --
         -- Read through `viewOf`, so an ability another layer-6 effect took from
-        -- the card is not found (CR 613.8a; modificationReads), which
-        -- cairn-wanderer-finds-nothing-yixlid-jailer-took proves.
+        -- the card is not found (CR 613.8a, modificationReads;
+        -- cairn-wanderer-finds-nothing-yixlid-jailer-took).
         --
         -- CR 608.2i: a card that has left exile answers as it last existed
-        -- there. The soulflayer-* scenarios prove it.
+        -- there (soulflayer-*).
         Modification.GainKeywordsAmong designator from among ->
           let holderView = Count.orLastKnown viewOf gs
               holders = filter (maybe False (\view -> Filter.matches context view among) . holderView) (keywordHolders from src gs)
@@ -598,14 +560,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         --
         -- CR 602.5c / 607.5: each is named for the card it came from and its
         -- own name (Binding.acquiredFrom), so two identically worded abilities
-        -- from two cards are two to a restriction on their use. A name stated
-        -- inside it means its twin from the same card (Binding.nameAsRead).
-        -- Parun.ActivateSpec's Locus of Enlightenment and Gliding Licid cases
-        -- and the Steward of the Harvest and Patchwork Crawler scenarios prove
-        -- these; for two cards' identical abilities,
-        -- mairsil-the-pretender-a-twin-ability-from-another-card-is-not-spent,
-        -- and for a Filter naming no pile,
-        -- mairsil-the-pretender-activates-each-caged-ability-once-each-turn.
+        -- from two cards are two to a restriction on their use
+        -- (mairsil-the-pretender-a-twin-ability-from-another-card-is-not-spent).
+        -- A name stated inside it means its twin from the same card
+        -- (Binding.nameAsRead; Parun.ActivateSpec).
         --
         -- CR 401.5: atop a library, only a card that is shown (Game.shownTop).
         -- A card returned to the top from within its library is a new object
@@ -616,37 +574,36 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         --
         -- CR 403.3 / 613.8a: on the battlefield, each other permanent, lending
         -- the abilities it has as layer 6 stands rather than its copiable
-        -- values, so the lend waits for an effect changing them (changesGrant).
-        -- The manascape-refractor-* scenarios prove it.
+        -- values, so the lend waits for an effect changing them (changesGrant;
+        -- manascape-refractor-*).
         --
         -- CR 305.6: a land with a basic land type lends its intrinsic mana
-        -- ability, in any zone (the scenario
-        -- mairsil-the-pretender-has-a-caged-dryad-arbor-s-intrinsic-mana-ability).
+        -- ability, in any zone
+        -- (mairsil-the-pretender-has-a-caged-dryad-arbor-s-intrinsic-mana-ability).
         --
         -- CR 605.1a: where the payload names one kind of activated ability,
         -- only that kind
         -- (sharkey-tyrant-of-the-shire-has-opponents-land-abilities-except-mana-abilities).
         --
         -- CR 702.1: a keyword's activated ability is one of them, per Koh, the
-        -- Face Stealer's ruling, and where the payload says so its triggered
-        -- abilities too (CR 603.1), named as the activated ones are. The
-        -- scenarios
-        -- koh-the-face-stealer-has-an-activated-keyword-of-the-chosen-card and
-        -- koh-the-face-stealer-has-a-triggered-keyword-of-the-chosen-card prove
-        -- the two.
+        -- Face Stealer's ruling
+        -- (koh-the-face-stealer-has-an-activated-keyword-of-the-chosen-card),
+        -- and where the payload says so its triggered abilities too (CR 603.1),
+        -- named as the activated ones are
+        -- (koh-the-face-stealer-has-a-triggered-keyword-of-the-chosen-card).
         --
         -- CR 702.1d: a keyword lending either is recorded (PC.lentKeywords), so
         -- the object is one with that keyword (Keyword.heldBy) and its
         -- abilities are minted from the record. Never added to PC.keywords: the
         -- keyword's static and replacement abilities are not lent
-        -- (Keyword.lends), which
-        -- koh-the-face-stealer-has-no-static-keyword-of-the-chosen-card proves.
+        -- (Keyword.lends;
+        -- koh-the-face-stealer-has-no-static-keyword-of-the-chosen-card).
         --
         -- LoseKeyword, LoseKeywordFamily and CantHaveKeyword below take a
-        -- recorded keyword, which
-        -- barbed-foliage-takes-the-flanking-koh-the-face-stealer-borrowed
-        -- proves of the first, and CR 113.11's bar here keeps one out. Unproven
-        -- of the bar and the other two.
+        -- recorded keyword
+        -- (barbed-foliage-takes-the-flanking-koh-the-face-stealer-borrowed, for
+        -- the first), and CR 113.11's bar here keeps one out. Unproven of the
+        -- bar and the other two.
         --
         -- CR 602.1b: with them each one's "this ability costs {1} less to
         -- activate", kept as a player ability beside it (lentCostRows;
@@ -654,10 +611,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         --
         -- CR 603.7: with them the delayed abilities those abilities arm by
         -- name, filed under the lending card's name, so an acquired ability
-        -- reads its own card's (Binding.delayedAsRead) and one that arms a
-        -- second reads it too
-        -- (koh-the-face-stealer-s-borrowed-delayed-trigger-arms-a-second and
-        -- myr-welder-arms-the-delayed-trigger-of-an-acquired-ability).
+        -- reads its own card's (Binding.delayedAsRead;
+        -- myr-welder-arms-the-delayed-trigger-of-an-acquired-ability) and one
+        -- that arms a second reads it too
+        -- (koh-the-face-stealer-s-borrowed-delayed-trigger-arms-a-second).
         Modification.GainCardAbilities (CardAbilities.MkCardAbilities from criterion triggered only loyalty extra) ->
           let (zone, walked) = lendersFrom from src gs
               -- Not the receiver, which has its own abilities already.
@@ -668,9 +625,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               -- CR 613.8a: a lender lends the abilities it has as this layer
               -- stands, off `resolve`'s running board (modificationReads sends
               -- this layer there). Off the battlefield the board holds each one
-              -- a layer-6 effect can reach, and any other has its own text. The
-              -- scenarios projection/cr-613-8b-necrotic-ooze-finds-nothing-* and
-              -- patriars-humiliation/cr-613-1f-agatha-s-soul-cauldron-* prove it.
+              -- a layer-6 effect can reach, and any other has its own text
+              -- (projection/cr-613-8b-necrotic-ooze-finds-nothing-*,
+              -- patriars-humiliation/cr-613-1f-agatha-s-soul-cauldron-*).
               named card a = a {ActivatedAbility.name = Just (Binding.acquiredFrom card (ActivatedAbility.name a))}
               -- CR 113.6 / 702.178b: a card has, where it is, only the "as long
               -- as" grants that function there (AbilityZone.grantFunctionsIn).
@@ -683,18 +640,15 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               costRows = foldMap (\card -> fmap ((,) stamp) (lentCostRows card (fmap (named card) (lent card)) (keywords card) (lenderOf card))) cards
            in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards, PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> costRows}
         -- CR 702.1d: a keyword a resolving lend took (Resolve.Common's
-        -- expandGrant), recorded as the arm above records one, and kept out
-        -- by CR 113.11's bar likewise. The scenario
-        -- quicksilver-elemental-with-gained-level-up-is-a-creature-with-level-up
-        -- proves it.
+        -- expandGrant), kept out by CR 113.11's bar as above
+        -- (quicksilver-elemental-with-gained-level-up-is-a-creature-with-level-up).
         Modification.GainLentKeyword lent
           | barred (PC.barredKeywords pc) (LentKeyword.keyword lent) -> pc
           | otherwise -> pc {PC.lentKeywords = PC.lentKeywords pc <> [lent]}
         -- CR 613.1f / 123.7a: the abilities printed on the ability stickers on
         -- each object `stickered` matches, read off the stickers and never off
-        -- that object's projection, so a layer-6 loss there does not reach
-        -- them. The scenarios data/scenarios/sticker/cr-123-7a-shadowspear-*
-        -- and cr-123-7a-clandestine-chameleon-* prove it.
+        -- that object's projection, so a layer-6 loss there does not reach them
+        -- (data/scenarios/sticker/cr-123-7a-*).
         Modification.GainAbilitiesOfStickers stickered ->
           let holding sid obj rest =
                 if not (Seq.null (Object.stickers obj)) && maybe False (\view -> Filter.matches context view stickered) (viewOf sid)
@@ -707,10 +661,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
            in Foldable.foldl' (flip (applyModification lenderOf viewOf src stamp gs oid unitTypes affected)) pc granted
         -- CR 604.3: a CDA is a static ability, so this loses it too.
         --
-        -- `kind` narrows the removal to one side of CR 605.1 (Blood Sun). An
-        -- activated or triggered ability is judged by ManaAbility's CR 605.1a
-        -- and 605.1b; every other list here holds no mana ability, so it goes
-        -- with the non-mana ones. The scenarios blood-sun/* prove it.
+        -- `kind` narrows the removal to one side of CR 605.1. An activated or
+        -- triggered ability is judged by ManaAbility's CR 605.1a and 605.1b;
+        -- every other list here holds no mana ability, so it goes with the
+        -- non-mana ones (data/scenarios/blood-sun).
         Modification.LoseAllAbilities kind ->
           let loses = losesKind kind
               nonMana = loses AbilityKind.NonManaAbility
@@ -719,8 +673,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
            in pc
                 { PC.keywords = wiped (PC.keywords pc),
                   PC.rewordedKeywords = wiped (PC.rewordedKeywords pc),
-                  -- data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json
-                  -- proves it.
+                  -- (data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json)
                   PC.lentKeywords = wiped (PC.lentKeywords pc),
                   PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
                   PC.characteristicColors = if nonMana then Nothing else PC.characteristicColors pc,
@@ -732,28 +685,22 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- fold knows; the copiable ones are gated outside it
                   -- (abilityRemoval).
                   PC.grantedPlayerAbilities = wiped (PC.grantedPlayerAbilities pc),
-                  -- The same for a granted cost reduction. Unproven: no test wipes
-                  -- a card carrying a granted one.
+                  -- The same for a granted cost reduction. Unproven.
                   PC.grantedCostReductions = wiped (PC.grantedCostReductions pc),
-                  -- The same for a granted alternative cost. Unproven: no test
-                  -- wipes a card carrying a granted one.
+                  -- The same for a granted alternative cost. Unproven.
                   PC.grantedAlternativeCosts = wiped (PC.grantedAlternativeCosts pc),
-                  -- The same for a granted mana-spending permission. Unproven: no
-                  -- test wipes a card carrying a granted one.
+                  -- The same for a granted mana-spending permission. Unproven.
                   PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
-                  -- The same for a granted static ability: only an EARLIER grant is
-                  -- gone;
-                  -- cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it
-                  -- in data/scenarios/blood-sun proves it.
+                  -- The same for a granted static ability: only an EARLIER
+                  -- grant is gone
+                  -- (data/scenarios/blood-sun/cr-613-7-an-artifact-land-loses-the-static-ability-dan-lewis-gave-it).
                   PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
-                  -- The same for a granted rule ability;
-                  -- urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it
-                  -- in data/scenarios proves it.
+                  -- The same for a granted rule ability
+                  -- (urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it).
                   PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
-                  -- The same for what a stored grant or a sticker gave;
-                  -- garruk-s-ultimate-costs-a-creature-ruxa-s-bonus and
-                  -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus
-                  -- in data/scenarios prove the two.
+                  -- The same for what a stored grant or a sticker gave
+                  -- (garruk-s-ultimate-costs-a-creature-ruxa-s-bonus,
+                  -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus).
                   PC.storedStaticAbilities = wiped (PC.storedStaticAbilities pc),
                   PC.storedRuleAbilities = wiped (PC.storedRuleAbilities pc),
                   -- CR 305.6's intrinsic mana ability has no list here to empty, so
@@ -761,46 +708,37 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- Parun.Engine.Subtype.intrinsicManaOf.
                   PC.lostAbilities = Set.union (Set.filter loses (Set.fromList [minBound .. maxBound])) (PC.lostAbilities pc),
                   -- CR 113.6g: a spell's own "can't be countered" and "can't be
-                  -- copied" go too; the scenarios patriars-humiliation/cr-113-6g-*
-                  -- prove the first.
+                  -- copied" go too (patriars-humiliation/cr-113-6g-*, for the
+                  -- first).
                   PC.counterability = if nonMana then Counterability.Counterable else PC.counterability pc,
                   PC.copyability = if nonMana then Copyability.Copyable else PC.copyability pc,
-                  -- CR 702.5a makes enchant an ability, so CR 613.1f's removal takes
-                  -- it with the rest. The scenario
-                  -- aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried
-                  -- proves it.
+                  -- CR 702.5a / 613.1f: enchant is an ability
+                  -- (aura/cr-704-5m-an-aura-that-loses-its-enchant-ability-is-buried).
                   PC.enchant = wiped (PC.enchant pc),
-                  -- CR 601.3's permission is an ability too; the scenario
-                  -- kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer
-                  -- proves it.
+                  -- CR 601.3's permission is an ability too
+                  -- (kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer).
                   PC.castingPermissions = wiped (PC.castingPermissions pc)
                 }
-        -- CR 613.1f layer 6, the wipe above narrowed to one name. Reaches the
-        -- lists whose members carry a name: the activated abilities (Gliding
-        -- Licid), the triggered abilities (Synthetic Silenced Sentinel) and the
-        -- printed replacements (Glittering Lion). Not the keywords, not the
-        -- CDA.
+        -- CR 613.1f, the wipe above narrowed to one name. Reaches the lists
+        -- whose members carry a name: the activated and triggered abilities and
+        -- the printed replacements. Not the keywords, not the CDA.
         --
         -- A printed static ability's effect is not in this record: it is
-        -- dropped where it is gathered (abilitiesRemovedBy, by name), which
-        -- Parun.ActivateSpec's Synthetic Muted Captain group proves. A granted
-        -- static, player or rule ability goes here in CR 613.7 order.
-        -- Parun.ActivateSpec's Synthetic Tethering Charm group proves the rule
-        -- ability; the static and player ones are unproven, since no card in
-        -- data/cards/ grants a named one.
+        -- dropped where it is gathered (abilitiesRemovedBy, by name;
+        -- Parun.ActivateSpec). A granted static, player or rule ability goes
+        -- here in CR 613.7 order. Parun.ActivateSpec proves the rule ability;
+        -- the static and player ones are unproven, since no card in data/cards/
+        -- grants a named one.
         Modification.LoseNamedAbility n -> Count.keepNamedAbilities (/= Just n) pc
-        -- CR 613.1f layer 6: the mirror of GainKeyword above. A DELETE and not a
-        -- decrement: the clause takes the ABILITY away, and the CR has no
-        -- removal that spends one instance of one, so every grant standing at
-        -- this point in the timestamp order goes together. A later grant puts it
-        -- back, which is CR 613.7 and not this arm. Keyword.leftAfterLosing adds
-        -- CR 702.22b's "bands with other" abilities to banding, and reads
-        -- protection by its quality (CR 702.16h).
+        -- CR 613.1f: a DELETE and not a decrement, since the clause takes the
+        -- ABILITY away: every grant standing at this point in the timestamp
+        -- order goes together, and a later one puts it back (CR 613.7).
+        -- Keyword.leftAfterLosing adds CR 702.22b's "bands with other"
+        -- abilities to banding, and reads protection by its quality (CR
+        -- 702.16h).
         Modification.LoseKeyword k -> View.keepingKeywords (Keyword.leftAfterLosing k) pc
-        -- CR 613.1f layer 6, scoped to CR 702.14a's generic term: every key
-        -- whose family matches goes, so Hammerheim takes forestwalk and
-        -- swampwalk off a Stalker Hag together. A delete per key, as in the arm
-        -- above.
+        -- CR 613.1f, scoped to CR 702.14a's generic term: every key whose
+        -- family matches goes, a delete per key.
         --
         -- Keyword.familyOf answers Nothing for a nullary keyword but trample,
         -- which the Just here keeps out.
@@ -822,12 +760,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               PC.toughness = addPT (PC.toughness pc) (Quantity.evaluate viewOf context gs oid t)
             }
         -- CR 205.1a/205.1b: the Replace mode replaces only the creature types
-        -- (CR 205.3m), strips no abilities and touches no card type; InAddition
-        -- keeps every creature type already present. The Replace runs whether or
-        -- not CR 205.3d then lets the new type in, which no board can tell
-        -- apart: a creature type is only ever present on an object one of whose
-        -- card types correlates with it, so an object this arm refuses has none
-        -- to replace.
+        -- (CR 205.3m), strips no abilities and touches no card type. It runs
+        -- whether or not CR 205.3d then lets the new type in, unobservably: a
+        -- creature type is only ever on an object one of whose card types
+        -- correlates with it, so an object this arm refuses has none to
+        -- replace.
         Modification.CreatureSubtype mode s ->
           gainSubtype unitTypes s $ case mode of
             ChangeMode.Replace -> pc {PC.subtypes = Set.filter (not . Subtype.isCreatureType) (PC.subtypes pc)}
@@ -837,17 +774,14 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- this layer (CR 613.3); this runs in timestamp order (CR 613.7).
         Modification.AddEverySubtype family ->
           pc {PC.subtypes = Set.union (gainableSubtypes unitTypes (Subtype.everyInFamily family)) (PC.subtypes pc)}
-        -- CR 205.1a's last sentence: the removal reaches the card type's subtype
-        -- set (Subtype.correlatedCardTypes) and nothing else, so PC.cardTypes and
-        -- PC.supertypes are untouched here: a stripped artifact creature is still
-        -- an artifact and still a creature, a stripped legendary land still
-        -- legendary.
+        -- CR 205.1a's last sentence: the removal reaches the card type's
+        -- subtype set (Subtype.correlatedCardTypes) and nothing else, so the
+        -- card types and supertypes stay.
         Modification.LoseEverySubtype cardType ->
           pc {PC.subtypes = Set.filter (not . Set.member cardType . Subtype.correlatedCardTypes) (PC.subtypes pc)}
         -- CR 205.1a's set again, over the creature types the linked card has
-        -- (Quantity.lastCardExiledWith's pick), read off its projected view. With
-        -- no such card the arm is the identity, the "as long as" Duplicant's
-        -- static ability states as its condition.
+        -- (Quantity.lastCardExiledWith's pick), read off its projected view.
+        -- With no such card the arm is the identity.
         Modification.SetCreatureSubtypesOfLastCardExiledWith criterion ->
           case Quantity.lastCardExiledWith viewOf context gs criterion >>= viewOf of
             Nothing -> pc
@@ -859,27 +793,22 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
                       (Set.filter (not . Subtype.isCreatureType) (PC.subtypes pc))
                 }
         -- CR 205.1b's add again, over CR 205.3g's, CR 205.3h's and CR 205.3j's
-        -- families: the object keeps every subtype it had. Literally the two
-        -- adds above, and deliberately so -- what differs is CR 612.2's gate,
-        -- which lives on the constructor rather than here. CR 205.1a's Replace
-        -- drops the subtypes of the new one's own set first, CreatureSubtype's
-        -- posture toward an object CR 205.3d then refuses. Proved by
-        -- data/scenarios/board-effect's Synthetic Spark Mantle scenario.
+        -- families. What differs from the adds above is CR 612.2's gate, which
+        -- lives on the constructor rather than here. CR 205.1a's Replace drops
+        -- the subtypes of the new one's own set first, even on an object CR
+        -- 205.3d then refuses (data/scenarios/board-effect).
         Modification.Subtype mode s ->
           gainSubtype unitTypes s $ case mode of
             ChangeMode.Replace -> pc {PC.subtypes = Set.filter (Set.disjoint (Subtype.correlatedCardTypes s) . Subtype.correlatedCardTypes) (PC.subtypes pc)}
             ChangeMode.InAddition -> pc
         -- CR 205.1a's last sentence: the removal touches no card type, and CR
-        -- 205.3d gates only a gain, so the delete is unconditional. Proved by
-        -- the haunted-plate-mail scenarios' Subtypes checks and Magnetic Theft's
-        -- refused target.
+        -- 205.3d gates only a gain, so the delete is unconditional
+        -- (haunted-plate-mail-*).
         Modification.RemoveSubtype s -> pc {PC.subtypes = Set.delete s (PC.subtypes pc)}
-        -- CR 205.1b's add keeps every subtype. CR 205.1a's set, and the whole of
-        -- it: the new card type replaces the existing ones; instant and sorcery
-        -- survive; and a subtype whose family correlates with no card type the
-        -- object now has goes with the type that carried it. A subtype
-        -- Parun.Engine.Subtype cannot classify answers with the empty set and is
-        -- kept. No ability clause: CR 205.1a says nothing about abilities.
+        -- CR 205.1b's add keeps every subtype. CR 205.1a's set drops a subtype
+        -- whose family correlates with no card type the object now has; one
+        -- Parun.Engine.Subtype cannot classify answers with the empty set and
+        -- is kept. No ability clause: CR 205.1a says nothing about abilities.
         Modification.CardType mode _ -> case mode of
           ChangeMode.InAddition ->
             pc {PC.cardTypes = cardTypesAfter m (PC.cardTypes pc)}
@@ -888,20 +817,17 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               { PC.cardTypes = cardTypesAfter m (PC.cardTypes pc),
                 PC.subtypes = Set.filter (View.correspondsTo unitTypes) (PC.subtypes pc)
               }
-        -- CR 205.1a's removal, which carries the SAME subtype consequence as the
-        -- set above and so is written the same way: the type goes, and a subtype
-        -- left correlating with no card type the object still has goes with it.
+        -- CR 205.1a's removal, with the set's subtype consequence.
         Modification.LoseCardType _ ->
           pc
             { PC.cardTypes = cardTypesAfter m (PC.cardTypes pc),
               PC.subtypes = Set.filter (View.correspondsTo unitTypes) (PC.subtypes pc)
             }
-        -- CR 205.4b: a gain inserts into the supertype set. CR 205.4 gives an
-        -- object a SET of supertypes, so a second grant does not stack.
+        -- CR 205.4 / 205.4b: supertypes are a SET, so a second grant does not
+        -- stack.
         Modification.AddSupertype t ->
           pc {PC.supertypes = Set.insert t (PC.supertypes pc)}
-        -- CR 205.4b's other direction, a delete; removing one the object never had
-        -- is the identity rather than an error.
+        -- CR 205.4b's other direction.
         Modification.RemoveSupertype t ->
           pc {PC.supertypes = Set.delete t (PC.supertypes pc)}
         -- CR 305.7's set, with the type written into card data, and its last
@@ -911,20 +837,16 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           ChangeMode.InAddition -> gainSubtype unitTypes s pc
         -- The two arms above, with the type read off the source's own entry
         -- choice (CR 614.1c). A source with no choice sets and strips nothing
-        -- (CR 607.5a): the scenario
-        -- cr-607-5a-a-convincing-mirage-copy-with-no-chosen-type-leaves-urborg-its-ability
-        -- proves it. A resolution stores this arm already baked
-        -- (freezeQuantities).
+        -- (CR 607.5a;
+        -- cr-607-5a-a-convincing-mirage-copy-with-no-chosen-type-leaves-urborg-its-ability).
+        -- A resolution stores this arm already baked (freezeQuantities).
         Modification.ChosenSubtype ordinal mode family ->
           case ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs) of
             Nothing -> pc
             Just s -> applyModification lenderOf viewOf src stamp gs oid unitTypes affected (chosenSubtypeAs mode family s) pc
-        -- CR 612.1/612.2: a text-changing effect swaps a subtype word in the
-        -- type line, the rules text, the keywords (CR 702.14a) and the CDA (CR
-        -- 208.2a / 604.3), and a colour word in the rules text and keywords,
-        -- never PC.colors (CR 105.2). Layer 3, so it reaches nothing a later
-        -- layer grants (CR 612.3). Parun.ProjectionSpec's Sleight of Mind group
-        -- proves it.
+        -- CR 612.1/612.2: a colour word is swapped in the rules text and
+        -- keywords, never PC.colors (CR 105.2). Layer 3, so it reaches nothing
+        -- a later layer grants (CR 612.3; Parun.ProjectionSpec).
         --
         -- Map.mapKeysWith (+) rather than Map.mapKeys: the swap can collide two
         -- keys, as with islandwalk and swampwalk hacked Island -> Swamp. The
@@ -936,10 +858,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         --
         -- The static, player and rule-ability lists are rewritten too, only for
         -- CR 613.8a's changesText: the gather rewrites its own copy with
-        -- textChangesAffecting. data/scenarios/projection's "CR 613.8b Kird
-        -- Ape's Hack and the exchange loop back to timestamp order" and its
-        -- Armored Galleon sibling prove the first and the last; the player list
-        -- is a regression fence.
+        -- textChangesAffecting (data/scenarios/projection, for the first and
+        -- the last; unproven for the player list).
         Modification.ChangeWord swap -> applyWordSwaps [swap] pc
         -- CR 612.1 / 612.2, the colour word read off the source's choice
         -- (wordSwapsOf). An unchosen source changes nothing.
@@ -947,18 +867,16 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 612.5: this object's text box becomes the one the exchange took
         -- for it as it began (exchangedTextBoxes), so nothing that later
         -- changes the other object's reaches it. CR 707.2: the copiable values
-        -- are untouched, which
-        -- data/scenarios/projection/cr-707-2-a-clone-of-an-exchanged-creature-copies-the-printed-text.json
-        -- proves.
+        -- are untouched
+        -- (data/scenarios/projection/cr-707-2-a-clone-of-an-exchanged-creature-copies-the-printed-text.json).
         Modification.ExchangeTextBoxes -> case Map.lookup oid =<< boxesStampedAt stamp gs of
           Nothing -> pc
           Just box ->
             let from = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box)
              in exchangeTextBoxFrom from pc
-        -- CR 612.6: the top card of the named graveyard's full text replaces
-        -- this object's, and the extra text the card writes beside it lands in
-        -- the same step, so it is text (CR 612.3) rather than a layer-6 grant.
-        -- The card's copiable values are what is read (CR 707.2). A graveyard
+        -- CR 612.6: the top card's copiable values are what is read (CR 707.2),
+        -- and the extra text the card writes beside it lands in the same step,
+        -- so it is text (CR 612.3) rather than a layer-6 grant. A graveyard
         -- that is empty or names no one player leaves the object as it was.
         Modification.HasFullText ft -> case Count.playersFor viewOf context gs (FullText.graveyard ft) of
           Just [pid]
@@ -966,10 +884,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
                 let withText p g = applyModification lenderOf viewOf src stamp gs oid unitTypes affected (Modification.GainAbility g) p
                  in Foldable.foldl' withText (fullTextFrom (View.copiableCharacteristics top gs) pc) (FullText.alsoHas ft)
           _ -> pc
-        -- CR 612.7: every name in the Oracle card reference whose card face
-        -- matches, in addition to the object's own. Each name is judged off the
-        -- printed characteristics, so a token's name and a noncreature card
-        -- that has become a creature stay out.
+        -- CR 612.7: each name is judged off the printed characteristics, so a
+        -- token's name and a noncreature card that has become a creature stay
+        -- out.
         --
         -- The reference is the faces the game holds (Game.referenceFaces), all
         -- that a game whose interpreter holds no reference knows, and the names
@@ -979,9 +896,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           let matching = Map.keysSet (Map.filter (\face -> Filter.matches context (View.viewOfCard face) f) (Game.referenceFaces gs))
               referenced = Map.findWithDefault Set.empty f (Bookkeeping.referenceNames (GameState.bookkeeping gs))
            in pc {PC.names = Set.unions [matching, referenced, PC.names pc]}
-        -- CR 612.8: the object loses its names and has only this one. A name
-        -- chosen for the source is read off it as ChosenSubtype's type is, an
-        -- unchosen source setting nothing.
+        -- CR 612.8. The chosen name is the source's, an unchosen source setting
+        -- nothing.
         Modification.SetName naming -> case naming of
           NameSource.Printed named -> pc {PC.names = Set.singleton named}
           NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
@@ -993,18 +909,17 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- or the name of an object with none.
         Modification.InsertNameWords (NameInsertion.MkNameInsertion ws k) ->
           pc {PC.names = if Set.null (PC.names pc) then Set.singleton (CardName.MkCardName ws) else Set.map (NameWords.insertAfter k ws) (PC.names pc)}
-        -- CR 613.1b layer 2: controllerOf reads StoredEffects.continuousEffects
-        -- directly. Identity here to keep gather/project's walk total.
+        -- CR 613.1b layer 2: applied by Projection.View.layerTwo, outside this
+        -- fold. Identity here to keep gather/project's walk total.
         Modification.SetController _ -> pc
         Modification.SetControllerToSource _ -> pc
-        -- CR 105.3: the new colours replace all previous ones, or join them
-        -- under the parenthetical.
+        -- CR 105.3.
         Modification.Colors ColorScope.AsCharacteristic mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
-        -- Ghostly Flame: only the colours its damage is read with, from the
-        -- colours the object has. Its affected set reads colours, so CR 613.8a
-        -- applies every colour change first, whatever its timestamp: the final
-        -- colours are what the card's ruling reads. Proved by
-        -- data/scenarios/ghostly-flame-reads-a-colour-a-later-effect-gives-a-creature.json.
+        -- Ghostly Flame: only the colours its damage is read with. Its affected
+        -- set reads colours, so CR 613.8a applies every colour change first,
+        -- whatever its timestamp: the final colours are what the card's ruling
+        -- reads
+        -- (data/scenarios/ghostly-flame-reads-a-colour-a-later-effect-gives-a-creature.json).
         Modification.Colors ColorScope.AsDamageSource mode cs -> pc {PC.damageColors = Just (withColors mode cs (Maybe.fromMaybe (PC.colors pc) (PC.damageColors pc)))}
         -- CR 105.3, the colour read off the source's choice. An unchosen source
         -- changes nothing rather than making the object colourless.
@@ -1023,25 +938,21 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- one leaves no "may" to decline.
         Modification.AssignCombatDamageAs obligation o ->
           pc {PC.combatDamageOptions = Map.insertWith min o obligation (PC.combatDamageOptions pc)}
-        -- CR 702.184c / 702.179d: a SET, not an accumulation -- each grant is a
-        -- bare marker with no count and no source to prefer among several.
+        -- CR 702.184c / 702.179d: a SET, each grant being a bare marker.
         Modification.GrantsController grant ->
           pc {PC.controllerGrants = Set.insert grant (PC.controllerGrants pc)}
-        -- CR 613.11: an ACCUMULATION, unlike the marker above -- each grant is
-        -- its own "as though"
-        -- (docs/decisions/whether-two-crew-power-offsets-add.md, proved by the
-        -- scenario
-        -- `hotshot-mechanic-under-stoic-star-captain-crews-a-crew-6-vehicle-alone-adding-both-offsets`),
-        -- appended so Parun.Engine.Keyword.tapsCounted reads them in the
-        -- timestamp order CR 613.11 applies them in.
+        -- CR 613.11: an ACCUMULATION, each grant its own "as though"
+        -- (docs/decisions/whether-two-crew-power-offsets-add.md;
+        -- hotshot-mechanic-under-stoic-star-captain-crews-a-crew-6-vehicle-alone-adding-both-offsets),
+        -- appended so Parun.Engine.Keyword.tapsCounted reads them in timestamp
+        -- order.
         Modification.TapsCounting keywords count ->
           pc {PC.tapCounts = Map.unionWith (<>) (PC.tapCounts pc) (fmap (\permanent -> [(permanent, count)]) keywords)}
         -- Alchemy's "intensifies by N": an object with no starting intensity
         -- counts from 0.
         Modification.Intensify n ->
           pc {PC.intensity = fmap (Maybe.fromMaybe 0 (PC.intensity pc) +) (Quantity.evaluate viewOf context gs oid n)}
-        -- GrantsController's posture: a bare marker, so a second grant adds
-        -- nothing.
+        -- A bare marker.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
         -- CR 607.2e: a bare marker, read as a card is put into exile.
@@ -1051,10 +962,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.LethalDamage reading ->
           pc {PC.lethalDamage = Set.insert reading (PC.lethalDamage pc)}
         -- CR 701.15b: goaded by the seat freezeQuantities baked at resolution,
-        -- or, for a static ability (Koloth, Tribble Hunter), by the source's
-        -- controller, derived here as SetControllerToSource derives its
-        -- player. CR 701.15d's second goad by the same player is Set.insert
-        -- doing nothing.
+        -- or, for a static ability, by the source's controller. A second goad
+        -- by the same player does nothing (CR 701.15d).
         Modification.Goaded goader ->
           pc {PC.goadedBy = Foldable.foldr Set.insert (PC.goadedBy pc) (Foldable.asum [goader, View.controllerOf src gs])}
 
@@ -1063,9 +972,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
 -- a granter that has since changed zones is not found (CR 400.7). A slot-named
 -- position is readsGranter's.
 --
--- data/scenarios' Trusty Boomerang files prove the object and its Heliod's
--- Punishment files the condition. Unproven for the triggered arm: dropping it
--- leaves Animal Friend's scenarios green.
+-- The object is proved (trusty-boomerang-*), and the condition
+-- (heliods-punishment-*). Unproven for the triggered arm.
 --
 -- Unprinted: the name in a target slot's filter, judged before
 -- Binding.setGranter binds the slot, or in a quoted ability, where this does
@@ -1094,8 +1002,8 @@ bakeGranterActivated granter a =
 -- CR 201.5a: bakeGranter's bake into a token's characteristic-defining
 -- abilities, `creator` being the source of the ability that created it. Into
 -- the token's text (CR 111.3), so a copy of the token names the same object (CR
--- 707.2), and by id, so a creator that has left the battlefield (CR 400.7) is
--- not found. data/scenarios' Gutter Grime files prove it.
+-- 707.2), and by id, so a creator that has left the battlefield is not found
+-- (CR 400.7; gutter-grime-*).
 --
 -- Unprinted: the name anywhere else in a token's text, where this does not
 -- descend. Parun.AbilitySlotLintSpec's "no token names its creator outside a
@@ -1138,11 +1046,12 @@ freezesLend from = case from of
 
 -- | CR 702.1 / 702.1d: the keywords a lend takes off a lender with these
 -- characteristics, its own and those it was itself lent, each named for
--- `lender` as a named ability is (Binding.acquiredFrom) and gaining the lend's
--- restrictions. One lent without its triggered abilities passes on none. The
--- scenarios marvin-murderous-mimic/marvin-equips-for-less-with-a-plate-armor-trazyn-has
--- and grell-philosopher-s-horror-equips-for-less-with-a-plate-armor-trazyn-has
--- prove the second half, for a static lend and a resolving one.
+-- `lender` (Binding.acquiredFrom) and gaining the lend's restrictions. One lent
+-- without its triggered abilities passes on none
+-- (marvin-murderous-mimic/marvin-equips-for-less-with-a-plate-armor-trazyn-has,
+-- for a static lend;
+-- grell-philosopher-s-horror-equips-for-less-with-a-plate-armor-trazyn-has, for
+-- a resolving one).
 lentKeywordsOf :: Bool -> [ActivationRestriction.ActivationRestriction] -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> [LentKeyword.LentKeyword]
 lentKeywordsOf triggered extra lender pc =
   let own = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) triggered extra) (Map.toAscList (PC.keywords pc))
@@ -1159,11 +1068,10 @@ lentKeywordsOf triggered extra lender pc =
 -- rider counts its activations or a quantity of it reads the granter by slot
 -- (readsGranter). An ability a resolving lend named (Resolve.Common's
 -- expandGrant) keeps that name on every receiver: ActivationScope.lentBy (CR
--- 609.4b's "those abilities") reads the resolving ability off it, and
--- Binding.firstGranter the first granter. The scenarios
--- grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue and
--- quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability
--- prove it.
+-- 609.4b's "those abilities") reads the resolving ability off it
+-- (grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue), and
+-- Binding.firstGranter the first granter
+-- (quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability).
 namedForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 namedForGranter src receiver a
   | Foldable.any Binding.isAcquired (ActivatedAbility.name a) = a
@@ -1171,8 +1079,7 @@ namedForGranter src receiver a
   | otherwise = a
 
 -- CR 602.1b: a player ability `src` grants `receiver`, renamed as
--- namedForGranter renames the activated ability whose cost it modifies: The
--- Dominion Bracelet's "This ability costs {X} less to activate". One a
+-- namedForGranter renames the activated ability whose cost it modifies. One a
 -- resolving lend named (lentCostRows) is left alone, as its ability is, and so
 -- is a keyword's, as GainLentKeyword leaves the keyword's own name.
 costRowForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
@@ -1202,10 +1109,9 @@ lentCostRow lender row = case costInstruction row of
 
 -- | CR 602.1b: the cost instructions among `pc`'s player abilities, printed and
 -- granted, that go with the activated abilities and keywords `lender` lends,
--- each already named for it: what Modification.GainCardAbilities lends beside
--- them. One whose ability is not lent, as when the lender has lost it (CR
--- 613.1f), stays behind. The scenarios
--- grell-philosopher-s-horror-gains-nothing-from-a-stripped-* prove it.
+-- each already named for it. One whose ability is not lent, as when the lender
+-- has lost it (CR 613.1f), stays behind
+-- (grell-philosopher-s-horror-gains-nothing-from-a-stripped-*).
 lentCostRows :: ObjectId.ObjectId -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [LentKeyword.LentKeyword] -> PC.ProjectedCharacteristics -> [PlayerStaticAbility.PlayerStaticAbility]
 lentCostRows lender abilities keywords pc =
   let instructs criteria name keyword =
@@ -1219,8 +1125,8 @@ lentCostRows lender abilities keywords pc =
 -- CR 201.5a / 608.2h: whether the granted ability reads its granter by slot
 -- (Binding.grantingPermanent) -- in a quantity, a player reference or an
 -- effect's own slot -- which only a binding answers, off its last known
--- information once the granter has left. data/scenarios' Archery Training
--- files prove the quantity and its Grothama, All-Devouring files the slot.
+-- information once the granter has left (archery-training-*, for the quantity;
+-- grothama-all-devouring-*, for the slot).
 readsGranter :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 readsGranter =
   let effect = Children.effectChildren Children.effectLeaves {Children.onEffect = effect, Children.onQuantity = quantity, Children.onPlayer = mentions . QuantitySlot.playerRefSlots, Children.onSlot = mentions . Set.singleton}
@@ -1229,43 +1135,32 @@ readsGranter =
       mentions = Const.Const . Monoid.Any . Set.member Binding.grantingPermanent
    in Monoid.getAny . Const.getConst . Children.modalChildren Children.modalLeaves {Children.modalEffect = effect, Children.modalCondition = condition}
 
--- One grant, dropped when CR 205.3d refuses it. The refusal is proved at the
--- land-type direction (Parun.ProjectionSpec's Synthetic Marsh Song case) and is a
--- regression fence at the creature-type one, where every grant in data/cards
--- names creatures in its affected set (Turn to Frog, Slivdrazi Monstrosity) or
--- gives the Creature card type in the same effect (Life and Limb, Grist), which
--- `types` already accounts for.
+-- One grant, dropped when CR 205.3d refuses it (Parun.ProjectionSpec, for a
+-- land type). Unproven for a creature type.
 gainSubtype :: Set.Set CardType.CardType -> Subtype.Type.Subtype -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 gainSubtype types s pc
   | View.correspondsTo types s = pc {PC.subtypes = Set.insert s (PC.subtypes pc)}
   | otherwise = pc
 
--- The same refusal over a whole set, for the grants that write a family's list
--- at once.
---
--- A regression fence rather than a proved behaviour: neutering it leaves the
--- whole suite green, because no caller can reach an object CR 205.3d refuses.
--- Maskwood Nexus names creatures in its affected set and Omo lands, and every
--- printed changeling is a creature or Kindred card, both of which correlate.
+-- The same refusal over a whole set. Unproven: no caller reaches an object CR
+-- 205.3d refuses.
 gainableSubtypes :: Set.Set CardType.CardType -> Set.Set Subtype.Type.Subtype -> Set.Set Subtype.Type.Subtype
 gainableSubtypes types = Set.filter (View.correspondsTo types)
 
--- The card types one modification leaves an object with, factored out of the two
--- layer-4 arms above that write them so applyModification's own answer and the
--- whole-unit answer CR 205.3d needs cannot drift apart.
+-- The card types one modification leaves an object with, shared so that
+-- applyModification's own answer and the whole-unit answer CR 205.3d needs
+-- cannot drift apart.
 --
--- Exhaustive rather than defaulting, for modificationWrites' reason: a new arm
--- that wrote card types and was not named here would be silently invisible to CR
--- 205.3d, and -Werror names it only while the case is total.
+-- Exhaustive with no wildcard: a new arm that wrote card types and was not
+-- named here would be silently invisible to CR 205.3d.
 cardTypesAfter :: Rewrite.Modification -> Set.Set CardType.CardType -> Set.Set CardType.CardType
 cardTypesAfter m types = case m of
-  -- CR 205.1b's add: the object keeps the card types it had. CR 205.1a's set:
-  -- the new type replaces the existing ones bar the two named exceptions.
+  -- CR 205.1b's add and CR 205.1a's set, bar its two named exceptions.
   Modification.CardType mode t -> case mode of
     ChangeMode.InAddition -> Set.insert t types
     ChangeMode.Replace -> Set.insert t (Set.filter View.retainedThroughCardTypeSet types)
-  -- CR 205.1a's removal: this one type goes and the rest stay. No instant/sorcery
-  -- exception, which rule 205.1a states of the SET alone.
+  -- CR 205.1a's removal. No instant/sorcery exception, which rule 205.1a states
+  -- of the SET alone.
   Modification.LoseCardType t -> Set.delete t types
   Modification.GainKeyword _ -> types
   Modification.GainKeywordAtManaCost _ -> types
@@ -1350,10 +1245,10 @@ exchangedTextBoxes m objs gs = case (m, objs) of
 -- name, mana cost, colour, type line and P/T box are untouched, unlike CR
 -- 612.6's full text.
 --
--- PC.textChangedKeywords takes the incoming keywords, the keywords as layer 3
--- leaves them. PC.wordChanges moves too: the word changes CR 613.7 applied to
--- `from`'s text before this effect are part of the text that moves, and
--- textChangesAffecting reads the list back for the gather.
+-- PC.textChangedKeywords takes the incoming keywords. PC.wordChanges moves too:
+-- the word changes CR 613.7 applied to `from`'s text before this effect are
+-- part of the text that moves, and textChangesAffecting reads the list back for
+-- the gather.
 --
 -- The four ability lists no other layer writes move here too, though an
 -- exchange's are gathered from the text box through
@@ -1362,9 +1257,8 @@ exchangeTextBoxFrom :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristic
 exchangeTextBoxFrom from pc =
   pc
     { PC.keywords = PC.keywords from,
-      -- The copiable ones, layer 6 lending the rest later. The scenario
-      -- exchange-of-words-moves-the-book-of-vile-darkness-s-vecna-s-lent-prowess-to-a-bear
-      -- proves it.
+      -- The copiable ones, layer 6 lending the rest later
+      -- (exchange-of-words-moves-the-book-of-vile-darkness-s-vecna-s-lent-prowess-to-a-bear).
       PC.lentKeywords = PC.lentKeywords from,
       PC.wordChanges = PC.wordChanges from,
       PC.activatedAbilities = PC.activatedAbilities from,
@@ -1374,20 +1268,20 @@ exchangeTextBoxFrom from pc =
       PC.replacementEffects = PC.replacementEffects from,
       PC.enchant = PC.enchant from,
       PC.castingPermissions = PC.castingPermissions from,
-      -- CR 604.3: a characteristic-defining ability is printed in the text box,
-      -- so it moves with it. A regression fence rather than a proved behaviour:
-      -- the one producer's test board uses two literal power/toughness boxes.
+      -- CR 604.3: a characteristic-defining ability is printed in the text box.
+      -- Unproven: the one producer's test board uses two literal
+      -- power/toughness boxes.
       PC.characteristicPT = PC.characteristicPT from,
       PC.textChangedKeywords = PC.keywords from,
-      -- A regression fence: a payment is asked about as the permanent enters,
-      -- before an exchange can reach it.
+      -- Unproven: a payment is asked about as the permanent enters, before an
+      -- exchange can reach it.
       PC.rewordedKeywords = PC.rewordedKeywords from,
       PC.staticAbilities = PC.staticAbilities from,
       PC.playerAbilities = PC.playerAbilities from,
       PC.specialActions = PC.specialActions from,
       PC.ruleAbilities = PC.ruleAbilities from,
-      -- CR 207.5: the circled symbols are rules text, so they move with the
-      -- box. A regression fence: no test exchanges a Cryptic Spires' text.
+      -- CR 207.5: the circled symbols are rules text. Unproven: no test
+      -- exchanges a Cryptic Spires' text.
       PC.circled = PC.circled from,
       PC.characteristicColors = PC.characteristicColors from,
       PC.countsAsNamedFor = PC.countsAsNamedFor from
@@ -1425,11 +1319,11 @@ fullTextFrom from pc =
     }
 
 -- CR 612.6: the finished projection of an object whose text a full-text effect
--- replaced, which is where the three lists read after the layers (CR 613.10,
--- 613.11 and 116.2) are the card's it read -- Nothing for every other object,
--- whose lists are its copiable values'. Projected only for an object whose own
--- static ability can give it full text: CR 612.6 names the one card that does,
--- Volrath's Shapeshifter, and it gives it to itself.
+-- replaced, where the three lists read after the layers (CR 613.10, 613.11 and
+-- 116.2) are the card's it read. Nothing for every other object, whose lists
+-- are its copiable values'. Projected only for an object whose own static
+-- ability can give it full text: the one card that does, Volrath's
+-- Shapeshifter, gives it to itself.
 fullTextOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
 fullTextOf oid gs = fullTextGiven (View.carriedOrFaceOf oid gs) oid gs
 
@@ -1455,21 +1349,19 @@ givesFullText carried =
    in Foldable.any (Foldable.any gives . StaticAbility.modifications) (either (foldMap Face.staticAbilities) PC.staticAbilities carried)
 
 -- CR 613.11: the rule-affecting abilities the object's rules text gives it --
--- the copiable values' (View.copiableRuleAbilitiesOf), or CR 612.6's card's.
--- data/scenarios/projection's "CR 612.6 the Shapeshifter as Silent Arbiter bounds the
--- attack" proves the second.
+-- the copiable values' (View.copiableRuleAbilitiesOf), or CR 612.6's card's
+-- (projection/cr-612-6-the-shapeshifter-as-silent-arbiter-bounds-the-attack).
 ruleAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> RuleAbilities.RuleAbilities
 ruleAbilitiesOf oid gs = maybe (View.copiableRuleAbilitiesOf oid gs) PC.ruleAbilities (fullTextOf oid gs)
 
--- CR 116.2: ruleAbilitiesOf's shape for special actions.
--- data/scenarios/projection's "CR 612.6 the Shapeshifter as Leonin Arbiter
--- offers its {2}" proves the full-text read.
+-- CR 116.2: ruleAbilitiesOf's shape for special actions
+-- (projection/cr-612-6-the-shapeshifter-as-leonin-arbiter-offers-its-2).
 --
 -- CR 613.1f: an object whose abilities a layer-6 wipe removed grants none, in
 -- any zone
--- (data/scenarios/special-action/cr-613-1f-a-circling-vultures-*.json). The
--- fold's flag is asked only when there is an action to take away, so an object
--- granting none costs no projection.
+-- (data/scenarios/special-action/cr-613-1f-a-circling-vultures-*.json). Asked
+-- only when there is an action to take away, so an object granting none costs
+-- no projection.
 specialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) of
   [] -> []
@@ -1477,25 +1369,23 @@ specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.s
 
 -- CR 612.1: the word swaps a reader outside the fold applies to what
 -- ruleAbilitiesOf, specialActionsOf or PlayerEffect.playerAbilitiesOf handed
--- it -- none for CR 612.6's full text, whose lists the fold has already
--- rewritten in CR 613.7 order, and textChangesAffecting's for the copiable
--- lists, which no fold touched. data/scenarios/projection's "CR 612.6 two Hacks
--- rewrite the Shapeshifter's Glacial Crasher gate once" proves the first.
+-- it: none for CR 612.6's full text, whose lists the fold has already rewritten
+-- in CR 613.7 order
+-- (projection/cr-612-6-two-hacks-rewrite-the-shapeshifter-s-glacial-crasher-gate-once),
+-- and textChangesAffecting's for the copiable lists, which no fold touched.
 readerTextChanges :: ObjectId.ObjectId -> GameState.GameState -> [(TextWord.TextWord, TextWord.TextWord)]
 readerTextChanges oid gs = if Maybe.isJust (fullTextOf oid gs) then [] else textChangesAffecting oid gs
 
--- CR 305.7's strip, shared by both modifications that set a land's subtype. The
--- new basic type's mana ability is read at the mana call site (CR 305.6). An
--- ability landing on other objects is dropped from the gathered list instead
--- (landTypesSettled).
+-- CR 305.7's strip. The new basic type's mana ability is read at the mana call
+-- site (CR 305.6). An ability landing on other objects is dropped from the
+-- gathered list instead (landTypesSettled).
 --
 -- The copiable-effects clause needs nothing more: the fold is seeded from
 -- copiableCharacteristics (CR 613.2c), so a copied ability is already in these
--- lists. Proved by data/scenarios/copy's "CR 305.7 Blood Moon strips the
--- abilities Vesuva copied from another land".
+-- lists
+-- (copy/cr-305-7-blood-moon-strips-the-abilities-vesuva-copied-from-another-land).
 --
--- CR 205.3d gates the whole of it, strip included: an object with no Land card
--- type is left exactly as it was.
+-- CR 205.3d gates the whole of it, strip included.
 setLandSubtypeTo :: Set.Set CardType.CardType -> Subtype.Type.Subtype -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 setLandSubtypeTo types s pc
   | not (View.correspondsTo types s) = pc
@@ -1513,23 +1403,22 @@ setLandSubtypeTo types s pc
           PC.activatedAbilities = [],
           PC.replacementEffects = [],
           PC.triggeredAbilities = [],
-          -- CR 305.7's strip reaches an enchant ability for CR 613.1f's reason
-          -- above. Unproven for the same reason: no board in the pool sets the
-          -- land subtype of a permanent that has one.
+          -- Enchant is an ability (CR 702.5a). Unproven: no board in the pool
+          -- sets the land subtype of a permanent that has one.
           PC.enchant = [],
           -- CR 601.3's permission is an ability too; unproven for the same reason.
           PC.castingPermissions = []
         }
 
 -- CR 613.4b: layer 7b establishes base P/T, so an object with no printed P/T
--- gains it. Contrast addPT (7c), which only modifies.
+-- gains it.
 setPT :: Maybe Integer -> Maybe Integer -> Maybe Integer
 setPT base new = case (base, new) of
   (_, Just n) -> Just n
   (Just b, Nothing) -> Just b
   (Nothing, Nothing) -> Nothing
 
--- Layer 7c adds; an unevaluable delta leaves the value, a land stays without.
+-- Layer 7c adds; an unevaluable delta leaves the value.
 --
 -- The (Nothing, _) arm is CR 208.3a's noncreature permanent with no printed
 -- box: noncreaturePT runs at the end of the fold, so a noncreature's mid-fold
@@ -1541,8 +1430,7 @@ addPT base delta = case (base, delta) of
   (Just b, Nothing) -> Just b
   (Nothing, _) -> Nothing
 
--- One layer's worth of a continuous effect. Projection-internal; not a domain
--- type.
+-- One layer's worth of a continuous effect.
 data Gathered = MkGathered
   { -- Which effect this part belongs to: Just (source, the ability's index) for a
     -- static ability, Nothing otherwise. CR 613.6's affected-set decision is
@@ -1567,8 +1455,8 @@ data Gathered = MkGathered
     gRulesText :: Bool,
     -- Where landTypesSettled's walk applied this part's effect in layer 4 (CR
     -- 613.8c); Nothing for another layer's part, or where no walk was needed.
-    -- A regression fence for the answer: a fold deriving the order again finds
-    -- the same one on every board in the suite (2026-12-23), at more cost.
+    -- Unproven for the answer: a fold deriving the order again finds the same
+    -- one on every board in the suite, at more cost.
     gOrder :: Maybe Int,
     gModification :: Rewrite.Modification,
     -- The ability's "as long as" clause (CR 611.3a), as gatherStatic asked it,
@@ -1578,9 +1466,8 @@ data Gathered = MkGathered
   }
 
 -- CR 801.16: the sources of the continuous effects applying to any of these
--- objects, each once -- the candidates Parun.Engine.Event.Trigger.loopShapers
--- asks about. Read against each object's whole projection; an object no longer
--- in the game contributes nothing.
+-- objects, each once. Read against each object's whole projection; an object no
+-- longer in the game contributes nothing.
 effectSourcesOn :: [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 effectSourcesOn oids gs =
   let cands = gather gs
@@ -1595,9 +1482,8 @@ effectSourcesOn oids gs =
         )
 
 -- CR 400.7b: the parts OTHER objects' static abilities apply to `oid` right
--- now, each with its source and the timestamp CR 613.7a gave it -- what a
--- permanent spell is being granted as it resolves (Parun.Engine.Stack.carryGrants).
--- A stored effect (gEffect Nothing) is CR 400.7a's question, not this one's.
+-- now, each with its source and the timestamp CR 613.7a gave it. A stored
+-- effect (gEffect Nothing) is CR 400.7a's question, not this one's.
 staticPartsOn :: ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, Timestamp.Timestamp, Rewrite.Modification)]
 staticPartsOn oid gs =
   let pc = project oid gs
@@ -1616,10 +1502,9 @@ affects :: ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.Pro
 affects source oid a partial gs = affectsGiven (fullView gs) source oid a partial gs
 
 -- affects for a caller asking it ONCE PER CANDIDATE against a board it already
--- walked: one whole-board projection and one grant walk for the loop, where
--- `affects` takes a fresh projection and two grant walks per candidate. The
--- board and grants are the caller's thunks, so a loop that never reaches a
--- candidate pays for neither.
+-- walked: one whole-board projection and one grant walk for the loop. The board
+-- and grants are the caller's thunks, so a loop that never reaches a candidate
+-- pays for neither.
 affectsOn :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [View.ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> GameState.GameState -> Bool
 affectsOn = affectsOnFramed id
 
@@ -1633,18 +1518,16 @@ affectsOnFramed frame pcs grants source oid a gs = affectsFramed frame grants (f
 affectsUnder :: [View.ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsUnder grants source oid a partial gs = affectsWith grants (fullViewGiven Map.empty grants gs) source oid a partial gs
 
--- affects with the reader for the objects a filter reaches past the candidate --
+-- affects with the reader for the objects a filter reaches past the candidate:
 -- an ATTACHED candidate's host and the permanents attached TO a candidate (CR
--- 701.3a, CR 303.4b), the CR 702.178a gate's board -- which
--- every caller has to pick at the same depth as `partial`. See
--- viewOfCharacteristics for why the depths must agree.
+-- 701.3a, CR 303.4b), the CR 702.178a gate's board. Every caller has to pick it
+-- at the same depth as `partial` (viewOfCharacteristics).
 affectsGiven :: Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsGiven peers source oid a partial gs = affectsWith (View.controlGrants gs) peers source oid a partial gs
 
--- affectsGiven with the grant list PRECOMPUTED: every arm below reads the
--- source's controller for CR 109.5's "you", and most read the candidate's too,
--- so a caller asking this per (effect, object) pair -- the layer fold -- would
--- otherwise take two controlGrants walks per pair.
+-- affectsGiven with the grant list PRECOMPUTED, for a caller asking this per
+-- (effect, object) pair: every arm below reads the source's controller for CR
+-- 109.5's "you", and most the candidate's too.
 affectsWith :: [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsWith = affectsFramed id
 
@@ -1653,8 +1536,7 @@ affectsWith = affectsFramed id
 -- (Parun.Types.AffectedUnless's `amount`, read by the EnclosingAmount operand).
 affectsFramed :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsFramed frame grants peers source oid a partial gs =
-  -- Asked first: the filter would sweep the battlefield for each candidate's
-  -- attachments, the square of the board a projection.
+  -- Asked first: the filter would sweep the battlefield per candidate.
   (not (namesHost a) || Game.hostOf source gs == Just oid)
     && affectsCandidate
       frame
@@ -1665,10 +1547,7 @@ affectsFramed frame grants peers source oid a partial gs =
       a
       (View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
       (Set.member oid (GameState.battlefield gs))
-      -- CR 801.10: a static ability's effect reaches only objects within its
-      -- controller's range of influence. data/scenarios/range-of-influence's "CR 801.10 a
-      -- static ability does not reach a permanent outside its controller's range"
-      -- proves it.
+      -- CR 801.10 (data/scenarios/range-of-influence).
       (View.inSourceRangeGiven grants source oid gs)
       gs
 
@@ -1693,8 +1572,7 @@ namesHost a =
 -- affectsFramed with the candidate's reads supplied: its characteristics view
 -- (the controller inside it), whether it is on the battlefield, and whether it
 -- is within CR 801.10's reach. affectsFramed supplies the live object's;
--- departedDamageColors a departed one's last known information (CR 113.7a), so
--- the one set of arms answers both.
+-- departedDamageColors a departed one's last known information (CR 113.7a).
 affectsCandidate :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> Filter.View -> Bool -> Bool -> GameState.GameState -> Bool
 affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
   let -- CR 109.5: "you" is the SOURCE's controller, read as the planar team
@@ -1704,18 +1582,14 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       perspective = View.controllerOfGiven grants source gs
       framedContext = frame (affectedContext peers source perspective gs)
       matchesForSome = Filter.matches framedContext view
-      -- CR 611.3a / 109.5: the number the set's EnclosingAmount operand compares
-      -- against, live and for the source, as CombatRestriction.amountFrame reads
-      -- a restriction's.
-      -- data/scenarios/abaddon-the-despoiler-* prove it.
+      -- CR 611.3a / 109.5: the number the set's EnclosingAmount operand
+      -- compares against, live and for the source (abaddon-the-despoiler-*).
       amountFramed amount = case amount of
         Nothing -> framedContext
         Just quantity -> framedContext {Filter.slotAmount = const (Quantity.evaluate peers framedContext gs source quantity)}
-      -- CR 611.3a: an OfEachOtherCandidate operand compares against
-      -- the other permanents the set would hold were the comparison absent,
-      -- read through `peers` at the candidate's depth, as
-      -- Filter.amongCandidates gathers a choice's pool. Favor of the Mighty's
-      -- data/scenarios/favor-of-the-mighty-* prove it.
+      -- CR 611.3a: an OfEachOtherCandidate operand compares against the other
+      -- permanents the set would hold were the comparison absent, read through
+      -- `peers` at the candidate's depth (favor-of-the-mighty-*).
       matchesOnBattlefield f
         | Filter.comparesCandidates f =
             let context = frame (affectedContext peers source perspective gs)
@@ -1736,7 +1610,7 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       -- nothing.
       --
       -- Only casts the Filter admits count (Wild-Magic Sorcerer's ruling,
-      -- 2021-07-23). data/scenarios/planechase/tardis-bay-* prove it.
+      -- 2021-07-23; data/scenarios/planechase/tardis-bay-*).
       nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Foldable.asum [Game.castsBefore oid gs, Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs)) <$ (Object.castFrom =<< Game.lookupObject oid gs)] of
         Nothing -> False
         Just earlier ->
@@ -1750,17 +1624,14 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
         -- CR 801.10 is asked of this stored set as the resolution fixes it (CR
         -- 611.2c), by Parun.Engine.Resolve.Slots.battlefieldMatching.
         Affected.TheseObjects s -> Set.member oid s
-        -- CR 303.4m: read the SOURCE's attachment, not the candidate's. An unattached
-        -- source, or one attached to a player, names no object (CR 702.5d's
-        -- enchant-player Auras go through AttachedPlayerControls below).
+        -- CR 303.4m: read the SOURCE's attachment, not the candidate's. An
+        -- unattached source, or one attached to a player, names no object.
         Affected.Attached -> Game.hostOf source gs == Just oid && inReach
         Affected.Matching f ->
           onBattlefield
             && inReach
             && matchesOnBattlefield f
-        -- Matching's body without the battlefield conjunct.
         Affected.MatchingAnywhere f -> inReach && matchesForSome f
-        -- Matching's body with that conjunct NEGATED rather than dropped.
         Affected.MatchingOffBattlefield f onlyNth amount ->
           not onBattlefield
             && inReach
@@ -1772,7 +1643,7 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
         -- The finished control answer, layer 2 included, unlike
         -- Projection.View.controlNames' arm: this one answers for the layers
         -- after 2, where a control grant there would read its own output (CR
-        -- 613.8b, Projection.View.layerTwo). The two arms differ exactly on a
+        -- 613.8b, Projection.View.layerTwo). The two differ exactly on a
         -- candidate this source itself takes, and neither is the other's bug.
         Affected.AttachedPlayerControls f -> case Game.enchantedPlayerOf source gs of
           Just pid ->
@@ -1792,11 +1663,10 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
 --
 -- The source's measures, counters and names (CR 201.2a) ride `peers`, the
 -- reader at the candidate's depth: in the layer fold, the layers before the
--- effect's own (projectUpTo), so the read cannot reach the effect it frames.
--- data/scenarios/goad/baeloth-barrityl-entertainer-makes-a-treasure-only-for-the-goaded-creature-that-dies.json
--- proves the measures and
--- data/scenarios/mocking-doppelganger-goads-the-creatures-it-is-named-like.json
--- the names.
+-- effect's own (projectUpTo), so the read cannot reach the effect it frames
+-- (goad/baeloth-barrityl-entertainer-makes-a-treasure-only-for-the-goaded-creature-that-dies,
+-- for the measures; mocking-doppelganger-goads-the-creatures-it-is-named-like,
+-- for the names).
 affectedContext :: Count.ViewOf -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Filter.Context
 affectedContext peers source perspective gs =
   let view = peers source
@@ -1806,17 +1676,16 @@ affectedContext peers source perspective gs =
           Filter.sourceNames = foldMap Filter.names view
         }
 
--- The characteristics view of an object: its CR 613 projection and its projected
--- controller (CR 613.1b; Nothing when the id is unknown). Rule 613.1 names no
--- zone, so a card in a hidden zone reads through this same view.
+-- The characteristics view of an object: its CR 613 projection and its
+-- projected controller (CR 613.1b; Nothing when the id is unknown), in any
+-- zone.
 viewOfObject :: ObjectId.ObjectId -> GameState.GameState -> Filter.View
 viewOfObject oid gs = viewOfObjectGiven Map.empty (View.controlGrants gs) oid gs
 
 -- viewOfObject for a caller asking it of MANY objects of one state: one gather
--- and one grant walk shared by every object asked, each projected on demand --
--- projectAll's sharing without its whole-board eagerness, so a loop over a hand
--- or a graveyard pays for nothing on the battlefield. Bind the partial
--- application outside the loop, or nothing is shared.
+-- and one grant walk shared by every object asked, each projected on demand, so
+-- a loop over a hand or a graveyard pays for nothing on the battlefield. Bind
+-- the partial application outside the loop, or nothing is shared.
 viewsOf :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
 viewsOf gs =
   let cands = gather gs
@@ -1827,14 +1696,13 @@ viewsOf gs =
 
 -- The view of a phased-out permanent for an effect naming phased-out permanents
 -- (CR 702.26b's "except"): projected as if it alone were phased in, through
--- every effect not from another object's static ability.
--- docs/decisions/which-effects-make-a-phased-out-permanent-a-creature.md has
--- the reading. Bind the partial application outside a loop, as viewsOf's.
+-- every effect not from another object's static ability
+-- (docs/decisions/which-effects-make-a-phased-out-permanent-a-creature.md).
+-- Bind the partial application outside a loop, as viewsOf's.
 --
 -- A host that phased out after it did is put back beside it, so the permanent
--- still reads as attached (CR 702.26i).
--- data/scenarios/phasing/time-and-tide-leaves-out-a-reconfigure-equipment-that-phased-out-before-its-host.json
--- proves it.
+-- still reads as attached (CR 702.26i;
+-- data/scenarios/phasing/time-and-tide-leaves-out-a-reconfigure-equipment-that-phased-out-before-its-host.json).
 phasedOutViews :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
 phasedOutViews gs oid =
   let host = Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
@@ -1846,30 +1714,27 @@ phasedOutViews gs oid =
       others = viewsOf gs
    in View.viewOfCharacteristics (Just . others) oid (projectFrom cands oid present) (View.controllerOfGiven grants oid present) (View.countersOf oid present) present
 
--- viewOfObject against a pre-projected board and a precomputed grant list. See
--- projectGiven for what the board is and when it is valid.
+-- viewOfObject against a pre-projected board and a precomputed grant list;
+-- projectGiven says when the board is valid.
 viewOfObjectGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [View.ControlGrant] -> ObjectId.ObjectId -> GameState.GameState -> Filter.View
 viewOfObjectGiven pcs grants oid gs =
-  -- A host, and an attacher, are read the same way this object is. Recursive, and
-  -- safe for the reason viewOfCharacteristics gives: both attachment views are
-  -- lazy, so the recursion is driven by a filter's own AttachedTo / HasAttached
-  -- nesting, which is finite.
+  -- Recursive, and safe: both attachment views are lazy, so the recursion is
+  -- driven by a filter's own AttachedTo / HasAttached nesting, which is finite.
   View.viewOfCharacteristics (\host -> Just (viewOfObjectGiven pcs grants host gs)) oid (projectGiven pcs oid gs) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
 
 -- CR 112.2 / 601.2a: the view of a SPELL on the stack, whose controller is the
--- player who cast it. The caster is passed in rather than rediscovered, so a
--- caller reading GameEvent.SpellCast need not have seen the object land.
--- Characteristics come from the live projection, which is CR 601.2i's own order.
+-- player who cast it. The caster is passed in, so a caller reading
+-- GameEvent.SpellCast need not have seen the object land. Characteristics come
+-- from the live projection (CR 601.2i).
 viewOfSpell :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.View
 viewOfSpell caster oid gs = View.viewOfCharacteristics (fullView gs) oid (project oid gs) (Just caster) (View.countersOf oid gs) gs
 
 -- CR 605.3b: the view of an activated ability that put nothing on the stack --
--- a mana ability, or one activated inside a die roll's window -- read as
--- viewOfSpell reads an ability that did: no characteristics, the activator its
--- controller (CR 602.2a), its facts and the mana in its activation cost (CR
--- 602.2b, Game.activationCost's reading), both passed in off the event, and its
--- source through CR 113.7a's last known information, as viewOfCharacteristics'
--- abilitySource. The record is playerView's with no player behind it.
+-- a mana ability, or one activated inside a die roll's window: no
+-- characteristics, the activator its controller (CR 602.2a), its facts and the
+-- mana in its activation cost (CR 602.2b), both passed in off the event, and
+-- its source through CR 113.7a's last known information. The record is
+-- playerView's with no player behind it.
 viewOfUnstackedAbility :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> Maybe ManaCost.ManaCost -> GameState.GameState -> Filter.View
 viewOfUnstackedAbility activator source facts cost gs =
   (Filter.playerView activator)
@@ -1883,11 +1748,11 @@ viewOfUnstackedAbility activator source facts cost gs =
 
 -- The ViewOf for callers OUTSIDE the CR 613 layer fold; `viewUpTo` below is the
 -- bounded counterpart for callers INSIDE it. Both are Count.ViewOf, so picking
--- the wrong one is a silent wrong answer, and a non-terminating one for a caller
--- inside the fold (see viewOfCharacteristics).
+-- the wrong one is a silent wrong answer, and a non-terminating one for a
+-- caller inside the fold (see viewOfCharacteristics).
 --
 -- viewsOf's sharing: a Count folding over a board through one partial
--- application gathers once, not once per object; see #11528.
+-- application gathers once, not once per object.
 fullView :: GameState.GameState -> Count.ViewOf
 fullView gs = let viewOf = viewsOf gs in Just . viewOf
 
@@ -1898,22 +1763,17 @@ fullViewGiven pcs grants gs oid = Just (viewOfObjectGiven pcs grants oid gs)
 
 -- CR 113.7a / 608.2h: `fullView`, except that the one object named by `src` is
 -- read from last known information once it no longer exists. Scoped to `src`
--- alone: the other object a resolving effect reads is its target, where CR 608.2b
--- wants the blank answer fullView gives. viewWithLastKnownAnywhere below is the
--- unscoped counterpart.
+-- alone: the other object a resolving effect reads is its target, where CR
+-- 608.2b wants the blank answer fullView gives.
 viewWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Count.ViewOf
 viewWithLastKnown src gs oid =
   if oid == src
     then viewWithLastKnownAnywhere gs oid
     else fullView gs oid
 
--- CR 608.2h for every id the reader is aimed at rather than for one named
--- object: CR 603.4's intervening "if" may be about the object the event named
--- (CR 702.100a's evolve). Parun.Engine.Resolve.Slots.effectViewOf widens it
--- again to every object a resolution's slots name.
---
--- Nothing when the object is gone and nothing was filed, a no-op for every
--- caller.
+-- CR 608.2h for every id the reader is aimed at: CR 603.4's intervening "if"
+-- may be about the object the event named (CR 702.100a's evolve). Nothing when
+-- the object is gone and nothing was filed.
 viewWithLastKnownAnywhere :: GameState.GameState -> Count.ViewOf
 viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 
@@ -1930,9 +1790,8 @@ viewOfAbilitySource oid gs = Maybe.fromMaybe (viewOfObject oid gs) (Count.orLast
 -- the effect applies whenever the damage is looked at (Ghostly Flame's ruling,
 -- 2004-10-04).
 --
--- The record goes through affectsCandidate, with CR 801.10's range judged by
--- the controller and the protector (CR 801.2d) the record had (CR 113.7a). The
--- data/scenarios/ghostly-flame-* files prove both.
+-- CR 801.10's range is judged by the controller and the protector (CR 801.2d)
+-- the record had (CR 113.7a; ghostly-flame-*).
 --
 -- Unprinted: an AsDamageSource change over an nth-cast set, whose departed
 -- spell's ordinal no card reads; Parun.CardSpec's "no card writes an
@@ -1962,29 +1821,25 @@ departedDamageColors gs oid record =
 
 -- `context` with every SLOT-derived field filled from one map of what each slot
 -- names (Parun.Engine.Binding.recipientsBySlot): the objects, the players, and
--- what the board says about those objects. The slot-derived half of what
--- Parun.Engine.SourceContext.framedBy is for the source: one filler, so every
--- match reading a slot answers "that creature" alike.
+-- what the board says about those objects. One filler, so every match reading a
+-- slot answers "that creature" alike.
 --
 -- Through CR 608.2h's last-known reader, because a bound object may have left
--- by the time it is read (Bifurcate, Heirloom Blade). Not the HOST's
--- controller, which is read live off the battlefield, a host that has left or
--- phased out giving an empty set as Filter.attachedToView does; and it is the
--- PROJECTED controller (CR 613.1b), which the scenario "CR 613.1b the host's
--- controller is the projected one, not its owner" in data/scenarios/aura
--- proves.
+-- by the time it is read. Not the HOST's controller, which is read live off the
+-- battlefield, a host that has left or phased out giving an empty set as
+-- Filter.attachedToView does; and it is the PROJECTED controller (CR 613.1b;
+-- aura/cr-613-1b-the-host-s-controller-is-the-projected-one-not-its-owner).
 --
--- slotControllers holds a slot's player as themselves (Portal Manipulator's
--- "their opponents").
+-- slotControllers holds a slot's player as themselves.
 --
 -- A key for every slot the map names, so a slot answered with no target (CR
 -- 601.2c's "up to") or one CR 608.2b emptied answers an EMPTY set and
 -- ControllerRelatesToBound and Shares CreatureType Bound refuse there, the
 -- latter for a slot holding only a player too; only a slot nobody has answered
 -- yet is absent, where they widen. slotObjects keeps only the slots naming an
--- object, its own doctrine. Measures only for a slot naming exactly ONE
--- object: no printed comparison asks a group for one. All thunks: a filter
--- naming none of the atoms forces no projection.
+-- object. Measures only for a slot naming exactly ONE object: no printed
+-- comparison asks a group for one. All thunks: a filter naming none of the
+-- atoms forces no projection.
 framedBySlots :: GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Filter.Context -> Filter.Context
 framedBySlots gs recipients context =
   let lastKnown = viewWithLastKnownAnywhere gs
@@ -2016,9 +1871,8 @@ framedBySlots gs recipients context =
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
           -- CR 608.2h: beside the stack's objects, each stack object a slot
-          -- names that has left it, for TargetedBy. The scenario
-          -- orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered
-          -- proves it.
+          -- names that has left it, for TargetedBy
+          -- (orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered).
           Filter.stackViews = Filter.stackViews context <> Seq.fromList (Maybe.mapMaybe lastKnown (Set.toList (Set.filter leftStack (Set.unions (Map.elems objects))))),
           Filter.slotViews = fmap (Seq.fromList . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotColors = over Filter.colors,
@@ -2027,21 +1881,20 @@ framedBySlots gs recipients context =
           -- CR 120.1: by id, as withCharacteristicsOf fills the source's, so a
           -- departed target still answers.
           Filter.slotDealtDamage = fmap (fmap (\oid -> (oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs)) . Set.toList . objectsOf) recipients,
-          -- CR 801.11 / 614.12: what the reader sees, as
-          -- Resolve.Slots.battlefieldMatching cuts its sweep.
+          -- CR 801.11 / 614.12: what the reader sees.
           Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (SourceContext.seenPermanents (\oid -> View.controllerOf oid gs) context gs)),
           -- CR 404.1: every graveyard's cards, the group's own filter naming whose.
           Filter.graveyardViews = fmap (viewsOf gs) (Foldable.fold (GameState.graveyard gs)),
-          -- CR 601.2i: every spell cast this turn in range, SourceContext.framedWith's
-          -- reading, for a context no source frames.
+          -- CR 601.2i: every spell cast this turn in range, for a context no
+          -- source frames.
           Filter.castViews = Count.castViewsThisTurn lastKnown context gs,
           -- CR 508.5's second case, for a source with no attack of its own: an
           -- ability referring to an attacking creature it has bound means that
-          -- creature's defending player (Kusari-Gama's damager). Only the one
-          -- damager (Binding.combatDamager), which is all the lint "CR 508.5 no
-          -- card writes ControlledByRole Defending outside ..." admits; never
-          -- the damaged object. With the damager neither attacking nor removed
-          -- from an attack, CR 506.2's defending player, the one CR 802.2a's
+          -- creature's defending player. Only the one damager
+          -- (Binding.combatDamager), which is all the lint "CR 508.5 no card
+          -- writes ControlledByRole Defending outside ..." admits; never the
+          -- damaged object. With the damager neither attacking nor removed from
+          -- an attack, CR 506.2's defending player, the one CR 802.2a's
           -- controller chose as the ability resolved (Parun.Engine.Resolve's
           -- chooseDefendingPlayer).
           Filter.defendingPlayers = case Filter.defendingPlayers context of
@@ -2065,28 +1918,23 @@ framedByCommanders gs context =
           (Filter.perspective context)
     }
 
--- Filter.contextFor with a recipient map framed in through framedBySlots, for
--- a caller that holds the map rather than a binding environment: a cost's
--- candidate pools (Parun.Engine.Cost, off the announcement CR 601.2c made before
--- CR 601.2h pays) and a sacrifice criterion
--- (Parun.Engine.Replacement.matchesPermanent).
+-- Filter.contextFor with a recipient map framed in through framedBySlots, for a
+-- caller that holds the map rather than a binding environment.
 contextWithSlots :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Filter.Context
 contextWithSlots gs perspective source slots =
   framedBySlots gs slots (Filter.contextIn gs perspective source)
 
 -- framedBySlots off a whole binding environment as announced
--- (Binding.recipientsBySlot over its own targets): CR 603.4's intervening "if",
--- which Event.Trigger checks as the trigger is gathered and Stack again at CR
--- 608.2a -- before CR 608.2b's re-check, so no target has been dropped yet.
+-- (Binding.recipientsBySlot over its own targets): CR 603.4's intervening "if"
+-- is checked before CR 608.2b's re-check, so no target has been dropped yet.
 framedByBindings :: GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
 framedByBindings gs bindings = framedBySlots gs (Binding.recipientsBySlot (Binding.targetsOf bindings) bindings)
 
 -- Parun.Engine.SourceContext.sourceContext with the source's projected
 -- characteristics filled too (withCharacteristicsOf): THE context a source's
--- own ability is matched in, everywhere outside the CR 613 layer fold. The
--- fold builds its contexts through SourceContext directly, with its own bounded
--- view, since projecting the source from inside its own projection would not
--- terminate.
+-- own ability is matched in, everywhere outside the CR 613 layer fold. The fold
+-- uses SourceContext directly, with its own bounded view, since projecting the
+-- source from inside its own projection would not terminate.
 sourceContext :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 sourceContext gs perspective source =
   framedBy source gs (Filter.contextIn gs perspective (Just source))
@@ -2113,10 +1961,10 @@ framedWith choices source gs =
 
 -- CR 601.2i: `context` reading a Quantity.AsCast off the board `source` became
 -- cast on (Snapshots.boardAsCast), as its text now words it (CR 612.1). 0 for
--- an object never cast (CR 707.10), and for a reader who did not cast it: CR
--- 109.5's "you" is the spell's controller now (Aethersnatch). data/scenarios'
--- Steer Clear cases prove each. CR 400.7d: the permanent the spell became reads
--- it too, Parun.Engine.Event.Carry.recast re-keying the board to it.
+-- an object never cast (CR 707.10), and for a reader who did not cast it, CR
+-- 109.5's "you" being the spell's controller now (steer-clear-*). CR 400.7d:
+-- the permanent the spell became reads it too, Parun.Engine.Event.Carry.recast
+-- re-keying the board to it.
 withCastBoard :: ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
 withCastBoard source gs context =
   context
@@ -2126,12 +1974,8 @@ withCastBoard source gs context =
     }
 
 -- CR 601.2i: whether `pc`'s text holds a Quantity.AsCast. As a spell: in its
--- clauses' conditions, effects or modifications (Lethal Exploit's -1/-1 each)
--- or in its CR 113.6g can't-be-countered condition (Dragonlord's Prerogative).
--- As the permanent it becomes (CR 400.7d): in its triggered abilities' and
--- printed replacements' conditions and effects (Orator of Ojutai's intervening
--- if, Scaleguard Sentinels' entry counter). Parun.Engine.Cast.fileCastBoard
--- and Parun.Engine.Event.Carry.forgetCastBoard decide on it.
+-- clauses or its CR 113.6g can't-be-countered condition. As the permanent it
+-- becomes (CR 400.7d): in its triggered abilities and printed replacements.
 readsCastBoard :: PC.ProjectedCharacteristics -> (Bool, Bool)
 readsCastBoard pc =
   let clausesOf modal = foldMap (Foldable.toList . Mode.clauses) (Modal.modes modal) <> Foldable.toList (Modal.shared modal)
@@ -2165,19 +2009,19 @@ readsCastBoard pc =
           <> foldMap (Const.getConst . Children.printedReplacementChildren inAbility) (PC.replacementEffects pc)
    in (Monoid.getAny (inClauses (PC.spell pc) <> uncounterable), Monoid.getAny onPermanent)
 
--- `context` with `object`'s projected power, toughness, mana value, colours and
--- names, and its counters, as the source's (CR 613), through its last known
--- information once it has left (CR 608.2b, CR 608.2h): the fields the
--- source-comparison atoms read (Filter.Measures and Filter.Shares Source).
--- Leaves every other field alone, so CR 509.1b's pairwise restrictions, framed
--- by the creature being compared, take these and not its choices.
+-- CR 613: `context` with `object`'s projected characteristics and counters as
+-- the source's, through its last known information once it has left (CR 608.2b,
+-- 608.2h): the fields the source-comparison atoms read (Filter.Measures,
+-- Filter.Shares Source). Leaves every other field alone, so CR 509.1b's
+-- pairwise restrictions, framed by the creature being compared, take these and
+-- not its choices.
 --
 -- All thunks over one view: a filter naming none of the atoms projects nothing.
 withCharacteristicsOf :: ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
 withCharacteristicsOf object gs = withCharacteristicsFrom (viewWithLastKnownAnywhere gs object) object gs
 
--- withCharacteristicsOf off a view the caller already holds: a trigger event's
--- board sample (CR 603.10), Parun.Engine.Event.Binding.counterpartContext.
+-- withCharacteristicsOf off a view the caller already holds, such as a trigger
+-- event's board sample (CR 603.10).
 withCharacteristicsFrom :: Maybe Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
 withCharacteristicsFrom view object gs context =
   context
@@ -2196,32 +2040,28 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceBandmates = foldMap Filter.bandmates view
     }
 
--- The source's measures a Filter.Measures OfSource operand reads, off its
--- view: withCharacteristicsOf's and affectedContext's one reading.
+-- The source's measures a Filter.Measures OfSource operand reads, off its view.
 sourceMeasuresOf :: Maybe Filter.View -> Map.Map Measure.Measure Integer
 sourceMeasuresOf = foldMap (\v -> Map.union (Filter.measuresOf v) (Map.fromList [(Measure.Power, 0), (Measure.Toughness, 0), (Measure.TotalPowerAndToughness, 0)]))
 
--- CR 509.1b: the context a pairwise blocking restriction or cost is matched
--- in, framed by the creature being compared (Spitfire Handler's "this
--- creature", Ironclaw Curse's blocker) rather than by the restriction's
--- source: its controller and its projected characteristics, and none of the
--- source's choices.
+-- CR 509.1b: the context a pairwise blocking restriction or cost is matched in,
+-- framed by the creature being compared rather than by the restriction's
+-- source, and holding none of the source's choices.
 pairwiseContext :: GameState.GameState -> ObjectId.ObjectId -> Filter.Context
 pairwiseContext gs creature =
   withCharacteristicsOf creature gs (Filter.contextIn gs (View.controllerOf creature gs) (Just creature))
 
 -- CR 603.10's first sentence: a permanent as a trigger event's own board sample
--- (Event.Trigger.battlefieldAt) shows it immediately after the event, whether
--- it still stands or has since left, in which case CR 608.2h's record supplies
--- what the sample does not carry. The attachers come off the same `board`, so
--- an Aura CR 704.5m has buried since still enchants it; data/scenarios's
--- venom-fires-though-the-block-toll-knocks-it-off-its-host proves it.
+-- (Event.Trigger.battlefieldAt) shows it immediately after the event; once it
+-- has left, CR 608.2h's record supplies what the sample does not carry. The
+-- attachers come off the same `board`, so an Aura CR 704.5m has buried since
+-- still enchants it (venom-fires-though-the-block-toll-knocks-it-off-its-host).
 --
--- Its standing in combat and its pairing come off `atEvent`, the whole game the
--- event left (Event.Match.gameAfter), since Combat.removeChanged and
--- Soulbond.endWhenBroken run before the scan; data/scenarios's
--- coveted-jewel-changes-hands-though-the-unblocked-attacker-returns-to-its-owner
--- and donna-noble-hits-for-the-lethal-damage-its-partner-took prove them.
+-- Its standing in combat and its pairing come off `atEvent`, the game the event
+-- left (Event.Match.gameAfter), since Combat.removeChanged and
+-- Soulbond.endWhenBroken run before the scan
+-- (coveted-jewel-changes-hands-though-the-unblocked-attacker-returns-to-its-owner,
+-- donna-noble-hits-for-the-lethal-damage-its-partner-took).
 sampledView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics -> GameState.GameState -> Filter.View
 sampledView board atEvent oid candidate gs =
   let pc = BattlefieldCandidate.characteristics candidate
@@ -2257,19 +2097,16 @@ standingAt atEvent oid view
             }
   | otherwise = view
 
--- CR 110.2's controller off viewWithLastKnownAnywhere (CR 608.2h): controllerOf
--- for an object that exists, the record's for one that has left, Nothing for an id
--- naming neither. CR 702.15b is why a departed source's controller is wanted.
+-- CR 110.2: controllerOf for an object that exists, its last known controller
+-- (CR 608.2h) for one that has left, Nothing for an id naming neither.
 controllerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 controllerWithLastKnown oid gs = Filter.controller =<< viewWithLastKnownAnywhere gs oid
 
 -- CR 608.2h: controllerWithLastKnown as an effect of `source` reads it. A card
 -- with no controller (CR 108.4) that an effect of `source` made out of a
--- permanent or spell answers with who last controlled that: Winds of Abandon's
--- "for each creature exiled this way, its controller", whose slot names the
--- arrivals. A card anything else moved is a new object (CR 400.7) and keeps CR
--- 108.4a's owner. The scenario
--- martyrs-cry-draws-for-the-player-who-controlled-a-stolen-creature proves it.
+-- permanent or spell answers with who last controlled that. A card anything
+-- else moved is a new object (CR 400.7) and keeps CR 108.4a's owner
+-- (martyrs-cry-draws-for-the-player-who-controlled-a-stolen-creature).
 --
 -- By source rather than by resolution, since a delayed or reflexive ability
 -- shares its creator's (CR 603.7d, 603.12).
@@ -2287,12 +2124,9 @@ controllerAsMoved source oid gs =
 
 -- `project` with CR 608.2h's fallback, for a reader that wants what the view
 -- does not carry: keyword counts, delayed-trigger text, or the whole fold of a
--- gone object, as CR 603.3b's "the final chapter ability of a Saga you control"
--- does. The record holds the projection taken as the object ceased, so a Saga
--- that was a copy answers with the copy's chapters. Proved by
--- data/scenarios/trigger/cr-608-2h-the-watcher-reads-the-dead-saga-s-last-known-information.json
--- and
--- data/scenarios/trigger/cr-707-2-a-copy-of-the-saga-answers-with-the-copy-s-chapters.json.
+-- gone object (CR 603.3b). The record holds the projection taken as the object
+-- ceased, so one that was a copy answers with the copy's abilities
+-- (data/scenarios/trigger).
 --
 -- `pcs` is a board the caller already projected (projectGiven); Map.empty
 -- projects afresh.
@@ -2301,12 +2135,11 @@ projectWithLastKnown pcs oid gs = case Game.lastKnownOf oid gs of
   Just lk -> LastKnown.characteristics lk
   Nothing -> projectGiven pcs oid gs
 
--- CR 608.2h: projectWithLastKnown for an object lending its abilities, less
--- the activated ones whose "as long as" grant did not function where a
--- departed one last existed (CR 113.6) or had lapsed there, as
--- Count.snapshotRoster has it. The scenario
--- havengul-lich-gains-no-ability-villainous-ogre-lacked-in-the-graveyard proves
--- the zone; the lapse is CR 611.3a's, which no scenario tells apart here.
+-- CR 608.2h: projectWithLastKnown for an object lending its abilities, less the
+-- activated ones whose "as long as" grant did not function where a departed one
+-- last existed (CR 113.6;
+-- havengul-lich-gains-no-ability-villainous-ogre-lacked-in-the-graveyard) or
+-- had lapsed there (CR 611.3a, which no scenario tells apart here).
 lenderWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 lenderWithLastKnown oid gs = case Game.lastKnownOf oid gs of
   Just lk ->
@@ -2316,11 +2149,10 @@ lenderWithLastKnown oid gs = case Game.lastKnownOf oid gs of
   Nothing -> project oid gs
 
 -- CR 603.7 / 707.2: the text an Effect.ArmDelayedTrigger's or a
--- Parun.Types.WhenSpent's name stands for on `source`: its rules text as
--- projected (PC.delayedAbilities), so a copy arms the text it carries, and a
--- departed source answers with its last known text (CR 608.2h). Then the
--- printed card's other faces (Game.declaredDelayedAbility), for the face that
--- turned away mid-resolution.
+-- Parun.Types.WhenSpent's name stands for on `source`: its text as projected,
+-- so a copy arms the text it carries, and a departed source's last known text
+-- (CR 608.2h). Then the printed card's other faces
+-- (Game.declaredDelayedAbility), for the face that turned away mid-resolution.
 --
 -- An ability object reads the declarations it froze instead
 -- (armedDelayedAbility), so this answers a spell's own text and a mana
@@ -2332,18 +2164,16 @@ declaredDelayedAbility source name gs =
   Foldable.asum [Map.lookup name (PC.delayedAbilities (projectWithLastKnown Map.empty source gs)), Game.declaredDelayedAbility source name gs]
 
 -- CR 113.7a: the declarations an ability freezes as it is activated or
--- triggers -- its source's projected ones (CR 707.2), with the source's last
--- known text for a source already gone. data/scenarios/copy's Baboon Spirit
--- and Mirrorweave scenario proves an activated ability's.
+-- triggers: its source's projected ones (CR 707.2), with the last known text of
+-- a source already gone. data/scenarios/copy proves an activated ability's.
 delayedSnapshotOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 delayedSnapshotOf source gs = PC.delayedAbilities (projectWithLastKnown Map.empty source gs)
 
 -- CR 603.7: the text an Effect.ArmDelayedTrigger stands for as `resolving`
--- resolves -- the one it carries (Game.carriedDelayedAbility), else its name in
--- the declarations an ability object froze on the stack (CR 113.7a), else its
--- name on the source (declaredDelayedAbility), which is a spell's own text.
--- data/scenarios/copy's Baboon Spirit and Mirrorweave scenario proves the
--- frozen half.
+-- resolves: the one it carries (Game.carriedDelayedAbility), else its name in
+-- the declarations an ability object froze on the stack (CR 113.7a;
+-- data/scenarios/copy), else its name on the source, which is a spell's own
+-- text.
 armedDelayedAbility :: ObjectId.ObjectId -> ObjectId.ObjectId -> ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 armedDelayedAbility resolving source arm gs =
   let name = ArmDelayedTrigger.name arm
@@ -2355,11 +2185,10 @@ armedDelayedAbility resolving source arm gs =
    in Foldable.asum [Game.carriedDelayedAbility arm, frozen, declaredDelayedAbility source name gs]
 
 -- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
--- carried instead (Game.carriedDelayedAbility): the one the name means to
--- the ability named `reader` among `delayed` (Binding.delayedAsRead). For an
--- ability CR 605.3b gives no object to freeze its declarations on
--- (frozenDelayed), and one whose text outlives the declarations it read. A name
--- `delayed` misses is left to armedDelayedAbility's fallbacks.
+-- carried instead: the one the name means to the ability named `reader` among
+-- `delayed` (Binding.delayedAsRead). For an ability CR 605.3b gives no object
+-- to freeze its declarations on, and one whose text outlives the declarations
+-- it read. A name `delayed` misses is left to armedDelayedAbility's fallbacks.
 carryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 carryingDelayed reader delayed =
   let declared = Binding.delayedAsRead reader delayed
@@ -2379,37 +2208,32 @@ frozenDelayed resolving gs = case fmap Object.source (Game.lookupObject resolvin
   Just (Source.OfTrigger triggered) -> Just (TriggeredAbility.name (TriggeredAbilitySource.ability triggered), TriggeredAbilitySource.delayed triggered)
   _ -> Nothing
 
--- CR 603.7 / 113.7a: the declarations a delayed ability `resolving` creates
--- can arm in its turn (DelayedTrigger.delayed) -- the ones `resolving` itself
--- reads, an ability object's frozen and a spell's its own text. So a delayed
--- ability an acquired ability armed still arms the lending card's second
--- after its holder has lost the first, which
--- data/scenarios/koh-the-face-stealer-s-borrowed-delayed-trigger-outlives-the-choice.json
--- proves.
+-- CR 603.7 / 113.7a: the declarations a delayed ability `resolving` creates can
+-- arm in its turn (DelayedTrigger.delayed): the ones `resolving` itself reads.
+-- So one an acquired ability armed still arms the lending card's second after
+-- its holder has lost the first
+-- (koh-the-face-stealer-s-borrowed-delayed-trigger-outlives-the-choice).
 delayedReadBy :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 delayedReadBy resolving source gs = maybe (delayedSnapshotOf source gs) snd (frozenDelayed resolving gs)
 
 -- The ViewOf a count gets when it is evaluated while `bound` is being applied:
--- candidates projected through the layers before that one. Every object in the
--- game, in whatever zone (CR 613.1); which effects reach it is the affected
--- set's question.
+-- candidates, in whatever zone, projected through the layers before that one
+-- (CR 613.1).
 --
--- Nothing for an id that names no object, where fullView answers Just, which is
--- why viewWithLastKnownAnywhere has to guard it. CR 701.3a: an attached
--- candidate's host is read at this same bound, and so are the permanents
--- attached to it, which keeps a Filter.AttachedTo or Filter.HasAttached reached
--- from inside the fold out of a loop.
+-- Nothing for an id that names no object, where fullView answers Just, so
+-- viewWithLastKnownAnywhere has to guard it. CR 701.3a: an attached candidate's
+-- host is read at this same bound, and so are the permanents attached to it,
+-- which keeps a Filter.AttachedTo or Filter.HasAttached reached from inside the
+-- fold out of a loop.
 --
--- CR 208.5's substituted 0 rides along through noValueAt, so this reader agrees
--- with projectFrom and with projectDeciding's running board. That call is a
--- regression fence: mutating it away left the suite green (2026-08-27).
--- Parun.PowerToughnessSpec's Synthetic Withering Comparison case proves the
--- running board's.
+-- CR 208.5's substituted 0 rides along through noValueWhere, so this reader
+-- agrees with projectFrom and with projectDeciding's running board. That call
+-- is a regression fence; Parun.PowerToughnessSpec proves the running board's.
 viewUpTo :: Layer.Layer -> [Gathered] -> GameState.GameState -> Count.ViewOf
 viewUpTo bound cands gs = viewUpToGiven (View.controlGrants gs) bound cands gs
 
 -- viewUpTo with the grant list PRECOMPUTED, which the layer fold holds once per
--- object rather than once per peer this reader is asked about.
+-- object rather than once per peer.
 viewUpToGiven :: [View.ControlGrant] -> Layer.Layer -> [Gathered] -> GameState.GameState -> Count.ViewOf
 viewUpToGiven grants bound = viewAdmitting grants (< bound)
 
@@ -2426,26 +2250,23 @@ viewAdmitting grants admits cands gs =
           else Nothing
    in viewOf
 
--- CR 707.2a: the replacement effects this object's copiable rules text gives it,
--- staticAbilitiesOf's sibling for the ability kind CR 614 asks about, written
--- the same way for the same two reasons.
+-- CR 707.2a: the replacement effects (CR 614) this object's copiable rules text
+-- gives it.
 copiableReplacementsOf :: ObjectId.ObjectId -> GameState.GameState -> [PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 copiableReplacementsOf oid gs = case View.copiableOrFaceOf oid gs of
   Right snapshot -> PC.replacementEffects snapshot
   Left printed -> foldMap Face.replacementEffects printed
 
--- CR 707.2a: does any keyword this object's copiable rules text gives it satisfy
--- `p`? The third of staticAbilitiesOf's shape, and a PREDICATE rather than a
--- container because the two arms carry different ones -- a snapshot counts each
--- keyword (CR 613 layer 6 gives multiplicity) where a face only lists them.
+-- CR 707.2a: does any keyword this object's copiable rules text gives it
+-- satisfy `p`?
 anyCopiableKeyword :: (Keyword.Type.Keyword -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 anyCopiableKeyword p oid gs = case View.copiableOrFaceOf oid gs of
   Right snapshot -> Foldable.any p (Map.keys (PC.keywords snapshot))
   Left printed -> Foldable.any (Foldable.any p . Face.keywordSet) printed
 
--- CR 707.2: does this object's copiable rules text give it a card type or subtype
--- that intrinsicReplacementsOf mints a CR 614.1c entry row from -- CR 306.5b's
--- Copiable types only (CR 707.2). A subtype a static ability writes at layer 4
+-- CR 707.2: does this object's copiable rules text give it a card type or
+-- subtype that intrinsicReplacementsOf mints a CR 614.1c entry row from (CR
+-- 306.5b)? Copiable types only: a type a static ability writes at layer 4
 -- reaches the same rows through grantsMintingType, asked of the GRANTOR, since
 -- the affected set is unknown without the projection this gate skips.
 copiableMintsType :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -2462,9 +2283,9 @@ copiableMintsType oid gs =
 -- its own object (CR 604.3a(3)). A granted devoid never reaches here: CR 604.3a
 -- denies it CDA status, so grantedDefiningParts routes it into layer 5 as a
 -- timestamped colour effect. An object that lost its ability in layer 3 or 4
--- (CR 612.5, 305.7) is left its underlying colours. The scenarios
--- cr-612-5-transguild-courier-s-all-colors-moves-to-the-bears and
--- blood-moon-takes-all-colors-from-an-ashaya-made-transguild-courier prove it.
+-- (CR 612.5, 305.7) is left its underlying colours
+-- (cr-612-5-transguild-courier-s-all-colors-moves-to-the-bears,
+-- blood-moon-takes-all-colors-from-an-ashaya-made-transguild-courier).
 --
 -- CR 607.2p's chosen colour is added here rather than in the copiable values:
 -- the choice is the commander's alone (Commander.chosenColorOf), so a copy is
@@ -2476,11 +2297,10 @@ applyColorDefining gs oid pc =
    in if defined == PC.colors pc then pc else pc {PC.colors = defined}
 
 -- CR 613.3 / 613.1d: the object's own subtype-defining ability, CR 702.73a's
--- changeling, at the start of layer 4, as applyColorDefining is at layer 5's,
--- so Turn to Frog's CreatureSubtype Replace wins over it. A union, since CR
--- 205.1b keeps the subtypes of the object's other families. CR 205.3d is judged
--- against the object's own card types rather than any unit's: a CDA is an
--- effect of its own (CR 613.3).
+-- changeling, at the start of layer 4, so a CreatureSubtype Replace wins over
+-- it. A union, since CR 205.1b keeps the subtypes of the object's other
+-- families. CR 205.3d is judged against the object's own card types rather than
+-- any unit's: a CDA is an effect of its own (CR 613.3).
 applySubtypeDefining :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applySubtypeDefining pc =
   if View.definesEveryCreatureType (\keyword -> Map.member keyword (PC.keywords pc))
@@ -2496,10 +2316,9 @@ applyDefining lyr gs oid = case lyr of
   _ -> id
 
 -- The ViewOf that reads every object at its BASE characteristics, for a caller
--- feeding the projection rather than reading it. fullView and viewUpTo are the
--- counterparts. Nothing for an id naming no object. Parun.ProjectionSpec's
--- Synthetic Entwined Grove pair proves the bound: read through fullView, an
--- Aura's host re-enters the gather and the case never finishes.
+-- feeding the projection: read through fullView, an Aura's host re-enters the
+-- gather and never finishes (Parun.ProjectionSpec). Nothing for an id naming no
+-- object.
 baseView :: GameState.GameState -> Count.ViewOf
 baseView gs oid =
   if Map.member oid (GameState.objects gs)
@@ -2507,31 +2326,28 @@ baseView gs oid =
     else Nothing
 
 -- CR 608.2h / 611.2d: evaluate a modification's quantities once and rewrite
--- them to literals, when Resolve stores a continuous effect. Nothing when a
--- quantity cannot be evaluated then.
+-- them to literals, when Resolve stores a continuous effect. Nothing when one
+-- cannot be evaluated then. Not applied to a static ability's effect (CR
+-- 611.3a), nor to what frozenStaticParts hands over as a permanent leaves.
 --
 -- `source` is CR 113.7a's source; `announcedOn` is the object CR 601.2b stamped
 -- the chosen X on: for an activated ability the ability object, not the
 -- permanent. An affected object is reached only through a slot the context
 -- binds (Parun.Types.ModifyTarget's `each`).
 --
--- Not applied to a static ability's effect (CR 611.3a), nor to what
--- frozenStaticParts hands over as a permanent leaves.
---
 -- The view and the context come from the caller, so the resolution's CR 608.2h
--- reader answers for an object that has left (Gyox, Brutal Carnivora's scenario
--- in data/scenarios/conjure), and Quantity.AgainstSlot finds its slot bindings.
+-- reader answers for an object that has left (data/scenarios/conjure), and
+-- Quantity.AgainstSlot finds its slot bindings.
 freezeQuantities :: Count.ViewOf -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Filter.Context -> Modification.Modification ability -> Maybe (Modification.Modification ability)
 freezeQuantities viewOf gs announcedOn source context m =
   let freeze q = fmap Quantity.Type.Literal (Quantity.evaluateFor viewOf context gs announcedOn source q)
    in case m of
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> fmap Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness <$> traverse freeze p <*> traverse freeze t)
         Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> fmap Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness <$> freeze p <*> freeze t)
-        -- CR 608.2h: what the resolution chose is locked into a protection
-        -- grant, since the spell is in a graveyard by the time the grant is
-        -- projected: "protection from the chosen color" (data/scenarios/'s
-        -- Stave Off scenario), and CR 702.14a's "landwalk of the chosen type"
-        -- likewise.
+        -- CR 608.2h: what the resolution chose is locked into the grant, since
+        -- the spell is in a graveyard by the time it is projected: a
+        -- protection's colour (data/scenarios/resolve), and CR 702.14a's
+        -- landwalk type.
         --
         -- CR 702.16i / 109.5: "each of your opponents" becomes the players
         -- relating thus to the context's perspective. CR 702.16k: "that player"
@@ -2548,8 +2364,7 @@ freezeQuantities viewOf gs announcedOn source context m =
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
               shared trait anchor = fmap (\slot -> fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context)))) (Keyword.boundColorSlot trait anchor)
            in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) (Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players acquisition source gs) k)))
-        -- Its cost is derived at projection time, not evaluated from a Quantity,
-        -- so there is nothing here to freeze.
+        -- Its cost is derived at projection time, not from a Quantity.
         Modification.GainKeywordAtManaCost _ -> Just m
         Modification.GainEnchant _ -> Just m
         Modification.LoseEnchant _ -> Just m
@@ -2568,11 +2383,10 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.LoseKeywordFamily _ -> Just m
         Modification.CantHaveKeyword _ -> Just m
         Modification.LandSubtype {} -> Just m
-        -- CR 608.2h: the type the source holds as this resolves is locked in, so
-        -- the source's next choice (Effect.ChooseQuality) reaches no
-        -- effect already stored. Nothing for a source that chose none. Proved
-        -- by data/scenarios/'s Mystic Compass scenario, which Disenchants the
-        -- Compass after it resolves.
+        -- CR 608.2h: the type the source holds as this resolves is locked in,
+        -- so its next choice (Effect.ChooseQuality) reaches no effect already
+        -- stored (mystic-compass-makes-bob-s-island-a-swamp-until-end-of-turn).
+        -- Nothing for a source that chose none.
         Modification.ChosenSubtype ordinal mode family ->
           chosenSubtypeAs mode family . ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
         Modification.CreatureSubtype {} -> Just m
@@ -2593,39 +2407,32 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.SetController _ -> Just m
         Modification.SetControllerToSource _ -> Just m
         Modification.Colors {} -> Just m
-        -- CR 608.2h: the colour the source holds as this resolves is locked
-        -- in, ChosenSubtype's reason. Proved by data/scenarios/'s
-        -- Distorting Lens scenario, whose second activation recolours another
-        -- permanent; the InAddition arm is a regression fence, no resolution in
+        -- CR 608.2h: the colour the source holds as this resolves is locked in
+        -- (distorting-lens-keeps-the-color-it-chose-when-it-is-activated-again).
+        -- The InAddition arm is a regression fence, no resolution in
         -- data/cards/ storing it.
         Modification.ChosenColor mode ->
           Modification.Colors ColorScope.AsCharacteristic mode
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
         Modification.SwitchPowerToughness -> Just m
-        -- Payload-free: the two sides are object ids, not quantities.
         Modification.ExchangeTextBoxes -> Just m
-        -- The filter is judged against card faces, not quantities.
         Modification.AddNamesMatching _ -> Just m
         -- Nothing frozen: no resolution stores a chosen name.
         Modification.SetName _ -> Just m
         Modification.InsertNameWords _ -> Just m
-        -- The extra text's own quantities are its own, GainAbility's reason.
+        -- The extra text's own quantities are its own, as GainAbility's are.
         Modification.HasFullText _ -> Just m
-        -- No quantity to freeze: two bare markers.
         Modification.AssignCombatDamage _ -> Just m
         Modification.GrantsController _ -> Just m
         Modification.TapsCounting {} -> Just m
-        -- An enum payload, so no quantity either.
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.LoyaltyIsToughness -> Just m
         Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
-        -- controller, the context's perspective, fixed now so a goad
-        -- outliving its source keeps it.
-        -- data/scenarios/goad/balefang-the-unslayable-token-stays-goaded-by-bob-after-balefang-dies.json
-        -- proves it.
+        -- controller, fixed now so a goad outliving its source keeps it
+        -- (data/scenarios/goad).
         Modification.Goaded goader -> Just (Modification.Goaded (Foldable.asum [goader, Filter.perspective context]))
 
 -- Every Quantity a modification carries, in order. A new Quantity field goes here
@@ -2637,8 +2444,8 @@ quantitiesOf m = case m of
   Modification.GainKeyword _ -> []
   Modification.GainKeywordAtManaCost _ -> []
   -- A target slot's Filter can nest a Count, but a Filter's quantities are read
-  -- where the Filter is matched rather than frozen here -- the answer GainKeyword
-  -- gives above, whose keyword can nest one too.
+  -- where the Filter is matched rather than frozen here; GainKeyword's
+  -- likewise.
   Modification.GainEnchant _ -> []
   Modification.LoseEnchant _ -> []
   Modification.GainCastingPermission _ -> []
@@ -2652,7 +2459,6 @@ quantitiesOf m = case m of
   Modification.LoseAllAbilities _ -> []
   Modification.LoseNamedAbility _ -> []
   Modification.LoseKeyword _ -> []
-  -- Carries a KeywordFamily, which is payload-free and nests nothing at all.
   Modification.LoseKeywordFamily _ -> []
   Modification.CantHaveKeyword _ -> []
   Modification.LandSubtype {} -> []
@@ -2767,21 +2573,19 @@ chosenSubtypeAs mode family s = case family of
 -- must break this build rather than silently answer False.
 setsLandSubtype :: Modification.Modification ability -> Bool
 setsLandSubtype m = case m of
-  -- CR 305.7: the set strips; its last sentence's add, a land that GAINS a type
-  -- in addition to its own, keeps its rules text.
+  -- CR 305.7's last sentence: a land that GAINS a type in addition to its own
+  -- keeps its rules text.
   Modification.LandSubtype mode _ -> case mode of
     ChangeMode.Replace -> True
     ChangeMode.InAddition -> False
-  -- CR 305.7 does not care where the type came from: a type chosen as the source
-  -- entered (CR 614.1c) strips rules text as a printed one does. A chosen
-  -- creature type is CreatureSubtype's answer below.
+  -- A type chosen as the source entered (CR 614.1c) strips rules text as a
+  -- printed one does.
   Modification.ChosenSubtype _ mode family -> case family of
     SubtypeFamily.BasicLandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Forest)
     SubtypeFamily.LandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Forest)
     SubtypeFamily.NonbasicLandType -> setsLandSubtype (Modification.LandSubtype mode Subtype.Type.Desert)
     SubtypeFamily.CreatureType -> False
     SubtypeFamily.PlaneswalkerType -> False
-  -- An ability grant is layer 6 and sets no subtype at all.
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainKeywordsAmong {} -> False
@@ -2793,30 +2597,27 @@ setsLandSubtype m = case m of
   Modification.GainEnchant _ -> False
   Modification.LoseEnchant _ -> False
   Modification.GainCastingPermission _ -> False
-  -- A control op, not a type change.
   Modification.SetController _ -> False
   Modification.SetControllerToSource _ -> False
-  -- The OTHER subtype set: CR 305.7's strip is about a LAND whose subtype is set,
-  -- and CR 205.1a/205.1b's creature-type set carries no such clause.
+  -- CR 305.7's strip is about a LAND's subtype; CR 205.1a/205.1b's
+  -- creature-type set carries no such clause.
   Modification.CreatureSubtype {} -> False
   Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
-  -- Not a SET, so CR 305.7 does not fire whatever family the subtype belongs to
-  -- -- the same answer LandSubtype's InAddition gives above, and
-  -- Parun.EffectLintSpec keeps CR 205.3i's land types off both arms anyway.
+  -- Not a SET, so CR 305.7 does not fire; Parun.EffectLintSpec keeps CR
+  -- 205.3i's land types off both arms anyway.
   Modification.Subtype {} -> False
   Modification.RemoveSubtype _ -> False
-  -- The CARD-TYPE set or add: CR 305.7 fires on setting a land's SUBTYPE, so
-  -- making an object a land does not strip its rules text.
+  -- CR 305.7 fires on setting a land's SUBTYPE, so making an object a land does
+  -- not strip its rules text.
   Modification.CardType {} -> False
-  -- The card-type REMOVAL, for the set's reason: CR 305.7 fires on a land's
-  -- SUBTYPE being set, and taking a card type away is not that.
+  -- Nor does taking a card type away.
   Modification.LoseCardType _ -> False
-  -- CR 205.4b changes a supertype and says nothing about subtypes.
+  -- CR 205.4b says nothing about subtypes.
   Modification.AddSupertype _ -> False
   Modification.RemoveSupertype _ -> False
-  -- CR 612 swaps one word for another inside rules text; it sets no subtype.
+  -- CR 612 swaps words; it sets no subtype.
   Modification.ChangeWord {} -> False
   Modification.ChosenColorWord -> False
   Modification.LoseAllAbilities _ -> False
@@ -2836,10 +2637,8 @@ setsLandSubtype m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
-  -- An ability-shaping grant, not a type change.
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
-  -- Not a characteristic at all.
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
   Modification.NotesExiled -> False
@@ -2875,9 +2674,8 @@ strippable c = gRulesText c && gLowest c >= Layer.Type
 -- 613.8c). An effect starting in layer 4 is gone if the walk never applied it,
 -- and one starting later if its source had lost its rules text by the walk's
 -- end. A granted ability is no rules text, so it stays (CR 305.7), as does a
--- stored effect (CR 611.2a): the scenario
--- cr-611-2a-urborg-stays-stripped-once-the-unstable-frontier-that-set-it-is-an-island
--- proves that.
+-- stored effect (CR 611.2a;
+-- cr-611-2a-urborg-stays-stripped-once-the-unstable-frontier-that-set-it-is-an-island).
 --
 -- The layer-2 control fold does not ask this; see controlGrants.
 landTypesSettled :: GameState.GameState -> [Gathered] -> [Gathered]
@@ -2912,13 +2710,13 @@ unorderedTypes cands =
     then fmap (\c -> c {gOrder = Nothing}) cands
     else cands
 
--- CR 305.7's strip for a reader outside the layer fold (CR 613.10, CR 613.11).
--- The answer is the fold's own record, made as the setter applied
--- (setLandSubtypeTo): a setter can move the land out of its own set, as
--- Conversion does, so the finished type line can't say. The scenario
--- cr-305-7-conversion-strips-a-reliquary-tower-prismatic-omen-made-a-mountain
--- proves it. `anySetter` (anySetsLandSubtype) only spares a board without a
--- setter the projection.
+-- CR 305.7's strip for a reader outside the layer fold (CR 613.10, 613.11). The
+-- answer is the fold's own record, made as the setter applied
+-- (setLandSubtypeTo): a setter can move the land out of its own set, so the
+-- finished type line can't say
+-- (cr-305-7-conversion-strips-a-reliquary-tower-prismatic-omen-made-a-mountain).
+-- `anySetter` (anySetsLandSubtype) only spares a board without a setter the
+-- projection.
 liveAfterLayers :: Bool -> ObjectId.ObjectId -> GameState.GameState -> Bool
 liveAfterLayers anySetter oid gs = not anySetter || not (PC.lostRulesText (project oid gs))
 
@@ -2944,18 +2742,14 @@ withRulesTextStrip oid gs pc =
           PC.castingRestrictions = []
         }
 
--- CR 612.1: the word swaps the rules text `oid` carries has taken, as one
--- lookup table: every word paired with the word it ends up as. CR 612.2's
--- family gate is applied where a pair meets a word, not here.
+-- CR 612.1: the word swaps the rules text `oid` carries has taken: every word
+-- paired with the word it ends up as. CR 612.2's family gate is applied where a
+-- pair meets a word, not here.
 --
 -- CR 612.5 / 613.7 / 613.8: read off layer 3 itself (textChangesGiven's
 -- `carried`), since an exchanged text keeps the swaps it took elsewhere.
--- data/scenarios/projection's "CR 612.5 a Hack made before the exchange moves
--- with Kird Ape's text" proves it.
---
 -- Composed, because every reader looks a word up once: Forest -> Island then
--- Island -> Swamp is Forest -> Swamp ("CR 613.7 two Hacks on Kird Ape
--- compose").
+-- Island -> Swamp is Forest -> Swamp. data/scenarios/projection proves both.
 --
 -- Needs no fold where no exchange touches `oid` and at most one effect swaps
 -- its words, and reads only stored effects and textChangeStatics' walk, so the
@@ -2963,8 +2757,8 @@ withRulesTextStrip oid gs pc =
 textChangesAffecting :: ObjectId.ObjectId -> GameState.GameState -> [(TextWord.TextWord, TextWord.TextWord)]
 textChangesAffecting oid gs = textChangesGiven (textChangeStatics gs) oid gs
 
--- textChangesAffecting with textChangeStatics' answer passed in, so a walk asking
--- it of every permanent (permanentParts) walks the board's static abilities once.
+-- textChangesAffecting with textChangeStatics' answer passed in, so a walk
+-- asking it of every permanent walks the board's static abilities once.
 textChangesGiven :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> [(TextWord.TextWord, TextWord.TextWord)]
 textChangesGiven statics oid gs =
   let candidates = storedTextCandidates gs <> statics
@@ -2987,9 +2781,9 @@ textChangesGiven statics oid gs =
 -- (printedTextOf), before the text changes affecting `oid` rewrote it, so a
 -- memory keyed by it survives the change. An ability no printed one rewrites to
 -- (a layer-6 grant, CR 612.3) is its own key. A source that has left answers
--- from its last known information (CR 113.7a), which data/scenarios'
--- harvestrite-host-dying-before-its-trigger-is-placed-still-counts-its-earlier-resolution
--- proves. `rewrite` and `printed` pick the kind.
+-- from its last known information (CR 113.7a;
+-- harvestrite-host-dying-before-its-trigger-is-placed-still-counts-its-earlier-resolution).
+-- `rewrite` and `printed` pick the kind.
 printedAbility :: (Eq a) => ([(TextWord.TextWord, TextWord.TextWord)] -> a -> a) -> (PC.ProjectedCharacteristics -> [a]) -> ObjectId.ObjectId -> GameState.GameState -> a -> a
 printedAbility rewrite printed oid gs ability =
   let changes = case Game.lookupObject oid gs of
@@ -2999,9 +2793,7 @@ printedAbility rewrite printed oid gs ability =
 
 -- CR 612.1: the text box `oid` carries before any word in it was changed: its
 -- copiable values', or, where layer 3 replaced it (CR 612.5, 612.6), what that
--- layer leaves with every word change dropped. The scenario
--- data/scenarios/projection/cr-612-5-skinshifter-s-ability-exchanged-to-the-bears-stays-spent-through-a-text-change.json
--- proves the exchange.
+-- layer leaves with every word change dropped (data/scenarios/projection).
 printedTextOf :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 printedTextOf oid gs =
   let fullText = mayHaveFullText oid gs
@@ -3012,9 +2804,8 @@ printedTextOf oid gs =
         then fst (projectDecidingFrom View.controlGrants noncreaturePT textBoxSeed (<= Layer.Text) (filter keepsWords (gather gs)) oid asPrinted)
         else maybe (textBoxSeed oid gs) (TextBox.text . snd) (Game.textBoxOn oid gs)
 
--- CR 113.2c: which triggered ability a memory of one is kept under (its chosen
--- modes): the acquisition it came with, since an ability copied again is a new
--- one
+-- CR 113.2c: which triggered ability a memory of one is kept under: the
+-- acquisition it came with, since an ability copied again is a new one
 -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md),
 -- and the ability as printed.
 triggeredAbilityKey :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Acquisition.Acquisition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
@@ -3022,16 +2813,14 @@ triggeredAbilityKey oid gs ability =
   let name = TriggeredAbility.name ability
    in (Game.rememberedUnder name (Game.acquisitionFor name oid gs), printedTriggeredAbility oid gs ability)
 
--- printedAbility for a triggered ability. data/scenarios'
--- captive-audience-remembers-its-modes-through-a-text-change proves it.
+-- printedAbility for a triggered ability
+-- (captive-audience-remembers-its-modes-through-a-text-change).
 printedTriggeredAbility :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 printedTriggeredAbility = printedAbility Rewrite.rewriteTriggeredAbility PC.triggeredAbilities
 
--- triggeredAbilityKey for an activated ability: CR 602.5b's counted riders
--- (Object.activatedOnce, TurnRegisters.activatedThisTurn) and Object.chosenModes.
--- data/scenarios' mild-mannered-librarian-* and skinshifter-* text-change pairs
--- prove the printed half, spent before the change and after, and
--- lazav-copying-basking-rootwalla-again-* the acquisition.
+-- triggeredAbilityKey for an activated ability: CR 602.5b's counted riders and
+-- Object.chosenModes. mild-mannered-librarian-* and skinshifter-* prove the
+-- printed half, and lazav-copying-basking-rootwalla-again-* the acquisition.
 activatedAbilityKey :: ObjectId.ObjectId -> GameState.GameState -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 activatedAbilityKey oid gs ability =
   let name = ActivatedAbility.name ability
@@ -3044,7 +2833,7 @@ unrewrittenTriggeredAbility :: ObjectId.ObjectId -> GameState.GameState -> Trigg
 unrewrittenTriggeredAbility oid gs ability = Foldable.find (/= ability) [printedTriggeredAbility oid gs ability]
 
 -- CR 613.1c: the stored resolution effects' layer-3 parts, gathered WITHOUT
--- gather, which asks textChangesAffecting.
+-- gather, which asks textChangesGiven.
 storedTextCandidates :: GameState.GameState -> [Gathered]
 storedTextCandidates gs =
   let candidate eff =
@@ -3069,21 +2858,20 @@ storedTextCandidates gs =
               else Nothing
    in Maybe.mapMaybe candidate (StoredEffects.continuousEffects (GameState.stored gs))
 
--- CR 612.1 / 613.1c: the word swaps permanents' static abilities make (Swirl
--- the Mists), each at CR 613.7a's timestamp, for a reader OUTSIDE the layer
--- fold. The "as long as" clause (CR 611.3a) is judged against gather's seed
--- list, and forced only for a
--- word-swapping ability that carries one.
+-- CR 612.1 / 613.1c: the word swaps permanents' static abilities make, each at
+-- CR 613.7a's timestamp, for a reader OUTSIDE the layer fold. The "as long as"
+-- clause (CR 611.3a) is judged against gather's seed list, and forced only for
+-- a word-swapping ability that carries one.
 textChangeStatics :: GameState.GameState -> [Gathered]
 textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs) gs) (View.abilitySources gs) gs
 
--- textChangeStatics with the clause answered by `functioning`, for a caller
+-- textChangeStatics with the clause answered by `functioning`
+-- (cr-611-3a-a-conditional-text-change-rewrites-kird-ape-*), for a caller
 -- inside the fold, which passes its own pass's gate: the seed pass's open one
--- never re-enters gather. Projection-free otherwise: the abilities are read as
--- printed, and no layer-6 removal is asked, which applies after layer 3 (CR
--- 613.1c, 613.1f). The clause is rewritten by stored text changes only, since a
--- static one's would ask this list. data/scenarios'
--- cr-611-3a-a-conditional-text-change-rewrites-kird-ape-* proves the gate.
+-- never re-enters gather. Projection-free otherwise: no layer-6 removal is
+-- asked, which applies after layer 3 (CR 613.1c, 613.1f). The clause is
+-- rewritten by stored text changes only, since a static one's would ask this
+-- list.
 --
 -- Not implemented: a granted static ability is not walked (gap #8083).
 textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> [Gathered]
@@ -3117,15 +2905,15 @@ textChangeStaticsGiven functioning sources gs =
    in Foldable.concatMap partsOf sources
 
 -- The CR 612 word swap a modification makes, for CR 613.8a's exact test between
--- two of them (projectDecidingFrom's changesText).
+-- two of them.
 wordSwapOf :: Rewrite.Modification -> Maybe (TextWord.TextWord, TextWord.TextWord)
 wordSwapOf m = case m of
   Modification.ChangeWord (ChangeWord.MkChangeWord from to) -> Just (from, to)
   _ -> Nothing
 
--- Every continuous effect in the game: stored resolution effects, plus every
--- battlefield permanent's static abilities (CR 613.7a). Not filtered by object
--- here: project filters per layer against the partial.
+-- Every continuous effect in the game: stored resolution effects, plus static
+-- abilities' (CR 613.7a). Not filtered by object here: project filters per
+-- layer against the partial.
 --
 -- CR 613.6: the affected set belongs to the effect, so the parts of one static
 -- ability all carry that ability's key. A stored effect or counter carries
@@ -3168,20 +2956,20 @@ offBattlefieldAbilityFilters gs =
 -- "as long as" clause (CR 611.3a) and whatever layer-6 effect removes it (CR
 -- 613.1f). CR 305.7's strip waits too while the list holds a clause, since a
 -- setter whose clause is false removes nothing (CR 604.2): conditionHolds
--- settles it once each peer's clause is asked. The scenario
--- cr-604-2-zhao-with-no-counter-leaves-yavimaya-a-forest-for-kird-ape proves
--- it. With no clause anywhere the list is gather's answer, so it is settled.
+-- settles it once each peer's clause is asked
+-- (cr-604-2-zhao-with-no-counter-leaves-yavimaya-a-forest-for-kird-ape). A list
+-- holding none is settled here.
 gatherUngated :: GameState.GameState -> [Gathered]
 gatherUngated =
   let settledUnlessConditional gs cands = if Foldable.any (Maybe.isJust . gClause) cands then cands else landTypesSettled gs cands
    in gatherGiven settledUnlessConditional (\_ _ _ -> False) (const False) alwaysFunctioning
 
--- The open "as long as" gate (CR 611.3a): every "as long as" clause answered
--- true without being looked at. What the seed pass gets, so the list the real
--- gate reads is the widest one and never leaves gather to re-enter itself. A
--- part kept there wrongly can make a clause asking "no other" or "has" read
--- true, so conditionHolds asks each peer's own clause again before reading
--- it, and layerSixGate reads a list with every clause asked (gatedFrom).
+-- The open "as long as" gate (CR 611.3a), which the seed pass gets, so the list
+-- the real gate reads is the widest one and never leaves gather to re-enter
+-- itself. A part kept there wrongly can make a clause asking "no other" or
+-- "has" read true, so conditionHolds asks each peer's own clause again before
+-- reading it, and layerSixGate reads a list with every clause asked
+-- (gatedFrom).
 alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 alwaysFunctioning _ _ _ _ = True
 
@@ -3193,16 +2981,16 @@ anyConditional :: [Gathered] -> Bool
 anyConditional = Foldable.any (\part -> Maybe.isJust (gClause part) || grantsCondition (gModification part))
 
 -- CR 601.2a: can a permanent's projection turn on which cards lie off the
--- battlefield, one of which a cast is about to put on the stack? `pcs` is
--- projectBoard's first map of `gs`. Every gate open (gatherUngated), so a
--- superset: Parun.Engine.Cast.castableSpellsGiven shares one projection among an
--- enumeration's casts only where this is False.
+-- battlefield, one of which a cast is about to put on the stack? Every gate
+-- open, so a superset: Parun.Engine.Cast.castableSpellsGiven shares one
+-- projection among an enumeration's casts only where this is False. `pcs` is
+-- projectBoard's first map of `gs`.
 projectsByCards :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 projectsByCards pcs gs =
   let -- A permanent's own CDA is no gathered part (projectDecidingFrom).
       definedByCards cda = quantityReadsCards (CharacteristicPT.power cda) || quantityReadsCards (CharacteristicPT.toughness cda)
       -- CR 113.6b: a static ability of the card itself, functioning where it is
-      -- cast from (Anger). A stored effect or a counter outlives its source's move.
+      -- cast from. A stored effect or a counter outlives its source's move.
       stated part = Maybe.isJust (gEffect part) && Foldable.notElem (Game.zoneOf (gSource part) gs) [Just Zone.Battlefield, Just Zone.Stack] && Game.isCardObject (gSource part) gs
       reaches part = case gAffected part of
         Affected.MatchingOffBattlefield {} -> False
@@ -3222,10 +3010,7 @@ projectsByCards pcs gs =
 -- only the card's object and zone tell the boards apart, so nothing it bears
 -- may be gathered and no gate or round of gather may read a board. Nothing
 -- wherever that is not plain. The filters and quantities in the list are asked
--- of the board projected on (projectFrom). Parun.CastSpec's "#435
--- castableSpells agrees with the per-card castable on a mixed hand" holds it
--- against each proposal's own gather, and "a hand card's proposal shares the
--- board's gather only where neither can change it" proves both refusals.
+-- of the board projected on (projectFrom). (Parun.CastSpec)
 gatheredAsProposed :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Maybe [Gathered]
 gatheredAsProposed ungated gs =
   let readsBoard part =
@@ -3320,7 +3105,7 @@ filterReadsCards criterion =
    in own || Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . filterReadsCards)) criterion))
 
 -- Does what this modification gives turn on which cards lie off the
--- battlefield: a number, a lender (Necrotic Ooze) or a text (CR 612.6)?
+-- battlefield: a number, a lender or a text (CR 612.6)?
 modificationReadsCards :: Rewrite.Modification -> Bool
 modificationReadsCards modification =
   let own = case modification of
@@ -3344,18 +3129,16 @@ modificationReadsCards modification =
 
 -- CR 611.3a: does this static ability carry an "as long as" clause, or grant a
 -- static ability that does? The granted one is gathered too (withStaticGrants),
--- so its clause needs the gate as much as a printed one. Sedge Sliver's "This
--- creature gets +1/+1 as long as you control a Swamp" is the grant.
+-- so its clause needs the gate as much as a printed one.
 carriesCondition :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility card) -> Bool
 carriesCondition sa = Maybe.isJust (StaticAbility.condition sa) || Foldable.any grantsCondition (StaticAbility.modifications sa)
 
--- Does this modification grant a static ability carrying such a clause?
 grantsCondition :: Modification.Modification (GrantedAbility.GrantedAbility card) -> Bool
 grantsCondition m = case m of
   Modification.GainAbility (GrantedAbility.Static inner) -> carriesCondition inner
-  -- CR 612.6: the top card's static abilities are gathered too, and any
-  -- of them may carry a clause. A regression fence: Volrath's
-  -- Shapeshifter's own ability is conditional, so the gate is on anyway.
+  -- CR 612.6: the top card's static abilities are gathered too, and any may
+  -- carry a clause. A regression fence: Volrath's Shapeshifter's own ability is
+  -- conditional, so the gate is on anyway.
   Modification.HasFullText _ -> True
   _ -> False
 
@@ -3365,10 +3148,9 @@ grantsCondition m = case m of
 -- point, with every effect there but the ability's own parts (`own`). The same
 -- layer is read because an effect there that would change the clause's answer
 -- changes the ability's existence, so the ability depends on it (CR 613.8a /
--- 613.8b): the scenario manor-gargoyle-loses-indestructible-with-defender
--- proves it. The layers above are not read, which is what makes the nesting
--- terminate. Leaving out its own parts is a regression fence: mutating it away
--- left the suite green (2026-12-07).
+-- 613.8b; manor-gargoyle-loses-indestructible-with-defender). The layers above
+-- are not read, which is what makes the nesting terminate. Leaving out its own
+-- parts is a regression fence.
 --
 -- CR 109.5: "you" is the source's controller, and the condition is framed by
 -- the source (Parun.Engine.SourceContext): its CR 303.4b host is read live, so
@@ -3385,19 +3167,18 @@ conditionHolds cands gs =
       -- layers' (`settled` is lazy, so the knot ends) and, for a peer decided
       -- at the same layer, the previous answer in a sweep run in timestamp
       -- order from every clause false until nothing changes. A same-layer chain
-      -- ends at its dependency's answer (CR 613.8a/b), as
-      -- escaped-shapeshifter-lacks-flying-down-a-chain-ending-at-an-aerial-engineer-without-an-artifact
-      -- proves. A layer of n clauses settles within n + 1 sweeps when no loop
-      -- joins them.
+      -- ends at its dependency's answer (CR 613.8a/b;
+      -- escaped-shapeshifter-lacks-flying-down-a-chain-ending-at-an-aerial-engineer-without-an-artifact).
+      -- A layer of n clauses settles within n + 1 sweeps when no loop joins
+      -- them.
       --
       -- A layer that does not settle holds a dependency loop, so it is solved
       -- again a component at a time, dependencies first: a clause depends on a
       -- peer whose answer, flipped in any sweep's state, flips its own. A loop
       -- among them that does not settle either is applied in timestamp order
       -- (CR 613.8b), one sweep from its members unapplied
-      -- (cr-613-8b-a-ring-of-as-long-as-clauses-applies-in-timestamp-order).
-      -- docs/synthetic-readings/when-a-same-layer-as-long-as-clause-depends-on-another.md
-      -- has the reading.
+      -- (cr-613-8b-a-ring-of-as-long-as-clauses-applies-in-timestamp-order;
+      -- docs/synthetic-readings/when-a-same-layer-as-long-as-clause-depends-on-another.md).
       reps =
         Map.fromList
           ( do
@@ -3438,11 +3219,11 @@ conditionHolds cands gs =
          in either byComponent id (settleFrom ordered unapplied)
       inTimestampOrder = List.sortOn (\c -> (gTimestamp c, gEffect c))
       -- CR 614.12: while an entry loop runs, a clause is asked of the board the
-      -- permanent has yet to enter, and only that permanent is read live with
-      -- its own static abilities, as viewAsEntering has it. The scenario
-      -- cr-614-12-klothys-entering-does-not-count-her-own-symbols-for-riot
-      -- proves the board. The live read, and dropping that permanent's static
-      -- abilities from the rest, are regression fences.
+      -- permanent has yet to enter
+      -- (cr-614-12-klothys-entering-does-not-count-her-own-symbols-for-riot),
+      -- and only that permanent is read live with its own static abilities, as
+      -- viewAsEntering has it. The live read, and dropping that permanent's
+      -- static abilities from the rest, are regression fences.
       board = boardAsEntering gs
       subjects = Map.keysSet (Scratch.enteringSubjects (GameState.scratch gs))
       answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
@@ -3465,10 +3246,8 @@ conditionHolds cands gs =
             living = filter lives others
             -- CR 305.7's strip, which the seed leaves open, by the setters left
             -- once the clauses are asked. It reads nothing above layer 4 and
-            -- drops nothing below, so a clause read lower needs none. The
-            -- scenario
-            -- cr-305-7-zhao-with-a-conqueror-counter-ends-galerider-sliver-for-escaped-shapeshifter
-            -- proves it.
+            -- drops nothing below, so a clause read lower needs none
+            -- (cr-305-7-zhao-with-a-conqueror-counter-ends-galerider-sliver-for-escaped-shapeshifter).
             settledOn b = if through >= Layer.Type then landTypesSettled b else id
             live = viewAdmitting (View.controlGrants gs) (<= through) (settledOn gs living) gs
             beside = viewAdmitting (View.controlGrants board) (<= through) (settledOn board (filter (\c -> Set.notMember (gSource c) subjects) living)) board
@@ -3489,10 +3268,9 @@ conditionHolds cands gs =
 -- The highest layer whose writes an "as long as" clause (CR 611.3a) can read,
 -- or Nothing where that is not known. conditionHolds reads the clause through
 -- no higher than this, since the layers above it write nothing the clause reads
--- and so cannot change its answer (CR 613.1): Kird Ape's "you control a Forest"
--- stops at layer 4. A performance bound, never an answer: a shape not listed
--- here reads through its own lowest layer, so only an arm below can be wrong,
--- and it would be by reading a characteristic a higher layer writes.
+-- (CR 613.1). A performance bound, never an answer: a shape not listed here
+-- reads through its own lowest layer, so only an arm below can be wrong, by
+-- reading a characteristic a higher layer writes.
 clauseReadsThrough :: Condition.Type.Condition -> Maybe Layer.Layer
 clauseReadsThrough condition =
   let highest xs = fmap (Foldable.foldl' max Layer.Copy) (sequenceA xs)
@@ -3526,49 +3304,44 @@ clauseReadsThrough condition =
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
 effectModifications cands c = gModification c :| fmap gModification (filter (\d -> gSource d == gSource c && gEffect d == gEffect c) cands)
 
--- CR 614.12: the board a determination about an entering permanent reads --
--- this state with every materialized-but-not-entered permanent taken out of the
+-- CR 614.12: the board a determination about an entering permanent reads: this
+-- state with every materialized-but-not-entered permanent taken out of the
 -- battlefield index, both the subject of a running entry loop
--- (Scratch.enteringSubjects) and its batch (Scratch.enteringBeside).
+-- (Scratch.enteringSubjects) and its batch (Scratch.enteringBeside). Every
+-- determination made WHILE an entry loop runs reads it, not only the one about
+-- the entering permanent: a rewrite that sacrifices or resolves a card's
+-- effects can reach another replacement.
 --
 -- The BATTLEFIELD INDEX rather than a filtered candidate list: every Filter,
--- Quantity and Count reaches the board through Game.zoneMembers.
--- GameState.objects is left alone, so `fullView` still describes the entering
--- permanent.
+-- Quantity and Count reaches the board through Game.zoneMembers. The subject
+-- stays in GameState.objects, so `fullView` still describes it.
 --
 -- Covers the batch (Blackcleave Cliffs, Gatherer 2023-02-04), the subject
 -- (Frontier Mastodon, Gatherer 2014-11-24), and a NESTED entry's outer subject,
 -- since runEntry inserts into the set -- a regression fence. The outer BATCH is
 -- not covered: runEntry writes enteringBeside.
 --
--- Every determination made WHILE an entry loop runs reads this board, not only
--- the one about the entering permanent: a rewrite that sacrifices or resolves a
--- card's effects can reach another replacement.
---
 -- The subject, and every sibling that has already moved (Scratch.enteredFrom),
 -- is put back in the zone it left (Game.returnToOrigin), since the count is
 -- made before it moves (Undergrowth Scavenger's ruling). Restored newest first,
--- so each index reads the pile as the one restored after it left it. The
--- scenarios undergrowth-scavenger-returned-from-a-graveyard-counts-itself,
--- embodiment-of-agonies-returned-from-a-graveyard-counts-its-own-mana-cost and
--- undergrowth-scavengers-returned-together-count-each-other prove it.
---
--- So is one that moved elsewhere instead (movedBeside), out of the zone it is
--- in now, whichever of the two moved first.
+-- so each index reads the pile as the one restored after it left it
+-- (undergrowth-scavenger-returned-from-a-graveyard-counts-itself,
+-- embodiment-of-agonies-returned-from-a-graveyard-counts-its-own-mana-cost,
+-- undergrowth-scavengers-returned-together-count-each-other). So is one that
+-- moved elsewhere instead (movedBeside), out of the zone it is in now,
+-- whichever of the two moved first.
 --
 -- A sibling is also the card it was there, not the permanent it became: its
 -- object is a new incarnation in that zone (CR 400.7), so neither its copy
--- stamp nor a battlefield-only effect reaches its view (the Arsenal Thresher
--- and Port Town rulings reveal a card entering from hand).
--- arsenal-thresher-entering-beside-a-clone-of-an-ornithopter-is-not-offered-it
--- proves it, and port-town-entering-beside-a-forest-dryad-made-an-island-is-not-offered
--- the battlefield subtraction. The counters it had there it has here (CR
--- 122.1a), which
--- ambitious-dragonborn-returned-beside-skullbriar-counts-the-counters-it-had-in-the-graveyard
--- proves. The subjects keep their objects: each is
--- mid-entry, and its own replacements read them.
---
--- Answers `gs` unchanged outside an entry loop.
+-- stamp
+-- (arsenal-thresher-entering-beside-a-clone-of-an-ornithopter-is-not-offered-it)
+-- nor a battlefield-only effect
+-- (port-town-entering-beside-a-forest-dryad-made-an-island-is-not-offered)
+-- reaches its view (the Arsenal Thresher and Port Town rulings reveal a card
+-- entering from hand). The counters it had there it has here (CR 122.1a;
+-- ambitious-dragonborn-returned-beside-skullbriar-counts-the-counters-it-had-in-the-graveyard).
+-- The subjects keep their objects: each is mid-entry, and its own replacements
+-- read them.
 boardAsEntering :: GameState.GameState -> GameState.GameState
 boardAsEntering gs =
   let subjects = Scratch.enteringSubjects (GameState.scratch gs)
@@ -3587,10 +3360,8 @@ boardAsEntering gs =
 
 -- CR 614.12a / 400.7: boardAsEntering, with each sibling that has already moved
 -- under the id its card had in the zone it left (cardsMoved), so what that card
--- did before the move and what is linked to it are still read off it. The
--- scenario
--- cr-614-12a-ezri-dax-returned-beside-a-creature-that-died-with-her-may-copy-it
--- proves it.
+-- did before the move and what is linked to it are still read off it
+-- (cr-614-12a-ezri-dax-returned-beside-a-creature-that-died-with-her-may-copy-it).
 cardsAsEntering :: GameState.GameState -> GameState.GameState
 cardsAsEntering gs =
   let moved = cardsMoved gs
@@ -3611,11 +3382,9 @@ cardsAsEntering gs =
 
 -- CR 614.12 / 608.2f: each member that has moved so far beside the one whose
 -- entry loop is running, with where it was: a permanent that entered, or a card
--- that went elsewhere instead (CR 614.6). The scenarios
--- cr-614-12a-echoing-deeps-returned-after-a-dryad-arbor-containment-priest-exiles-may-copy-it
--- and
--- cr-614-12a-echoing-deeps-put-in-beside-a-lotus-vale-nobody-pays-for-is-not-offered-it
--- prove the second.
+-- that went elsewhere instead (CR 614.6;
+-- cr-614-12a-echoing-deeps-returned-after-a-dryad-arbor-containment-priest-exiles-may-copy-it,
+-- cr-614-12a-echoing-deeps-put-in-beside-a-lotus-vale-nobody-pays-for-is-not-offered-it).
 movedBeside :: GameState.GameState -> Map.Map ObjectId.ObjectId EntryOrigin.EntryOrigin
 movedBeside gs =
   let scratch = GameState.scratch gs
@@ -3628,8 +3397,7 @@ cardsMoved :: GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
 cardsMoved gs =
   Map.mapMaybeWithKey (\oid _ -> Game.departedThisTurn oid gs) (movedBeside gs)
 
--- CR 614.12: the board a replacement row's condition is judged on:
--- boardAsEntering's, and for an entry row boardJudgingEntry's.
+-- CR 614.12: the board a replacement row's condition is judged on.
 boardJudging :: ReplacementEffect.ReplacementEffect card ability effect -> GameState.GameState -> GameState.GameState
 boardJudging effect = case effect of
   ReplacementEffect.EntryR _ -> boardJudgingEntry
@@ -3640,16 +3408,14 @@ boardJudging effect = case effect of
 boardJudgingEntry :: GameState.GameState -> GameState.GameState
 boardJudgingEntry = Game.lifeAsEntryBegan . boardAsEntering
 
--- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs.
--- A running loop's subject is materialized but not on the battlefield, so its
--- static abilities apply only to itself: the subject is read live, with every
--- other subject's suppressed, as View.abilitySources suppresses a batch. Every
--- other object is projected over boardAsEntering, so a quantity in its
--- characteristics neither counts an entrant nor feels one's static ability. The
--- master-biomancer-reads-its-power-without-* scenarios prove it, each beside
--- its control.
---
--- Outside a loop both sets are empty, and this is `base`.
+-- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs,
+-- and `base` itself outside one. A running loop's subject is materialized but
+-- not on the battlefield, so its static abilities apply only to itself: the
+-- subject is read live, with every other subject's suppressed, as
+-- View.abilitySources suppresses a batch. Every other object is projected over
+-- boardAsEntering, so a quantity in its characteristics neither counts an
+-- entrant nor feels one's static ability
+-- (master-biomancer-reads-its-power-without-*).
 viewAsEntering :: (GameState.GameState -> Count.ViewOf) -> GameState.GameState -> Count.ViewOf
 viewAsEntering base gs =
   let scratch = GameState.scratch gs
@@ -3660,15 +3426,14 @@ viewAsEntering base gs =
          in if Set.null others then gs else gs {GameState.scratch = scratch {Scratch.enteringBeside = Set.union others (Scratch.enteringBeside scratch)}}
    in \oid -> if Set.member oid subjects then base (suppressed oid) oid else board oid
 
--- gather's body with both ability gates left open. Called twice by gather --
--- once wired shut to build the list the gates read, once with the real answers.
--- `typesSettled` is landTypesSettled, or gatherUngated's looser one.
+-- gather's body with its gates passed in: open for the list the gates read,
+-- then the real answers. `typesSettled` is landTypesSettled, or gatherUngated's
+-- looser one.
 gatherGiven :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
 gatherGiven typesSettled stripped waited functioning gs =
   let -- A stored effect carries exactly one modification, and its set is CR
-      -- 611.2c's TheseObjects, locked when the effect began: every writer of
-      -- StoredEffects.continuousEffects stores that arm. CR 613.7b timestamps
-      -- the effect at creation.
+      -- 611.2c's TheseObjects: every writer of StoredEffects.continuousEffects
+      -- stores that arm.
       --
       -- grantedDefiningParts splits a devoid or a changeling in two here, as
       -- gatherStatic does for a static ability's grant (CR 604.3a). Both parts
@@ -3704,11 +3469,11 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- vanilla tokens, few.
       bearers = filter (\oid -> not (Foldable.null (View.staticAbilitiesOf oid gs) && Foldable.null (View.grantedStaticAbilitiesOf oid gs))) (View.abilitySources gs)
       -- The parts of the static abilities of `face` that `keeps` admits, for an
-      -- object off the battlefield. CR 604.2: one an effect took from the object
-      -- (removedFrom) generates none, Anger's under Yixlid Jailer say. The
-      -- scenarios projection/cr-613-8b-yixlid-jailer-takes-* and
-      -- patriars-humiliation/cr-604-2-* prove it in a graveyard and on the
-      -- stack; in the other zones it is a regression fence.
+      -- object off the battlefield. CR 604.2: one an effect took from the
+      -- object (removedFrom) generates none
+      -- (projection/cr-613-8b-yixlid-jailer-takes-*,
+      -- patriars-humiliation/cr-604-2-*); outside a graveyard and the stack a
+      -- regression fence.
       fromElsewhere oid obj keeps face =
         let partsOf n sa = gatherStatic (functioning oid) oid (Object.timestamp obj) [] (removedFrom stripped waited oid n sa) False n sa
          in Foldable.concatMap (uncurry partsOf) (filter (keeps . snd) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
@@ -3718,16 +3483,13 @@ gatherGiven typesSettled stripped waited functioning gs =
           Nothing -> []
           Just face ->
             -- CR 113.6b: an ability that states its zones is judged by those
-            -- alone, whatever the object is: Grist, the Hunger Tide's CR 113.6c
-            -- clause arrives as a stated set holding this zone. CR 113.6p is
-            -- the fallback for one that states none: an emblem's abilities
-            -- function here (CR 114.4), and so do a face-up vanguard card's (CR
-            -- 313.4 / CR 902.7). That test keeps out the printed statics of a
-            -- commander sitting in the same zone, which the empty-set default
-            -- alone would admit.
-            --
-            -- data/scenarios/commander's Grist scenario proves the stated limb,
-            -- and its Walls pair the unstated one.
+            -- alone, whatever the object is (a CR 113.6c clause arrives as a
+            -- stated set). CR 113.6p is the fallback for one that states none:
+            -- an emblem's abilities function here (CR 114.4), and so do a
+            -- face-up vanguard card's (CR 313.4 / 902.7). That test keeps out
+            -- the printed statics of a commander sitting in the same zone,
+            -- which the empty-set default alone would admit.
+            -- (data/scenarios/commander)
             let keeps sa =
                   if Set.null (StaticAbility.functionsFrom sa)
                     then Vanguard.functionsFromCommandZone commandId gs
@@ -3739,15 +3501,13 @@ gatherGiven typesSettled stripped waited functioning gs =
         Just spellObj -> case View.abilityFaceOf spellId spellObj gs of
           Nothing -> []
           Just face ->
-            -- CR 604.2's second limb and CR 113.6: an instant's or sorcery's
-            -- abilities function while it is on the stack. That is the default,
-            -- which CR 113.6b's stated set overrides in both directions: a
-            -- permanent spell's statics are not gathered here unless the
-            -- ability names the stack, as Grist, the Hunger Tide's does, and an
-            -- instant's are dropped where it names some other zone (Viral
-            -- Spawning). The other exceptions that reach the stack (CR
-            -- 113.6d/e/g) are asked elsewhere. CR 613.7a: the effect shares the
-            -- stack object's timestamp.
+            -- CR 604.2 / 113.6: an instant's or sorcery's abilities function on
+            -- the stack. That is the default, which CR 113.6b's stated set
+            -- overrides in both directions: a permanent spell's statics are not
+            -- gathered here unless the ability names the stack, and an
+            -- instant's are dropped where it names some other zone. The other
+            -- exceptions that reach the stack (CR 113.6d/e/g) are asked
+            -- elsewhere.
             let isSpellStatic = not (Set.null (Set.intersection spellStaticTypes (TypeLine.types (Face.typeLine face))))
                 keeps sa =
                   if Set.null (StaticAbility.functionsFrom sa)
@@ -3762,16 +3522,15 @@ gatherGiven typesSettled stripped waited functioning gs =
           Nothing -> []
           Just face ->
             -- CR 113.6f: an ability that restricts or modifies which zones its
-            -- object can be cast from functions everywhere, such as Viral
-            -- Spawning's granted flashback (CR 702.34a). Keyword.permissionsFor
-            -- classifies them. The ability face's copiable type line answers
-            -- rule 702.34a's instant-or-sorcery clause, since reading it off
-            -- the projection this walk is building would be circular. CR
-            -- 613.7a: the effect shares the card's own timestamp.
+            -- object can be cast from functions everywhere
+            -- (Keyword.permissionsFor classifies them). The ability face's
+            -- copiable type line answers rule 702.34a's instant-or-sorcery
+            -- clause, since reading it off the projection this walk is building
+            -- would be circular.
             --
-            -- CR 113.6b takes precedence where an ability states its zones:
-            -- Viral Spawning's names the graveyard, so it is kept here and
-            -- dropped by `fromSpell` above rather than gathered twice.
+            -- CR 113.6b takes precedence where an ability states its zones: one
+            -- naming the graveyard is kept here and dropped by `fromSpell`
+            -- above rather than gathered twice.
             fromElsewhere cardId cardObj (functionsInGraveyard face) face
       graveyards = Foldable.concatMap fromGraveyardCard (graveyardCards gs)
       -- CR 113.6b/c: the three zones no default in CR 113.6 ever reaches, the
@@ -3779,7 +3538,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- than `functionsFromZone`: an ability that states no zone gathered here
       -- would have every creature card in a library pumping the board. CR
       -- 113.6f gets no limb: Keyword.permissionsFor can only name the
-      -- graveyard. CR 613.7a: the effect shares the card's own timestamp.
+      -- graveyard.
       --
       -- CR 406.3a: a card exiled face down has no ability to function.
       -- Object.exiledFaceDown is distinct from CR 110.5's face-down permanent,
@@ -3787,8 +3546,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       --
       -- Walked on every projection, once per card in every hand, every library
       -- and exile: mayStateZone below settles the common card without building
-      -- a face, and Game.faceOfObject takes one lookup. No test asserts that
-      -- cost, by choice; see #578.
+      -- a face.
       stateable = stateableIn gs
       stating = staticStating gs
       fromStatingCard zone printings cardId = case Game.lookupObject cardId gs of
@@ -3801,9 +3559,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       hands = foldStatingCards stateable GameState.hand (stating Zone.Hand) (fromStatingCard Zone.Hand) gs
       libraries = foldStatingCards stateable GameState.library (stating Zone.Library) (fromStatingCard Zone.Library) gs
       -- Grist, the Hunger Tide's CR 113.6c clause names every zone but the
-      -- battlefield, so a Grist card in exile is a 1/1 Insect creature card --
-      -- data/scenarios/projection's "CR 113.6c a Grist card in exile is a creature card
-      -- Bioplasm's attack trigger reads" proves it.
+      -- battlefield, exile among them (data/scenarios/projection).
       exiles = Foldable.concatMap (fromStatingCard Zone.Exile (stating Zone.Exile)) (Set.toList (GameState.exile gs))
       counters = counterGathered gs
       designations = designationGathered gs
@@ -3814,17 +3570,15 @@ gatherGiven typesSettled stripped waited functioning gs =
    in withStaticGrants typesSettled stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
 
 -- CR 613.1f / 113.7: `base` with the effects of the static abilities that other
--- static abilities grant appended (Rune of Flight on an Equipment). Only the
--- layer fold knows who such a grant reaches, so it records each one on the
--- receiver (PC.grantedStaticAbilities) and this reads the record back off each
--- candidate's projection through layer 6.
+-- static abilities grant appended. Only the layer fold knows who such a grant
+-- reaches, so it records each one on the receiver (PC.grantedStaticAbilities)
+-- and this reads the record back off each candidate's projection through layer
+-- 6.
 --
 -- CR 613.7a: the effect takes the receiver's timestamp or the grant's,
 -- whichever is later, and follows the receiver's own abilities in the list. CR
 -- 612.3: no text change reaches it. A later removal empties the record (CR
--- 613.1f), so nothing is stripped here. Parun.ProjectionSpec's
--- StaticGrantedStatic group proves the grant, its timestamp and the receiver's
--- "you".
+-- 613.1f), so nothing is stripped here. (Parun.ProjectionSpec)
 --
 -- The read is repeated against the widened list until it settles, since a
 -- granted ability can move who a grant reaches; when nothing granted applies
@@ -3833,14 +3587,13 @@ gatherGiven typesSettled stripped waited functioning gs =
 -- settles stops after staticGrantRounds.
 --
 -- CR 612.6: a full-text effect writes the top card's static abilities into the
--- same record (fullTextFrom). They are rules text rather than a grant, so they
--- take the receiver's own timestamp, go before its granted ones in the index,
--- and answer to CR 613.1f's and CR 305.7's removals as a printed ability does
--- (a regression fence: no test takes one away). The fold has already applied CR
--- 612.1's word swaps to them. The generating ability itself goes on being
--- gathered off the copiable values though its text is gone (CR 613.6).
--- data/scenarios/projection's "CR 612.6 the Shapeshifter as Lord of Atlantis
--- pumps the other Merfolk" proves it.
+-- same projection (fullTextFrom). They are rules text rather than a grant, so
+-- they take the receiver's own timestamp, go before its granted ones in the
+-- index, and answer to CR 613.1f's and CR 305.7's removals as a printed ability
+-- does (no test observes the second). The fold has already applied CR 612.1's
+-- word swaps to them. The generating ability itself goes on being gathered off
+-- the copiable values though its text is gone (CR 613.6).
+-- (data/scenarios/projection)
 withStaticGrants :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
 withStaticGrants typesSettled stripped waited functioning gs base =
   let -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
@@ -3897,25 +3650,20 @@ withStaticGrants typesSettled stripped waited functioning gs base =
 staticGrantRounds :: Natural.Type.Natural
 staticGrantRounds = 8
 
--- CR 113.6b's stated set, without the empty-set default that
--- functionsFromZone folds in: does this ability SAY it functions from `zone`?
--- The question the two hidden zones and exile take, where "states no zone" has
--- to mean "not here" rather than "wherever the caller is looking".
+-- CR 113.6b's stated set, without the empty-set default that functionsFromZone
+-- folds in: does this ability SAY it functions from `zone`? For a zone where
+-- "states no zone" has to mean "not here".
 statesZone :: Zone.Zone -> StaticAbility.StaticAbility card -> Bool
 statesZone zone = Set.member zone . StaticAbility.functionsFrom
 
--- Could any face this object might be showing answer `states` (CR 113.6b),
--- asked of its card?
+-- Could any face this object might be showing state the zone `stating` lists
+-- the printings for (CR 113.6b), asked of its card?
 --
 -- A superset: every face an object shows is one of its card's faces or a merge
 -- of several (CR 709.3b, 709.4, 709.5, 712.6a, 716.4), so a False answer means
--- the exact test below cannot keep anything, while True decides nothing.
---
--- Here because it is cheap: a field read and a set membership, against building
--- the face the object shows, once per card in every hand, every library and
--- exile on every projection; see #1935. A walk binds KnownPrintings.fromMap's
--- set once; on a board where no printing states the zone it is empty and the
--- question costs nothing (#6465).
+-- the exact test cannot keep anything, while True decides nothing. Asked first
+-- because it is cheap, against building the face the object shows once per card
+-- in every hand, every library and exile on every projection.
 --
 -- True for the two cases no printed face bounds: a face-down object, whose face
 -- comes from the ability that turned it down (CR 708.2), and one carrying a
@@ -3923,8 +3671,8 @@ statesZone zone = Set.member zone . StaticAbility.functionsFrom
 mayStateZone :: Set.Set PrintingId.PrintingId -> Object.Object -> Bool
 mayStateZone stating obj = case Object.facing obj of
   Facing.FaceDown _ -> True
-  -- The printing read only where some printing states the zone, so the
-  -- common empty set costs no printing lookup (#9687).
+  -- The printing read only where some printing states the zone, so the common
+  -- empty set costs no printing lookup.
   Facing.FaceUp -> (not (Set.null stating) && maybe False (\x -> Set.member x stating) (Game.printingIdOfSource (Object.source obj))) || Maybe.isJust (Game.copyStampOf obj)
 
 -- mayStateZone's question of any static ability at all, whatever zone it
@@ -3945,9 +3693,7 @@ staticStating = statingPrintings KnownPrintings.staticsStating
 
 -- Fold over every card in one per-player zone, across every player, WITHOUT
 -- materializing the ids: gatherGiven walks the two hidden zones on every
--- projection, and a list of every card in every library allocated and thrown
--- away each time is the other half of what #1935 measured. anyZoneCard below is
--- the `any` companion, which short-circuits and so cannot go through a Monoid.
+-- projection.
 foldZoneCards :: (Monoid m) => (GameState.GameState -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId)) -> (ObjectId.ObjectId -> m) -> GameState.GameState -> m
 foldZoneCards field f = foldMap (foldMap f) . field
 
@@ -3955,10 +3701,10 @@ anyZoneCard :: (GameState.GameState -> Map.Map PlayerId.PlayerId (Seq.Seq Object
 anyZoneCard field p = Foldable.any (Foldable.any p) . field
 
 -- Does any object in the game pass mayStateZone for a stating set? A
--- hidden-zone walk keeping only such cards answers nothing where none does,
--- and one fold over the object map costs less than a lookup per card in every
--- hand and library (#9687). Partially applied once per walk: the empty set,
--- which almost every board has for every zone, asks one fold shared by all.
+-- hidden-zone walk keeping only such cards answers nothing where none does, and
+-- one fold over the object map costs less than a lookup per card in every hand
+-- and library. Partially applied once per walk: the empty set, which almost
+-- every board has for every zone, asks one fold shared by all.
 stateableIn :: GameState.GameState -> Set.Set PrintingId.PrintingId -> Bool
 stateableIn gs =
   let objects = GameState.objects gs
@@ -3972,26 +3718,23 @@ foldStatingCards :: (Monoid m) => (Set.Set PrintingId.PrintingId -> Bool) -> (Ga
 foldStatingCards stateable field stating f gs = if stateable stating then foldZoneCards field (f stating) gs else mempty
 
 -- anyZoneCard for a `p` answering False of every card failing mayStateZone
--- `stating`, foldStatingCards' companion.
+-- `stating`.
 anyStatingCard :: (Set.Set PrintingId.PrintingId -> Bool) -> (GameState.GameState -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId)) -> Set.Set PrintingId.PrintingId -> (Set.Set PrintingId.PrintingId -> ObjectId.ObjectId -> Bool) -> GameState.GameState -> Bool
 anyStatingCard stateable field stating p gs = stateable stating && anyZoneCard field (p stating) gs
 
--- Every card in every graveyard.
 graveyardCards :: GameState.GameState -> [ObjectId.ObjectId]
 graveyardCards = foldMap (Foldable.foldr (:) []) . Map.elems . GameState.graveyard
 
--- CR 113.6f's classification, one keyword at a time: does rule 702 turn this
--- keyword into a permission to cast the object it is on from somewhere? The face
--- supplies rule 702.34a's card types, which is what makes flashback on a
--- creature card grant nothing.
+-- CR 113.6f, one keyword at a time: does rule 702 turn this keyword into a
+-- permission to cast the object it is on from somewhere? The face supplies rule
+-- 702.34a's card types, so flashback on a creature card grants nothing.
 castZoneKeyword :: Face.Face card -> Keyword.Type.Keyword -> Bool
 castZoneKeyword face keyword = not (Foldable.null (Keyword.permissionsFor (TypeLine.types (Face.typeLine face)) keyword))
 
--- CR 113.6b / 113.6f: does this static of `face` function while its card is in a
--- graveyard? A stated set decides alone; an unstated one functions there only
--- if it grants a keyword castZoneKeyword classifies. gatherGiven's
--- fromGraveyardCard gathers exactly these, and Cast.unpermittedWhereItLies
--- rules out a card printing none of them.
+-- CR 113.6b / 113.6f: does this static of `face` function while its card is in
+-- a graveyard? A stated set decides alone; an unstated one functions there only
+-- if it grants a keyword castZoneKeyword classifies.
+-- Cast.unpermittedWhereItLies rules out a card printing none of these.
 functionsInGraveyard :: Face.Face Card.Type.Card -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 functionsInGraveyard face sa =
   if Set.null (StaticAbility.functionsFrom sa)
@@ -4018,10 +3761,9 @@ permanentParts statics stripped waited functioning gs permId =
             -- effect is folded on.
             changes = textChangesGiven statics permId gs
             -- CR 613.1f's layer-6 removal, asked of one ability at CR 613.6's
-            -- decision point rather than of the permanent as a whole: rule
-            -- 613.6 keeps an effect that had already started applying. CR
-            -- 305.7's strip is asked of the whole gathered list instead
-            -- (landTypesSettled).
+            -- decision point, since rule 613.6 keeps an effect that had already
+            -- started applying. CR 305.7's strip is asked of the whole gathered
+            -- list instead (landTypesSettled).
             --
             -- An unnamed ability asks only whether a wipe reached the
             -- permanent, one answer shared by all of them; a named one asks
@@ -4034,12 +3776,11 @@ permanentParts statics stripped waited functioning gs permId =
             ts = View.staticTimestampOf permId permObj gs
             partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) True n sa
             -- CR 113.6b, applied WITHOUT disturbing the index: `n` is the key
-            -- half of CR 613.6's decision memo and Parun.Engine.Event's
-            -- departure handover indexes the SAME list by it, so an ability
-            -- this rule drops must leave a hole rather than shift its
-            -- neighbours up. That handover reads staticAbilitiesOf too, and
-            -- it must: the moment the two walks index different lists, `n`
-            -- means two different things and the join is silently wrong.
+            -- half of CR 613.6's decision memo, and
+            -- Event.Leave.lingeringHandover indexes the SAME staticAbilitiesOf
+            -- list by it, so an ability this rule drops must leave a hole
+            -- rather than shift its neighbours up. Were the two walks to index
+            -- different lists, the join would be silently wrong.
             tagged n sa = if View.functionsFromZone Zone.Battlefield sa then fmap ((,) n) (partsOf n sa) else []
          in Foldable.concat (zipWith tagged [0 ..] printed)
    in case Game.lookupObject permId gs of
@@ -4054,12 +3795,11 @@ permanentParts statics stripped waited functioning gs permId =
               -- CR 613.7a's timestamp, the later of the permanent's and the
               -- grant's, is a regression fence: no test orders a granted static
               -- against another effect in its layer. Only a removal applied
-              -- after the grant takes it away (CR 613.1f), which
-              -- data/scenarios/keyword-trigger/'s CR 613.1f cases prove.
+              -- after the grant takes it away (CR 613.1f;
+              -- data/scenarios/keyword-trigger).
               --
               -- Not gRulesText: a land-subtype setter does not remove an
-              -- ability another effect granted, as Parun.KeywordTriggerSpec's
-              -- Backup group proves.
+              -- ability another effect granted (Parun.KeywordTriggerSpec).
               granted n (grantTs, sa) =
                 let removedAfter lowest =
                       (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
@@ -4076,9 +3816,9 @@ permanentParts statics stripped waited functioning gs permId =
 -- the index of the ability it belongs to, the timestamp CR 613.7a gave it, and
 -- its affected set resolved to the concrete objects it names at this instant.
 --
--- For an effect that outlives its own permanent (StaticAbility.lingers). Never
--- called for an ordinary ability, whose set goes on being re-derived every
--- projection (CR 613.5).
+-- For an effect that outlives its own permanent (StaticAbility.lingers,
+-- Affected.PlayedThisWay). Never called for an ordinary ability, whose set goes
+-- on being re-derived every projection (CR 613.5).
 --
 -- The set is asked once per ability and copied onto each of its parts (CR
 -- 613.6), which lets the caller store them as separate single-modification
@@ -4111,28 +3851,25 @@ frozenStaticParts src gs =
       -- sharing one timestamp in list order.
       fmap (\(n, c) -> (n, gTimestamp c, gModification c, Map.findWithDefault Set.empty n byAbility)) parts
 
--- The objects an affected set could possibly name, so freezing one need not
--- project every object in the game. Battlefield-scoped for every arm the
--- battlefield bounds, and the whole pool for MatchingAnywhere.
+-- The objects an affected set could possibly name, so a caller need not project
+-- every object in the game.
 candidatesFor :: Affected.Affected -> GameState.GameState -> Set.Set ObjectId.ObjectId
 candidatesFor a gs = case a of
   Affected.Matching _ -> GameState.battlefield gs
   Affected.Attached -> GameState.battlefield gs
   Affected.AttachedPlayerControls _ -> GameState.battlefield gs
   Affected.MatchingAnywhere _ -> Map.keysSet (GameState.objects gs)
-  -- Every object the battlefield does NOT hold, which is the arm's own gate.
   Affected.MatchingOffBattlefield {} -> Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
-  -- Already fixed (CR 611.2c), so freezing it is the identity. Returned rather
-  -- than special-cased away, so the caller has one shape to filter.
+  -- Already fixed (CR 611.2c).
   Affected.TheseObjects s -> s
   -- Names nothing on any board (affectsWith): the stored rider carries its own
   -- fixed set instead.
   Affected.PlayedThisWay _ -> Set.empty
 
 -- CR 613.1f: "were this object's abilities removed by the time layer 6
--- finished?", as one predicate over the whole game, for a caller outside the
--- layer machine that asks it once per battlefield permanent, so the candidate
--- list is built once per read.
+-- finished?", for a caller outside the layer machine that asks it once per
+-- battlefield permanent. Apply it to `gs` once, so the candidate list is built
+-- once per read.
 --
 -- Gathered with the layer-6 gate off, as the gate itself reads it: the
 -- projection it needs goes no higher than layer 6, so it cannot see the layer-7
@@ -4144,12 +3881,10 @@ candidatesFor a gs = case a of
 abilityRemoval :: GameState.GameState -> ObjectId.ObjectId -> Bool
 abilityRemoval gs = namedAbilityRemoval gs Nothing
 
--- abilityRemoval asked of ONE ability carrying `name`: a wipe removes it, and so
--- does a CR 613.1f removal of that name. For the rule and player abilities that
--- carry a name (Parun.Engine.RuleAbilities.nameOf,
--- PlayerStaticAbility.name, ActivationProhibition.name); Nothing answers as
--- abilityRemoval does. Parun.ActivateSpec's Synthetic Grounded Sentry and
--- Synthetic Hushed Warden groups prove it.
+-- abilityRemoval asked of ONE ability carrying `name`: a wipe removes it, and
+-- so does a CR 613.1f removal of that name. For the rule and player abilities
+-- that carry a name; Nothing answers as abilityRemoval does.
+-- (Parun.ActivateSpec)
 namedAbilityRemoval :: GameState.GameState -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> Bool
 namedAbilityRemoval gs =
   let (gated, applied, reached) = removalsReaching gs
@@ -4161,12 +3896,8 @@ namedAbilityRemoval gs =
           else const False
 
 -- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
--- 613.1f's layer-6 gate left open (gatedFrom), with which of its parts are not
--- a removal that waited (removerWaits). The layer-6 gate stays open for
--- abilityRemoval's stated reason; CR 305.7's post-layer-4 gate stays open
--- beside it, this list being what such a gate would have to project against.
--- The "as long as" gate is answered against the seed list, built with every
--- gate open.
+-- 613.1f's layer-6 gate left open (gatedFrom), for abilityRemoval's stated
+-- reason, with which of its parts are not a removal that waited (removerWaits).
 --
 -- With no remover in the seed there is none in the gated list, so the readers
 -- get an empty list and no clause is settled: otherwise every permanent with a
@@ -4199,7 +3930,7 @@ removalsReaching gs =
 
 -- removalsApplied's gated list given gather's seed list and its "as long as"
 -- gate, so gather's own strip gate reads the list the outside-the-fold readers
--- do, sharing the seed and the gate's answers with gather.
+-- do.
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
   if anyConditional ungated
@@ -4217,13 +3948,11 @@ gatedFrom functioning ungated gs =
 --
 -- A regression fence: no board in the pool arranges a Designation.Suspected
 -- permanent holding a layer-6 grant with a later timestamp than the removal on
--- top of a conditional remover, so mutating this gate away leaves the suite
--- green.
+-- top of a conditional remover.
 abilityRemovalAfter :: GameState.GameState -> Timestamp.Timestamp -> ObjectId.ObjectId -> Bool
 abilityRemovalAfter gs = namedAbilityRemovalAfter gs Nothing
 
--- abilityRemovalAfter asked of ONE ability carrying `name`, as
--- namedAbilityRemoval asks abilityRemoval's question.
+-- abilityRemovalAfter asked of ONE ability carrying `name`.
 namedAbilityRemovalAfter :: GameState.GameState -> Maybe AbilityName.AbilityName -> Timestamp.Timestamp -> ObjectId.ObjectId -> Bool
 namedAbilityRemovalAfter gs =
   let (gated, applied, reached) = removalsReaching gs
@@ -4232,20 +3961,18 @@ namedAbilityRemovalAfter gs =
           then \ts -> abilitiesRemovedBy name (\c -> gTimestamp c > ts && applied c) gated gs
           else \_ _ -> False
 
--- CR 613.11 / 613.1f: the rule abilities layer-6 grants give `oid`, which each
--- gatherer (Parun.Engine.CombatRestriction and its siblings) reads next to the
--- object's own (ruleAbilitiesOf): a stored grant's, a static ability's, which
--- the fold recorded on the receiver, and an ability sticker's (CR 123.7), at
--- the sticker's timestamp (CR 613.7k; Parun.StickerSpec's "CR 123.7/509.1c
--- Mystic Doom Sandwich's sticker").
+-- CR 613.11 / 613.1f: the rule abilities layer-6 grants give `oid`: a stored
+-- grant's, a static ability's, which the fold recorded on the receiver, and an
+-- ability sticker's (CR 123.7), at the sticker's timestamp (CR 613.7k;
+-- Parun.StickerSpec).
 --
--- Only a removal later than the grant takes it (abilityRemovalAfter). Three
--- gates a printed row passes are not asked: CR 305.7's strip spares granted
--- abilities, CR 612.3 keeps a text change affecting the host out of one, and it
--- is read off `oid` itself rather than Game.textBoxOn.
--- data/scenarios/keyword-trigger/'s CR 613.1f cases prove the removal order and
--- Parun.KeywordTriggerSpec's Backup group the CR 305.7 exemption, through the
--- combat restriction; the other families are regression fences.
+-- Only a removal later than the grant takes it
+-- (data/scenarios/keyword-trigger). Three gates a printed row passes are not
+-- asked: CR 305.7's strip spares granted abilities (Parun.KeywordTriggerSpec),
+-- CR 612.3 keeps a text change affecting the host out of one, and it is read
+-- off `oid` itself rather than Game.textBoxOn. The removal order and the CR
+-- 305.7 exemption are proved through the combat restriction; the other families
+-- are regression fences.
 grantedRuleAbilities :: GameState.GameState -> ObjectId.ObjectId -> RuleAbilities.RuleAbilities
 grantedRuleAbilities gs =
   let grant eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
@@ -4253,14 +3980,14 @@ grantedRuleAbilities gs =
         _ -> Nothing
       grants = List.sortOn (\(ts, _, _) -> ts) (Maybe.mapMaybe grant (StoredEffects.continuousEffects (GameState.stored gs)))
       removedAfter = namedAbilityRemovalAfter gs
-      -- Each row asked by its own name, so a CR 613.1f removal naming one
-      -- takes that one alone. A regression fence: no card in data/cards/ both
-      -- grants a named rule ability by resolution and removes it.
+      -- Each row asked by its own name, so a CR 613.1f removal naming one takes
+      -- that one alone. A regression fence: no card in data/cards/ both grants
+      -- a named rule ability by resolution and removes it.
       heldBy oid (ts, holders, rules) =
         if Set.member oid holders then RuleAbilities.Engine.keepNamed (\name -> not (removedAfter name ts oid)) rules else mempty
       stored = if Foldable.null grants then const mempty else \oid -> foldMap (heldBy oid) grants
-      -- CR 123.7 / 613.7k: an ability sticker's, at the sticker's timestamp;
-      -- its set is the object it is on, as fixed as a stored grant's.
+      -- CR 123.7 / 613.7k: an ability sticker's set is the object it is on, as
+      -- fixed as a stored grant's.
       stickered oid = case Game.lookupObject oid gs of
         Just obj
           | not (Seq.null (Object.stickers obj)) ->
@@ -4283,44 +4010,33 @@ grantedRuleAbilities gs =
 removesAbilities :: Rewrite.Modification -> Bool
 removesAbilities m = case m of
   Modification.LoseAllAbilities _ -> True
-  -- CR 613.1f: a removal that names one ability is a removal all the same, so CR
-  -- 613.9's first Example, a grant and a removal in timestamp order, sees it too.
+  -- CR 613.1f: a removal that names one ability is a removal all the same.
   Modification.LoseNamedAbility _ -> True
-  -- False, and the one removal arm that answers so: this gate asks whether the
-  -- affected object's abilities stop existing, so that gatherStatic can drop
-  -- what they would have generated. A keyword removal leaves every static,
-  -- activated and triggered ability the object has, and the keyword itself
-  -- lives in the map this fold writes.
+  -- False: this gate asks whether the affected object's abilities stop
+  -- existing, so that gatherStatic can drop what they would have generated. A
+  -- keyword removal leaves every static, activated and triggered ability the
+  -- object has, and the keyword itself lives in the map this fold writes.
   Modification.LoseKeyword _ -> False
-  -- FALSE for the arm above's reason, widened: a family removal takes rule-702
-  -- keywords out of the projected map and leaves every other ability the object
-  -- has, so nothing gatherStatic generates is gated.
+  -- False for LoseKeyword's reason.
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
   Modification.GainKeyword _ -> False
   Modification.GainKeywordAtManaCost _ -> False
-  -- A grant, the other direction of CR 613.1f, exactly as GainKeyword above and
-  -- GainAbility below.
   Modification.GainEnchant _ -> False
-  -- FALSE for LoseKeyword's reason: it takes one enchant instance out of the
-  -- projected list and leaves every other ability, so nothing is gated.
+  -- False for LoseKeyword's reason: every other ability stays.
   Modification.LoseEnchant _ -> False
   Modification.GainCastingPermission _ -> False
-  -- The other direction of CR 613.1f: a grant is not a removal, so timestamp
-  -- order alone decides whether a granted ability survives Humility. Proven
-  -- through the FOLD by data/scenarios/activate's "CR 613.7 Humility before the
-  -- Aura leaves the granted ability standing" and "CR 613.7 Humility after the
-  -- Aura takes the granted ability with the rest"; this arm's own answer is a
-  -- regression fence -- flipping it to True leaves the suite green.
+  -- A grant is not a removal, so timestamp order alone decides whether a
+  -- granted ability survives Humility (CR 613.7; data/scenarios/activate,
+  -- through the FOLD). This arm's own answer is a regression fence.
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
   Modification.GainAbilitiesOfStickers _ -> False
-  -- CR 305.7 strips a land's rules text, but as a layer-4 type change performed
-  -- by setLandSubtypeTo and the two gates beside it, never a layer-6 removal.
-  -- setsLandSubtype is the classification; this one answers CR 613.1f.
+  -- CR 305.7 strips a land's rules text as a layer-4 type change
+  -- (setsLandSubtype), never a layer-6 removal.
   Modification.LandSubtype {} -> False
   Modification.ChosenSubtype {} -> False
   Modification.CreatureSubtype {} -> False
@@ -4332,21 +4048,18 @@ removesAbilities m = case m of
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.SwitchPowerToughness -> False
-  -- CR 612.5 REPLACES a text box rather than removing abilities, and does it
-  -- at layer 3, so CR 613.1f's strip is not what it is.
+  -- CR 612.5 REPLACES a text box, at layer 3, rather than removing abilities.
   Modification.ExchangeTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
-  -- FALSE, ExchangeTextBoxes' posture: the abilities a static ability
-  -- generates are gathered off the copiable values, which CR 612.6 leaves
-  -- alone, so the full-text ability keeps generating the effect that
-  -- replaced its text (CR 613.6).
+  -- False: the abilities a static ability generates are gathered off the
+  -- copiable values, which CR 612.6 leaves alone, so the full-text ability
+  -- keeps generating the effect that replaced its text (CR 613.6).
   Modification.HasFullText _ -> False
   -- CR 613.11 rules-modifying markers rather than layer-6 ability changes.
   Modification.AssignCombatDamage _ -> False
   Modification.AssignCombatDamageAs {} -> False
-  -- A grant, GainKeyword's answer above: not a removal.
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
@@ -4356,12 +4069,11 @@ removesAbilities m = case m of
   Modification.Goaded _ -> False
   Modification.ChangeWord {} -> False
   Modification.ChosenColorWord -> False
-  -- CR 205.1a's card-type set has no ability clause: Song of the Dryads strips
-  -- rules text through the LandSubtype Replace it carries beside this.
+  -- CR 205.1a's card-type set has no ability clause.
   Modification.CardType {} -> False
-  -- CR 205.1a's removal has no ability clause either.
+  -- Nor has CR 205.1a's removal.
   Modification.LoseCardType _ -> False
-  -- CR 205.4b changes a supertype and says nothing about abilities.
+  -- CR 205.4b says nothing about abilities.
   Modification.AddSupertype _ -> False
   Modification.RemoveSupertype _ -> False
   Modification.Colors {} -> False
@@ -4377,8 +4089,8 @@ losesKind kind k = case kind of
   Just only -> only == k
 
 -- CR 613.1f: does this modification remove EVERY ability the gates below ask
--- about? A named removal does not: it reaches only the ability carrying its
--- name (removesNamed), and a player or rule ability carries none.
+-- about? A named removal reaches only the ability carrying its name
+-- (removesNamed).
 wipesAbilities :: Rewrite.Modification -> Bool
 wipesAbilities m = case m of
   Modification.LoseNamedAbility _ -> False
@@ -4404,15 +4116,13 @@ removesNamed name m = case m of
 -- not at layer 6. For a static ability's remover it is not re-derived:
 -- decisionsUpTo hands back projectWith's own memo, so this gate and the fold
 -- cannot drift. An unkeyed remover is a stored effect, whose set CR 611.2c
--- fixed, so the projectUpTo reading answers it. Parun.ProjectionSpec's "CR
--- 613.8a Silencing Fog strips a creature whose flying a later Aura grants"
--- proves the single-part case.
+-- fixed, so the projectUpTo reading answers it. Parun.ProjectionSpec proves the
+-- single-part case.
 --
 -- A wipe counts for every ability (wipesAbilities); a named removal only for
--- the static ability carrying `name`, Nothing for a player or rule ability.
--- Parun.ActivateSpec's Synthetic Muted Captain group proves the named removal,
--- and data/scenarios/keyword-trigger's "CR 613.1f Glittering Lion losing its
--- shield keeps the restriction backup granted it" the rule ability it leaves.
+-- the ability carrying `name`, Nothing for one with no name. Parun.ActivateSpec
+-- proves the named removal, and data/scenarios/keyword-trigger the rule ability
+-- it leaves.
 abilitiesRemovedBy :: Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Bool
 abilitiesRemovedBy name keep cands gs oid =
   let counts m = wipesAbilities m || removesNamed name m
@@ -4435,18 +4145,17 @@ withColors mode new old = case mode of
   ChangeMode.InAddition -> Set.union new old
 
 -- The two keywords rule 702 states as a characteristic-defining ability, devoid
--- (CR 702.114a, layer 5) and changeling (CR 702.73a, layer 4), expanded for the
--- case where CR 604.3a denies them that status: an instance another object's
--- ability grants is an ordinary continuous effect, applied in timestamp order
--- rather than at the start of its layer (CR 613.3).
+-- (CR 702.114a, layer 5) and changeling (CR 702.73a, layer 4), expanded where
+-- CR 604.3a denies them that status: a granted instance is an ordinary
+-- continuous effect, applied in timestamp order (CR 613.3).
 --
--- Emitted as a second part of the granting ability rather than an effect of its
--- own, per CR 613.6 and CR 613.7a: one affected set, one timestamp.
+-- A second part of the granting ability rather than an effect of its own: one
+-- affected set, one timestamp (CR 613.6, 613.7a).
 --
 -- A static ability's grant and a resolution's stored one both run through this.
--- gatherGiven's other layer-6 producers cannot carry either keyword: CR
--- 122.1b's list names neither, and `designations` and `bestows` emit only
--- menace (CR 701.60c) and rule 702.103b's type line and enchant.
+-- gatherGiven's counters, designations and bestows need not: CR 122.1b's list
+-- names neither keyword, and the other two emit only menace (CR 701.60c) and
+-- rule 702.103b's type line and enchant.
 grantedDefiningParts :: Rewrite.Modification -> NonEmpty.NonEmpty Rewrite.Modification
 grantedDefiningParts m = case m of
   Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace Set.empty]
@@ -4457,26 +4166,23 @@ grantedDefiningParts m = case m of
 -- decision layer? An ability with a part below layer 6 has started to apply, so
 -- CR 613.6 keeps it. One starting in layer 6 depends on the removal (CR
 -- 613.8a's "existence"), so CR 613.8b applies the removal first, in either
--- timestamp order, and it never starts. Parun.ProjectionSpec's "CR 613.8a
--- Humility" group proves it, and
+-- timestamp order, and it never starts (Parun.ProjectionSpec;
 -- data/scenarios/conspicuous-snoop-lends-nothing-under-*-humility.json for an
--- ability lending abilities.
+-- ability lending abilities).
 --
--- An ability that itself removes abilities is answered by removerWaits instead
--- (waitsOnRemoval).
+-- An ability that itself removes abilities is removerWaits' (waitsOnRemoval).
 removalReaches :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Layer.Layer -> Bool
 removalReaches sa lowest = lowest >= Layer.Ability && not (waitsOnRemoval sa lowest)
 
 -- CR 613.1f: does either layer-6 gate (layerSixGate) take the `n`th static
--- ability of `oid`, `lowest` being its decision layer? permanentParts asks the
--- same of a printed ability, sharing one wipe answer over the permanent's list.
+-- ability of `oid`, `lowest` being its decision layer?
 removedFrom :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> ObjectId.ObjectId -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Layer.Layer -> Bool
 removedFrom stripped waited oid n sa lowest =
   (removalReaches sa lowest && stripped (StaticAbility.name sa) (const True) oid)
     || (waitsOnRemoval sa lowest && waited (oid, n))
 
 -- Does this ability start applying in layer 6 carrying a removal of its own?
--- CR 613.8's dependency between such removals is removerWaits'.
+-- removerWaits then answers for it.
 waitsOnRemoval :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Layer.Layer -> Bool
 waitsOnRemoval sa lowest = lowest == Layer.Ability && Foldable.any removesAbilities (staticParts [] sa)
 
@@ -4491,10 +4197,11 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && Foldable.any removesAbilit
 --
 -- Judged against `cands`, as abilitiesRemovedBy is. Each is asked as an unnamed
 -- ability: no ability-removing static ability in data/cards carries a name.
--- data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
--- proves the wait on a stored removal, and data/scenarios/projection's
--- cr-613-8b-yixlid-jailer-waits-for-humility-and-takes-nothing-* the wait on
--- another static removal.
+--
+-- (data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
+-- for the wait on a stored removal,
+-- data/scenarios/projection/cr-613-8b-yixlid-jailer-waits-for-humility-and-takes-nothing-*
+-- on another static one.)
 removerWaits :: [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
 removerWaits cands gs =
   let removers = filter (removesAbilities . gModification) cands
@@ -4533,22 +4240,19 @@ removerWaits cands gs =
          in if Set.null waits then alive else settle (Set.difference alive waits)
    in Set.difference deciding (settle pending)
 
--- gather's CR 613.1f gates, read against `gated` (gatedFrom, given gather's
--- seed and its "as long as" gate `functioning`): `stripped` for an ability
--- removerWaits does not answer, counting no removal that waited, and `waited`
--- for one it does.
+-- gather's CR 613.1f gates, read against `gated` (gatedFrom): `stripped` for an
+-- ability removerWaits does not answer, counting no removal that waited, and
+-- `waited` for one it does.
 --
 -- CR 611.3a: a part whose own clause is false is not in `gated`, so it neither
 -- removes nor shapes the board a remover's affected set is decided on (CR
--- 613.6), nor is one another waits for:
--- heliod-under-an-older-humility-lends-no-vigilance-at-devotion-five,
--- goblin-king-lends-nothing-under-ray-of-frost-while-it-is-red and
--- yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
--- prove it.
+-- 613.6), nor is one another waits for
+-- (heliod-under-an-older-humility-lends-no-vigilance-at-devotion-five,
+-- goblin-king-lends-nothing-under-ray-of-frost-while-it-is-red,
+-- yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away).
 layerSixGate :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
 layerSixGate functioning ungated gs =
-  -- With no remover in the seed there is none in `gated`, which then costs no
-  -- second walk.
+  -- With no remover in the seed there is none in `gated`: skip the second walk.
   if Foldable.any (removesAbilities . gModification) ungated
     then
       let gated = gatedFrom functioning ungated gs
@@ -4556,32 +4260,29 @@ layerSixGate functioning ungated gs =
        in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) gated gs, \x -> Set.member x waits)
     else (\_ _ _ -> False, const False)
 
--- Is this part not one of a removal that waited (removerWaits)?
+-- Is this part not one of a removal that waited?
 notWaited :: Set.Set (ObjectId.ObjectId, Natural.Type.Natural) -> Gathered -> Bool
 notWaited waits = maybe True (\x -> Set.notMember x waits) . gEffect
 
 -- One static ability's parts, ready to fold: CR 613.6's unit. (src, n) is the
 -- key every part carries, so projectWith can tell that a layer-4 part and a
--- layer-7b part are one effect sharing one affected set, and so the fold's
+-- layer-7b part are one effect sharing one affected set, and the fold's
 -- decision for a one-part ability reaches abilitiesRemovedBy too.
 --
 -- CR 612: text changes affecting the source rewrite each part's subtype words
 -- first.
 --
--- `removed` is CR 613.1f's answer for the source (removalReaches), and
--- `functioning` the "as long as" gate (CR 611.3a), answered by conditionHolds
--- at the ability's lowest layer. Either costs the ability all of its parts.
--- `rulesText` is gRulesText.
+-- `removed` is CR 613.1f's answer for the source, and `functioning` the "as
+-- long as" gate (CR 611.3a), answered at the ability's lowest layer. Either
+-- costs the ability all of its parts.
 gatherStatic :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> ObjectId.ObjectId -> Timestamp.Timestamp -> [(TextWord.TextWord, TextWord.TextWord)] -> (Layer.Layer -> Bool) -> Bool -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [Gathered]
 gatherStatic functioning src ts changes removed rulesText n sa =
   let ms = staticParts changes sa
       key = Just (src, n)
-      -- CR 613.6's decision point, computed once for the whole ability and
-      -- copied onto each of its parts.
+      -- CR 613.6's decision point, for the whole ability.
       lowest = Foldable.minimum (fmap layer ms)
-      -- CR 612.1: rewritten because the affected clause is rules text too.
-      -- Short-circuited, since WordSwap.rewrite walks the whole tree even for an
-      -- empty pair list and the SBA sweep reruns gather at every priority.
+      -- CR 612.1: the affected clause is rules text too. Short-circuited, since
+      -- WordSwap.rewrite walks the whole tree even for an empty pair list.
       affected =
         if Foldable.null changes
           then StaticAbility.affected sa
@@ -4603,30 +4304,29 @@ gatherStatic functioning src ts changes removed rulesText n sa =
           }
       parts = fmap one (NonEmpty.toList ms)
       lives = staticLives functioning changes lowest sa
-   in -- Cheap test first: `removed`'s projection is forced only if it matters.
+   in -- `removed` forces a projection: ask it last.
       if not lives || removed lowest then [] else parts
 
 -- CR 604.3a(2): a static ability an effect GRANTS is no characteristic-defining
--- one, whatever its text, so its effect takes CR 613.7's timestamp order.
+-- one, so its effect takes CR 613.7's timestamp order.
 asGranted :: StaticAbility.StaticAbility ability -> StaticAbility.StaticAbility ability
 asGranted sa = sa {StaticAbility.characteristicDefining = False}
 
--- The parts one printed static ability contributes. CR 612 rewrites each printed
--- modification first, since grantedDefiningParts then emits engine-minted parts
--- that are not card text for CR 612 to reach.
+-- The parts one printed static ability contributes. CR 612 rewrites each
+-- printed modification first: the parts grantedDefiningParts then mints are no
+-- card text.
 staticParts :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> NonEmpty.NonEmpty Rewrite.Modification
 staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts . Rewrite.rewriteModification changes
 
 -- The "as long as" gate (CR 611.3a) for ONE printed static ability, asked at CR
--- 613.6's decision point -- the minimum layer over its parts. Shared so
--- gatherStatic and textChangeStaticsGiven agree. CR 612.1: the clause is printed
--- text like the affected clause beside it, so the same word swap reaches it.
+-- 613.6's decision point. Shared so gatherStatic and textChangeStaticsGiven
+-- agree.
 staticLives :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Layer.Layer -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 staticLives functioning changes lowest sa =
   maybe True (functioning lowest (staticParts changes sa)) (clauseOf changes sa)
 
--- CR 612.1: the ability's "as long as" clause with the source's text changes
--- applied, since the clause is printed text too.
+-- CR 612.1: the ability's "as long as" clause, printed text too, with the
+-- source's text changes applied.
 clauseOf :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe Condition.Type.Condition
 clauseOf changes sa = fmap (\c -> if Foldable.null changes then c else Rewrite.rewriteCondition changes c) (StaticAbility.condition sa)
 
@@ -4635,10 +4335,8 @@ clauseOf changes sa = fmap (\c -> if Foldable.null changes then c else Rewrite.r
 --
 -- The HasCardType conjunct is unproven, and structurally so: the only state it
 -- changes is CR 704.5n's window, an Equipment still attached to something that
--- stopped being a creature, whose power CR 208.3 clears (noncreaturePT).
--- Parun.ProjectionSpec's "CR 208.3 leaves a hone counter's host nothing to read
--- the bonus off" shows the masking, and its Basilisk Collar case the same
--- conjunct on a modification CR 208.3 does not mask.
+-- stopped being a creature, whose power CR 208.3 clears (noncreaturePT;
+-- Parun.ProjectionSpec).
 honeAffected :: Affected.Affected
 honeAffected =
   Affected.Matching
@@ -4649,12 +4347,10 @@ honeAffected =
     )
 
 -- CR 123.6 / 123.7 / 123.8 / 613.7k: each sticker on an object is a continuous
--- effect at the sticker's own timestamp: a name sticker's word in layer 3 (CR
--- 612.9), an ability sticker's abilities in layer 6 (CR 613.1f) and a P/T
--- sticker's numbers in layer 7b (CR 613.4b). The name and ability stickers
--- reach a card in any zone, the P/T sticker a creature or a creature or Vehicle
--- card (setsPT). What an ability sticker grants is handed over unread
--- (stickerGrants).
+-- effect at the sticker's own timestamp: a name sticker in layer 3 (CR 612.9),
+-- an ability sticker in layer 6 (CR 613.1f), a P/T sticker in layer 7b (CR
+-- 613.4b). The name and ability stickers reach a card in any zone, the P/T
+-- sticker only what setsPT names.
 --
 -- A static ability's grant is gathered from the stickered object, as a stored
 -- grant's is (View.grantedStaticAbilitiesOf), and a rule ability's is read off
@@ -4683,8 +4379,7 @@ stickerGathered gs =
           }
       itself oid = Affected.TheseObjects (Set.singleton oid)
       -- CR 123.8 / 208.3a: a creature, or a creature or Vehicle card off the
-      -- battlefield. On the battlefield CR 208.3 (noncreaturePT) masks a
-      -- Vehicle until it becomes a creature.
+      -- battlefield. On it, CR 208.3 (noncreaturePT) masks an uncrewed Vehicle.
       setsPT =
         Affected.MatchingAnywhere
           ( Filter.Type.And
@@ -4703,7 +4398,7 @@ stickerGathered gs =
         -- CR 123.9.
         Just StickerContent.Art -> []
         Nothing -> []
-      -- Asked first, as almost no board has a sticker and every projection asks.
+      -- Asked first: almost no board has a sticker, and every projection asks.
       stickered oid obj rest =
         if Seq.null (Object.stickers obj)
           then rest
@@ -4718,29 +4413,27 @@ stickerGathered gs =
         else Map.foldrWithKey stickered [] (GameState.objects gs)
 
 -- CR 123.7 / 613.1f: an ability sticker's abilities as layer-6 grants, one per
--- keyword instance and one per other ability, none of them read.
+-- keyword instance and one per other ability.
 stickerGrants :: AbilitySticker.AbilitySticker -> [Rewrite.Modification]
 stickerGrants sticker =
   Foldable.concatMap (\(k, n) -> List.genericReplicate n (Modification.GainKeyword k)) (Map.toList (AbilitySticker.keywords sticker))
     <> fmap Modification.GainAbility (AbilitySticker.abilities sticker)
     <> fmap Modification.GainCastingPermission (AbilitySticker.castingPermissions sticker)
 
--- Does a sticker write a modification satisfying `p`? The fifth road onto an
--- object, beside a battlefield permanent's static ability, storedWrites,
--- elsewhereGrants and the counters, asked by the minting gates. A regression fence: no committed sheet's keyword mints a
--- replacement or combat restriction.
+-- Does a sticker write a modification satisfying `p`? One of the roads onto an
+-- object the minting gates must ask, with a battlefield permanent's static
+-- ability, storedWrites, elsewhereGrants and the counters. A regression fence:
+-- no committed sheet's keyword mints a replacement or combat restriction.
 stickerWrites :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 stickerWrites p gs = Foldable.any (p . gModification) (stickerGathered gs)
 
--- CR 122.1a / 613.4c: +1/+1 and -1/-1 counters modify P/T in layer 7c, as one
--- synthetic ModifyPowerToughness per kind. CR 122.1b / 613.1f: a keyword
--- counter grants its keyword in layer 6, one grant per counter, since that
--- layer counts instances. CR 122.1j: a hone counter is layer 7c too, and is the
--- one kind whose part names an object other than the one carrying it.
+-- CR 122.1a / 613.4c: +1/+1 and -1/-1 counters modify P/T in layer 7c. CR
+-- 122.1b / 613.1f: a keyword counter grants its keyword in layer 6, one grant
+-- per counter, since that layer counts instances. CR 122.1j: a hone counter is
+-- layer 7c too, and alone names an object other than the one carrying it.
 --
 -- CR 613.7c: each is stamped from Object.counterTimestamps, the moment its kind
--- was put on, so the two P\/T kinds emit separately rather than as one net
--- delta.
+-- was put on, so the P/T kinds emit separately, never as one net delta.
 counterGathered :: GameState.GameState -> [Gathered]
 counterGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
@@ -4769,25 +4462,18 @@ counterGathered gs =
                       then [at kind Layer.ModifyPT (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal d) (Quantity.Type.Literal d)))]
                       else []
               pt = deltaOf CounterKind.PlusOnePlusOne 1 <> deltaOf CounterKind.MinusOneMinusOne (-1) <> Foldable.concatMap otherPT (Map.toList cs)
-              -- CR 122.1a's other +X/+Y counters, one part per kind for the same
-              -- reason the two above are.
+              -- CR 122.1a's other +X/+Y counters, one part per kind likewise.
               otherPT (kind, n) = case kind of
                 CounterKind.UnsafePowerToughness power toughness
                   | n > 0 -> [at kind Layer.ModifyPT (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal (power * toInteger n)) (Quantity.Type.Literal (toughness * toInteger n))))]
                 _ -> []
-              -- CR 122.1j / 613.4c: a hone counter gives +1/+0 to the creature
-              -- its bearer, an Equipment, is attached to, read live: the bonus
-              -- follows the Equipment when it moves.
+              -- CR 122.1j / 613.4c: +1/+0 to the creature the bearer is
+              -- attached to, read live: the bonus follows the Equipment when it
+              -- moves.
               --
-              -- Both of the rule's restrictions are the filter's. HasAttached's
-              -- nest is the bearer, IsSource naming it, so "on an Equipment" is
-              -- a subtype read of this counter's own object; HasCardType is the
-              -- host, so one that has stopped being a creature is excluded
-              -- before the CR 704.5n sweep.
-              --
-              -- Both reads are CR 613.1d's layer 4, asked from a layer 7c part
-              -- through `peers` at the fold's own depth, so nothing re-enters
-              -- gather.
+              -- honeAffected's two layer-4 reads (CR 613.1d) are asked from a
+              -- layer 7c part through `peers` at the fold's own depth, so
+              -- nothing re-enters gather.
               honed =
                 let n = toInteger (Map.findWithDefault 0 CounterKind.Hone cs)
                  in if n /= 0
@@ -4797,38 +4483,33 @@ counterGathered gs =
                 CounterKind.Keyword kw -> List.genericReplicate n (at kind Layer.Ability (Modification.GainKeyword kw))
                 CounterKind.PlusOnePlusOne -> []
                 CounterKind.MinusOneMinusOne -> []
-                -- CR 122.1e: a loyalty counter grants nothing, and no CR 613 layer
-                -- reads loyalty.
+                -- CR 122.1e: no CR 613 layer reads loyalty.
                 CounterKind.Loyalty -> []
-                -- CR 715.3: nor a lore counter.
+                -- CR 715.3.
                 CounterKind.Lore -> []
-                -- Nor a defense counter: no CR 613 layer reads defense either.
+                -- No CR 613 layer reads defense either.
                 CounterKind.Defense -> []
-                -- Nor a time counter (CR 702.63a).
+                -- CR 702.63a.
                 CounterKind.Time -> []
                 CounterKind.Age -> []
-                -- Nor a fade counter (CR 702.32a).
+                -- CR 702.32a.
                 CounterKind.Fade -> []
-                -- CR 122.1j: emitted by `honed` above rather than here, because
-                -- what it modifies is another object's power.
+                -- CR 122.1j: emitted by `honed` above.
                 CounterKind.Hone -> []
                 -- CR 122.1a: emitted by `pt` above.
                 CounterKind.UnsafePowerToughness _ _ -> []
-                -- CR 122.1c: a shield counter is not a keyword counter, so it must
-                -- make no grant here. shieldOf mints its effects instead.
+                -- CR 122.1c: not a keyword counter, so it must make no grant
+                -- here; shieldOf mints its effects.
                 CounterKind.Shield -> []
-                -- CR 122.1h: nor a finality counter, for the shield counter's
-                -- reason -- it is not CR 122.1b's keyword counter and grants
-                -- nothing. finalityOf mints its replacement effect instead.
+                -- CR 122.1h: likewise; finalityOf mints its replacement effect.
                 CounterKind.Finality -> []
-                -- CR 122.1d: nor a stun counter, for the same reason. stunOf
-                -- mints its replacement effect instead.
+                -- CR 122.1d: likewise; stunOf mints its replacement effect.
                 CounterKind.Stun -> []
-                -- Nor a level counter: CR 711.2a states a leveler's grants as
-                -- static abilities of the card, which gatherStatic applies.
+                -- CR 711.2a states a leveler's grants as static abilities,
+                -- which gatherStatic applies.
                 CounterKind.Level -> []
-                -- Nor a card-named counter: no CR 613 layer reads one. Unproven
-                -- by any board.
+                -- No CR 613 layer reads a card-named counter. Unproven by any
+                -- board.
                 CounterKind.Named _ -> []
            in pt <> honed <> Foldable.concatMap grantOf (Map.toList cs)
    in -- CR 122.1a / 122.1b: on a card in any zone a counter can stay in (CR 122.2).
@@ -4839,31 +4520,25 @@ counterGathered gs =
         else []
 
 -- CR 702.103b: a BESTOWED object -- a spell cast bestowed, or the permanent it
--- became. The modifications are Parun.Engine.Keyword.bestowModifications; this
--- walk only decides WHICH objects carry them, at what timestamp, and in which
--- layers.
+-- became. This walk only decides WHICH objects carry
+-- Parun.Engine.Keyword.bestowModifications, at what timestamp, in which layers.
 --
 -- Read off Object.bestowed on every projection rather than stored as a
--- ContinuousEffect when the cast completes, which makes the rule's own duration
--- fall out: a stored effect would name the SPELL's id, left behind at CR
--- 608.3c's move (CR 400.7), and Parun.Types.Expiry has no such duration.
+-- ContinuousEffect when the cast completes, so the rule's own duration falls
+-- out: a stored effect would name the SPELL's id, left behind at CR 608.3c's
+-- move (CR 400.7).
 --
--- The STACK as well as the battlefield: the effect starts as the spell is put
--- there (CR 702.103b).
---
--- AND THE ZONES A CAST IS PROPOSED FROM (Parun.Engine.Cast.castZones), CR
--- 702.103d: that gate runs ahead of rule 601.2a's move, on the card where it
--- lies, so Parun.Engine.Cast.proposedFor stamps a candidate-local copy of the
--- board there. The LIBRARY is one of them, for a CR 601.3 permission to cast
--- while searching (Parun.Engine.Cast.castableWhileSearching): Parun.AuraSpec's
--- "CR 702.103d a bestow card cast while searching is judged as an Aura" proves
--- it.
+-- The STACK as well as the battlefield (CR 702.103b), AND THE ZONES A CAST IS
+-- PROPOSED FROM (Parun.Engine.Cast.castZones), CR 702.103d: that gate runs
+-- ahead of rule 601.2a's move, on the candidate-local copy
+-- Parun.Engine.Cast.proposedFor stamps where the card lies. The LIBRARY is one
+-- of them, for a CR 601.3 permission to cast while searching (Parun.AuraSpec).
 --
 -- Such a card takes its OWN timestamp here, where the stack incarnation gets CR
 -- 613.7d's new one; nothing in the engine or suite distinguishes them.
 --
--- CR 613.7a: bestow is a STATIC ability (CR 702.103a), so its effect takes the
--- timestamp of the object that ability is on, Object.timestamp.
+-- CR 613.7a: bestow is a STATIC ability (CR 702.103a), so its effect takes
+-- Object.timestamp.
 bestowGathered :: GameState.GameState -> [Gathered]
 bestowGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
@@ -4888,8 +4563,8 @@ bestowGathered gs =
                 )
                 Keyword.bestowModifications
         _ -> []
-   in -- Asked of the object map first: almost no board has one, and every
-      -- card in every zone is a lookup of its own.
+   in -- Asked of the object map first: almost no board has one, and the walk
+      -- looks up every card in every zone.
       if Foldable.any Object.bestowed (GameState.objects gs)
         then
           Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
@@ -4898,12 +4573,10 @@ bestowGathered gs =
             <> foldZoneCards GameState.library fromObject gs
         else []
 
--- CR 701.60c / 613.1f: a SUSPECTED permanent has menace, emitted as a layer-6
--- grant on the permanent itself. Read off Object.designations on every
--- projection rather than stamped when the designation is set, which IS "for as
--- long as it's suspected". The rule's other half, "can't block", is a combat
--- restriction and lives in Parun.Engine.CombatRestriction, reading the SAME
--- timestamp through abilityRemovalAfter so one sentence gets one order.
+-- CR 701.60c / 613.1f: a SUSPECTED permanent has menace, a layer-6 grant on the
+-- permanent itself, read off Object.designations on every projection. "Can't
+-- block" is Parun.Engine.CombatRestriction's, and must read the SAME timestamp,
+-- so one sentence gets one order:
 -- docs/decisions/which-timestamp-the-suspected-designations-abilities-have.md.
 designationGathered :: GameState.GameState -> [Gathered]
 designationGathered gs =
@@ -4932,17 +4605,17 @@ designationGathered gs =
         else []
 
 -- CR 400.7g / 613.1f: the ability an effect granted a card that allowed it to
--- be cast, emitted as a layer-6 grant on the spell itself; and CR 611.2f's
--- keywords a player effect gives a spell as it is cast, one grant each, so two
--- give two instances (CR 702.85c).
+-- be cast, as a layer-6 grant on the spell itself; and CR 611.2f's keywords a
+-- player effect gives a spell as it is cast, one grant each, so two give two
+-- instances (CR 702.85c).
 --
 -- Read off Object.castGrants, which Parun.Engine.Cast.stampCastGrants stamps
 -- because CR 400.7 mints a fresh id on the stack. Only a granted keyword is
 -- stamped, so a printed flashback is not counted twice.
 --
 -- The stack only (CR 400.7g). The board Parun.Engine.Game.asSpell prices a
--- proposed cast on sees CR 611.2f's convoke too: data/scenarios' "Wand of the
--- Worldsoul's convoke is spent by the next spell" proves it.
+-- proposed cast on sees CR 611.2f's convoke too
+-- (wand-of-the-worldsoul-s-convoke-is-spent-by-the-next-spell).
 --
 -- CR 613.7b/613.7d: the timestamp here is the spell's, where rule 613.7 would
 -- order by the granting effect's. They differ only against a removal reaching
@@ -4957,12 +4630,10 @@ castGrantGathered gs =
         then Map.foldrWithKey onStack [] (GameState.objects gs)
         else []
 
--- CR 702.99a's static ability: the trigger Keyword.cipherTrigger builds,
--- emitted as a layer-6 grant from the card in exile with the card's timestamp
--- (CR 613.7a). CR 702.99c's two conditions are the card still in exile under
--- the id the encode filed, and the creature still on the battlefield. Both
--- reads are a regression fence: CR 400.7 gives a card or creature that comes
--- back a new id the row never named.
+-- CR 702.99a's static ability: the trigger Keyword.cipherTrigger builds, as a
+-- layer-6 grant from the card in exile with the card's timestamp (CR 613.7a).
+-- CR 702.99c's two conditions are the two zone reads, a regression fence: CR
+-- 400.7 gives a card or creature that comes back a new id the row never named.
 --
 -- The keyword is read off the card's ability face (abilityFaceOf), not its
 -- projection, which this gather is part of. The two differ only under an effect
@@ -5004,36 +4675,32 @@ encodedGathered gs =
 -- and `modificationWrites` are exhaustive.
 --
 -- Names an aspect of one object's projection, not whose: a cross-object atom
--- declares what it reads off another object as if it were the candidate's (see
--- #357). The confirmation goes board-wide once filterReadsPeers says the filter
--- can read a second projection; Parun.ProjectionSpec's "CR 613.8a an Aura's
--- host is animated under it" proves it.
+-- declares what it reads off another object as if it were the candidate's. The
+-- confirmation goes board-wide once filterReadsPeers says the filter can read a
+-- second projection (Parun.ProjectionSpec).
 data Aspect
   = Types
   | Subtypes
-  | -- CR 205.4 / 613.1d: layer 4 writes supertypes too, and CR 205.4b keeps them
-    -- independent of card types.
+  | -- CR 205.4 / 613.1d: written in layer 4, independently of card types (CR
+    -- 205.4b).
     Supertypes
   | Colors
-  | -- CR 109.3 / 613.1f: abilities are characteristics, so a keyword is an
-    -- aspect exactly as a subtype is.
+  | -- CR 109.3 / 613.1f: every ability, not keywords alone.
     Keywords
   | PowerA
   | Controller
   deriving (Bounded, Enum, Eq, Ord)
 
--- Every Aspect -- what a filter reads when its answer can turn on an arbitrary
--- Condition, whose Compares sides are full Quantities and so range over all of
--- filterReads through Quantity.Count.
+-- What a filter reads when its answer can turn on an arbitrary Condition, whose
+-- Compares sides are full Quantities and so range over all of filterReads
+-- through Quantity.Count.
 everyAspect :: Set.Set Aspect
 everyAspect = Set.fromList [minBound .. maxBound]
 
--- The candidate's controller, or nothing for its owner: only CR 407.3's ante
--- cards change an owner, by a one-shot write, so no Modification writes
--- Object.owner. Nothing for its caster either, a CR 400.7d stamp, nor whose
--- pile it was cast from, a CR 601.2a one, nor who
--- played it, a CR 305.1 one, nor its
--- protector, a CR 310.9a designation no Modification writes.
+-- The candidate's controller; no Modification writes any other holder: only CR
+-- 407.3's ante cards change an owner, by a one-shot write; the caster is CR
+-- 400.7d's, the cast-from pile CR 601.2a's, who played it CR 305.1's, the
+-- protector CR 310.9a's.
 holderReads :: Holder.Holder -> Set.Set Aspect
 holderReads holder = case holder of
   Holder.Controller -> Set.singleton Controller
@@ -5047,7 +4714,7 @@ holderReads holder = case holder of
 
 -- What a comparison's operand reads off a projection: the source's or the
 -- candidate's own other measure. A bound object's number arrives on the Context
--- already projected, and a slot's amount is a binding.
+-- already projected.
 operandReads :: Operand.Operand -> Set.Set Aspect
 operandReads operand = case operand of
   Operand.OfSource measure -> measureReads measure
@@ -5068,8 +4735,7 @@ operandReads operand = case operand of
       CandidateScope.EveryCandidate -> Set.empty
       CandidateScope.SameController -> holderReads Holder.Controller
 
--- Does an anchor read a peer projection? A group's pool and Host's object, for
--- filterReadsPeers' Shares and HasChosenColor alike.
+-- Does an anchor read a peer projection? A group's pool and Host's object.
 anchorReadsPeers :: Anchor.Anchor nested -> Bool
 anchorReadsPeers anchor = case anchor of
   Anchor.AnyObject {} -> True
@@ -5081,8 +4747,7 @@ anchorReadsPeers anchor = case anchor of
   Anchor.YourCommander -> False
   Anchor.SpentMana -> False
 
--- Does a comparison's operand read another object's projection? Only
--- OfEachOtherCandidate's, the other candidates'.
+-- Does a comparison's operand read another object's projection?
 operandReadsOthers :: Operand.Operand -> Bool
 operandReadsOthers operand = case operand of
   Operand.OfEachOtherCandidate _ -> True
@@ -5096,55 +4761,50 @@ operandReadsOthers operand = case operand of
   Operand.Yours _ -> False
   Operand.ChosenNumber -> False
 
--- CR 208.1 / 613.4: power and toughness are layer 7's, and CR 105.2's colours
--- layer 5's (CR 613.1e); CR 202.3 reads the mana cost, which layer 1 alone sets
--- (CR 707.2) and no Modification writes.
+-- CR 208.1 / 613.4: power and toughness are layer 7's, CR 105.2's colours layer
+-- 5's (CR 613.1e). CR 202.3 reads the mana cost, which no Modification writes.
 measureReads :: Measure.Measure -> Set.Set Aspect
 measureReads measure = case measure of
   Measure.Power -> Set.singleton PowerA
   Measure.Toughness -> Set.singleton PowerA
   Measure.TotalPowerAndToughness -> Set.singleton PowerA
-  -- Layers 7a and 7b write it, and PowerA is all of layer 7: over-declared,
-  -- which costs CR 613.8's general path and never an answer.
+  -- PowerA is all of layer 7: over-declared (Aspect's note).
   Measure.BasePower -> Set.singleton PowerA
   Measure.BaseToughness -> Set.singleton PowerA
   Measure.PrintedPower -> Set.singleton PowerA
   Measure.PrintedToughness -> Set.singleton PowerA
   Measure.ManaValue -> Set.empty
   Measure.ColorCount -> Set.singleton Colors
-  -- CR 205.3m's creature types are layer 4's (CR 613.1d). A regression fence
-  -- rather than a proved behaviour: Diligent Zookeeper reads the count in
-  -- layer 7c, where nothing writes a subtype, so answering Set.empty leaves
-  -- its scenarios green (mutated 2026-11-13).
+  -- CR 205.3m's creature types are layer 4's (CR 613.1d). A regression fence:
+  -- Diligent Zookeeper reads the count in layer 7c, where nothing writes a
+  -- subtype.
   Measure.CreatureTypeCount -> Set.singleton Subtypes
-  -- CR 205.2a's card types are layer 4's (CR 613.1d). A fence: Rendmaw,
-  -- Creaking Nest counts them in a trigger, which no layer reads.
+  -- CR 205.2a's card types are layer 4's (CR 613.1d). A regression fence:
+  -- Rendmaw, Creaking Nest counts them in a trigger, which no layer reads.
   Measure.CardTypeCount -> Set.singleton Types
   -- CR 306.5c's counters are no layer's; being a planeswalker is layer 4's.
   Measure.Loyalty -> Set.singleton Types
   -- CR 709.5c's designations are no layer's, and the halves they sit on are
-  -- copiable values (CR 709.5), layer 1's -- ManaValue's reason.
+  -- copiable values (CR 709.5).
   Measure.UnlockedDoors -> Set.empty
   Measure.LockedDoors -> Set.empty
   -- CR 601.2b: a choice made as the spell was cast, no layer's.
   Measure.ModesChosen -> Set.empty
   -- CR 601.2c: likewise.
   Measure.TargetCount -> Set.empty
-  -- Filter.HasActivatedAbility's reads, whose field it counts.
+  -- Filter.HasActivatedAbility's reads.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
 
--- Which aspects a Trait's values read, for Filter.Shares and
--- Aggregation.MostSharing alike.
+-- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
 traitReads trait = case trait of
   Trait.Color -> Set.singleton Colors
-  -- NAMES, which have no Aspect, HasName's reason.
+  -- Names have no Aspect.
   Trait.Name -> Set.empty
-  -- An OWNER, which CR 108.3 fixes when the game starts and no Modification
-  -- writes.
+  -- CR 108.3: no Modification writes an owner.
   Trait.Owner -> Set.empty
   Trait.Controller -> Set.singleton Controller
   Trait.Sector -> Set.empty
@@ -5152,9 +4812,9 @@ traitReads trait = case trait of
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
   Trait.CardTypeSet -> Set.singleton Types
-  -- Measure.ManaValue's reading, and for its reason.
+  -- Measure.ManaValue's reason.
   Trait.ManaValue -> Set.empty
-  -- IsAttackingPlaneswalker's, and a regression fence for its reason.
+  -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
@@ -5163,8 +4823,8 @@ traitReads trait = case trait of
 -- it.
 --
 -- IsAttacking reads nothing, though CR 506.4 makes it look otherwise: attacking
--- is a combat record (CR 109.3), and every writer of that record runs between
--- projections, so it is a fixed input to any single one.
+-- is a combat record, no characteristic (CR 109.3), and every writer of that
+-- record runs between projections, so it is a fixed input to any single one.
 filterReads :: Filter.Type.Filter Keyword.Type.Keyword -> Set.Set Aspect
 filterReads f = case f of
   Filter.Type.HasCardType _ -> Set.singleton Types
@@ -5177,25 +4837,20 @@ filterReads f = case f of
   Filter.Type.ProducesColorOf _ -> Set.fromList [Types, Subtypes]
   -- CR 106.7 reads every ability of both objects, which no one Aspect names.
   Filter.Type.CouldProduceTypeOf _ -> everyAspect
-  -- Reads no aspect: CR 201.1's names have no Aspect, so CR 613.8a's dependency
-  -- cannot turn on the layer-3 writes of them (AddNamesMatching, SetName,
-  -- InsertNameWords).
+  -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
+  -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameWordsAtLeast _ -> Set.empty
   Filter.Type.NameHasLetter _ -> Set.empty
-  -- HasName's answer, for HasName's reason: the rule's side of CR 206.3 is a
-  -- constant, and the candidate's side is a name.
+  -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
-  -- CR 613.1f: layer 6 adds and removes abilities.
+  -- CR 613.1f.
   Filter.Type.HasKeyword _ -> Set.singleton Keywords
-  -- The same aspect, read one step coarser.
   Filter.Type.HasKeywordFamily _ -> Set.singleton Keywords
   Filter.Type.HasEnchant _ -> Set.singleton Keywords
   Filter.Type.HasProtectionFrom _ -> Set.singleton Keywords
-  -- The candidate's measure, and the source's or its own other one where the
-  -- operand reads a projection: Aspect names an aspect of one object's
-  -- projection, with no way to say "the source's". A bound object's number
-  -- arrives on the Context already projected, and a slot's amount is a binding.
+  -- The source's measure is declared as the candidate's (Aspect's note);
+  -- operandReads says what arrives on the Context instead.
   Filter.Type.Measures m -> measureReads (Measures.measure m) <> operandReads (Measures.operand m)
   Filter.Type.ControllerIs holder -> holderReads Holder.Controller <> holderReads holder
   Filter.Type.HeldBy holder _ -> holderReads holder
@@ -5210,48 +4865,42 @@ filterReads f = case f of
   Filter.Type.IsSource -> Set.empty
   Filter.Type.BecameSource -> Set.empty
   Filter.Type.PaidWithManaFromSource -> Set.empty
-  -- Reads an IDENTITY, IsBound's answer below.
+  -- An IDENTITY, no characteristic (CR 109.3).
   Filter.Type.IsObject _ -> Set.empty
-  -- CR 115.1 / 109.3: a target is a property of a stack object and no
-  -- characteristic, so no Modification writes one.
+  -- CR 115.1 / 109.3: a target is no characteristic.
   Filter.Type.TargetsSource -> Set.empty
-  -- DESCENT where its siblings above read nothing: the nest is matched against
-  -- the TARGET's view, so whatever aspect it asks of that object is an aspect a
+  -- DESCENT: the nest is matched against the TARGET's view, whose aspects a
   -- Modification can move.
   Filter.Type.TargetsOnlyOne g -> filterReads g
   Filter.Type.TargetsMatching g -> filterReads g
   Filter.Type.TargetedBy g -> filterReads g
   Filter.Type.WouldDestroy g -> filterReads g
   Filter.Type.TargetsPlayer _ -> Set.empty
-  -- Reads an IDENTITY, which CR 109.3 does not count as a characteristic.
+  -- An IDENTITY, IsObject's reason.
   Filter.Type.IsBound _ -> Set.empty
   Filter.Type.IsTarget -> Set.empty
-  -- Never in a layer effect's filter (CR 603.4's lint), so it reads no aspect.
+  -- Never in a layer effect's filter (CR 603.4's lint).
   Filter.Type.CouldBeTargetedBy _ -> Set.empty
-  -- Reads the CANDIDATE's controller: the bound object's controller, or its
-  -- HOST's under Hop.Host, arrives on the Context, already projected.
+  -- The CANDIDATE's controller: the bound object's, or its HOST's under
+  -- Hop.Host, arrives on the Context, already projected.
   Filter.Type.ControllerRelatesToBound {} -> Set.singleton Controller
-  -- Reads NAMES at both ends too, HasName's answer one indirection along: the
-  -- chosen half is not a projection at all, and the other has no Aspect.
+  -- HasName's reason; the chosen half is no projection.
   Filter.Type.HasChosenName {} -> Set.empty
-  -- Reads the candidate's COLOURS, HasColor's answer above: the chosen half is no
-  -- projection at all, and CR 613.1e's layer writes the other, so an effect that
-  -- recolours a creature (Painter's Servant) moves an affected set written with
-  -- this atom.
+  -- The candidate's COLOURS (CR 613.1e); the chosen half is no projection.
   Filter.Type.HasChosenColor anchor -> Set.singleton Colors <> foldMap filterReads (Filter.anchorFilter =<< anchor)
-  -- Reads the candidate's COLOURS and SUBTYPES, HasColor's and HasSubtype's
-  -- answers (and HasName's, which has no Aspect); the notes are no projection.
+  -- HasColor's and HasSubtype's reads (a name has no Aspect); the notes are no
+  -- projection.
   Filter.Type.Noted _ -> Set.fromList [Colors, Subtypes]
-  -- Reads the candidate's SUBTYPES, HasSubtype's answer: the chosen half arrives
-  -- on the Context baked at production, and CR 613.1d's layer writes the other.
+  -- The candidate's SUBTYPES (CR 613.1d); the chosen half arrives on the
+  -- Context.
   Filter.Type.HasChosenSubtype _ -> Set.singleton Subtypes
-  -- HasCardType's answer, the chosen half arriving on the Context.
+  -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
-  -- Reads the candidate's CONTROLLER, ControllerRelatesToBound's answer above: rule
-  -- 702.16k's other half is an owner, which CR 108.3 never projects.
+  -- The candidate's CONTROLLER: rule 702.16k's other half is an owner, which CR
+  -- 108.3 never projects.
   Filter.Type.OfChosenPlayer -> Set.singleton Controller
   Filter.Type.NameStartsLikeCarrierSticker -> Set.empty
   Filter.Type.OfRelatedPlayer _ -> Set.singleton Controller
@@ -5259,77 +4908,69 @@ filterReads f = case f of
   Filter.Type.OfBoundPlayer _ -> Set.singleton Controller
   Filter.Type.IsPlayer _ -> Set.empty
   Filter.Type.IsPlayerInRole _ -> Set.empty
-  -- Reads a CONTROLLER rather than a characteristic (CR 109.3 lists none).
+  -- CR 109.3: a controller is no characteristic.
   Filter.Type.IsControllerOfBound _ -> Set.empty
-  -- Over-declared deliberately, as CanHostSubject is: the atom reads every
-  -- permanent's controller plus whatever its nest reads of each.
+  -- Over-declared, as CanHostSubject is: every permanent's controller plus
+  -- whatever the nest reads of each.
   Filter.Type.Controls _ g -> Set.insert Controller (filterReads g)
-  -- Reads a ZONE's size, which is no object's characteristic (CR 109.3) and no
-  -- Modification writes; every zone change happens between projections. Plus
-  -- whatever the nest reads of each card, over-declared for Controls' reason.
+  -- A ZONE's size is no characteristic (CR 109.3), and every zone change
+  -- happens between projections. The nest's reads are over-declared, Controls'
+  -- reason.
   Filter.Type.CardsInZone _ _ g -> filterReads g
   -- A life total, which no Modification writes (CR 119.1).
   Filter.Type.HasLife _ -> Set.empty
-  -- Whatever the reframed filter reads of the same candidate.
   Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
   -- And the seat it is reframed to.
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
-  -- Over-declared for Controls' reason: each bound object's holder plus whatever
-  -- the nest reads of it.
+  -- Over-declared for Controls' reason: each bound object's holder plus the
+  -- nest's reads.
   Filter.Type.HoldsBoundAtLeast held -> holderReads (HoldsBound.holder held) <> filterReads (HoldsBound.filter held)
   Filter.Type.IsAttacking _ -> Set.empty
-  -- Reads nothing, for IsAttacking's reason and off the same map: what a creature
-  -- is attacking is no characteristic of it (CR 109.3).
+  -- IsAttacking's reason, off the same map.
   Filter.Type.IsAttackingPlayer _ -> Set.empty
-  -- Reads two aspects of the attacked permanent, and declares both as the
-  -- candidate's own for the reason the note on Aspect gives.
-  --
-  -- Controller, because CR 508.1b names the attacked planeswalker's controller
-  -- and CR 613.1b's layer 2 writes that. Types, because CR 506.4 stops a
-  -- planeswalker being attacked when it stops being a planeswalker and CR
-  -- 613.1d's layer 4 writes card types.
+  -- Two aspects of the attacked permanent, declared as the candidate's own
+  -- (Aspect's note). Controller, because CR 508.1b names the attacked
+  -- planeswalker's controller and CR 613.1b's layer 2 writes that. Types,
+  -- because CR 506.4 stops a planeswalker being attacked when it stops being a
+  -- planeswalker (layer 4, CR 613.1d).
   --
   -- Both halves are a regression fence: Combat.attackingNothing answers Nothing
   -- ahead of either conjunct.
   Filter.Type.IsAttackingPlaneswalker _ -> Set.fromList [Controller, Types]
-  -- Reads Types and the battle's holder, over-declared as the candidate's own
-  -- for the atom above's reason: CR 506.4 stops a battle being attacked when it
-  -- stops being a battle. A regression fence, likewise.
+  -- Types and the battle's holder, over-declared for the atom above's reason:
+  -- CR 506.4 stops a battle being attacked when it stops being a battle. A
+  -- regression fence, likewise.
   --
   -- A Protector holder declares nothing: CR 310.9's protector is a designation
-  -- stored on the battle (Object.protector), moved only by CR 310.9f, so no
-  -- layer writes it.
+  -- (Object.protector), moved only by CR 310.9f.
   Filter.Type.IsAttackingBattle holder _ -> Set.insert Types (holderReads holder)
-  -- Reads nothing, for IsAttacking's reason and off the same record -- who was
-  -- declared attacked is no characteristic of anything.
+  -- IsAttacking's reason, off the same record.
   Filter.Type.DeclaredAttackedThisCombat _ -> Set.empty
-  -- Reads nothing, for IsAttacking's reason and off the same record.
+  -- The record itself reads nothing, IsAttacking's reason.
   Filter.Type.IsBlocking g -> foldMap filterReads g
   Filter.Type.HasBlockStatus _ -> Set.empty
-  -- Reads nothing: no Modification writes TurnRegisters.events, and a block
-  -- partner is a snapshot filed with it, TappedForManaThisTurn's reason.
+  -- No Modification writes TurnRegisters.events, and a block partner is a
+  -- snapshot filed with it.
   Filter.Type.DeclaredThisTurn _ _ -> Set.empty
-  -- Reads nothing: no Modification writes TurnRegisters.couldAttackThisTurn.
+  -- No Modification writes TurnRegisters.couldAttackThisTurn.
   Filter.Type.CouldAttackThisTurn -> Set.empty
-  -- Reads nothing, for IsAttacking's reason and off the same record: no
-  -- Modification writes TurnRegisters.combat.
+  -- IsAttacking's reason: no Modification writes TurnRegisters.combat.
   Filter.Type.DeclaredAttackerThisCombat -> Set.empty
   Filter.Type.DeclaredBlockerThisCombat -> Set.empty
   Filter.Type.HadToAttackThisCombat -> Set.empty
-  -- Reads PC.goadedBy, which Modification.Goaded writes under Keywords.
+  -- PC.goadedBy, which Modification.Goaded writes under Keywords.
   Filter.Type.IsGoaded -> Set.singleton Keywords
   Filter.Type.LeftLibraryThisTurn _ -> Set.empty
-  -- CR 702.122d reads nothing a layer writes, IsAttacking's reason one rule
-  -- over: the prohibition is gathered outside the layer system (CR 613.11) and
-  -- handed in on the context, so it is a fixed input to any single projection.
+  -- CR 702.122d: the prohibition is gathered outside the layer system (CR
+  -- 613.11) and handed in on the context.
   Filter.Type.CantPayKeywordCost _ -> Set.empty
   -- A source filter reads the event's riders, filed with the log.
   Filter.Type.DealtDamageThisTurn {} -> Set.empty
-  -- Reads nothing a layer writes: a player's life is no characteristic.
+  -- A player's life is no characteristic.
   Filter.Type.LostLifeThisTurn -> Set.empty
-  -- Reads nothing: no Modification writes TurnRegisters.activationsThisTurn.
+  -- No Modification writes TurnRegisters.activationsThisTurn.
   Filter.Type.ActivatedThisTurn -> Set.empty
-  -- Reads nothing: no Modification writes the turn's log.
+  -- No Modification writes the turn's log.
   Filter.Type.ActedThisTurn _ -> Set.empty
   Filter.Type.DealtDamageTo asked -> case DealtDamageTo.party asked of
     DamagedParty.HolderOfCandidate holder -> holderReads holder
@@ -5342,30 +4983,25 @@ filterReads f = case f of
   Filter.Type.ActedOnThisTurn _ -> Set.empty
   Filter.Type.ConvokedSourceThisTurn -> Set.empty
   Filter.Type.TappedToPaySourceThisTurn _ _ -> Set.empty
-  -- Reads the CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is
-  -- about a player, and Parun.Engine.Summoning.checkControlContinuity drops the settle when
-  -- that player stops controlling the object.
+  -- The CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is about a
+  -- player, and Parun.Engine.Summoning.checkControlContinuity drops the settle
+  -- when that player stops controlling the object.
   Filter.Type.ControlledSinceTurnBegan -> Set.singleton Controller
   -- The window is the CONTROLLER's.
   Filter.Type.AttackedInControllersLastTurn -> Set.singleton Controller
-  -- The nest's own reads, declared as if they were the CANDIDATE's even though
-  -- they are the HOST's -- exactly right rather than merely safe, for the reason
-  -- the note on Aspect above gives. The attachment itself reads nothing, for
-  -- IsAttacking's reason: CR 109.3 keeps what an Aura enchants off the
-  -- characteristics, so no Modification writes Object.attachedTo, and CR 303.4's
-  -- attaching runs between projections as CR 110.1's zone change does.
+  -- The nest's reads are the HOST's, declared as the CANDIDATE's: exactly right
+  -- rather than merely safe (Aspect's note). The attachment itself reads
+  -- nothing, IsAttacking's reason: no Modification writes Object.attachedTo (CR
+  -- 109.3), and CR 303.4's attaching runs between projections.
   Filter.Type.AttachedTo g -> filterReads g
   -- A record filed when the object left, which no Modification writes.
   Filter.Type.BeforeMove _ -> Set.empty
-  -- A snapshot filed with the turn's log, BeforeMove's reason.
+  -- A snapshot filed with the turn's log.
   Filter.Type.TappedForManaThisTurn _ -> Set.empty
   -- Over-declared for Controls' reason: whatever the nest reads of each
-  -- attacker. The combat record itself is no characteristic.
+  -- attacker.
   Filter.Type.IsAttackedBy g -> filterReads g
-  -- The nest's own reads again, declared as if they were the CANDIDATE's even
-  -- though they are an ATTACHER's -- exactly right rather than merely safe, for
-  -- the atom above's reason. The attachment itself reads nothing, for that atom's
-  -- reason too: no Modification writes Object.attachedTo.
+  -- AttachedTo's reasons, the nest's reads being an ATTACHER's.
   Filter.Type.HasAttached g -> filterReads g
   Filter.Type.IsAttachedTo anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.IsEvaluated -> Set.empty
@@ -5373,130 +5009,105 @@ filterReads f = case f of
   Filter.Type.EnteredWithSource -> Set.empty
   Filter.Type.CounterLinkedToSource _ -> Set.empty
   Filter.Type.AttachedNoLaterThanSource -> Set.empty
-  -- Over-declared deliberately, per the note on Aspect above: the characteristics
-  -- behind this atom are the candidate's (CR 301.5) and the subject's (CR
-  -- 702.5a), and nothing distinguishes the two here.
+  -- Over-declared deliberately (Aspect's note): the characteristics behind this
+  -- atom are the candidate's (CR 301.5) and the subject's (CR 702.5a), and
+  -- nothing distinguishes the two here.
   Filter.Type.CanHostSubject -> Set.fromList [Types, Subtypes, Colors, Keywords, PowerA, Controller]
   -- Over-declared for CanHostSubject's reason, one direction over: the
-  -- characteristics behind this atom are the CANDIDATE's -- its subtypes (CR
-  -- 303.4, CR 301.5) and its enchant ability (CR 702.5a) -- and the fixed host's,
-  -- which that ability is read against, and nothing here distinguishes the two
-  -- either.
+  -- CANDIDATE's subtypes (CR 303.4, CR 301.5) and enchant ability (CR 702.5a),
+  -- and the fixed host's characteristics that ability is read against.
   Filter.Type.CanAttachToSubject -> Set.fromList [Types, Subtypes, Colors, Keywords, PowerA, Controller]
   -- Over-declared for CanHostSubject's reason: an entry prohibition's class (CR
-  -- 614.17d) and, for an Aura, its enchant ability, read against every possible
-  -- host.
+  -- 614.17d) and, for an Aura, its enchant ability against every possible host.
   Filter.Type.CanEnterBattlefield -> Set.fromList [Types, Subtypes, Colors, Keywords, PowerA, Controller]
   -- CR 205.2a: the card types of the SUBJECT's host, and nothing of the
-  -- candidate at all. Narrower than the two atoms above because the read is
-  -- exact -- one characteristic of one other object -- and declared even so,
-  -- since a layer-4 write (Song of the Dryads' CardType Replace) moves this answer.
+  -- candidate. Declared even so, since a layer-4 write (Song of the Dryads)
+  -- moves this answer.
   Filter.Type.HostOfSubjectHasCardType _ -> Set.singleton Types
-  -- Reads nothing: no Modification writes Object.source.
+  -- No Modification writes Object.source.
   Filter.Type.IsToken -> Set.empty
   Filter.Type.IsCard -> Set.empty
-  -- Reads nothing either: no Modification writes CR 903.3's designation.
+  -- No Modification writes CR 903.3's designation.
   Filter.Type.IsCommander -> Set.empty
-  -- Reads nothing, for the atom above's reason and off the same record: CR
-  -- 113.3's two kinds are told apart by Parun.Types.Source, which no Modification
-  -- writes.
+  -- CR 113.3's two kinds are told apart by Parun.Types.Source, which no
+  -- Modification writes.
   Filter.Type.IsActivatedAbility _ -> Set.empty
-  -- Reads nothing, for the atom above's reason: CR 113.1c's question is answered
-  -- off Parun.Types.Source too.
+  -- CR 113.1c, off Parun.Types.Source too.
   Filter.Type.IsAbility -> Set.empty
-  -- Reads nothing, for the atom above's reason: CR 114.5's question is answered
-  -- off Parun.Types.Source, and being an emblem is none of CR 109.3's
-  -- characteristics, so no Modification can write it.
+  -- CR 114.5, off Parun.Types.Source too.
   Filter.Type.IsEmblem -> Set.empty
-  -- Reads nothing of the CANDIDATE: CR 113.7's nest is about its source, whose
+  -- Nothing of the CANDIDATE: CR 113.7's nest is about its source, whose
   -- characteristics come through `peers` -- filterReadsPeers descends.
   Filter.Type.FromSource _ -> Set.empty
-  -- CR 110.5: tap status is not a characteristic, so no layer writes it.
+  -- CR 110.5: tap status is not a characteristic.
   Filter.Type.IsTapped -> Set.empty
-  -- CR 110.5a again, one status category over: face-up/face-down is not a
-  -- characteristic either, so no layer writes it.
+  -- CR 110.5a likewise.
   Filter.Type.IsFaceDown -> Set.empty
-  -- Reads NOTHING even though the nest names characteristics, and this is the
-  -- one atom carrying a Filter that does not descend into it: CR 708.12 reads
-  -- the PRINTED card, which is Parun.Engine.Game.faceUpFaceOf and which no layer
-  -- can reach, so no Modification can make the nest flip.
+  -- NOTHING even though the nest names characteristics, and it must not be
+  -- descended into: CR 708.12 reads the PRINTED card
+  -- (Parun.Engine.Game.faceUpFaceOf), which no layer can reach.
   Filter.Type.RepresentedByCard _ -> Set.empty
-  -- CR 406.3a leaves a face-down exiled card no characteristics at all, so
-  -- being one is not a characteristic either and no layer writes it.
+  -- CR 406.3a: being exiled face down is no characteristic.
   Filter.Type.IsExiledFaceDown -> Set.empty
   Filter.Type.HasExileMark _ -> Set.empty
-  -- Reads nothing: CR 712.6c/e make which face is up the thing characteristics
-  -- are read OFF rather than one of them, so no Modification writes Object.face.
+  -- CR 712.6c/e: which face is up is what characteristics are read OFF, so no
+  -- Modification writes Object.face.
   Filter.Type.Transformed -> Set.empty
-  -- Reads nothing, IsToken's reason: what represents an object is no
-  -- characteristic (CR 109.3).
+  -- CR 109.3: what represents an object is no characteristic.
   Filter.Type.IsDoubleFaced -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
   -- LoseAllAbilities write, Aspect having no finer grain than "the abilities".
-  -- Parun.ProjectionSpec's "CR 613.8a a granted activated ability puts the
-  -- creature into the Ascent's set" proves the Keywords half.
   --
   -- Every other aspect for the "as long as" gate (CR 611.3a):
   -- viewOfCharacteristics keeps an ability only while Condition.holds answers
-  -- True, and a Condition's Compares sides are full Quantities, so the gate's
-  -- reads are every constructor of Aspect. An extra read costs changesAt a
-  -- confirmation, never a different order. Parun.ProjectionSpec's "CR 613.8a
-  -- the Nexus satisfies the Ogre's gate, so the Ogre joins the Conversion's
-  -- set" proves the Subtypes half.
+  -- True, which can read every constructor of Aspect (everyAspect).
+  -- Parun.ProjectionSpec's CR 613.8a cases prove the Keywords and Subtypes
+  -- halves.
   --
   -- The kinds also hold CR 305.6's intrinsic mana ability, which
   -- Projection.View.viewOfCharacteristics adds off the projected card types and
   -- subtypes (layer 4, CR 613.1d), so a subtype write moves the answer of every
-  -- kind but NonManaAbility. The Subtypes read for that intrinsic ability is a
-  -- regression fence: no card in data/cards/ writes a mana-ability kind of this
-  -- atom into an Affected or a Count position.
+  -- kind but NonManaAbility. That Subtypes read is a regression fence: no card
+  -- in data/cards/ writes a mana-ability kind of this atom into an Affected or
+  -- a Count position.
   Filter.Type.HasActivatedAbility _ _ -> everyAspect
-  -- CR 113.1a: the atom above's reads, of which its field is a disjunct
+  -- CR 113.1a: the atom above's field is a disjunct of this one's
   -- (Count.characteristicsHaveAbility).
   Filter.Type.HasAbility _ -> everyAspect
-  -- CR 400.1 / 109.3: a zone is not a characteristic, so no Modification writes
-  -- one and no layer's ordering turns on this atom.
+  -- CR 400.1 / 109.3: a zone is not a characteristic.
   Filter.Type.IsInZone _ -> Set.empty
-  -- CR 601.2a / 109.3: the zone a spell was cast from is no more a characteristic
-  -- than the zone it is in, so no Modification writes one.
+  -- CR 601.2a / 109.3: nor is the zone a spell was cast from.
   Filter.Type.WasCastFrom _ -> Set.empty
-  -- CR 601.2h / 109.3: the mana that paid for an object is no characteristic of
-  -- it, so no Modification writes Object.manaSpent and no layer's ordering turns
-  -- on this atom.
+  -- CR 601.2h / 109.3: nor the mana that paid for an object (Object.manaSpent).
   Filter.Type.TagWasSpent _ -> Set.empty
   Filter.Type.Paid _ -> Set.empty
   Filter.Type.EnteredUsing _ -> Set.empty
-  -- CR 719.2a: a copiable value, which only layer 1 writes and no Aspect names,
-  -- HasName's reason.
+  -- CR 719.2a: a copiable value, which no Aspect names.
   Filter.Type.IsPrototyped -> Set.empty
-  -- CR 723.3c / 109.3: how a spell was cast is no characteristic, WasCastFrom's
-  -- reason.
+  -- CR 723.3c / 109.3: WasCastFrom's reason.
   Filter.Type.IsPreparedSpell -> Set.empty
   -- CR 700.2: the modes a spell prints and was cast with, no layer's Aspect.
   Filter.Type.IsModal -> Set.empty
   -- CR 716.2b / 721.2b / 723.2b: a copiable value, IsPrototyped's reason.
   Filter.Type.HasInsetFrame _ -> Set.empty
-  -- Reads nothing: CR 701.54b keeps the ring-bearer designation off the copiable
-  -- values, so no Modification writes Object.ringBearerFor.
+  -- CR 701.54b: a designation (Object.ringBearerFor), which no Modification
+  -- writes.
   Filter.Type.IsRingBearer -> Set.empty
   Filter.Type.IsPaired -> Set.empty
   Filter.Type.IsPairedWith anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.IsBlockPartnerOf anchor _ -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> Set.empty
-  -- Reads nothing, for that atom's reason. What CR 701.60c hangs off `Suspected`
-  -- IS in layer 6, but that is what the designation WRITES, not what this reads.
+  -- What CR 701.60c hangs off `Suspected` IS in layer 6, but that is what the
+  -- designation WRITES, not what this reads.
   Filter.Type.HasDesignation _ -> Set.empty
-  -- The count reads nothing: CR 109.3's characteristics do not include
-  -- counters. The P/T a +1/+1 counter grants is CR 613.4c's, applied over the
-  -- top of the set. The operand reads what a Measures atom's does.
+  -- The count reads nothing: counters are no characteristic (CR 109.3). The
+  -- operand reads what a Measures atom's does.
   Filter.Type.HasCounters _ operand _ -> operandReads operand
-  -- CR 122.1 again, and reading nothing for the atom above's reason: CR 109.3's
-  -- list of characteristics has no counters in it, whichever kind is asked about.
+  -- CR 122.1 / 109.3: the atom above's reason.
   Filter.Type.HasCountersOfAnyKind -> Set.empty
   -- CR 109.3's characteristics hold no stickers.
   Filter.Type.HasSticker _ -> Set.empty
   Filter.Type.Stickered -> Set.empty
-  -- The measure read, as the Measures atom's.
   Filter.Type.MeasureParity measure _ -> measureReads measure
   Filter.Type.ManaCostRepeatsSymbol -> Set.empty
   Filter.Type.ManaCostHasSymbol _ -> Set.empty
@@ -5522,67 +5133,60 @@ filterReadsPeers f = case f of
   -- The atoms that read a peer view directly, off a field of the candidate's
   -- own view.
   Filter.Type.AttachedTo _ -> True
-  -- A record filed when the object left, not a projection of a second object.
+  -- A record filed when the object left, not a second projection.
   Filter.Type.BeforeMove _ -> False
   Filter.Type.TappedForManaThisTurn _ -> False
   Filter.Type.HasAttached _ -> True
   Filter.Type.IsAttackingPlaneswalker _ -> True
   Filter.Type.IsAttackingBattle _ _ -> True
-  -- CR 115.1's target view comes through `peers` too, whatever the nest asks of
-  -- it -- so True outright rather than by descent.
+  -- CR 115.1's target view comes through `peers` whatever the nest asks of it,
+  -- so True outright rather than by descent.
   Filter.Type.TargetsOnlyOne _ -> True
   Filter.Type.TargetsMatching _ -> True
   -- The stack objects' views come through the Context, WouldDestroy's reason.
   Filter.Type.TargetedBy _ -> True
   -- The destroyed permanents' views come through the resolution's Context, a
-  -- second object's projection all the same; True, the safe direction.
+  -- second object's projection all the same.
   Filter.Type.WouldDestroy _ -> True
-  -- And the two that reach one through a GATE rather than a field:
-  -- abilitiesFromCharacteristics runs the "as long as" condition (CR 611.3a)
-  -- through Condition.holds, which takes `peers` to any object at all.
-  -- Parun.ProjectionSpec's "CR 613.8a the Nexus satisfies the Ogre's gate, so the
-  -- Ogre joins the Conversion's set" proves it.
+  -- Reached through a GATE rather than a field: abilitiesFromCharacteristics
+  -- runs the "as long as" condition (CR 611.3a) through Condition.holds, which
+  -- takes `peers` to any object at all (Parun.ProjectionSpec).
   Filter.Type.HasActivatedAbility _ _ -> True
-  -- The atom above's gate, its field being a disjunct of this one's.
+  -- The atom above's gate.
   Filter.Type.HasAbility _ -> True
-  -- Over-declared, as filterReads over-declares the same two: viewOfCharacteristics
-  -- answers both False outright, so no board can move them, but the subject whose
-  -- characteristics CR 301.5 and CR 702.5a compare against is another object.
+  -- Over-declared, as in filterReads: viewOfCharacteristics answers these False
+  -- outright, but the subject whose characteristics CR 301.5 and CR 702.5a
+  -- compare against is another object.
   Filter.Type.CanHostSubject -> True
   Filter.Type.CanAttachToSubject -> True
   Filter.Type.CanEnterBattlefield -> True
-  -- True for the two atoms above's reason: CR 205.2a's read is of the subject's
-  -- HOST, which is another object's projection.
+  -- CR 205.2a's read is of the subject's HOST, another object.
   Filter.Type.HostOfSubjectHasCardType _ -> True
   -- DESCENT where a flat False would be right: Filter.matches answers this atom
-  -- False outright, Parun.Engine.Count.bakePerspective having settled it between
-  -- projections, so the nest is not read here at all. Descending only costs the
-  -- re-ask.
+  -- False outright, Parun.Engine.Count.bakePerspective having settled it
+  -- between projections. Descending only costs the re-ask.
   Filter.Type.Controls _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
   Filter.Type.IsAttackedBy g -> filterReadsPeers g
-  -- DESCENT for the atom above's reason, and where filterReads deliberately does
-  -- not descend: CR 708.12's nest is matched against viewOfCard, which takes no
-  -- `peers` and no board at all.
+  -- DESCENT for Controls' reason: CR 708.12's nest is matched against
+  -- viewOfCard, which takes no `peers`.
   Filter.Type.RepresentedByCard g -> filterReadsPeers g
-  -- DESCENT: CR 113.7's nest is matched against the source's view, which comes
-  -- through `peers`.
+  -- DESCENT: CR 113.7's source view comes through `peers`.
   Filter.Type.FromSource g -> filterReadsPeers g
   Filter.Type.And fs -> Foldable.any filterReadsPeers fs
   Filter.Type.Or fs -> Foldable.any filterReadsPeers fs
   Filter.Type.Not g -> filterReadsPeers g
   Filter.Type.Unwritten g -> filterReadsPeers g
-  -- Everything below reads the candidate's own view field, or the Context, or the
-  -- GameState -- never a second projection.
+  -- Below, an atom answering False reads the candidate's own view field, the
+  -- Context or the GameState, never a second projection.
   Filter.Type.HasCardType _ -> False
   Filter.Type.HasSupertype _ -> False
   Filter.Type.HasColor _ -> False
-  -- The anchored object's traits arrive on the Context -- the source's owner
-  -- read off Object.owner rather than off a projection -- and the candidate's
-  -- own come from its partial, so no PEER is projected.
-  -- A group anchor reads every view of its pool (Filter.Context.battlefieldViews,
-  -- graveyardViews, exiledViews, castViews), and Host the candidate's attachedToView.
-  -- The attacked planeswalker is a peer, as IsAttackingPlaneswalker's is.
+  -- The anchored object's traits arrive on the Context and the candidate's own
+  -- come from its partial. A group anchor reads every view of its pool
+  -- (Filter.Context.battlefieldViews, graveyardViews, exiledViews, castViews),
+  -- Host the candidate's attachedToView, and the attacked planeswalker is a
+  -- peer.
   Filter.Type.Shares trait anchor -> trait == Trait.Attacked || anchorReadsPeers anchor
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
@@ -5595,10 +5199,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasKeywordFamily _ -> False
   Filter.Type.HasEnchant _ -> False
   Filter.Type.HasProtectionFrom _ -> False
-  -- The SOURCE's and a bound object's numbers arrive on the Context, which
-  -- affectsGiven builds with Filter.contextFor -- no projection of a second
-  -- object is read -- except OfEachOtherCandidate's, which are the other
-  -- candidates' projections.
+  -- The SOURCE's and a bound object's numbers arrive on the Context.
   Filter.Type.Measures m -> operandReadsOthers (Measures.operand m)
   Filter.Type.ControllerIs _ -> False
   Filter.Type.HeldBy _ _ -> False
@@ -5608,7 +5209,7 @@ filterReadsPeers f = case f of
   Filter.Type.HeldByRecipient _ -> False
   -- Over-declared: the nest is baked per holder AT MATCH TIME
   -- (Count.playerMatches), so a Controls in it counts other permanents'
-  -- projections (Sheltering Prayers' lands).
+  -- projections.
   Filter.Type.HeldByMatching _ _ -> True
   Filter.Type.IsSource -> False
   Filter.Type.BecameSource -> False
@@ -5619,26 +5220,20 @@ filterReadsPeers f = case f of
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False
   Filter.Type.CouldBeTargetedBy _ -> False
-  -- The bound object's controller arrives on the Context, filled by
-  -- Parun.Engine.Target.slotContext, and under Hop.Host its HOST's, filled by
-  -- Parun.Engine.Resolve.Slots.effectContext -- no peer projection is read here.
+  -- The bound object's controller, and under Hop.Host its HOST's, arrive on the
+  -- Context.
   Filter.Type.ControllerRelatesToBound {} -> False
   Filter.Type.HasChosenName {} -> False
-  -- The source's chosen colour arrives on the Context, read off ObjectChoices.colors
-  -- rather than off a projection; the candidate's own colours come from its
-  -- partial, so no PEER is projected, but for an anchor's, as Shares reads it.
+  -- The source's chosen colour arrives on the Context; an anchor's is read as
+  -- Shares reads it.
   Filter.Type.HasChosenColor anchor -> Foldable.any anchorReadsPeers anchor
   Filter.Type.Noted _ -> False
-  -- The source's chosen subtype arrives on the Context, baked onto the mana unit
-  -- at production; the candidate's own subtypes come from its partial, so no PEER
-  -- is projected.
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False
-  -- The player is named outright or by the Context; the candidate's own
-  -- controller and owner are read off its view, so no PEER is projected.
+  -- The player is named outright or by the Context.
   Filter.Type.OfChosenPlayer -> False
   Filter.Type.NameStartsLikeCarrierSticker -> False
   Filter.Type.OfRelatedPlayer _ -> False
@@ -5660,7 +5255,7 @@ filterReadsPeers f = case f of
   -- CR 509.1g: the attackers a blocker blocks come through `peers`.
   Filter.Type.IsBlocking g -> Maybe.isJust g
   Filter.Type.HasBlockStatus _ -> False
-  -- CR 509.3f: a block partner's view rests on its view through `peers`
+  -- CR 509.3f: a block partner's view comes through `peers`
   -- (Count.blocksThisTurn), under its snapshot.
   Filter.Type.DeclaredThisTurn _ role -> Maybe.isJust (Filter.blockPartner role)
   Filter.Type.CouldAttackThisTurn -> False
@@ -5669,8 +5264,7 @@ filterReadsPeers f = case f of
   Filter.Type.HadToAttackThisCombat -> False
   Filter.Type.IsGoaded -> False
   Filter.Type.LeftLibraryThisTurn _ -> False
-  -- CR 702.122d reads the CONTEXT's gathered set rather than any field of a
-  -- peer's view, so no second projection can change its answer.
+  -- CR 702.122d reads the CONTEXT's gathered set.
   Filter.Type.CantPayKeywordCost _ -> False
   Filter.Type.DealtDamageThisTurn {} -> False
   Filter.Type.LostLifeThisTurn -> False
@@ -5735,12 +5329,12 @@ affectedReadsPeers a = case a of
   Affected.Matching f -> filterReadsPeers f
   Affected.MatchingAnywhere f -> filterReadsPeers f
   -- An amount counts across the board, so any one is taken to read a peer:
-  -- over-declaring costs changesAt and never an order (Aspect's note).
+  -- over-declared (Aspect's note).
   Affected.MatchingOffBattlefield f _ amount -> filterReadsPeers f || Maybe.isJust amount
   Affected.AttachedPlayerControls f -> filterReadsPeers f
   Affected.PlayedThisWay _ -> False
 
--- Which aspects a Modification writes, the other half of the pair above.
+-- Which aspects a Modification writes.
 --
 -- ChangeWord writes Keywords because a text change reaches the land type inside
 -- a landwalk keyword (CR 612.1). It also rewrites PC.characteristicPT,
@@ -5750,29 +5344,19 @@ affectedReadsPeers a = case a of
 modificationWrites :: Rewrite.Modification -> Set.Set Aspect
 modificationWrites m = case m of
   Modification.GainKeyword _ -> Set.singleton Keywords
-  -- Writes PC.keywords exactly as the arm above does; that the cost comes from
-  -- the receiver changes what is written, not where.
   Modification.GainKeywordAtManaCost _ -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.enchant, which Aspect has no finer grain for
-  -- than Keywords -- CR 702.5a's enchant is an ability, and
-  -- Filter.CanHostSubject, the atom that reads it, declares Keywords. A
-  -- REGRESSION FENCE rather than a proved behaviour: no board in the pool makes
-  -- another effect's affected set depend on a granted enchant, so Set.empty here
-  -- leaves the suite green.
+  -- PC.enchant: CR 702.5a's enchant is an ability, which Filter.CanHostSubject
+  -- declares under Keywords. A regression fence: no board in the pool makes
+  -- another effect's affected set depend on a granted enchant.
   Modification.GainEnchant _ -> Set.singleton Keywords
   Modification.LoseEnchant _ -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.castingPermissions, a CR 601.3 ability
-  -- Filter.HasAbility reads, which declares Keywords. A REGRESSION FENCE: no
-  -- board in the pool grants a permission to a creature an affected set asks
-  -- this of.
+  -- PC.castingPermissions, a CR 601.3 ability Filter.HasAbility reads. A
+  -- regression fence: no board in the pool grants a permission to a creature an
+  -- affected set asks this of.
   Modification.GainCastingPermission _ -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.activatedAbilities or .triggeredAbilities,
-  -- which Aspect has no finer grain for than Keywords.
-  -- Filter.HasActivatedAbility reads the first list, and Filter.HasAbility
-  -- both.
-  --
-  -- Parun.ProjectionSpec's "CR 613.8a a granted activated ability puts the
-  -- creature into the Ascent's set" proves it.
+  -- PC.activatedAbilities or PC.triggeredAbilities, which
+  -- Filter.HasActivatedAbility and Filter.HasAbility read
+  -- (Parun.ProjectionSpec).
   Modification.GainAbility _ -> Set.singleton Keywords
   Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -5780,104 +5364,84 @@ modificationWrites m = case m of
   Modification.GainLentKeyword _ -> Set.singleton Keywords
   Modification.GainAbilitiesOfStickers _ -> Set.singleton Keywords
   Modification.LoseAllAbilities _ -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.activatedAbilities, which Aspect has no finer
-  -- grain for than Keywords -- Filter.HasActivatedAbility, the atom that
-  -- reads it, declares Keywords among its reads. A REGRESSION FENCE rather than
-  -- a proved behaviour: no board in the pool makes another effect's affected set
-  -- depend on a named removal, so Set.empty here leaves the suite green.
+  -- PC.activatedAbilities, which Filter.HasActivatedAbility reads. A regression
+  -- fence: no board in the pool makes another effect's affected set depend on a
+  -- named removal.
   Modification.LoseNamedAbility _ -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.keywords, which Filter.HasKeyword reads --
-  -- the same answer GainKeyword gives above, the removal being the same write. A
-  -- REGRESSION FENCE rather than a proved behaviour: no board in the pool makes
-  -- another effect's affected set depend on a keyword this arm took away, so
-  -- Set.empty here leaves the suite green.
+  -- PC.keywords, which Filter.HasKeyword reads. A regression fence, as is
+  -- LoseKeywordFamily's: no board in the pool makes another effect's affected
+  -- set depend on a keyword taken away.
   Modification.LoseKeyword _ -> Set.singleton Keywords
-  -- The same write the arm above makes, over a family's worth of keys. A
-  -- REGRESSION FENCE rather than a proved behaviour: no board in the pool makes
-  -- another effect's affected set depend on a keyword this arm took away.
   Modification.LoseKeywordFamily _ -> Set.singleton Keywords
   Modification.CantHaveKeyword _ -> Set.singleton Keywords
   Modification.SetBasePowerToughness {} -> Set.singleton PowerA
   Modification.ModifyPowerToughness {} -> Set.singleton PowerA
   Modification.SwitchPowerToughness -> Set.singleton PowerA
-  -- CR 305.7's strip writes the rules text too, and only the Replace mode strips.
+  -- CR 305.7's strip writes the rules text too, and only Replace strips.
   Modification.LandSubtype mode _ -> case mode of
     ChangeMode.Replace -> Set.fromList [Subtypes, Keywords]
     ChangeMode.InAddition -> Set.singleton Subtypes
   Modification.ChosenSubtype _ mode family -> modificationWrites (chosenSubtypeAs mode family Subtype.Type.Forest)
   Modification.CreatureSubtype {} -> Set.singleton Subtypes
   Modification.AddEverySubtype _ -> Set.singleton Subtypes
-  -- The honest answer -- the arm writes PC.subtypes and nothing else, and CR
-  -- 205.1a's last sentence is why it writes no card type -- but a regression
-  -- fence rather than a proved behaviour: no board in the pool makes another
-  -- effect's affected set depend on a subtype this arm took away, so
-  -- Set.empty here leaves the suite green too.
+  -- No card type (CR 205.1a's last sentence). A regression fence: no board in
+  -- the pool makes another effect's affected set depend on a subtype taken
+  -- away.
   Modification.LoseEverySubtype _ -> Set.singleton Subtypes
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> Set.singleton Subtypes
-  -- CR 613.8a: the arm writes PC.subtypes and nothing else. Proved by the
-  -- dan-lewis-skips-clues-armed-with-proof-already-made-equipment scenario: Dan
-  -- Lewis's "non-Equipment artifacts" depends on Armed with Proof's Equipment.
+  -- CR 613.8a (dan-lewis-skips-clues-armed-with-proof-already-made-equipment).
   Modification.Subtype {} -> Set.singleton Subtypes
-  -- The same answer, and a regression fence rather than a proved behaviour: no
-  -- board makes an affected set depend on Haunted Plate Mail's removal, which
-  -- comes with its becoming a creature, so Dan Lewis's set already excludes it.
+  -- A regression fence: Haunted Plate Mail's removal comes with its becoming a
+  -- creature, so Dan Lewis's set already excludes it.
   Modification.RemoveSubtype _ -> Set.singleton Subtypes
   Modification.ChangeWord {} -> Set.fromList [Subtypes, Keywords]
   -- Colour words alone, never a subtype.
   Modification.ChosenColorWord -> Set.singleton Keywords
-  -- CR 612.5 writes the ability lists and PC.keywords with them, which Aspect
-  -- has no finer grain for than Keywords. Not Subtypes: the type line stays
-  -- where it was (CR 612.5).
+  -- CR 612.5 writes the ability lists and PC.keywords. Not Subtypes: the type
+  -- line stays where it was.
   Modification.ExchangeTextBoxes -> Set.singleton Keywords
-  -- Writes PC.names, which no Aspect covers: dependency is within a layer (CR
-  -- 613.8a), and no layer-3 effect's affected set reads a name.
+  -- PC.names, which no Aspect covers: dependency is within a layer (CR 613.8a),
+  -- and no layer-3 effect's affected set reads a name.
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName _ -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
-  -- CR 612.6 writes the whole card: its type line, colour, keywords and
-  -- power. Not Controller, which is layer 2's.
+  -- CR 612.6 writes the whole card. Not Controller, which is layer 2's.
   Modification.HasFullText _ -> Set.fromList [Types, Subtypes, Supertypes, Colors, Keywords, PowerA]
-  -- CR 205.1a's set writes BOTH: the card types it replaces, and the subtypes it
-  -- strips along with the types that carried them.
+  -- CR 205.1a: the set strips subtypes along with the types that carried them.
   Modification.CardType mode _ -> case mode of
     ChangeMode.InAddition -> Set.singleton Types
     ChangeMode.Replace -> Set.fromList [Types, Subtypes]
-  -- The removal writes both for the set's reason, CR 205.1a giving the two one
-  -- subtype consequence.
+  -- CR 205.1a likewise.
   Modification.LoseCardType _ -> Set.fromList [Types, Subtypes]
   Modification.AddSupertype _ -> Set.singleton Supertypes
   Modification.RemoveSupertype _ -> Set.singleton Supertypes
   Modification.Colors ColorScope.AsCharacteristic _ _ -> Set.singleton Colors
-  -- Writes PC.damageColors, which no affected set reads.
+  -- PC.damageColors, which no affected set reads.
   Modification.Colors ColorScope.AsDamageSource _ _ -> Set.empty
   Modification.ChosenColor _ -> Set.singleton Colors
   Modification.SetController _ -> Set.singleton Controller
   Modification.SetControllerToSource _ -> Set.singleton Controller
-  -- Writes a rules marker which, like controllerGrants below, has no
-  -- dedicated Aspect and no reader inside the layer fold.
+  -- A rules marker with no dedicated Aspect and no reader inside the layer
+  -- fold.
   Modification.AssignCombatDamage _ -> Set.singleton Keywords
-  -- The sibling above's reason: a rules marker with no Aspect of its own.
+  -- The sibling above's reason.
   Modification.AssignCombatDamageAs {} -> Set.singleton Keywords
-  -- Writes ProjectedCharacteristics.controllerGrants, which Aspect has no
-  -- finer grain for than Keywords -- an ability-shaping write with no reader
-  -- inside the layer fold at all (Quantity.grantedToController reads it OUTSIDE
-  -- CR 613.8a's dependency question, off the finished projection). A
-  -- REGRESSION FENCE rather than a proved behaviour: no board in the pool
-  -- makes another effect's affected set depend on it.
+  -- PC.controllerGrants, read outside the layer fold
+  -- (Quantity.grantedToController), off the finished projection. A regression
+  -- fence: no board in the pool makes another effect's affected set depend on
+  -- it.
   Modification.GrantsController _ -> Set.singleton Keywords
-  -- Writes PC.tapCounts, GrantsController's reasoning: no reader inside the
-  -- layer fold (Parun.Engine.Keyword.tapsCounted reads it off the finished
-  -- projection), so a REGRESSION FENCE.
+  -- PC.tapCounts, read off the finished projection
+  -- (Parun.Engine.Keyword.tapsCounted). A regression fence likewise.
   Modification.TapsCounting {} -> Set.singleton Keywords
-  -- Writes PC.intensity, which no Aspect names: no Filter atom reads it.
+  -- PC.intensity, which no Filter atom reads.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
-  -- Writes PC.notesExiled, which no Filter atom reads.
+  -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
-  -- Writes PC.lethalDamage, which no Filter atom reads.
+  -- PC.lethalDamage, which no Filter atom reads.
   Modification.LethalDamage _ -> Set.empty
-  -- Writes PC.goadedBy, which Filter.IsGoaded reads and Aspect has no finer
-  -- grain for than Keywords.
+  -- PC.goadedBy, which Filter.IsGoaded reads under Keywords.
   Modification.Goaded _ -> Set.singleton Keywords
 
 -- Which aspects a Modification reads -- CR 613.8a clause (b)'s last limb:
@@ -5885,57 +5449,49 @@ modificationWrites m = case m of
 -- applies to" without touching what it applies to. Four shapes reach it: a
 -- quantity (changesMagnitude), a rewrite of the object's own text
 -- (changesText), a grant read off other objects (changesGrant) and a subtype
--- given (changesTypes). A new arm of any shape has to be classified here, or the
--- dependency would silently stop being seen.
+-- given (changesTypes). A new arm of any shape has to be classified here, or
+-- the dependency would silently stop being seen.
 modificationReads :: Rewrite.Modification -> Set.Set Aspect
 modificationReads m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> foldMap quantityReads p <> foldMap quantityReads t
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> quantityReads p <> quantityReads t
   Modification.GainKeyword _ -> Set.empty
-  -- Carries no Quantity either. It DOES read the receiver's mana cost, which is
-  -- printed rather than projected -- no layer writes one, so no Aspect names it
-  -- and CR 613.8a's dependency cannot turn on it.
+  -- Reads the receiver's mana cost, which no layer writes and no Aspect names.
   Modification.GainKeywordAtManaCost _ -> Set.empty
-  -- Carries no Quantity of its own; its Filter is read where the slot is matched.
+  -- Its Filter is read where the slot is matched.
   Modification.GainEnchant _ -> Set.empty
   Modification.LoseEnchant _ -> Set.empty
   Modification.GainCastingPermission _ -> Set.empty
   -- A quoted ability's quantities are read at ITS resolution.
   Modification.GainAbility _ -> Set.empty
   Modification.GainAbilitiesOfSource _ -> Set.empty
-  -- Carries no Quantity, but CR 702.1c's grant reads the keywords of the
-  -- objects its Filter matches, which layer 6 writes: a removal reaching one
-  -- of them changes what this grants (changesGrant).
+  -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
+  -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
-  -- CR 613.8a: a lend reads its lenders' abilities, which layer 6 writes
-  -- (changesGrant).
+  -- A lend reads its lenders' abilities, likewise.
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   -- A resolving lend's record, read off its lender as it resolved.
   Modification.GainLentKeyword _ -> Set.empty
   -- The objects whose stickers it reads; a sticker itself is no Aspect.
   Modification.GainAbilitiesOfStickers stickered -> filterReads stickered
   Modification.LoseAllAbilities _ -> Set.empty
-  -- Carries a name, which is not a Quantity: a grant and a removal of one
-  -- ability are independent, the later winning (CR 613.9's first example).
-  -- Parun.ActivateSpec's "CR 602.5c two Gliding Licids give the Locus two
-  -- once-each-turn animate abilities" proves it.
+  -- A grant and a removal of one ability are independent, the later winning (CR
+  -- 613.9's first example; Parun.ActivateSpec).
   Modification.LoseNamedAbility _ -> Set.empty
-  -- Carries a Keyword, whose own Filter is read where the keyword is matched.
+  -- The Keyword's own Filter is read where the keyword is matched.
   Modification.LoseKeyword _ -> Set.empty
-  -- Carries a payload-free family, so there is no Filter here to read anything.
   Modification.LoseKeywordFamily _ -> Set.empty
   Modification.CantHaveKeyword _ -> Set.empty
   Modification.SwitchPowerToughness -> Set.empty
-  -- Carries no Quantity, but the text boxes it took had the word changes older
-  -- than it (changesText): the keywords and ability lists exchangeTextBoxFrom
-  -- moves, which Aspect has no finer grain for than Keywords. Not Subtypes: CR
+  -- The text boxes it took had the word changes older than it (changesText):
+  -- the keywords and ability lists exchangeTextBoxFrom moves. Not Subtypes: CR
   -- 612.5 exchanges the rules text, so the type line stays. The edge to such a
   -- change is normally mutual, and CR 613.8b hands a dependency loop back to CR
   -- 613.7's timestamp order.
   --
   -- A regression fence: data/scenarios/projection's "CR 613.8b a text change
   -- waits for the exchange that gives it a word" turns on the text change's
-  -- reads instead, so Set.empty here leaves the suite green.
+  -- reads instead.
   Modification.ExchangeTextBoxes -> Set.singleton Keywords
   -- Its filter is put to card faces outside the fold, never to this object.
   Modification.AddNamesMatching _ -> Set.empty
@@ -5943,7 +5499,6 @@ modificationReads m = case m of
   Modification.InsertNameWords _ -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
   Modification.HasFullText _ -> Set.empty
-  -- Carries no Quantity: two bare markers.
   Modification.AssignCombatDamage _ -> Set.empty
   Modification.AssignCombatDamageAs {} -> Set.empty
   Modification.GrantsController _ -> Set.empty
@@ -5965,11 +5520,9 @@ modificationReads m = case m of
   Modification.SetCreatureSubtypesOfLastCardExiledWith criterion -> Set.fromList [Types, Subtypes] <> filterReads criterion
   Modification.Subtype {} -> Set.singleton Types
   Modification.RemoveSubtype _ -> Set.empty
-  -- Carries no Quantity, but CR 612.1's rewrite reads the object's own text:
-  -- the words it replaces are in the very aspects it writes, so an earlier
-  -- layer-3 effect can put the word there or take it away. Proved by
-  -- data/scenarios/projection's "CR 613.8b an earlier text change waits for the later
-  -- one it depends on".
+  -- CR 612.1's rewrite reads the object's own text: the words it replaces are
+  -- in the very aspects it writes, so an earlier layer-3 effect can put the
+  -- word there or take it away (data/scenarios/projection).
   Modification.ChangeWord {} -> Set.fromList [Subtypes, Keywords]
   Modification.ChosenColorWord -> Set.singleton Keywords
   Modification.CardType {} -> Set.empty
@@ -5981,9 +5534,8 @@ modificationReads m = case m of
   Modification.SetController _ -> Set.empty
   Modification.SetControllerToSource _ -> Set.empty
 
--- Which aspects evaluating a Quantity reads off a projection: filterReads for
--- the other half of a P/T modification. Everything not listed reads nothing a
--- Modification writes.
+-- Which aspects evaluating a Quantity reads off a projection. An arm answering
+-- empty reads nothing a Modification writes.
 --
 -- Over-declaring is the safe direction: this is only a screen, and the
 -- dependency itself is settled by re-evaluating the modification
@@ -5995,30 +5547,24 @@ quantityReads :: Quantity.Type.Quantity -> Set.Set Aspect
 quantityReads q = case q of
   Quantity.Type.Count c -> filterReads (Count.Type.filter c) <> aggregationReads (Count.Type.aggregation c)
   Quantity.Type.Measure measure -> measureReads measure
-  -- Intensity is not a characteristic, so no Aspect names it.
+  -- Intensity is no characteristic, so no Aspect names it.
   Quantity.Type.Intensity -> Set.empty
   -- CR 707.2: a mana cost is copiable, ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
-  -- Reads whichever of power and toughness the substitution picks, so it reads
-  -- PowerA exactly as either Measure does above.
+  -- Whichever of power and toughness the substitution picks.
   Quantity.Type.StationMeasure -> Set.singleton PowerA
-  -- Reads each permanent's controller and its controllerGrants, which
-  -- GrantsController's write declares as Keywords.
+  -- controllerGrants is declared as Keywords (GrantsController's write).
   Quantity.Type.ControllerGranted _ -> Set.fromList [Controller, Keywords]
   Quantity.Type.Arithmetic arithmetic -> foldMap quantityReads arithmetic
   Quantity.Type.AtMost atMost -> foldMap quantityReads atMost
   Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot _ a) -> quantityReads a
-  -- AgainstSlot's answer: the payload is what reads an aspect, off CR 607.2a's
-  -- linked cards rather than off a slot. Over-declaring is the safe direction
-  -- here, so the payload's reads are reported even though the cards it reads
-  -- them off are in exile and no modification this screen guards writes there.
+  -- The payload is what reads an aspect, off CR 607.2a's linked cards.
   Quantity.Type.AgainstExiledPile a -> quantityReads (AgainstExiledPile.quantity a)
   Quantity.Type.AgainstLastCardExiledWith l -> quantityReads (AgainstLastCardExiledWith.quantity l)
   Quantity.Type.Literal _ -> Set.empty
   Quantity.Type.InSlot _ -> Set.empty
   Quantity.Type.Share _ -> Set.empty
-  -- InSlot's answer: a binding is not a projected aspect, so neither half of the
-  -- slot reads one.
+  -- InSlot's answer: a binding is not a projected aspect.
   Quantity.Type.WasBound _ -> Set.empty
   Quantity.Type.BoundCount _ -> Set.empty
   Quantity.Type.UniqueVowelsOnSticker _ -> Set.empty
@@ -6032,11 +5578,9 @@ quantityReads q = case q of
   Quantity.Type.IsMonarch _ -> Set.empty
   Quantity.Type.Boons _ -> Set.empty
   Quantity.Type.HasDaytime _ -> Set.empty
-  -- Reads Player.designations, which no Modification writes, so CR 613.8a's
-  -- dependency cannot turn on it.
+  -- Player.designations, which no Modification writes.
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
-  -- Reads Player.eventTeam, fixed before the game, which no Modification
-  -- writes.
+  -- Player.eventTeam, fixed before the game.
   Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
@@ -6044,13 +5588,10 @@ quantityReads q = case q of
   Quantity.Type.TurnsBegun {} -> Set.empty
   Quantity.Type.TurnIs _ -> Set.empty
   Quantity.Type.PlayerCounters {} -> Set.empty
-  -- CR 700.5 reads three things off each permanent -- who controls it (layer 2),
-  -- its mana cost and its copiable player abilities (CR 700.5a). Only the first
-  -- is an Aspect: no Modification writes the other two, so CR 613.8a's
-  -- dependency cannot turn on them.
+  -- CR 700.5 also reads each permanent's mana cost and its copiable player
+  -- abilities (CR 700.5a), which no Modification writes.
   Quantity.Type.Devotion {} -> Set.singleton Controller
-  -- CR 700.8 reads who controls each permanent and whether it is a creature of
-  -- one of four creature types.
+  -- CR 700.8.
   Quantity.Type.PartySize _ -> Set.fromList [Controller, Types, Subtypes]
   Quantity.Type.ObjectCounters _ -> Set.empty
   Quantity.Type.ObjectCountersOfAnyKind -> Set.empty
@@ -6119,8 +5660,7 @@ quantityReads q = case q of
   Quantity.Type.AsCast _ -> Set.empty
   Quantity.Type.BlockersBeyond _ -> Set.empty
 
--- What an Aggregation reads off each member the Filter kept. Distinct card types
--- is CR 208.2a's fold over card types (layer 4); Greatest reads its Quantity's.
+-- What an Aggregation reads off each member the Filter kept.
 aggregationReads :: Aggregation.Aggregation Quantity.Type.Quantity -> Set.Set Aspect
 aggregationReads a = case a of
   Aggregation.Members -> Set.empty
@@ -6132,26 +5672,26 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.BasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.NonbasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.CreatureTypes -> Set.singleton Subtypes
-  -- measureReads' reason: no Modification writes a mana cost.
+  -- No Modification writes a mana cost.
   Aggregation.Distinct DistinctOf.ManaValues -> Set.empty
   Aggregation.Distinct DistinctOf.ManaCosts -> Set.empty
   Aggregation.Distinct DistinctOf.Powers -> Set.singleton PowerA
   Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> Set.singleton Subtypes
-  -- CR 109.3 lists no counters among the characteristics, HasCounters' reason.
+  -- CR 109.3 lists no counters among the characteristics.
   Aggregation.Distinct DistinctOf.CounterKinds -> Set.empty
-  -- CR 201.1's names have no Aspect, HasName's reason in filterReads.
+  -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
   Aggregation.MostSharing trait -> traitReads trait
-  -- CR 201.1's names have no Aspect, HasName's reason in filterReads.
+  -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty
   Aggregation.Greatest q -> quantityReads q
   Aggregation.Total q -> quantityReads q
 
--- What could move `c`'s affected set -- Nothing when nothing can. A TheseObjects
--- set names ids (CR 611.2c) and an Attached one reads its source's attachment
--- (CR 303.4m), neither of which a modification writes; and a filter reading no
--- projected aspect has nothing to change. CR 613.6's memo is a third, per object
--- and so kept in the fold.
+-- What could move `c`'s affected set -- Nothing when nothing can. A
+-- TheseObjects set names ids (CR 611.2c) and an Attached one reads its source's
+-- attachment (CR 303.4m), neither of which a modification writes; and a filter
+-- reading no projected aspect has nothing to change. CR 613.6's memo also
+-- settles a set, per object and so in the fold (decidedAt).
 movableAspects :: Gathered -> Maybe (Set.Set Aspect)
 movableAspects c =
   let moved aspects = if Set.null aspects then Nothing else Just aspects
@@ -6162,8 +5702,8 @@ movableAspects c =
         Affected.Matching f -> readsOf f
         Affected.MatchingAnywhere f -> readsOf f
         Affected.MatchingOffBattlefield f _ amount -> moved (filterReads f <> foldMap quantityReads amount)
-        -- Always movable, whatever the filter reads: the set is narrowed by WHO
-        -- CONTROLS each candidate, and layer 2 writes Controller (CR 613.1b).
+        -- Whatever the filter reads: the set is narrowed by WHO CONTROLS each
+        -- candidate, and layer 2 writes Controller (CR 613.1b).
         Affected.AttachedPlayerControls f -> Just (Set.insert Controller (filterReads f))
         -- Names nothing to move (affectsWith).
         Affected.PlayedThisWay _ -> Nothing
@@ -6176,10 +5716,10 @@ staticallyMovable :: Set.Set Aspect -> Gathered -> Bool
 staticallyMovable written c = gDefining c || maybe False (not . Set.disjoint written) (movableAspects c)
 
 -- The aspects an object's own characteristic-defining abilities write as `lyr`
--- begins (projectDecidingFrom's seedFor), which the layers below it do not show:
--- a set reading another object's needs `resolve`'s running board.
--- A REGRESSION FENCE: Set.empty throughout leaves Parun.ProjectionSpec and the
--- cr-613 scenarios green (2026-12-24).
+-- begins (projectDecidingFrom's seedFor), which the layers below it do not
+-- show: a set reading another object's needs `resolve`'s running board. A
+-- regression fence: Set.empty throughout leaves Parun.ProjectionSpec and the
+-- cr-613 scenarios green.
 seedWrites :: Layer.Layer -> Set.Set Aspect
 seedWrites lyr = case lyr of
   Layer.Type -> Set.singleton Subtypes
@@ -6206,20 +5746,18 @@ reachOnly c =
         Affected.AttachedPlayerControls _ -> Nothing
         Affected.PlayedThisWay _ -> Nothing
 
--- The aspects one effect's parts at a layer write, and the aspects their
--- quantities read. Both halves of CR 613.8a's clause (b) are asked of the whole
--- unit, that being CR 613.8's own unit -- see effectUnits below.
+-- The aspects one effect's parts at a layer write, and the aspects they read:
+-- CR 613.8's unit is the whole effect (effectUnits).
 unitWrites :: NonEmpty.NonEmpty Gathered -> Set.Set Aspect
 unitWrites = foldMap (modificationWrites . gModification)
 
 unitReads :: NonEmpty.NonEmpty Gathered -> Set.Set Aspect
 unitReads = foldMap (modificationReads . gModification)
 
--- CR 613.8's unit is an EFFECT, not a modification, and CR 613.6 calls one
--- ability's modifications the parts of that effect. gatherStatic emits one
--- ability's parts contiguously and keys them alike, and filtering by layer
--- preserves that order, so adjacency finds a unit. A Nothing key is always a
--- unit of one.
+-- CR 613.8's unit is an EFFECT, and CR 613.6 calls one ability's modifications
+-- the parts of that effect. gatherStatic emits one ability's parts contiguously
+-- and keys them alike, and filtering by layer preserves that order, so
+-- adjacency finds a unit. A Nothing key is always a unit of one.
 effectUnits :: [Gathered] -> [NonEmpty.NonEmpty Gathered]
 effectUnits =
   let sameEffect a b = case (gEffect a, gEffect b) of
@@ -6230,8 +5768,8 @@ effectUnits =
 -- One effect, as CR 613.8's ordering asks about it. Two shapes reach it: a card
 -- effect's parts at this layer, and an object's own P/T-defining ability at
 -- layer 7a, because CR 613.8a's clause (c) admits a dependency between two
--- characteristic-defining abilities and a CDA is not a Gathered candidate
--- (applyCharacteristicPT says why).
+-- characteristic-defining abilities and a P/T-defining one is no Gathered
+-- candidate (applyCharacteristicPT says why).
 --
 -- Clause (c)'s other half is uDefining: `resolve` orders a layer's CDAs among
 -- themselves before any other unit (CR 613.3), so no dependency crosses the
@@ -6263,8 +5801,7 @@ data Unit = MkUnit
     uTookText :: Bool,
     -- grantSources, of every part.
     uGrantSources :: Maybe [GrantSource],
-    -- The Lenders are the lent-from objects as the order has left them; see
-    -- applyUnit.
+    -- The Lenders are the lent-from objects as the order has left them.
     uApply :: Count.ViewOf -> Lenders -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
   }
 
@@ -6304,23 +5841,22 @@ data TypeWalk = MkTypeWalk
   }
 
 -- CR 613.8a: another object's characteristics as the layer being folded has so
--- far left them, where the fold is tracking that object -- Nothing where it is
--- not, and the caller falls back to its text.
+-- far left them; Nothing where the fold is not tracking it, and the caller
+-- falls back to its text.
 type Lenders = ObjectId.ObjectId -> Maybe PC.ProjectedCharacteristics
 
--- CR 612.5: is this an exchange of text boxes?
+-- CR 612.5.
 exchangesText :: Rewrite.Modification -> Bool
 exchangesText m = case m of
   Modification.ExchangeTextBoxes -> True
   _ -> False
 
--- Which aspects a P/T-defining ability's two quantities read -- modificationReads
--- for CR 613.4a's sublayer, and over-declaring for the same reason.
+-- modificationReads for CR 613.4a's sublayer, over-declaring likewise.
 definingReads :: CharacteristicPT.CharacteristicPT -> Set.Set Aspect
 definingReads cda = quantityReads (CharacteristicPT.power cda) <> quantityReads (CharacteristicPT.toughness cda)
 
--- CR 613: apply continuous effects layer by layer, ascending. Within a layer, CR
--- 613.8's dependency ordering falling back to CR 613.7 timestamp order. CR
+-- CR 613: apply continuous effects layer by layer, ascending. Within a layer,
+-- CR 613.8's dependency ordering falling back to CR 613.7 timestamp order. CR
 -- 613.8's EXISTENCE dependency is asked there in layer 4 alone (CR 305.7), and
 -- by layerSixGate for layer 6. design.md section 2.5.
 project :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
@@ -6336,9 +5872,9 @@ project oid gs = projectFrom (gather gs) oid gs
 -- sides had left out. A card exiled face down shows the card too (CR 406.3), on
 -- a board where it is not.
 --
--- data/scenarios/visibility proves each road, and
+-- (data/scenarios/visibility;
 -- data/scenarios/mutate/cr-731-2a-a-face-down-pile-infinite-reflection-made-a-copy-is-revealed-with-its-.json
--- a merge's under a later stamp.
+-- for a merge's under a later stamp.)
 projectShown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectShown oid gs = project oid (shownBoard oid gs)
 
@@ -6386,16 +5922,14 @@ objectSnapshotFrom cands oid gs =
 -- layer-bounded view, a count reads the printed value of a characteristic
 -- another CDA defines at this same sublayer; handed `resolve`'s running board,
 -- it reads the defined one, which projectDeciding chooses only when this
--- object's own CDA can tell them apart (definingMovable).
--- data/scenarios/projection's "CR 613.8a a P/T-defining ability reads the power
--- another one defines" proves it, and its CR 613.8b sibling that the loop falls
--- back to timestamp order.
+-- object's own CDA can tell them apart (definingMovable;
+-- data/scenarios/projection).
 --
 -- Quantity.determine rather than setPT, because CR 208.2a makes a CDA always
--- produce a number: an undeterminable one is a 0/0 that CR 704.5f buries.
+-- produce a number: an undeterminable one is 0.
 --
 -- CR 604.3a(3): the Filter.Context is the object's own controller, with its own
--- bindings for slots (SourceContext.staticContext).
+-- bindings for slots.
 applyCharacteristicPT :: Count.ViewOf -> GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCharacteristicPT viewOf gs oid pc = case PC.characteristicPT pc of
   Nothing -> pc
@@ -6432,42 +5966,40 @@ projectDeciding admits cands =
   let forObject = projectDecidingFrom View.controlGrants noncreaturePT View.copiableCharacteristics admits cands
    in \oid gs -> Bifunctor.second fst (forObject oid gs)
 
--- CR 612.1: an object's own text box -- its copiable values while it exists,
--- and CR 608.2h's record of them once it has left.
+-- CR 612.1: an object's own text box, or CR 608.2h's record of it once the
+-- object has left.
 textBoxSeed :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 textBoxSeed oid gs = maybe (View.copiableCharacteristics oid gs) LastKnown.copiable (Game.lastKnownOf oid gs)
 
--- projectDeciding with its closing gate and its CR 613.2c seed named: `snapshot`
--- departs from the gate, and printedTextOf from copiableCharacteristics. `grantsOf`
--- is View.controlGrants, or the list a caller already holds for this `gs`. The
--- TypeWalk is Nothing where layer 4 held nothing `resolve` could reorder.
+-- projectDeciding with its closing gate and its CR 613.2c seed named.
+-- `grantsOf` is View.controlGrants, or the list a caller already holds for this
+-- `gs`. The TypeWalk is Nothing where layer 4 held nothing `resolve` could
+-- reorder.
 projectDecidingFrom :: (GameState.GameState -> [View.ControlGrant]) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, (Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool, Maybe TypeWalk))
 -- Candidates-in, then a worker taking the object: everything derived from the
 -- candidate list alone is bound before `oid`, so projectAll shares it.
 projectDecidingFrom grantsOf finish seedOf admits cands =
-  let -- Layers 4, 5 and 7a are always visited, even with no gathered effect there:
-      -- an object's own CDAs are not gathered candidates.
+  let -- Layers 4, 5 and 7a are always visited, even with no gathered effect
+      -- there: what seedFor applies is not gathered.
       layers = filter admits (Set.toAscList (Set.insert Layer.Type (Set.insert Layer.Color (Set.insert Layer.CharacteristicPT (Set.fromList (fmap gLayer cands))))))
       -- CR 208.4b: base power and toughness are what the layers through 7b
-      -- leave, so the fold stamps them between the two halves. A projection
-      -- bounded below 7c stamps its own numbers, which is that bound's answer.
+      -- leave. A projection bounded below 7c stamps its own numbers.
       (throughSetPT, fromModify) = span (< Layer.ModifyPT) layers
-      -- CR 208.2: and the printed ones are what the layers through 7a leave.
+      -- CR 208.2: the printed ones are what the layers through 7a leave.
       (throughDefining, setting) = span (< Layer.SetPT) throughSetPT
       -- The layers CR 613.8 could reorder anything in: those holding an effect
-      -- whose affected set something in that layer can move, and those holding
-      -- an effect whose MAGNITUDE another can move. Deliberately coarser than
-      -- the fold's own test, so it over-admits -- costing the general path,
-      -- never a different answer.
+      -- whose affected set, or whose MAGNITUDE, something in that layer can
+      -- move. Deliberately coarser than the fold's own test, so it over-admits
+      -- -- costing the general path, never a different answer.
       movableLayers = Set.unions [Set.fromList (fmap gLayer (filter movedInItsLayer cands)), countingLayers, if stripping then Set.singleton Layer.Type else Set.empty]
       movedInItsLayer c = staticallyMovable (writtenAt (gLayer c) <> seedWrites (gLayer c)) c
-      -- CR 305.7 / 613.8a: could a land-subtype set end an ability here before it
-      -- starts? Not once landTypesSettled has answered and ordered layer 4.
+      -- CR 305.7 / 613.8a: could a land-subtype set end an ability here before
+      -- it starts? Not once landTypesSettled has answered and ordered layer 4.
       stripping = Foldable.any (\c -> setsLandSubtype (gModification c) && Maybe.isNothing (gOrder c)) cands && Foldable.any strippable cands
       -- CR 613.8a clause (b)'s "what it does to" limb, screened statically: a
-      -- layer holding an effect whose quantities read an aspect that same layer
-      -- writes. Same-layer is the whole of it -- a count reading only EARLIER
-      -- layers is answered exactly by the bounded view. Over-admits harmlessly.
+      -- layer holding an effect that reads an aspect that same layer writes.
+      -- Same-layer is the whole of it -- a count reading only EARLIER layers is
+      -- answered exactly by the bounded view. Over-admits harmlessly.
       countingLayers = Set.fromList (fmap gLayer (filter countsItsOwnLayer cands))
       writesByLayer = Map.fromListWith Set.union (fmap (\c -> (gLayer c, modificationWrites (gModification c))) cands)
       writtenAt lyr = Map.findWithDefault Set.empty lyr writesByLayer
@@ -6478,7 +6010,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- key): one whose set names its objects outright (reachOnly) is filed
       -- under each of them, every other one under all. A candidate filed
       -- elsewhere never applies to the object, so skipping it answers the same,
-      -- and spares asking n Kird Apes' sets of each of n objects.
+      -- and spares asking n sets of each of n objects.
       indexed = zip [0 :: Int ..] cands
       openAt = Map.fromListWith Map.union (fmap (\(i, c) -> (gLayer c, Map.singleton i c)) (filter (Maybe.isNothing . reachOnly . snd) indexed))
       namedAt =
@@ -6494,23 +6026,21 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       unreached lyr o = Map.notMember lyr openAt && maybe True (Map.notMember o) (Map.lookup lyr namedAt)
       forObject oid gs =
         let -- One grant walk per projected object, shared by every affected-set
-            -- decision and every peer view and snapshot the fold takes for it,
-            -- and none where the caller holds one already. A thunk, so an
-            -- object no effect is asked about pays nothing.
+            -- decision, peer view and snapshot the fold takes for it. A thunk,
+            -- so an object no effect is asked about pays nothing.
             grants = grantsOf gs
-            -- A layer nothing reaches this object in, on almost every board
-            -- almost every one, leaves it what it defines itself.
+            -- A layer nothing reaches this object in, almost every one, leaves
+            -- it what it defines itself.
             applyLayer (partial, settled) lyr
               | Set.notMember lyr movableLayers && unreached lyr oid && (lyr /= Layer.CharacteristicPT || Maybe.isNothing (PC.characteristicPT partial)) =
                   let seeded = noValueAt lyr (applyDefining lyr gs oid partial)
                    in seq seeded (seeded, settled)
               | otherwise = applyReached (partial, settled) lyr
             applyReached (partial, (decided, walked)) lyr =
-              let -- This layer's candidates, shared by the three readers below that
-                  -- ask for them.
+              let -- This layer's candidates, shared by the readers below.
                   here = filter (\c -> gLayer c == lyr) cands
-                  -- What a Count sees when nothing at this layer can move it: the
-                  -- layers strictly below (CR 613.1).
+                  -- What a Count sees when nothing at this layer can move it:
+                  -- the layers strictly below (CR 613.1).
                   bounded = viewUpToGiven grants lyr cands gs
                   -- CR 613.3: characteristic-defining abilities first, within
                   -- the layer they define: subtype 4, colour 5, P/T 7a.
@@ -6523,29 +6053,25 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                     Layer.CharacteristicPT | not definingMovable -> applyCharacteristicPT bounded gs o p
                     _ -> applyDefining lyr gs o p
                   -- CR 208.5 on the projected object's own running partial, at
-                  -- the same sublayer gate viewOfBoard and viewUpTo read it
-                  -- through: a creature whose only source of a P/T value CR
-                  -- 305.7 stripped is a 0 from layer 7b on, so CR 613.4c's
+                  -- the sublayer gate viewOfBoard and viewUpTo read it through:
+                  -- a creature whose only source of a P/T value CR 305.7
+                  -- stripped is a 0 from layer 7b on, so CR 613.4c's
                   -- modification has something to add to instead of being
                   -- discarded (addPT's Nothing arm). The final noValuePT would
-                  -- be too late for that. Parun.PowerToughnessSpec's Glorious
-                  -- Anthem case proves it.
+                  -- be too late (Parun.PowerToughnessSpec).
                   --
-                  -- The sublayer gate here is a regression fence: seedFor has
-                  -- already run applyCharacteristicPT by the time layer 7a
-                  -- reaches this, so widening the bound to noValueAt
-                  -- Layer.SwitchPT left the suite green (2026-08-27). It is
-                  -- `lyr` so that the accumulator and the two views that read
-                  -- it cannot drift.
+                  -- The sublayer gate is a regression fence, seedFor having
+                  -- already run applyCharacteristicPT at layer 7a. It is `lyr`
+                  -- so that the accumulator and the two views that read it
+                  -- cannot drift.
                   seeded = noValueAt lyr (seedFor oid partial)
-                  -- `seeded` as appliesTo judges a partial, for the branch below
-                  -- where nothing is movable.
+                  -- `seeded` as appliesTo judges a partial, where nothing is
+                  -- movable.
                   gatedSeed = noncreaturePT oid gs seeded
                   -- CR 613.6: the affected set is asked once per effect, at the
                   -- lowest layer it reaches, and remembered for its other
-                  -- layers. Object-parameterised, like applyUnit and applyOne
-                  -- below: the dependency scan asks all three about every
-                  -- object.
+                  -- layers. Object-parameterised: the dependency scan asks
+                  -- about every object.
                   --
                   -- View-parameterised, so a filter reading another object,
                   -- such as an Aura's host (CR 701.3a), reads `resolve`'s
@@ -6555,8 +6081,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- The partial is judged through CR 208.3's gate, which every
                   -- board's accumulator leaves to its readers (see `snapshot`).
                   -- A regression fence, like gatedSeed's and
-                  -- changesMagnitude's: dropping all three leaves the suite
-                  -- green (2026-10-05).
+                  -- changesMagnitude's.
                   appliesTo viewOf o ds pc u = case uEffect u of
                     Just k | Just answer <- Map.lookup k ds -> answer
                     _ -> affectsWith grants viewOf (uSource u) o (uAffected u) (noncreaturePT o gs pc) gs
@@ -6566,18 +6091,18 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- it cannot see the effect's own work on a sibling.
                   --
                   -- CR 205.3d is asked against the card types the whole unit
-                  -- gives, computed before any part of it is applied
-                  -- (correspondsTo), so a card may name the subtype ahead of
-                  -- the card type that licenses it, as Song of the Dryads does.
+                  -- gives, computed before any part of it is applied, so a card
+                  -- may name the subtype ahead of the card type that licenses
+                  -- it, as Song of the Dryads does.
                   applyUnit viewOf lenders o pc cs =
                     let parts = NonEmpty.toList cs
                         unitTypes = Foldable.foldl' (\ts c -> cardTypesAfter (gModification c) ts) (PC.cardTypes pc) parts
                         -- A thunk: an effect that lends nothing pays nothing.
                         lenderOf other = Maybe.fromMaybe (textAt gs other) (lenders other)
                      in Foldable.foldl' (\p c -> applyModification lenderOf viewOf (gSource c) (gTimestamp c) gs o unitTypes (gAffected c) (gModification c) p) pc parts
-                  -- A gathered effect's parts at this layer, as CR 613.8's ordering
-                  -- asks about them. The head part answers for the unit's affected
-                  -- set and its timestamp (CR 613.6, CR 613.7a).
+                  -- A gathered effect's parts at this layer. The head part
+                  -- answers for the unit's affected set and its timestamp (CR
+                  -- 613.6, CR 613.7a).
                   unitOf cs =
                     let c = NonEmpty.head cs
                      in MkUnit
@@ -6603,8 +6128,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- alone, which is why nothing can move it.
                   --
                   -- uApply reads the CDA back off the partial it is handed
-                  -- rather than closing over `cda`, so the one unit answers for
-                  -- whatever `resolve`'s running board holds for that object.
+                  -- rather than closing over `cda`, so it answers for whatever
+                  -- `resolve`'s running board holds.
                   definingUnitOf o ts cda =
                     MkUnit
                       { uEffect = Nothing,
@@ -6637,21 +6162,18 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           Nothing -> ds
                           Just k -> Map.insert k answer ds
                      in (if answer then uApply u viewOf lenders o pc else pc, ds2)
-                  -- Every other battlefield object's state as this layer
-                  -- begins, so all of them derive the same order. Lazy, and
-                  -- scanned after the projected object. Terminates because a
-                  -- snapshot admits strictly fewer layers.
+                  -- Every other reachable object's state as this layer begins,
+                  -- so all of them derive the same order. Lazy. Terminates
+                  -- because a snapshot admits strictly fewer layers.
                   --
                   -- Ungated: CR 208.3's noncreature P/T gate is applied by each
                   -- reader, since layer 4 can make a permanent with printed
                   -- numbers a creature partway through this layer
-                  -- (Parun.ProjectionSpec's "CR 613.8a a set reading power
-                  -- depends on animating a Vehicle").
+                  -- (Parun.ProjectionSpec).
                   --
                   -- CR 208.5's substitution comes before applyUnit runs, or
                   -- addPT's Nothing arm discards CR 613.4c's modification
-                  -- (Parun.PowerToughnessSpec's "CR 208.5 mid-fold under an
-                  -- anthem").
+                  -- (Parun.PowerToughnessSpec).
                   snapshot o =
                     let (p, (d, _)) = projectDecidingFrom (const grants) (\_ _ -> id) View.copiableCharacteristics (\l -> admits l && l < lyr) cands o gs
                      in (noValueAt lyr (seedFor o p), d)
@@ -6663,9 +6185,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- set, and CR 613.1 names no zone, so the range is the
                   -- battlefield plus every object this layer's candidates can
                   -- reach. No wider: an object no same-layer effect applies to
-                  -- has the same state on the running board as under the bound,
-                  -- and paying for every library card on every board would cost
-                  -- for nothing.
+                  -- has the same state on the running board as under the bound.
                   --
                   -- And the sources whose rules text CR 305.7 could take,
                   -- should one be off the battlefield mid-entry (CR 614.12).
@@ -6673,12 +6193,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   strippedSources = if strippingHere then Set.fromList (fmap gSource (filter strippable cands)) else Set.empty
                   strippingHere = lyr == Layer.Type && stripping
                   -- CR 604.3 / 613.4a: where this object's own CDA reads power,
-                  -- every object off the battlefield whose CDA defines one --
-                  -- Mastercraft Raptor totalling the power of a Tarmogoyf it was
-                  -- crafted from, which no other effect at this sublayer reaches.
-                  -- Empty on every other projection, which keeps the walk over
-                  -- every object off the hot path. Parun.ActivateSpec's Tarmogoyf
-                  -- case is the proof.
+                  -- every object off the battlefield whose CDA defines one,
+                  -- which no other effect at this sublayer reaches
+                  -- (Parun.ActivateSpec). Empty on every other projection,
+                  -- which keeps the walk over every object off the hot path.
                   definingReach =
                     if definingMovable
                       then Set.filter (Maybe.isJust . PC.characteristicPT . (\z -> View.copiableCharacteristics z gs)) (Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs))
@@ -6708,13 +6226,13 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                            in resolve applied (forget (pc, ds)) (fmap forget others) (filter (flip Set.notMember gone . fst) pending)
                     _ ->
                       let -- One applicability answer per effect per round per
-                          -- object, shared by the dependency scan -- this is the
-                          -- hot loop. CR 613.6 makes the head part answer for the
-                          -- unit.
+                          -- object, shared by the dependency scan -- this is
+                          -- the hot loop. CR 613.6 makes the head part answer
+                          -- for the unit.
                           answersAt o p d = fmap (Bifunctor.second (appliesTo view o d p)) pending
                           answerFor ans i = Maybe.fromMaybe False (List.lookup i ans)
-                          -- The board as it stands: every battlefield object plus
-                          -- the projected one, which need not be there.
+                          -- The board as it stands: every reachable object plus
+                          -- the projected one.
                           running = Map.insert oid (pc, ds) others
                           -- What a Count sees: the layers below and this
                           -- layer's effects that have already applied. No
@@ -6727,8 +6245,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- A peer's own peers come off the same board: read
                           -- through fullView, an Equipment's host's attachments
                           -- re-project the Equipment from inside its own fold,
-                          -- and Parun.ProjectionSpec's Synthetic Gilded Trellis
-                          -- case never finishes.
+                          -- and the fold never finishes (Parun.ProjectionSpec).
                           viewOfBoard board o = case Map.lookup o board of
                             Just (p, _) -> Just (View.viewOfCharacteristics (viewOfBoard board) o (noValueAt lyr (noncreaturePT o gs p)) (View.controllerOf o gs) (View.countersOf o gs) gs)
                             Nothing -> bounded o
@@ -6746,11 +6263,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- and the application is thrown away.
                           --
                           -- `after` and `afterView` come from the caller so the
-                          -- board is built once per pair rather than once per
-                          -- object; an id outside `after` cannot arise, since
-                          -- appliedEverywhere maps over the same `running` that
-                          -- `boards` is built from. Reached only when `a`'s
-                          -- filter can read a second projection.
+                          -- board is built once per pair; an id outside `after`
+                          -- cannot arise, since appliedEverywhere maps over the
+                          -- same `running` that `boards` is built from.
                           changesAt after afterView (i, a) (o, p, d, ans) =
                             not (decidedAt d a)
                               && appliesTo afterView o d (maybe p fst (Map.lookup o after)) a /= answerFor ans i
@@ -6764,11 +6279,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             not (decidedAt d a)
                               && answerFor ans j
                               && appliesTo view o d (uApply b view lenders o p) a /= answerFor ans i
-                          -- `a` depends on `b` when that holds ANYWHERE: CR 613.8a
-                          -- asks about the whole affected SET, which is also how CR
-                          -- 613.8b's loop becomes visible. Clause (c)'s CDA
-                          -- exclusion needs no test -- layer 7a's units are all
-                          -- CDAs and no other layer holds one (Unit); clause (b)'s
+                          -- `a` depends on `b` when that holds ANYWHERE: CR
+                          -- 613.8a asks about the whole affected SET, which is
+                          -- also how CR 613.8b's loop becomes visible. Clause
+                          -- (c)'s CDA exclusion is `tier`'s; clause (b)'s
                           -- "existence" limb is endsAbility's.
                           movesSet x@(_, a) (j, b) =
                             case uMovable a of
@@ -6778,12 +6292,13 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                   && if affectedReadsPeers (uAffected a)
                                     then let after = appliedEverywhere b in Foldable.any (changesAt after (viewOfBoard after) x) boards
                                     else Foldable.any (changesHere b j x) boards
-                          -- CR 613.8a clause (b)'s LAST limb: applying `b` changes
-                          -- what `a` does to the things it applies to. Only a
-                          -- magnitude can move, so what is compared is the P/T `a`
-                          -- writes from the SAME base under two views, judged only
-                          -- where `a` applies. No decidedAt gate, unlike changesAt:
-                          -- a settled set says nothing about magnitude.
+                          -- CR 613.8a clause (b)'s LAST limb: applying `b`
+                          -- changes what `a` does to the things it applies to.
+                          -- Here a magnitude, so what is compared is the P/T
+                          -- `a` writes from the SAME base under two views,
+                          -- judged only where `a` applies. No decidedAt gate,
+                          -- unlike changesAt: a settled set says nothing about
+                          -- magnitude.
                           changesMagnitude (i, a) (_, b) =
                             Set.member PowerA (uWrites a)
                               && let after = appliedEverywhere b
@@ -6801,11 +6316,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           --
                           -- Between two CR 612 word swaps the test is exact:
                           -- over-admitting turns a one-way dependency into a
-                          -- loop that CR 613.8b hands back to timestamp order,
-                          -- which data/scenarios/projection's "CR 613.8b a swap
-                          -- waits for the later one that makes its word" proves
-                          -- wrong. Against an exchange it over-admits
-                          -- harmlessly.
+                          -- loop that CR 613.8b hands back to timestamp order
+                          -- (cr-613-8b-a-swap-waits-for-the-later-one-that-makes-its-word).
+                          -- Against an exchange it over-admits harmlessly.
                           --
                           -- The compared fields are the text box (CR 612.1),
                           -- not the whole record: PC.wordChanges and
@@ -6813,8 +6326,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- change that rewrites nothing, so including them
                           -- would make every text change look like a change to
                           -- every other. The static, player and rule-ability
-                          -- lists are text too ("CR 613.8b a Hack on the Piker
-                          -- waits for Kird Ape's text", and for the player list
+                          -- lists are text too
+                          -- (cr-613-8b-a-hack-on-the-piker-waits-for-kird-ape-s-text,
                           -- cr-613-8b-an-evolution-on-the-piker-waits-for-the-edgewalker-s-text);
                           -- no text change rewrites a special action.
                           --
@@ -6842,13 +6355,11 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                 reachesWord = case (uWordSwap a, uWordSwap b) of
                                   (Just (from, _), Just (bFrom, bTo)) -> from == bFrom || from == bTo
                                   _ -> True
-                                -- CR 612.5: an exchange took each text box as
-                                -- it began, so only an effect older than it is
-                                -- part of what it does. The scenarios
-                                -- cr-613-8b-kird-ape-s-hack-and-the-exchange-loop-back-to-timestamp-order
-                                -- and
-                                -- cr-612-5-a-later-hack-on-one-kird-ape-leaves-the-other-alone
-                                -- prove the two sides.
+                                -- CR 612.5: an exchange took each text box as it
+                                -- began, so only an effect older than it is part
+                                -- of what it does
+                                -- (cr-613-8b-kird-ape-s-hack-and-the-exchange-loop-back-to-timestamp-order,
+                                -- cr-612-5-a-later-hack-on-one-kird-ape-leaves-the-other-alone).
                                 couldTake = not (uTookText a) || uTimestamp b < uTimestamp a
                              in lyr == Layer.Text
                                   && couldTake
@@ -6861,8 +6372,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                           && textOf (uApply b view lenders o p) /= textOf p
                                     )
                                     boards
-                          -- `b` applied to every object whose set holds it, judged
-                          -- against the board as it stands (CR 613.6).
+                          -- `b` applied to every object whose set holds it,
+                          -- judged against the board as it stands (CR 613.6).
                           appliedEverywhere = appliedOver running
                           appliedOver board b =
                             let viewOf = viewOfBoard board
@@ -6876,12 +6387,11 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           --
                           -- Screened next on the lenders `b` applies to: a lend
                           -- of cards in exile never forces the board against an
-                          -- effect on the battlefield. The screen stands only
-                          -- where that Filter reads nothing `b` writes. The
-                          -- scenarios
-                          -- cairn-wanderer-finds-nothing-yixlid-jailer-took and
-                          -- manascape-refractor-waits-for-joiner-adept-s-grant
-                          -- prove the two.
+                          -- effect on the battlefield
+                          -- (cairn-wanderer-finds-nothing-yixlid-jailer-took).
+                          -- The screen stands only where that Filter reads
+                          -- nothing `b` writes
+                          -- (manascape-refractor-waits-for-joiner-adept-s-grant).
                           changesGrant (i, a) (_, b) =
                             Set.member Keywords (uReads a)
                               && Set.member Keywords (uWrites b)
@@ -6914,11 +6424,11 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           --
                           -- `a` is compared over one base, `b` moving only the
                           -- card types and the view, so a subtype `b` itself
-                          -- gives or takes is no dependency. The scenario
-                          -- cr-613-7-a-newer-darksteel-mutation-replaces-the-knight-an-older-dub-gave
-                          -- proves it. PC.lostRulesText is CR 305.7's strip,
-                          -- all that shows on a land already of the set type:
-                          -- cr-613-8a-a-forest-one-with-the-stars-made-no-land-keeps-its-ability-under-a-jinx-to-forest.
+                          -- gives or takes is no dependency
+                          -- (cr-613-7-a-newer-darksteel-mutation-replaces-the-knight-an-older-dub-gave).
+                          -- PC.lostRulesText is CR 305.7's strip, all that
+                          -- shows on a land already of the set type
+                          -- (cr-613-8a-a-forest-one-with-the-stars-made-no-land-keeps-its-ability-under-a-jinx-to-forest).
                           changesTypes (i, a) (_, b) =
                             lyr == Layer.Type
                               && let after = appliedEverywhere b
@@ -6932,10 +6442,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                        )
                                        boards
                           -- CR 613.8a relates effects only, and a counter is
-                          -- not one (CR 122.1), so it and Snowblind's Y keep CR
-                          -- 613.7c's timestamp order:
-                          -- data/scenarios/snowblind-applies-before-a-later-minus-one-counter.json
-                          -- proves it.
+                          -- not one (CR 122.1), so it keeps CR 613.7c's
+                          -- timestamp order
+                          -- (data/scenarios/snowblind-applies-before-a-later-minus-one-counter.json).
                           waitsOnOne x@(i, a) y@(j, b) =
                             j /= i
                               && not (uCounter a || uCounter b)
@@ -6946,10 +6455,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                  )
                           -- CR 613.8a clause (b)'s "existence": applying `b`
                           -- sets the land subtype of `a`'s source, which
-                          -- removes the ability generating `a` (CR 305.7). The
-                          -- scenario
-                          -- cr-613-8a-spreading-seas-on-an-ashaya-animated-magus-of-the-moon-ends-it
-                          -- proves it.
+                          -- removes the ability generating `a` (CR 305.7;
+                          -- cr-613-8a-spreading-seas-on-an-ashaya-animated-magus-of-the-moon-ends-it).
                           --
                           -- Asked of the board as it stands, and of the one `b`
                           -- will meet once the effects it waits for have
@@ -6982,16 +6489,13 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           dependsOnOne x y = waitsOnOne x y || endsAbility x y
                           -- CR 613.3: the CDAs still pending go first, and CR
                           -- 613.8a(c) lets a dependency join only two of them,
-                          -- so the scan below runs over that tier alone.
-                          -- data/scenarios'
-                          -- conspiracy-makes-a-later-stonework-packbeast-only-the-chosen-type
-                          -- proves it.
+                          -- so the scan below runs over that tier alone
+                          -- (conspiracy-makes-a-later-stonework-packbeast-only-the-chosen-type).
                           tier = case filter (uDefining . snd) pending of
                             [] -> pending
                             defining -> defining
                           ready = filter (\a -> not (Foldable.any (dependsOnOne a) tier)) tier
-                          -- The dependency edges, built only when the whole round
-                          -- is blocked.
+                          -- Built only when the whole round is blocked.
                           edges = Map.fromList (fmap (\a@(i, _) -> (i, fmap fst (filter (dependsOnOne a) tier))) tier)
                           reach seen queue = case queue of
                             [] -> seen
@@ -7009,8 +6513,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             [] -> case filter onCycle tier of
                               [] -> tier
                               cyclic -> cyclic
-                          -- CR 613.7a gives every part of one ability the source
-                          -- permanent's timestamp.
+                          -- CR 613.7a gives every part of one ability one
+                          -- timestamp.
                           (chosen, next) =
                             if ordered
                               then Foldable.minimumBy (Ord.comparing (uOrder . snd)) pending
@@ -7018,13 +6522,11 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                        in resolve (chosen : applied) (applyOne view lenders oid (pc, ds) next) (Map.mapWithKey (\o st -> applyOne view lenders o st next) others) (filter ((/= chosen) . fst) pending)
                   -- Has landTypesSettled ordered this layer already?
                   ordered = lyr == Layer.Type && Foldable.all (Maybe.isJust . gOrder) here
-                  -- Is there anything at this layer CR 613.8 could reorder?
                   movableHere = Set.member lyr movableLayers || definingMovable
                   -- CR 613.8a clause (c) at layer 7a: two P/T-defining
                   -- abilities can depend on each other, so the general path is
                   -- needed exactly when this object's own CDA reads the pair.
-                  -- Over-admits, and answers False for almost every projection,
-                  -- which keeps `resolve` off this sublayer.
+                  -- Over-admits, and answers False for almost every projection.
                   --
                   -- One object's own reading is the whole test: layer 7a writes
                   -- nothing but P/T, so a CDA that reads neither cannot tell
@@ -7033,11 +6535,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   definingMovable = case (lyr, PC.characteristicPT partial) of
                     (Layer.CharacteristicPT, Just cda) -> Set.member PowerA (definingReads cda)
                     _ -> False
-                  -- CR 613.4a's units, in a board-wide order so that every object's
-                  -- projection breaks a timestamp tie the same way. `oid` is here
-                  -- as well as on the battlefield, and so is every other object
-                  -- carrying a P/T-defining ability (`definingReach`): CR 604.3
-                  -- makes a CDA function in every zone.
+                  -- CR 613.4a's units, in a board-wide order so that every
+                  -- object's projection breaks a timestamp tie the same way.
+                  -- Not the battlefield's alone: CR 604.3 makes a CDA function
+                  -- in every zone.
                   definingUnits = do
                     (o, (p, _)) <- Map.toAscList (Map.insert oid (seeded, decided) otherBoards)
                     obj <- Maybe.maybeToList (Game.lookupObject o gs)
@@ -7045,8 +6546,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                     pure (definingUnitOf o (Object.timestamp obj) cda)
                   -- Every unit CR 613.8 orders at this layer.
                   pendingHere = fmap unitOf (effectUnits here) <> (if definingMovable then definingUnits else [])
-                  -- CR 613.6's memo, populated against `seeded` -- sound only on
-                  -- the branch below where nothing is movable.
+                  -- CR 613.6's memo, populated against `seeded` -- sound only
+                  -- on the branch below where nothing is movable.
                   remember ds c = case gEffect c of
                     Nothing -> ds
                     Just k
@@ -7059,9 +6560,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                     else
                       -- Nothing here can be moved, so CR 613.7 timestamp order
                       -- stands, and judging against `seeded` gives the same
-                      -- answers as judging one at a time. Almost every layer of
-                      -- almost every projection, which is why the fold is
-                      -- tighter here.
+                      -- answers as judging one at a time.
                       --
                       -- Still grouped into CR 613.6's units for applyUnit's CR
                       -- 205.3d question. Grouping after the sort is sound
@@ -7102,24 +6601,21 @@ stampBase (pc, decided) =
    in seq power (seq toughness (pc {PC.basePower = power, PC.baseToughness = toughness}, decided))
 
 -- CR 208.3: a noncreature permanent has no power or toughness, and only on the
--- battlefield: a Vehicle in a graveyard keeps its printed numbers. Applied to
--- the finished fold, so a stored +1/+1 on an uncrewed Vehicle starts counting
--- the moment layer 4 makes it a creature (CR 208.3a, CR 301.7b).
+-- battlefield. Applied to the finished fold, so a stored +1/+1 on an uncrewed
+-- Vehicle starts counting the moment layer 4 makes it a creature (CR 208.3a, CR
+-- 301.7b).
 --
 -- Applied at the end of projectDeciding: moving it out eta-expands away the
--- candidate-only sharing projectAll rests on, and costs 2x on the aura
--- benchmarks.
+-- candidate-only sharing projectAll rests on.
 noncreaturePT :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 noncreaturePT oid gs pc
   | Set.member CardType.Creature (PC.cardTypes pc) = pc
   | not (Set.member oid (GameState.battlefield gs)) = pc
   | otherwise = pc {PC.power = Nothing, PC.toughness = Nothing, PC.basePower = Nothing, PC.baseToughness = Nothing, PC.printedPower = Nothing, PC.printedToughness = Nothing}
 
--- CR 208.5: a creature with no value for its power has 0, likewise toughness --
--- reached by a card that strips a characteristic-defining ability (CR 305.7).
--- Guarded on CREATURE, and applied after noncreaturePT: CR 208.3 decides whether
--- this rule's premise is reached at all, so an uncrewed Consulate Dreadnought
--- keeps the Nothing it just got (CR 301.7a).
+-- CR 208.5: a creature with no value for its power has 0, likewise toughness.
+-- Guarded on CREATURE, and applied after noncreaturePT, so an uncrewed Vehicle
+-- keeps the Nothing CR 208.3 gave it.
 noValuePT :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 noValuePT pc
   | not (Set.member CardType.Creature (PC.cardTypes pc)) = pc
@@ -7132,8 +6628,7 @@ noValuePT pc
 -- reads mid-fold, and what the fold's own accumulator holds as layer `bound`
 -- begins. "Has no value" is answerable only once CR 613.4a's sublayer has run:
 -- below layer 7a every star creature is legitimately without a value, while
--- from 7b on a creature whose CDA CR 305.7 stripped is a 0 (CR 208.5) to
--- anything counting it.
+-- from 7b on a creature whose CDA CR 305.7 stripped is a 0 (CR 208.5).
 noValueAt :: Layer.Layer -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 noValueAt bound = noValueWhere (< bound)
 
@@ -7143,8 +6638,8 @@ noValueWhere admits = if admits Layer.CharacteristicPT then noValuePT else id
 
 -- Project one object against a PRECOMPUTED candidate list. gather is
 -- oid-independent, so a whole-board sweep gathers once and folds each object
--- (projectAll) instead of re-gathering per object. Where CR 208.5 goes for the
--- FINISHED fold; noValueAt above is where it goes for a bounded one.
+-- (projectAll). Applies CR 208.5 for the FINISHED fold; noValueAt does for a
+-- bounded one.
 projectFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectFrom cands =
   -- Bound before the object, so a sweep shares projectWith's candidate-only work.
@@ -7157,13 +6652,14 @@ projectSharing grants cands =
   let forObject = projectDecidingFrom (const grants) noncreaturePT View.copiableCharacteristics (const True) cands
    in \oid gs -> noValuePT (fst (forObject oid gs))
 
--- projectFrom beside CR 613.6's decisions from the same fold: by gEffect, whether
--- each static ability's effect applied to `oid`, one never asked having no key.
+-- projectFrom beside CR 613.6's decisions from the same fold: by gEffect,
+-- whether each static ability's effect applied to `oid`, one never asked having
+-- no key.
 projectFromDeciding :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
 projectFromDeciding cands oid gs = Bifunctor.first noValuePT (projectDeciding (const True) cands oid gs)
 
--- CR 613.1: a projection bounded to the layers BEFORE `bound` -- what a Count
--- sees while layer `bound` is being applied.
+-- CR 613.1: a projection bounded to the layers BEFORE `bound`, which is what a
+-- Count sees while layer `bound` is being applied.
 projectUpTo :: Layer.Layer -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectUpTo bound = projectWith (< bound)
 
@@ -7177,15 +6673,13 @@ projectUpTo bound = projectWith (< bound)
 decisionsUpTo :: Layer.Layer -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool
 decisionsUpTo bound cands oid gs = snd (projectDeciding (<= bound) cands oid gs)
 
--- Project every battlefield object against ONE gather: O(gather + P*fold) rather
--- than O(P*(gather+fold)). The hot path for SBA sweeps and combat.
+-- Project every battlefield object against ONE gather.
 projectAll :: GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 projectAll = fst . projectBoard
 
--- projectAll, and every object off the battlefield, against ONE gather: the two
--- maps one board's legal actions read (#9709). The second's values are thunks
--- until read: an enumeration may ask about any card off the battlefield and
--- usually reads few of them (#6472).
+-- projectAll, and every object off the battlefield, against ONE gather. The
+-- second map's values are thunks until read: an enumeration may ask about any
+-- card off the battlefield and usually reads few of them.
 projectBoard :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
 projectBoard gs =
   let (board, offBoard) = projectEach gs
@@ -7204,11 +6698,9 @@ projectEach gs =
         Map.Lazy.fromSet (\oid -> forObject oid gs) (offBattlefield gs)
       )
 
--- projectBoard's second map alone.
 projectOffBoard :: GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 projectOffBoard = snd . projectBoard
 
--- Every object's id but the battlefield's.
 offBattlefield :: GameState.GameState -> Set.Set ObjectId.ObjectId
 offBattlefield gs = Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
 
@@ -7251,24 +6743,21 @@ lethalDamageMeasure pc
   | Set.member LethalDamage.MeasuredByPower (PC.lethalDamage pc) = PC.power pc
   | otherwise = PC.toughness pc
 
--- CR 306.5c: a permanent's loyalty is the number of loyalty counters on it, or
--- its toughness floored at 0 under Modification.LoyaltyIsToughness
--- (docs/decisions/what-a-toughness-that-is-loyalty-does.md). Zero for an
--- object with neither, which CR 704.5i reads as loyalty 0.
+-- CR 306.5c, or toughness floored at 0 under Modification.LoyaltyIsToughness
+-- (docs/decisions/what-a-toughness-that-is-loyalty-does.md). Zero for an object
+-- with neither, which CR 704.5i reads as loyalty 0.
 loyaltyOf :: PC.ProjectedCharacteristics -> Object.Object -> Natural.Type.Natural
 loyaltyOf pc obj
   | PC.loyaltyIsToughness pc = maybe 0 Integer.toNaturalSaturating (PC.toughness pc)
   | otherwise = Map.findWithDefault 0 CounterKind.Loyalty (Object.counters obj)
 
--- `loyaltyOf` off the board, zero for an object that is not there.
 loyaltyOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 loyaltyOn oid gs = maybe 0 (loyaltyOf (project oid gs)) (Game.lookupObject oid gs)
 
 -- CR 510.1a: the measures effects have this creature assign combat damage equal
 -- to rather than its power, each with its number. Of several, its controller
--- chooses which applies as it assigns: Narod, the Beige Flower's ruling of
--- 2024-11-08, on itself and Doran, the Siege Tower. None beside an effect that
--- has it assign no combat damage
+-- chooses which applies as it assigns (Narod, the Beige Flower's ruling,
+-- 2024-11-08). None beside an effect that has it assign no combat damage
 -- (docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md).
 combatDamageMeasures :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Measure.Measure Integer
 combatDamageMeasures oid gs =
@@ -7281,10 +6770,9 @@ combatDamageMeasures oid gs =
         else Map.mapMaybe id (Map.fromSet (\measure -> Filter.measureOf measure (viewOfObject oid gs)) measures)
 
 -- CR 510.1a: the amount this creature assigns as combat damage, under the
--- measure its controller chose where several contend. A card can substitute a
--- measure, nothing, or a negative power read as positive (CR 107.1b), which
--- yields to a measure (Loot, the Anomaly's ruling of 2026-08-21); power remains
--- the rules default.
+-- measure its controller chose where several contend. A negative power read as
+-- positive (CR 107.1b) yields to a measure (Loot, the Anomaly's ruling,
+-- 2026-08-21).
 combatDamageAmountOf :: Maybe Measure.Measure -> ObjectId.ObjectId -> GameState.GameState -> Maybe Integer
 combatDamageAmountOf chosen oid gs =
   let pc = project oid gs
@@ -7304,15 +6792,14 @@ combatDamageAmountOf chosen oid gs =
 hasCombatDamageOption :: CombatDamageOption.CombatDamageOption -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasCombatDamageOption option oid = Maybe.isJust . combatDamageObligation option oid
 
--- CR 510.1b-c: which of the two, if either.
 combatDamageObligation :: CombatDamageOption.CombatDamageOption -> ObjectId.ObjectId -> GameState.GameState -> Maybe CombatDamageObligation.CombatDamageObligation
 combatDamageObligation option oid gs = Map.lookup option (PC.combatDamageOptions (project oid gs))
 
 -- CR 702.1c: the objects whose keywords a "the same is true for" grant of
 -- `src`'s reads. In a zone, the permanents on the battlefield, and elsewhere
--- the cards (CR 108.2). Through Game.zoneOf, so a card outside the game (CR
--- 400.11), whose Object.zone is a placeholder, is in none
--- (data/scenarios/the-holodeck/cr-400-11c-*).
+-- the cards (CR 108.2). Through Game.zoneOf, since Object.zone is a placeholder
+-- for a card outside the game (CR 400.11;
+-- data/scenarios/the-holodeck/cr-400-11c-*).
 --
 -- CR 607.2q / 608.2i: exiled with `src`, the cards that have left exile too
 -- (docs/decisions/whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md).
@@ -7324,8 +6811,8 @@ keywordHolders from src gs = case from of
   KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
 
 -- CR 905.2b: the keywords `src`'s controller noted of the creature cards they
--- removed from the draft, for a grant reading those; none for any other. The
--- animus-of-predation-* scenarios prove it.
+-- removed from the draft, for a grant reading those; none for any other
+-- (animus-of-predation-*).
 notedKeywords :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 notedKeywords from src gs = case from of
   KeywordHolders.RemovedFromDraft card ->
@@ -7352,7 +6839,7 @@ lendersFrom from src gs = case from of
   LentCards.Bound -> (Zone.Stack, [])
 
 -- CR 702: an object's keyword abilities after the layer fold, counted per
--- keyword. Most readers want hasKeyword.
+-- keyword.
 keywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 keywordsOf = keywordsGiven Map.empty
 
@@ -7362,7 +6849,7 @@ keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 -- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
 -- Keyword.paidAsPrinted one, the words that ability was printed with. A granted
 -- instance (`instanced`, Object.castInstance) has the words it was granted with
--- (CR 612.3). The scenarios cr-612-1-a-blue-endurance-evoked-for-* prove it.
+-- (CR 612.3; cr-612-1-a-blue-endurance-evoked-for-*).
 --
 -- Unprinted: a card with two evokes a text change words alike would need asking
 -- which is paid.
@@ -7422,8 +6909,8 @@ hasCastInstance oid gs = Maybe.fromMaybe True $ do
       worded = Map.findWithDefault 0 keyword (Keyword.withPrintedPayments (PC.rewordedKeywords pc) (PC.keywords pc))
   pure (if isGranted which then Foldable.elem which granted else worded > Natural.length granted)
 
--- CR 105.2 / 613.1e: an object's colours after the layer fold. The sole read
--- point -- the closed half never reads Face.manaCost for colour.
+-- CR 105.2 / 613.1e: an object's colours after the layer fold. Read these,
+-- never Face.manaCost, for colour.
 colorsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
 colorsOf = colorsGiven Map.empty
 
@@ -7432,10 +6919,10 @@ colorsGiven pcs oid gs = PC.colors (projectGiven pcs oid gs)
 
 -- CR 602 / 613.1f: an object's activated abilities after the layer system.
 --
--- CR 702.178a's "as long as your speed is 4" gate is applied here, over the
--- finished projection, and re-asked on every read rather than sampled (CR
--- 604.1). viewOfCharacteristics asks the same gate from inside the fold against
--- a layer-bounded board; this takes the full view.
+-- CR 702.178a's gate is applied here, over the finished projection, and
+-- re-asked on every read rather than sampled (CR 604.1). viewOfCharacteristics
+-- asks it from inside the fold against a layer-bounded board; this takes the
+-- full view.
 abilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 abilitiesOf = abilitiesGiven Map.empty
 
@@ -7444,42 +6931,35 @@ abilitiesGiven pcs oid gs = View.abilitiesFromCharacteristics (fullView gs) (pro
 
 -- CR 614 / 613 layer 6: an object's replacement effects after the layer system.
 -- The counter- and status-minted rows survive a wipe, since no layer can reach
--- them; see shieldOf, finalityOf, stunOf and turnUpOf. The "as long as" clause
--- (CR 611.3a) is asked here on every read, against a finished projection, with
--- the source's own controller for CR 109.5's "you".
+-- them. The "as long as" clause (CR 611.3a) is asked on every read, against a
+-- finished projection, with the source's own controller for CR 109.5's "you".
 --
--- The zone is the one the object is in: a printed row naming some other zone is
--- not gathered here (CR 113.6b). The callers pass the two zones CR 113.6 gives
--- a default to, the battlefield and, for the objects CR 113.6p names, the
--- command zone, so the gate is functionsFromZoneOfRow rather than the bare
--- stated set. The minted rows below take no such gate.
---
--- That gate is a regression fence: no card in data/cards/ carries a row whose
--- stated set leaves out the zone the object holding it can be in. Its empty-set
--- limb is proved by Parun.ZoneReplacementSpec's Rest in Peace pair.
+-- `zone` is the one the object is in: a printed row naming some other zone is
+-- not gathered here (CR 113.6b). The callers pass the battlefield or, for the
+-- objects CR 113.6p names, the command zone, which CR 113.6 gives a default, so
+-- the gate is functionsFromZoneOfRow rather than the bare stated set
+-- (Parun.ZoneReplacementSpec). The minted rows take no such gate.
 replacementsOf :: Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))]
 replacementsOf zone oid gs = fmap snd (filter fst (replacementsOfGiven Map.empty zone oid gs))
 
 -- The same rows off a board the CALLER has already projected (projectGiven's
--- snapshot argument): replacementsAffecting asks this of every battlefield
--- permanent, and projecting each would gather once per permanent; see #435.
+-- snapshot argument), so a walk of the battlefield does not gather once per
+-- permanent.
 --
 -- Each row comes with whether its "as long as" clause holds (CR 611.3a), as a
 -- THUNK, rather than filtered on it: Replacement.collect asks a row whether it
--- matches the event first, so a check land's clause, counting the board, is
--- not evaluated for every token entering beside it; see #11528.
+-- matches the event first, so a clause counting the board is not evaluated for
+-- an event its row does not match.
 replacementsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [(Bool, (ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
 replacementsOfGiven pcs zone oid gs =
   let pc = projectGiven pcs oid gs
-      -- CR 113.6b first and CR 611.3a second: which zone the row functions
-      -- from, then whether its clause holds there (printedRowLives argues the
-      -- board that reads against).
+      -- CR 113.6b, then CR 611.3a: which zone the row functions from, then
+      -- whether its clause holds there.
       printed pr = (printedRowLives oid gs pr, (ReplacementProvenance.Printed, PrintedReplacement.effect pr))
       minted re = (True, (ReplacementProvenance.Minted, re))
-   in -- The one place the two provenances are told apart, which is why the mark
-      -- is made HERE rather than inferred downstream: the first segment is the
-      -- card's own rules text and every segment after it is a rule minting a row
-      -- onto the permanent. See Parun.Types.ReplacementProvenance.
+   in -- The one place the two provenances are told apart: the first segment is
+      -- the card's own rules text and every segment after it is a rule minting a
+      -- row onto the permanent.
       fmap printed (filter (functionsFromZoneOfRow zone) (PC.replacementEffects pc))
         <> fmap minted (intrinsicReplacementsOf (Game.announcedXOf oid gs) (phyrexianLifePaidOf oid gs) (Game.lookupObject oid gs >>= Object.castUsing) pc)
         <> fmap minted (shieldOf oid gs)
@@ -7492,18 +6972,18 @@ replacementsOfGiven pcs zone oid gs =
 --
 -- CR 614.12: a card-authored condition reads the board an entering permanent
 -- would arrive on, which holds neither the permanent itself nor the ones
--- arriving beside it (boardJudging), and the view is viewAsEntering's. Proven
--- by Parun.ReplacementSpec's Frontier Mastodon pairs, one per direction.
+-- arriving beside it (boardJudging), and the view is viewAsEntering's
+-- (data/scenarios/entry-replacement).
 --
 -- Its own function because CR 611.3a gates a row wherever the row functions:
 -- replacementsAffecting's off-battlefield walks ask it of the ability face
 -- (abilityFaceOf), where replacementsOf asks it of the projection.
 --
 -- CR 107.3m: an entry replacement's clause reads the X announced for the spell
--- that became this permanent, proved by
--- data/scenarios/slumbering-trudge-enters-with-three-minus-x-stun-counters-and-tapped-if-x-is-two-or-less.json.
+-- that became this permanent
+-- (data/scenarios/slumbering-trudge-enters-with-three-minus-x-stun-counters-and-tapped-if-x-is-two-or-less.json).
 -- CR 400.7d likewise for the objects that spell's costs bound
--- (Binding.paidCostRecord), proved by Scaleguard Sentinels' scenarios.
+-- (Binding.paidCostRecord; Scaleguard Sentinels' scenarios).
 printedRowLives :: ObjectId.ObjectId -> GameState.GameState -> PrintedReplacement.PrintedReplacement card ability effect -> Bool
 printedRowLives oid gs pr =
   let entryX context = case PrintedReplacement.effect pr of
@@ -7517,55 +6997,43 @@ printedRowLives oid gs pr =
         Nothing -> True
         Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardJudging (PrintedReplacement.effect pr) gs) oid cond
 
--- CR 113.6b: does this printed replacement row function from `zone`?
--- functionsFromZone's twin for rows, with the same empty-set reading -- a row
--- that states no zone leaves CR 113.6's own defaults standing, and a stated set
--- is the rule's "only", so it replaces them rather than adding to them.
+-- CR 113.6b: does this printed replacement row function from `zone`? A row that
+-- states no zone leaves CR 113.6's own defaults standing, and a stated set
+-- replaces them rather than adding to them.
 functionsFromZoneOfRow :: Zone.Zone -> PrintedReplacement.PrintedReplacement card ability effect -> Bool
 functionsFromZoneOfRow zone pr =
   let zones = PrintedReplacement.functionsFrom pr
    in Set.null zones || Set.member zone zones
 
--- CR 113.6b's stated set without that default folded in, statesZone's twin: the
--- question a zone CR 113.6 gives no default to has to ask, where "states no zone"
--- must mean "not here" rather than "wherever the caller is looking".
+-- CR 113.6b's stated set without that default folded in: the question for a
+-- zone CR 113.6 gives no default, where "states no zone" must mean "not here".
 statesZoneOfRow :: Zone.Zone -> PrintedReplacement.PrintedReplacement card ability effect -> Bool
 statesZoneOfRow zone = Set.member zone . PrintedReplacement.functionsFrom
 
--- CR 400.7d's other cost record, Game.announcedXOf's twin: how many of the
--- spell that became this permanent's Phyrexian mana symbols were announced to be
--- paid with life (CR 601.2b). Rule 702.150a's compleated is the one reader.
+-- CR 400.7d / 601.2b: how many of the spell that became this permanent's
+-- Phyrexian mana symbols were announced to be paid with life.
 phyrexianLifePaidOf :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 phyrexianLifePaidOf oid gs = maybe 0 Object.phyrexianLifePaid (Game.lookupObject oid gs)
 
--- CR 400.7d's third cost record: which colors of mana were spent to cast the
--- spell that became this permanent (CR 702.44b), which rule 702.44a's sunburst
--- counts.
+-- CR 400.7d / 702.44b: which colors of mana were spent to cast the spell that
+-- became this permanent; empty where there was none.
 --
--- Read off the object: a payment is not a characteristic, so no CR 613 layer
--- writes it and CR 707.2 does not copy it. Object.manaSpent is the record,
--- carried across the move onto the battlefield by Parun.Engine.Event's arm; CR
--- 106.1b's colorless is not a color, so it is not in the set.
---
--- Empty for every object no such spell stands behind.
+-- Read off the object, not the projection: a payment is not a characteristic,
+-- so no layer writes it and CR 707.2 does not copy it. CR 106.1b's colorless is
+-- not a color, so it is not in the set.
 colorsSpentOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
 colorsSpentOf oid gs = case Game.lookupObject oid gs of
   Nothing -> Set.empty
   Just obj -> ManaSymbolText.colorsOf (Object.manaSpent obj)
 
--- CR 122.1c: the pair of effects one or more shield counters create.
---
--- One of each however many counters are on it, per the rule's own "a single
--- replacement effect and a single prevention effect": the count is how many
--- times the pair may still be applied, a batch of damage being one time
+-- CR 122.1c: the pair of effects one or more shield counters create. One of
+-- each however many counters are on it: the count is how many times the pair
+-- may still be applied, a batch of damage being one time
 -- (Replacement.shieldsApplied).
 --
 -- Read off Object.counters rather than the projection: counters are not a
 -- characteristic (CR 109.3) and the pair is a rule rather than an ability, so
--- the layer system has nothing to remove. The prevention half's self-scope is
--- likewise read off its source in Replacement.applies:
--- DamagePattern.whichRecipient is compared to the event's Recipient tag (CR
--- 510.1b) and not to which permanent was hit.
+-- the layer system has nothing to remove.
 shieldOf :: ObjectId.ObjectId -> GameState.GameState -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 shieldOf oid gs =
   if counterCount CounterKind.Shield oid gs == 0
@@ -7577,43 +7045,37 @@ shieldOf oid gs =
               DamagePattern.MkDamagePattern
                 { DamagePattern.whichKind = Nothing,
                   DamagePattern.whatSource = Filter.Type.And [],
-                  -- Rule 122.1c's recipient is the permanent the pair was minted
-                  -- onto, which the CR 616.1 loop already scopes by source.
+                  -- The recipient is the permanent the pair was minted onto,
+                  -- which Replacement.applies reads off the row's source.
                   DamagePattern.whatRecipient = Nothing,
                   DamagePattern.whoRecipient = Nothing,
                   DamagePattern.whichRecipient = Nothing,
                   -- No player chose this pair's source (CR 609.7a) and nothing
-                  -- targeted it (CR 601.2c); rule 122.1c minted it off the
-                  -- permanent's counters.
+                  -- targeted it (CR 601.2c).
                   DamagePattern.whichSource = Nothing,
                   DamagePattern.boundRecipient = Nothing,
                   DamagePattern.whatAmount = Nothing
                 }
               DamageRewrite.PreventRemovingShieldCounter
-              -- CR 615.5: the counter removal is part of the REWRITE, so this
-              -- minted row carries no riders.
+              -- CR 615.5: the counter removal is part of the REWRITE, so no
+              -- riders.
               Seq.empty
               False
               False
           )
       ]
 
--- How many counters of this kind this object has.
 counterCount :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 counterCount kind oid gs = Map.findWithDefault 0 kind (View.countersOf oid gs)
 
 -- CR 122.1h: the replacement effect one or more finality counters create. One
--- row however many counters, as in shieldOf, but rule 122.1h names no removal,
--- so applying the row does not consume it.
+-- row however many counters, and applying it consumes none. Read off
+-- Object.counters for shieldOf's reason.
 --
--- Read off Object.counters rather than the projection, for shieldOf's reason.
---
--- The rule's from-zone is not in the pattern, since
--- Parun.Types.ZoneChangePattern has no such field, and does not need to be:
--- only a permanent has these counters (CR 114.5, CR 313.2, CR 315.3), and the
--- walks that reach the other zones gather printed rows alone, so a row minted
--- here is a candidate only while its source is on the battlefield.
--- Filter.IsSource is the rule's "this permanent".
+-- The rule's from-zone is not in the pattern, and does not need to be: only a
+-- permanent has these counters (CR 114.5, CR 313.2, CR 315.3), and the walks
+-- that reach the other zones gather printed rows alone, so a row minted here is
+-- a candidate only while its source is on the battlefield.
 finalityOf :: ObjectId.ObjectId -> GameState.GameState -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 finalityOf oid gs =
   if finalityCounters oid gs == 0
@@ -7623,8 +7085,7 @@ finalityOf oid gs =
           ( ZoneChangeR.MkZoneChangeR
               ZoneChangePattern.MkZoneChangePattern
                 { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
-                  -- CR 122.1h says nothing about whose graveyard, and CR 400.3
-                  -- makes it the owner's whoever controlled the permanent.
+                  -- Whoever controlled the permanent (CR 400.3).
                   ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer,
                   ZoneChangePattern.whatObject = Filter.Type.IsSource,
                   ZoneChangePattern.whenDiscarded = Nothing,
@@ -7641,19 +7102,15 @@ finalityOf oid gs =
           )
       ]
 
--- CR 122.1h: how many finality counters this object has. Only whether it is zero
--- is ever asked -- the rule's effect is one row at any positive count -- but the
--- count is what the board stores, so counterCount's shape is kept.
+-- CR 122.1h: how many finality counters this object has.
 finalityCounters :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 finalityCounters oid gs = case Game.lookupObject oid gs of
   Nothing -> 0
   Just obj -> Map.findWithDefault 0 CounterKind.Finality (Object.counters obj)
 
 -- CR 122.1d: the replacement effect one or more stun counters create. One row
--- however many counters, as in shieldOf, and applying it spends a counter, so
--- the count is how many times it may still apply.
---
--- Read off Object.counters rather than the projection, for shieldOf's reason.
+-- however many counters, and applying it spends a counter. Read off
+-- Object.counters for shieldOf's reason.
 --
 -- No pattern is needed: rule 701.26b's event names one permanent, and
 -- Replacement.applies matches this row against its own source alone.
@@ -7670,7 +7127,7 @@ stunOf oid gs =
 --
 -- Read off Object.facing rather than the projection: the replacement is the
 -- resolved ability's and not the permanent's (its rulings), so no layer can
--- take it away. Turning face up ends the status, which ends the rows.
+-- take it away.
 --
 -- The other two events are turned up at their own funnels, where no other
 -- replacement effect reaches the event: CR 510.1's assignment
@@ -7691,8 +7148,8 @@ turnUpOf oid gs =
           }
       damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty, DamageR.optional = False, DamageR.eachSource = False}]
       row event = case event of
-        -- The candidate IS the row's source: the damage's source in the first,
-        -- its recipient in the second.
+        -- The row's source is the damage's source in the first, its recipient
+        -- in the second.
         TurnUpEvent.DealsDamage -> damageRow anyDamage {DamagePattern.whatSource = Filter.Type.IsSource}
         TurnUpEvent.IsDealtDamage -> damageRow anyDamage {DamagePattern.whatRecipient = Just Filter.Type.IsSource}
         TurnUpEvent.AssignsCombatDamage -> []
@@ -7701,37 +7158,27 @@ turnUpOf oid gs =
         Just (Facing.FaceDown state) -> Foldable.concatMap row (Set.toList (FaceDownState.turnsUpBefore state))
         _ -> []
 
--- CR 122.1d: how many stun counters this object has. counterCount's shape, and
--- for its reason -- the count is what the board stores, and only whether it is
--- positive decides that the row exists.
+-- CR 122.1d: how many stun counters this object has.
 stunCounters :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 stunCounters oid gs = case Game.lookupObject oid gs of
   Nothing -> 0
   Just obj -> Map.findWithDefault 0 CounterKind.Stun (Object.counters obj)
 
 -- CR 306.5b / 614.1c: a planeswalker's intrinsic "enters with loyalty counters"
--- replacement, CR 310.4b's twin for a battle's defense, and rule 702.136a's
--- riot and CR 715.3a's Saga lore counter beside them. The keyword call at the
--- end also mints CR 702.37b's megamorph row, a CR 614.1e one. CR 310.9a's
--- protector is not here: it cites no rule 614
+-- replacement, with a battle's (CR 310.4b), a Saga's (CR 715.3a) and those
+-- keywords mint, CR 702.37b's megamorph row, a CR 614.1e one, included. CR
+-- 310.9a's protector is not here: it cites no rule 614
 -- (Parun.Engine.Event.Entry.designateProtector).
 --
 -- Minted from the finished projection, so it reads the projected card type and
 -- loyalty (CR 707.2, CR 707.5). That puts the intrinsic rows outside the lists
--- a CR 613.1f wipe empties, so each reads PC.lostAbilities instead, which the
--- scenario
--- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
--- proves.
+-- a CR 613.1f wipe empties, so each reads PC.lostAbilities instead
+-- (gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty).
 --
 -- `announcedX` is CR 107.3m's, for a printed loyalty of X.
---
--- CR 702.150a's compleated is a row of its own below rather than arithmetic
--- inside the loyalty arm, so CR 616.1e can order it against CR 614.16's counter
--- multipliers.
 intrinsicReplacementsOf :: Natural.Type.Natural -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> PC.ProjectedCharacteristics -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
-  ( -- CR 614.1c: the entering object is the ability's own source, so the pattern
-    -- is Filter.IsSource.
+  ( -- CR 614.1c: the entering object is the ability's own source.
     if Set.member CardType.Planeswalker (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
       then
         fmap
@@ -7744,22 +7191,18 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
           (Maybe.maybeToList (PC.loyalty pc))
       else []
   )
-    -- CR 702.150a's compleated, minted as its own CR 614.1c row so CR 616.1e
-    -- orders it against every other row modifying the same entry. Minted only
-    -- when life was actually paid, because rule 702.150a's own condition is
-    -- "chose to pay life": a row that subtracted nothing would still cost the
-    -- controller an ordering prompt.
+    -- CR 702.150a's compleated, a row of its own rather than arithmetic inside
+    -- the loyalty arm, so CR 616.1e orders it against every other row modifying
+    -- the same entry. Minted only when life was actually paid: a row that
+    -- subtracted nothing would still cost the controller an ordering prompt.
     <> ( if Set.member CardType.Planeswalker (PC.cardTypes pc)
            && Map.member Keyword.Type.Compleated (PC.keywords pc)
            && phyrexianLifePaid > 0
            then [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.Compleated phyrexianLifePaid))]
            else []
        )
-    -- CR 310.4b's intrinsic defense counters -- CR 306.5b's clause one rule
-    -- number over, keyed on the projected card type and lost the same way.
-    -- data/scenarios/battle's
-    -- cr-310-4b-a-battle-titania-s-song-strips-as-it-enters-gets-no-defense-counters
-    -- proves it.
+    -- CR 310.4b's intrinsic defense counters, lost as loyalty's are
+    -- (data/scenarios/battle).
     <> ( if Set.member CardType.Battle (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
            then
              fmap
@@ -7768,22 +7211,20 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
            else []
        )
     -- No CR 612.1 rewrite, as for every mint (mintedTriggeredAbilitiesOf): a
-    -- keyword PAYLOAD (protection's quality, devour's) was already rewritten at
-    -- layer 3 through WordSwap.rewriteKeyword.
+    -- keyword PAYLOAD was already rewritten at layer 3 through
+    -- WordSwap.rewriteKeyword.
     <> Keyword.mintedReplacementsOf (PC.keywords pc)
     <> Keyword.castForReplacementsOf castUsing (PC.keywords pc)
-    -- CR 715.3a's intrinsic lore counter -- or CR 715.3b's chosen number, which
-    -- rule 715.3b substitutes for it on a Saga with read ahead -- minted off the
-    -- same projection as CR 306.5b's, and lost the same way.
+    -- CR 715.3a's intrinsic lore counter, or CR 715.3b's chosen number on a
+    -- Saga with read ahead, minted and lost as CR 306.5b's are.
     <> Saga.entryReplacementsOf pc
 
 -- CR 614.4: replacementsAffecting for an entry, with the rows of what the
--- event's own entries took off the battlefield, and those it gave others (riot
--- from Rhythm of the Wild). A row still there without them keeps its live CR
--- 611.3a clause, so a condition reads the board as each entry applies.
--- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
--- Proved by the cr-614-12-rescuer-sphinx-* and cr-614-4-* scenarios in
--- data/scenarios/entry-replacement.
+-- event's own entries took off the battlefield, and those it gave others. A row
+-- still there without them keeps its live CR 611.3a clause, so a condition
+-- reads the board as each entry applies.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md
+-- (data/scenarios/entry-replacement).
 replacementsEntering :: GameState.GameState -> [AffectingRow]
 replacementsEntering gs =
   let live = replacementsAffecting (Game.eventBoard gs)
@@ -7797,85 +7238,76 @@ replacementsEntering gs =
 -- and its source, provenance and effect.
 type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))
 
--- CR 614.1: every replacement effect active on the battlefield -- plus the
--- emblems and vanguard cards CR 113.6p keeps working in the command zone, see the walk -- PAIRED
--- WITH ITS SOURCE, since a ControllerRelation pattern (CR 109.5's "you") is
--- unanswerable without it. Short-circuits when nothing in either place has one.
--- A permanent whose only rows are on its own entry may be left out once it has
--- entered (`offers`).
+-- CR 614.1: every replacement effect active on the battlefield, plus those of
+-- the objects CR 113.6p keeps working in the command zone and those functioning
+-- elsewhere (`stated`), each PAIRED WITH ITS SOURCE, since a ControllerRelation
+-- pattern (CR 109.5's "you") is unanswerable without it. A permanent whose only
+-- rows are on its own entry may be left out once it has entered (`offers`).
 --
--- The short-circuit reads COPIABLE values while the result reads the PROJECTION,
--- sound only because every route to an unprinted replacement effect is covered:
--- `EntryR AsCopy` on a card that is itself a base card with one, CR 122.1c's
--- shield counters, CR 122.1h's finality counters, a minting keyword printed on,
--- copied by, or granted by a face, one of the three TYPES the rules mint an entry
--- replacement from printed on or copied by a face (copiableMintsType), a
--- static ability writing one of those three (grantsMintingType), a static
--- ability granting a quoted replacement ability outright (grantsReplacement),
--- or an exchange of text boxes (CR 612.5, grantsKeywordWhere's
--- ExchangeTextBoxes arm).
--- The disjuncts that read a face are copy-aware -- through copiableReplacementsOf,
--- copiableMintsType, anyCopiableKeyword and staticAbilitiesOf -- so a copy
--- answers off the text it copied rather than the copier's (CR 707.2), which is
--- what the data/scenarios/copy scenarios on an Unstable Shapeshifter's copy prove a disjunct at a time.
+-- The short-circuit reads COPIABLE values while the result reads the
+-- PROJECTION, sound only because every route to an unprinted replacement effect
+-- is covered: `EntryR AsCopy` on a card that is itself a base card with one, CR
+-- 122.1c's shield counters, CR 122.1h's finality counters, a minting keyword
+-- printed on, copied by, or granted by a face, one of the three TYPES the rules
+-- mint an entry replacement from printed on or copied by a face
+-- (copiableMintsType), a static ability writing one of those three
+-- (grantsMintingType), a static ability granting a quoted replacement ability
+-- outright (grantsReplacement), or an exchange of text boxes (CR 612.5,
+-- grantsKeywordWhere's ExchangeTextBoxes arm). The disjuncts that read a face
+-- are copy-aware, through copiableReplacementsOf, copiableMintsType,
+-- anyCopiableKeyword and staticAbilitiesOf, so a copy answers off the text it
+-- copied rather than the copier's (CR 707.2; data/scenarios/copy).
 --
 -- CR 731.2a's MERGE needs no route of its own: Parun.Engine.Event.Merge.merge
--- stamps the merged record where a copy effect stamps its snapshot (CR 613.2a).
--- data/scenarios/mutate/cr-702-140e-a-replacement-effect-under-the-topmost-component-still-applies.json
--- proves it.
+-- stamps the merged record where a copy effect stamps its snapshot (CR 613.2a;
+-- data/scenarios/mutate/cr-702-140e-a-replacement-effect-under-the-topmost-component-still-applies.json).
 --
 -- The grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is not
 -- where every grant comes from, so the gate mirrors the REST of gatherGiven's
 -- arms: storedWrites is its `stored` arm (CR 611.2a) and elsewhereGrants its
--- emblem, stack, graveyard, hand and library arms (CR 114.4, CR 113.6).
--- Parun.ProjectionSpec's "still prevents the damage" boards prove them. An
--- emblem carrying its OWN printed row has a disjunct of its own
--- (commandZoneHas).
+-- emblem, stack, graveyard, hand, library and exile arms (CR 114.4, CR 113.6;
+-- Parun.ProjectionSpec). An emblem carrying its OWN printed row has a disjunct
+-- of its own (commandZoneHas).
 --
--- gatherGiven's remaining arms need no disjunct: `designations` emits only
+-- Three of gatherGiven's arms need no disjunct: `designations` emits only
 -- menace, `bestows` only a type line and enchant, and `counters` only CR
 -- 122.1b's keyword counters, none of which Keyword.mintsReplacement admits.
 -- (Not so for CombatRestriction's copy of this gate: decayed is on both lists.)
 replacementsAffecting :: GameState.GameState -> [AffectingRow]
 replacementsAffecting gs =
   let onBattlefield = Set.toList (GameState.battlefield gs)
-      -- CR 122.1c's pair, CR 122.1h's row and CR 122.1d's row are minted from
-      -- COUNTERS, so none of them is on any base face -- which is why all three
-      -- are asked before any copiable value is.
+      -- Minted from COUNTERS (CR 122.1c, 122.1h, 122.1d), so on no base face.
       baseHas oid =
         counterCount CounterKind.Shield oid gs > 0
           || finalityCounters oid gs > 0
           || stunCounters oid gs > 0
-          -- Illusionary Mask's rows are minted from the face-down STATUS
-          -- (turnUpOf), which no base face lists either.
+          -- Minted from the face-down STATUS, which no base face lists either.
           || not (Foldable.null (turnUpOf oid gs))
           || Foldable.any (offers oid . PrintedReplacement.effect) (copiableReplacementsOf oid gs)
-          -- The TYPE disjunct keeps CR 306.5b's, CR 310.4b's and CR 715.3a's
-          -- intrinsic replacements inside the short-circuit: none of the three
-          -- appears in any base face's list.
+          -- The intrinsic replacements (CR 306.5b, CR 310.4b, CR 715.3a) are in
+          -- no base face's list.
           || copiableMintsType oid gs
           || anyCopiableKeyword Keyword.mintsReplacement oid gs
-      -- CR 614.12: a row on how its own source alone enters (a check land's)
-      -- applies to no event but that entry (Replacement.applies), so a permanent
-      -- printing no other has nothing to offer once it has entered, and a
-      -- projection of it is not forced; see #15416.
+      -- CR 614.12: a row on how its own source alone enters applies to no event
+      -- but that entry (Replacement.applies), so a permanent printing no other
+      -- has nothing to offer once it has entered, and a projection of it is not
+      -- forced.
       offers oid effect = case effect of
         ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> Map.member oid (Scratch.enteringSubjects (GameState.scratch gs)) || not (Filter.confinedToSource matching)
         _ -> True
       -- A static ability granting what `mints` names: a keyword minting a
-      -- replacement, a type minting one, which makes a permanent a Saga, a
-      -- planeswalker or a battle only at layer 4 (CR 613.1d), or a quoted
-      -- replacement ability (CR 613.1f; Parun.CommanderSpec's Master Chef case
-      -- proves it). Asked of the grantor rather than the grantee: a static
-      -- ability's affected set is not known without the projection this gate
-      -- exists to skip.
+      -- replacement, a type minting one, which a permanent may gain only at
+      -- layer 4 (CR 613.1d), or a quoted replacement ability (CR 613.1f;
+      -- data/scenarios/commander). Asked of the grantor rather than the
+      -- grantee: a static ability's affected set is not known without the
+      -- projection this gate exists to skip.
       grantorHas oid = Foldable.any (Foldable.any mints . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
       -- With no grantor anywhere, a permanent's rows are its own, so only the
       -- permanents `baseHas` admits are walked, against one gather; with one,
-      -- every permanent is, against one whole-board projection rather than a
-      -- gather per permanent (#435, see #11541). Both are thunks, which the
-      -- short-circuit below decides whether to force. Same answers either way:
-      -- this and replacementsOfGiven are pure functions of the same GameState.
+      -- every permanent is, against one whole-board projection. Both are
+      -- thunks, which the short-circuit below decides whether to force. Same
+      -- answers either way: this and replacementsOfGiven are pure functions of
+      -- the same GameState.
       granted = Foldable.any grantorHas onBattlefield || elsewhereHas
       walked = if granted then onBattlefield else filter baseHas onBattlefield
       pcs =
@@ -7884,26 +7316,24 @@ replacementsAffecting gs =
           else let cands = gather gs in Map.fromList (fmap (\oid -> (oid, projectFrom cands oid gs)) walked)
       forOne zone oid = fmap (\(live, (provenance, re)) -> (live, (oid, provenance, re))) (replacementsOfGiven pcs zone oid gs)
       -- The grantors standing where `grantorHas` cannot see them, asked its
-      -- three limbs (`mints`) again: a stored effect and an
-      -- off-battlefield static ability write the same modifications a
-      -- permanent's static ability does. Parun.ZoneReplacementSpec's Can't Stay
-      -- Away case proves the grantsReplacement limb. A sticker's grant
-      -- (stickerWrites, CR 123.7) is the third.
+      -- three limbs (`mints`) again: a stored effect, an off-battlefield static
+      -- ability (data/scenarios/zone-replacement) and a sticker's grant
+      -- (stickerWrites, CR 123.7) write the same modifications a permanent's
+      -- static ability does.
       mints m = grantsKeywordWhere Keyword.mintsReplacement m || grantsMintingType m || grantsReplacement m
       elsewhereHas = storedWrites mints gs || elsewhereGrants mints gs || stickerWrites mints gs
       -- CR 604.2 / 113.6p: an emblem's own printed rows (CR 114.4) are gathered
-      -- here. The two grantor disjuncts above find nothing of them, since an
-      -- emblem that grants nobody anything writes no Modification, and CR 114.5
-      -- keeps it off the battlefield `baseHas` walks.
+      -- here. The grantor disjuncts above find nothing of them, since an emblem
+      -- that grants nobody anything writes no Modification, and CR 114.5 keeps
+      -- it off the battlefield `baseHas` walks.
       --
       -- CR 902.7 puts a face-up VANGUARD card's printed rows here on the same
       -- terms, hence the test Vanguard.functionsFromCommandZone, rule 113.6p's
       -- own list, and not Source.OfEmblem. The command zone also holds a
       -- commander and a dungeon card, whose printed abilities CR 113.6's
-      -- default leaves functioning on the battlefield.
-      -- data/scenarios/vanguard/cr-902-7-a-vanguard-s-replacement-effect-doubles-its-owner-s-creature-damage.json
-      -- proves the admitting half, and Parun.CommanderSpec's Anafenza board the
-      -- excluding one.
+      -- default leaves functioning on the battlefield
+      -- (data/scenarios/vanguard/cr-902-7-a-vanguard-s-replacement-effect-doubles-its-owner-s-creature-damage.json,
+      -- Parun.CommanderSpec).
       --
       -- The gate disjunct is NOT folded into elsewhereGrants, which
       -- CombatRestriction.inForce shares and which asks only what a
@@ -7914,10 +7344,7 @@ replacementsAffecting gs =
       -- this zone functions from it too. So the zone's objects are SPLIT rather
       -- than filtered: rule 113.6p's take the projecting walk below, whose
       -- functionsFromZoneOfRow keeps their unstated rows, and everything else
-      -- reaches `stated` through statesZoneOfRow alone. gatherGiven's
-      -- fromCommandZone makes the same split. Parun.CommanderSpec's "CR 113.6b
-      -- a commander's replacement row that states the command zone functions
-      -- from there" proves both halves.
+      -- reaches `stated` through statesZoneOfRow alone.
       (inCommand, statingCommand) = List.partition (\oid -> Vanguard.functionsFromCommandZone oid gs) (Set.toList (GameState.command gs))
       commandZoneHas oid = case View.abilityFaceOfId oid gs of
         Nothing -> False
@@ -7925,17 +7352,15 @@ replacementsAffecting gs =
       -- A printed row of an object off the battlefield. CR 604.2: it lives only
       -- while the object has the ability, so not once an effect took it (CR
       -- 613.1f), a removal of its name included. Asked in the liveness thunk,
-      -- which costs a gather only for a row that matches the event. The
-      -- scenarios zone-replacement/cr-613-1f-yixlid-jailer-leaves-dearly-departed-no-counter-to-give
-      -- and patriars-humiliation/cr-604-2-a-humiliated-darksteel-colossus-* prove
-      -- it in a graveyard, a hand and on the stack.
+      -- which costs a gather only for a row that matches the event
+      -- (zone-replacement/cr-613-1f-yixlid-jailer-leaves-dearly-departed-no-counter-to-give,
+      -- patriars-humiliation/cr-604-2-a-humiliated-darksteel-colossus-*).
       rowElsewhere oid pr = (not (removed (PrintedReplacement.name pr) oid) && printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr))
       removed = namedAbilityRemoval gs
       -- CR 113.6b's stated set, in the zones CR 113.6 gives no default that
-      -- reaches a replacement row (Nexus of Fate). This arm asks
-      -- statesZoneOfRow rather than functionsFromZoneOfRow: an unstated row
-      -- gathered here would have every card in every library replacing events
-      -- from inside it.
+      -- reaches a replacement row. statesZoneOfRow rather than
+      -- functionsFromZoneOfRow: an unstated row gathered here would have every
+      -- card in every library replacing events from inside it.
       --
       -- The ability face (abilityFaceOf) rather than the projection, since
       -- `project` is what the short-circuit beneath exists to skip. A removal
@@ -7947,8 +7372,7 @@ replacementsAffecting gs =
       -- and CR 702.35a's and CR 702.52a's have their own arms, `mintedInHand`
       -- and `mintedInGraveyard` below.
       --
-      -- CR 406.3a: a card exiled face down has no characteristics, so it
-      -- carries no row.
+      -- CR 406.3a: a card exiled face down has no characteristics, so no row.
       statedFrom zone stating oid = case Game.lookupObject oid gs of
         Nothing -> []
         Just obj | Object.exiledFaceDown obj -> []
@@ -7961,9 +7385,8 @@ replacementsAffecting gs =
               (filter (statesZoneOfRow zone) (Face.replacementEffects face))
       -- CR 113.6's first sentence functions an instant's or a sorcery's
       -- abilities while the object is on the stack, and CR 113.6b's stated set
-      -- overrides that in both directions, as in gatherGiven's fromSpell. This
-      -- arm takes no mayStateZone prefilter: an unstated row belongs here, and
-      -- the stack is short.
+      -- overrides that in both directions. No mayStateZone prefilter: an
+      -- unstated row belongs here, and the stack is short.
       fromSpellRow oid = case Game.lookupObject oid gs of
         Nothing -> []
         Just obj -> case View.abilityFaceOf oid obj gs of
@@ -7978,43 +7401,35 @@ replacementsAffecting gs =
                   (rowElsewhere oid)
                   (filter keeps (Face.replacementEffects face))
       -- CR 702.35a's replacement, minted for a card in a hand rather than read
-      -- off its printed list. Parun.Engine.Keyword.handReplacementsOf decides
-      -- which keywords reach it.
+      -- off its printed list.
       --
       -- Minted off the projection's keywords (CR 613.1 names no zone),
       -- projected only for a card printing madness or while a grantor writes it
-      -- (`handMintingKeywordsGiven`), which keeps the walk from projecting
-      -- every card in every hand. data/scenarios/cast's "CR 702.35a Falkenrath
-      -- Gorger gives a Vampire card in hand madness" proves the granted
-      -- direction.
+      -- (`handMintingKeywordsGiven`; data/scenarios/cast), which keeps the walk
+      -- from projecting every card in every hand.
       mintedInHand oid = fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.handReplacementsOf (handMintingKeywordsGiven keywordsHere handGrantInForce oid gs))
       -- A thunk, so the grantor walk runs once per gather rather than per card.
       handGrantInForce = madnessGrantInForce gs
       -- One gather for every card in a hand or a graveyard the two walks
       -- project, and none where they project none.
       keywordsHere = let forObject = projectFrom (gather gs) in \oid -> PC.keywords (forObject oid gs)
-      -- CR 702.52a's replacement, minted for a card in a graveyard,
-      -- `mintedInHand`'s sibling. Parun.Engine.Keyword.graveyardReplacementsOf
-      -- decides which keywords reach it.
-      --
-      -- Minted off the projection's keywords (CR 613.1 names no zone).
-      -- data/scenarios/zone-replacement's Yixlid Jailer and The Necrobloom
-      -- scenarios prove the removed and the granted direction.
+      -- CR 702.52a's replacement, minted for a card in a graveyard off the
+      -- projection's keywords (CR 613.1 names no zone;
+      -- data/scenarios/zone-replacement).
       --
       -- Gated so the walk does not project every card in every graveyard: a
       -- card is projected only when its ability face has such a keyword or some
       -- grantor writes one (mintsOffBattlefield, `graveyardGrantInForce`).
       --
-      -- No mayStateZone prefilter, as in `mintedInHand`: a minted row is not
-      -- printed in a face's list, so there is no functions-from set on it to
+      -- No mayStateZone prefilter: a minted row has no functions-from set to
       -- consult.
       mintedInGraveyard oid = case View.abilityFaceOfId oid gs of
         Nothing -> []
         Just face
           | not (mintsOffBattlefield Keyword.graveyardReplacementsOf graveyardGrantInForce face) -> []
           | otherwise -> fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.graveyardReplacementsOf (Map.keysSet (keywordsHere oid)))
-      -- Does anything grant a keyword that mints a graveyard row? A thunk: only
-      -- a graveyard card whose ability face has no such keyword forces it.
+      -- A thunk: only a graveyard card whose ability face has no such keyword
+      -- forces it.
       graveyardGrantInForce = mintingGrantInForce Keyword.graveyardReplacementsOf gs
       stated =
         Foldable.concatMap fromSpellRow (Game.allStacks gs)
@@ -8029,8 +7444,7 @@ replacementsAffecting gs =
       stateable = stateableIn gs
       -- The short-circuit guards the two walks that PROJECT, and nothing else:
       -- `stated` reads ability faces, behind mayStateZone everywhere but the
-      -- stack, so it costs what gatherGiven's stating walks cost and answers []
-      -- on a board with no such row without any of the reads baseHas makes.
+      -- stack.
       onBoard =
         if not (granted || not (Foldable.null walked) || Foldable.any commandZoneHas inCommand)
           then []
@@ -8042,10 +7456,9 @@ replacementsAffecting gs =
 -- names no zone.
 --
 -- Projected when the ability face (abilityFaceOf) has madness, so an effect
--- removing it is seen, or when some grantor writes madness
--- (`keywordGrantInForce`), so one granting it is. Any other card skips the
--- projection and answers empty, the projection's set differing there only in
--- keywords that mint nothing in a hand.
+-- removing it is seen, or when some grantor writes madness, so one granting it
+-- is. Any other card answers empty, the projection's set differing there only
+-- in keywords that mint nothing in a hand.
 handMintingKeywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 handMintingKeywordsOf oid gs = handMintingKeywordsGiven (\x -> keywordsOf x gs) (madnessGrantInForce gs) oid gs
 
@@ -8058,37 +7471,29 @@ handMintingKeywordsGiven projected granted oid gs = case View.abilityFaceOfId oi
     | not (mintsOffBattlefield Keyword.handReplacementsOf granted face) -> Set.empty
     | otherwise -> Map.keysSet (projected oid)
 
--- Does anything grant madness (`keywordGrantInForce`)?
 madnessGrantInForce :: GameState.GameState -> Bool
 madnessGrantInForce = mintingGrantInForce Keyword.handReplacementsOf
 
 -- CR 113.6 / 613.1: the gate every off-battlefield read of KEYWORD-MINTED
--- abilities takes before it projects a card -- does the card's ability face
+-- abilities takes before it projects a card: does the card's ability face
 -- (abilityFaceOf) hold a keyword the roster `mints` answers for, or is a grant
--- of one in force (`granted`, mintingGrantInForce's answer)? A card failing both
--- has no such keyword in its projection either, so the projection is skipped.
--- Madness in a hand, dredge in a graveyard, and Parun.Engine.Event.Trigger's
--- recover, haunt and suspend.
+-- of one in force (`granted`, mintingGrantInForce's answer)? A card failing
+-- both has no such keyword in its projection either.
 mintsOffBattlefield :: (Set.Set Keyword.Type.Keyword -> [a]) -> Bool -> Face.Face card -> Bool
 mintsOffBattlefield mints granted face = granted || not (Foldable.null (mints (Face.keywordSet face)))
 
--- Does anything grant a keyword the roster `mints` answers for
--- (`keywordGrantInForce`)? mintsOffBattlefield's second disjunct, asked once
--- per walk.
+-- Does anything grant a keyword the roster `mints` answers for?
+-- mintsOffBattlefield's second disjunct, asked once per walk.
 mintingGrantInForce :: (Set.Set Keyword.Type.Keyword -> [a]) -> GameState.GameState -> Bool
 mintingGrantInForce mints = keywordGrantInForce (not . Foldable.null . mints . Set.singleton)
 
--- Does anything write a modification handing out a keyword satisfying `p`? A
--- battlefield permanent's static ability, a stored effect (`storedWrites`), an
--- off-battlefield static ability (`elsewhereGrants`) or a sticker
--- (`stickerWrites`) -- the grantor disjuncts replacementsAffecting's gate
--- asks, for a gate that must decide whether to project a card off the
--- battlefield without projecting it.
+-- Does anything write a modification handing out a keyword satisfying `p`? For
+-- a gate that must decide whether to project a card off the battlefield without
+-- projecting it.
 keywordGrantInForce :: (Keyword.Type.Keyword -> Bool) -> GameState.GameState -> Bool
 keywordGrantInForce p = grantInForce (grantsKeywordWhere p)
 
--- Does anything write a modification satisfying `writes`? keywordGrantInForce's
--- grantor disjuncts, for any modification.
+-- Does anything write a modification satisfying `writes`?
 grantInForce :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 grantInForce writes gs =
   Foldable.any (Foldable.any (Foldable.any writes . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
@@ -8097,8 +7502,7 @@ grantInForce writes gs =
     || stickerWrites writes gs
 
 -- CR 113.6k / 113.6m / 613.1f: does anything grant a keyword the roster `mints`
--- answers for (mintingGrantInForce), or a triggered ability outright, as Kami
--- of Mourning's perpetual grant to a card in a graveyard does? The gate
+-- answers for, or a triggered ability outright? The gate
 -- Parun.Engine.Event.Trigger's graveyard and exile scans take, in one walk,
 -- before projecting a card whose ability face carries no trigger functioning
 -- there. A classification of the granted ability's kind (CR 113.3), never of
@@ -8112,10 +7516,8 @@ mintingOrTriggeredGrantInForce mints =
     )
 
 -- CR 611.2a: does any stored continuous effect write a modification satisfying
--- `p`? A disjunct of each of the two battlefield-wide short-circuits,
--- replacementsAffecting's gate and Parun.Engine.CombatRestriction.inForce's
--- `anyMinted`, whose other disjuncts walk objects' rules text: a resolved spell
--- has left the stack and its effect outlives it.
+-- `p`? A walk of objects' rules text cannot answer it: a resolved spell has
+-- left the stack and its effect outlives it.
 --
 -- Sound because it reads the same list gatherGiven's `stored` arm does,
 -- expanded through grantedDefiningParts. CR 611.2c's locked affected set is
@@ -8126,9 +7528,9 @@ storedWrites :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 storedWrites p gs = Foldable.any (Foldable.any p . grantedDefiningParts . ContinuousEffect.modification) (StoredEffects.continuousEffects (GameState.stored gs))
 
 -- Does any static ability functioning from a zone other than the battlefield
--- write a modification satisfying `p`? storedWrites' sibling disjunct in both
--- gates: the command zone's CR 113.6p objects, and the cards CR 113.6b / 113.6f
--- put to work from the stack, a graveyard, a hand, a library or exile.
+-- write a modification satisfying `p`? The command zone's CR 113.6p objects,
+-- and the cards CR 113.6b / 113.6f put to work from the stack, a graveyard, a
+-- hand, a library or exile.
 --
 -- Sound because each arm reads the same list its walk in gatherGiven does. The
 -- first three take functionsFromZone, a superset of what gatherGiven keeps: a
@@ -8136,9 +7538,6 @@ storedWrites p gs = Foldable.any (Foldable.any p . grantedDefiningParts . Contin
 -- a rule 614.1 row. The two hidden zones and exile narrow instead and lose
 -- nothing by it: an ability that states no zone is one gatherGiven's stating
 -- walks cannot keep however `p` answers.
---
--- Walked on every replacement gather and every combat declaration. What that
--- costs per card is mayStateZone's printed-field read; see #1935.
 elsewhereGrants :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 elsewhereGrants p gs =
   let stateable = stateableIn gs
@@ -8163,7 +7562,6 @@ elsewhereGrants p gs =
 -- Does a granted ability write a modification satisfying `p` once its new host
 -- holds it? Only a STATIC one writes anything (CR 113.3d); the gates asking
 -- this widen what is gathered, so a stored grant of one is read as its parts.
--- Rune of Flight's grant is one.
 grantedStaticWrites :: (Rewrite.Modification -> Bool) -> GrantedAbility.GrantedAbility Card.Type.Card -> Bool
 grantedStaticWrites p g = case g of
   GrantedAbility.Static sa -> Foldable.any p (StaticAbility.modifications sa)
@@ -8182,37 +7580,28 @@ grantedStaticWrites p g = case g of
   GrantedAbility.SelfSpendManaAsThough _ -> False
 
 -- Does this modification hand its affected objects a keyword satisfying `p`?
--- Exhaustive rather than a catch-all: a modification added later that also hands
--- out abilities would otherwise answer False and take its grantee out of the
--- gathered set, a MISSING row rather than a build failure.
+-- Exhaustive rather than a catch-all: a modification added later that also
+-- hands out abilities would otherwise answer False, a MISSING row rather than a
+-- build failure.
 grantsKeywordWhere :: (Keyword.Type.Keyword -> Bool) -> Rewrite.Modification -> Bool
 grantsKeywordWhere p m = case m of
   Modification.GainKeyword k -> p k
-  -- Hands out a keyword whose cost this function cannot compute, holding a
-  -- modification and not the object receiving it. Answered with an unpayable
-  -- cost (CR 118.6) rather than False, since every predicate this function is
-  -- asked with classifies a keyword by its constructor, and False would be a
-  -- missing row: fromGraveyardCard's CR 113.6f gate would stop offering a
-  -- granted flashback cast.
-  --
-  -- A regression fence: the two mint predicates are False of these keywords
-  -- whatever cost they carry, and fromGraveyardCard asks this of an ability on
-  -- the graveyard card itself, where no card in the pool grants a computed
-  -- flashback. So flipping this arm to False leaves the suite green.
+  -- Hands out a keyword whose cost this function cannot compute. Answered with
+  -- an unpayable cost (CR 118.6) rather than False, since every predicate this
+  -- function is asked with classifies a keyword by its constructor, and False
+  -- would be a missing row. A regression fence.
   Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword Nothing)
-  -- Hands out CR 702.5a's enchant, which is not a Parun.Types.Keyword at all, so
-  -- there is nothing here for `p` to be asked about.
+  -- CR 702.5a's enchant is not a Parun.Types.Keyword.
   Modification.GainEnchant _ -> False
-  -- Takes CR 702.5a's enchant away, and hands out nothing.
   Modification.LoseEnchant _ -> False
   Modification.GainCastingPermission _ -> False
-  -- Hands out an ability, which is a keyword grant only when it is a static
-  -- one whose own modifications grant one.
+  -- A keyword grant only when it is a static ability whose own modifications
+  -- grant one.
   Modification.GainAbility g -> grantedStaticWrites (grantsKeywordWhere p) g
   Modification.GainAbilitiesOfSource _ -> False
   -- The keywords are on the objects swept and not in the modification, so the
-  -- designator answers where it writes one and True over-approximates where
-  -- it names a family.
+  -- designator answers where it writes one and True over-approximates where it
+  -- names a family.
   Modification.GainKeywordsAmong designator _ _ -> case designator of
     KeywordDesignator.OfKeyword k -> p k
     KeywordDesignator.OfInstance k _ -> p k
@@ -8226,7 +7615,7 @@ grantsKeywordWhere p m = case m of
   Modification.GainAbilitiesOfStickers _ -> True
   Modification.LoseAllAbilities _ -> False
   Modification.LoseNamedAbility _ -> False
-  -- Take keywords AWAY, which is the opposite of what this asks.
+  -- These take keywords AWAY.
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
   Modification.CantHaveKeyword _ -> False
@@ -8253,10 +7642,9 @@ grantsKeywordWhere p m = case m of
   Modification.SwitchPowerToughness -> False
   -- CR 612.5 moves whatever keywords and replacement effects the other text box
   -- holds, which this function cannot see; True, since a wrong True costs only
-  -- a projection. The scenarios
-  -- data/scenarios/projection/cr-612-5-anafenza-s-replacement-effect-moves-to-the-bears.json
-  -- and cr-612-5-the-bears-keep-white-knight-s-protection-after-it-dies.json
-  -- prove the two gates it opens.
+  -- a projection
+  -- (data/scenarios/projection/cr-612-5-anafenza-s-replacement-effect-moves-to-the-bears.json,
+  -- cr-612-5-the-bears-keep-white-knight-s-protection-after-it-dies.json).
   Modification.ExchangeTextBoxes -> True
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
@@ -8266,7 +7654,6 @@ grantsKeywordWhere p m = case m of
   -- Parun.Engine.CombatRestriction reads fullTextOf. Its extra text is whole
   -- abilities, never a keyword.
   Modification.HasFullText _ -> False
-  -- Neither marker hands out a Keyword, whatever the station one's name says.
   Modification.AssignCombatDamage _ -> False
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
@@ -8283,34 +7670,29 @@ grantsKeywordWhere p m = case m of
 --
 -- Exhaustive, as grantsKeywordWhere is: a later modification that also writes
 -- the type line would otherwise answer False and drop its grantee's intrinsic
--- row, a missing row rather than a build failure.
---
--- CR 205.3h makes Saga an enchantment type, so it sits under Subtype rather
--- than beside the creature-type and land-type adds, which name their own
--- families. Either CardType mode answers (CR 205.1a, CR 205.1b).
---
--- Only the Subtype arm is proved by a board (Parun.SagaSpec's granted-Saga
--- entry). The card-type arm and the ChangeWord one are regression fences, kept
--- because a wrong True costs a projection and a wrong False loses a rule 614.1c
 -- row.
+--
+-- CR 205.3h makes Saga an enchantment type, so it sits under Subtype. Either
+-- CardType mode answers (CR 205.1a, CR 205.1b).
+--
+-- Only the Subtype arm is proved by a board (Parun.SagaSpec). The card-type arm
+-- and the ChangeWord one are regression fences, kept because a wrong True costs
+-- a projection and a wrong False loses a rule 614.1c row.
 grantsMintingType :: Rewrite.Modification -> Bool
 grantsMintingType m = case m of
   Modification.Subtype _ subtype -> subtype == Subtype.Type.Saga
-  -- The removal grants nothing, LoseCardType's reason below.
   Modification.RemoveSubtype _ -> False
   Modification.ChangeWord (ChangeWord.MkChangeWord _ to) -> to == TextWord.SubtypeWord Subtype.Type.Saga
   -- Every word it writes is a colour word.
   Modification.ChosenColorWord -> False
   Modification.CardType _ cardType -> mintingCardType cardType
-  -- The REMOVAL grants nothing, so it mints no CR 614.1c row however minting the
-  -- type it takes away is.
+  -- A REMOVAL mints no CR 614.1c row, whatever type it takes away.
   Modification.LoseCardType _ -> False
   Modification.GainKeyword _ -> False
   Modification.GainKeywordAtManaCost _ -> False
   Modification.GainEnchant _ -> False
   Modification.LoseEnchant _ -> False
   Modification.GainCastingPermission _ -> False
-  -- A granted static ability's own parts, grantsKeywordWhere's reason.
   Modification.GainAbility g -> grantedStaticWrites grantsMintingType g
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainKeywordsAmong {} -> False
@@ -8344,12 +7726,9 @@ grantsMintingType m = case m of
   Modification.InsertNameWords _ -> False
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
-  -- opens replacementsAffecting's gate to the top card's replacement effects,
-  -- which the scenario
-  -- data/scenarios/projection/cr-612-6-the-shapeshifter-as-anafenza-exiles-bob-s-dying-creature.json
-  -- proves.
+  -- opens replacementsAffecting's gate to the top card's replacement effects
+  -- (data/scenarios/projection/cr-612-6-the-shapeshifter-as-anafenza-exiles-bob-s-dying-creature.json).
   Modification.HasFullText _ -> True
-  -- Neither marker writes a card type or subtype.
   Modification.AssignCombatDamage _ -> False
   Modification.GrantsController _ -> False
   Modification.TapsCounting {} -> False
@@ -8361,13 +7740,12 @@ grantsMintingType m = case m of
   Modification.Goaded _ -> False
 
 -- CR 614.1 / 613.1f: does this modification hand its affected objects a quoted
--- replacement ability? replacementsAffecting's grantor disjunct for a GRANTED
--- row.
+-- replacement ability?
 grantsReplacement :: Rewrite.Modification -> Bool
 grantsReplacement = grantsAbilityWhere (\g -> case g of GrantedAbility.Replacement _ -> True; _ -> False)
 
 -- CR 613.10 / 613.1f: does this modification hand its affected objects a quoted
--- player ability? grantsPlayerAbilityAnywhere's grantor question.
+-- player ability?
 grantsPlayerAbility :: Rewrite.Modification -> Bool
 grantsPlayerAbility m = case m of
   -- CR 602.1b: a lend brings its abilities' cost instructions (lentCostRows).
@@ -8377,24 +7755,22 @@ grantsPlayerAbility m = case m of
 -- CR 613.10: can any permanent hold a GRANTED player ability right now? The
 -- short-circuit in front of Parun.Engine.PlayerEffect's read of
 -- ProjectedCharacteristics.grantedPlayerAbilities, which costs a whole-board
--- projection. Asked of the grantors -- battlefield static abilities, stored
--- effects and static abilities in other zones -- for replacementsAffecting's
--- reason: who a static ability reaches is not known without that projection.
+-- projection. Asked of the grantors for replacementsAffecting's reason: who a
+-- static ability reaches is not known without that projection.
 grantsPlayerAbilityAnywhere :: GameState.GameState -> Bool
 grantsPlayerAbilityAnywhere gs =
   Foldable.any (Foldable.any (Foldable.any grantsPlayerAbility . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
     || storedWrites grantsPlayerAbility gs
     || elsewhereGrants grantsPlayerAbility gs
 
--- CR 613.11 / 613.1f: does this modification hand its affected objects a
--- quoted rule ability? grantsRuleAbilityAnywhere's grantor question.
+-- CR 613.11 / 613.1f: does this modification hand its affected objects a quoted
+-- rule ability?
 grantsRuleAbility :: Rewrite.Modification -> Bool
 grantsRuleAbility = grantsAbilityWhere (\g -> case g of GrantedAbility.Rules _ -> True; _ -> False)
 
 -- CR 613.11: can the layer fold have recorded a rule ability on any permanent
--- right now? grantsPlayerAbilityAnywhere's short-circuit, asked of the same
--- grantors, in front of grantedRuleAbilities' read of
--- ProjectedCharacteristics.grantedRuleAbilities.
+-- right now? grantsPlayerAbilityAnywhere's short-circuit, in front of
+-- grantedRuleAbilities' read of ProjectedCharacteristics.grantedRuleAbilities.
 grantsRuleAbilityAnywhere :: GameState.GameState -> Bool
 grantsRuleAbilityAnywhere gs =
   Foldable.any (Foldable.any (Foldable.any grantsRuleAbility . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
@@ -8402,14 +7778,12 @@ grantsRuleAbilityAnywhere gs =
     || elsewhereGrants grantsRuleAbility gs
 
 -- Does this modification hand its affected objects a quoted ability `p` holds
--- of? grantsMintingType's shape, and exhaustive for grantsKeywordWhere's
--- reason. GainAbilitiesOfSource never reaches a stored effect (Resolve.Common's
--- expandGrant turns it into GainKeyword and GainAbility arms first), and
--- GainKeywordsAmong hands out keywords, never a quoted ability.
+-- of? Exhaustive for grantsKeywordWhere's reason. GainAbilitiesOfSource never
+-- reaches a stored effect (Resolve.Common's expandGrant turns it into
+-- GainKeyword and GainAbility arms first).
 grantsAbilityWhere :: (GrantedAbility.GrantedAbility Card.Type.Card -> Bool) -> Rewrite.Modification -> Bool
 grantsAbilityWhere p m = case m of
-  -- A granted static ability's own parts count too, grantsKeywordWhere's
-  -- reason.
+  -- A granted static ability's own parts count too.
   Modification.GainAbility g -> p g || grantedStaticWrites (grantsAbilityWhere p) g
   Modification.Subtype {} -> False
   Modification.RemoveSubtype _ -> False
@@ -8464,8 +7838,8 @@ grantsAbilityWhere p m = case m of
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
--- CR 306.5b / 310.4b: the card types intrinsicReplacementsOf mints a CR 614.1c row
--- from. Rule 715.3a's Saga is a SUBTYPE and so is asked one function up.
+-- CR 306.5b / 310.4b: the card types intrinsicReplacementsOf mints a CR 614.1c
+-- row from. Rule 715.3a's Saga is a SUBTYPE, asked in grantsMintingType.
 mintingCardType :: CardType.CardType -> Bool
 mintingCardType cardType = cardType == CardType.Planeswalker || cardType == CardType.Battle
 
@@ -8480,26 +7854,25 @@ lentTriggersOf lender pc =
    in (fmap titled (PC.triggeredAbilities pc), Map.mapKeys (Binding.acquiredFrom lender . Just) (fmap titled (PC.delayedAbilities pc)))
 
 -- CR 603 / 613 layer 6: an object's printed-and-granted triggered abilities
--- after the layer system. A Humility'd creature has none.
+-- after the layer system.
 --
--- Not the whole list: rule 702's minted ones come from mintedTriggeredAbilitiesOf
--- below, and a reader wanting every triggered ability must add them.
+-- Not the whole list: a reader wanting every triggered ability must add
+-- mintedTriggeredAbilitiesOf's.
 triggeredAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 triggeredAbilitiesOf oid gs = PC.triggeredAbilities (project oid gs)
 
 -- The other half of that list: the triggered abilities rule 702 MINTS from a
 -- finished projection's keyword counts, a lending card's keywords
--- (PC.lentKeywords) after its own. No CR 612 text change reaches what the
--- mint writes: those words are the rule's, which CR 207.2a's reminder text only
--- summarizes, and a keyword's own written word (champion's quality) was already
--- swapped at layer 3 (CR 702.1, 612.1).
+-- (PC.lentKeywords) after its own. No CR 612 text change reaches what the mint
+-- writes: those words are the rule's, which CR 207.2a's reminder text only
+-- summarizes, and a keyword's own written word was already swapped at layer 3
+-- (CR 702.1, 612.1).
 mintedTriggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 mintedTriggeredAbilitiesOf pc = Keyword.triggeredAbilitiesOf (Keyword.withPrintedPayments (PC.rewordedKeywords pc) (PC.keywords pc)) <> Keyword.lentTriggeredAbilitiesOf (PC.lentKeywords pc)
 
--- CR 702.5a / 613 layer 6: the object's enchant abilities after the fold --
--- printed and granted together, which is what Modification.GainEnchant exists to
--- reach. Folded into CR 702.5c's single slot by Parun.Engine.Card.foldEnchant at
--- each reader.
+-- CR 702.5a / 613 layer 6: the object's enchant abilities after the fold,
+-- printed and granted together. Each reader folds them into CR 702.5c's single
+-- slot (Parun.Engine.Card.foldEnchant).
 enchantOf :: ObjectId.ObjectId -> GameState.GameState -> [TargetSlot.TargetSlot]
 enchantOf oid gs = PC.enchant (project oid gs)
 
@@ -8509,21 +7882,20 @@ subtypesOf = subtypesGiven Map.empty
 subtypesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Subtype.Type.Subtype
 subtypesGiven pcs oid gs = PC.subtypes (projectGiven pcs oid gs)
 
--- CR 201.1 / 707.2: the object's projected names -- a Clone's is the name it
--- copied. Plural for CR 709's several, and EMPTY for CR 708.2a's none.
+-- CR 201.1 / 707.2. Plural for CR 709's several, and EMPTY for CR 708.2a's
+-- none.
 namesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardName.CardName
 namesOf oid = PC.names . project oid
 
--- CR 709.4a: an object has the chosen name if one of its names is it -- so a
--- Room with both doors open does not have its combined Face's rendering.
+-- CR 709.4a: an object has the chosen name if one of its names is it, so a Room
+-- with both doors open does not have its combined Face's rendering.
 hasName :: CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasName name oid gs = Set.member name (namesOf oid gs)
 
--- CR 205.4: the object's projected supertypes, the sibling of subtypesOf.
+-- CR 205.4.
 supertypesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Supertype.Supertype
 supertypesOf = supertypesGiven Map.empty
 
--- The same supertypes against a pre-projected board.
 supertypesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Supertype.Supertype
 supertypesGiven pcs oid gs = PC.supertypes (projectGiven pcs oid gs)
 
@@ -8533,34 +7905,28 @@ cardTypesOf = cardTypesGiven Map.empty
 cardTypesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set CardType.CardType
 cardTypesGiven pcs oid gs = PC.cardTypes (projectGiven pcs oid gs)
 
--- CR 613.1d: creature-ness is the projected card-type question. An
--- Opalescence'd enchantment is a creature.
+-- CR 613.1d: the projected card type.
 isCreatureOf :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureOf = isCreatureGiven Map.empty
 
 isCreatureGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureGiven pcs oid gs = Set.member CardType.Creature (cardTypesGiven pcs oid gs)
 
--- CR 613.1d again, for CR 115.4's "any target" pool and CR 120.3c's loyalty
--- removal.
+-- CR 613.1d.
 isPlaneswalkerOf :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isPlaneswalkerOf = isPlaneswalkerGiven Map.empty
 
 isPlaneswalkerGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isPlaneswalkerGiven pcs oid gs = Set.member CardType.Planeswalker (cardTypesGiven pcs oid gs)
 
--- CR 120.3's "one or more of the following results": the results damage to a
--- permanent has are keyed to the set of CR 120.1a card types it has, not to a
--- single choice among them, narrowed here to the three CR 120.3c/120.3e/120.3h
--- give results to. Parun.DamageSpec's CreatureAndPlaneswalker group proves it.
+-- CR 120.3: the results damage to a permanent has are keyed to the set of CR
+-- 120.1a card types it has, not to a single choice among them, narrowed here to
+-- the three CR 120.3c/120.3e/120.3h give results to (Parun.DamageSpec).
 --
 -- The recipient's own tag is unioned in rather than replaced by the projection,
 -- so this never takes a result away. The tag is the classification made where
 -- the recipient was built (CR 510.1b, CR 601.2c), and the only reading left for
 -- a permanent that is no longer there to be projected (CR 608.2h).
---
--- Empty for a player (CR 120.3a/120.3b), and for a ToObject naming nothing or
--- naming a permanent that is none of the three.
 damagedCardTypes :: GameState.GameState -> Recipient.Recipient -> Set.Set CardType.CardType
 damagedCardTypes gs recipient =
   let tagged = case recipient of
@@ -8575,8 +7941,7 @@ damagedCardTypes gs recipient =
         Just oid -> Set.intersection Count.damageableCardTypes (cardTypesOf oid gs)
    in Set.union tagged projected
 
--- CR 613.1d a third time, for CR 115.4's fourth kind of "any target" and CR
--- 120.3h's defense-counter removal.
+-- CR 613.1d.
 isBattleOf :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBattleOf = isBattleGiven Map.empty
 
@@ -8588,14 +7953,13 @@ isBattleGiven pcs oid gs = Set.member CardType.Battle (cardTypesGiven pcs oid gs
 isCreatureFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureFrom cands oid gs = Set.member CardType.Creature (PC.cardTypes (projectFrom cands oid gs))
 
--- CR 613.1d for the battle card type, off the same precomputed candidate list:
--- Parun.Engine.Combat.removeChanged asks it of the handful of permanents in
--- combat, against the gather it already took for isCreatureFrom.
+-- CR 613.1d.
 isBattleFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isBattleFrom cands oid gs = Set.member CardType.Battle (PC.cardTypes (projectFrom cands oid gs))
 
--- Membership, which DISCARDS the count -- right for every keyword whose extra
--- instances the rules call redundant (CR 702.3c). Keyword.totalValue is the other shape.
+-- Membership, which DISCARDS the count: right for every keyword whose extra
+-- instances the rules call redundant (CR 702.3c). Keyword.totalValue is the
+-- other shape.
 hasKeyword :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeyword = hasKeywordGiven Map.empty
 
@@ -8603,12 +7967,12 @@ hasKeywordGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Keyw
 hasKeywordGiven pcs keyword oid gs = Map.member keyword (keywordsGiven pcs oid gs)
 
 -- The battlefield permanents a player controls (CR 108.4). Computes the grant
--- list ONCE and threads it, which is linear rather than quadratic.
+-- list ONCE and threads it.
 controls :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 controls pid gs = controlsGiven (View.controlGrants gs) pid gs
 
--- controls with the grant list PRECOMPUTED, so a caller that then asks
--- controllerOfGiven about the permanents keeps from rebuilding it per candidate.
+-- controls with the grant list PRECOMPUTED, for a caller that then asks
+-- controllerOfGiven about the permanents.
 controlsGiven :: [View.ControlGrant] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 controlsGiven grants pid gs =
   filter (\oid -> View.controllerOfGiven grants oid gs == Just pid) (Set.toList (GameState.battlefield gs))

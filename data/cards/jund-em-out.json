@@ -1,0 +1,199 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Retrace"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Jund 'Em Out",
+      "oracleText": "Retrace (Sorry, no room for reminder text.)\nChoose one at random. Create a copy of the chosen card. You may cast the copy without paying its mana cost.\n• Abrupt Decay\n• Blightning\n• Bloodbraid Elf\n• Lightning Bolt\n• Liliana of the Veil\n• Tarmogoyf",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Abrupt Decay"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Blightning"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Bloodbraid Elf"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Lightning Bolt"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Liliana of the Veil"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Tarmogoyf"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "type": "ChooseExactlyAtRandom",
+          "value": 1
+        }
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- applyOneEffect's arms from moveToZone to bid, one function per
--- Effect constructor, cut from Parun.Engine.Resolve.Effect along its order so the
--- arms compile in parallel. Each takes the recursion of Parun.Engine.Resolve.Effect
--- it calls back into, then the resolution, then the constructor's fields.
+-- applyOneEffect's arms from moveToZone to bid, one function per Effect
+-- constructor. Each takes the recursion of Parun.Engine.Resolve.Effect it calls
+-- back into, then the resolution, then the constructor's fields.
 module Parun.Engine.Resolve.Arms.Zones where
 
 import Control.Monad ((>=>))
@@ -221,23 +220,21 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 
 moveToZone :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration piling) =
-  -- ONE object through CR 400.7's funnel, shared by the two arms below.
   let -- CR 400.7: the funnel mints a new incarnation in `zone`, owner-relative
       -- (CR 400.3). The riders (CR 110.5b), the library position (CR 401.2) and
       -- the controller (CR 110.2a) are handed to it rather than written
       -- afterward, so that CR 614.1c's entry loop and the Moved snapshot read
       -- the settled values. Answers the fold's state: the ids that have arrived
-      -- so far, and the incarnations in reverse, Nothing for a member that did
+      -- so far, and the incarnations in reverse, empty for a member that did
       -- not arrive.
       --
-      -- CR 608.2f makes the whole sweep ONE event, though the funnel processes
-      -- one member at a time: each member is judged against `asOf`, the board
-      -- the event began on, and `sofar`, the members that have already arrived
-      -- out of it.
+      -- CR 608.2f makes the whole sweep ONE event: each member is judged
+      -- against `asOf`, the board the event began on, and `sofar`, the members
+      -- that have already arrived out of it.
       --
       -- `asOf` is `before`, but for a batch that is one part of a larger event
       -- (Common.onOneBoard, Common.applyClause), whose earlier parts it does
-      -- not show. What was in force there applies to each member's entry though
+      -- not show: what was in force there applies to each member's entry though
       -- it has since gone, and what has arrived since does not (CR 614.4,
       -- 614.17a).
       moveOne mover mAttack mBlocked frozen before asOf (sofar, acc) (target, (position, above)) = do
@@ -247,37 +244,25 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
           Just seed -> Event.changeZoneEnteringIn settle {Settle.entering = State.modify' . Common.linkCraftMaterials (Resolution.resolving resolution)} (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe (Resolution.controller resolution) under) frozen) (Resolution.source resolution) target zone position frozen under putter
-        -- CR 614.6: the move was cancelled, or the id was already gone (CR
-        -- 603.7c). Nothing entered, so there is nothing to bind.
+        -- Empty where the move was cancelled (CR 614.6) or the id was already
+        -- gone (CR 603.7c).
         Foldable.for_ mNew $ \newId -> do
-          -- CR 401.7: LibraryPlacement.Beneath's depth, where the arrival
-          -- landed in a library (CR 400.3's owner's); Game.sinkInLibrary's
-          -- clamp is the rule's "fewer than N cards".
+          -- CR 401.7: LibraryPlacement.Beneath's depth; Game.sinkInLibrary
+          -- clamps it.
           Monad.when (above > 0) $ do
             landedIn <- State.gets (Game.lookupObject newId)
             Foldable.for_ landedIn $ \obj ->
               Monad.when (Object.zone obj == Zone.Library) $
                 State.modify' (Game.sinkInLibrary (Natural.toIntSaturating above) (Object.owner obj) newId)
-          -- CR 508.4, via Parun.Engine.Combat -- which is also what keeps this
-          -- from looking like a declaration, so CR 508.3a's attack triggers see
-          -- nothing. CR 506.3b refuses a controller who is not the active
-          -- player, which the funnel above has already settled. What it
-          -- attacks was read ONCE ahead of this fold (see mAttack below).
+          -- CR 508.4: not a declaration, so attack triggers see nothing
+          -- (CR 508.3a).
           Foldable.for_ mAttack (\specified -> Combat.putOntoBattlefieldAttacking specified newId)
-          -- CR 509.4, the blocking twin one rule over, through the same
-          -- Parun.Engine.Combat function the Create arm hands its tokens to, so
-          -- CR 506.3e and CR 509.4a's two no-op conditions are decided in one
-          -- place whichever opcode put the creature there. The attacker was
-          -- read ONCE ahead of this fold (see mBlocked below), so CR 608.2f's
-          -- single event cannot see it move between members.
+          -- CR 509.4, whose no-op cases (CR 506.3e, 509.4a) Combat decides.
           Foldable.for_ mBlocked (\blocked -> Combat.putOntoBattlefieldBlocking blocked newId)
-          -- CR 610.3: a move with a duration is only half of a pair, so the
-          -- incarnation that arrived is registered against the event that ends
-          -- it (Parun.Engine.MoveDuration.endingOf), and against the zone it came
-          -- from (rule 610.3's "its previous zone"). Parun.Engine.MoveDuration is
-          -- where the second one-shot effect that reads this happens; nothing a
-          -- card prints performs it. Per ARRIVAL, which is CR 713.8c: a melded
-          -- permanent leaves as two cards and both come back.
+          -- CR 610.3: a move with a duration registers what arrived against the
+          -- event that ends it and the zone it came from;
+          -- Parun.Engine.MoveDuration performs the return. Per ARRIVAL, so both
+          -- cards of a melded permanent come back (CR 713.8c).
           let watched = do
                 lasting <- duration
                 ending <- MoveDuration.endingOf lasting resolution
@@ -291,18 +276,16 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                     }
           Foldable.for_ watched $ \watch ->
             State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.movedUntil = Map.insert newId watch (Links.movedUntil (GameState.links g))}})
-          -- CR 400.7 / 607.5: which object's effect put this permanent onto
-          -- the battlefield, and with which of its abilities, for
-          -- Filter.EnteredWithSource, and which keyword minted that ability, for
-          -- Filter.EnteredUsing. Read off where the incarnation landed, so a
+          -- CR 400.7 / 607.5: which object's effect put this permanent onto the
+          -- battlefield, with which of its abilities, and which keyword minted
+          -- that ability. Read off where the incarnation landed, so a
           -- redirected move records nothing.
           landed <- State.gets (fmap Object.zone . Game.lookupObject newId)
           Monad.when (landed == Just Zone.Battlefield) $ do
             State.modify' (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution) newId)
             State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.enteredUsing = Common.resolvingKeyword (Resolution.resolving resolution) g}) newId (GameState.objects g)})
-        -- CR 614.1c with CR 616.1g's Voice of All example: the member's
-        -- as-enters effects run before the next member's entry applies, in the
-        -- order Event.orderEntries settled. What follows an entry waits for the
+        -- CR 614.1c / 616.1g: the member's as-enters effects run before the
+        -- next member's entry applies. What follows an entry waits for the
         -- batch (CR 614.12, 616.1), run below once the bracket has closed
         -- (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md).
         -- CR 614.13b's exclusion of later library members from a mill is not
@@ -310,25 +293,22 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
         -- kicked (CR 702.33d).
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar mNew, mNew : acc)
-      -- CR 303.4f's choice for an Aura, and CR 301.5b's for an Equipment, the
-      -- effect puts onto the battlefield "attached to" a host it describes
+      -- CR 303.4f's choice for an Aura, and CR 301.5b's for an Equipment, put
+      -- onto the battlefield "attached to" a host the effect describes
       -- (EntryHost.Chosen): the permanent's own entryHostsFor narrowed by the
       -- effect's filter. Chosen by the player it enters under or the one the
-      -- effect names instead (Takklemaggot, through askedChooser and so CR
-      -- 800.4g), or drawn at random (CardSelection.AtRandom).
+      -- effect names instead (CR 800.4g), or drawn at random.
       --
-      -- Asked here rather than inside the funnel because the filter is card
-      -- text read in this resolution's context; a replacement that sends the
-      -- card elsewhere discards the answer unused. Answers the funnel's seed:
-      -- Nothing for CR 303.4g's "remains in its current zone", and Just Nothing
-      -- for every move the rider does not narrow, which the funnel seats
-      -- itself. Judged on `asOf`, before any member moved, minus the members
+      -- Asked here rather than inside the funnel because the filter is read in
+      -- this resolution's context. Answers the funnel's seed: Nothing for
+      -- CR 303.4g's "remains in its current zone", and Just Nothing for every
+      -- move the rider does not narrow, which the funnel seats itself. Judged
+      -- on `asOf`, before any member moved, minus the members
       -- (Attach.hostStands, CR 608.2f). Players are never admitted: the filter
       -- describes objects.
       --
-      -- CR 303.4i's EntryHost.Specified narrows the same offer to the objects
-      -- or players the slot names, so a named host the Aura could not enchant
-      -- leaves it where it is.
+      -- CR 303.4i: EntryHost.Specified narrows the same offer to the objects or
+      -- players the slot names.
       --
       -- A transformed entry is judged on its back face (CR 712.11a,
       -- Attach.showingFace).
@@ -366,92 +346,71 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
               Just (EntryHost.Specified _) -> byChoice Nothing
               Nothing -> byChoice Nothing
       -- CR 303.4f, 303.4i: the same choice for what becomes an Aura only as it
-      -- enters, a Copy Enchantment Flickerform returns (ruling of 2013-07-01),
-      -- made once it is one (Entry.seatEnteringAura). The scenarios
-      -- cr-303-4f-flickerform-returns-a-copy-enchantment-attached-to-the-creature-it-returned
-      -- and cr-303-4f-a-copy-enchantment-infectious-rage-returns-is-attached-to-a-creature-drawn-at-random
-      -- prove it.
+      -- enters, made once it is one (Entry.seatEnteringAura; Flickerform's
+      -- ruling, 2013-07-01;
+      -- cr-303-4f-flickerform-returns-a-copy-enchantment-attached-to-the-creature-it-returned,
+      -- cr-303-4f-a-copy-enchantment-infectious-rage-returns-is-attached-to-a-creature-drawn-at-random).
       specifiedSeat mover riders = do
         Monad.guard (Maybe.isJust (EntryRiders.attachedTo riders))
         Just $ \entrant board hosts -> do
           live <- State.get
           pickHost mover riders entrant (Common.hostsNamed resolution riders live board hosts)
-      -- The context a CHOICE's candidates are filtered in, off the board the
-      -- choice is being made on: the resolution's own slots ride along, so a
-      -- card offering "a permanent card from among them" (Midnight Tilling)
-      -- offers only what an earlier clause of this resolution named.
+      -- The context a CHOICE's candidates are filtered in, with the
+      -- resolution's own slots, so "from among them" finds what an earlier
+      -- clause named.
       chooseContext g = Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)
    in do
-        -- CR 610.3a / 610.3b: where the specified event has already happened
-        -- since this ability triggered or was put onto the stack, the object
-        -- doesn't move. A watched target is the same question of the slot's
-        -- object: gone or otherwise illegal (CR 608.2b), nothing is exiled
-        -- (Parun.Engine.MoveDuration.watchedObject).
-        --
-        -- Ahead of the GATHER, so the CR 608.2d choice is not put to anybody
-        -- either.
+        -- CR 610.3a / 610.3b: where the specified event has already happened,
+        -- the object doesn't move; nor where a watched target is gone or
+        -- illegal (CR 608.2b, MoveDuration.watchedObject). Ahead of the GATHER,
+        -- so nobody is asked CR 608.2d's choice either.
         declined <- State.gets (\gs -> Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolution gs) duration)
         Monad.unless declined $ do
           -- CR 608.2f / 614.17a: a pick is offered by what could enter as the
           -- event began (`asOf` below), the board the move is judged on.
           eventBoard <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
-          -- WHICH objects move, gathered first and moved second, so the CR 608.2d
-          -- and CR 401.4 questions between the two steps are asked of the whole
-          -- batch.
+          -- Gathered first and moved second, so the CR 608.2d and CR 401.4
+          -- questions are asked of the whole batch.
           let gather r = case r of
-                -- Not through objectRefObjects, which never reads slotOne: that
-                -- is what lets a slot an EARLIER EFFECT OF THIS SAME RESOLUTION
-                -- bound name its object here. A declared target is read out of
-                -- `chosen` behind CR 608.2b's re-validation; a slot `chosen`
-                -- does not mention was never targeted and is read live. A
-                -- targeted slot names every still-legal recipient.
-                -- fromAmongMembers holds the rules, shared with the two "from
-                -- among them" refs.
+                -- Not through objectRefObjects, which never reads slotOne,
+                -- where an earlier effect of this same resolution binds its
+                -- object. A declared target is read out of `chosen` behind
+                -- CR 608.2b's re-validation; a slot `chosen` does not mention
+                -- was never targeted and is read live.
                 ObjectRef.InSlot slot -> Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
-                -- Mulch's "all land cards revealed this way", the arm above's
-                -- plural, by the same reader for the same reason. Read off the
-                -- pre-move state (CR 608.2c), so a later clause's "the rest"
-                -- sees the same group and finds these cards gone (CR 400.7),
-                -- one put back into the library it was looked at in included
-                -- (CR 701.20d, Event.forgetShown).
+                -- Read off the pre-move state (CR 608.2c), so a later clause's
+                -- "the rest" sees the same group and finds these cards gone
+                -- (CR 400.7), one put back into the library it was looked at in
+                -- included (CR 701.20d, Event.forgetShown).
                 ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> do
                   members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
                   gs <- State.get
                   pure (Slots.matchingFromAmong resolution gs filter_ members)
                 -- The resolving controller's own hand, not objectRefObjects'
-                -- planar team's: the controller performs the move (CR 608.2c)
-                -- and cannot move a teammate's cards (CR 810.5;
-                -- docs/decisions/a-planes-you-is-the-planar-team.md).
-                -- Pools of Becoming in Two-Headed Giant --
-                -- data/scenarios/planechase/cr-810-5-pools-of-becoming-bottoms-only-the-planar-controller-s-hand.json.
+                -- planar team's: the controller cannot move a teammate's cards
+                -- (CR 810.5; docs/decisions/a-planes-you-is-the-planar-team.md;
+                -- data/scenarios/planechase/cr-810-5-pools-of-becoming-bottoms-only-the-planar-controller-s-hand.json).
                 ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand (Resolution.controller resolution))
-                -- Each ref gathered in the order written, before anything
-                -- moves, so the members move as ONE batch (CR 608.2f); an
-                -- object two refs name moves once.
+                -- Gathered in the order written, before anything moves, so the
+                -- members move as ONE batch (CR 608.2f).
                 ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse gather (NonEmpty.toList refs))
-                -- Every other ref is swept or asked ONCE off the pre-move state
-                -- (CR 608.2c, CR 608.2f) through askingObjects, then moved one
-                -- at a time (see moveOne). askingObjects' match is exhaustive,
-                -- so a new arm is classified there; only a slot read needing
-                -- fromAmongMembers' single binding, as the two arms above do,
-                -- belongs here.
+                -- Swept or asked ONCE off the pre-move state (CR 608.2c,
+                -- 608.2f). Only a slot read needing fromAmongMembers' single
+                -- binding belongs in an arm above.
                 _ -> Common.askingObjects offered Nothing resolution chosen r
-              -- CR 608.2d: a pick of what to exile is offered only what this
-              -- resolution can cause to be exiled (The Master, Multiplied), and
-              -- a pick of what moves onto the battlefield only what can enter.
+              -- CR 608.2d: a pick is offered only what this resolution can
+              -- cause to be exiled, or what can enter the battlefield.
               offered
                 | zone == Zone.Battlefield = Common.Possible State.get (\oid live -> Common.canEnter resolution entry oid (Event.batchBoard oid (Just eventBoard) live))
                 | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolution)
                 | otherwise = Common.Present
-          -- A move stating its origin finds only what is in that zone: Tinybones,
-          -- Bauble Burglar's "from their graveyard" with a discarded card madness
-          -- exiled.
+          -- A move stating its origin finds only what is in that zone.
           gathered <- gather ref
           gathering <- State.get
           let present = filter (\target -> Foldable.all (\from -> Game.zoneOf target gathering == Just from) origin) gathered
           -- CR 701.24a: a shuffled pile moves in the order Prompt.Shuffle
-          -- answers, the Cloak arm's channel, so the CR 400.7 incarnations
-          -- arrive in no order a player knows. One card is one order.
+          -- answers, so the CR 400.7 incarnations arrive in no order a player
+          -- knows.
           targets <- case present of
             _ : _ : _ | piling == Piling.Shuffled -> Game.honourShuffle present <$> Game.ask (Prompt.Shuffle present)
             _ -> pure present
@@ -467,8 +426,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- loop action's or simultaneous clause's (Common.onOneBoard).
           asOf <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
           -- CR 701.40e's own three conditions, read off that same board, or a
-          -- walk down a library; the `arrived` bind below is where both are
-          -- applied and where the case for reading a rider here is written out.
+          -- walk down a library; applied at `arrived` below.
           let manifested = fmap FaceDownState.reason (EntryRiders.faceDown entry) == Just FaceDownReason.Manifested
               fromOwnLibrary target = case Game.lookupObject target before of
                 Just obj -> Object.zone obj == Zone.Library && Object.owner obj == Resolution.controller resolution
@@ -479,21 +437,15 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
               oneAtATime =
                 Foldable.length arrivals > 1
                   && (walked || (zone == Zone.Battlefield && manifested && Foldable.all (fromOwnLibrary . fst) arrivals))
-          -- CR 608.2h: the counts the riders carry, settled ONCE off that same
-          -- board and before the fold, so no member of the batch can see how many
-          -- counters an earlier member arrived with (CR 608.2f).
-          --
-          -- CR 608.2h likewise for the players a granted ability names as the
-          -- grant applies (Takklemaggot's "that player"), off the same board.
+          -- CR 608.2h: the riders' counts, and the players a granted ability
+          -- names, are settled ONCE off that same board and before the fold, so
+          -- no member can see how many counters an earlier one arrived with
+          -- (CR 608.2f).
           let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat resolution before) (Slots.objectRefObjects resolution before)) (EntryRiders.characteristics entry)}
               frozen = Common.freezeRiders (Slots.effectViewOf resolution before) (chooseContext before) before (Resolution.resolving resolution) (Resolution.source resolution) granting
-          -- CR 509.4's parenthetical: the attacking creature the effect
-          -- SPECIFIED, named by slot. Read once, ahead of the fold and off the
-          -- pre-move board (CR 608.2f), through fromAmongMembers so that a
-          -- targeted slot and one a trigger bound read the same way.
-          --
-          -- Exactly one object or nothing: CR 509.4 names ONE attacking
-          -- creature. Nothing here is Combat's own no-op case.
+          -- CR 509.4: the attacking creature the effect SPECIFIED. Read once,
+          -- ahead of the fold and off the pre-move board (CR 608.2f). Exactly
+          -- one object or nothing.
           mBlocked <- case EntryRiders.blocking entry of
             Nothing -> pure Nothing
             -- CR 509.4's main clause: Combat asks the controller.
@@ -503,33 +455,27 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
               pure $ case named of
                 [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
                 _ -> Nothing
-          -- CR 508.4's rider, read ONCE off the same pre-move board for
-          -- mBlocked's reason.
+          -- CR 508.4, read ONCE off the same pre-move board.
           let mAttack = Common.entryAttack (Resolution.legal resolution) (Resolution.resolving resolution) entry before
               -- CR 110.2a: whose control each object enters under and who puts
               -- it there. Read once, off the pre-move board.
               handover = Common.entryHandover resolution before (EntryRiders.under entry)
-          -- ONE event: CR 608.2f processes one action on several
-          -- objects simultaneously, which CR 603.2c's batch conditions
-          -- read. Around the FOLD alone; the gathers above only ask.
+          -- ONE event (CR 608.2f), which CR 603.2c's batch conditions read.
+          -- Around the FOLD alone; the gathers above only ask.
           --
-          -- CR 701.40e is the one exception in the rules: cards
-          -- manifested from a library go one at a time, each its own
-          -- event with its own board and riders, so the second card's
-          -- CR 614.12 determination counts the first. The board each
-          -- leaves is filed before the next enters (CR 603.4):
-          -- data/scenarios/trigger's Ethereal Ambush scenario proves it. The gate reads the RIDER, the
-          -- destination and where the cards are, never the effect's
-          -- identity; several cards out of the manifester's own library
-          -- only (CR 400.3).
+          -- CR 701.40e is the one exception in the rules: cards manifested from
+          -- a library go one at a time, each its own event with its own board
+          -- and riders, so the second card's CR 614.12 determination counts the
+          -- first. The board each leaves is filed before the next enters
+          -- (CR 603.4; data/scenarios/trigger). Several cards out of the
+          -- manifester's own library only (CR 400.3).
           --
-          -- Laelia, the Blade Reforged's ruling of 2024-06-07 adds a second
-          -- exception, which reads the REF: cards moved "until" one of them
-          -- matches (cascade and discover included) go one at a time, and one
+          -- Laelia, the Blade Reforged's ruling of 2024-06-07 adds a second:
+          -- cards moved "until" one of them matches go one at a time, and one
           -- player's walk ends before the next player's begins
-          -- (docs/decisions/whether-players-exiling-cards-until-go-in-step.md).
-          -- Which cards a walk takes is still settled up front. The Laelia
-          -- scenarios under data/scenarios/moves-together prove it.
+          -- (docs/decisions/whether-players-exiling-cards-until-go-in-step.md;
+          -- data/scenarios/moves-together). Which cards a walk takes is still
+          -- settled up front.
           arrived <- case handover of
             Nothing -> pure []
             Just mover
@@ -546,10 +492,9 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                       else pure (fmap fst (Event.inAskingOrder before (fmap (\(oid, _) -> (oid, zone)) arrivals)))
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
                   batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
-                  -- CR 613.7m: the members that entered the battlefield together
-                  -- take their stamps in APNAP order, each seat choosing its own.
-                  -- Not on the one-at-a-time road above, whose cards enter at
-                  -- separate moments.
+                  -- CR 613.7m: the members that entered together take their
+                  -- stamps in APNAP order, each seat choosing its own. Not on
+                  -- the one-at-a-time road above.
                   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.concatMap Foldable.toList batch)
                   Settle.entryEffects settle (const True)
                   pure batch
@@ -560,10 +505,10 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
             State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just (Resolution.controller resolution)) (Resolution.resolving resolution))
 
--- CR 701.12d / 701.12f: every named player's two zones swap their cards, an
--- empty zone included. One CR 608.2f event over every card, each direction read
--- off the same pre-move board, so a card that just arrived is never sent back.
--- No CR 701.12e hand-off to make: none of these zones holds a permanent.
+-- CR 701.12d / 701.12f: every named player's two zones swap their cards. One
+-- CR 608.2f event over every card, each direction read off the same pre-move
+-- board, so a card that just arrived is never sent back. No CR 701.12e hand-off
+-- to make: none of these zones holds a permanent.
 --
 -- Cards entering a library go to its default end in the order read, unasked:
 -- every printing shuffles that library at once (Scryfall o:"exchange your"
@@ -579,12 +524,11 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
           exchanging
   Monad.void (Event.changeZonesTogether settle moves)
 
--- CR 701.12d: the one card each ref names exchange zones, each going where the
--- other was. `other` is asked only once `one` has named a card `exchangeable`
--- admits, so a source that has left (CR 400.7) or phased out (CR 702.26b) asks
--- nobody. The aura swap's hand card is chosen from every card the filter
--- admits: an unattachable pick is a legal choice whose result is nothing
--- (Arcanum Wings ruling, 2007-05-01, and CR 702.65b).
+-- CR 701.12d: the one card each ref names exchange zones. `other` is asked only
+-- once `one` has named a card `exchangeable` admits, so a source that has left
+-- (CR 400.7) or phased out (CR 702.26b) asks nobody. The aura swap's hand card
+-- is chosen from every card the filter admits: an unattachable pick is a legal
+-- choice whose result is nothing (CR 702.65b).
 --
 -- Whether BOTH halves can happen is decided before either does (CR 701.12a):
 -- two distinct cards in different zones, one owner for both, and a card
@@ -592,20 +536,18 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
 -- exchanges nothing: CR 701.12d's "even if one zone is empty" is
 -- Effect.ExchangeZones'
 -- (data/scenarios/ante/ante-darkpact-empty-library-takes-the-card-but-exchanges-nothing.json).
--- Then one CR 608.2f event: each card to the other's zone, a permanent under
--- the resolving controller (CR 110.2a), and a library card at the end the other
--- left, proved by
--- data/scenarios/ante/ante-darkpact-takes-an-opponents-ante-card.json.
+-- Then one CR 608.2f event, a permanent entering under the resolving controller
+-- (CR 110.2a), and a library card at the end the other left
+-- (data/scenarios/ante/ante-darkpact-takes-an-opponents-ante-card.json).
 --
 -- A card entering in place of an attached permanent enters attached to that
--- permanent's host (CR 701.12e), and one that cannot legally be (CR 303.4i,
--- through attachmentFor) stops both halves. An Aura card entering in place of
--- an UNATTACHED permanent (one a text change made a non-Aura) has its host
--- chosen here rather than by the funnel, so that CR 303.4g's "remains in its
--- current zone" stops the other half too, and never the leaving permanent
--- itself. Parun.AuraSpec's AuraSwap group is the proof; the no-host and
--- self-host halves are regression fences, as is judging the entering card as
--- the resolving controller's (Attach.entryAttachmentFor).
+-- permanent's host (CR 701.12e), and one that cannot legally be (CR 303.4i)
+-- stops both halves (Arcanum Wings' ruling, 2007-05-01). An Aura card entering
+-- in place of an UNATTACHED permanent has its host chosen here rather than by
+-- the funnel, so that CR 303.4g's "remains in its current zone" stops the other
+-- half too, and never the leaving permanent itself (Parun.AuraSpec). The
+-- no-host and self-host halves are regression fences, as is judging the
+-- entering card as the resolving controller's.
 --
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
@@ -660,29 +602,21 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
         _ -> pure ()
     _ -> pure ()
 
--- CR 701.24: shuffle the objects the refs name into their OWNERS' libraries, each
--- moved through the changeZone funnel (CR 616.1, 400.3) and each library shuffled
--- ONCE. The owners are read before the move, since the shuffle runs whether or
--- not it did (CR 701.24c), an object already gone by its last known information
--- (CR 608.2h). The effect's own PlayerRef is added for a ref naming no object (CR
--- 701.24d).
+-- CR 701.24: shuffle the objects the refs name into their OWNERS' libraries
+-- (CR 400.3), each library ONCE. The owners are read before the move, since the
+-- shuffle runs whether or not it did (CR 701.24c), an object already gone by
+-- its last known information (CR 608.2h). The effect's own PlayerRef is added
+-- for a ref naming no object (CR 701.24d).
 --
--- Every object the ref names moves as ONE event (CR 608.2f / 603.2c), so
--- Timetwister's hand and graveyard are one arrival and one shuffle -- proved by
--- data/scenarios/mass-effect's Timetwister scenario.
+-- Every object the ref names moves as ONE event (CR 608.2f / 603.2c;
+-- data/scenarios/mass-effect).
 --
--- A PlayerRef naming nobody moves and shuffles nothing: an illegal target
--- can't be made to shuffle (CR 608.2b), per Memory's Journey's ruling
--- (2011-09-22). Proved by the scenario
--- memorys-journey-moves-nothing-once-its-player-is-hexproof.
+-- A PlayerRef naming nobody moves and shuffles nothing (CR 608.2b;
+-- memorys-journey-moves-nothing-once-its-player-is-hexproof).
 --
--- The slot binds the library incarnations (CR 400.7), for a later count: Winds
--- of Change's "draws that many", each player's own -- proved by
--- data/scenarios/mass-effect's Winds of Change scenario. One per object moved,
--- the move's leading arrival, since that count is of objects: CR 713.8e and The
--- Great Aurora's and Warp World's rulings count a melded or merged permanent
--- once -- proved by the scenario
--- the-great-aurora-counts-a-melded-permanent-once.
+-- The slot binds the library incarnations (CR 400.7), for a later count: one
+-- per object moved, the move's leading arrival, since that count is of objects
+-- (CR 713.8e; the-great-aurora-counts-a-melded-permanent-once).
 shuffleIntoLibrary :: Settle.Settle -> Resolution.Resolution -> ShuffleIntoLibrary.ShuffleIntoLibrary -> Game.Type.Game ()
 shuffleIntoLibrary settle resolution (ShuffleIntoLibrary.MkShuffleIntoLibrary named ref mSlot) = do
   gs <- State.get
@@ -693,13 +627,11 @@ shuffleIntoLibrary settle resolution (ShuffleIntoLibrary.MkShuffleIntoLibrary na
           <> Set.fromList (Foldable.fold shufflers)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
-  -- APNAP (CR 608.2f), which is what makes the ORDER of the Prompt.Shuffle calls
-  -- a fact about the rules rather than about PlayerId's Ord.
+  -- APNAP (CR 608.2f), not PlayerId's Ord.
   Foldable.for_ (filter (\x -> Set.member x owners) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 -- CR 108.3 / 407.3: the one named player becomes the owner of each named
--- object -- Darkpact's "You own target card in the ante". No zone change and
--- no event; a ref naming no one player writes nothing.
+-- object. No zone change and no event.
 setOwner :: Resolution.Resolution -> SetOwner.SetOwner -> Game.Type.Game ()
 setOwner resolution (SetOwner.MkSetOwner player ref) = do
   gs <- State.get
@@ -708,13 +640,11 @@ setOwner resolution (SetOwner.MkSetOwner player ref) = do
     [owner] -> State.put (Foldable.foldl' (\g oid -> Game.setOwner oid owner g) gs named)
     _ -> pure ()
 
--- CR 701.12a / 108.3: the objects each ref names trade owners, each taking the
--- other side's former owner. A side names several where "from anywhere" found
--- a merged permanent's every component (CR 731.3c), and the writes are one
--- simultaneous action (CR 608.2f), so each owner is read from the objects as
--- they stand before any write. All or nothing: an empty side, an object on
--- both sides, or a side with more than one owner exchanges nothing. No zone
--- change; one owner on both sides changes nothing.
+-- CR 701.12a / 108.3: the objects each ref names trade owners. A side names
+-- several where "from anywhere" found a merged permanent's every component
+-- (CR 731.3c), and each owner is read before any write (CR 608.2f). All or
+-- nothing: an empty side, an object on both sides, or a side with more than one
+-- owner exchanges nothing.
 exchangeOwnership :: Resolution.Resolution -> ExchangeOwnership.ExchangeOwnership -> Game.Type.Game ()
 exchangeOwnership resolution (ExchangeOwnership.MkExchangeOwnership one other) = do
   gs <- State.get
@@ -727,12 +657,10 @@ exchangeOwnership resolution (ExchangeOwnership.MkExchangeOwnership one other) =
           State.put (Foldable.foldl' (\g oid -> Game.setOwner oid ownerA g) (Foldable.foldl' (\g oid -> Game.setOwner oid ownerB g) gs as) bs)
     _ -> pure ()
 
--- CR 407.4: "the owner of an object is the only player who can ante that
--- object". Each named object one of the named players owns moves to the
--- ante, all of them as one event (CR 608.2f); any other is left where it is,
--- and a move that names nobody writes nothing, so CR 118.12's "If you do"
--- reads it as not having happened. The pure sweep, the read effectIsImpossible's
--- Ante arm makes, so the offer and the instruction name the same objects.
+-- CR 407.4: only an object's owner can ante it. All move as one event
+-- (CR 608.2f). A move that names nobody writes nothing, so CR 118.12's "If you
+-- do" reads it as not having happened. effectIsImpossible's Ante arm must make
+-- the same read, so the offer and the instruction name the same objects.
 ante :: Settle.Settle -> Resolution.Resolution -> Ante.Ante -> Game.Type.Game ()
 ante settle resolution (Ante.MkAnte player ref mSlot) = do
   gs <- State.get
@@ -746,10 +674,9 @@ ante settle resolution (Ante.MkAnte player ref mSlot) = do
     arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Ante)) targets)
     Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap Foldable.toList arrivals)
 
--- CR 123.3: each placer puts a sticker of an allowed kind on each named
--- object, through Sticker.place, which holds CR 123.3b's owner gate, CR
--- 123.6b's position and CR 123.3c's payment. Placing nothing writes nothing,
--- so happenedBetween reads it as not having happened.
+-- CR 123.3: each placer puts a sticker of an allowed kind on each named object.
+-- Placing nothing writes nothing, so happenedBetween reads it as not having
+-- happened.
 putSticker :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutSticker.PutSticker -> Game.Type.Game ()
 putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free bound optional) = do
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
@@ -759,15 +686,13 @@ putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free 
     picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free
     Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
--- CR 701.24a alone: randomize the named libraries. Nothing moves, so there is
--- no changeZone call: the cards keep their ids, but for a revealed or looked-at
--- one (CR 701.20d, Event.shuffleLibrary).
+-- CR 701.24a: randomize the named libraries, APNAP (CR 608.2f) and once per
+-- library. Not a changeZone: the cards keep their ids, but for a revealed or
+-- looked-at one (CR 701.20d, Event.shuffleLibrary).
 --
--- APNAP (CR 608.2f) and once per library, a PlayerRef naming a player twice
--- included.
---
--- `leftOut` stays out of the shuffle (Event.shuffleLibraryExcept): empty for
--- Effect.Shuffle, the cards an Arrange then moves for its shuffleFirst.
+-- `leftOut` stays out of the shuffle: empty for Effect.Shuffle, the cards an
+-- Arrange then moves for its shuffleFirst (Lim-Dûl's Vault's ruling,
+-- 2007-09-16).
 shuffle :: Set.Set ObjectId.ObjectId -> Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
 shuffle leftOut resolution ref = do
   gs <- State.get
@@ -775,16 +700,13 @@ shuffle leftOut resolution ref = do
 
 offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
 offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
-  -- Named HERE rather than inside offerCast so that one function takes the
-  -- objects and never the reference: CR 608.2g's offer over a set (Shell of the
-  -- Last Kappa) and over one target (Tinybones, the Pickpocket) are then the
-  -- same call. Asked, since CR 608.2d's choice may name the card: Word of
-  -- Command's "choose a card from it" out of the hand its look bound.
+  -- Named here, so offerCast takes the objects and never the reference
+  -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
   gs <- State.get
   let -- The SAME context the reference above was gathered through, so an offer
       -- whose restriction reads the source (CR 702.85a) answers what the walk
-      -- that named these cards answered.
+      -- did.
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- Against the source, or against a candidate's own view where the
       -- repetition weighs one (TotalCap.weight).
@@ -792,33 +714,28 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
         Nothing -> Quantity.evaluateFor (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution)
         Just (oid, view) -> Quantity.evaluateAgainst (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Just oid) (Just view)
       -- CastOffer.payableFromSpent: only a card whose mana cost the mana spent
-      -- on this ability's {X} could pay stays on offer. That mana is
-      -- Object.manaSpent less what paid the rest of the total
-      -- (Object.manaSpentOnX), so a cost increase's mana is not counted, and
-      -- the payer said which mana that was as the payment settled. The CARD's
-      -- mana cost, which in a hand is Card.combined's (CR 709.4, 712.6a, 716.4).
+      -- on this ability's {X} could pay stays on offer: Object.manaSpentOnX, so
+      -- a cost increase's mana is not counted. The CARD's mana cost, which in a
+      -- hand is Card.combined's (CR 709.4, 712.6a, 716.4).
       ability = Game.lookupObject (Resolution.resolving resolution) gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
       affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
-      -- CR 108.2: the offer is of a CARD, so a named copy of a spell (CR
-      -- 112.1a) or of a card (CR 707.10a) is not offered: Guile's "play that
-      -- card" over the copy it exiled, which CR 707.10a ends at the next check.
-      -- An id no longer live passes, for offerCastOnce's first question and
-      -- CastOffer's `copied` (Common.castableCopy) to answer.
-      -- data/scenarios/guile/cr-707-10a-* prove both copies.
+      -- CR 108.2: the offer is of a CARD, so a named copy of a spell
+      -- (CR 112.1a) or of a card (CR 707.10a) is not offered
+      -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for
+      -- offerCastOnce's first question and CastOffer's `copied`
+      -- (Common.castableCopy) to answer.
       isCard board oid = maybe True (Game.sourceIsCard . Object.source) (Game.lookupObject oid board)
-      -- CR 607.3: "the exiled card's owner may cast that card" is done for each
-      -- card of the pile, so a caster named as an owner is offered their own
-      -- cards alone. Spell Queller's three-player scenario proves it.
+      -- CR 607.3: a caster named as an owner is offered their own cards alone
+      -- (data/scenarios/exiled-cards).
       theirs pid oid = case caster of
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
       casters = Common.apnapPlayersOf caster resolution gs
-  -- CR 608.2g names "a player", and a reference resolving to nobody offers the
-  -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
-  -- each stood in by an object (Event.holdOwned) the cast brings in.
-  -- CR 101.4: several casters take their offers in APNAP order.
+  -- CR 400.11: the cards outside the game are the caster's own, each stood in
+  -- by an object (Event.holdOwned) the cast brings in. CR 101.4: several
+  -- casters take their offers in APNAP order.
   spells <-
     Foldable.concat
       <$> Traversable.for
@@ -828,24 +745,22 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
             live <- State.get
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
-  -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
+  -- CR 400.7h: the rest of the effect names the spells.
   Common.bindObjects (Resolution.resolving resolution) slot spells
 
 -- CR 707.13: name the copies, look each card up (CR 108.1), create the copies
 -- outside the game, and offer their controller the cast of one.
 --
--- Garth One-Eye's names are chosen among those not yet chosen for this source
--- (Common.chooseNameAmong). The memory is Links.namedCopyChoices under the
--- SOURCE's id and the acquisition the ability came with (CR 607.5,
+-- NamedCopySource.Unchosen: the names not yet chosen for this source. The
+-- memory is Links.namedCopyChoices under the SOURCE's id and the acquisition
+-- the ability came with (CR 607.5,
 -- docs/decisions/a-permanent-copying-garth-one-eye-again-starts-his-list-over.md),
--- so it holds across a change of control and after the source has left (CR
--- 113.7a). A name is spent whether or not the copy is cast, and with none left
--- nothing is copied (rulings, 2021-06-18).
+-- so it holds across a change of control and after the source has left
+-- (CR 113.7a). A name is spent whether or not the copy is cast (Garth One-Eye's
+-- rulings, 2021-06-18).
 --
--- Jhoira of the Ghitu Avatar's are distinct reference cards drawn at random
--- (Common.drawReferenceCards). Maelstrom Archangel Avatar's are drawn so per
--- object, each pick narrowed to the object's mana cost as it is or last existed
--- (CR 608.2h); one with no mana cost names none
+-- SameManaCostAs: per object, narrowed to its mana cost as it is or last
+-- existed (CR 608.2h); one with no mana cost names none
 -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md).
 --
 -- CR 118.12: the gate is offered once every pick is drawn, so the payer knows
@@ -879,26 +794,24 @@ offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamed
           g <- State.get
           offerOutsideCopy (Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)) (Resolution.controller resolution) printingIds offer choice
 
--- CR 707.14 (Magar of the Magic Strings): the copy is made from the card noted
--- for the SOURCE as it entered (EntryRiders.noted), so a copy of that
--- permanent, which has no note (CR 707.2), creates nothing, and the note
--- outlives the permanent's leaving (CR 113.7a). The card's last values in the
--- graveyard are its printed ones, so the printing is the copy's whole source.
--- Created outside the game, as CR 707.13's is.
+-- CR 707.14: the copy is made from the card noted for the SOURCE as it entered
+-- (EntryRiders.noted), so a copy of that permanent, which has no note
+-- (CR 707.2), creates nothing, and the note outlives the permanent's leaving
+-- (CR 113.7a). The card's last values in the graveyard are its printed ones, so
+-- the printing is the copy's whole source.
 offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> Resolution.Resolution -> CastOffer.CastOffer -> Game.Type.Game ()
 offerNotedCopy offerOutsideCopy resolution offer = do
   gs <- State.get
   Foldable.for_ (Map.lookup (Resolution.source resolution) (Links.notedCards (GameState.links gs))) $ \printingId ->
     offerOutsideCopy (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.controller resolution) [printingId] offer CopyChoice.CastOne
 
--- CR 601.3: write the standing permission onto every object the ObjectRef names
--- that lies in the opcode's zone, for the player the PlayerRef names and the
--- stated duration. A card a CR 614 replacement sent elsewhere was not "exiled
--- this way" and gets nothing; proven by
--- cr-601-3-act-on-impulse-under-synthetic-exile-diversion-grants-nothing-in-the-graveyard.
+-- CR 601.3: write the standing permission onto every named object in the
+-- opcode's zone. A card a CR 614 replacement sent elsewhere was not "exiled
+-- this way" and gets nothing
+-- (cr-601-3-act-on-impulse-under-synthetic-exile-diversion-grants-nothing-in-the-graveyard).
 -- GrantZone.AnyPublic is CR 701.17c's reader: a milled card Rest in Peace
--- exiled is still "that card"; proven by
--- ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled.
+-- exiled is still "that card"
+-- (ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled).
 grantPlayFromExile :: Resolution.Resolution -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
 grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
   let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
@@ -907,14 +820,11 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
         GrantZone.Graveyard -> at == Zone.Graveyard
         GrantZone.AnyPublic -> not (Game.isHiddenZone at)
    in State.modify' $ \gs ->
-        -- The sweep every ObjectRef-taking opcode shares: a player recipient, an
-        -- illegal slot (CR 608.2b) and a set that matched nothing all arrive empty.
         case filter (inZone gs) (Slots.objectRefObjects resolution gs ref) of
           [] -> gs
           targets -> case Slots.playerRefPlayers resolution gs player of
-            -- CR 716.3d's "that player" is ONE seat and a permission names
-            -- one, so a reference naming nobody -- or naming several -- grants
-            -- nothing, PlayerRef.InSlot's own collapse.
+            -- A permission names ONE seat, so a reference naming nobody or
+            -- several grants nothing.
             [holder] -> case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs of
               -- CR 611.2b: the duration never started, so no permission is stored.
               Nothing -> gs
@@ -923,55 +833,43 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
                     permission =
                       (ExilePlayPermission.defaultValue holder (Resolution.source resolution))
                         { ExilePlayPermission.expiry = expiry,
-                          -- CR 118.14, carried from the opcode unread;
-                          -- Parun.Engine.Mana is the only thing that acts on it.
+                          -- CR 118.14
                           ExilePlayPermission.spending = spending,
-                          -- CR 118.9, carried from the opcode unread;
-                          -- Parun.Engine.Cost is the only thing that acts on it.
+                          -- CR 118.9
                           ExilePlayPermission.alternativeCost = alternativeCost,
-                          -- BAKED, Expiry.arm's ForAsLongAs reason: the permission
-                          -- outlives this resolution's slots.
+                          -- BAKED: the permission outlives this resolution's
+                          -- slots.
                           ExilePlayPermission.condition = fmap (Condition.bakeBound (Resolution.legal resolution)) condition,
                           -- The default's Granted origin is CR 716.3d's "other
-                          -- effects that allow a player to cast it": a card said
-                          -- this, not rule 716.3d, so the Adventure exclusion does
-                          -- not reach it.
+                          -- effects that allow a player to cast it", so the
+                          -- Adventure exclusion does not reach it.
                           ExilePlayPermission.verb = verb,
-                          -- CR 601.2f and CR 614.1d, carried from the opcode
-                          -- unread; Parun.Engine.Cost, Parun.Engine.Cast.playLand
-                          -- and Parun.Engine.Cast.installSpellEntry act on them.
+                          -- CR 601.2f, 614.1d.
                           ExilePlayPermission.increase = increase,
                           ExilePlayPermission.increaseUnless = increaseUnless,
                           ExilePlayPermission.landEnters = landEnters,
                           ExilePlayPermission.spellEnters = spellEnters,
                           -- CR 601.3: one budget over every object granted,
-                          -- so a play of any of them spends it for all, told
-                          -- from another grant's by its stamp.
+                          -- told from another grant's by its stamp.
                           ExilePlayPermission.budget = fmap (\allowance -> PlayBudget.MkPlayBudget allowance (Set.fromList targets) stamp) upTo,
-                          -- CR 400.7h, carried from the opcode unread;
-                          -- Parun.Engine.Cast.castGrantsOf acts on it.
+                          -- CR 400.7h
                           ExilePlayPermission.keywords = keywords,
-                          -- CR 400.7h's "that effect": this resolution, the
-                          -- one whose delayed entries the cast's spell finds.
+                          -- CR 400.7h's "that effect", whose delayed entries
+                          -- the cast's spell finds.
                           ExilePlayPermission.resolution = Just (Resolution.resolving resolution),
-                          -- CR 601.3e, carried unread: the spell it judges is
-                          -- proposed later (Parun.Engine.Cast.heldAdmits).
+                          -- CR 601.3e: the spell it judges is proposed later
+                          -- (Parun.Engine.Cast.heldAdmits).
                           ExilePlayPermission.matching = matching
                         }
-                    -- CR 601.3: beside any permission the card already holds,
-                    -- each grant being a permission of its own.
+                    -- CR 601.3: each grant is a permission of its own.
                     grant o = o {Object.playPermissions = Object.playPermissions o <> [permission]}
                  in stamped {GameState.objects = Foldable.foldr (Map.adjust grant) (GameState.objects stamped) targets}
             _ -> gs
 
 -- CR 601.3 / 707.12: store a standing permission to cast one copy of the card
--- with each name this resolution chose (CR 201.4, ObjectChoices.names on the
--- source), looked up in the Oracle card reference (CR 108.1). The copy is
--- created outside the game each time its holder has priority
--- (Event.offerOutside), and a cast spends the row. A name the reference does
--- not answer stores nothing; so do an empty or plural holder and a duration
--- that never started (CR 611.2b). Discord, Lord of Disharmony's scenarios prove
--- it.
+-- with each name this resolution chose (CR 201.4), looked up in the Oracle card
+-- reference (CR 108.1). The copy is created outside the game each time its
+-- holder has priority (Event.offerOutside), and a cast spends the row.
 grantCopyCast :: Resolution.Resolution -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
 grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
   gs <- State.get
@@ -994,16 +892,16 @@ grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending
                         ExilePlayPermission.verb = PermissionVerb.Cast
                       },
                   ActiveCopyCast.ability = Resolution.resolving resolution,
-                  -- BAKED, grantPlayFromExile's condition's reason.
+                  -- BAKED: the row outlives this resolution's slots.
                   ActiveCopyCast.recopy = fmap (Condition.bakeBound (Resolution.legal resolution)) recopy
                 }
          in stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.copyCasts = StoredEffects.copyCasts (GameState.stored stamped) <> [row]}}
     _ -> pure ()
 
--- CR 406.3: write the look permission onto every object the ObjectRef names,
--- for each player the PlayerRef names, plus CR 702.75a's ExileLooker.TheExiler
--- where the payload asks for it. Hideaway wants both: the player who looked
--- before exiling keeps looking whatever happens to the permanent.
+-- CR 406.3: write the look permission onto every named object, plus
+-- CR 702.75a's ExileLooker.TheExiler where the payload asks for it. Hideaway
+-- wants both: the player who looked before exiling keeps looking whatever
+-- happens to the permanent.
 --
 -- Not gated on the object being in exile or face down: a stamp that landed
 -- anywhere else is inert (Parun.Engine.Exile.mayLookAt).
@@ -1016,37 +914,29 @@ grantLookAtExiled resolution grant =
         allow o = o {Object.exileLookers = Set.union granted (Object.exileLookers o)}
      in gs {GameState.objects = Foldable.foldr (Map.adjust allow) (GameState.objects gs) (Slots.objectRefObjects resolution gs (GrantLookAtExiled.cards grant))}
 
--- CR 702.170c: each named card becomes plotted: the stamp CR 702.170d reads and
--- the GameEvent.Plotted entry, both through Parun.Engine.Plot.becomePlotted,
--- which CR 116.2k's special action shares.
---
--- Not gated on the object being in exile: a stamp that landed elsewhere is
--- inert (Cost.permitsCastPlotted is asked only of exile's members, and CR
--- 400.7).
+-- CR 702.170c. Not gated on the object being in exile: a stamp that landed
+-- elsewhere is inert (Cost.permitsCastPlotted is asked only of exile's members,
+-- and CR 400.7).
 makePlotted :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 makePlotted resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
 
--- CR 702.143d's designation, MakePlotted's arm one rule over, through
--- Parun.Engine.Foretell.becomeForetold, which CR 116.2h's special action
--- shares. The payload's reduction is cashed against the exiled card's own mana
--- cost once, as this effect resolves.
+-- CR 702.143d. The payload's reduction is cashed against the exiled card's own
+-- mana cost once, as this effect resolves.
 makeForetold :: Resolution.Resolution -> MakeForetold.MakeForetold -> Game.Type.Game ()
 makeForetold resolution (MakeForetold.MkMakeForetold ref reduction) =
   State.modify' $ \gs ->
     Foldable.foldr (Foretell.becomeForetold reduction) gs (Slots.objectRefObjects resolution gs ref)
 
--- CR 702.185b's designation, MakePlotted's arm one rule over and every
--- argument of it unchanged, through Parun.Engine.Warp.becomeWarped.
+-- CR 702.185b
 makeWarped :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 makeWarped resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Warp.becomeWarped gs (Slots.objectRefObjects resolution gs ref)
 
--- CR 701.69a: remove all the marked damage from each named permanent. A direct
--- write and not a funnel, as CR 702.89a's and CR 701.19a's are: healing is no
--- event, so there is nothing to replace or trigger on.
+-- CR 701.69a. A direct write and not a funnel: healing is no event, so there is
+-- nothing to replace or trigger on.
 healArm :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 healArm resolution ref =
   State.modify' $ \gs ->
@@ -1058,25 +948,21 @@ healArm resolution ref =
 
 forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
-  -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
-  -- so the body can neither shorten the batch nor add to it. Recipients rather
-  -- than objects, since rule 608.2f is about "players and/or objects" and
-  -- Soulfire Eruption's targets are both.
+  -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then
+  -- fixed, so the body can neither shorten the batch nor add to it.
   swept <- Common.loopMembers resolution chosen ref
-  -- The loop's own name holds each member in turn through the map handed
-  -- down, so a group an earlier loop left under it (below) must not shadow
-  -- that member. A REGRESSION FENCE: no card runs two object loops under one
-  -- name, so no board observes it. Noted first, so neither this clear nor the
-  -- fill below is an act (Common.happenedBetween).
+  -- A group an earlier loop left under this name must not shadow the member
+  -- handed down. A REGRESSION FENCE: no card runs two object loops under one
+  -- name. Noted first, so neither this clear nor the fill below is an act
+  -- (Common.happenedBetween).
   State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.delete slot) . Common.noteLoopGroup (Resolution.resolving resolution) slot)
   gs0 <- State.get
   -- CR 608.2d: a "you may" per member is ONE announcement of which members,
   -- made before the first iteration, since the loop is one action (CR 608.2f).
-  -- Asked of the resolving controller; skipped at no candidate and asked at
-  -- one, where "any number" leaves two answers. The answer is filtered, not
-  -- trusted (#222), which also keeps the sweep's order. "Choose one" is asked
-  -- at two or more, and an answer naming anything but one member reads as the
-  -- first.
+  -- Asked at one candidate too, where "any number" leaves two answers. The
+  -- answer is filtered, not trusted, which also keeps the sweep's order.
+  -- "Choose one" is asked at two or more, and an answer naming anything but one
+  -- member reads as the first.
   picked <- case membership of
     LoopMembers.Every -> pure swept
     LoopMembers.AnyNumber
@@ -1098,19 +984,17 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
       -- CR 608.2f's order is asked only where it is observable. A body that
       -- reads no slot naming its member (the loop's own, an earlier loop's
       -- per-member record, Binding.chosenForOthers) and binds nothing, under a
-      -- gate that reads none either, runs identically in every order. The
-      -- scenario
-      -- mana-echoes-adds-colourless-for-each-creature-you-control-sharing-a-type
-      -- proves it. The gate's own read is a regression fence.
+      -- gate that reads none either, runs identically in every order
+      -- (mana-echoes-adds-colourless-for-each-creature-you-control-sharing-a-type).
+      -- The gate's own read is a regression fence.
       --
       -- Nor is it asked where no gate stands and the body only does what
-      -- happens for every member at once (Common.orderless). Solar Blaze's
-      -- scenarios prove it.
+      -- happens for every member at once (Common.orderless).
       --
-      -- Slots.slotsAreExhaustive is not consulted, as Engine.orderInert does:
-      -- the one pool loop reading its member only where slotsOf misses it is
-      -- Chancellor of the Annex's ArmDelayedTrigger, one delayed ability per
-      -- opponent, which no order changes.
+      -- Slots.slotsAreExhaustive is not consulted: the one pool loop reading
+      -- its member only where slotsOf misses it is Chancellor of the Annex's
+      -- ArmDelayedTrigger, one delayed ability per opponent, which no order
+      -- changes.
       memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs0)))))
       bodyList = Foldable.toList (Children.loopBodies loop)
       atOnce = not individually && Maybe.isNothing gate && Foldable.all Common.orderless bodyList
@@ -1128,11 +1012,11 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
       else Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) startSeat (\_ -> if orderObservable then Just (Resolution.controller resolution) else Nothing) picked
   -- CR 118.12a per member: every offer is made before the first body runs. Each
   -- outcome's instructions then run as a loop of their own over the members
-  -- that outcome selects, `body` first (ForEach.outcomes). A body that is part
-  -- of the payments' event (Common.joinsPayments) runs inside it instead. A
-  -- member's part of the body is performed from what its payer already chose
-  -- for it (`chosenFor`), and an individually processed loop makes each
-  -- member's offer as it reaches the member (`admits`).
+  -- that outcome selects, `body` first. A body that is part of the payments'
+  -- event (Common.joinsPayments) runs inside it instead. A member's part of the
+  -- body is performed from what its payer already chose for it (`chosenFor`),
+  -- and an individually processed loop makes each member's offer as it reaches
+  -- the member (`admits`).
   let runOver chosenFor admits gsRun body members = do
         let -- The slots the BODY defines, computed off the instruction rather than the
             -- board: a body effect binds into the resolving object's live bindings and
@@ -1141,28 +1025,25 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
             bodyDefined = foldMap Slots.boundSlots body
             bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs)
             -- What an EARLIER loop of this resolution bound for this member
-            -- (Binding.perMember), back in scope while this loop considers it: "that
-            -- player" a sentence later. Liege of the Hollows' tokens read what each
-            -- player's own iteration paid. Never a name this body defines.
+            -- (Binding.perMember), back in scope while this loop considers it:
+            -- "that player" a sentence later. Never a name this body defines.
             earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gsRun) bodyDefined)
             inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
-        -- CR 101.4b: the body's picks are recorded for its later prompts
-        -- (Damage.choosePermanents). An outer loop's record is the one a nested
-        -- loop adds to, and only the loop that opened a record closes it.
+        -- CR 101.4b: the body's picks are recorded for its later prompts. A
+        -- nested loop adds to the outer loop's record, and only the loop that
+        -- opened a record closes it.
         opened <- State.gets (Maybe.isNothing . Scratch.loopPicks . GameState.scratch)
         Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just Seq.empty}}))
         let -- The member is bound HERE, in the map handed down, never onto the
-            -- resolving object, which scopes it to this iteration. OUTERMOST, so the
-            -- loop's own name wins; `m` beats `defined`, since `m` is the CR 608.2b
-            -- re-validated map and shadowing it would skip a re-validation. A
-            -- delayed ability armed in the body captures it from that map
-            -- (Effect.ArmDelayedTrigger's arm).
+            -- resolving object, which scopes it to this iteration. OUTERMOST,
+            -- so the loop's own name wins; `m` beats `defined`, since `m` is
+            -- the CR 608.2b re-validated map and shadowing it would skip a
+            -- re-validation.
             withMember member defined m = Map.insert slot (Set.singleton member) (Map.union m defined)
             scoped = Set.insert Binding.chosenForOthers (Set.union bodyDefined (Map.keysSet earlier))
-            -- CR 608.2e: one action's choices are all made before it is processed,
-            -- so a member's choice can be told what the loop has bound so far for
-            -- its other members (Binding.chosenForOthers): the objects, and the
-            -- players a ChoosePlayer bound (Dack Fayden, Helping Hand).
+            -- CR 608.2e: one action's choices are all made before it is
+            -- processed, so a member's choice can be told what the loop has
+            -- bound so far for its other members (Binding.chosenForOthers).
             forOthers member made =
               let boundBy binding = Foldable.toList (Maybe.fromMaybe Seq.empty (Binding.Type.objects binding)) <> Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Binding.Type.targets binding))
                   playersBy binding = Set.fromList (Maybe.mapMaybe Recipient.playerOf (foldMap Set.toList (Binding.Type.targets binding)))
@@ -1175,16 +1056,13 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                in case parts of
                     [] -> Map.empty
                     first : rest -> Map.singleton Binding.chosenForOthers (Foldable.foldl' Common.joinAcross first rest)
-            -- Whatever the scoped names held BEFORE the loop, to be put back at each
-            -- step's start and once at the end.
+            -- What the scoped names held BEFORE the loop.
             beforeLoop = Map.restrictKeys (bindingsOf gsRun) scoped
-            -- The other half of the scoping, not tidiness: an iteration whose
-            -- MoveToZone found an empty library binds nothing, and without this its
-            -- DealDamage would read the card the PREVIOUS iteration exiled. Restoring
-            -- rather than deleting leaves the rest of the resolution its environment
-            -- for every name the loop's own accumulation (bindAcross below) does not
-            -- take back over. `mine` is what this member's own steps have bound so
-            -- far, which is all that survives from one member's step to its next.
+            -- Not tidiness: an iteration whose MoveToZone found an empty
+            -- library binds nothing, and without this its DealDamage would read
+            -- the card the PREVIOUS iteration exiled. Restoring rather than
+            -- deleting leaves the rest of the resolution its environment.
+            -- `mine` is what this member's own steps have bound so far.
             rescope mine gs =
               gs
                 { GameState.objects =
@@ -1204,11 +1082,9 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
             -- An `amount` is kept member by member in `perMember`, for a later
             -- loop's `inherited`.
             ofMember member binding = binding {Binding.Type.perMember = fmap (Map.singleton member) (Binding.Type.amount binding)}
-            -- CR 608.2c: an instruction AFTER the loop names everything the body
-            -- produced, across every member -- Mirror Match's "exile those tokens",
-            -- ONE delayed ability over the whole batch rather than one per member.
-            -- Applied over rescope's restore, so the accumulation wins for the names
-            -- it holds and the pre-loop environment is what the rest keep.
+            -- CR 608.2c: an instruction AFTER the loop names everything the
+            -- body produced, across every member. Applied over rescope's
+            -- restore, so the accumulation wins for the names it holds.
             bindAcross acc gs =
               gs
                 { GameState.objects =
@@ -1217,12 +1093,8 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                       (Resolution.resolving resolution)
                       (GameState.objects gs)
                 }
-            -- CR 608.2c: one instruction for one member, through the SAME step a
-            -- clause's own instructions run through. CR 603.12's "happened" is a
-            -- question about THIS member's instruction before, so the fold's
-            -- `previous` is kept per member. Nihiloor's "for each opponent, tap up to
-            -- one untapped creature you control. When you do, ..." is the shape: the
-            -- reflexive is that opponent's own tap, not the previous opponent's.
+            -- CR 603.12's "happened" is a question about THIS member's
+            -- instruction before, so the fold's `previous` is kept per member.
             step member (made, asked) effect = do
               let mine = Map.unions [Map.findWithDefault Map.empty member made, inherited member, forOthers member made]
               State.modify' (rescope mine)
@@ -1238,12 +1110,11 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                   effect
               bound <- State.gets produced
               pure (Map.insert member bound made, Map.insert member answer asked)
-            -- CR 805.6: a pass whose order is observable (`observable`: a pass
-            -- making choices, or an individually processed loop) takes the
-            -- active team's seats in the order that team likes, each seat's
-            -- members together (Event.inActiveTeamOrder). APNAP order only:
-            -- LoopOrder's other two set their own, ByController's half a
-            -- regression fence. The nonactive teams keep seat order:
+            -- CR 805.6: a pass whose order is observable (one making choices,
+            -- or an individually processed loop) takes the active team's seats
+            -- in the order that team likes, each seat's members together. APNAP
+            -- order only: LoopOrder's other two set their own, ByController's
+            -- half a regression fence. The nonactive teams keep seat order:
             -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
             overMembers observable run state
               | observable && loopOrder == LoopOrder.Apnap = do
@@ -1252,24 +1123,23 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                   seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Foldable.foldlM (flip run) state' (ofSeat pid)) state
                   Foldable.foldlM (flip run) seated (filter (Maybe.isNothing . seatOf) members)
               | otherwise = Foldable.foldlM (flip run) state members
-            -- CR 608.2f's THIRD sentence: each member considered individually, its
-            -- whole body before the next member's, and no event shared between them.
-            -- The order is observable, so the active team names it: Hive Mind's
-            -- copies, the scenario "CR 805.6 the active team names which teammate
-            -- copies first for Hive Mind".
+            -- CR 608.2f's THIRD sentence: each member considered individually,
+            -- its whole body before the next member's, and no event shared
+            -- between them. The order is observable, so the active team names
+            -- it (CR 805.6; data/scenarios/team).
             memberMajor = case startSeat of
               Just (seat, toward) -> inTurnOrder toward members seat wholeBody
               Nothing -> overMembers True wholeBody
             wholeBody member state = do
               admitted <- admits member
               if admitted then Foldable.foldlM (step member) state body else pure state
-            -- A walk starting with a named seat re-reads the turn order before each
-            -- member, from the seat of the member just done, so a Topsy Turvy one
-            -- member put onto the battlefield turns who is next:
+            -- Re-reads the turn order before each member, from the seat of the
+            -- member just done, so a Topsy Turvy one member put onto the
+            -- battlefield turns who is next:
             -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
-            -- Ties keep `members`' order, which is forEachOrder's.
-            -- `toward` a side is a REGRESSION FENCE here: no card (data/cards/,
-            -- 2026-12-25) walks to a side in an individually processed loop.
+            -- Ties keep `members`' order. `toward` a side is a REGRESSION FENCE
+            -- here: no card (data/cards/, 2026-12-25) walks to a side in an
+            -- individually processed loop.
             inTurnOrder toward pending seat run state = case pending of
               [] -> pure state
               _ : _ -> do
@@ -1280,31 +1150,27 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                 state' <- run next state
                 seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat (Resolution.source resolution) gs' next))
                 inTurnOrder toward (List.delete next pending) seat' run state'
-            -- CR 608.2e / 608.2f's second sentence: the body's actions in
-            -- written order, each one's choices made for every member (CR
-            -- 101.4) and then the action processed for every member at once,
-            -- before the next action's choices. So every event ONE action
-            -- records shares one Parun.Types.EventGroup, which is what makes CR
-            -- 603.6a reach a token a LATER member minted, and two actions are
-            -- two events. Proved by the scenario
-            -- luminate-primordial-exiles-every-target-before-anyone-gains.
+            -- CR 608.2e / 608.2f's second sentence: each action's choices are
+            -- made for every member (CR 101.4) and then the action is processed
+            -- for every member at once, before the next action's choices. So
+            -- every event ONE action records shares one Parun.Types.EventGroup,
+            -- which makes CR 603.6a reach a token a LATER member minted, and
+            -- two actions are two events
+            -- (luminate-primordial-exiles-every-target-before-anyone-gains).
             --
-            -- The same unit is CR 613.7m's: Event.together orders every arrival
-            -- of the pass at once, by the seats that control them, not the
-            -- loop's own order. An individually processed loop's iterations are
-            -- separate moments, and each call settles its own.
+            -- CR 613.7m: Event.together orders every arrival of the pass at
+            -- once, by the seats that control them, not the loop's own order.
+            -- An individually processed loop's iterations are separate moments,
+            -- and each call settles its own.
             --
-            -- CR 616.1 over that unit: the tokens the pass creates enter at
-            -- once as it ends (Event.enteringAtOnce), so their seats order
-            -- every lot's as-enters replacements together, then join combat as
-            -- their riders say (Common.intoCombatAfterEntry), and a token that
-            -- did not enter is dropped from what the members bound.
+            -- CR 616.1: the tokens the pass creates enter at once as it ends
+            -- (Event.enteringAtOnce), so their seats order every lot's
+            -- as-enters replacements together, then join combat, and a token
+            -- that did not enter is dropped from what the members bound.
             --
             -- CR 608.2c / 614.6: what the pass's replaced entries made follow
-            -- them runs once its bracket closes, before the next action. The
-            -- scenario
-            -- cr-614-6-chaos-mutation-puts-the-rest-beneath-the-land-it-sacrificed
-            -- proves it.
+            -- them runs once its bracket closes, before the next action
+            -- (cr-614-6-chaos-mutation-puts-the-rest-beneath-the-land-it-sacrificed).
             --
             -- CR 608.2f: what the pass ends, returns or triggers is observed
             -- then too, and the board the pass left is filed (CR 603.4).
@@ -1321,18 +1187,17 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
                           before <- State.get
                           ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (Common.onOneBoard settle effect (overMembers False (\member state' -> step member state' effect) chosen'))
                           State.modify' (Common.asOneControlEffect before)
-                          -- CR 608.2h: a change the next pass joins (Common.applyClauseStep)
-                          -- began for every member as this pass did. A regression
-                          -- fence: no card's loop reads an amount in a joined change.
+                          -- CR 608.2h: a change the next pass joins began for
+                          -- every member as this pass did. A regression fence:
+                          -- no card's loop reads an amount in a joined change.
                           pure (fmap (Common.withoutObjects unentered) made', fmap (Common.beganBy before) asked')
                     maybe (pure chosen') (\effect -> Common.dealingTogether deal effect (Event.simultaneously (Event.together (pass effect))) <* afterPass) action
                 )
                 state0
                 (Common.loopActions (Foldable.toList body))
-        -- A member a player picked (One, AnyNumber) is their choice for the body's
-        -- whole run, so a copy the body aims at it has its target chosen
-        -- (Common.copyStatedTargets). data/scenarios/psychic-battle's Beamsplitter
-        -- Mage case proves it.
+        -- A member a player picked is their choice for the body's whole run, so
+        -- a copy the body aims at it has its target chosen
+        -- (Common.copyStatedTargets; data/scenarios/psychic-battle).
         --
         -- Unprinted: an Every loop nested under a picked loop's own name, which
         -- would need to unmark it for its body.
@@ -1343,15 +1208,13 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
         setChoosing loopsBefore
         let accumulated = Foldable.foldl' (\acc member -> Map.unionWith Common.joinAcross acc (fmap (ofMember member) (Map.findWithDefault Map.empty member made))) Map.empty members
         State.modify' (bindAcross accumulated . rescope Map.empty)
-        -- CR 608.2c: an instruction after the loop names its object members as a
-        -- group, Ezuri's Predation's "those creatures" (Slots.boundSlots already
-        -- counts the name as defined). A player member stays the loop's own.
-        -- data/scenarios/ezuris-predation-pairs-each-beast-with-a-different-opponents-creature.json
-        -- proves it.
+        -- CR 608.2c: an instruction after the loop names its object members as
+        -- a group
+        -- (data/scenarios/ezuris-predation-pairs-each-beast-with-a-different-opponents-creature.json).
+        -- A player member stays the loop's own.
         let memberObjects = ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf members)
         Monad.unless (Foldable.null memberObjects) (State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
-        -- Card text's "then those choices are revealed" (Call to the Void):
-        -- the secret picks, together, once every member's are made.
+        -- The secret picks are revealed together, once every member's are made.
         Monad.when opened $ do
           picks <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
           Foldable.for_ (Seq.filter LoopPick.secret picks) $ \pick ->
@@ -1369,9 +1232,8 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
   case gate of
     Nothing -> runAll [] [(ordered, ForEach.body loop)]
     -- CR 608.2f's third sentence: each member's offer, then its body, before
-    -- the next member's. The scenario
-    -- sword-point-diplomacy-asks-every-opponent-about-one-card-before-the-next
-    -- proves it.
+    -- the next member's
+    -- (sword-point-diplomacy-asks-every-opponent-about-one-card-before-the-next).
     --
     -- Unprinted: such a loop with bodies for other outcomes, which run for
     -- nobody; Parun.CardSpec's "CR 101.4 no per-member offer leaves its shape
@@ -1385,29 +1247,23 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution ch
              in runAll (fmap (fmap snd) answered) ((selectedBy (PayGate.branch g), ForEach.body loop) : fmap (Bifunctor.first selectedBy) (Map.toList outcomes))
       Monad.void (loopOffers runSubgame resolution slot (Just (Common.consequenceOf True (Map.null outcomes) announce g (Foldable.toList (ForEach.body loop)) perform)) ordered g)
 
--- CR 608.2f over numbers: the bound read once off the pre-loop board, and each
--- number bound (bindAmountSlot) for its iteration's body to read. One action,
--- so ForEach's bracket: one event group and one CR 613.7m batch, which
--- Parun.RestampSpec's Ornate Imitations board proves. An `individually`
--- processed loop's numbers are actions of their own (CR 608.2c), so it opens no
--- bracket.
+-- CR 608.2f over numbers: the bound read once off the pre-loop board. One
+-- action, so one event group and one CR 613.7m batch (Parun.RestampSpec). An
+-- `individually` processed loop's numbers are actions of their own (CR 608.2c),
+-- so it opens no bracket.
 --
 -- What the body binds is rescoped per number and joined across them as the loop
--- ends; the scenario
--- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
--- it.
+-- ends (cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks).
 forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEachNumber settle applyLoopBody numberOffers announce runSubgame resolution chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolution gs0
       context = Slots.effectContext gs0 resolution (Slots.slotBindings (Resolution.resolving resolution) gs0)
       count = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs0 (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution) upTo)
-  -- CR 118.12a per number, ForEach's: every offer is made before the first
-  -- body runs, inside the payments' event where Common.joinsPayments says, and a
-  -- number whose gate's branch selects nobody runs none. The players it selects
-  -- are the body's "they" (Binding.gatePlayers), scoped to the number as
-  -- ForEach's member is: Rottenmouth Viper's "each opponent loses 4 life unless
-  -- that player ...", once per blight counter.
+  -- CR 118.12a per number: every offer is made before the first body runs,
+  -- inside the payments' event where Common.joinsPayments says, and a number
+  -- whose gate's branch selects nobody runs none. The players it selects are
+  -- the body's "they" (Binding.gatePlayers), scoped to the number.
   let perform numbers = do
         gs1 <- State.get
         let bodyDefined = foldMap Slots.boundSlots body
@@ -1438,34 +1294,25 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolution c
 -- process. What the body binds is rescoped per run: a run whose discard found
 -- an empty hand must not read the card the previous run discarded.
 --
--- The chooser is the ONE player the payload names, read through askedChooser
--- (CR 800.4g, a regression fence here; see #144). A reference naming anything
--- but one player asks nobody and ends the loop. data/scenarios/zone-change's
--- Kindle the Carnage proves the second run and the rescope, and its Trade
--- Secrets the chooser.
+-- A chooser reference naming anything but one player asks nobody and ends the
+-- loop (data/scenarios/zone-change).
 --
--- The gate (CR 706.3c's "Roll again" on one row of a results table) is read
--- live after each run; one that fails asks the other chooser, or with none ends
--- the loop unasked. Parun.DiceSpec's Delina, Wild Mage group proves the ending,
--- Game of Chaos's scenarios the other chooser and the instructions run before
--- each further run.
+-- The gate (CR 706.3c) is read live after each run; one that fails asks the
+-- other chooser, or with none ends the loop unasked (Parun.DiceSpec).
 --
 -- The counted form (Again.MoreTimes, CR 608.2c) reads its count once, before
--- the first run, and asks nobody; the scenarios named another-round prove it.
+-- the first run, and asks nobody.
 --
 -- A pay gate (CR 118.12) is offered where the chooser would be asked, and its
--- branch selecting anybody is going again; the Shrouded Lore scenarios prove
--- it.
+-- branch selecting anybody is going again.
 --
--- The payload's `across` slots are joined over every run as the loop ends (CR
--- 608.2c), which the dance-with-calamity scenarios prove. Every other slot
--- keeps the last run's.
+-- The payload's `across` slots are joined over every run as the loop ends
+-- (CR 608.2c). Every other slot keeps the last run's.
 --
--- A run's `ifDone` (CR 118.12's "If you do") makes its body a cost, run as
--- Resolve.asCostWhenNamed runs a named clause, and follows only if the payment
--- was started. The scenarios
--- cr-118-12-library-of-leng-does-not-reach-kindle-the-carnage-s-discard and
--- forbidden-ritual-drains-nothing-when-you-sacrifice-nothing prove the two.
+-- A run's `ifDone` (CR 118.12's "If you do") makes its body a cost, and follows
+-- only if the payment was started
+-- (cr-118-12-library-of-leng-does-not-reach-kindle-the-carnage-s-discard,
+-- forbidden-ritual-drains-nothing-when-you-sacrifice-nothing).
 --
 -- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
 -- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
@@ -1476,7 +1323,6 @@ repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat a
   let rescope = Common.rescopeRun (Resolution.resolving resolution) (foldMap Slots.boundSlots (body <> ifDone)) gs0
       apply = applyLoopBody runSubgame resolution chosen (foldMap Slots.boundSlots (body <> ifDone <> ifAgain))
       produced = Common.producedAcross (Resolution.resolving resolution) across gs0
-      -- Read once, before the first run.
       moreRuns = maybe 0 Integer.toNaturalSaturating (Slots.moreTimes again >>= Common.evaluateForRecipient (Slots.effectViewOf resolution gs0) (Slots.effectContext gs0 resolution (Slots.slotBindings (Resolution.resolving resolution) gs0)) gs0 (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution))
       goAgain runs bound = do
         apply ifAgain
@@ -1513,21 +1359,18 @@ repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat a
 -- then Parun.Engine.Discover's walk and afterWalk run over that player's
 -- library as a loop body over its reserved slot, rescoped so a second discover
 -- in one resolution does not read the first one's exiles. CR 701.57b's event
--- follows unconditionally, the library run out or not. The scenario
--- curator-of-suns-creation-discovers-again-for-the-same-value-once-each-turn
--- proves it carries N; the zoyowas-justice scenarios prove the discoverer.
+-- follows unconditionally, the library run out or not
+-- (curator-of-suns-creation-*, zoyowas-justice-*).
 --
 -- Between the two, while every exiled card is still in exile, CR 701.57c's
 -- discovered card is bound at the payload's slot: the one exiled card passing
--- the walk's own stop, none when the walk ran the library out. The Hit the
--- Mother Lode scenarios prove it.
+-- the walk's own stop, none when the walk ran the library out.
 --
 -- Unprinted: two discovers binding one slot in one resolution, where a second
 -- walk that ran the library out would leave the first's card bound.
 discover :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discover.Type.Discover -> Game.Type.Game ()
 discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover ref quantity mSlot) = do
   gs0 <- State.get
-  -- An illegal slot (CR 608.2b) or a reference naming nobody discovers nothing.
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs0) $ \discoverer -> do
     gs1 <- State.get
     let viewOf = Slots.effectViewOf resolution gs1
@@ -1546,30 +1389,24 @@ discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover re
 
 -- CR 608.2c: the process in written order, then its printed "if" asked live of
 -- the state that run left. While it holds, the "if"'s instructions and another
--- run. No player chooses. Rescoped and unbracketed per run for Effect.Repeat's
+-- run. No player chooses. Rescoped and unbracketed per run for repeatArm's
 -- reasons. A slot only the "if" binds is not rescoped, so it carries one run's
--- outcome into the next, as the scenarios named timesifter prove.
+-- outcome into the next
+-- (timesifter-repeats-the-process-among-the-tied-players-only).
 --
--- The payload's `across` slots are joined over every run as the loop ends,
--- which
--- data/scenarios/demonlord-belzenlok-deals-one-damage-for-every-card-it-put-into-your-hand.json
--- proves. Every other slot keeps the last run's.
---
--- The condition's views carry Filter.View.canEnterBattlefield
--- (Common.asEntrant).
+-- The payload's `across` slots are joined over every run as the loop ends
+-- (data/scenarios/demonlord-belzenlok-deals-one-damage-for-every-card-it-put-into-your-hand.json).
+-- Every other slot keeps the last run's.
 --
 -- CR 733.3: a run that begins in the state the previous run began in
 -- (Fragmented.digest) closes a fragmented loop, and the first player in APNAP
--- order who picked in that run (Common.pickByChooser) may not pick the same
--- again while the state recurs (Bookkeeping.repeatPicks). A run that changes
--- the state lifts every refusal. Each refusal removes an option, so the runs
--- end. docs/decisions/who-a-fragmented-loop-inside-a-resolution-refuses.md; the
--- Thieves' Auction scenarios with a stranded card prove it.
+-- order who picked in that run may not pick the same again while the state
+-- recurs (Bookkeeping.repeatPicks). A run that changes the state lifts every
+-- refusal. Each refusal removes an option, so the runs end.
+-- docs/decisions/who-a-fragmented-loop-inside-a-resolution-refuses.md
 --
 -- CR 104.4b: runs that ask nobody anything are counted, and a process that
 -- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
---
--- data/scenarios/planeswalker's Grist, the Hunger Tide proves the run count.
 repeatIf :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatIf applyLoopBody runSubgame resolution chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
@@ -1600,8 +1437,7 @@ repeatIf applyLoopBody runSubgame resolution chosen (RepeatIf.MkRepeatIf process
         let runs' = produced gs : runs
         -- The ONE object a run's instruction bound sits in its binding's
         -- `targets`, which effectContext reads only through the map it is
-        -- handed, so the run's own names join it here, as Effect.ForEach's
-        -- `defined` does for its body.
+        -- handed, so the run's own names join it here.
         let seen = unbound {Resolution.legal = Map.union (Resolution.legal unbound) (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings (Resolution.resolving resolution) gs)) bound)}
             context = Slots.effectContext gs seen (Slots.slotBindings (Resolution.resolving resolution) gs)
             viewOf oid = fmap (Common.asEntrant seen gs oid) (Slots.effectViewOf seen gs oid)
@@ -1624,12 +1460,12 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
       named = Slots.playerRefPlayers resolution gs ref
       -- CR 121.2c: the active player draws first, then each other player in
       -- turn order; observable, each draw recording a zone change the trigger
-      -- scan reads (CR 603.2). apnapOrder supplies the order and `named` the
-      -- membership: a departed seat stays in the roster (CR 800.4k) without its
-      -- library, so drawing would write drewFromEmpty.
+      -- scan reads (CR 603.2). `named` supplies the membership: a departed seat
+      -- stays in apnapOrder (CR 800.4k) without its library, so drawing would
+      -- write drewFromEmpty.
       --
-      -- Per drawer (evaluateForRecipient), every amount off the same pre-effect
-      -- `gs`, so a seat drawing first cannot change what a later seat draws.
+      -- Every amount is read off the same pre-effect `gs`, so a seat drawing
+      -- first cannot change what a later seat draws.
       instructed =
         Map.fromList
           ( do
@@ -1647,9 +1483,8 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
     -- CR 121.2a: the INSTRUCTION is its own replaceable event, settled before
     -- any of the individual draws (CR 616.1g).
     --
-    -- CR 121.2: the settled count is drawn one at a time, so each draw re-reads
-    -- the library top, and what a replacement queued in one draw's place lands
-    -- before the next (CR 614.11a).
+    -- CR 121.2: the settled count is drawn one at a time, so what a replacement
+    -- queued in one draw's place lands before the next (CR 614.11a).
     held <- State.gets (Seq.length . drewOf pid)
     short <- State.gets (Bookkeeping.fellShort . GameState.bookkeeping)
     -- CR 121.1: a replacement's own draws in this one's place are from that end
@@ -1660,29 +1495,24 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
     (unmodified, got) <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
     State.modify' (bottom outer)
     -- What this drawer really drew, a replacement's draws (CR 614.11a)
-    -- included: the growth of their own tally.
+    -- included.
     own <- State.gets (Seq.drop held . drewOf pid)
-    -- CR 603.12: fewer cards drawn than the instruction named, against
-    -- the count BEFORE any replacement -- The Royal Scions' 2019-10-04
-    -- rulings, fewer than four does not trigger and five or more does.
-    -- An instruction a replacement made in a draw's place falls short of
-    -- its own number, not of this one: the scenario
-    -- royal-scions-judges-its-draws-apart-from-a-draw-a-replacement-made.
+    -- CR 603.12: fewer cards drawn than the instruction named, against the
+    -- count BEFORE any replacement (The Royal Scions' 2019-10-04 rulings). An
+    -- instruction a replacement made in a draw's place falls short of its own
+    -- number, not of this one
+    -- (royal-scions-judges-its-draws-apart-from-a-draw-a-replacement-made).
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.fellShort = short}})
     Monad.when (toInteger (Seq.length own) < Map.findWithDefault 0 pid instructed) Common.fallShort
     pure (unmodified, got, Foldable.toList own)
   -- CR 121.6c's "and reveal IT": the cards the draw put into a hand, for a
-  -- later clause of this resolution to name (#1899). The ids are the ones the
-  -- CR 400.7 funnel ANSWERED; a draw a replacement diverted, or one off an
-  -- empty library, binds nothing. Parun.Types.Draw says what makes the card
-  -- findable in a hidden zone.
-  --
-  -- Across drawers, since the slot is one name and no reader is per-player.
+  -- later clause to name. The ids are the ones the CR 400.7 funnel ANSWERED; a
+  -- draw a replacement diverted, or one off an empty library, binds nothing.
   --
   -- CR 121.2a / 121.6c / 614.11b: an instruction a replacement resized is
-  -- modified, so none of its cards is "it" either (Jace, Mirror Mage's
-  -- 2020-09-25 ruling). Proved by the scenario
-  -- faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw.
+  -- modified, so none of its cards is "it" either (Jace, Mirror Mage's ruling,
+  -- 2020-09-25;
+  -- faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw).
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (\(unmodified, got, _) -> if unmodified then got else []) drawn)
   -- CR 121.2a: "one of them" still reaches a resized instruction's cards:
   -- docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md.
@@ -1693,8 +1523,8 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
   Common.bindObjects (Resolution.resolving resolution) mCounted (Foldable.concatMap (\(_, _, own) -> own) drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
-  -- replaced draw (CR 614.6) does not: Cut a Deal's rulings, proved by
-  -- data/scenarios' cut-a-deal cases.
+  -- replaced draw (CR 614.6) does not (Cut a Deal's rulings, 2022-06-10;
+  -- cut-a-deal-*).
   after <- State.gets tallies
   let grew pid cards = Seq.length cards > Seq.length (Map.findWithDefault Seq.empty pid before)
   Foldable.for_ mDrawers $ \name -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) name (Map.keysSet (Map.filterWithKey grew after)))
@@ -1704,14 +1534,12 @@ mill settle resolution (Mill.MkMill ref quantity mTally mSlot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      -- An illegal slot (CR 608.2b) or a reference naming nobody mills nothing.
-      -- In APNAP order (CR 616.1): the scenario
-      -- cr-616-1-two-players-mills-are-replaced-in-turn-order proves it.
+      -- APNAP (CR 616.1;
+      -- cr-616-1-two-players-mills-are-replaced-in-turn-order).
       millers = Replacement.bySeat gs Just (Slots.playerRefPlayers resolution gs ref)
-      -- The number each miller is INSTRUCTED to mill, before CR 614.1a has had a
-      -- say and before CR 701.17b's library is looked at. PER MILLER
-      -- (evaluateForRecipient), off the one pre-effect `gs`, so a seat milling
-      -- first cannot change what a later seat is told to mill.
+      -- The number each miller is INSTRUCTED to mill, before CR 614.1a and
+      -- CR 701.17b, off the one pre-effect `gs`, so a seat milling first cannot
+      -- change what a later seat is told to mill.
       wanted =
         Maybe.mapMaybe
           ( \pid -> case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
@@ -1719,62 +1547,55 @@ mill settle resolution (Mill.MkMill ref quantity mTally mSlot) = do
               _ -> Nothing
           )
           millers
-  -- Event.millFromReturningTaken is the one mill funnel: it settles the
-  -- instruction under CR 616.1g and clamps to CR 701.17b's library. It answers
-  -- each LIBRARY id taken, which the tally below asks its characteristics of,
-  -- beside the ids its move ANSWERED, which CR 701.17c's binding holds.
+  -- Event.millFromReturningTaken answers each LIBRARY id taken, which the tally
+  -- below asks its characteristics of, beside the ids its move ANSWERED, which
+  -- CR 701.17c's binding holds.
   --
   -- One Milled per miller, holding that player's whole batch, even a card a
-  -- replacement diverted elsewhere. One event group across the millers (CR
-  -- 608.2f), so The Wise Mothman triggers once (data/scenarios/mill-trigger);
-  -- what a replaced move queued waits for the bracket (runEntryEffects).
+  -- replacement diverted elsewhere. One event group across the millers
+  -- (CR 608.2f; data/scenarios/mill-trigger); what a replaced move queued waits
+  -- for the bracket.
   milledBy <-
     Event.simultaneously
       ( Traversable.for wanted $ \(pid, n) -> do
           taken <- Event.millFromReturningTaken settle pid n
-          -- CR 701.17b / 603.12: a library too short for the count named, the Draw
-          -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
+          -- CR 701.17b / 603.12: a library too short for the count named
+          -- (Wick's Patrol's ruling, 2024-07-26).
           Monad.when (List.genericLength taken < n) Common.fallShort
           pure taken
       )
       <* Settle.entryEffects settle (const True)
   let milled = Foldable.concat milledBy
       arrivals = Foldable.concatMap (Foldable.toList . snd) milled
-  -- CR 701.17c: a later clause naming the milled cards finds them in the
-  -- graveyard they moved to, so the binding holds the ids the funnel ANSWERED
-  -- (CR 400.7). A card a replacement diverted to another PUBLIC zone is bound
-  -- too, so no reader of the slot is zone-scoped: proven by
-  -- oko-shadowmoor-scion-takes-a-milled-card-rest-in-peace-exiled. One diverted
-  -- to a hidden zone is bound to answer what it was
-  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md:
+  -- CR 701.17c: the binding holds the ids the funnel ANSWERED (CR 400.7). A
+  -- card a replacement diverted to another PUBLIC zone is bound too, so no
+  -- reader of the slot is zone-scoped
+  -- (oko-shadowmoor-scion-takes-a-milled-card-rest-in-peace-exiled). One
+  -- diverted to a hidden zone is bound to answer what it was
+  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md;
   -- old-rutstein-makes-an-insect-for-a-card-yawgmoths-testament-hid); no reader
   -- taking a card finds it there (Count.lostToHiddenZone).
-  --
-  -- Across millers, since the slot is one name and no reader is per-player.
   Common.bindObjects (Resolution.resolving resolution) mSlot arrivals
   -- The tally, read from the pre-move state because CR 400.7 has since minted
-  -- new ids. Each milled card is judged by its own CR 613 projection, so a
-  -- layer-4 type change (CR 613.1d) decides rule 729.1's "nonland card" there.
+  -- new ids. Each milled card is judged by its own CR 613 projection.
   --
   -- Through effectContext and not Filter.contextFor, so the slots, names and
-  -- amounts earlier clauses bound answer here (CR 608.2c), and CR 201.4's
-  -- chosen name is overlaid as the Effect.Search arm overlays it. Read off the
-  -- LIVE state, since the clause that chose the name has already been carried
-  -- out. The chosen-name half is proved by data/scenarios/resolve's Predict
-  -- scenario; the slot half is a regression fence.
+  -- amounts earlier clauses bound answer here (CR 608.2c). CR 201.4's chosen
+  -- name is read off the LIVE state, since the clause that chose it has already
+  -- been carried out (data/scenarios/resolve); the slot half is a regression
+  -- fence.
   --
   -- The VIEWS stay on the pre-effect `gs`, `milled` holding the library ids. So
   -- Filter.IsBound over the mill's OWN slot, bound just above off the arrival
   -- ids, is False here; no card can ask whether a milled card is one of the
   -- milled cards.
   --
-  -- A card counts wherever it landed:
-  -- aberrant-researcher-transforms-for-an-instant-yawgmoths-testament-hid. One
-  -- whose move was cancelled was not milled.
+  -- A card counts wherever it landed
+  -- (aberrant-researcher-transforms-for-an-instant-yawgmoths-testament-hid).
+  -- One whose move was cancelled was not milled.
   --
-  -- Bound onto the resolving object for Quantity.InSlot, even at zero, since
-  -- zero is an answer. ONE number across every miller, as no Quantity has a
-  -- per-player reader.
+  -- Bound even at zero, since zero is an answer. ONE number across every
+  -- miller, as no Quantity has a per-player reader.
   Foldable.for_ mTally $ \tally -> do
     gs2 <- State.get
     let tallyContext = Slots.effectContext gs2 resolution (Slots.slotBindings (Resolution.resolving resolution) gs2)
@@ -1782,35 +1603,23 @@ mill settle resolution (Mill.MkMill ref quantity mTally mSlot) = do
         counted (oid, arrived) = not (Seq.null arrived) && Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
     State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) (MillTally.slot tally) (Natural.length (filter counted milled)))
 
--- CR 701.20a: show the named cards to every player. CR 701.20b keeps them where
--- they are, so the GameEvent.Revealed the funnel appends IS the whole effect,
--- one per named card. RevealCause.Ordinary, since rule 702.94a's "this way" is
--- the miracle window's alone.
+-- CR 701.20a: show the named cards to every player; the event IS the whole
+-- effect. RevealCause.Ordinary, since rule 702.94a's "this way" is the miracle
+-- window's alone.
 reveal :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Reveal.Reveal -> Game.Type.Game ()
 reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
   gs <- State.get
-  -- Name what was shown, if the card asked for a name, in ONE write per
-  -- reveal: LookAt's one-versus-many line. A lone card takes the SINGLE
-  -- binding, which every reader sees; several take the group binding, which
-  -- the ObjectRef readers and Filter.IsBound see and slotOne does not.
   let bindShown = Common.bindObjects (Resolution.resolving resolution) mSlot
   -- Asked through askingObjects, so the card revealed and the card a later
-  -- clause moves through mSlot cannot come apart: Carth the Lion's "reveal a
-  -- planeswalker card from among them and put it into your hand" is ONE choice.
-  -- Every card named across every seat is bound as one group, which Fall reads
-  -- back with an EachCardFromAmong. Parun.MassEffectSpec's UncoveredClues group
-  -- proves the binding.
+  -- clause moves through mSlot cannot come apart. Every card named across every
+  -- seat is bound as one group (Parun.MassEffectSpec).
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   let -- A named revealer shows every card: Prophecy's "reveal the top card of
       -- target opponent's library" is its controller's reveal (CR 608.2c).
       -- Unnamed, a card in a hand or a library is shown by its owner; one
-      -- picked "from among them" by the resolving controller, who carries the
-      -- instruction out.
-      --
-      -- data/scenarios/aven-windreader-reveals-the-top-card-of-target-players-library.json
-      -- and
-      -- data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json
-      -- prove both readings.
+      -- picked "from among them" by the resolving controller
+      -- (data/scenarios/aven-windreader-reveals-the-top-card-of-target-players-library.json,
+      -- data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json).
       stated = foldMap (Slots.playerRefPlayers resolution gs) revealer
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
@@ -1822,38 +1631,32 @@ reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
 
 lookAt :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LookAt.LookAt -> Game.Type.Game ()
 lookAt resolution chosen (LookAt.MkLookAt ref slot looker) = do
-  -- CR 608.2c: the cards are named as this instruction is reached, and CR
-  -- 701.20b (via rule 701.20e) leaves every one where it is, so the arm is the
-  -- binding plus a GameEvent.Looked per card and looker. A public
-  -- GameEvent.Revealed would be a different rule (CR 701.20a).
+  -- CR 701.20e leaves every card where it is, so the arm is the binding plus a
+  -- GameEvent.Looked per card and looker. A public GameEvent.Revealed would be
+  -- a different rule (CR 701.20a).
   --
-  -- The look shows every card it names; a choice among them is a later
-  -- instruction's. Named through askingObjects, for a card at random, which
-  -- objectRefObjects answers with nothing.
+  -- Named through askingObjects, for a card at random, which objectRefObjects
+  -- answers with nothing.
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   gs <- State.get
   let lookers = Slots.playerRefPlayers resolution gs looker
   Foldable.for_ named $ \oid ->
     Foldable.for_ lookers $ \pid -> Event.look pid oid
-  -- CR 406.3: a looker at a card exiled face down may go on looking at it
-  -- until it leaves exile (Hostile Negotiations' "look at the cards in each
-  -- pile"). Proved by Parun.BoardEffectSpec's HostileNegotiations case.
+  -- CR 406.3: a looker at a card exiled face down may go on looking at it until
+  -- it leaves exile (Parun.BoardEffectSpec).
   let stillLooking o
         | Object.zone o == Zone.Exile && Object.exiledFaceDown o = o {Object.exileLookers = Set.union (Set.fromList (fmap ExileLooker.ThePlayer lookers)) (Object.exileLookers o)}
         | otherwise = o
   State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust stillLooking)) (GameState.objects g) named})
-  -- Several cards take the group, which Filter.IsBound reads as a card's
-  -- printed "among them".
   Common.bindObjects (Resolution.resolving resolution) (Just slot) named
 
--- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
--- made neither "guessed right" nor "guessed wrong" holds, a regression fence.
+-- `right` is cleared first, so where no guess is made neither "guessed right"
+-- nor "guessed wrong" holds, a regression fence.
 --
--- Cards are named first and bound through askingObjects, then the guesser is
--- asked with the proposition alone, CR 400.2 keeping the cards from them. The
--- truth is read off the cards once the answer is in: GuessOver.AnyCard holds
--- when any matches, so Liar's Pendulum's guess over an empty hand is still
--- made. Under GuessOver.TheCard a guess about no card is wrong (Gollum,
+-- The guesser is asked with the proposition alone, CR 400.2 keeping the cards
+-- from them. The truth is read off the cards once the answer is in:
+-- GuessOver.AnyCard holds when any matches, so a guess over an empty hand is
+-- still made. Under GuessOver.TheCard a guess about no card is wrong (Gollum,
 -- Scheming Guide's ruling on an empty library) and nobody is asked; several
 -- cards are no guess (CR 609.3).
 --
@@ -1906,34 +1709,26 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
   -- CR 608.2c / 608.2d: the instruction's player states the order, not the
-  -- pile's owner -- Cruel Fate's caster orders an opponent's cards. A
-  -- chooser naming nobody leaves the cards where they are (CR 101.3). A random
-  -- order asks nobody.
+  -- pile's owner. A chooser naming nobody leaves the cards where they are
+  -- (CR 101.3).
   arrangers <- case selection of
     CardSelection.ByChoice -> fmap Just <$> Common.askedChooser resolution chooser
     CardSelection.AtRandom -> pure (Just Nothing)
-  -- CR 608.2c: the cards are named as this instruction is reached, which for
-  -- Ponder is the slot the look bound one clause earlier; Interplanar Tunnel's
-  -- "a plane card from among them" is the CR 608.2d question askingObjects asks.
+  -- CR 608.2c: the cards are named as this instruction is reached.
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
-  -- Lim-Dûl's Vault's "then shuffle and put ... on top": the rest of the
-  -- library is shuffled around the named cards, which are not reordered and
-  -- so stay the objects the slot names (CR 701.20d / 701.20e). Proved by the
-  -- Lim-Dûl's Vault scenarios.
+  -- The rest of the library is shuffled around the named cards, which are not
+  -- reordered and so stay the objects the slot names (CR 701.20d / 701.20e;
+  -- lim-dul-s-vault-paying-once-bottoms-the-first-five-and-tops-the-next-five).
   Foldable.for_ shuffler (shuffle (Set.fromList named) resolution)
   gs <- State.get
-  -- CR 400.3 makes every library its owner's, so the owner is the seat whose
-  -- library is rewritten; a side deck's is the seat holding it.
   let piles = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Common.pileOf x gs) named)
-      -- CR 404.2: a graveyard's order changes only where an effect says so,
-      -- Fossil Find's "reorder your graveyard as you choose".
+      -- CR 404.2: a graveyard's order changes only where an effect says so.
       --
       -- Unprinted: a stated end over graveyard cards, which the graveyard
       -- rewrite ignores; Parun.EffectLintSpec's "no Arrange of graveyard cards
       -- states an end" keeps it out of card data.
       graveyards = filter (\pid -> Foldable.any (\x -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject x gs) == Just (Zone.Graveyard, pid)) named) (Game.apnapOrder gs)
-  -- APNAP (CR 101.4) for a reference that could name two seats' cards at once;
-  -- each pile is rewritten before the next is asked.
+  -- APNAP (CR 101.4); each pile is rewritten before the next is asked.
   Foldable.for_ arrangers $ \arranger -> do
     Foldable.traverse_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
     Foldable.traverse_ (\owner -> Event.arrangeGraveyard arranger owner (Set.fromList named)) graveyards
@@ -1944,22 +1739,19 @@ scry settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      -- An illegal slot (CR 608.2b) or a reference naming nobody scries nothing.
       -- CR 701.22c: players scrying at once decide in APNAP order.
       scryers = Common.apnapPlayersOf ref resolution gs
-  -- CR 701.22c's two phases: every scryer decides, and only then do the cards
-  -- move, so no decider is asked over a board an earlier one already changed.
-  -- Parun.LibraryOrderSpec's "CR 701.22c Eager Construct" case proves it.
+  -- CR 701.22c: every scryer decides, and only then do the cards move, so no
+  -- decider is asked over a board an earlier one already changed
+  -- (Parun.LibraryOrderSpec).
   decided <-
     fmap Maybe.catMaybes . Traversable.for scryers $ \pid ->
       case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
-        -- CR 701.22b: scry 0 is not a scry, so zero raises no prompt and
-        -- proposes no event for a CR 614.1a row to replace.
+        -- CR 701.22b: zero raises no prompt and proposes no event.
         Just n | n > 0 -> Event.proposeScry settle pid (Integer.toNaturalSaturating n)
         _ -> pure Nothing
-  -- CR 701.22c: the cards move at the same time, and CR 701.22d's events are
-  -- recorded once the process is complete, for a scry whose move was
-  -- impossible too.
+  -- CR 701.22d's events are recorded once the process is complete, for a scry
+  -- whose move was impossible too.
   Foldable.traverse_ (\(pid, order) -> State.modify' (Event.completeScry pid order)) decided
 
 surveil :: Settle.Settle -> Resolution.Resolution -> Surveil.Surveil -> Game.Type.Game ()
@@ -1967,8 +1759,8 @@ surveil settle resolution (Surveil.MkSurveil ref quantity mSlot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      -- Scry's arm in every respect, APNAP and both phases included (CR
-      -- 101.4, rule 701.25 stating no order of its own).
+      -- APNAP, in two phases (CR 101.4, rule 701.25 stating no order of its
+      -- own).
       surveillers = Common.apnapPlayersOf ref resolution gs
   -- The split is a regression fence rather than a proven behaviour: no card
   -- in data/cards/ names two surveillers, and MTGJSON's 2026-08-23 dump has no
@@ -1977,10 +1769,10 @@ surveil settle resolution (Surveil.MkSurveil ref quantity mSlot) = do
   decided <-
     fmap Maybe.catMaybes . Traversable.for surveillers $ \pid ->
       case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
-        -- CR 701.25c: surveil 0 is not a surveil at all, so nothing widens
-        -- it. CR 701.25b's extra cards join the ones looked at, each grant's
-        -- "may" asked on its own, read off the board the surveil begins on,
-        -- and not asked once the look already takes in the whole library.
+        -- CR 701.25c: surveil 0 is not a surveil at all, so nothing widens it.
+        -- CR 701.25b's extra cards join the ones looked at, each grant's "may"
+        -- asked on its own, off the board the surveil begins on, and not asked
+        -- once the look already takes in the whole library.
         Just n | n > 0 -> do
           let widen total (grant, grantEffect, count)
                 | Foldable.null (snd (Event.topCards total pid gs)) = pure total
@@ -1995,11 +1787,9 @@ surveil settle resolution (Surveil.MkSurveil ref quantity mSlot) = do
           fmap Just (Common.decideSurveil total pid)
         _ -> pure Nothing
   arrivals <- traverse (Common.applySurveil settle) decided
-  -- CR 608.2c / 400.7j: Chandra, Chill of Compliance's "if you put a
-  -- noncreature, nonland card into your graveyard this way" finds the cards
-  -- where they arrived, the Mill arm's binding and for its reasons.
+  -- CR 608.2c / 400.7j: a later clause finds the cards where they arrived.
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concat arrivals)
-  -- CR 701.25d, scry's placement and for its rule.
+  -- CR 701.25d
   Foldable.traverse_ (\(pid, _) -> State.modify' (Event.recordAct PlayerAction.Surveil pid)) decided
 
 fateseal :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
@@ -2016,16 +1806,12 @@ fateseal resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   -- fateseal at once.
   Foldable.for_ fatesealers $ \pid ->
     case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
-      -- Zero reaches no library, so there is nothing to look at and nobody to
-      -- ask. Rule 701.29 states no zero case of its own, unlike CR 701.22b.
+      -- Zero reaches no library. Rule 701.29 states no zero case of its own.
       Just n | n > 0 -> Common.fatesealOne (Resolution.source resolution) n pid
       _ -> pure ()
 
 -- CR 701.30b: the resolving controller clashes with an opponent they choose, or
--- the player the card names (Marvo, Deep Operative's "defending player"), and
--- the outcome is bound at the slot for a later clause to read (Pulling Teeth's
--- "if you win" against its "otherwise"), the opponent at its own slot for "that
--- player" (Pollen Lullaby).
+-- the player the card names.
 clash :: Resolution.Resolution -> Clash.Clash -> Game.Type.Game ()
 clash resolution payload = do
   gs <- State.get
@@ -2037,12 +1823,9 @@ clash resolution payload = do
     Foldable.for_ (Clash.winner payload) $ \slot -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot (Set.singleton winner))
     Foldable.for_ (Clash.winningCard payload) $ \slot -> State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.singleton card))
 
--- CR 702.85b: each "as you cascade" action the cascading player has, taken
--- over the exiled batch before the cast decision. Each is "you may put a
--- matching card from among them onto the battlefield tapped", so its choice
--- is ChosenCardFromAmong's up-to-one: the empty answer declines, and two
--- matching cards are a real choice. The row's SOURCE is the move's, so its
--- Filter is read in the row's context and the prompt names the row's
+-- CR 702.85b: each "as you cascade" action the cascading player has, taken over
+-- the exiled batch before the cast decision. The row's SOURCE is the move's, so
+-- its Filter is read in the row's context and the prompt names the row's
 -- permanent; `resolving` stays the cascade ability, where the batch is bound.
 asYouCascade :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
 asYouCascade applyOneEffect runSubgame resolution chosen slot = do
@@ -2068,13 +1851,10 @@ asYouCascade applyOneEffect runSubgame resolution chosen slot = do
 explore :: Settle.Settle -> Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 explore settle resolution ref = do
   gs <- State.get
-  -- CR 608.2c: the set is swept as this instruction is reached;
-  -- Recipient.objectOf drops a player recipient.
-  --
-  -- CR 701.44d's order, through forEachOrder: APNAP across seats, then that
-  -- seat's OWN choice within it (`id`), not the resolving controller CR 608.2f
-  -- names. recipientSeat reads a departed permanent's last known controller, so
-  -- it agrees with exploreOne about one that has left (CR 701.44c).
+  -- CR 701.44d's order: APNAP across seats, then that seat's OWN choice within
+  -- it (`id`), not the resolving controller CR 608.2f names. recipientSeat
+  -- reads a departed permanent's last known controller, so it agrees with
+  -- exploreOne about one that has left (CR 701.44c).
   ordered <- Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) Nothing id (Common.objectRefRecipients resolution gs ref)
   Monad.void (Common.inTurn (fmap (Common.exploreOne settle (Resolution.resolving resolution)) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
@@ -2083,25 +1863,21 @@ connive settle resolution (Connive.Type.MkConnive quantity ref) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-  -- Explore's sweep and order, CR 701.50c stating CR 701.44d's rule over again,
-  -- its seats read through last known information by CR 701.50b.
+  -- explore's order (CR 701.50c), seats read through last known information
+  -- (CR 701.50b).
   ordered <- Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) Nothing id (Common.objectRefRecipients resolution gs ref)
-  -- CR 701.50d's N, read ONCE as this instruction is reached (CR 608.2h):
-  -- Raffine, Scheming Seer's "the number of attacking creatures" cannot move
-  -- because an earlier conniver in the same instruction drew and discarded.
-  -- Amass's arm for the unevaluable case.
+  -- CR 701.50d's N, read ONCE as this instruction is reached (CR 608.2h), so an
+  -- earlier conniver's draw and discard cannot move it.
   case Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) quantity of
     Nothing -> pure ()
     Just n -> Monad.void (Common.inTurn (fmap (Common.conniveOne settle (Integer.toNaturalSaturating n)) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
--- The card names the set, so CR 701.9b's default choice does not arise. Named
--- ONCE as this instruction is reached (CR 608.2c, CR 608.2h), and buried
--- through the funnel the counted branch below uses, so that CR 701.9a's move is
--- recorded as a discard: a plain zone change would leave
+-- Named ONCE as this instruction is reached (CR 608.2c, 608.2h), and buried
+-- through the discard funnel (CR 701.9a): a plain zone change would leave
 -- TriggerCondition.Discards silent.
 --
--- CR 701.9b's two exceptions are refs that ASK, through askingObjects: a random
--- discard (Hymn to Tourach), and a card another player chooses (Duress).
+-- CR 701.9b's two exceptions, a random discard and a card another player
+-- chooses, are refs that ASK, through askingObjects.
 --
 -- The discarding player is PER CARD, its owner (CR 701.9a): a ref can name
 -- several owners' cards at once. A card whose owner cannot be read is skipped
@@ -2112,24 +1888,21 @@ discard settle resolution chosen discarding = case discarding of
     named <- Common.askingObjects Common.Present Nothing resolution chosen ref
     gs <- State.get
     let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
-    -- One event group, CR 608.2f, through the other arms' burial, so what
-    -- moved is bound the same way.
     Common.buryDiscards (drawnBy ref) settle (Resolution.resolving resolution) mDiscarded (Maybe.mapMaybe owned named)
   Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded revealed) -> do
     doomed <- pickDiscards resolution discarding
     -- CR 701.20a: shown together, once every seat has chosen (CR 101.4a) and
-    -- before the move, so a redirect into a library is of a revealed card (CR
-    -- 701.9c). Library of Leng's ruling of 2004-10-04 reads the same. Proved by
-    -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top.
+    -- before the move, so a redirect into a library is of a revealed card
+    -- (CR 701.9c;
+    -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top).
     Monad.when revealed . Foldable.for_ doomed $ \(victim, oids) ->
       Foldable.traverse_ (Event.revealResolving (Resolution.resolving resolution) victim) oids
     Common.buryDiscards CardSelection.ByChoice settle (Resolution.resolving resolution) mDiscarded doomed
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) ->
     pickDiscards resolution discarding >>= Common.buryDiscards CardSelection.ByChoice settle (Resolution.resolving resolution) mDiscarded
 
--- CR 701.9b: whether the ref a discard names its cards by draws them at random
--- (Hymn to Tourach). Cards an earlier instruction drew, Rise's revealed ones,
--- are only named by the discard.
+-- CR 701.9b: whether the ref draws the cards at random. Cards an earlier
+-- instruction drew are only named by the discard.
 drawnBy :: ObjectRef.ObjectRef -> CardSelection.CardSelection
 drawnBy ref = case ref of
   ObjectRef.RandomCard _ -> CardSelection.AtRandom
@@ -2155,52 +1928,44 @@ pickDiscards resolution discarding = case discarding of
         -- that is unfilled, illegal (CR 608.2b) or names an object contributes
         -- nobody.
         victims = Common.apnapPlayersOf ref resolution gs
-        -- Read against the VICTIM, not the controller, so "cards equal to the
-        -- number of creatures they control" is answered per discarding player.
+        -- Read against the VICTIM, not the controller.
         pickFor victim =
           case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim quantity of
             Just n
               | n > 0 -> do
                   -- CR 101.2: a victim this resolution can't cause to discard
-                  -- (Tamiyo, Collector of Tales) is not asked to choose.
+                  -- is not asked.
                   let held = Common.causable CausedAct.Discard victim resolution gs (Game.cardsIn Zone.Hand victim gs)
                       -- `n > 0` above, so the clamp never decides anything here.
                       count = Integer.toNaturalSaturating n
                   if count >= Natural.length held
-                    -- CR 609.3: discarding the whole hand is "as much as possible," so
-                    -- it is forced -- no choice, so no prompt.
+                    -- CR 609.3: discarding the whole hand is forced, so no
+                    -- prompt.
                     then pure (victim, held)
                     else do
-                      -- CR 701.9b: the discarding player chooses which cards.
                       let decider = Decide.deciderFor victim gs
                       choices <- Game.choose (Prompt.ChooseDiscard decider victim held count Seq.empty)
-                      -- FILTERED AND COMPLETED, PlayerSacrifices' posture. This
-                      -- branch is reached only when the hand is LARGER than the
-                      -- count, so CR 609.3 does no work and every omitted card is one
-                      -- the player could have discarded. Deduplicated too, since the
-                      -- answer is a LIST and a card named twice would fill two of the
-                      -- n slots; `valid <> filler` permutes `held`, so the take is n.
+                      -- FILTERED AND COMPLETED: the hand is LARGER than the
+                      -- count here, so every omitted card is one the player
+                      -- could have discarded. Deduplicated too, since a card
+                      -- named twice would fill two of the n slots.
                       let valid = ListUtils.nubOrd (filter (\c -> Foldable.elem c held) choices)
                           filler = filter (\c -> Foldable.notElem c valid) held
                       pure (victim, List.genericTake count (valid <> filler))
             _ -> pure (victim, [])
-    -- CR 101.4: every player chooses in APNAP order, and only THEN do the
-    -- actions happen, so no seat's discard can change what a later seat is
-    -- offered. CR 101.4a is why a hand is no exception. The candidate hands are
-    -- read off the one `gs` above for the same reason (CR 608.2f).
-    --
-    -- The split is a regression fence. The order is proven by
-    -- data/scenarios/zone-change/cr-701-9-101-4-noxious-toad-has-each-opponent-discard-in-apnap-order.json.
+    -- CR 101.4: every player chooses in APNAP order
+    -- (data/scenarios/zone-change/cr-701-9-101-4-noxious-toad-has-each-opponent-discard-in-apnap-order.json),
+    -- and only THEN do the actions happen, off the one `gs` above, so no seat's
+    -- discard can change what a later seat is offered (CR 101.4a). The split is
+    -- a regression fence.
     traverse pickFor victims
 
   -- CR 107.1c: each player the reference names picks any number of the matching
-  -- cards in their own hand, none included (CR 701.9b's chooser), and the picks
-  -- are then discarded together, in the Counted arm's two phases.
+  -- cards in their own hand, and the picks are then discarded together.
   --
-  -- Skipped at no candidate and at a ceiling of zero, where the empty set is
-  -- the only answer, and asked at one, where "any number" leaves two. The
-  -- answer is filtered, not trusted (#222), and asked again over the ceiling,
-  -- through Game.chooseUpTo.
+  -- Skipped where the empty set is the only answer, and asked at one candidate,
+  -- where "any number" leaves two. The answer is filtered, not trusted, and
+  -- asked again over the ceiling, through Game.chooseUpTo.
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) _) -> do
     gs <- State.get
     let viewOf = Slots.effectViewOf resolution gs
@@ -2208,9 +1973,9 @@ pickDiscards resolution discarding = case discarding of
         victims = Common.apnapPlayersOf ref resolution gs
         pickFor victim = do
           let -- CR 101.2: none a victim this resolution can't cause to discard
-              -- holds (Tamiyo, Collector of Tales).
+              -- holds.
               candidates = Common.causable CausedAct.Discard victim resolution gs (Slots.handCardsOf context gs victim filter_)
-              -- Read against the VICTIM, the Counted arm's count's reason.
+              -- Read against the VICTIM.
               ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim) atMost
           if Foldable.null candidates || ceiling_ == Just 0
             then pure (victim, [])
@@ -2222,23 +1987,20 @@ loseLife settle resolution (LifeLoss.MkLifeLoss ref quantity cause mTally) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      -- Whoever the PlayerRef names loses the life. Unordered: there is no CR
-      -- 121.2c for life, and CR 704.3 checks state-based actions only as a player
-      -- would get priority, so no total is observable in between.
+      -- Unordered: there is no CR 121.2c for life, and CR 704.3 checks
+      -- state-based actions only as a player would get priority, so no total is
+      -- observable in between.
       losers = Slots.playerRefPlayers resolution gs ref
-  -- Per payer (evaluateForRecipient): Shahrazad's "half THEIR life" reads each
-  -- payer's own total, and every number is read off the SAME `gs`.
+  -- Every number is read off the SAME `gs`.
   --
-  -- CR 608.2f's bracket: one instruction naming several players is one event,
-  -- so every seat's loss shares a Parun.Types.EventGroup. A regression fence,
-  -- as are the SetLifeTotal, ExchangeLifeTotals and RedistributeLifeTotals
-  -- brackets below.
+  -- CR 608.2f: one instruction naming several players is one event, so every
+  -- seat's loss shares a Parun.Types.EventGroup. A regression fence, as are the
+  -- SetLifeTotal, ExchangeLifeTotals and RedistributeLifeTotals brackets below.
   --
   -- CR 119.3: not through Parun.Engine.Damage, damage being a CAUSE of life
-  -- loss (CR 119.2). Through Event.loseTogether and so Event.resolveLifeLoss,
-  -- CR 614.1's funnel, carrying the opcode's own cause, so a row scoped to
-  -- damage does not reach this road:
-  -- data/scenarios/life-replacement/cr-119-3-life-loss-from-an-effect-bypasses-the-clause.json.
+  -- loss (CR 119.2). The opcode's own cause rides along, so a row scoped to
+  -- damage does not reach this road
+  -- (data/scenarios/life-replacement/cr-119-3-life-loss-from-an-effect-bypasses-the-clause.json).
   --
   -- A loop of losses makes them all as it ends (Common.poolFor), but for one
   -- that counts its own, which must know them now.
@@ -2247,20 +2009,16 @@ loseLife settle resolution (LifeLoss.MkLifeLoss ref quantity cause mTally) = do
   lost <- case pool of
     Just (LoopPool.Losses pooledCause earlier) -> 0 <$ State.modify' (Common.setPool (Just (LoopPool.Losses pooledCause (Map.unionWith (<>) earlier owed))))
     _ -> Event.simultaneously (Event.loseTogether settle cause owed)
-  -- Rule 702.101a's "the total life lost this way", written where a later
-  -- effect of this resolution reads it as Quantity.InSlot. The SETTLED total,
-  -- summed after CR 614.1's replacements and CR 101.2's "can't" had their say,
-  -- so a player whose loss was stopped contributes nothing: the scenario
-  -- soulgorger-orgg-under-platinum-emperion-gains-back-only-the-life-actually-lost
-  -- proves it.
+  -- Rule 702.101a's "the total life lost this way": the SETTLED total, so a
+  -- player whose loss was stopped contributes nothing
+  -- (soulgorger-orgg-under-platinum-emperion-gains-back-only-the-life-actually-lost).
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot lost)
 
--- CR 119.3's other half, LoseLife's mirror but for the sign. The `n > 0` guard
--- is CR 119.9.
+-- CR 119.3. The `n > 0` guard is CR 119.9.
 --
--- CR 608.2f's bracket: "each player gains 4 life" is one action, so every
--- seat's gain shares one Parun.Types.EventGroup and a CR 603.2c batch condition
--- sees one trigger event rather than one per seat.
+-- CR 608.2f: "each player gains 4 life" is one action, so every seat's gain
+-- shares one Parun.Types.EventGroup and a CR 603.2c batch condition sees one
+-- trigger event rather than one per seat.
 gainLife :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 gainLife settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
@@ -2272,33 +2030,27 @@ gainLife settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
       times pid = toInteger (Foldable.length (filter (== pid) named))
       gain pid = fmap (* times pid) (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity)
       gains = Map.fromList (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (gain pid))) (ListUtils.nubOrd named))
-  -- A loop of gains makes them all as it ends (Common.poolFor), LoseLife's road.
+  -- A loop of gains makes them all as it ends (Common.poolFor).
   case Scratch.loopPool (GameState.scratch gs) of
     Just (LoopPool.Gains earlier) -> State.modify' (Common.setPool (Just (LoopPool.Gains (Map.unionWith (<>) earlier gains))))
     _ -> Event.holdingDraws settle (Event.simultaneously (Event.gainTogether settle gains))
 
 -- CR 701.12c: both sides reach each other's PREVIOUS total, so both deltas are
--- read off the same game state before either is written. Each goes through
--- changeLifeByDelta, the lowered one proposed as a life loss and the raised one
--- as a life gain, so replacement effects may modify them;
--- data/scenarios/life-replacement's
--- cr-701-12c-an-exchange-s-lowered-side-is-a-life-loss-the-row-resizes proves
--- the loss half, the
--- mister-negative-draws-the-loss-tainted-remedy-made-of-its-gain scenario the
--- gain half.
+-- read off the same game state before either is written. Each is proposed as a
+-- life loss or a life gain, so replacement effects may modify it
+-- (data/scenarios/life-replacement/cr-701-12c-an-exchange-s-lowered-side-is-a-life-loss-the-row-resizes,
+-- mister-negative-draws-the-loss-tainted-remedy-made-of-its-gain).
 --
 -- CR 119.7-8: where a player can't gain or lose the life their side needs, the
--- WHOLE exchange doesn't happen (CR 701.12a), asked through
--- Common.lifeExchange. data/scenarios/zone-change/cr-119-7-*.json are the
--- proof.
+-- WHOLE exchange doesn't happen (CR 701.12a;
+-- data/scenarios/zone-change/cr-119-7-*.json).
 --
 -- CR 810.9e needs nothing: teammates sharing a total (Game.lifeSharers) hold
 -- the same one, so both deltas are zero.
 --
--- The tally (Mister Negative) is how far the exchange lowered the controller's
--- total, CR 614.1's replacements included, and 0 where the exchange did not
--- happen or did not lower it. The four mister-negative-* scenarios are the
--- proof.
+-- The tally is how far the exchange lowered the controller's total, CR 614.1's
+-- replacements included, and 0 where the exchange did not happen or did not
+-- lower it (mister-negative-*).
 exchangeLifeTotals :: Settle.Settle -> Resolution.Resolution -> LifeExchange.LifeExchange -> Game.Type.Game ()
 exchangeLifeTotals settle resolution (LifeExchange.MkLifeExchange sides mTally) =
   let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot (Integer.toNaturalSaturating lost))
@@ -2306,10 +2058,8 @@ exchangeLifeTotals settle resolution (LifeExchange.MkLifeExchange sides mTally) 
         gs <- State.get
         case Common.lifeExchange (Resolution.controller resolution) (Resolution.legal resolution) gs sides of
           Just ((this, thisDelta), (that, thatDelta)) -> do
-            -- CR 608.2f's bracket: an exchange is ONE action taken on two players --
-            -- CR 701.12a's "the entire exchange", which either happens or does not --
-            -- so the gain and the loss it decomposes into share one
-            -- Parun.Types.EventGroup rather than reading as two events in sequence.
+            -- CR 608.2f: an exchange is ONE action taken on two players, so the
+            -- gain and the loss share one Parun.Types.EventGroup.
             lost <- Event.holdingDraws settle . Event.simultaneously $ do
               thisChange <- Common.changeLifeByDelta settle this thisDelta
               thatChange <- Common.changeLifeByDelta settle that thatDelta
@@ -2318,19 +2068,17 @@ exchangeLifeTotals settle resolution (LifeExchange.MkLifeExchange sides mTally) 
                     (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == Resolution.controller resolution) && (change < 0)) [(this, thisChange), (that, thatChange)]))
                 )
             tallied lost
-          -- CR 701.12a: if the entire exchange can't be completed, no part of it
-          -- occurs.
+          -- CR 701.12a
           Nothing -> tallied 0
 
 -- CR 701.12g: both values are read off the one pre-exchange `gs` before either
--- is written. A life total moves through changeLifeByDelta; a power or
--- toughness is set by a layer-7b effect (CR 613.4b) holding the other value as
--- a literal, for the card's stated duration (CR 611.2a).
+-- is written. A power or toughness is set by a layer-7b effect (CR 613.4b)
+-- holding the other value as a literal, for the card's stated duration
+-- (CR 611.2a).
 --
 -- CR 701.12a's all-or-nothing: a side naming no single player, or no creature
 -- on the battlefield, or a life total CR 119.7-8 forbids reaching, cancels the
--- whole exchange. data/scenarios/zone-change's cr-701-12 scenarios are the
--- proof.
+-- whole exchange (data/scenarios/zone-change).
 exchangeValues :: Settle.Settle -> Resolution.Resolution -> ExchangeValues.ExchangeValues -> Game.Type.Game ()
 exchangeValues settle resolution (ExchangeValues.MkExchangeValues one other duration) = do
   gs <- State.get
@@ -2367,26 +2115,23 @@ exchangeValues settle resolution (ExchangeValues.MkExchangeValues one other dura
                     ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                   }
            in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
-  -- CR 608.2f's bracket, the ExchangeLifeTotals arm's: one exchange is one
-  -- action.
+  -- CR 608.2f: one exchange is one action.
   Foldable.for_ (side one) $ \(oneValue, oneWrite) ->
     Foldable.for_ (side other) $ \(otherValue, otherWrite) ->
       Foldable.for_ ((>>) <$> oneWrite otherValue <*> otherWrite oneValue) (Event.holdingDraws settle . Event.simultaneously)
 
--- CR 119.5: a DELTA per player against that player's own current total, through
--- changeLifeByDelta, which proposes a downward one as a life loss and an upward
--- one as a life gain.
+-- CR 119.5: a DELTA per player against that player's own current total,
+-- proposed as a life loss or a life gain. The CR 810.9d choice below is proven
+-- in data/scenarios/team.
 --
 -- Evaluated ONCE PER RECIPIENT, a card being able to name a number that is each
--- recipient's own (Biorhythm). Every evaluation and delta is read off `gs`, the
--- state before any life moves (CR 608.2h). Under a shared team total
+-- recipient's own. Every evaluation and delta is read off `gs`, the state
+-- before any life moves (CR 608.2h). Under a shared team total
 -- (Game.lifeSharers) the member's gain or loss moves the team's (CR 810.9c).
 --
 -- CR 810.9d: where it names several members of one team, the team chooses one
 -- of them, the only one on that team affected; CR 805.2 hands the team's choice
--- to its primary player (Game.heirOnDeparture's road). Asked in APNAP order,
--- before any life moves. The scenario "CR 810.9d Biorhythm sets each team's
--- life by the member the team chooses" proves it.
+-- to its primary player. Asked in APNAP order, before any life moves.
 setLifeTotal :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 setLifeTotal settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
@@ -2400,10 +2145,8 @@ setLifeTotal settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = 
             picked <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked (Resolution.source resolution)) (Game.primaryOf gs pid) (filter (\x -> Foldable.elem x (sharers pid)) (Game.apnapOrder gs))
             pure (sharers pid <> done, kept <> Maybe.maybeToList picked)
   recipients <- fmap snd (Foldable.foldlM pickFor ([], []) (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)))
-  -- CR 608.2f's bracket, the GainLife arm's: one instruction setting several
-  -- players' totals is one event, however the per-seat deltas fall out.
+  -- CR 608.2f: one instruction setting several players' totals is one event.
   Event.holdingDraws settle . Event.simultaneously . Foldable.for_ recipients $ \pid ->
-    -- A player with no row is nobody to move.
     Foldable.for_ (Map.lookup pid (GameState.players gs)) $ \player ->
       -- An undeterminable total is no instruction, asked per recipient: one
       -- seat's unanswerable count says nothing about the others.
@@ -2411,16 +2154,11 @@ setLifeTotal settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = 
         Common.changeLifeByDelta settle pid (total - Player.life player)
 
 -- CR 104.3e: the players the reference names lose the game IMMEDIATELY, as the
--- effect applies, where CR 104.3b-d wait for the next priority. The departure
--- takes the road Parun.Engine.Sba's CR 704.5 pass and CR 104.3a's concede take
--- (CR 104.5).
+-- effect applies, where CR 104.3b-d wait for the next priority.
 --
 -- ONE call over the whole set for CR 104.4a's sake: a seat-at-a-time loop would
 -- settle the second-to-last departure as the last player's win instead of a
--- draw. APNAP (CR 608.2f) orders the departures; apnapOrder is SEATING, so the
--- survivors are filtered in separately (Common.loseGameTogether). A loop's
--- losers join one such call as its pass ends (Common.poolFor). A player an
--- effect says can't lose the game is not named.
+-- draw. A loop's losers join one such call as its pass ends (Common.poolFor).
 loseGame :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
 loseGame resolution ref = do
   gs <- State.get
@@ -2432,7 +2170,7 @@ loseGame resolution ref = do
 -- CR 104.2b with CR 801.14: a player the reference names wins the game, spelt
 -- as each of their opponents within their range losing it, CR 104.2a then
 -- settling the win (Departure.outcomeAfterLeaving). One departure set over
--- every winner, the LoseGame arm's reason.
+-- every winner, for loseGame's reason.
 --
 -- Under an unlimited range a winner an effect says can't win the game wins
 -- nothing, and an opponent who can't lose leaves all the same, the win ending
@@ -2456,8 +2194,7 @@ winGame resolution ref = do
 
 -- CR 104.4c with CR 801.15: the game is a draw for the controller and each
 -- player within their range, who leave it; everyone else plays on. Under an
--- unlimited range, or for CR 801.18's planar source, that is the whole
--- table, which the settle then records as CR 104.4c's draw.
+-- unlimited range, or for CR 801.18's planar source, that is the whole table.
 drawGame :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 drawGame source controller = do
   gs <- State.get
@@ -2465,28 +2202,24 @@ drawGame source controller = do
   Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> Foldable.elem x drawn) (Game.apnapOrder gs))
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
--- gain or loss of the necessary amount, through changeLifeByDelta (CR 614.1).
--- The roster is the players IN the game (CR 102.1), not the keys of
--- GameState.players, which keep a departed seat's row, within the controller's
--- range but for CR 801.18's planar source (Plane.rangePerspective), which
--- Parun.PlanechaseSpec's Doctor's Tomb test proves. Every total is read ONCE,
--- before the prompt and before any life moves (CR 608.2h).
+-- gain or loss of the necessary amount. The roster is the players IN the game
+-- (CR 102.1), not the keys of GameState.players, which keep a departed seat's
+-- row, within the controller's range but for CR 801.18's planar source
+-- (Parun.PlanechaseSpec). Every total is read ONCE, before the prompt and
+-- before any life moves (CR 608.2h).
 --
 -- Filtered, not trusted, all-or-nothing: only a whole permutation is a legal
 -- answer, so a bad one falls back to redistributing among nobody. CR 119.7-8's
--- restrictions ride beside `isPermutation` below (data/scenarios/zone-change's
--- Reverse the Sands scenarios), as does CR 810.9f's "not more than one member
--- of each team" under a shared team total (Game.lifeSharers), which the
--- scenario "CR 810.9f Reverse the Sands may not touch two members of a team"
--- proves.
+-- restrictions ride beside `isPermutation` below (data/scenarios/zone-change),
+-- as does CR 810.9f's "not more than one member of each team" under a shared
+-- team total (Game.lifeSharers).
 redistributeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 redistributeLifeTotals settle source controller = do
   gs <- State.get
   let candidates = Players.table (Plane.rangePerspective source controller gs) gs
       lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
       offered = fmap (\pid -> (pid, lifeOf pid)) candidates
-  -- With one candidate or none every assignment is the same, so there is
-  -- nothing to ask.
+  -- With one candidate or none every assignment is the same.
   Monad.when (Foldable.length candidates > 1) $ do
     assignment <- Game.choose (Prompt.ChooseRedistribution (Decide.deciderFor controller gs) controller offered)
     let takers = Map.keysSet assignment
@@ -2495,9 +2228,7 @@ redistributeLifeTotals settle source controller = do
         -- `givers` smaller than `takers`.
         isPermutation = Set.isSubsetOf takers (Set.fromList candidates) && takers == givers
         -- CR 119.7 / 119.8, read off the same pre-redistribution `gs` every
-        -- total is: a taker whose new total would rise while they can't gain
-        -- life, or fall while they can't lose it, is not a taker this
-        -- permutation may name.
+        -- total is.
         reachable (taker, giver) = not (Common.barsLifeChange gs taker (lifeOf giver - lifeOf taker))
         oneEach =
           Foldable.and
@@ -2506,17 +2237,13 @@ redistributeLifeTotals settle source controller = do
                 other <- Set.toList takers
                 pure (taker == other || Foldable.notElem other (Game.lifeSharers taker gs))
             )
-    -- CR 608.2f's bracket, the ExchangeLifeTotals arm's: one redistribution is
-    -- one action taken on every seat it names, so the whole permutation's gains
-    -- and losses share one Parun.Types.EventGroup.
+    -- CR 608.2f: one redistribution is one action taken on every seat it names.
     Monad.when (isPermutation && oneEach && Foldable.all reachable (Map.toList assignment)) . Event.holdingDraws settle . Event.simultaneously . Foldable.for_ (Map.toList assignment) $ \(taker, giver) ->
       Common.changeLifeByDelta settle taker (lifeOf giver - lifeOf taker)
 
--- CR 702.179c: each named player's speed increases by this much. Its two
--- readings -- a player who HAS speed goes up, a player with NONE has their
--- speed BECOME the value -- are spelled separately, since DecreaseSpeed below
--- must not create a speed out of nothing. No cap: nothing in rule 702.179
--- bounds speed from above, a reading only Synthetic Speed Boost observes
+-- CR 702.179c: a player who HAS speed goes up, a player with NONE has their
+-- speed BECOME the value. decreaseSpeed must not create a speed out of nothing.
+-- No cap: nothing in rule 702.179 bounds speed from above
 -- (docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md).
 increaseSpeed :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 increaseSpeed resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
@@ -2535,12 +2262,7 @@ increaseSpeed resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
       _ -> pure ()
 
 -- CR 702.179: speed drops by this much, never below the floor the CARD prints.
--- A player with NO SPEED (CR 702.179b) stays that way, so the Maybe is
--- traversed rather than defaulted.
---
--- The reference reads the LEGAL slots, as every sibling arm does: CR 608.2b's
--- filter is judged once against the state resolution BEGAN in, so CR 608.2h's
--- last known information answers for a permanent an earlier clause moved.
+-- A player with NO SPEED (CR 702.179b) stays that way.
 decreaseSpeed :: Resolution.Resolution -> SpeedDecrease.SpeedDecrease -> Game.Type.Game ()
 decreaseSpeed resolution d = do
   gs <- State.get
@@ -2557,34 +2279,27 @@ decreaseSpeed resolution d = do
       _ -> pure ()
 
 -- CR 701.21a: the players the slot names each sacrifice `quantity` permanents
--- matching the filter, and EACH OF THEM chooses which. CR 609.3: only a genuine
--- surplus prompts.
+-- matching the filter, and EACH OF THEM chooses which.
 --
 -- CR 101.4: every pick is taken first, in APNAP order, and only then does
--- anything leave the battlefield. The candidate lists are read off ONE `gs` for
--- the same reason, the action's where this is one member's part of a loop's
--- (Common.actionBoard), less what the loop has already sacrificed.
+-- anything leave the battlefield.
 playerSacrifices :: Settle.Settle -> Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
 playerSacrifices settle resolution edict = do
   doomed <- pickSacrifices resolution edict
   picked <- State.get
-  -- CR 101.4's "then the actions happen simultaneously", which its own Example
-  -- writes out for this very instruction, so the picks from every seat go to
-  -- the funnel as ONE batch against one board. data/scenarios/event's Rishadan
-  -- Cutpurse scenario is the proof, on three seats: a Rest in Peace sacrificed
-  -- by one opponent still exiles what the other's pick would otherwise bury.
+  -- CR 101.4's "then the actions happen simultaneously": the picks from every
+  -- seat go to the funnel as ONE batch against one board, so a Rest in Peace
+  -- sacrificed by one opponent still exiles what the other's pick would
+  -- otherwise bury (data/scenarios/event).
   moved <- Event.sacrificeAllReturning settle (Foldable.concatMap (\(victim, oids) -> fmap (\oid -> (victim, oid)) oids) doomed)
   -- The PERMANENTS the funnel sacrificed, under their battlefield ids, for a
-  -- later clause to read through CR 608.2h's last known information --
-  -- Consume's "its power". Destroy's `permanents` shape and for its reason;
-  -- nothing is bound when nothing was sacrificed.
+  -- later clause to read through CR 608.2h's last known information.
   Foldable.for_ (PlayerSacrifices.permanents edict) $ \slot -> do
     after <- State.get
     let sacrificed = Common.sacrificedBetween picked after
     Monad.unless (Foldable.null sacrificed) (State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList sacrificed)))
-  -- The CARDS those permanents became in a graveyard, Destroy's `buried`: a land
-  -- only on the battlefield is no land card there (Eumidian Wastewaker's
-  -- ruling).
+  -- The CARDS those permanents became in a graveyard: a land only on the
+  -- battlefield is no land card there (Eumidian Wastewaker's ruling).
   Foldable.for_ (PlayerSacrifices.buried edict) $ \slot -> Common.bindBuried (Resolution.resolving resolution) slot moved
 
 -- The choices of an edict, made and not acted on: announceDiscard's posture.
@@ -2592,39 +2307,36 @@ announceSacrifices :: Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices
 announceSacrifices resolution edict =
   pickSacrifices resolution edict >>= Foldable.traverse_ (Foldable.traverse_ (State.modify' . Game.deleteObject) . snd)
 
--- `playerSacrifices`' picks, in APNAP order. Each joins the enclosing loop's
--- record (Common.recordLoopPick), whose earlier ones the chooser is told of (CR
--- 101.4b).
+-- `playerSacrifices`' picks, in APNAP order, off ONE `gs`: the action's where
+-- this is one member's part of a loop's (Common.actionBoard), less what the
+-- loop has already sacrificed. Each joins the enclosing loop's record
+-- (CR 101.4b).
 pickSacrifices :: Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
 pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ selection) = do
   gs <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
   live <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
-      -- Every player the reference names and the `who` filter admits, read
-      -- once as the effect begins (CR 608.2h), in APNAP order.
+      -- Read once as the effect begins (CR 608.2h), in APNAP order.
       victims = Common.playersWho viewOf context gs who (Common.apnapPlayersOf players resolution gs)
       -- `made` is every earlier victim's pick, which CR 101.4b lets a later
       -- victim know.
       pickFor made victim = fmap (made |>) $
-        -- Read against the VICTIM: "half the permanents they control" is a
-        -- number of the sacrificing player's own.
+        -- Read against the VICTIM.
         case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim quantity of
           Just n
             | n > 0 -> do
                 -- Candidates are what the VICTIM controls, ascending, so both
                 -- the elision and a short transcript are deterministic.
                 -- Replacement.sacrificeCandidates puts CR 101.2's "can't be
-                -- sacrificed" on this path. Framed by `source`, so Lord of the
-                -- Pit's "a creature other than this creature" never offers the
-                -- Lord itself. Over the resolution's slots, a cast cost's
-                -- sacrificed permanent among them: the scenario "CR 701.21a /
-                -- 205.2a Fatal Grudge offers each opponent only permanents
-                -- sharing a card type ..." in data/scenarios/resolve proves it.
+                -- sacrificed" on this path. Framed by `source`, so "a creature
+                -- other than this creature" never offers the source itself.
+                -- Over the resolution's slots, a cast cost's sacrificed
+                -- permanent among them (data/scenarios/resolve).
                 --
-                -- None this resolution can't cause the victim to sacrifice
-                -- (Tamiyo, Collector of Tales), so where none is left nothing
-                -- is asked and the instruction falls short below.
+                -- None this resolution can't cause the victim to sacrifice, so
+                -- where none is left nothing is asked and the instruction falls
+                -- short below.
                 let slots = Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)
                     candidatesOf kind = Common.stillPresent live . Common.causable CausedAct.Sacrifice victim resolution gs $ Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just (Resolution.source resolution)) kind gs
                     decider = Decide.deciderFor victim gs
@@ -2640,26 +2352,23 @@ pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filte
                       (kind, count) : rest -> do
                         picks <- pickKind taken kind count (fmap fst rest)
                         pickKinds (taken <> picks) rest
-                    -- CR 609.3: a permanent of two kinds goes for one, and never
-                    -- where that would shorten the whole (Claim.sparing): To the
-                    -- Slaughter's and Catch // Release's rulings. The scenario
-                    -- to-the-slaughter-takes-an-animated-planeswalker-and-a-creature-together
-                    -- proves it.
+                    -- CR 609.3: a permanent of two kinds goes for one, and
+                    -- never where that would shorten the whole (Claim.sparing;
+                    -- To the Slaughter's ruling, 2016-04-08;
+                    -- to-the-slaughter-takes-an-animated-planeswalker-and-a-creature-together).
                     spared taken later pool = Claim.sparing (fmap (Set.fromList . untaken taken . candidatesOf) later) (untaken taken pool)
                     untaken taken = filter (\oid -> Foldable.notElem oid taken)
                     pickKind taken kind count later = do
                       let candidates = spared taken later (candidatesOf kind)
                       case selection of
-                        -- CR 701.21a with nobody choosing, drawn off the game's
-                        -- random source. From every permanent the victim
-                        -- controls that matches, CR 101.2's "can't" included: a
-                        -- drawn permanent that can't be sacrificed is chosen
-                        -- and stays (CR 101.3). The scenario
-                        -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops
-                        -- proves it. Narrowed to the candidates for CR 603.12's
-                        -- shortfall below; the funnel refuses such a pick
-                        -- anyway. What a loop already took is not drawn again,
-                        -- a regression fence.
+                        -- CR 701.21a with nobody choosing. From every permanent
+                        -- the victim controls that matches, CR 101.2's "can't"
+                        -- included: a drawn permanent that can't be sacrificed
+                        -- is chosen and stays (CR 101.3;
+                        -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops).
+                        -- Narrowed to the candidates for CR 603.12's shortfall
+                        -- below. What a loop already took is not drawn again, a
+                        -- regression fence.
                         CardSelection.AtRandom -> do
                           drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Common.stillPresent live (Replacement.sacrificePool (Filter.perspective context) slots victim (Just (Resolution.source resolution)) kind gs)))
                           pure (filter (\oid -> Foldable.elem oid candidates) drawn)
@@ -2668,18 +2377,16 @@ pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filte
                             if Natural.length candidates <= count
                               then pure (Set.fromList candidates)
                               else Game.choose (Prompt.ChooseSacrifices decider victim (Resolution.source resolution) candidates count (Common.earlierPicks victim live <> fmap (Bifunctor.second Set.fromList) made))
-                          -- FILTERED AND COMPLETED, not merely filtered: an edict is
-                          -- not "may", so an answer naming too few would cheat it, and
-                          -- CR 609.3 caps it at "as much as possible". Valid picks are
-                          -- honoured first, the rest made up from the remaining
-                          -- candidates in the order offered.
+                          -- FILTERED AND COMPLETED, not merely filtered: an
+                          -- edict is not "may", so an answer naming too few
+                          -- would cheat it, and CR 609.3 caps it at "as much as
+                          -- possible".
                           let wanted = min count (Natural.length candidates)
                               valid = filter (\oid -> Set.member oid picked) candidates
                               filler = filter (\oid -> Foldable.notElem oid valid) candidates
                           pure (List.genericTake wanted (valid <> filler))
                 chosen <- pickKinds [] owed
-                -- CR 603.12: too few to sacrifice is an instruction not done,
-                -- the Draw arm's shortfall (Common.instructionDone).
+                -- CR 603.12: too few to sacrifice is an instruction not done.
                 Monad.when (Natural.length chosen < Foldable.sum (fmap snd owed)) Common.fallShort
                 pure (victim, chosen)
           _ -> pure (victim, [])
@@ -2690,35 +2397,33 @@ pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filte
 
 -- CR 701.38a: each player, starting with the seat the payload specifies and
 -- proceeding in turn order, votes for one of the listed choices. The tally then
--- binds the objects tied for most votes at one slot (Council's Judgment), or
--- one tally per word (CR 701.38b, Plea for Power).
+-- binds the objects tied for most votes at one slot, or one tally per word
+-- (CR 701.38b).
 --
 -- An object vote's listed choices are swept ONCE, as the vote begins, so every
--- voter chooses from the same list, less what lies outside their own range (CR
--- 801.5a).
+-- voter chooses from the same list, less what lies outside their own range
+-- (CR 801.5a).
 vote :: Resolution.Resolution -> Vote.Vote -> Game.Type.Game ()
 vote resolution (Vote.MkVote starter choices secret upToOne) = do
   gs <- State.get
   let -- Rule 701.38a's "specified player". A reference naming several names the
       -- first in PlayerId order, and one naming nobody falls back to CR 109.5's
-      -- "you" -- which is the starter every printing in the pool states anyway.
+      -- "you".
       begin = case Slots.playerRefPlayers resolution gs starter of
         pid : _ -> pid
         [] -> Resolution.controller resolution
-      -- turnOrderFrom answers the SEATING roster (CR 800.5), so stillPlaying
+      -- turnOrderFrom answers the SEATING roster (CR 800.5), so Players.table
       -- is what keeps a departed seat from being asked to vote. Within the
-      -- controller's range (CR 801.10), every seat for a planar source (CR
-      -- 801.18): Parun.PlanechaseSpec's "Prime Minister's Cabinet Room's vote
-      -- is cast by a player outside" proves it.
+      -- controller's range (CR 801.10), every seat for a planar source
+      -- (CR 801.18; Parun.PlanechaseSpec).
       voters = filter (\pid -> Foldable.elem pid (Players.table (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) gs)) (Game.turnOrderFrom begin gs)
       -- CR 701.38d: a seat given extra votes casts them ALL here, before the
-      -- next seat votes. Each is its own prompt: the votes may go to different
-      -- choices or the same one.
+      -- next seat votes. Each is its own prompt.
       --
-      -- The votes a grant only OFFERS (Ballot Broker) come after the seat's
-      -- own, each grant's "may" asked on its own and its ballots cast at once.
-      -- A seat with nothing to vote for is asked no "may": either answer casts
-      -- no ballot (CR 101.3).
+      -- The votes a grant only OFFERS come after the seat's own, each grant's
+      -- "may" asked on its own and its ballots cast at once. A seat with
+      -- nothing to vote for is asked no "may": either answer casts no ballot
+      -- (CR 101.3).
       ballotsOf offers ask voter = do
         own <- Monad.replicateM (Natural.toIntSaturating (PlayerEffect.votesAllowed voter gs)) (ask voter)
         offered <- Traversable.for
@@ -2733,10 +2438,9 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
               OptionalDecision.Exercises -> Monad.replicateM (Natural.toIntSaturating count) (ask voter)
               OptionalDecision.Declines -> pure []
         pure (own <> Foldable.concat offered)
-      -- Game.chooseAmong's none / one / ask / check, rule 701.38a stating no
-      -- way to abstain. Card text that does ("up to one", Vote.upToOne) makes
-      -- no ballot an answer, so one candidate is asked too, and an answer
-      -- outside the offer casts none, Game.mayChooseAmong's posture.
+      -- Rule 701.38a states no way to abstain. Card text that does ("up to
+      -- one", Vote.upToOne) makes no ballot an answer, so one candidate is
+      -- asked too, and an answer outside the offer casts none.
       ballotAmong chooser voter offered = case NonEmpty.nonEmpty offered of
         Nothing -> pure Nothing
         Just (sole :| []) | not upToOne -> pure (Just sole)
@@ -2746,8 +2450,7 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
             Just picked | Foldable.elem picked listed -> Just picked
             _ | upToOne -> Nothing
             _ -> Just (NonEmpty.head listed)
-      -- CR 801.5a / 801.5b: whether a player of this range may choose this, a
-      -- word being no object or player.
+      -- CR 801.5a / 801.5b: a word is no object or player.
       choosable reach choice = case choice of
         BallotChoice.ForObject oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach
         BallotChoice.ForPlayer pid -> Foldable.elem pid (Players.table reach gs)
@@ -2755,22 +2458,20 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
       grants = Projection.controlGrants gs
       -- Each ballot is logged as it is cast, an object snapshotted as it is
       -- voted for, and the vote is logged as finished once the last is in,
-      -- which reveals a secret one's. Answered beside its voter.
+      -- which reveals a secret one's.
       --
       -- A seat with nothing to vote for did not vote (CR 101.3), and a vote
       -- nobody cast never finished; one answering "up to one" with nothing did
-      -- (docs/decisions/whether-players-finish-voting-when-every-voter-abstains.md),
-      -- beside ballots too: the scenario
-      -- cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range
-      -- proves it.
+      -- (docs/decisions/whether-players-finish-voting-when-every-voter-abstains.md;
+      -- cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range).
       --
       -- `listedFor` is each voter's share of the listed choices.
       --
-      -- An effect may have another player choose how a seat votes (Illusion of
-      -- Choice; Combat.handedChooser), each handing row's chooser settled once
-      -- for the whole vote. The seat still votes, so its extra votes, its "may"
-      -- and its ballots stay its own. What the chooser picks lies in their
-      -- range as well as the voter's:
+      -- An effect may have another player choose how a seat votes
+      -- (Combat.handedChooser), each handing row's chooser settled once for the
+      -- whole vote. The seat still votes, so its extra votes, its "may" and its
+      -- ballots stay its own. What the chooser picks lies in their range as
+      -- well as the voter's:
       -- docs/decisions/whose-range-cuts-a-vote-another-player-chooses.md.
       cast listedFor = do
         (choosers, _) <-
@@ -2798,49 +2499,38 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
           candidates = case VoteObjects.graveyards objects of
             Nothing -> Slots.battlefieldMatching resolution gs (VoteObjects.filter objects)
             Just scope -> Common.graveyardCards (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.legal resolution) (Resolution.source resolution) (Resolution.controller resolution) gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
-          -- CR 801.5a: each voter's share of the list is what lies in their
-          -- own range as well, a voter left with none casting no ballot (CR
-          -- 101.3).
+          -- CR 801.5a: a voter left with none casts no ballot (CR 101.3).
           candidatesFor voter = filter (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective (Resolution.source resolution) voter gs)) candidates
       case candidates of
-        -- CR 101.3: an empty list of choices, so nobody votes and nothing is
-        -- bound, unless the text lets a seat vote for nothing.
+        -- CR 101.3: nobody votes and nothing is bound, unless the text lets a
+        -- seat vote for nothing.
         [] | not upToOne -> pure ()
         _ -> do
           ballots <- fmap (fmap snd) . cast $ fmap BallotChoice.ForObject . candidatesFor
           let tallyOf oid = Foldable.length (filter (== Just (BallotChoice.ForObject oid)) ballots)
               best = Foldable.maximum (0 : fmap tallyOf candidates)
-              -- Every candidate on the winning tally, and none at all where nobody
-              -- voted. Rule 701.38a's vote determines "some aspect of the effect",
-              -- and the aspect this arm determines is which objects the slot names.
+              -- None at all where nobody voted.
               winners = if best <= 0 then [] else filter (\oid -> tallyOf oid == best) candidates
               voted = filter (\oid -> tallyOf oid > 0) candidates
               bound = if VoteObjects.anyVotes objects then voted else winners
               -- Each voted-for object's tally, for a later Effect.ForEach over
-              -- the slot to read as that member's amount: Trap the
-              -- Trespassers' "put that many stun counters on it".
+              -- the slot to read as that member's amount.
               tallies = Map.fromList (fmap (\oid -> (Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots))) voted)
           State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) (VoteObjects.slot objects) (Seq.fromList bound))
           Foldable.for_ (VoteObjects.others objects) $ \slot ->
             State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList (filter (not . flip Foldable.elem winners) voted)))
           State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger tallies)}) (VoteObjects.slot objects)))
-    -- CR 701.38b's words. No sweep and no empty case: the listed choices are
-    -- printed on the card, so the list cannot come up empty the way a
-    -- sweep can.
+    -- CR 701.38b's words. No empty case: the list is printed on the card.
     VoteChoices.Words voteWords -> do
       let offered = fmap BallotChoice.ForWord (NonEmpty.toList voteWords)
       ballots <- cast (const offered)
-      -- A NUMBER per word, bound on `resolving` as Effect.FlipCoin's tallies
-      -- are, for the clause CR 701.38b connects to that word to read as
-      -- Quantity.InSlot. Every word, including the ones nobody voted for: an
-      -- absent slot would read as no answer rather than as zero, and Plea for
-      -- Power compares the two tallies.
+      -- Every word is bound, including the ones nobody voted for: an absent
+      -- slot would read as no answer rather than as zero.
       --
       -- Each voter's own count rides beside the tally as Binding.perMember,
       -- every voter keyed, zeros included, so a later Effect.ForEach over the
-      -- players reads the voter's ballots as the same InSlot. The scenario
-      -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks
-      -- proves it.
+      -- players reads the voter's ballots as the same InSlot
+      -- (cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks).
       Foldable.for_ voteWords $ \word -> do
         let votedFor = do
               (voter, Just (BallotChoice.ForWord chosen)) <- ballots
@@ -2850,15 +2540,14 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
         State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) word (Natural.length votedFor))
         State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger perVoter)}) word))
     -- CR 701.38b's players: every player still in the game, less the voter for
-    -- Mob Verdict's "another player", within the voter's range as well as the
-    -- controller's, neither applying to a planar source (CR 801.5a, CR 801.18).
-    -- A voter left with no candidate casts no ballot (CR 101.3).
+    -- "another player", within the voter's range as well as the controller's,
+    -- neither applying to a planar source (CR 801.5a, 801.18). A voter left
+    -- with no candidate casts no ballot (CR 101.3).
     --
-    -- The tally keys every candidate, zeros included, and is bound on the
-    -- resolving object, where effectContext's slotVotes reads it. Only once a
-    -- ballot is cast, each logging GameEvent.Voted, so the bind is never a
-    -- write without an act (Resolve.Common.happenedBetween); an unbound slot
-    -- reads as the all-zero tally would (Quantity.VotesReceived).
+    -- The tally keys every candidate, zeros included. Bound only once a ballot
+    -- is cast, so the bind is never a write without an act
+    -- (Common.happenedBetween); an unbound slot reads as the all-zero tally
+    -- would (Quantity.VotesReceived).
     VoteChoices.Players (VotePlayers.MkVotePlayers another slot) -> do
       let table = Players.table (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) gs
           candidatesFor voter = filter (\pid -> not (another && pid == voter) && Foldable.elem pid (Players.table (Plane.rangePerspective (Resolution.source resolution) voter gs) gs)) table
@@ -2874,9 +2563,8 @@ vote resolution (Vote.MkVote starter choices secret upToOne) = do
 -- names.
 --
 -- No ceiling: Illicit Auction's ruling has the high bidder LOSE that much life
--- rather than pay it, so a bid past the bidder's life total is legal. Through
--- Prompt.ChooseNumber with the high bid as its floor (NumberFloor.HighBid); an
--- answer at or below it declines to top it.
+-- rather than pay it, so a bid past the bidder's life total is legal. An answer
+-- at or below the high bid (NumberFloor.HighBid) declines to top it.
 bid :: Resolution.Resolution -> Bid.Bid -> Game.Type.Game ()
 bid resolution (Bid.MkBid opening others highBidSlot highBidderSlot) = do
   gs <- State.get

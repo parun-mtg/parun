@@ -107,6 +107,7 @@ import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
 -- Alice active with priority in her precombat main phase.
@@ -387,7 +388,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                         (k, n) <- Map.toList (AbilitySticker.keywords a)
                         _ <- [1 .. n]
                         pure (Oracle.Keyword.printed Text.empty k)
-                   in not (Foldable.null (AbilitySticker.abilities a)) || not (Foldable.null (AbilitySticker.castingPermissions a)) || Foldable.any (\p -> Foldable.length p /= 1) printed || List.sort (Normalise.normalise (CardName.MkCardName Text.empty) rest) == List.sort (fmap Text.toLower (Foldable.concat printed))
+                   in not (Foldable.null (AbilitySticker.abilities a)) || not (Foldable.null (AbilitySticker.castingPermissions a)) || Foldable.any (\p -> Foldable.length p /= 1) printed || List.sort (Normalise.normalise TypeLine.empty (CardName.MkCardName Text.empty) rest) == List.sort (fmap Text.toLower (Foldable.concat printed))
                 checks =
                   [ ("file named for the sheet", Slug.unwrap (Slug.fromText (StickerSheet.name sheet)) <> Text.pack ".json" == Text.pack (reverse (takeWhile (/= '/') (reverse path)))),
                     ("names join to the name", Text.unwords (Foldable.toList (StickerSheet.names sheet)) == StickerSheet.name sheet),

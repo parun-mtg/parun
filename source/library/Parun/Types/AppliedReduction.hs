@@ -15,7 +15,7 @@ data AppliedReduction = MkAppliedReduction
     -- | The fewest mana this effect may leave in the cost (CR 101.1); zero is no floor (CR 601.2f).
     --
     -- It limits what the reduction takes, and never RAISES a cost already below
-    -- it (Heartstone).
+    -- it (Heartstone's ruling, 2004-10-04).
     atLeast :: Natural.Natural,
     -- | CR 101.1: the mana this effect confines itself to; Nothing leaves CR 118.7b-d in force.
     --

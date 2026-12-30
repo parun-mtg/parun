@@ -60,7 +60,7 @@ candidate value = do
   (face, printedPower, printedToughness) <- printed value
   power <- traverse (fmap Power.MkPower . literal) printedPower
   toughness <- traverse (fmap Toughness.MkToughness . literal) printedToughness
-  keywords <- traverse keyword (Normalise.normalise (Face.name face) (Maybe.fromMaybe Text.empty (Face.oracleText face)))
+  keywords <- traverse keyword (Normalise.normalise (Face.typeLine face) (Face.name face) (Maybe.fromMaybe Text.empty (Face.oracleText face)))
   let keyworded = face {Face.power = power, Face.toughness = toughness, Face.keywords = Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords)}
   pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = keyworded :| []}
 

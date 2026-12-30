@@ -52,6 +52,8 @@ data TargetSlot = MkTargetSlot
     -- | CR 601.2c: the most the targets may sum to, judged over the whole answer, if capped.
     total :: Maybe TotalCap.TotalCap,
     -- | CR 601.2c / 602.2b: what a target must also be when first chosen, never read again.
+    --
+    -- (Enthralling Hold's ruling, 2020-06-23)
     asCast :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 601.2c: whether the chooser names the targets or randomness does among the legal ones.
     selection :: CardSelection.CardSelection,

@@ -22,6 +22,7 @@ import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CostReduction as Codec.CostReduction
 import qualified Parun.Codec.Counterability as Codec.Counterability
+import qualified Parun.Codec.DeckLimit as Codec.DeckLimit
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.HandAction as Codec.HandAction
@@ -115,6 +116,7 @@ said a =
         Ability.Restricted rs -> Value.array (List.sort (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
+        Ability.Limited n -> Codec.encode Codec.DeckLimit.codec n
         Ability.Intense n -> Value.array [Value.string "intensity", Value.integer (toInteger n)]
         Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h
         Ability.Joined _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))

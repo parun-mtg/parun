@@ -35,6 +35,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
@@ -122,12 +123,16 @@ cardPrintings gs event = case event of
   _ -> []
 
 -- The covered half of a split, rejoined with its residue when the cover moved it
--- nowhere: every field but the amount the same.
+-- nowhere: every field but the amount and the recipient's tag the same. The
+-- scenario
+-- harms-way-back-onto-an-attacked-animated-planeswalker-takes-torbran-once-harms-way-first
+-- proves the tag.
 rejoinUnmoved :: ProposedEvent.ProposedEvent -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent
 rejoinUnmoved covered rest = case (covered, rest) of
   (ProposedEvent.WouldDealDamage front, ProposedEvent.WouldDealDamage residue)
-    | front {DamageEvent.amount = 0} == residue {DamageEvent.amount = 0} ->
-        Just (ProposedEvent.WouldDealDamage front {DamageEvent.amount = DamageEvent.amount front + DamageEvent.amount residue})
+    | Recipient.sameReferent (DamageEvent.target front) (DamageEvent.target residue),
+      front {DamageEvent.amount = 0, DamageEvent.target = DamageEvent.target residue} == residue {DamageEvent.amount = 0} ->
+        Just (ProposedEvent.WouldDealDamage residue {DamageEvent.amount = DamageEvent.amount front + DamageEvent.amount residue})
   _ -> Nothing
 
 -- CR 607.2b's link, read OUTSIDE `apply` from the event before and after, so no

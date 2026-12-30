@@ -29,6 +29,7 @@ import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Overload as Overload
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
@@ -59,6 +60,7 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
@@ -148,6 +150,8 @@ data Ability
     Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | How many of it a deck may hold (CR 100.2a).
+    Limited DeckLimit.DeckLimit
   | -- | The intensity Alchemy has it start with.
     Intense Natural.Natural
   | -- | What it lets you do with it from your opening hand (CR 103.6).
@@ -299,10 +303,24 @@ unqualified =
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
+      own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) Static.jointly,
+      own ruled ruling Static.unchanging,
       own ruled ruling Casting.rules,
       own ruled ruling Causing.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      Grammar.embed
+        Limited
+        (\a -> case a of Limited n -> Just n; _ -> Nothing)
+        ( Grammar.before "A deck can have " $
+            Grammar.after
+              ( Grammar.choice
+                  [ Grammar.exactly "any number of" DeckLimit.AnyNumber,
+                    Grammar.embed (DeckLimit.UpTo . Integer.toNaturalSaturating) (\n -> case n of DeckLimit.UpTo most -> Just (toInteger most); _ -> Nothing) (Grammar.before "up to " Number.several)
+                  ]
+              )
+              (" cards named " <> Reference.self <> ".")
+        ),
       Grammar.embed (Intense . Integer.toNaturalSaturating) (\a -> case a of Intense n -> Just (toInteger n); _ -> Nothing) (Grammar.before "Starting intensity " Grammar.digits),
       Grammar.embed Opening (\a -> case a of Opening h -> Just h; _ -> Nothing) handAction,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),

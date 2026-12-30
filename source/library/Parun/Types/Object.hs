@@ -261,7 +261,8 @@ data Object = MkObject
     -- | CR 502.3 / CR 611.2: how many of its controller's next untap steps it doesn't untap in.
     --
     -- Steps and not effects: two prohibitions over one step expire together, so
-    -- keep the larger count.
+    -- keep the larger count. Whoever controls it at each step (Telekinesis'
+    -- ruling, 2007-09-16).
     doesNotUntapFor :: Natural.Natural,
     -- | CR 701.43a: the players who have exerted it, each until their next untap step.
     exertedBy :: Set.Set PlayerId.PlayerId,

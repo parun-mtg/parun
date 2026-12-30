@@ -736,7 +736,8 @@ batchPartition cond bindings =
         -- CR 727.2: one occurrence per damagers' controller.
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> seat Binding.damagersController
         -- CR 603.2c: one occurrence per damaged player, and per damaged
-        -- planeswalker. OneOrMore stamps neither key, so it stays whole
+        -- planeswalker (Vengeful Pharaoh's ruling, 2011-09-22). OneOrMore
+        -- stamps neither key, so it stays whole
         -- (data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json)
         TriggerCondition.PlayerIsDealtDamage _ -> seat Binding.triggerPlayer <> object Binding.became
         -- One occurrence per damaged permanent. A whole batch stamps no
@@ -1279,8 +1280,9 @@ reseatDefendingPlayer moved seat gs =
 
 -- Whether attackBindings' "that player" is CR 508.5's defending player, who
 -- moves with the attack. A trigger on attacking a PLAYER (CR 508.3a) names the
--- one announced instead (CR 508.7a). The AnyOf and Permanent arms are
--- regression fences: no card reading "that player" writes either.
+-- one announced instead (CR 508.7a; Kaalia of the Vast's ruling, 2020-08-07).
+-- The AnyOf and Permanent arms are regression fences: no card reading "that
+-- player" writes either.
 namesDefendingPlayer :: TriggerCondition.TriggerCondition -> Bool
 namesDefendingPlayer condition = case condition of
   TriggerCondition.AnyOf conditions -> Foldable.any namesDefendingPlayer conditions

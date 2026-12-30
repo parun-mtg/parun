@@ -40,7 +40,10 @@
   `temple-altisaur-lets-1-of-earthquake-through-once-though-pariah-adds-to-it`;
   the redirect aimed back at its recipient at
   `Parun.Engine.Event.Core.chooseAndApply`, proved by the scenarios
-  `harms-way-back-onto-its-recipient-takes-pyromancers-gauntlet-once-*`; the
+  `harms-way-back-onto-its-recipient-takes-pyromancers-gauntlet-once-*`, and
+  for an attacked planeswalker that is also a creature at
+  `Parun.Engine.Event.Step.rejoinUnmoved`, proved by
+  `harms-way-back-onto-an-attacked-animated-planeswalker-takes-torbran-once-*`; the
   join before replacements at `Parun.Engine.Event.Deal.settleThreads`, proved by
   `harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once`; the
   declinable row it drops at `Parun.Engine.Replacement.oneThreadPerRecipient`,
