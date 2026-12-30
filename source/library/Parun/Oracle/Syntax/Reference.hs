@@ -32,6 +32,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -39,6 +40,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -527,10 +529,12 @@ otherwise_ buried g =
 
 -- | The conjuncts with "third" among them: other than both targets before.
 third :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
-third g =
-  let both s = case Scope.targeted s of
-        [a, b] -> [fmap (Filter.Not . Filter.IsBound) [a, b]]
-        _ -> []
+third = besidesTargets 2
+
+-- | 'third' and its like, given how many targets were announced before.
+besidesTargets :: Int -> Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
+besidesTargets n g =
+  let both s = Monad.guard (Foldable.length (Scope.targeted s) == n) *> [fmap (Filter.Not . Filter.IsBound) (Scope.targeted s)]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
@@ -550,7 +554,8 @@ targetPermanent number =
       described = targeting creature
       phrase = Noun.phrase Noun.Permanent number
       whole = counted number (described phrase) (described (other phrase))
-      final = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before "a third target " (described (third phrase)))
+      ordinal literal rest = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before literal (described rest))
+      final = Grammar.choice [ordinal "a third target " (third phrase), Scope.rarely (ordinal "a second target " (besidesTargets 1 phrase))]
       -- "That land" or "that permanent", after "target land".
       typed f = case f of
         Filter.HasCardType t -> Just t
@@ -742,6 +747,16 @@ targetDamaged =
           ]
       )
 
+-- | "Target permanent or suspended card" (CR 702.62b), "target permanent with a
+-- time counter on it or suspended card".
+targetPermanentOrSuspended :: Grammar SlotName.SlotName
+targetPermanentOrSuspended =
+  let timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
+      suspended = Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]
+      slot f = TargetSlot.required (Pool.PermanentsAnd PermanentPartner.ExiledCards) (Just (Filter.Or [f, suspended]))
+      there = Filter.IsInZone Zone.Battlefield
+   in naming Oracle.Filter.Singular (announced (Grammar.choice [Grammar.exactly "target permanent or suspended card" (slot there), Grammar.exactly "target permanent with a time counter on it or suspended card" (slot (Filter.And [there, timed]))]))
+
 -- | "Target permanent or player".
 targetPermanentOrPlayer :: Grammar SlotName.SlotName
 targetPermanentOrPlayer = announced (Grammar.exactly "target permanent or player" (TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing))
@@ -819,7 +834,7 @@ gathering r s = case r of
 gathered :: [String] -> Grammar ObjectRef.ObjectRef
 gathered literals =
   let asked f = Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)
-      phrasings f = fmap Text.pack (filter (\w -> w /= "those creatures" || asked f) literals)
+      phrasings f = fmap Text.pack (filter (\w -> not (List.isSuffixOf "those creatures" w) || asked f) literals)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -921,7 +936,8 @@ bearer =
   Grammar.choice
     [ jointly,
       namesakes,
-      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", Scope.rarely (pronouns "each of those creatures"), targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      gathered ["each of them", "each of those creatures"],
       hosting,
       tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
       every "each " Oracle.Filter.Singular

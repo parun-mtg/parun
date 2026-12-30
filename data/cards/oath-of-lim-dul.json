@@ -83,30 +83,21 @@
                         "value": {
                           "body": [
                             {
-                              "type": "Sacrifice",
+                              "type": "PlayerSacrifices",
                               "value": {
-                                "ref": {
-                                  "type": "ChosenPermanents",
+                                "filter": {
+                                  "type": "Not",
                                   "value": {
-                                    "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "Not",
-                                          "value": {
-                                            "type": "IsSource"
-                                          }
-                                        },
-                                        {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      ]
-                                    }
+                                    "type": "IsSource"
                                   }
+                                },
+                                "players": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
                                 }
                               }
                             }

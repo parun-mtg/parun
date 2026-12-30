@@ -4,17 +4,23 @@
 -- triggered ability triggers (CR 603.7).
 module Parun.Oracle.Syntax.Time where
 
+import qualified Control.Monad as Monad
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
@@ -22,6 +28,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.Onset as Onset
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -65,11 +72,22 @@ whiles =
 
 -- | A duration after what it is the duration of.
 trailing :: Grammar Duration.Duration
-trailing = Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) (durations <> whiles))
+trailing = Grammar.choice [Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) (durations <> whiles)), burdened]
+
+-- | " for as long as it has a flood counter on it" (CR 611.2b), of what the effect
+-- is on.
+burdened :: Grammar Duration.Duration
+burdened =
+  let holds (slot, kind) = Duration.ForAsLongAs (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsBound slot, Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) kind])))) WhileLimit.Unlimited
+      match d = case d of
+        Duration.ForAsLongAs (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)) _ | Filter.And [Filter.IsBound slot, Filter.HasCounters _ _ kind] <- Count.Type.filter n -> Just (slot, kind)
+        _ -> Nothing
+      one = Grammar.partial (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Just . (,) (Quantity.Literal 1)) Cost.tallied
+   in Grammar.mentioning " for as long as it has " (Grammar.embed holds match (Grammar.both (Grammar.before " for as long as " (Grammar.after (Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")) " has ")) (Grammar.after one " on it")))
 
 -- | A duration of a state of the source alone.
 lingering :: Grammar Duration.Duration
-lingering = Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) whiles)
+lingering = Grammar.choice [Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) whiles), burdened]
 
 -- | A duration opening the sentence.
 leading :: Grammar Duration.Duration

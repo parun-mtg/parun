@@ -133,8 +133,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$suit"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$suit"
+          ]
         }
       },
       "player": "alice",
@@ -149,11 +151,13 @@
         "View": {
           "of": "Prompt",
           "is": {
-            "kind": "ChoosePermanent",
+            "kind": "ChooseSacrifices",
             "offer": {
               "source": "$oath",
               "earlier": [],
-              "options": [
+              "least": 1,
+              "most": 1,
+              "among": [
                 "$swamp",
                 "$forest"
               ]
@@ -166,8 +170,10 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$bears"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bears"
+          ]
         }
       },
       "step": "PrecombatMain",
@@ -176,8 +182,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$swamp"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$swamp"
+          ]
         }
       },
       "player": "alice",
