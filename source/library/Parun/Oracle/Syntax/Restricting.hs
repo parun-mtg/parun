@@ -66,7 +66,7 @@ unprevented =
 -- until end of turn and can't be blocked this turn".
 elided :: Grammar Effect
 elided =
-  Grammar.choice [unblocked unsaid "can't be blocked", undefended unsaid "", Dealing.dealing (Grammar.after unsaid "deals ")]
+  Grammar.choice [unblocked unsaid "can't be blocked", unhindered (filtered unsaidAll) "can't be blocked", undefended unsaid "", Dealing.dealing (Grammar.after unsaid "deals ")]
 
 -- | "Target creature can't block this turn", "it doesn't untap during its
 -- controller's untap step for as long as ~ remains tapped", and the same of
@@ -186,6 +186,11 @@ asleep =
 -- been named since.
 unsaid :: Grammar SlotName.SlotName
 unsaid = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Grammar.choice [Reference.pronoun "", Reference.pronouns ""])
+
+-- | The same of every permanent of a description: "each creature you control gets
+-- +1/+0 until end of turn and can't be blocked this turn".
+unsaidAll :: Grammar ObjectRef.ObjectRef
+unsaidAll = Grammar.admitting (\s _ -> Scope.trailing s) (Reference.gathered [""])
 
 -- | "Target player can't cast spells this turn", "until your next turn, players
 -- can't gain life" (CR 611.2).

@@ -18,7 +18,6 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.IO as Text.IO
@@ -89,6 +88,7 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -168,6 +168,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -260,8 +261,6 @@ data Surveyed = MkSurveyed
     unstable :: [Text.Text],
     -- | How the card's readings are worded, if it is read in full.
     fidelity :: Maybe Oracle.Fidelity,
-    -- | Whether its data holds a second text, for overload (CR 702.96a).
-    twoTexts :: Bool,
     -- | If the card renders, the pieces of each face's text beside those rendered,
     -- where they disagree.
     disagreements :: Maybe [(Maybe [Text.Text], Maybe [Text.Text])]
@@ -287,7 +286,7 @@ answer name card =
       forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
       every xs = Foldable.foldr seq xs xs
       faces = zip (fmap Reflexive.inlinedFace (Foldable.toList (Card.faces card))) (Foldable.toList heard)
-      wrong = every (Foldable.concatMap (\((scope, _), (face, passages)) -> misread scope face passages <> unsaid scope (if overloads face then castWith False face else face) passages) (zip (Foldable.toList scoped) faces))
+      wrong = every (Foldable.concatMap (\((scope, _), (face, passages)) -> misread scope face passages <> unsaid scope face passages) (zip (Foldable.toList scoped) faces))
       double = every $ do
         (_, passages) <- faces
         (passage, readings) <- passages
@@ -304,14 +303,13 @@ answer name card =
         Monad.guard (not (Foldable.any again wordings))
         pure passage
       standing = Oracle.standing card faces
-      overload = Foldable.any overloads (Card.faces card)
       disagreeing = fmap (Foldable.concatMap disagreement . zip3 (Foldable.toList (Card.faces card)) (Foldable.toList heard) . Foldable.toList) (Reading.renderingOf card heard)
       disagreement (face, passages, (called, each)) = do
         let text = Face.oracleText face
         Monad.guard (maybe True (\t -> not (Oracle.wordedAs face t each)) text)
         pure (fmap (Normalise.normalise (Face.typeLine face) called) text, fmap (Normalise.normalise (Face.typeLine face) called) (Oracle.renderFace (Reading.asRead passages face)))
-   in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq overload . seq (fmap Foldable.length disagreeing == Just 0) $
-        MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, twoTexts = overload, disagreements = disagreeing}
+   in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq (fmap Foldable.length disagreeing == Just 0) $
+        MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, disagreements = disagreeing}
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> Survey -> n ()
 spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
@@ -374,8 +372,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       otherwise_ <- markers "oracle-misread"
       let silent = do
             c <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug) whole
-            -- One text is read, and overload's data holds two (CR 702.96a).
-            Monad.guard (not (twoTexts c) && Maybe.isJust (fidelity c) && Maybe.isNothing (disagreements c))
+            Monad.guard (Maybe.isJust (fidelity c) && Maybe.isNothing (disagreements c))
             pure (slug c)
       Spec.assertEq s silent []
 
@@ -416,7 +413,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- A card built from its printed face alone (Parun.Ingest.Reading): one card
   -- per kind of thing the reading builds.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Aurelia's Vindicator", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery"]
+    let wanted = ["Adarkar Wastes", "Aurelia's Vindicator", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery", "Cyclonic Rift", "Damn", "Teleportal", "Fangs of Kalonia", "Unfortunate Accident", "Fire Magic", "Druid Class", "Innkeeper's Talent", "Pixie Guide", "Sister of Silence"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -5297,7 +5294,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Return target creature to its owner's hand. It perpetually gets +1/+1.",
         "Cards you own named ~ intensify.",
         "Draw a card. You get a one-time boon with \"When you cast a creature spell, it perpetually gets +1/+0.\"",
-        "Target opponent gets a one-time boon with \"When you cast a noncreature spell, draw a card.\""
+        "Target opponent gets a one-time boon with \"When you cast a noncreature spell, draw a card.\"",
+        "You get a two-time boon with \"Whenever you cast a creature spell, draw a card.\"",
+        "You get a twelve-time boon with \"Whenever you cast a creature spell, draw a card.\""
       ]
       ( \text -> do
           -- A quoted ability's own object is called what it is.
@@ -5382,6 +5381,46 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "the second" (anchored "\8226 Dragons \8212 At the beginning of your upkeep, draw a card.") [chosen 2]
     Spec.assertEqWith s "neither" (anchored "\8226 Abzan \8212 At the beginning of your upkeep, draw a card.") []
 
+  -- CR 702.96a: "each" for every "target", which the data holds beside it.
+  Spec.it s "reads what overload changes a text to" $ do
+    let scope = Scope.empty {Scope.overloaded = True}
+        effects text = do
+          Ability.Spell m <- Ability.parse scope (Text.toLower (Text.pack text))
+          mode <- Foldable.toList (Modal.modes m)
+          fmap (\c -> (Clause.condition c, Foldable.toList (Clause.effects c))) (Foldable.toList (Mode.clauses mode))
+        used comparison n = Just (Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Overload)) comparison (Quantity.Literal n)))
+        destroying ref = Effect.Destroy Destroy.MkDestroy {Destroy.ref = ref, Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}
+        drawing = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
+    Spec.assertEqWith
+      s
+      "each text beside the other"
+      (effects "Destroy target artifact.")
+      [ (used Comparison.Exactly 0, [destroying (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))]),
+        (used Comparison.AtLeast 1, [destroying (ObjectRef.EachMatching (Filter.HasCardType CardType.Artifact))])
+      ]
+    Spec.assertEqWith s "a text it leaves alone" (effects "Draw a card.") [(Nothing, [drawing])]
+    Foldable.for_
+      [ "Counter target spell you don't control.",
+        "Target creature you don't control gets -2/-0 until end of turn and attacks this turn if able.",
+        "Target creature you control gets +1/+0 until end of turn and can't be blocked this turn.",
+        "Choose target artifact creature you control. For each creature chosen this way, create a token that's a copy of it."
+      ]
+      (inWording scope)
+    -- "Exchange control of two each creatures."
+    Spec.assertEqWith s "a changed text not read" (Ability.stopping scope (Text.pack "exchange control of two target creatures.")) ([], Text.pack " target creatures.")
+
+  -- CR 700.2h, CR 702.172a, CR 702.183a.
+  Spec.it s "reads the cost of each mode" $ do
+    let priced text = do
+          Ability.Priced costs m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          pure (fmap Cost.Type.mana costs, Modal.selection m, Foldable.length (Modal.modes m))
+        generic n = Just (ManaCost.MkManaCost [ManaSymbol.Generic n])
+        spree = "+ {1} \8212 Draw a card. + {3} \8212 You gain 2 life."
+        tiered = "\8226 {0} \8212 Draw a card. \8226 {2} \8212 Draw two cards. \8226 {5} \8212 Draw three cards."
+    Spec.assertEqWith s "spree" (priced spree) [([generic 1, generic 3], ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2), 2)]
+    Spec.assertEqWith s "tiered" (priced tiered) [([Just (ManaCost.MkManaCost []), generic 2, generic 5], ModeSelection.ChooseExactly 1, 3)]
+    Foldable.for_ [spree, tiered] (inWording Scope.empty)
+
   -- The furthest place any words were looked for, whichever reading got there.
   Spec.it s "says where text with no reading stops" $ do
     Foldable.for_
@@ -5410,7 +5449,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") [Text.pack "power/toughness: a star no ability defines, or a number one does"]
     Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") [Text.pack "text: an ability a card of its types does not have"]
     Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") [Text.pack "text: an ability a card of its types does not have"]
-    Spec.assertEqWith s "text overload changes" (refused [CardType.Sorcery] Nothing "Target player discards two cards.\nOverload {1}{B}") [Text.pack "text: overload changes it"]
     Spec.assertEqWith s "every passage not read" (refused [CardType.Creature] Nothing "Win a coin toss.\nFlying\nWhen X dies, win a coin toss.") [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: when ~ dies, >>>win a coin toss."]
     let own = (alone [CardType.Creature] "Win a coin toss.", Nothing, Nothing)
         spell = (alone [CardType.Sorcery] "Lose a coin toss.", Nothing, Nothing)
@@ -5455,7 +5493,7 @@ unsaid scope face passages =
       stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
       parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = Map.empty, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -5466,36 +5504,7 @@ unsaid scope face passages =
 -- | The passages of a face, each with its readings, read as nothing the face
 -- has, given its scope.
 misread :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misread scope face passages
-  | overloads face && not (Foldable.null (misreadAs scope face passages)) =
-      let target = Text.pack "target"
-          -- The text with "each" for "target" (CR 702.96a), which must be read too.
-          changed = do
-            (passage, _) <- filter (Text.isInfixOf target . fst) passages
-            pure (passage, Ability.parse scope (Text.replace target (Text.pack "each") passage))
-       in ListUtils.nubOrd (misreadAs scope (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs scope (castWith True face) changed)
-  | otherwise = misreadAs scope face passages
-
-overloads :: Face.Face Card.Card -> Bool
-overloads = Foldable.any (\k -> case k of Keyword.Overload _ -> True; _ -> False) . Map.keys . Face.keywords
-
--- | A face whose spell does only what it does cast for its overload cost, or
--- not. Cast for it, it targets nothing (CR 702.96b).
-castWith :: Bool -> Face.Face Card.Card -> Face.Face Card.Card
-castWith overloaded face =
-  let asked comparison n = Just (Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Overload)) comparison (Quantity.Literal n)))
-      (paid, unpaid) = (asked Comparison.AtLeast 1, asked Comparison.Exactly 0)
-      (kept, dropped) = if overloaded then (paid, unpaid) else (unpaid, paid)
-      freed c = if Clause.condition c == kept then c {Clause.condition = Nothing} else c
-      within mode =
-        mode
-          { Mode.clauses = fmap freed (Seq.filter ((/= dropped) . Clause.condition) (Mode.clauses mode)),
-            Mode.targetSlots = if overloaded then Map.empty else Mode.targetSlots mode
-          }
-   in face {Face.spell = (Face.spell face) {Modal.modes = fmap within (Modal.modes (Face.spell face))}}
-
-misreadAs :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misreadAs scope face passages =
+misread scope face passages =
   let abilities = held face
       known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
@@ -5528,7 +5537,7 @@ spread = Foldable.concat . Ability.spread
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
 held :: Face.Face Card.Card -> [Ability.Ability]
 held face =
-  (Monad.guard (Face.spell face /= Face.defaultSpell) *> [Ability.Spell (Face.spell face)])
+  (Monad.guard (Face.spell face /= Face.defaultSpell) *> [Ability.spelling face])
     <> fmap Ability.Enchant (Face.enchant face)
     <> fmap Ability.Activated (Face.activatedAbilities face)
     <> fmap Ability.Triggered (Face.triggeredAbilities face)

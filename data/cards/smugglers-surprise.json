@@ -69,11 +69,7 @@
                       },
                       "slot": "milled"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -106,10 +102,7 @@
                       "zone": "Hand"
                     }
                   }
-                ],
-                "optionality": {
-                  "type": "Optional"
-                }
+                ]
               }
             ]
           },
@@ -143,10 +136,7 @@
                       "zone": "Battlefield"
                     }
                   }
-                ],
-                "optionality": {
-                  "type": "Optional"
-                }
+                ]
               }
             ]
           },

@@ -153,8 +153,10 @@
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "boon": {
-                            "type": "Relative",
-                            "value": "You"
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
                           },
                           "name": "tenacious pup boon"
                         }
