@@ -28,6 +28,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -67,10 +68,11 @@ kind q = case q of
   _ -> Nothing
 
 -- | "Choose a color", where the source chose none as it entered, which "the
--- chosen color" would be as well (CR 607.2d).
+-- chosen color" would be as well (CR 607.2d). What a Saga has chosen, one of its
+-- chapters chose.
 choose :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 choose =
-  let apart s q = maybe False (\k -> not (Foldable.any (Noun.alike k) (Scope.choices s))) (kind q)
+  let apart s q = maybe False (\k -> Set.member (Filter.HasSubtype Subtype.Saga) (Scope.kinds s) || not (Foldable.any (Noun.alike k) (Scope.choices s))) (kind q)
       settle q s = case kind q of
         Nothing -> s
         Just k -> s {Scope.choices = Set.insert k (Scope.choices s), Scope.settled = Set.insert k (Scope.settled s)}

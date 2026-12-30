@@ -19,6 +19,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
@@ -47,6 +48,9 @@ type Payload = Modal.Modal Card.Card Ability
 type Triggered = TriggeredAbility.TriggeredAbility Card.Card Ability
 
 type Named = Map.Map AbilityName.AbilityName Triggered
+
+-- | From when and for how long an ability watches, and for what (CR 603.7).
+type Moment = ((Onset.Onset, Maybe Duration.Duration), TriggerCondition.TriggerCondition)
 
 type Arm = ArmDelayedTrigger.ArmDelayedTrigger Ability
 
@@ -79,20 +83,26 @@ arm m =
   Effect.ArmDelayedTrigger (holding held) {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m))}
 
 -- | The instruction creating an ability that triggers at a later moment (CR
--- 603.7a).
-delay :: (Onset.Onset, Maybe Duration.Duration) -> TriggerCondition.TriggerCondition -> Payload -> Effect.Effect Card.Card Ability
-delay (onset, duration) condition m =
-  Effect.ArmDelayedTrigger (holding postponed) {ArmDelayedTrigger.onset = onset, ArmDelayedTrigger.duration = duration, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m) {TriggeredAbility.condition = condition})}
+-- 603.7a), with the condition checked with its event, if any (CR 603.4).
+delay :: Moment -> Maybe Condition.Condition -> Payload -> Effect.Effect Card.Card Ability
+delay ((onset, duration), condition) gate m =
+  Effect.ArmDelayedTrigger (holding postponed) {ArmDelayedTrigger.onset = onset, ArmDelayedTrigger.duration = duration, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m) {TriggeredAbility.condition = condition, TriggeredAbility.intervening = gate})}
+
+-- | What 'delay' was given, if it created the instruction and with no condition.
+delayed :: Effect.Effect Card.Card Ability -> Maybe (Moment, Payload)
+delayed e = case deferred e of
+  Just (when_, Nothing, m) -> Just (when_, m)
+  _ -> Nothing
 
 -- | What 'delay' was given, if it created the instruction.
-delayed :: Effect.Effect Card.Card Ability -> Maybe (((Onset.Onset, Maybe Duration.Duration), TriggerCondition.TriggerCondition), Payload)
-delayed e = case e of
+deferred :: Effect.Effect Card.Card Ability -> Maybe (Moment, Maybe Condition.Condition, Payload)
+deferred e = case e of
   Effect.ArmDelayedTrigger a
     | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a,
       TriggeredAbility.condition t /= TriggerCondition.Reflexive,
-      let (onset, condition, m) = ((ArmDelayedTrigger.onset a, ArmDelayedTrigger.duration a), TriggeredAbility.condition t, TriggeredAbility.modal t),
-      e == delay onset condition m ->
-        Just ((onset, condition), m)
+      let (when_, gate, m) = (((ArmDelayedTrigger.onset a, ArmDelayedTrigger.duration a), TriggeredAbility.condition t), TriggeredAbility.intervening t, TriggeredAbility.modal t),
+      e == delay when_ gate m ->
+        Just (when_, gate, m)
   _ -> Nothing
 
 holding :: AbilityName.AbilityName -> Arm

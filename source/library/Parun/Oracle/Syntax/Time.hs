@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Time where
 
 import qualified Control.Monad as Monad
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -97,7 +98,7 @@ leading = Grammar.spelled (fmap (\(t, d) -> (Text.pack (t <> ", "), d)) (duratio
 
 -- | When a delayed ability triggers, from when and for how long it watches (CR
 -- 603.7a, CR 603.7b).
-type Moment = ((Onset.Onset, Maybe Duration.Duration), TriggerCondition.TriggerCondition)
+type Moment = Reflexive.Moment
 
 moments :: [(String, Moment)]
 moments =

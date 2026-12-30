@@ -309,6 +309,8 @@ restrictions =
       step phase relation = ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
       upkeep = Phase.Beginning BeginningStep.Upkeep
       before = ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)
+      -- CR 506.8g.
+      sooner = ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareBlockers)
       times literal n = Grammar.exactly literal [ActivationRestriction.TimesEachTurn n]
       one =
         Grammar.choice
@@ -320,6 +322,8 @@ restrictions =
             Grammar.exactly "during an opponent's turn" [turn PlayerRelation.Opponent],
             Grammar.exactly "during your upkeep" [step upkeep PlayerRelation.You],
             Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before],
+            Grammar.exactly "before attackers are declared" [before],
+            Grammar.exactly "before blockers are declared" [sooner],
             Grammar.embed (pure . ActivationRestriction.OnlyIf) (\rs -> case rs of [ActivationRestriction.OnlyIf c] -> Just c; _ -> Nothing) (Grammar.before "if " (Reference.sourceAlone (Grammar.choice [Condition.condition, Reference.laxly Condition.bare])))
           ]
    in Grammar.choice

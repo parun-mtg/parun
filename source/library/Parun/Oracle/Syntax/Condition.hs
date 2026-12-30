@@ -399,6 +399,17 @@ stated ofSource sourceStatus =
           lacking unnamed
         ]
 
+-- | How often this ability has resolved this turn (CR 608.2i).
+resolved :: Quantity.Quantity
+resolved = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "thisAbility")) (Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)))
+
+nth :: Grammar Integer
+nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10])
+
+-- | "This ability resolves for the third time this turn", as it does.
+recurring :: Grammar Condition.Condition
+recurring = Comparing.threshold (Comparing.compares resolved Comparison.Exactly) (Grammar.before "this ability resolves for the " (Grammar.closed nth " time this turn"))
+
 -- | What happened this turn (CR 608.2i), or in the game.
 happened :: Grammar Condition.Condition
 happened =
@@ -415,8 +426,6 @@ happened =
       lost = changed LifeDirection.Lost Reference.you WhichTurn.ThisTurn
       -- CR 702.185c.
       void = Condition.Any [Comparing.least 1 (Quantity.Count (Record.inHistory (leftFrom Zone.Battlefield) (Filter.Not (Filter.HasCardType CardType.Land)))), Comparing.least 1 (Quantity.SpellsCastUsingThisTurn KeywordFamily.Warp)]
-      resolved = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "thisAbility")) (Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)))
-      nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10])
       -- What was done at all, or never.
       ever :: Quantity.Quantity -> Condition.Condition
       ever = Comparing.least 1

@@ -26,10 +26,12 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Create as Create
@@ -63,6 +65,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotCount as SlotCount
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
@@ -272,8 +275,8 @@ postponing g =
               -- What chance decides then is asked of then, by sentences this would
               -- leave behind.
               Monad.guard (Foldable.length es == 1 && Scope.slots after == Scope.slots s && Scope.filled after == Scope.filled s && Scope.chance after == Scope.chance s)
-              ((onset, condition), final, end) <- Grammar.parse moment after rest
-              pure ([Reflexive.delay onset condition (whole es)], final, end),
+              (when_, final, end) <- Grammar.parse moment after rest
+              pure ([Reflexive.delay when_ Nothing (whole es)], final, end),
           Grammar.render = \s es -> case es of
             [e]
               | Just (when_, m) <- Reflexive.delayed e,
@@ -293,7 +296,7 @@ postponing g =
 -- under your control": both are done then, by one delayed ability (CR 603.7).
 rebounding :: Grammar Effect
 rebounding =
-  let make ((ref, (onset, condition)), riders) = Reflexive.delay onset condition (payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (clause Optionality.Mandatory Nothing (Move.departing ref <> back riders)), Mode.targetSlots = Map.empty}])
+  let make ((ref, moment), riders) = Reflexive.delay moment Nothing (payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (clause Optionality.Mandatory Nothing (Move.departing ref <> back riders)), Mode.targetSlots = Map.empty}])
       back riders = case Move.moving Zone.Battlefield Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot Move.goneSlot) of
         Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.riders = riders}]
         e -> [e]
@@ -309,36 +312,61 @@ rebounding =
 -- | A clause that arms no delayed ability: an "if" after one is asked by it, as
 -- it resolves (CR 603.7).
 present :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-present = Grammar.admitting (const (Foldable.all (Maybe.isNothing . Reflexive.delayed) . Clause.effects))
+present = Grammar.admitting (const (Foldable.all (Maybe.isNothing . Reflexive.deferred) . Clause.effects))
 
 -- | "At the beginning of the next end step, return that card to the battlefield":
 -- a delayed ability of one sentence (CR 603.7), whose targets are its own. Given
 -- the words for when.
 awaiting :: Grammar Time.Moment -> Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
-awaiting moment g =
-  let one = Grammar.partial (Just . pure) (\cs -> case cs of [c] -> Just c; _ -> Nothing) g
-      whole x = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [x]
+awaiting moment g = contingent moment (Grammar.exactly "" Nothing) (alone g)
+
+-- | One clause, as all of them.
+alone :: Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+alone = Grammar.partial (Just . pure) (\cs -> case cs of [c] -> Just c; _ -> Nothing)
+
+-- | 'awaiting', of any clauses, after the words for the condition checked with
+-- the event (CR 603.4).
+contingent :: Grammar Time.Moment -> Grammar (Maybe Condition.Condition) -> Grammar [Clause.Clause Card.Card Ability] -> Grammar Effect
+contingent moment gate g =
+  let whole x = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [x]
       single m = case Foldable.toList (Modal.modes m) of
         [x] | m == whole x -> Just x
         _ -> Nothing
       -- What is named only then is not named after it.
       restored s after = s {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
-      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded one), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded one) s t), Grammar.render = \s x -> fmap (fmap (restored s)) (Grammar.render (moded one) s x)}
-   in Grammar.partial (\((onset, condition), x) -> Just (Reflexive.delay onset condition (whole x))) (Reflexive.delayed Monad.>=> traverse single) (Grammar.both moment apart_)
+      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded g), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded g) s t), Grammar.render = \s x -> fmap (fmap (restored s)) (Grammar.render (moded g) s x)}
+   in Grammar.partial
+        (\((when_, c), x) -> Just (Reflexive.delay when_ c (whole x)))
+        (Reflexive.deferred Monad.>=> (\(when_, c, m) -> fmap ((,) (when_, c)) (single m)))
+        (Grammar.both (Grammar.both moment gate) apart_)
 
 -- | A clause and the sentences after it that speak of what it filled a slot
 -- with, which are a part of it: "you may return target creature card from your
 -- graveyard to the battlefield. That creature gains haste".
 continued :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-continued sentence g =
+continued =
   let -- What was done "this way" is asked of whether or not it was.
       new s after = Set.difference (Scope.unread after) (Set.union (Scope.unread s) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))))
-      also c es = c {Clause.effects = Clause.effects c <> Seq.fromList es}
+   in continuing id new (\s after -> Set.difference (Scope.filled after) (Scope.filled s))
+
+-- | A clause of an ability and the sentences after it that speak of what its
+-- event befell, which no words outside it could: "put a +1/+1 counter on it. It
+-- gains trample until end of turn".
+enduring :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+enduring =
+  let befell s _ = Set.fromList (filter (\slot -> slot /= Target.selfSlot && Foldable.notElem slot (Scope.targeted s)) (Scope.antecedent s <> Scope.befallen s))
+   in continuing (const Set.empty) befell befell
+
+-- | 'continued', given which of the slots spoken of by none are still to be, and
+-- the slots the sentences speak of, parsing and rendering.
+continuing :: (Set.Set SlotName.SlotName -> Set.Set SlotName.SlotName) -> (Scope.Scope -> Scope.Scope -> Set.Set SlotName.SlotName) -> (Scope.Scope -> Scope.Scope -> Set.Set SlotName.SlotName) -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+continuing owed new made sentence g =
+  let also c es = c {Clause.effects = Clause.effects c <> Seq.fromList es}
       next = Grammar.both (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence
       -- Each sentence speaks of one of them.
       spoken slots after = after {Scope.unread = Set.union slots (Scope.unread after)}
       heard slots after = not (Set.isSubsetOf slots (Scope.unread after))
-      done slots left after = after {Scope.unread = Set.union left (Set.difference (Scope.unread after) slots)}
+      done slots left after = after {Scope.unread = Set.union (owed left) (Set.difference (Scope.unread after) slots)}
       parsing slots left (c, after, rest) = do
         ((_, es), after1, rest1) <- Grammar.parse next (spoken slots after) rest
         Monad.guard (heard slots after1)
@@ -367,7 +395,7 @@ continued sentence g =
             n <- [1 .. max 1 (Foldable.length es)]
             let (first, more) = splitAt n es
             now@(_, after) <- Grammar.render g s c {Clause.effects = Seq.fromList first}
-            let slots = Set.difference (Scope.filled after) (Scope.filled s)
+            let slots = made s after
             if Foldable.null more
               then [now]
               else do

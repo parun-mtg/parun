@@ -13,6 +13,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -30,6 +31,7 @@ import qualified Parun.Oracle.Syntax.Prompting as Prompting
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AgainstSlot as AgainstSlot
@@ -119,7 +121,29 @@ asking place =
 -- | "When you discard a card this way, ...": a reflexive ability (CR 603.12) of
 -- what an instruction before did, asked as this resolves whether it did.
 prompting :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-prompting modal = Grammar.mentioning " this way, " (governed (Grammar.before "when " (Grammar.after Doing.occurring ", ")) (Sentence.mandatory (Grammar.only (Prompting.whenDone "" modal))))
+prompting modal =
+  let asking_ what = governed (Grammar.before "when " (Grammar.after what ", ")) (Sentence.mandatory (Grammar.only (Prompting.whenDone "" modal)))
+   in Grammar.choice
+        [ Grammar.mentioning " this way, " (asking_ Doing.occurring),
+          -- "When this ability resolves for the third time this turn".
+          Grammar.mentioning " this ability resolves " (asking_ Condition.recurring)
+        ]
+
+-- | "Whenever that creature deals combat damage this turn, if ~ was kicked, ...",
+-- which is as true when the ability is created as it will be when it triggers.
+foregone :: Grammar Time.Moment -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+foregone moment g =
+  let gate = Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const Condition.declared) (Reference.sourceAlone Condition.resolving)) ", "))
+      make e = do
+        (when_, c, m) <- Reflexive.deferred e
+        Just (Sentence.clause Optionality.Mandatory Nothing [Reflexive.delay when_ Nothing m]) {Clause.condition = c}
+      match x = do
+        c <- Clause.condition x
+        [e] <- Just (Sentence.effects x)
+        (when_, Nothing, m) <- Reflexive.deferred e
+        Monad.guard (Condition.declared c && x == (Sentence.clause Optionality.Mandatory Nothing [e]) {Clause.condition = Just c})
+        Just (Reflexive.delay when_ (Just c) m)
+   in Grammar.partial make match (Reference.forgetting (Sentence.contingent moment gate (Sentence.alone g)))
 
 -- | A line of a table, governed by its results.
 lining :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)

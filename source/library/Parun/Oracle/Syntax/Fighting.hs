@@ -177,6 +177,36 @@ blazing =
    in Befalling.amounting . Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [], Scope.worded = [([Text.pack "that creature's or spell"], Trigger.combatDamager)]}) $
         Grammar.embed deals match (Grammar.before "a " (Grammar.after colored " creature or spell deals damage"))
 
+-- | Attacks and damage of something named before, which only a delayed ability
+-- watches for (CR 603.7c).
+foretold :: Grammar TriggerCondition.TriggerCondition
+foretold =
+  let creature = Filter.HasCardType CardType.Creature
+      it = Befalling.afresh []
+      -- CR 509.1h.
+      unblocked f = TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue {UnblockedTrigger.creature = f})
+      harms kind recipient actor = Befalling.deals (ActingPermanent.Matching actor) kind (Set.singleton (DamageRecipient.Permanent CardType.Creature recipient))
+      described = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)
+      -- "That non-Wall creature", the one dealt damage.
+      victim (_, f) s = s {Scope.worded = fmap (\(t, _) -> ([Text.pack "that " <> t], Target.becameSlot)) (take 1 (Grammar.render described s f)) <> Scope.worded s}
+      without f = Noun.conjunction (List.delete creature (Noun.conjuncts f))
+      narrower f = Foldable.elem creature (Noun.conjuncts f) && f /= creature
+      dealing =
+        Grammar.embed
+          (\(f, g) -> harms (Just DamageKind.Combat) (without g) f)
+          (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t, [DamageRecipient.Permanent CardType.Creature g] <- Set.toList (DamageTrigger.recipients t) -> Just (f, Noun.conjunction (Noun.conjuncts g <> [creature])); _ -> Nothing)
+          (Reference.noting victim (Grammar.both (Grammar.after it " deals combat damage to ") (Grammar.admitting (const narrower) (Cost.articled Noun.Permanent))))
+      -- An attacker is on the battlefield (CR 109.2).
+      suffering =
+        Subject.paired
+          (harms Nothing)
+          (Grammar.both (Grammar.after it " is dealt damage by ") (Grammar.admitting (const (Foldable.elem (Filter.IsAttacking Nothing) . Noun.conjuncts)) (Cost.articled Noun.Permanent)))
+   in Grammar.choice
+        [ Befalling.attacking (Subject.shaped [] unblocked (Grammar.after it " attacks and isn't blocked")),
+          Befalling.amounting dealing,
+          Befalling.amounting suffering
+        ]
+
 -- | Players this holds for, one by one.
 whoever :: Condition.Condition -> AttackerTarget.AttackerTarget
 whoever = AttackerTarget.PlayerWho
@@ -215,7 +245,9 @@ attacking =
             Befalling.describing [Trigger.attackingCreature] (Grammar.exactly "your commander" Noun.commander),
             Befalling.describing [Trigger.attackingCreature] Subject.one
           ]
-      each (literal, target, noted) = noted (Subject.shaped [] (attacks target lone) (Grammar.after subject (" attacks" <> literal)))
+      -- What was named before attacks at all in 'Trigger'.
+      attacker literal = if Foldable.null literal then subject else Grammar.choice [subject, Befalling.afresh [Trigger.attackingCreature]]
+      each (literal, target, noted) = noted (Subject.shaped [] (attacks target lone) (Grammar.after (attacker literal) (" attacks" <> literal)))
       -- CR 506.6.
       alone = onto (Subject.shaped [] (attacks (AttackerTrigger.target AttackerTrigger.defaultValue) (AttackCompany.Alone AloneAmong.AttackersOfItsPlayer)) (Grammar.after subject " attacks a player alone"))
       -- "~ or a commander you control".
