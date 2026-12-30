@@ -16,9 +16,9 @@ import qualified Parun.Types.Quantity as Quantity
 -- three attackers.
 --
 -- Gathered LIVE from the battlefield (and a vanguard's from the command zone,
--- CR 902.7) on every read. Parun.Engine.BlockPermission is the only module that
--- reads it, and it hands Parun.Engine.Combat a NUMBER per creature and never a
--- card.
+-- CR 902.7) on every read. Parun.Engine.BlockPermission is the only rules
+-- module that interprets it, and it hands Parun.Engine.Combat a NUMBER per
+-- creature and never a card.
 data BlockPermission = MkBlockPermission
   { -- | Which creatures may block the extra creatures. An Affected for
     -- Parun.Types.BlockRequirement's reason: the pool already names the subject

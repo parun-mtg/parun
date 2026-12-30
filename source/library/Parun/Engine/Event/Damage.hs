@@ -124,7 +124,7 @@ damageEvent gs kind cause source target amount =
 -- dealtByController, the CR 608.2h read damageEvent made.
 --
 -- CR 702.164b: toxic is parameterized, so its rider is the SUM of every
--- instance's N rather than a membership test -- Projection.totalToxic's fold.
+-- instance's N rather than a membership test -- Keyword.totalValue's fold.
 withRiders :: Map.Map Keyword.Type.Keyword Natural.Type.Natural -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
 withRiders keywords de =
   let has keyword = Map.member keyword keywords

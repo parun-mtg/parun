@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- What an event says its object does ('Parun.Oracle.Syntax.Trigger.befell').
+-- What an event says its object does ('Parun.Oracle.Syntax.Befalling.befell').
 module Parun.Oracle.Syntax.Verb where
 
 import qualified Parun.Oracle.Syntax.Scope as Scope

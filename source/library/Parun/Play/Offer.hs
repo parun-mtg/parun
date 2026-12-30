@@ -651,12 +651,12 @@ orderNote kind offer = case Text.unpack kind of
   _ -> Text.pack "the first goes first"
 
 -- | An entry of an offer naming what each option picks
--- (Parun.Scenario.Promptindexing): a cast as actionName names it, an entering
--- shape (Parun.Types.EntryOption) by its power and toughness, keywords and
--- subtypes, an event as the log tells it, an object stating something as
--- sourcedName names it, a roll modifier as modifierName does, a die
--- adjustment by its way, die and amount, an unwitnessed event (null) as unseen,
--- and anything else as an option is named.
+-- (Parun.Scenario.PromptOffer.indexing): a cast as actionName names it, an
+-- entering shape (Parun.Types.EntryOption) by its power and toughness, keywords
+-- and subtypes, an event as the log tells it, an object stating something as
+-- sourcedName names it, a roll modifier as modifierName does, a die adjustment
+-- by its way, die and amount, an unwitnessed event (null) as unseen, and
+-- anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry

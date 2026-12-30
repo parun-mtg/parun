@@ -21,7 +21,8 @@ import qualified Parun.Types.Zone as Zone
 -- Gathered LIVE from the battlefield on every entry and never captured, so CR
 -- 611.3a lets it reach cards that were not in a graveyard when it began.
 --
--- Parun.Engine.EntryRestriction is the only module that may read it.
+-- Parun.Engine.EntryRestriction is the only rules module that may
+-- interpret it.
 data EntryRestriction = MkEntryRestriction
   { -- | Which objects can't enter the battlefield. An Affected, not a bare
     -- ObjectId, so the set is re-derived on every entry -- the field name every

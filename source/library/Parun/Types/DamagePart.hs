@@ -18,8 +18,8 @@ data DamagePart = MkDamagePart
     -- | HOW MUCH, read once per recipient rather than once for the set: Acidic
     -- Soil's "each player equal to the number of lands they control" is a
     -- different number per seat. Still one CR 608.2f batch -- see
-    -- Parun.Engine.Resolve's arm, which reads every recipient's amount off the
-    -- same pre-effect state.
+    -- Parun.Engine.Resolve.Arms.Damage.dealDamage, which reads every
+    -- recipient's amount off the same pre-effect state.
     quantity :: Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

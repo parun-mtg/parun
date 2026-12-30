@@ -331,7 +331,7 @@ data GameEvent
     Transformed Transformed.Transformed
   | -- | A permanent GAINED THIS DESIGNATION -- CR 702.112b's renowned, CR
     -- 701.37b's monstrous or CR 701.60b's suspected. Emitted by
-    -- Parun.Engine.Resolve's Effect.Designate arm, the one place any of them is
+    -- Parun.Engine.Resolve.Arms.Objects.designate, the one place any of them is
     -- written, and only on a TRANSITION. One direction only: the rules let only
     -- suspected end (CR 701.60a), and no printed card triggers on that.
     BecameDesignated BecameDesignated.BecameDesignated
@@ -479,10 +479,11 @@ data GameEvent
     GameBegan
   | -- | CR 717.2a: a permanent's class level BECAME something -- the level BEFORE
     -- and the level AFTER, CountersPut's shape and for CR 715.2b's reason, since
-    -- "becomes level N" is a threshold crossing. Recorded by Parun.Engine.Resolve's
-    -- Effect.SetClassLevel arm, the only writer of Object.classLevel, and only on
-    -- a TRANSITION. No cause tag: CR 717.2b makes the level a designation of the
-    -- permanent rather than of the effect.
+    -- "becomes level N" is a threshold crossing. Recorded by
+    -- Parun.Engine.Resolve.Arms.Objects.setClassLevel, the only opcode that
+    -- writes Object.classLevel, and only on a TRANSITION. No cause tag: CR
+    -- 717.2b makes the level a designation of the permanent rather than of the
+    -- effect.
     ClassLevelSet ClassLevelChange.ClassLevelChange
   | -- | CR 702.170a: a card became a plotted card. The ObjectId is the card AS IT
     -- SITS IN EXILE, CR 400.7's new object being the one bearing the "when this
@@ -500,7 +501,8 @@ data GameEvent
     BecameTapped BecameTapped.BecameTapped
   | -- | CR 601.2h / 602.2b / 701.26a: this permanent became tapped to pay a
     -- keyword ability's cost or an activated ability's, recorded beside its
-    -- BecameTapped by Parun.Engine.Cast and Parun.Engine.Activate.
+    -- BecameTapped by Parun.Engine.Cost.recordTapsToPay, which
+    -- Parun.Engine.Cast and Parun.Engine.Activate call.
     TappedToPay TappedToPay.TappedToPay
   | -- | CR 701.26b: this permanent BECAME UNTAPPED. Appended by
     -- Parun.Engine.Event.Propose.untap and by CR 502.3's batch in
@@ -530,11 +532,13 @@ data GameEvent
     -- needs {T} (CR 106.12a).
     ManaAbilityResolved ManaAbilityResolved.ManaAbilityResolved
   | -- | CR 705.1: a player flipped a coin, and CR 705.2 decided whether they won
-    -- it -- or left it winnerless. Recorded by both roads that flip:
-    -- Parun.Engine.Resolve's Effect.FlipCoin arm, after the outcome is settled and
-    -- bound, and Parun.Engine.Event's EntryRewrite.ChoiceByCoinFlip arm, whose only
-    -- outcome is CR 705.3's. Parun.Types.CoinFlipped says why the outcome is an
-    -- optional field rather than a second constructor.
+    -- it -- or left it winnerless. Recorded in Parun.Engine.Event.Core as the
+    -- coins settle, for every road that flips:
+    -- Parun.Engine.Resolve.Arms.Damage.flipCoinArm, Parun.Engine.Cost's
+    -- CostComponent.FlipCoin arm, and Parun.Engine.Event.Core's
+    -- EntryRewrite.ChoiceByCoinFlip arm, whose only outcome is CR 705.3's.
+    -- Parun.Types.CoinFlipped says why the outcome is an optional field rather
+    -- than a second constructor.
     CoinFlipped CoinFlipped.CoinFlipped
   | -- | CR 608.2n: an ACTIVATED ability RESOLVED, the source object and the
     -- ability (CR 707.10b's third sentence). Appended by

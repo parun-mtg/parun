@@ -128,7 +128,7 @@ turnDue pcs = do
       -- will take a stamp, ordered by their controllers. The sweep names each
       -- of them ITSELF -- a controller with two daybound permanents holds them
       -- both at nightfall -- so this road asks the same question
-      -- Parun.Engine.Resolve's instruction does.
+      -- Parun.Engine.Resolve.Common.turnPermanentsOver does.
       ordered <- Restamp.orderTurning due
       -- LEFT fold, where this was a right one before CR 613.7g's stamp: the fold
       -- hands out timestamps, so it must run `ordered` forwards for the earlier

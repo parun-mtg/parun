@@ -23,8 +23,8 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 -- Garland leaving the battlefield lifts its prohibition with nothing to unwind.
 --
 -- Open-half card data, classified rather than identified:
--- Parun.Engine.ObjectRestriction is the only module that may read it, and it
--- answers a set of ids.
+-- Parun.Engine.ObjectRestriction is the only rules module that may interpret
+-- it, and it answers a set of ids.
 data ObjectRestriction = MkObjectRestriction
   { -- | Which game action it forbids.
     action :: RestrictedAction.RestrictedAction,

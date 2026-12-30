@@ -1882,8 +1882,9 @@ permanentContext gs you slots source =
 -- without this list.
 --
 -- `slots` is matchesPermanent's: Parun.Engine.Cost hands over CR 601.2c's targets
--- (Cost.announcedSlots) and Parun.Engine.Resolve's edict its Context's, while the
--- as-enters offer has nothing to hand, no announcement being in flight there.
+-- (Cost.announcedSlots) and Parun.Engine.Resolve.Arms.Zones' edict its
+-- Context's, while the as-enters offer has nothing to hand, no announcement
+-- being in flight there.
 --
 -- `you` is matchesPermanent's: the payer of a cost or the controller of the
 -- entering permanent, who is also `pid` there, but the edict's CONTROLLER rather

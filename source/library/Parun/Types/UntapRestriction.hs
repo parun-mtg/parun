@@ -27,7 +27,8 @@ import qualified Parun.Types.UntapHold as UntapHold
 -- Object.exertedBy, and a resolution's stored row is
 -- Parun.Types.ActiveObjectProhibition.
 --
--- Parun.Engine.UntapRestriction is the only module that may read it.
+-- Parun.Engine.UntapRestriction is the only rules module that may
+-- interpret it.
 data UntapRestriction = MkUntapRestriction
   { -- | Which permanents it holds back, or counts under a cap. An Affected, not
     -- a bare ObjectId, so the set is re-derived every untap step -- CR 611.3a's

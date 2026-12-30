@@ -84,11 +84,11 @@ data ActiveReplacement = MkActiveReplacement
     -- (Parun.Engine.Cast.installPermissionEntry,
     -- Parun.Engine.ManaRider.granted).
     --
-    -- NARROWED to what the row itself names (Parun.Engine.Resolve's
-    -- replacementRowSlots), so that CR 609.7a can read this map as the objects
-    -- the waiting effect refers to. An id a resolution baked into the pattern
-    -- is not here; Parun.Engine.Resolve.Common.referentsOfReplacement reports
-    -- those.
+    -- NARROWED to what the row itself names
+    -- (Parun.Engine.Resolve.Slots.replacementRowSlots), so that CR 609.7a can
+    -- read this map as the objects the waiting effect refers to. An id a
+    -- resolution baked into the pattern is not here;
+    -- Parun.Engine.Resolve.Common.referentsOfReplacement reports those.
     --
     -- REWRITTEN by CR 400.7h: Parun.Engine.Cast.followIntoSpell moves the name
     -- onto the spell a card cast under this row's source's permission becomes,

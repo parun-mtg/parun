@@ -1386,9 +1386,9 @@ toObjects :: Seq.Seq ObjectId.ObjectId -> Binding.Binding
 toObjects oids = Binding.empty {Binding.objects = Just oids}
 
 -- A binding that names one player and nothing else -- CR 730.1b's subgame winner
--- and CR 608.2d's chosen opponent, both bound by Parun.Engine.Resolve's
--- bindPlayerSlot. Mirrors toObject, but the recipient is a player (ToPlayer),
--- not an object.
+-- and CR 608.2d's chosen opponent, both bound by
+-- Parun.Engine.Resolve.Common.bindPlayerSlot. Mirrors toObject, but the
+-- recipient is a player (ToPlayer), not an object.
 toPlayer :: PlayerId.PlayerId -> Binding.Binding
 toPlayer pid = toRecipients (Set.singleton (Recipient.ToPlayer pid))
 

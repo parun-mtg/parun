@@ -15,7 +15,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- PLACEMENT on either road consults this ahead of CR 616.1's loop (CR 614.17c),
 -- at Parun.Engine.Event.Core.putCountersTogether and
 -- Parun.Engine.Replacement.matchingEnteringCounters; CR 122.5 reads it too, in
--- Parun.Engine.Resolve's Effect.MoveCounters arm. A REMOVAL (CR 122.1) is
+-- Parun.Engine.Resolve.Arms.Counters.moveCounters. A REMOVAL (CR 122.1) is
 -- refused at Parun.Engine.Event.Counters.removeCountersPure, and what offers
 -- one reads Parun.Engine.CounterRestriction.removable.
 --
@@ -29,8 +29,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- Parun.Types.PlayerEffect's CantGetCounters.
 --
 -- Gathered LIVE from the battlefield on every placement or removal and never
--- captured. Parun.Engine.CounterRestriction is the only module that may read
--- it.
+-- captured. Parun.Engine.CounterRestriction is the only rules module that may
+-- interpret it.
 data CounterRestriction = MkCounterRestriction
   { -- | What can't be done with the counters.
     --
