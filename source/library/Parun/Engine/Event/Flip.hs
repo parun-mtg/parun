@@ -40,32 +40,28 @@ import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 
 -- Pokey, the Scallywagg's "1-10 is tails and 11-20 is heads", read off the one
--- roll its d20 kept (CR 706.6 drops Pixie Guide's extra). Nothing for no result
--- at all, or more than one.
+-- roll its d20 kept (CR 706.6). Nothing for no result, or more than one.
 faceOfRoll :: [Natural.Type.Natural] -> Maybe CoinFace.CoinFace
 faceOfRoll results = case results of
   [result] -> faceOfResult result
   _ -> Nothing
 
--- `faceOfRoll` for one die. Nothing for any number past Pokey's 1-20, which a
--- modifier can carry the result to.
+-- `faceOfRoll` for one die. Nothing past 20, which a modifier can reach.
 faceOfResult :: Natural.Type.Natural -> Maybe CoinFace.CoinFace
 faceOfResult result
   | result >= 1 && result <= 10 = Just CoinFace.Tails
   | result >= 11 && result <= 20 = Just CoinFace.Heads
   | otherwise = Nothing
 
--- Pokey's "tails is 1 and heads is 20": the number a coin flipped instead of a
--- d20 stands for.
+-- Pokey's "tails is 1 and heads is 20", for a coin flipped instead of a d20.
 resultOfFace :: CoinFace.CoinFace -> Natural.Type.Natural
 resultOfFace face = case face of
   CoinFace.Tails -> 1
   CoinFace.Heads -> 20
 
 -- Pokey, the Scallywagg's and Retriever Phoenix's "you may" (CR 614.1a), asked
--- of the row's controller, whose flip, roll or learn its "you" watches; spent
--- under CR 614.5 when taken. With no controller nobody is asked and the row is
--- not applied, ZoneChangeR's optional posture.
+-- of the row's controller; spent under CR 614.5 when taken. With no controller
+-- the row is not applied.
 substitutes :: ReplacementCandidate.ReplacementCandidate -> Game.Type.Game Bool
 substitutes candidate = case ReplacementCandidate.controller candidate of
   Nothing -> pure False
@@ -80,11 +76,11 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- each with the face its flipper called, where the instruction is CR 705.2's
 -- win/lose kind. Every flip's every coin lands, one is kept per unit (Krark's
 -- Thumb), CR 705.3's statements are applied, and CR 706.6's lowest units
--- dropped where the coins stand for dice (Pokey), a coin being low on tails.
--- Answers each coin kept, flip by flip: its face, whether a statement wins it,
--- and CR 705.1's event, which the caller records -- at once, or with the die a
--- coin stood in for a reroll of, since CR 706.6 may yet ignore that die
--- (Parun.Engine.Resolve.Effect.throwSettled's `recordRerolls`).
+-- dropped where the coins stand for dice, a coin being low on tails. Answers
+-- each coin kept, flip by flip: its face, whether a statement wins it, and CR
+-- 705.1's event, which the caller records -- at once, or with the die a coin
+-- stood in for a reroll of, since CR 706.6 may yet ignore that die. A dropped
+-- unit's coin records nothing (CR 706.6).
 --
 -- In two steps: the outer makes the calls, the inner lands the coins and leaves
 -- the rest to Parun.Engine.Throwing, beside whatever is thrown at the same time
@@ -96,25 +92,20 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- statement will discard the result (CR 705.3), so an interpreter replaying a
 -- transcript is asked the same questions either way.
 --
--- A coin standing for a die is CALLED, each before it is flipped, and won or
--- lost, CR 705.2's second kind, per Pokey's 2024-11-08 ruling, even where the
--- d20 itself stood for a flip that only reads its face. A flip the instruction
--- already called keeps that call; an uncalled one records no outcome, unless a
--- statement wins it.
+-- A coin standing for a die is CALLED before it is flipped, and won or lost (CR
+-- 705.2; Pokey's 2024-11-08 ruling), even where the d20 itself stood for a flip
+-- that only reads its face. A flip the instruction already called keeps that
+-- call; an uncalled one records no outcome, unless a statement wins it.
 --
--- A dropped unit's coin records nothing (CR 706.6).
+-- `reflip` is Goblin Bookie's window, reopened over the faces then showing until
+-- it answers none, all before Krark's Thumb's ignore is chosen. It is offered
+-- only the coins told apart
+-- (coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face)
 --
--- Once every coin has landed they are open to Goblin Bookie's "reflip any coin"
--- (`reflip`, Parun.Engine.Resolve.Effect.reflipWindow): the coin at the place
--- it answers is flipped again, and the window opens again over the faces then
--- showing, until it answers none, all before Krark's Thumb's ignore is chosen.
--- It is offered only the coins told apart, `keepCoin`'s posture; the scenario
--- coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face
--- proves it. Each flip is beside its member, the object or player it is for:
--- two members' flips are always told apart, and every question over the coins
--- names whose each is (CR 608.2d).
--- docs/decisions/what-goblin-bookies-reflip-is.md says why a reflip is neither
--- a new flip nor called again.
+-- Each flip is beside its member, the object or player it is for: two members'
+-- flips are always told apart, and every question over the coins names whose each
+-- is (CR 608.2d). docs/decisions/what-goblin-bookies-reflip-is.md says why a
+-- reflip is neither a new flip nor called again.
 flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
 flipSettled reflip flipper stated flips = do
   called <- Traversable.for flips $ \(member, settled, call) -> do
@@ -128,15 +119,14 @@ flipSettled reflip flipper stated flips = do
     landed <- traverse (traverse (traverse (\(coins, call) -> fmap ((,) call) (Monad.replicateM (Natural.toIntSaturating coins) (Game.ask Prompt.FlipCoin))))) called
     pure (landedCoins reflip flipper stated landed)
 
--- | CR 705.1: the one PlayerAction.FlipCoin of the coins these events record,
--- all flipped at once by one player; Nothing where no coin was flipped.
+-- | CR 705.1: the one PlayerAction.FlipCoin of the coins these events record;
+-- Nothing where no coin was flipped.
 flipAct :: GameState.GameState -> [GameEvent.GameEvent] -> Maybe GameEvent.GameEvent
 flipAct gs events = Maybe.listToMaybe $ do
   GameEvent.CoinFlipped flipped <- events
   pure (Record.actEvent gs PlayerAction.FlipCoin (CoinFlipped.flipper flipped))
 
--- | CR 705.2's call. The decider is read as the call is made, so CR 724.1's
--- control is read then.
+-- | CR 705.2's call, its decider read as the call is made (CR 724.1).
 callCoin :: PlayerId.PlayerId -> Game.Type.Game CoinFace.CoinFace
 callCoin flipper = do
   gs <- State.get
@@ -167,10 +157,9 @@ landedCoins reflip flipper stated flips =
          in snd (Traversable.mapAccumL numberFlip (0 :: Natural.Type.Natural) flips)
       wins = Foldable.any StatedFlip.wins stated
       flipped won = GameEvent.CoinFlipped CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = flipper, CoinFlipped.won = won}
-      -- CR 705.2's win or loss where a call was made; otherwise its first
-      -- sentence, no outcome, save CR 705.3's stated win.
+      -- CR 705.2's win or loss where a call was made; otherwise no outcome, save
+      -- CR 705.3's stated win.
       outcome (call, face) = (face, maybe (if wins then Just True else Nothing) (\called -> Just (wins || face == called)) call)
-      -- Every unit of every flip, which is what the flipper keeps one coin of.
       thrown = do
         ((member, _), units) <- flips
         (_, faces) <- units
@@ -185,10 +174,8 @@ landedCoins reflip flipper stated flips =
         ((member, (ignored, atWill)), units) : rest -> do
           kept <- keeping place units
           -- Two coins tied for the lowest can be a won flip and a lost one, so
-          -- CR 706.6's "the player chooses" is asked of them
-          -- (Dice.ignoreLowest), each shown with its flip's event.
-          -- Probability Flux's ignored roll is any of them, so all are of one
-          -- value there.
+          -- CR 706.6's choice is asked, each shown with its flip's event. The
+          -- at-will ignore may take any, so all are of one value there.
           let ignoring valueOf = Dice.ignoreLowest flipper valueOf snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], []))
           survivors <- Throwing.throwingFor member $ ignoring (toInteger . resultOfFace . fst) ignored (fmap outcome kept) >>= ignoring (const 0) atWill
           fmap ((member, survivors) :) (keepingFlips (place + List.genericLength units) rest)
@@ -208,22 +195,17 @@ landedCoins reflip flipper stated flips =
             pure (showing', pure (showing', fmap (fmap (\(face, won) -> (face, wins, flipped won)) . snd) survivors))
         }
 
--- The face kept of one unit's coins (Krark's Thumb's "ignore one"), the one at
--- this place among everything its flipper threw at once, each beside its member.
+-- The face kept of one unit's coins (Krark's Thumb), the unit at this place
+-- among everything its flipper threw at once, each beside its member.
 keepCoin :: PlayerId.PlayerId -> [(Maybe Recipient.Recipient, [CoinFace.CoinFace])] -> Natural.Type.Natural -> [CoinFace.CoinFace] -> Game.Type.Game CoinFace.CoinFace
 keepCoin flipper thrown place faces =
-  -- CR 705.1 designates exactly two sides, so the coins that came up carry at
-  -- most two distinct answers and every face this prompt is raised with is one a
-  -- coin actually landed on -- which is why the answer needs no filtering back
-  -- against the candidates, where an object choice would.
+  -- Every face offered is one a coin landed on, so the answer needs no filtering
+  -- back against the candidates.
   case ListUtils.nubOrd faces of
-    -- Unreachable: a unit starts at one coin, and the same lint admits only a
-    -- scaling that cannot reach zero (Multiply by one or more, AddMore of a
-    -- non-negative literal). A row that did reach zero would be wrong here too:
-    -- this asks rule 705.1's one coin anyway.
+    -- Unreachable: a unit starts at one coin, and a lint admits only a scaling
+    -- that cannot reach zero.
     [] -> Game.ask Prompt.FlipCoin
-    -- One face is not a choice: with every coin agreeing, which one is ignored is
-    -- indistinguishable, so where the rules leave nothing to ask, don't prompt.
+    -- Every coin agrees, so there is nothing to ask.
     [face] -> pure face
     first : rest -> do
       gs <- State.get

@@ -45,44 +45,33 @@ import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
--- One damage event, with its deal-time riders read off the projection HERE
--- rather than re-derived when they are consumed: each is a fact about the
--- source AS THE DAMAGE IS DEALT, and the source may be gone by the time the CR
--- 704.5h SBA or a later reader asks. CR 702.2e, CR 702.90d, CR 702.15c and CR
--- 702.80b say so outright for deathtouch, infect, lifelink and wither. Rule
--- 702.164 has NO such clause, so toxic's total value (CR 702.164b) is captured
--- by analogy.
+-- One damage event, with its deal-time riders read off the projection HERE:
+-- each is a fact about the source AS THE DAMAGE IS DEALT (CR 702.2e, 702.90d,
+-- 702.15c, 702.80b), and the source may be gone by the time the CR 704.5h SBA
+-- or a later reader asks. Rule 702.164 has NO such clause, so toxic's total
+-- value (CR 702.164b) is captured by analogy.
 --
--- Lifelink's rider carries WHO rather than WHETHER, because CR 702.15b's answer
--- is a player. Projection.controllerWithLastKnown answers controllerOf for a
--- source that exists, which is both of that rule's clauses at once and answers in
--- any zone, which is what CR 702.15d needs.
+-- Lifelink's rider carries WHO rather than WHETHER (CR 702.15b), in any zone
+-- (CR 702.15d).
 --
--- Read through the ...WithLastKnown readers rather than the plain ones, because
--- the source may already have CEASED by the time it deals damage -- Ghitu
--- Fire-Eater sacrifices itself to pay for the ability that then deals its
--- damage. The plain readers would silently report every rider absent for it.
+-- Read through the ...WithLastKnown readers: the source may already have CEASED
+-- (Ghitu Fire-Eater), and the plain ones would silently report every rider
+-- absent for it.
 --
--- Every damage the engine deals is built here, off readers sharing one liveness
--- test (Game.lastKnownOf), so no site can capture two riders and forget the
--- third.
+-- Every damage the engine deals is built here, so no site can miss a rider.
 --
--- CR 702.76a's and CR 702.173a's three reads join them: both rules ask what the
--- source WAS "at the time it dealt that damage". Commander.isCommander is the
--- one read with no last-known fallback of its own -- CR 903.3's designation
--- sits on the OWNER (Parun.Types.Player), so it survives the object, but
--- Game.componentsOf needs the object to find the card, which is why the answer
--- is frozen here.
+-- CR 702.76a's and CR 702.173a's reads join them. Commander.isCommander has no
+-- last-known fallback of its own: Game.componentsOf needs the object to find
+-- the card, so the answer is frozen here (CR 903.3).
 --
--- `cause` is CR 609.1's spell or ability whose effect deals the damage, the
--- object resolving; Nothing for damage no effect deals (CR 510's combat
--- damage) or one a replacement adds.
+-- `cause` is CR 609.1's spell or ability whose effect deals the damage; Nothing
+-- for damage no effect deals (CR 510) or one a replacement adds.
 damageEvent :: GameState.GameState -> DamageKind.DamageKind -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> Recipient.Recipient -> Natural.Type.Natural -> DamageEvent.DamageEvent
 damageEvent gs kind cause source target amount =
   let -- One projection for the keyword and creature-type riders.
       characteristics = Projection.projectWithLastKnown Map.empty source gs
-      -- CR 608.2h once for the two riders that ask it: rule 702.15b's payee and
-      -- rule 702.76a's and rule 702.173a's "under your control".
+      -- CR 608.2h: for rule 702.15b's payee and rules 702.76a's and 702.173a's
+      -- "under your control".
       controller = Projection.controllerWithLastKnown source gs
    in withRiders
         (PC.keywords characteristics)
@@ -119,12 +108,9 @@ damageEvent gs kind cause source target amount =
           }
 
 -- damageEvent's keyword riders, added to those the event already carries: the
--- source's own keywords as it is built, and CR 120.3's "as though its source had"
--- keywords as it is dealt (asThough). Lifelink's payee is the event's
--- dealtByController, the CR 608.2h read damageEvent made.
---
--- CR 702.164b: toxic is parameterized, so its rider is the SUM of every
--- instance's N rather than a membership test -- Keyword.totalValue's fold.
+-- source's own keywords as it is built, and CR 120.3's "as though its source
+-- had" keywords as it is dealt (asThough). Toxic's is the SUM of every
+-- instance's N (CR 702.164b).
 withRiders :: Map.Map Keyword.Type.Keyword Natural.Type.Natural -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
 withRiders keywords de =
   let has keyword = Map.member keyword keywords
@@ -238,11 +224,11 @@ unscannedDamage :: GameState.GameState -> [DamageEvent.DamageEvent]
 unscannedDamage gs =
   Maybe.mapMaybe damageOf (Record.unscannedSbaEvents gs)
 
--- CR 614.1a: the noncombat damage a DamageRewrite.AlsoToSourceController row adds
--- beside the event it replaces, from the row's source, sized as the event is now,
--- to the damage source's controller as the damage is dealt (CR 108.4a,
--- Replacement.sourceController). redirectDestination is CR 801.13a's range check
--- and leaves out a player no longer in the game.
+-- CR 614.1a: the noncombat damage a DamageRewrite.AlsoToSourceController row
+-- adds beside the event it replaces, from the row's source, sized as the event
+-- is now, to the damage source's controller as the damage is dealt (CR 108.4a).
+-- redirectDestination is CR 801.13a's range check and leaves out a player no
+-- longer in the game.
 alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe DamageEvent.DamageEvent
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _ _) -> do
@@ -250,49 +236,44 @@ alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
     pure (damageEvent gs DamageKind.Noncombat Nothing (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
   _ -> Nothing
 
--- The damage event a rewrite moved onto a different recipient, read off the
--- event before and after as `exiledByAfter` reads a destination; Nothing for
--- any other outcome.
+-- The damage event a rewrite moved onto a different recipient; Nothing for any
+-- other outcome.
 movedDamage :: ProposedEvent.ProposedEvent -> ProposedEvent.ProposedEvent -> Maybe DamageEvent.DamageEvent
 movedDamage before after = case (before, after) of
   (ProposedEvent.WouldDealDamage old, ProposedEvent.WouldDealDamage new)
     | not (Recipient.sameReferent (DamageEvent.target new) (DamageEvent.target old)) -> Just new
   _ -> Nothing
 
--- CR 120.8: a damage event an amount rewrite left at 0 is no event at all, so
--- nothing later in the CR 616.1 loop replaces it and nothing downstream deals,
--- marks or triggers on it. The arms of `apply` that can answer 0 without
--- preventing anything go through here; the prevention arms already answer
--- Nothing at 0 (CR 615.6). Proved for Scale by
--- data/scenarios/damage-replacement's Benevolent Unicorn case; the rest are
--- regression fences.
+-- CR 120.8: a damage event an amount rewrite left at 0 is no event at all. The
+-- arms of `apply` that can answer 0 without preventing anything go through
+-- here; the prevention arms already answer Nothing at 0 (CR 615.6).
+-- (data/scenarios/damage-replacement's Benevolent Unicorn case for Scale; the
+-- rest are regression fences)
 dealing :: DamageEvent.DamageEvent -> Maybe ProposedEvent.ProposedEvent
 dealing de = if DamageEvent.amount de == 0 then Nothing else Just (ProposedEvent.WouldDealDamage de)
 
 -- CR 614.9 / 801.13a: this damage moved to a live destination, or dealt to no
--- one when the destination is outside the damage source's controller's range
--- (Replacement.sourceReaches).
+-- one when that is outside the damage source's controller's range.
 redirected :: GameState.GameState -> DamageEvent.DamageEvent -> Recipient.Recipient -> Maybe ProposedEvent.ProposedEvent
 redirected gs de live
   | Replacement.sourceReaches gs de live = dealing de {DamageEvent.target = live}
   | otherwise = Nothing
 
 -- CR 120.3 / 613.11: the keywords an effect has this damage dealt as though its
--- source had (Phyrexian Unlife), asked on the board the damage is dealt on, after
--- replacement (CR 120.4b) and before any of the batch is applied, so the pattern
--- reads the final recipient and its "as long as" reads life before the damage.
--- Proved by the scenarios cr-120-3-phyrexian-unlife-turns-damage-to-you-at-0-or-less-life-into-poison
--- and cr-120-3-everlasting-torment-deals-damage-to-a-creature-as-minus-one-counters.
+-- source had, asked on the board the damage is dealt on, after replacement (CR
+-- 120.4b) and before any of the batch is applied, so the pattern reads the
+-- final recipient and its "as long as" reads life before the damage.
+-- (cr-120-3-phyrexian-unlife-turns-damage-to-you-at-0-or-less-life-into-poison,
+-- cr-120-3-everlasting-torment-deals-damage-to-a-creature-as-minus-one-counters)
 asThough :: GameState.GameState -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
 asThough gs de = withRiders (Map.fromListWith (+) (fmap (\keyword -> (keyword, 1)) (Replacement.dealtAsThough gs de))) de
 
--- CR 120.4b: damage is dealt once replacement and prevention effects have
--- finished, so the riders of a source the batch turned face up (CR 708.8) are
--- read again then (damageEvent). Every other event keeps the riders it was
--- built with, and every amount stays as modified (CR 614.6). Proved by the
--- scenarios
--- reverse-polarity-counts-every-event-of-a-source-turned-face-up-dealing-them and
--- cr-702-2b-a-masked-vampire-nighthawk-dealt-damage-first-fights-with-deathtouch-and-lifelink.
+-- CR 120.4b: the riders of a source the batch turned face up (CR 708.8) are
+-- read again once replacement and prevention have finished. Every other event
+-- keeps the riders it was built with, and every amount stays as modified (CR
+-- 614.6).
+-- (reverse-polarity-counts-every-event-of-a-source-turned-face-up-dealing-them,
+-- cr-702-2b-a-masked-vampire-nighthawk-dealt-damage-first-fights-with-deathtouch-and-lifelink)
 asDealt :: GameState.GameState -> GameState.GameState -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
 asDealt before after de =
   let faceDown gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject (DamageEvent.source de) gs)
@@ -304,17 +285,16 @@ asDealt before after de =
 -- Which threads settle this round. A row that adds damage or moves it (CR
 -- 614.9), is its event's only effect and that nobody may decline asks no one
 -- anything (CR 616.1), so it goes ahead of every question. Otherwise the adding
--- thread's first question or choice (its chooser's CR 616.1 choice, else the
--- row's "may") takes its APNAP turn (CR 101.4), behind every thread whose first
--- question or choice is an earlier seat's (`threadShapes`). A thread with
+-- thread's first question or choice takes its APNAP turn (CR 101.4), behind
+-- every thread whose first is an earlier seat's (`threadShapes`). A thread with
 -- neither waits, its shield free to meet what is added.
 -- docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md.
--- Seats rank by `order` (settleThreads). Proved for a "may" by the scenario
--- blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist.
+-- Seats rank by `order` (settleThreads).
+-- (blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist)
 settlesFirst :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order tally gs threads =
   let (adds, lone, _, _, turn) = threadShapes order tally gs threads
-      -- settlingSeat's, off this walk's `turn`; see #11568.
+      -- settlingSeat's, off this walk's `turn`.
       seat thread = Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
       adding = filter adds threads
       earliest = Foldable.minimum (fmap seat adding)
@@ -326,28 +306,29 @@ settlesFirst order tally gs threads =
             else \thread -> (seat thread == earliest && adds thread) || maybe False (< earliest) (turn thread)
 
 -- Where a thread settling this round takes its turn (CR 101.4): the seat of its
--- first question or CR 616.1 choice, else its chooser's. Seats rank by `order`
--- (settleThreads). Proved by the scenarios
--- battletide-alchemist-on-another-player-s-damage-asks-in-its-controller-s-seat
--- and team/cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order.
+-- first question or CR 616.1 choice, else its chooser's. Seats rank by `order`.
+-- (battletide-alchemist-on-another-player-s-damage-asks-in-its-controller-s-seat,
+-- team/cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order)
 settlingSeat :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Int
 settlingSeat order tally gs threads =
   let (_, _, _, _, turn) = threadShapes order tally gs threads
    in \thread -> Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
 
--- What settlesFirst reads of each thread: whether a row of it adds or moves
--- damage; whether that row is its only one and nobody may decline it; whether
--- its chooser has a question or a CR 616.1 choice there; who has a question
--- there, CR 616.1's order choice aside, being its chooser for a CR 615.7
--- division and the controller of each row it may decline (Battletide
--- Alchemist's "may", CR 615.1a), whoever chooses there; and the seat of its
--- first question or choice. The chooser's comes
--- first when it has one, since its order choice precedes every row's "may";
--- otherwise the earliest seat with a "may" there; Nothing with no question.
+-- What settlesFirst reads of each thread, in order:
+--
+-- - whether a row of it adds or moves damage;
+-- - whether that row is its only one and nobody may decline it;
+-- - whether its chooser has a question or a CR 616.1 choice there;
+-- - who has a question there, CR 616.1's order choice aside: its chooser for a
+--   CR 615.7 division and the controller of each row it may decline (CR
+--   615.1a);
+-- - the seat of its first question or choice: the chooser's when it has one,
+--   since its order choice precedes every row's "may", else the earliest seat
+--   with a "may" there; Nothing with no question.
 threadShapes :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> [PlayerId.PlayerId], Replacement.DamageThread -> Maybe Int)
 threadShapes order tally gs threads =
   let delivers de row = Maybe.isJust (alsoDealt gs row de) || Foldable.any Replacement.redirects (Replacement.damageRewriteOf row)
-      -- One walk of the board's rows for every thread asked; see #11568.
+      -- One walk of the board's rows for every thread asked.
       affecting = Projection.replacementsAffecting gs
       rowsOf = threadRows affecting tally gs
       adds thread = Foldable.any (delivers (fst thread)) (rowsOf thread)
@@ -367,31 +348,30 @@ threadShapes order tally gs threads =
             pids -> Just (Foldable.minimum (fmap (Replacement.seatOf order) pids))
    in (adds, lone, chooses, askers, turn)
 
--- CR 615.1a / 614.9: who may decline this row (Battletide Alchemist's or Blood
--- of the Martyr's "may"), its controller; Nothing for a row nobody may decline.
+-- CR 615.1a / 614.9: who may decline this row, its controller; Nothing for a
+-- row nobody may decline.
 decliner :: ReplacementCandidate.ReplacementCandidate -> Maybe PlayerId.PlayerId
 decliner row = case ReplacementCandidate.effect row of
   ReplacementEffect.DamageR r | DamageR.optional r -> ReplacementCandidate.controller row
   _ -> Nothing
 
--- The rows reaching this damage that their controller may decline, whose
--- answer is that player's for this recipient alone (Replacement.oneThreadPerRecipient):
--- every one on joined parts, and on a lone part only those already answered
--- for this source and recipient in the batch (Replacement.earlierAnswer),
--- whose answer covers it. Proved by the scenarios
--- battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers
--- and battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player.
+-- The rows reaching this damage that their controller may decline, whose answer
+-- is that player's for this recipient alone
+-- (Replacement.oneThreadPerRecipient): every one on joined parts, and on a lone
+-- part only those already answered for this source and recipient in the batch,
+-- whose answer covers it.
+-- (battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers,
+-- battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player)
 declinable :: Replacement.Tally -> GameState.GameState -> Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId
 declinable tally gs joined de =
   let event = ProposedEvent.WouldDealDamage de
       answered row = joined || Maybe.isJust (Replacement.earlierAnswer tally row event)
    in Set.fromList (fmap ReplacementCandidate.identity (filter (\row -> Maybe.isJust (decliner row) && answered row) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs event)))
 
--- The rows still applicable to a thread: those CR 614.5 has not spent on it
--- and no earlier answer in the batch declined (Replacement.declinedEarlier) or
--- passed over (Replacement.withoutPassedOver, kept to agree with what
--- Step.freshCandidates offers; no scenario tells it apart here),
--- `affecting` being Projection.replacementsAffecting of `gs`.
+-- The rows still applicable to a thread: those CR 614.5 has not spent on it and
+-- no earlier answer in the batch declined or passed over (withoutPassedOver
+-- agrees with what Step.freshCandidates offers; no scenario tells it apart
+-- here). `affecting` must be Projection.replacementsAffecting of `gs`.
 threadRows :: [Projection.AffectingRow] -> Replacement.Tally -> GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
 threadRows affecting tally gs (de, spent) =
   let event = ProposedEvent.WouldDealDamage de
@@ -404,7 +384,7 @@ threadRows affecting tally gs (de, spent) =
 -- question of the second's (CR 616.1, `landsFor`) or, choosing there, rows
 -- whose order shows (Replacement.interchangeable). The first is the teammate
 -- whose turn the adding thread takes, its decliner where only a "may" asks
--- there. The team scenarios named cr-805-6-damage-* prove it.
+-- there. (the team scenarios named cr-805-6-damage-*)
 teamOrderMatters :: Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> [PlayerId.PlayerId] -> Bool
 teamOrderMatters tally gs threads team =
   let (_, lone, chooses, askers, _) = threadShapes (Game.apnapOrder gs) tally gs threads
@@ -442,18 +422,12 @@ landsFor gs pid de row =
   Foldable.any ((== Just pid) . Replacement.chooserOf gs . ProposedEvent.WouldDealDamage) (alsoDealt gs row de)
     || Foldable.any Replacement.redirects (Replacement.damageRewriteOf row)
 
--- CR 701.19c: a standing prohibition (Hurr Jackal) or a printed static one
--- (RestrictedAction.Regenerate) forbids regeneration of the permanent it names,
--- whatever the destruction's cause supplied. The shield is still created and
--- "not applied": Replacement.admits refuses the candidate, so CR 616.1 never
--- offers it and the shield is never spent.
+-- CR 701.19c: a prohibition forbids regeneration of the permanent it names,
+-- whatever the destruction's cause supplied. The shield is still created:
+-- Replacement.admits refuses the candidate, so it is never spent.
 --
--- One-directional: a prohibition can only turn Regenerable into
--- CantBeRegenerated.
---
--- Read off the board applyReplacementsIn is about to gather from (`asOf` when
--- the caller supplied one, else the live state), so a CR 608.2f batch cannot
--- see the two disagree about which board they are on.
+-- `gs` must be the board applyReplacementsIn is about to gather from (`asOf`
+-- when the caller supplied one, else the live state).
 strengthen :: GameState.GameState -> ObjectId.ObjectId -> Regenerability.Regenerability -> Regenerability.Regenerability
 strengthen gs oid regenerability =
   if Set.member oid (RestrictedCreatures.prohibited Prohibition.Regenerate [oid] gs)

@@ -74,13 +74,12 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
--- CR 607.5: the abilities a permanent spell entering as a copy acquires "can't be
--- linked to any other ability", so nothing paid for its own instances of a
--- keyword, nor promised for a gift, answers for a copied one, an identical one
--- included. Granted instances are no part of the copy (CR 707.2) and keep
--- theirs; Parun.Engine.Stack.settlePromises settles those. The scenarios
--- cr-607-5-prison-barricade-kicked-for-its-own-kicker-enters-as-faerie-squadron-without-counters
--- and data/scenarios/copy/cr-607-5-*-entering-as-* prove it.
+-- CR 607.5: nothing paid for a permanent spell's own instances of a keyword,
+-- nor promised for a gift, answers for one it acquires entering as a copy, an
+-- identical one included. Granted instances are no part of the copy (CR 707.2)
+-- and keep theirs.
+-- (cr-607-5-prison-barricade-kicked-for-its-own-kicker-enters-as-faerie-squadron-without-counters,
+-- data/scenarios/copy/cr-607-5-*-entering-as-*)
 unlinkLostPayments :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unlinkLostPayments oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
@@ -96,11 +95,11 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
           PlayerChoice.SecretChooser -> True
           PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (ObjectChoices.players (Object.chosen obj))
-        -- A payment naming no instance was for the spell's own: nothing
-        -- grants the other keywords linksCastPayment lists with a part that
-        -- functions on the battlefield (CR 400.7b). The scenario
-        -- cr-400-7b-an-air-elemental-evoked-under-ashling-entering-as-grizzly-bears-is-sacrificed
-        -- proves the granted half.
+        -- A payment naming no instance was for the spell's own: nothing grants
+        -- the other keywords linksCastPayment lists with a part that functions
+        -- on the battlefield (CR 400.7b).
+        -- (cr-400-7b-an-air-elemental-evoked-under-ashling-entering-as-grizzly-bears-is-sacrificed
+        -- for the granted half)
         castKept keyword = not (Keyword.linksCastPayment keyword) || Foldable.any granted (Object.castInstance obj)
         castUsing = Monad.mfilter castKept (Object.castUsing obj)
         settled =
@@ -113,33 +112,28 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
      in gs {GameState.objects = Map.insert oid settled (GameState.objects gs)}
 
 -- CR 607.5: the abilities a permanent entering as a copy acquires aren't linked
--- to what its own as-enters exile took before the copy was made (The Mimeoplasm
--- entering as Sutured Ghoul, or as another The Mimeoplasm). Those links alone:
--- CR 607.2q links the cards exiled to pay for a spell to whatever the permanent
--- it becomes has. The scenarios
--- copy/cr-607-5-the-mimeoplasm-entering-as-* prove it.
+-- to what its own as-enters exile took before the copy was made. Those links
+-- alone: CR 607.2q's go to whatever the permanent has.
+-- (copy/cr-607-5-the-mimeoplasm-entering-as-*)
 unlinkEntryExiles :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unlinkEntryExiles oid gs =
   let its link = ExileLink.source link == oid && ExileLink.ability link == Just Binding.entryExileLink
    in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Map.filter (not . its) (Links.exiledWith (GameState.links gs))}}
 
--- CR 303.4f for an object that is an Aura only once its entry loop has run
--- (Copy Enchantment, CR 707.5, 614.12a) or only once it is placed, under CR
--- 611.2e's entry rider (Bronzehide Lion). changeZoneWithCause's gate asks the
--- same question BEFORE the move, of an object already an Aura; this asks it of
--- whatever entered unattached, through the projection, where the copy the loop
--- stamped lives.
+-- CR 303.4f for an object that is an Aura only once its entry loop has run (CR
+-- 707.5, 614.12a) or only once it is placed (CR 611.2e), read through the
+-- projection, where the copy the loop stamped lives. An object already an Aura
+-- is asked BEFORE the move, by changeZoneWithCause's gate.
+-- (data/scenarios/copy's "CR 303.4f Copy Enchantment copying a Curse enchants
+-- the player its controller chooses")
 --
 -- Answers False for CR 303.4g, nothing legal to enchant; the caller unmakes the
--- entry. MINUS what enters or leaves beside it (Attach.hostStands): the
--- scenario
--- aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard.
--- data/scenarios/copy's "CR 303.4f Copy Enchantment copying a Curse enchants
--- the player its controller chooses" proves the player half (CR 702.5d).
+-- entry. MINUS what enters or leaves beside it (Attach.hostStands).
+-- (aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard)
 --
--- CR 303.4f / 303.4i: `seat` is the choice the effect putting it there
--- specified (EntryRiders.attachedTo), given the entrant, the board and the
--- legal hosts; Nothing leaves it to the player it enters under.
+-- CR 303.4i: `seat` is the choice the effect putting it there specified, given
+-- the entrant, the board and the legal hosts; Nothing leaves it to the player
+-- it enters under.
 seatEnteringAura :: Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
 seatEnteringAura seat batch oid = do
   gs <- State.get
@@ -155,8 +149,8 @@ seatEnteringAura seat batch oid = do
       chosen <- case seat of
         Nothing -> Attach.chooseEntryHost controller oid hosts
         Just choose -> choose oid board hosts
-      -- THE TAG the enchant slot produced, for changeZoneWithCause's reason:
-      -- Sba.stillLegalEnchant compares the (pool, tag) pair.
+      -- Sba.stillLegalEnchant compares the (pool, tag) pair, so the TAG the
+      -- enchant slot produced is kept.
       case chosen >>= \h -> Attach.entryAttachmentFor controller oid h board of
         Nothing -> pure False
         Just recipient -> do
@@ -165,12 +159,9 @@ seatEnteringAura seat batch oid = do
     _ -> pure True
 
 -- CR 614.12b: what each member of the batch not yet moved will have to
--- sacrifice as it enters, and out of which permanents -- read off its own rows
--- as it would exist on the battlefield (CR 614.12), under the player it enters
--- under. Only `chooser`'s: the rule constrains "that player"'s choices by the
--- costs of that player's effects, so another player's unpayable member narrows
--- nothing here. A regression fence, not a proof: no effect in data/cards/ moves
--- two players' PayToEnter cards in one batch (Second Sunrise would).
+-- sacrifice as it enters, and out of which permanents, read off its own rows as
+-- it would exist on the battlefield (CR 614.12). Only `chooser`'s: another
+-- player's unpayable member narrows nothing here. A regression fence.
 pendingSacrifices :: PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, [ObjectId.ObjectId])]
 pendingSacrifices chooser gs = do
   (member, controller) <- Map.toAscList (Scratch.enteringPending (GameState.scratch gs))
@@ -185,16 +176,14 @@ pendingSacrifices chooser gs = do
   (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
   pure (count, Replacement.sacrificeCandidatesOnEntry chooser member criterion gs)
 
--- CR 614.12b: can `chooser`'s members still to come pay for their entries out of
--- this board (pendingSacrifices), none of them with a permanent `entering`
--- names (CR 614.13a)?
+-- CR 614.12b: can `chooser`'s members still to come pay for their entries out
+-- of this board, none of them with a permanent `entering` names (CR 614.13a)?
 pendingPayable :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 pendingPayable entering chooser gs = Replacement.jointlyPayable (fmap (fmap (filter (not . entering))) (pendingSacrifices chooser gs))
 
 -- CR 614.12b: the board an entry choice would leave, for pendingPayable to read
--- before the choice is made. What was chosen can be why another permanent pays:
--- the counter a duration lasts by (endLapsed), or the Ashaya, Soul of the Wild
--- that makes a creature a Forest.
+-- before the choice is made. What was chosen can be why another permanent pays,
+-- so endLapsed runs over it.
 withoutPermanents :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withoutPermanents gone gs = endLapsed gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
 
@@ -202,20 +191,17 @@ withoutCounters :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind K
 withoutCounters taken gs =
   endLapsed (Map.foldrWithKey (\oid kinds board -> Map.foldrWithKey (Counters.removeCountersPure Nothing oid) board kinds) gs taken)
 
--- CR 611.2: end each duration an entry choice has just ended ("for as long as",
--- "until this creature leaves the battlefield"), before the next member of the
--- batch reads the board. A duration yet to begin (CR 611.2b) is left for
--- Expiry.sweepConditional, which knows the resolution. The scenarios
--- cr-611-2b-a-land-sin-took-the-flood-counter-from-is-no-island-to-soldevi-excavations
--- and cr-611-2a-a-land-is-no-forest-to-heart-of-yavimaya-once-another-takes-gaea-s-liege
--- prove it.
+-- CR 611.2: end each duration an entry choice has just ended, before the next
+-- member of the batch reads the board. A duration yet to begin (CR 611.2b) is
+-- left for Expiry.sweepConditional, which knows the resolution.
+-- (cr-611-2b-a-land-sin-took-the-flood-counter-from-is-no-island-to-soldevi-excavations,
+-- cr-611-2a-a-land-is-no-forest-to-heart-of-yavimaya-once-another-takes-gaea-s-liege)
 endLapsed :: GameState.GameState -> GameState.GameState
 endLapsed = Expiry.sweep Expiry.Settle
 
--- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and is that
--- face an instant or sorcery? Reads Game.cardOf, the card the EntersTransformed
--- arm read to write the face: the rule asks about "the card that represents that
--- spell", and for a copy (CR 707.10g) the copied card.
+-- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and
+-- is that face an instant or sorcery? Off Game.cardOf, for a copy (CR 707.10g)
+-- the copied card.
 showsInstantBackFace :: ObjectId.ObjectId -> GameState.GameState -> Bool
 showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
   shown <- Game.lookupObject oid gs >>= Object.face
@@ -225,24 +211,20 @@ showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
 -- CR 310.9a: a battle's controller chooses its protector as it enters. A no-op
 -- for all but a battle.
 --
--- NOT a replacement effect, unlike the defense counters it enters beside: CR
--- 310.4b calls those one and CR 310.9a does not. As an EntryRewrite it would
--- share ReplacementBucket.Other with them, and CR 616.1e would have the
--- controller ORDER the two, a prompt the rules never offer.
+-- NOT a replacement effect, unlike the defense counters it enters beside (CR
+-- 310.4b): as an EntryRewrite it would share ReplacementBucket.Other with them,
+-- and the controller would be asked to ORDER the two (CR 616.1e).
 --
--- Run after the loop, so CR 614.12's characteristics have settled: a permanent
--- that entered as a copy of a Siege (CR 707.5) designates by the copy's battle
--- types.
+-- Run after the loop, so CR 614.12's characteristics have settled: a copy of a
+-- Siege (CR 707.5) designates by the copy's battle types.
 designateProtector :: ObjectId.ObjectId -> Game.Type.Game ()
 designateProtector oid = do
   gs <- State.get
   let pc = Projection.project oid gs
   Monad.when (Battle.isBattle pc) $ case Projection.controllerOf oid gs of
-    -- Unreachable, and defensive for the entry rewrites' reason: the object is
-    -- materialized on the battlefield before this runs, so controllerOf falls
-    -- back to its owner. Designates NOBODY rather than conjuring a player -- CR
-    -- 310.11 is exactly the rule for a battle with no protector, and repairs this
-    -- at the next state-based action check.
+    -- Unreachable: the object is materialized on the battlefield before this
+    -- runs, so controllerOf falls back to its owner. Designates NOBODY, which
+    -- CR 310.11 repairs at the next state-based action check.
     Nothing -> pure ()
     Just controller -> do
       picked <- Battle.designateProtector pc controller oid Seq.empty
@@ -281,8 +263,8 @@ queueInstead origin applied candidate oid effects =
         }
 
 -- CR 611.2e: one of the instruction's "is" effects over the permanent just
--- placed, stored as a resolution's continuous effect would be (CR 611.2a's
--- indefinite duration, CR 613.7b's fresh timestamp).
+-- placed, stored as a resolution's continuous effect would be (CR 611.2a,
+-- 613.7b).
 storeEntryEffect :: ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> GameState.GameState
 storeEntryEffect entered gs (source, modification) =
   let (ts, gs1) = Game.freshTimestamp gs
@@ -297,16 +279,16 @@ storeEntryEffect entered gs (source, modification) =
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs1)}}
 
--- CR 400.7: an object put into the zone it is already in does not change zones
--- and stays the object it was. The per-player piles compare the HOLDER against
--- the owner (CR 400.3): after CR 701.12a's ownership exchange a card can sit in
--- a graveyard that is not its owner's, and that move is a real one. Exhaustive
--- arms rather than a wildcard, so a new zone has to answer.
+-- CR 400.7: an object put into the zone it is already in stays the object it
+-- was. The per-player piles compare the HOLDER against the owner (CR 400.3):
+-- after CR 701.12a's ownership exchange a card can sit in a graveyard that is
+-- not its owner's, and that move is a real one. No wildcard, so a new zone has
+-- to answer.
 --
 -- Staying in a library still puts the card where the instruction said
--- (stayPut). Exile and the command zone answer False and keep the move, since
--- the object "becomes a new object" (CR 400.8, 400.10); Game.leftOrigin keeps
--- the logged move from reading as a departure.
+-- (stayPut). Exile and the command zone answer False and keep the move, the
+-- object becoming a new one (CR 400.8, 400.10); Game.leftOrigin keeps the
+-- logged move from reading as a departure.
 alreadyIn :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> GameState.GameState -> Bool
 alreadyIn oid obj dest gs =
   let heldByOwner = Game.pileHolderOf oid gs == Just (Object.owner obj)
@@ -325,13 +307,12 @@ alreadyIn oid obj dest gs =
 -- was. A library card is reordered instead (Wan Shi Tong, All-Knowing's
 -- ruling), to the stated end or by CR 701.24a's shuffle where a redirect said
 -- so, and answered by its id, so a caller's CR 401.7 depth sinks it. A redirect
--- to a stated end is noted for CR 401.4's arrangement, as changeZoneWithCause
--- notes one that moves (Parun.ZoneChangeSpec's Wheel of Sun and Moon over Tome
--- Scour).
+-- to a stated end is noted for CR 401.4's arrangement (Parun.ZoneChangeSpec's
+-- Wheel of Sun and Moon over Tome Scour).
 --
 -- CR 701.20d / 701.20e: a revealed or looked-at card that is reordered becomes
 -- a new object, so it is re-minted where it now lies, still unlogged.
--- data/scenarios/zone-change's Threats Undetected scenario proves it.
+-- (data/scenarios/zone-change's Threats Undetected scenario)
 stayPut :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe (Maybe Cause.Cause) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 stayPut oid obj requestedDest position shuffling = case Object.zone obj of
   Zone.Library -> do
@@ -353,13 +334,12 @@ stayPut oid obj requestedDest position shuffling = case Object.zone obj of
 -- are about to move too (Scratch.contested). Each object's controller (its
 -- owner off the battlefield) chooses the one move that happens; the answer is
 -- the set kept for the check, whose moves here are skipped. Never elided: one
--- move fires the other's triggers and not its own. Parun.ScenarioSpec's
--- data/scenarios/game-outcome/cr-616-1-lich-s-mirror-* pair proves both
--- answers.
+-- move fires the other's triggers and not its own. (Parun.ScenarioSpec's
+-- data/scenarios/game-outcome/cr-616-1-lich-s-mirror-* pair)
 --
--- Asked for a whole batch at once, in APNAP order of the choosers (CR 616.1's
--- last sentence, 101.4), which Parun.DepartureSpec proves. An answer is
--- recorded, so a later move of the same object is not asked again.
+-- Asked for a whole batch at once, in APNAP order of the choosers (CR 101.4)
+-- (Parun.DepartureSpec). An answer is recorded, so a later move of the same
+-- object is not asked again.
 contestedKept :: [ObjectId.ObjectId] -> Game.Type.Game (Set.Set ObjectId.ObjectId)
 contestedKept oids = do
   gs <- State.get
@@ -377,11 +357,11 @@ contestedKept oids = do
   after <- State.gets (Scratch.contested . GameState.scratch)
   pure (Set.fromList (filter (\oid -> Map.lookup oid after == Just Nothing) oids))
 
--- CR 400.7k / 702.35c: "effects referencing the discarded card can find" what a
--- madness card not cast became, in a public zone: every stack object holding its
--- exile id `old`. A declared target is no such reference and stays on the object
--- CR 400.7 ended (CR 608.2b), its slots left unrenamed, a fence. No trigger waits unstacked here, CR 603.3b
--- having stacked them all ahead of this resolution.
+-- CR 400.7k / 702.35c: every stack object holding a madness card's exile id
+-- `old` finds what the card not cast became. A declared target is no such
+-- reference and stays on the object CR 400.7 ended (CR 608.2b), its slots left
+-- unrenamed, a fence. No trigger waits unstacked here, CR 603.3b having stacked
+-- them all ahead of this resolution.
 findDeclinedMadness :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 findDeclinedMadness old new gs =
   let follow oid =
@@ -401,10 +381,8 @@ queueEntryEffect pending g =
 
 -- CR 614.1c / 616.1f: run an as-enters rewrite's work where it applies, inside
 -- the entry loop, so the search for applicable effects repeats over what it
--- left (a text box exchanged by Deadpool, Trading Card). Alone: what else is
--- queued (EntryRewrite.EntersAttacking's CR 508.4 entry into combat) waits for
--- the entry, a fence no scenario observes. A road whose Settle reaches no
--- resolver leaves it queued.
+-- left. Alone: what else is queued waits for the entry, a fence no scenario
+-- observes. A road whose Settle reaches no resolver leaves it queued.
 runEntryEffectNow :: Settle.Settle -> PendingEntryEffect.PendingEntryEffect -> Game.Type.Game ()
 runEntryEffectNow settle pending = do
   let setQueue q g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = q}}

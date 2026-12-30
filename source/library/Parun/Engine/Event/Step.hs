@@ -45,47 +45,38 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 -- The candidates `loop` offers this event, on the right: every applicable row,
--- minus CR 614.5's already-applied set and the exclusions below. `affecting` is
--- Replacement.applicable's.
+-- minus CR 614.5's already-applied set and the exclusions below.
 --
 -- On the left, the rows withheld because the batch already spent them on this
--- source and recipient: an optional row its controller let through
--- (Replacement.declinedEarlier), and a ceiling used up (Replacement.ceilingLeft
--- at 0). Each has had its CR 614.5 opportunity on this event, so `loop` records
--- it as applied and a part moved off later carries it. The other exclusions
--- record nothing: `unused` is that record already; a sibling (CR 614.12) and a
--- row with no card component left (CR 731.3e) never reach the event; and a
--- share of 0 (CR 615.7, Replacement.allocatedOut) means the countdown's whole
--- remainder went to other events, and what those leave of it comes back
--- (Deal.reopened). Proved by the scenarios
--- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player
--- and
--- hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature.
+-- source and recipient: an optional row its controller let through, and a
+-- ceiling used up. Each has had its CR 614.5 opportunity on this event, so
+-- `loop` records it as applied and a part moved off later carries it. The other
+-- exclusions record nothing: `unused` is that record already; a sibling (CR
+-- 614.12) and a row with no card component left (CR 731.3e) never reach the
+-- event; and a share of 0 (CR 615.7) means the countdown's whole remainder went
+-- to other events, and what those leave of it comes back (Deal.reopened).
+-- (battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player,
+-- hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature)
 freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> ([ReplacementCandidate.ReplacementCandidate], [ReplacementCandidate.ReplacementCandidate])
 freshCandidates affecting asOf gs batch allowances applied prevented split event =
-  -- From scratch each iteration: collect against the CURRENT state (or, for a
-  -- CR 608.2f batch, the state the batch began in), minus CR 614.5's
-  -- already-applied set, and the rows spent on the event a running drain's
-  -- effects replace (Scratch.spentReplacements). Re-collecting is what makes CR
-  -- 616.2 work.
+  -- From scratch each iteration, against the CURRENT state (or, for a CR
+  -- 608.2f batch, the state the batch began in): re-collecting is what makes CR
+  -- 616.2 work. CR 614.5's exclusions include the rows spent on the event a
+  -- running drain's effects replace.
   let spent = Scratch.spentReplacements (GameState.scratch gs)
       unused candidate = not (Set.member (ReplacementCandidate.identity candidate) applied || Set.member (ReplacementCandidate.identity candidate) spent)
       -- CR 614.12: a permanent entering BESIDE this event's subject contributes
-      -- nothing: its static abilities do not already exist. The subject's OWN
-      -- abilities are untouched, because `batch` never holds it (see
-      -- applyReplacementsIn).
+      -- nothing. The subject's OWN abilities are untouched, because `batch`
+      -- never holds it.
       --
       -- Filtered by SOURCE, which reaches only the permanent segment of
-      -- `collect`: a floating row's source is a spell or ability with a new id,
-      -- never one in a batch of entering permanents.
+      -- `collect`: a floating row's source is a spell or ability with a new id.
       --
       -- The only seam the exclusion is enforced at for a permanent's entering
-      -- counters, which are settled by rows offered against WouldEnter here
-      -- (see addEnteringCounters). data/scenarios/replacement's "CR 614.12 a
-      -- Corpsejack Menace reanimated beside a modular creature doubles nothing"
-      -- proves it.
+      -- counters. (data/scenarios/replacement's "CR 614.12 a Corpsejack Menace
+      -- reanimated beside a modular creature doubles nothing")
       notSibling candidate = not (Set.member (ReplacementCandidate.source candidate) batch)
-      -- CR 731.3e: once every card component is split off, a row reaching only
+      -- CR 731.3e: with every card component split off, a row reaching only
       -- them has nothing left to move.
       cardsLeft candidate = Map.null split || not (Foldable.all (\x -> Map.member x split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
       answered candidate = Replacement.declinedEarlier prevented candidate event || Replacement.ceilingLeft gs prevented candidate event == Just 0
@@ -97,8 +88,8 @@ freshCandidates affecting asOf gs batch allowances applied prevented split event
 -- CR 616.1 / 608.2f: one action creating through several createTokens calls
 -- (Event.together) is one event with one order, so of the rows the player
 -- already ordered for it only the earliest is offered, beside any row new to
--- it. Every row, outside such an action. Proved by the scenario
--- mirrormind-crowns-on-two-creatures-are-ordered-once-for-multiversal-incursion-s-copies.
+-- it. Every row, outside such an action.
+-- (mirrormind-crowns-on-two-creatures-are-ordered-once-for-multiversal-incursion-s-copies)
 inCreationOrder :: GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 inCreationOrder gs event bucket = case event of
   ProposedEvent.WouldCreateTokens _ pid _ ->
@@ -119,8 +110,7 @@ noteCreationOrder event candidate = case event of
   _ -> pure ()
 
 -- CR 731.3e: the printings of the card components of the merged permanent a zone
--- change moves, which a row reaching only cards splits off. Empty for any other
--- event or object.
+-- change moves, which a row reaching only cards splits off.
 cardPrintings :: GameState.GameState -> ProposedEvent.ProposedEvent -> [PrintingId.PrintingId]
 cardPrintings gs event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ ->
@@ -132,8 +122,7 @@ cardPrintings gs event = case event of
   _ -> []
 
 -- The covered half of a split, rejoined with its residue when the cover moved it
--- nowhere: same recipient and every other field but the amount, so the one event
--- Replacement.oneEventPerRecipient would make of them. Nothing otherwise.
+-- nowhere: every field but the amount the same.
 rejoinUnmoved :: ProposedEvent.ProposedEvent -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent
 rejoinUnmoved covered rest = case (covered, rest) of
   (ProposedEvent.WouldDealDamage front, ProposedEvent.WouldDealDamage residue)
@@ -147,10 +136,8 @@ rejoinUnmoved covered rest = case (covered, rest) of
 -- object, not to the resolving ability (CR 607.2a).
 --
 -- A later rewrite that moves the destination back OUT of exile clears the link;
--- one that leaves an already-exile destination alone changes nothing. Neither
--- of those two arms is proven: Rest in Peace beside Yawgmoth's Testament's row
--- reaches the first, and beside Whip of Erebos's the second, but no test reads
--- the link after either.
+-- one that leaves an already-exile destination alone changes nothing. No test
+-- reads the link after either.
 exiledByAfter :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId -> Maybe ObjectId.ObjectId
 exiledByAfter candidate before after exiledBy =
   case (fmap ZoneChange.to (Replacement.asZoneChange before), fmap ZoneChange.to (Replacement.asZoneChange after)) of
@@ -161,10 +148,8 @@ exiledByAfter candidate before after exiledBy =
 
 -- CR 122.1 / 614.1a: the counters the object arrives with, each with who puts
 -- it. A row that moved the destination replaces the tally with its own, so
--- counters stated for one destination never follow the object to another; a row
--- that left the destination alone leaves the tally alone. data/scenarios'
--- goliath-daydreamer-exiles-an-instant pair of casts proves the first arm; no
--- board reaches a second redirect.
+-- counters stated for one destination never follow the object to another.
+-- (data/scenarios' goliath-daydreamer-exiles-an-instant pair of casts)
 --
 -- CR 608.2h: the amounts are evaluated once, as the row applies, in the row's
 -- Context (CR 109.5). The putter is the row's controller, else the owner.
@@ -183,15 +168,12 @@ arrivingAfter gs candidate before after arriving =
         )
     _ -> arriving
 
--- CR 701.24: did the row that just applied say to shuffle? Read off the
--- candidate rather than off the event, a shuffle leaving no mark on the
--- proposed event.
+-- CR 701.24: did the row that just applied say to shuffle?
 --
 -- Once True, always True (CR 701.24c): a second redirect that names no shuffle
 -- cannot take back the first one's.
 --
--- One arm per constructor and no wildcard, so that a new arm carrying a shuffle
--- fails the build rather than doing nothing.
+-- No wildcard, so that a new arm carrying a shuffle fails the build.
 shufflesAfter :: ReplacementCandidate.ReplacementCandidate -> Bool
 shufflesAfter candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.ZoneChangeR zoneChangeR -> ZoneChangeR.shuffling zoneChangeR
@@ -220,51 +202,38 @@ shufflesAfter candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.PhaseR _ -> False
 
 -- CR 615.12: apply one chosen PREVENTION effect to damage that can't be
--- prevented. The event comes back undiminished, and what each arm below does is
--- only the rule's "any additional effects they have will take place".
+-- prevented. The event comes back undiminished, and each arm does only the
+-- rule's "additional effects".
 --
 -- No `consume` and no `setShield` in any arm (CR 615.12's last sentence), but
--- for a CR 614.15 self-replacement: its one event is this one, and it stands as
--- no shield for the next. The scenario
--- power-leak-leaves-no-shield-when-damage-cant-be-prevented proves it.
+-- for a CR 614.15 self-replacement: its one event is this one.
+-- (power-leak-leaves-no-shield-when-damage-cant-be-prevented)
 --
--- One arm per DamageRewrite constructor, so that a new prevention rewrite
--- carrying an additional effect breaks the build here. The arms
--- `Replacement.prevents` refuses are unreachable, since
--- `Replacement.inertPrevention` answers Just only for a rewrite that prevents.
+-- No wildcard, so that a new prevention rewrite carrying an additional effect
+-- breaks the build here.
 applyInertly :: ReplacementCandidate.ReplacementCandidate -> DamageRewrite.DamageRewrite (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
 applyInertly candidate rewrite event = do
   Monad.when (ReplacementCandidate.origin candidate == ReplacementOrigin.SelfReplacement) (Replacement.consume (ReplacementCandidate.identity candidate))
   case rewrite of
-    -- CR 122.1c's counter comes off here as well, once the batch is settled
+    -- CR 122.1c's counter comes off once the batch is settled
     -- (Replacement.shieldsApplied).
     DamageRewrite.PreventRemovingShieldCounter -> pure ()
-    -- Rock Hydra's ruling: "you still remove a +1/+1 counter from it for each 1
-    -- damage dealt". `removeCounters` stops at the counters there are.
+    -- Rock Hydra's ruling.
     DamageRewrite.PreventRemovingCounters kind -> case event of
       ProposedEvent.WouldDealDamage de -> Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) kind (DamageEvent.amount de)
       _ -> pure ()
-    -- CR 615.7's countdown shield has no additional effect of its own; its
-    -- remaining amount is exactly the "existing damage prevention shield" the
-    -- rule's last sentence protects.
+    -- CR 615.7: the shield's remaining amount stands.
     DamageRewrite.PreventNext _ -> pure ()
-    -- CR 615.10's static shield stores nothing and carries no additional effect
-    -- of its own either; a CR 615.5 rider printed beside it rides the CANDIDATE,
-    -- as Fog's does below.
+    -- CR 615.10. A CR 615.5 rider printed beside it rides the CANDIDATE.
     DamageRewrite.PreventAllBut _ -> pure ()
-    -- CR 702.64a's ceiling stores nothing either, for the arm above's reason.
+    -- CR 702.64a.
     DamageRewrite.PreventUpTo _ _ -> pure ()
-    -- Gisela's half stores nothing and carries no additional effect either.
     DamageRewrite.PreventHalf _ -> pure ()
-    -- Fog's blanket prevention likewise carries nothing beyond the prevention:
-    -- CR 615.5's authored rider rides on the CANDIDATE rather than on the
-    -- rewrite, so it is `loop`'s business above -- which queues it through
-    -- `preventionBy` -- and not this fold's. Phantom Tiger's counter comes off
-    -- that way rather than here.
+    -- CR 615.5's rider rides on the CANDIDATE, not the rewrite, so `loop` queues
+    -- it.
     DamageRewrite.PreventAll -> pure ()
-    -- Unreachable: `Replacement.prevents` refuses these three, so no inert
-    -- application ever reaches them. CR 614.1a's replacements are not preventions
-    -- and are applied in full to unpreventable damage.
+    -- Unreachable: `Replacement.prevents` refuses these. CR 614.1a's replacements
+    -- are applied in full to unpreventable damage.
     DamageRewrite.Scale _ -> pure ()
     DamageRewrite.Redirect _ -> pure ()
     DamageRewrite.RedirectNext _ _ -> pure ()
@@ -275,18 +244,16 @@ applyInertly candidate rewrite event = do
     DamageRewrite.HealSourceFirst -> pure ()
   pure (Just event)
 
--- CR 614.5: the rows a replacement's own new events are not offered to -- those
--- already applied to the event it replaced, and itself.
+-- CR 614.5: the rows a replacement's own new events are not offered to.
 spentWith :: ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 
 -- CR 614.5 across a copy made as an object enters or is turned face up. The
 -- abilities it brings are new effects, each with its own opportunity (CR 707.5,
 -- 708.11), even one equal by value to a row of the object's own that already
--- applied or was declined (The Mimeoplasm copying a The Mimeoplasm).
--- CandidateId names a row by its value, so a copy leaves the object's own rows
--- unspent, whosever row made it, `before` and `after` being the boards around
--- its application.
+-- applied or was declined. CandidateId names a row by its value, so a copy
+-- leaves the object's own rows unspent, whosever row made it, `before` and
+-- `after` being the boards around its application.
 --
 -- The object's own row counts only where applying it changed the copy or what
 -- is in exile: otherwise the same offer comes back, and spending the row there
@@ -297,10 +264,8 @@ spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 -- layer 3 applies over the copy (CR 612.5, 613.1c), so none of its rows gets a
 -- second opportunity.
 --
--- The scenarios
--- copy/cr-607-5-the-mimeoplasm-entering-as-another-copies-again-from-new-exiles
--- and copy/cr-614-5-a-* prove it, and entry-replacement/cr-614-5-deadpool-* the
--- exchange.
+-- (copy/cr-607-5-the-mimeoplasm-entering-as-another-copies-again-from-new-exiles,
+-- copy/cr-614-5-a-*, and entry-replacement/cr-614-5-deadpool-* for the exchange)
 spentUnlessCopied :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentUnlessCopied before after candidate event applied =
   let -- The stored copies included, a copy with a duration being one.

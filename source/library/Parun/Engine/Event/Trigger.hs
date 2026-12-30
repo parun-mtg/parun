@@ -1,11 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- The trigger scan (CR 603.2, CR 603.10): which abilities trigger on a batch of
--- events, the look-back and batch scoping that decide where a source is read
--- from, delayed triggers coming due, and the state triggers. Asks
--- Parun.Engine.Event.Match per condition and Parun.Engine.Event.Binding per
--- match. Split out of Parun.Engine.Event.Core for size; nothing here raises an
--- event, so it sits beside the loop rather than above it.
+-- events, delayed triggers coming due, and the state triggers. Nothing here
+-- raises an event.
 module Parun.Engine.Event.Trigger where
 
 import Control.Monad ((>=>))
@@ -210,18 +207,14 @@ import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- CR 603.10's "objects that exist immediately after an event", taken of the
--- whole battlefield rather than as a diff: only a full reading tells
--- "unchanged" from "not there".
+-- CR 603.10's "objects that exist immediately after an event": the whole
+-- battlefield rather than a diff, since only a full reading tells "unchanged"
+-- from "not there". Projected once for the whole board, for cost, and again
+-- where the event earned a player a designation (CR 702.131d, CR 702.195c).
 --
--- Projected ONCE for the whole board, since Projection.project reruns the
--- whole-board gather fold on every call. Twice where the event earned a player
--- a designation, which CR 702.131d and CR 702.195c apply first.
---
--- CR 611.2b: a duration the event itself ended is over by then, though the
--- settle has yet to sweep it.
--- data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json
--- proves it.
+-- CR 611.2b: swept first, since a duration the event itself ended is over by
+-- then.
+-- (data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json)
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidates unswept =
   let gs = Expiry.sweep Expiry.Settle unswept
@@ -232,8 +225,7 @@ battlefieldCandidates unswept =
         Just designated -> sampled (Projection.projectAll designated) designated
 
 -- The same sample over a board and grant list the caller already took of that
--- same `gs`, a permanent the board misses projected afresh
--- (Projection.projectGiven).
+-- same `gs`.
 battlefieldCandidatesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidatesGiven pcs grants gs =
   Map.fromList
@@ -242,62 +234,37 @@ battlefieldCandidatesGiven pcs grants gs =
         (Set.toAscList (GameState.battlefield gs))
     )
 
--- CR 702.70a: a permanent's triggered abilities are its printed and granted
--- ones plus those rule 702 mints from its keywords and rule 310.12b's Siege
--- ability. All read off the finished projection, so Humility takes them away.
---
--- The minted ones take no CR 612 text change (CR 702.1).
+-- CR 702.70a: the printed and granted triggered abilities, those rule 702 mints
+-- from keywords, and rule 310.12b's Siege ability, all off the finished
+-- projection. The minted ones take no CR 612 text change (CR 702.1).
 abilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc <> Battle.triggeredAbilitiesOf pc
 
--- CR 113.6m's "functions ONLY in that zone", asked of a permanent read AS
--- BEING ON THE BATTLEFIELD: a Squee, Goblin Nabob standing there does not see
--- its own upkeep. The mirror of the filter
--- Parun.Engine.Activatable.abilitiesForGiven puts on its battlefield arm.
+-- CR 113.6m's "functions ONLY in that zone", asked of a permanent read as being
+-- on the battlefield, a look-back candidate included (CR 608.2h). A dies
+-- trigger whose effect names the graveyard it just died into is exempted by
+-- `zonesFunctionedIn`'s `conditionPutsSelfInto`
+-- (`Parun.ZoneTriggerSpec.anyOfEffectZoneTriggerSpec`).
 --
--- A departed permanent read from last known information (CR 608.2h) is still
--- read as being on the battlefield, so this applies to the look-back
--- candidates too. Safe for a dies trigger whose effect names the graveyard it
--- just died into: `zonesFunctionedIn`'s `conditionPutsSelfInto` exempts it.
--- `Parun.ZoneTriggerSpec.anyOfEffectZoneTriggerSpec` proves the exception.
---
--- The delayed map is the projection's too (CR 707.2), so a copy reads the text
--- it copied. A granted ability's arm carries its delayed ability
--- (Parun.AbilitySlotLintSpec's quoted-arm lint), so the host's map never has
--- to hold the grantor's text; a lending card's is filed in it under that
--- card's name (Binding.delayedAsRead).
+-- The delayed map is the projection's too (CR 707.2). It never has to hold a
+-- grantor's text (Parun.AbilitySlotLintSpec's quoted-arm lint); a lending
+-- card's is filed in it under that card's name (Binding.delayedAsRead).
 battlefieldAbilitiesOf :: PC.ProjectedCharacteristics -> [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) Zone.Battlefield) (abilitiesOf pc)
 
 -- CR 603.10's first sentence, per EVENT GROUP: the permanents that existed
 -- immediately after the event, with the abilities and the CR 603.3a controller
--- each of them had THEN. The three readings the live board gets wrong are the
--- three this recovers, and each has a board that tells them apart: a permanent
--- that entered later in the batch was not there to be checked against an
--- earlier event, one whose abilities were stripped after the event still
--- triggered on it, and one whose layer-2 controller changed after it (CR
--- 514.2's "until end of turn" ending between CR 514.1's discard and CR 514.3a's
--- placement) triggered under the old one.
---
--- Out of the record and into the pair the rest of the scan's unions use.
--- Only the STORED shape is named; eventTriggersGiven's `candidates`
--- unions this with sibling maps that are computed there and never serialized.
---
--- `battlefieldAt` is the sample, and its fallback to the LIVE board is the
--- honest reading for an event this module never recorded: a fixture that
--- appends to the log directly has no sampled board, and the game as it
--- stands is the only one there is. Lazy, so a scan whose every group is
--- sampled never projects it.
+-- each had THEN. The live board is wrong for a permanent that entered later in
+-- the batch, or whose abilities or controller changed after the event.
 onBattlefieldOf :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))])
 onBattlefieldOf =
   Map.map
     (\candidate -> (BattlefieldCandidate.controller candidate, battlefieldAbilitiesOf (BattlefieldCandidate.characteristics candidate)))
 
--- The trigger sources an event scan reads off the game as it stands rather
--- than off an event: the zones CR 113.6 lets a non-permanent's abilities
--- function in. Each is a function of the board alone, so many scans of one
--- board share one (Mana.triggeredYields), and eventTriggersGiven's `commandAt`
--- takes `standingCommand` alone of each filed board: the fields stay lazy.
+-- The trigger sources read off the board as it stands rather than off an event:
+-- the zones CR 113.6 lets a non-permanent's abilities function in. Many scans
+-- of one board share one, and eventTriggersGiven's `commandAt` takes
+-- `standingCommand` alone of each filed board: the fields stay lazy.
 data Standing = MkStanding
   { standingGraveyards :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
     standingExile :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
@@ -309,26 +276,19 @@ data Standing = MkStanding
 standingOf :: GameState.GameState -> Standing
 standingOf gs =
   let -- CR 113.6k and CR 113.6m: every card in every graveyard carrying at least
-      -- one ability those rules put there. Walked once, outside the event loop.
+      -- one ability those rules put there. For cost, a card is projected only
+      -- if its ability face passes `functionsIn` or a grant is in force
+      -- (`graveyardGrantInForce`).
       --
-      -- For performance a card is projected only if its ability face passes
-      -- `functionsIn` (Projection.abilityFaceOf: any copy stamp laid over the
-      -- printing), or while a grant of a keyword or triggered ability is in
-      -- force (`graveyardGrantInForce`), and cards contributing nothing are
-      -- dropped.
-      --
-      -- The abilities offered are the PROJECTION's (CR 613.1 names no zone):
-      -- data/scenarios/zone-trigger's "CR 613.1f Yixlid Jailer keeps a milled
-      -- Narcomoeba from triggering" proves it. The controller is the OWNER (CR
+      -- The abilities offered are the PROJECTION's, since CR 613.1 names no
+      -- zone (data/scenarios/zone-trigger's "CR 613.1f Yixlid Jailer keeps a
+      -- milled Narcomoeba from triggering"). The controller is the OWNER (CR
       -- 113.8, CR 108.4).
       --
-      -- CR 603.10a's look-back does not cover a card ENTERING a graveyard, so
-      -- an event is checked against the objects that existed immediately after
-      -- IT. This read is the whole graveyard as it stands;
-      -- eventTriggersGiven's `arrivedLater` narrows it per event group, its
-      -- `leftZone` is the source for a card that has left the graveyard since,
-      -- and `ceased` for a token. The `_ -> Nothing` arm keeps this disjoint
-      -- from `ceased`.
+      -- This is the whole graveyard as it stands: eventTriggersGiven's
+      -- `arrivedLater` narrows it per event group (CR 603.10), and its
+      -- `leftZone` and `ceased` add what has gone since. The `_ -> Nothing` arm
+      -- keeps this disjoint from `ceased`.
       --
       -- The KEYWORD-MINTED abilities are NOT filtered by `functionsIn`: the
       -- rule minting each states the zone itself (CR 702.59a).
@@ -344,44 +304,29 @@ standingOf gs =
                             [] -> Nothing
                             abilities -> Just (oid, (Object.owner obj, abilities))
         _ -> Nothing
-      -- Does anything grant a keyword that mints a graveyard trigger? A thunk,
-      -- `exileGrantInForce`'s twin. Haunt mints only on an instant or sorcery,
-      -- so the roster is asked with both types: a superset.
-      -- A triggered ability granted outright counts too (CR 613.1f), in the same
-      -- walk.
+      -- Does anything grant a keyword that mints a graveyard trigger, or a
+      -- triggered ability outright (CR 613.1f)? A thunk. Asked with both spell
+      -- types, since haunt mints only on an instant or sorcery: a superset.
       graveyardGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.graveyardTriggeredAbilitiesOf Projection.spellStaticTypes) gs
       inGraveyards =
         Map.fromList
           (Foldable.concatMap (Maybe.mapMaybe graveyardCandidate . Foldable.toList) (Map.elems (GameState.graveyard gs)))
       -- CR 113.6k in exile: every card there carrying an ability that functions
-      -- from there, haunt's (CR 702.55c) being the case it exists for.
+      -- from there, as haunt's does (CR 702.55c). Filtered by `functionsIn`,
+      -- unlike the command zone's source, whose CR 113.6p is about the OBJECT.
       --
-      -- FILTERED BY `functionsIn`, unlike the command zone's source, whose CR
-      -- 113.6p is about the OBJECT. Without it an exiled Doomed Traveler would
-      -- be offered its dies trigger.
+      -- The abilities are the PROJECTION's, since CR 613.1 names no zone
+      -- (data/scenarios/special-action/cr-702-62a-the-countered-spell-*.json).
+      -- For cost, a card is projected only when its ability face yields such an
+      -- ability or a grant is in force (`exileGrantInForce`).
       --
-      -- ONE STANDING SCAN over the whole zone, computed outside the event loop:
-      -- a haunting card sits in exile indefinitely and no event names it.
-      --
-      -- Abilities come from the PROJECTION (CR 613.1 names no zone), so Delay's
-      -- "it gains suspend" mints suspend's two triggered abilities on the card it
-      -- exiled -- data/scenarios/special-action/cr-702-62a-the-countered-spell-*.json proves it.
-      -- Gated so the scan does not project every exiled card: a card is
-      -- projected only when its ability face (Projection.abilityFaceOf) yields
-      -- such an ability, some grantor writes a keyword that mints one,
-      -- or some grantor hands out a triggered ability (`exileGrantInForce`).
-      --
-      -- The controller is the OWNER (CR 108.4a), whom Blind Hunter's "you gain
-      -- 2 life" pays. A card exiled FACE DOWN is skipped: CR 406.3a leaves it
-      -- no characteristics, so it bears no ability to function from anywhere. A
-      -- regression fence: no card in data/cards both reaches exile face down
-      -- and prints a triggered ability that functions there.
+      -- The controller is the OWNER (CR 108.4a). A card exiled FACE DOWN has no
+      -- characteristics (CR 406.3a), so it is skipped: a regression fence.
       --
       -- The KEYWORD-MINTED abilities are NOT filtered by `functionsIn`: CR
       -- 702.62a states their zone itself, and their condition (an upkeep) says
-      -- nothing about exile. Parun.Engine.Keyword.exileTriggeredAbilitiesOf is
-      -- what decides which keywords reach this: suspend. CR 702.35a's madness
-      -- trigger is `exiledForMadness`'s, off the discard event.
+      -- nothing about exile. CR 702.35a's madness trigger is
+      -- `exiledForMadness`'s.
       exileCandidate oid = case Game.lookupObject oid gs of
         Just obj
           | not (Object.exiledFaceDown obj),
@@ -396,26 +341,21 @@ standingOf gs =
                             [] -> Nothing
                             abilities -> Just (oid, (Object.owner obj, abilities))
         _ -> Nothing
-      -- Does anything grant a keyword that mints an exile trigger, or a triggered
-      -- ability outright? A thunk:
-      -- only an exiled card whose ability face yields none forces it.
+      -- `graveyardGrantInForce`'s exile twin, a thunk too.
       exileGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.exileTriggeredAbilitiesOf . Map.fromSet (const 1)) gs
       inExile = Map.fromList (Maybe.mapMaybe exileCandidate (Set.toAscList (GameState.exile gs)))
       -- CR 113.6b's zones that no source above stands in: a card in a hand, a
       -- library, the ante zone or the command zone, or a spell on the stack,
-      -- whose triggered ability STATES that it functions there (Summitfest
-      -- Closing Ceremony's covercast).
+      -- whose triggered ability STATES that it functions there.
       --
-      -- Gated so the scan does not build a face for every card in every
-      -- library (#1935's cost): a card is projected only when its ability face
-      -- states the zone it is in, or some grantor hands out a triggered
-      -- ability that states a zone (`statedGrantInForce`). That grant limb is
-      -- a REGRESSION FENCE: no card in data/cards grants such an ability.
+      -- For cost, a card is projected only when its ability face states the
+      -- zone it is in, or some grantor hands out a triggered ability that
+      -- states one (`statedGrantInForce`, a regression fence).
       --
-      -- The command zone's emblems, vanguards and planes are `inCommand`'s (CR
-      -- 113.6p), so they are left out here. `spellCast` and `revealedInHand`
-      -- overlap this; eventTriggersGiven's `candidates` lists both ahead, so
-      -- the left bias gives such an id their keyword-minted superset.
+      -- `inCommand`'s emblems, vanguards and planes are left out (CR 113.6p).
+      -- `spellCast` and `revealedInHand` overlap this, so eventTriggersGiven's
+      -- `candidates` must list both ahead of it: the left bias keeps their
+      -- keyword-minted superset.
       --
       -- The controller is the OWNER off the stack (CR 113.8, CR 108.4) and the
       -- spell's controller on it.
@@ -452,37 +392,20 @@ standingOf gs =
               <> Maybe.mapMaybe (statedCandidate Zone.Command (statingIn Zone.Command)) (Set.toAscList (GameState.command gs))
               <> Maybe.mapMaybe (statedCandidate Zone.Ante (statingIn Zone.Ante)) (Set.toAscList (GameState.ante gs))
           )
-      -- CR 114.4 / CR 113.6p: "abilities of emblems function in the command zone".
-      -- The third source that widens the SCANNED ZONE rather than recovering an
-      -- object an event names, so it is computed once outside the event loop as
-      -- `onBattlefield` and `inGraveyards` are.
+      -- CR 114.4 / CR 113.6p: every ability of these objects functions in the
+      -- command zone, so none is filtered through `functionsIn`: CR 113.6's
+      -- default would send an emblem's upkeep trigger to the battlefield.
       --
-      -- NOT filtered through `functionsIn`, where `inGraveyards` is. CR 113.6k
-      -- decides one CONDITION at a time and answers for the ability's usual zone;
-      -- CR 114.4 is about the OBJECT, and says every ability of this one functions
-      -- here. Filtering would drop them all: an emblem's "at the beginning of your
-      -- upkeep" is a condition that triggers perfectly well from the battlefield,
-      -- so CR 113.6's default sends it there and the emblem would never be asked.
+      -- Not the whole zone, which also holds commanders and dungeon cards (CR
+      -- 113.6, CR 309.4c): Vanguard.functionsFromCommandZone is the list (CR
+      -- 113.6p, 313.4, 902.7).
       --
-      -- EMBLEMS AND VANGUARDS, where a graveyard walk takes the whole zone, for
-      -- the reason Parun.Engine.CombatRestriction.inForce narrows the same
-      -- walk: the command zone also holds a commander and a dungeon card, whose
-      -- abilities CR 113.6 leaves functioning on the battlefield and CR 309.4c
-      -- mints rather than prints. Vanguard.functionsFromCommandZone is that
-      -- list (CR 113.6p, 313.4, 902.7).
+      -- The controller is the OWNER of an emblem (CR 114.2) or a vanguard (CR
+      -- 902.6), and the planar controller of a face-up plane (CR 901.6):
+      -- Plane.commandControllerOf.
       --
-      -- The controller is the OWNER: CR 114.2 makes an emblem both owned and
-      -- controlled by the player it was created for, and createEmblem leaves
-      -- Object.enteredUnder empty so Projection.defaultControllerOf answers the
-      -- same. An emblem is no permanent (CR 114.5), so no layer-2 effect moves
-      -- it.
-      --
-      -- Abilities come from the emblem's own card, which is the whole of it (CR
-      -- 114.3) -- no projection is involved: an emblem is not a creature, so
-      -- the pool's CR 613.1f removers never reach it. A face-up vanguard card's
-      -- controller is its owner too (CR 902.6). A face-up plane card's is the
-      -- planar controller instead (CR 901.6), which Plane.commandControllerOf
-      -- answers.
+      -- An emblem's abilities are read unprojected (CR 114.3): no CR 613.1f
+      -- remover in the pool reaches it.
       commandCandidate oid = case Game.lookupObject oid gs of
         Nothing -> Nothing
         Just obj ->
@@ -494,8 +417,7 @@ standingOf gs =
                 [] -> Nothing
                 abilities -> Just (oid, (Plane.commandControllerOf oid obj gs, fmap whole abilities))
       -- CR 613.1f / 901.7: is an effect granting a triggered ability in force?
-      -- Only then can a face-up plane card have one it does not print, as
-      -- Mysterious Planet does past its station symbol (CR 722.2a).
+      -- Only then can a face-up plane card have one it does not print.
       grantsTrigger =
         Projection.grantInForce
           ( \m -> case m of
@@ -513,49 +435,41 @@ standingOf gs =
           standingCommand = inCommand
         }
 
--- CR 603.10, FIRST sentence: the battlefield as it stood immediately after the
--- event `group` names, which is the board that rule checks a trigger condition
--- against. `recordEvent` files one sample per group; the live board answers for a
--- group no sample names, `eventTriggers`' fallback and its reason.
+-- CR 603.10, FIRST sentence: the battlefield immediately after the event
+-- `group` names, as `recordEvent` sampled it. The live board answers for a
+-- group no sample names, as when a fixture appends to the log directly.
 battlefieldAt :: EventGroup.EventGroup -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldAt group gs = Map.findWithDefault (battlefieldCandidates gs) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
 
--- CR 113.7a: the delayed abilities `oid`'s rules text declared as an ability
--- of it triggered, which the pending trigger freezes (PendingTrigger.delayed).
+-- CR 113.7a: the delayed abilities `oid`'s rules text declared as an ability of
+-- it triggered, which the pending trigger freezes (PendingTrigger.delayed).
 -- Read off `board`, the CR 603.10 sample, so the rest of the triggering
 -- resolution cannot change them, and off Projection.delayedSnapshotOf for a
--- bearer the sample does not hold. data/scenarios/copy's Mirrorweaved Clone of
--- Harried Dronesmith scenario proves the freeze, and its Protean Hydra and
--- Synthetic Shifting Sting scenario the sample.
+-- bearer the sample does not hold (data/scenarios/copy's Mirrorweaved Clone of
+-- Harried Dronesmith, Protean Hydra and Synthetic Shifting Sting scenarios).
 delayedAsTriggered :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> ObjectId.ObjectId -> GameState.GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (PC.delayedAbilities . BattlefieldCandidate.characteristics) (Map.lookup oid board)
 
 -- CR 603.10: the board "immediately after" a permanent entered includes what
--- its as-enters effects did (CR 614.1c), so the sample filed under the entry's
--- event group is retaken.
--- data/scenarios/face-down/cr-614-1c-603-10-a-watcher-ixidron-turns-face-down-does-not-see-it-enter.json
--- proves it. CR 613.7m's chosen stamps are part of the entry too, so
--- Parun.Engine.Restamp.settle resamples after it reassigns them. Only an
--- existing sample is replaced; a group without one reads the live board anyway
--- (`battlefieldAt`).
+-- its as-enters effects did (CR 614.1c), so the entry group's sample is
+-- retaken.
+-- (data/scenarios/face-down/cr-614-1c-603-10-a-watcher-ixidron-turns-face-down-does-not-see-it-enter.json).
+-- Parun.Engine.Restamp.settle must resample too, after it reassigns CR 613.7m's
+-- stamps. Only an existing sample is replaced; a group without one reads the
+-- live board anyway (`battlefieldAt`).
 resampleEntry :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 resampleEntry oid gs = case Game.entryGroup oid gs of
   Nothing -> gs
   Just group -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}}
 
 -- CR 603.4: file `gs` as the board after every unscanned event that has none
--- yet (Snapshots.boardAfterEvent). Call it wherever an event is over with
--- whatever else its instruction or action does: between instructions (CR
--- 608.2c), each part of a "repeat" (CR 121.2, 701.40e), each part of a cost
--- (CR 601.2h), and before each state-based action check. The first filing
--- stands, and a group a `simultaneously` bracket still holds open is left for
--- the filing after it closes (CR 608.2f). Each board's own copy of the field
--- is empty.
---
--- The open-group exemption is a regression fence.
---
--- Each of those moments is also one a CR 603.8 state trigger can be armed at,
--- so the board is held for those too (`holdBoard`).
+-- yet (Snapshots.boardAfterEvent), and hold it for CR 603.8 (`holdBoard`). Call
+-- it wherever an event is over with whatever else its instruction or action
+-- does: between instructions (CR 608.2c), each part of a "repeat" (CR 121.2,
+-- 701.40e), each part of a cost (CR 601.2h), and before each state-based action
+-- check. The first filing stands. A group a `simultaneously` bracket still
+-- holds open is left for the filing after it closes (CR 608.2f), a regression
+-- fence.
 fileBoards :: GameState.GameState -> GameState.GameState
 fileBoards = fileBoardsAfter . holdBoard
 
@@ -571,13 +485,12 @@ fileBoardsAfter gs =
 
 -- CR 603.8: keep `gs` for the next scan (Snapshots.heldBoards) if a state
 -- trigger is armed on it that no board held already accounts for, even for a
--- moment within a resolution. data/scenarios/between-instructions' cr-603-8-*
--- scenarios prove it.
+-- moment within a resolution (data/scenarios/between-instructions' cr-603-8-*
+-- scenarios).
 --
 -- Not while an event is open (CR 608.2f), but for the check around a lost
--- game's replacement (Scratch.bracketsAroundReplacement), nor while a
--- permanent's as-enters effects run (CR 614.12): neither board ever stands.
--- Both are regression fences.
+-- game's replacement, nor while a permanent's as-enters effects run (CR
+-- 614.12): neither board ever stands. Both are regression fences.
 holdBoard :: GameState.GameState -> GameState.GameState
 holdBoard gs =
   let held = Snapshots.heldBoards (GameState.snapshots gs)
@@ -594,21 +507,19 @@ heldBoard :: GameState.GameState -> HeldBoard.HeldBoard GameState.GameState
 heldBoard board = HeldBoard.MkHeldBoard {HeldBoard.board = board, HeldBoard.armed = stateTriggersArmedOn (Left board)}
 
 -- Could this permanent bear a CR 603.8 state trigger? Read without projecting
--- it, so a superset: a grant in force is taken to reach every permanent, and a
--- lend, a full text and an exchanged text box to bring one, since what they
--- bring is on another object, which may have left. The scenarios
--- data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*
--- prove those three. Bind the partial application outside a loop, which then
--- asks about the grants once.
+-- it, so a superset: a grant, a lend, a full text or an exchanged text box in
+-- force is taken to bring one to every permanent.
+-- (data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*)
+-- Bind the partial application outside a loop, which then asks about the grants
+-- once.
 mayBearStateTrigger :: GameState.GameState -> ObjectId.ObjectId -> Bool
 mayBearStateTrigger gs =
   let states ability = case TriggeredAbility.condition ability of
         TriggerCondition.StateIs _ -> True
         _ -> False
       -- A merged permanent, or a copy of one, has its other components'
-      -- abilities too (CR 702.140e), which its ability face lacks where the
-      -- topmost one has halves (Projection.View.copiableReadingOf). A fence: no
-      -- scenario merges under such a card.
+      -- abilities too (CR 702.140e), which its ability face can lack. A
+      -- regression fence.
       merged oid = case Game.lookupLayerOne oid gs of
         Nothing -> False
         Just obj -> not (Seq.null (Game.componentsOf (Object.source obj))) || Foldable.any (not . Foldable.null . PC.mergedDonors) (Game.copyStampOf obj)
@@ -629,9 +540,7 @@ movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedOf event = case event of
   GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _ _) -> Just zc
   -- CR 713.8 / CR 731.3: each component card after the leading one DID change
-  -- zones, which puts it in front of the graveyard candidate sources below. A
-  -- REGRESSION FENCE: no card in data/cards/ reaches either source through
-  -- this arm.
+  -- zones. A regression fence.
   GameEvent.CardArrived zc -> Just zc
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
@@ -645,12 +554,10 @@ movedOf event = case event of
   GameEvent.MulliganDeclared _ -> Nothing
   GameEvent.PickedToChooseStarter _ -> Nothing
   GameEvent.StartingPlayerDetermined _ -> Nothing
-  -- The Moved event emitted by the same discard is the zone change; this one
-  -- says the move WAS a discard (CR 701.9a).
+  -- The zone change is the Moved event of the same discard (CR 701.9a).
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
-  -- CR 701.20b: a reveal is never a zone change, even when the card is about to
-  -- make one.
+  -- CR 701.20b: never a zone change.
   GameEvent.Revealed {} -> Nothing
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
@@ -664,11 +571,9 @@ movedOf event = case event of
   GameEvent.BlocksDeclared {} -> Nothing
   GameEvent.AttackerBlocked {} -> Nothing
   GameEvent.AttackerUnblocked _ -> Nothing
-  -- The Moved event `counter` records alongside this one is rule 701.6a's zone
-  -- change; this one only says the move WAS a countering. The Discarded case.
+  -- The zone change is the Moved event `counter` records (CR 701.6a).
   GameEvent.SpellCountered _ -> Nothing
-  -- And the sibling is not a zone change at all: CR 701.6a's removed ability
-  -- leaves no zone for a Moved event to name.
+  -- CR 701.6a: a countered ability leaves no zone.
   GameEvent.AbilityCountered _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
@@ -735,15 +640,13 @@ movedOf event = case event of
 -- planar source (Plane.rangePerspective).
 --
 -- CR 801.7a: an object is read as it stood after the event where the board
--- sample holds it, and otherwise from last known information, under the
--- controller it left with. A player who left the game after the event is
--- judged by the seat they held (Game.wasInRangeOf). An object nobody controls
--- cuts nothing.
+-- sample holds it, and otherwise from last known information. A player who left
+-- the game after the event is judged by the seat they held (Game.wasInRangeOf).
+-- An object nobody controls cuts nothing.
 --
--- CR 805.4: under shared team turns a step that begins is within range when
--- any player whose turn it is lies in range.
--- data/scenarios/range-of-influence's "CR 805.4/801.7 a teammate two seats
--- from the active player still sees the team's own step begin" proves it.
+-- CR 805.4: a step beginning is within range when any player whose turn it is
+-- lies in range (data/scenarios/range-of-influence's "CR 805.4/801.7 a teammate
+-- two seats from the active player still sees the team's own step begin").
 eventWithinRange :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> Bool
 eventWithinRange board gs perspective event = case perspective of
   Nothing -> True
@@ -759,21 +662,17 @@ eventWithinRange board gs perspective event = case perspective of
             objectWithin oid = case controllerAt oid of
               Nothing -> True
               Just pid -> reaches pid || maybe False reaches (protectorAt oid)
-            -- A partial case with a wildcard: only a step beginning is shared by
-            -- the turn's players.
+            -- Only a step beginning is shared by the turn's players.
             playerWithin pid =
               reaches pid || case event of
                 GameEvent.StepBegan _ -> Foldable.any (\mate -> Turn.sharesTurn gs pid mate && reaches mate) (GameState.seating gs)
                 _ -> False
          in Foldable.all playerWithin players && Foldable.all objectWithin objects
 
--- CR 801.7: the objects and players an event involves, which is what "happens
--- entirely within" a range is asked of. The event as its trigger event names
--- it: CR 801.7's example has "becomes blocked" leave out the blocker and the
--- defending player, so AttackerBlocked names the attacker alone.
---
--- A TOTAL case, looksBack's reason: a new event must be read against the rule
--- rather than silently counted in range.
+-- CR 801.7: the objects and players an event involves, as its trigger event
+-- names it: the rule's example has "becomes blocked" leave out the blocker and
+-- the defending player, so AttackerBlocked names the attacker alone. TOTAL, so
+-- a new event is not silently counted in range.
 participants :: GameEvent.GameEvent -> ([ObjectId.ObjectId], [PlayerId.PlayerId])
 participants event =
   let recipient r = (Maybe.maybeToList (Recipient.objectOf r), Maybe.maybeToList (Recipient.playerOf r))
@@ -782,8 +681,7 @@ participants event =
         AttackTarget.OfPlaneswalker oid -> ([oid], [])
         AttackTarget.OfBattle oid -> ([oid], [])
       -- CR 801.7a: a permanent leaving the battlefield is read before the
-      -- event, under the id last known information files it by; anything else
-      -- as it arrived.
+      -- event; anything else as it arrived.
       moved zc =
         if ZoneChange.from zc == Zone.Battlefield
           then ZoneChange.departed zc
@@ -852,8 +750,8 @@ participants event =
         GameEvent.BecameDesignated d -> one (BecameDesignated.object d)
         GameEvent.Mentored m -> ([Mentored.mentor m, Mentored.mentored m], [])
         GameEvent.Exploited e -> ([Exploited.exploiter e, Exploited.exploited e], [])
-        -- "Becomes crewed" names the Vehicle alone, the way "becomes blocked"
-        -- names the attacker; Crewed is the crewing creatures' own event.
+        -- "Becomes crewed" names the Vehicle alone; Crewed is the crewers'
+        -- event.
         GameEvent.BecameCrewed c -> one (Crewing.vehicle c)
         GameEvent.Convoked c -> (Convoking.spell c : Set.toList (Convoking.convokedBy c), [])
         GameEvent.Crewed c -> (Crewing.vehicle c : Set.toList (Crewing.crewedBy c), [])
@@ -862,10 +760,9 @@ participants event =
         GameEvent.PermanentSacrificed p -> ([PermanentWasSacrificed.permanent p], [PermanentWasSacrificed.player p])
         GameEvent.AbilityTriggered t -> abilityParticipants t
         GameEvent.TriggeredAbilityFinished t -> abilityParticipants t
-        -- CR 801.7a: read under the controller it had before the change, which
-        -- is what TriggerCondition.ControlChanges, the condition this event
-        -- matches, asks about under every Loses subject; under Gains, the
-        -- player it was gained from (Risky Move's "from another player").
+        -- CR 801.7a: the controller before the change, whom
+        -- TriggerCondition.ControlChanges asks about: the loser, or under Gains
+        -- the player it was gained from.
         GameEvent.ControlChanged c -> player (ControlChanged.before c)
         GameEvent.VentureMarkerEntered v -> ([VentureMarkerEntered.dungeon v], [VentureMarkerEntered.player v])
         GameEvent.BecameTarget t -> ([BecameTarget.source t], []) <> recipient (BecameTarget.targeted t)
@@ -902,44 +799,29 @@ participants event =
         GameEvent.TriggeredAbilityResolved t -> one (TriggeredAbilitySource.source t)
 
 -- CR 603.10a-g: is this one of the conditions the game "looks back in time"
--- for? TOTAL, with no wildcard, so -Werror makes a new condition be read
--- against the rules' closed list. Everything else takes CR 603.10's first
--- sentence.
+-- for? TOTAL, so a new condition is read against the rules' closed list; one
+-- not on it takes CR 603.10's first sentence.
 --
--- The answer decides whether a bearer that left the battlefield in the event's
--- OWN group is offered for this ability, and at which moment one still standing
--- must have it (`acrossEvent`). A bearer that left at a later group is offered
--- either way.
+-- Decides whether a bearer that left the battlefield in the event's OWN group
+-- is offered for this ability, and at which moment one still standing must have
+-- it (`acrossEvent`). A bearer that left at a later group is offered either
+-- way.
 looksBack :: TriggerCondition.TriggerCondition -> Bool
 looksBack condition = case condition of
-  -- CR 603.10a is about a bearer that left the battlefield, and CR 309.2c keeps a
-  -- dungeon card in the command zone until it leaves the game.
+  -- A dungeon card leaves the command zone only with the game (CR 309.2c).
   TriggerCondition.RoomEntered _ -> False
-  -- Not on CR 603.10a's list either: the event says a player ACTED rather than
-  -- that anything left a zone, whatever cards the act moved -- and CR 309.2c
-  -- takes a completed dungeon card out of the GAME rather than to a zone. So CR
-  -- 603.10's first sentence governs.
+  -- The event is a player ACTING, whatever cards the act moved.
   TriggerCondition.PlayerActs _ -> False
-  -- None of these is on CR 603.10a's list, and none is a zone change at all:
-  -- CR 701.44a does move cards but its event says the keyword action COMPLETED
-  -- rather than that anything left a zone, and CR 702.170b's exile is a card
-  -- leaving a HAND. So CR 603.10's first sentence governs.
   TriggerCondition.PlayerPlaysLand _ -> False
   TriggerCondition.PlayerManifestsDread _ -> False
   TriggerCondition.PlayerFacesDilemma _ -> False
   TriggerCondition.PlayerCommitsCrime _ -> False
   TriggerCondition.PlayerExpends _ -> False
   TriggerCondition.SelfBecomesPlotted -> False
-  -- Not on CR 603.10a's list, and no zone change: a permanent acts where it
-  -- stands -- CR 701.43c can only exert one ON the battlefield, CR 702.100b's
-  -- and CR 702.149a's counters go on a permanent there, and CR 731.2c keeps a
-  -- mutated permanent the same object. An explore or connive moves cards, but
-  -- its event says the keyword action COMPLETED, not that anything left a zone.
-  -- Phasing out is CR 603.10b's own entry; phasing in is not on the list.
+  -- A permanent acts where it stands, whatever cards the act moved; only
+  -- phasing out looks back (CR 603.10b).
   TriggerCondition.PermanentActs watched -> PermanentActed.action (PermanentActsTrigger.acted watched) == PermanentAction.PhaseOut
   TriggerCondition.PlacesSticker _ -> False
-  -- Not on CR 603.10a's list, and CR 706.1's roll is no zone change: it moves
-  -- no object at all, so CR 603.10's first sentence governs.
   TriggerCondition.PlayerRollsResult _ -> False
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
@@ -948,94 +830,52 @@ looksBack condition = case condition of
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
   TriggerCondition.TurnedUpOffDeck _ -> False
-  -- CR 603.10g: on the rule's list of exceptions, though no zone change of a
-  -- permanent. eventTriggersGiven's `walkedAwayFrom` is the source it decides for.
+  -- CR 603.10g; eventTriggersGiven's `walkedAwayFrom` is the source it decides
+  -- for.
   TriggerCondition.SelfPlaneswalkedAwayFrom -> True
   TriggerCondition.FlipsCoin _ -> False
-  -- CR 603.10c names the Unattaches direction alone. It must look back because
-  -- CR 701.3d counts the attachment leaving the battlefield as becoming
-  -- unattached. Attaching leaves both objects on the battlefield for a live
-  -- read.
+  -- CR 603.10c names the Unattaches direction alone; an attachment leaving the
+  -- battlefield counts (CR 701.3d).
   TriggerCondition.AttachmentChanges t -> AttachmentTrigger.direction t == AttachDirection.Unattaches
-  -- CR 603.10f names this one too, and CR 800.4a is why: the loser's
-  -- permanents leave the game in the departure's own event group:
-  -- data/scenarios's
-  -- sengir-the-dark-baron-triggers-as-it-leaves-the-game-with-the-player-who-lost.
+  -- CR 603.10f: the loser's permanents leave the game in the departure's own
+  -- event group (CR 800.4a) (data/scenarios's
+  -- sengir-the-dark-baron-triggers-as-it-leaves-the-game-with-the-player-who-lost).
   TriggerCondition.PlayerLosesGame _ -> True
-  -- CR 603.6c's family too: CR 708.9's reveal happens only as the permanent
-  -- leaves the battlefield, by a move or with its owner, so this triggers on
-  -- that departure. A watcher swept
-  -- up in the same batch is offered it (the Day of Judgment scenario in
-  -- data/scenarios/face-down).
+  -- CR 603.6c's family: CR 708.9's reveal happens only as the permanent leaves
+  -- the battlefield (the Day of Judgment scenario in data/scenarios/face-down).
   TriggerCondition.FaceDownPermanentLeavesRevealed -> True
-  -- CR 603.10a: a card leaving a graveyard, or one that a hand or library
-  -- trigger names (Kithkin Brinefarer). Match.leavesZone asks each move
-  -- whether all players could see it. By CR 113.6k a Self subject's bearer IS
-  -- the departing card, so only the look-back finds it.
+  -- CR 603.10a: Match.leavesZone asks each move whether all players could see
+  -- it. By CR 113.6k a Self subject's bearer IS the departing card, so only the
+  -- look-back finds it.
   TriggerCondition.LeavesZone t -> Match.leavesZoneLooksBack t
-  -- CR 603.10a's "put into a hand or library", and its leaves-the-battlefield
-  -- family where the trigger names the battlefield as an origin (CR 603.6c).
-  -- Match.putIntoZone asks of each move whether all players could see the
-  -- object. CR 603.6c's last sentence puts "from anywhere" outside the family.
-  --
-  -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker looks back at"
-  -- cases are the proof.
+  -- CR 603.10a's "put into a hand or library", and a trigger naming the
+  -- battlefield as an origin (CR 603.6c, whose last sentence leaves "from
+  -- anywhere" out). Match.putIntoZone asks of each move whether all players
+  -- could see the object (Parun.LeavesTriggerSpec's "CR 603.10a an exiled
+  -- Seeker looks back at" cases).
   TriggerCondition.PutIntoZone t -> Match.putIntoZoneLooksBack t
-  -- Not on CR 603.10a's list at all: that rule names leaves-the-battlefield
-  -- abilities, sacrifices, cards leaving a graveyard and objects put into a hand
-  -- or library, and a permanent becoming tapped is none of them. It stays on the
-  -- battlefield, so the ordinary CR 603.10 reading -- the board as it is now --
-  -- is the right one. Becoming untapped (CR 701.26b) leaves it standing too.
   TriggerCondition.BecomesTapState _ -> False
-  -- Not on CR 603.10a's list either, the arm above's reason: the permanent
-  -- tapped for mana is standing on the battlefield when the ability is
-  -- gathered.
   TriggerCondition.TappedForMana _ -> False
-  -- CR 605.1b's mana-added event: the same answer, for the same reason.
   TriggerCondition.AbilityAddsMana {} -> False
-  -- CR 605.3b's resolution is not on that list either: the bearer whose mana
-  -- ability resolved is standing on the battlefield as the ability is gathered.
   TriggerCondition.SelfManaAbilityResolves -> False
-  -- CR 603.10a's second family in as many words: "abilities that trigger when a
-  -- player sacrifices a permanent".
+  -- CR 603.10a's sacrifice family.
   TriggerCondition.PermanentSacrificed {} -> True
-  -- CR 603.1b: one ability, several conditions. It looks back if ANY of them
-  -- does -- the ability is on the rule's list if the rule reaches it at all, and
-  -- a condition that does not look back is unaffected, since its own matcher
-  -- still has to admit the candidate.
+  -- CR 603.1b: looks back if ANY disjunct does. One that does not is
+  -- unaffected, since its own matcher still has to admit the candidate.
   TriggerCondition.AnyOf conditions -> Foldable.any looksBack conditions
   TriggerCondition.CausedBy narrowed -> looksBack (CausedBy.condition narrowed)
-  -- CR 708.8 leaves the permanent on the battlefield, so there is no departure
-  -- for a look-back to recover and the live read is what CR 603.10's first
-  -- sentence asks for. Either subject.
+  -- The permanent stays where it is (CR 708.8, CR 712.15, CR 702.112b).
   TriggerCondition.TurnedFaceUp _ -> False
-  -- CR 712.15 is the same claim about transforming, and states it outright: the
-  -- permanent "doesn't become a new object", so there is no departure for CR
-  -- 603.10a to look back at, whoever is watching it.
   TriggerCondition.Transforms _ -> False
-  -- CR 702.112b's designation is given to a permanent that stays where it is, so
-  -- there is no departure here either.
   TriggerCondition.PermanentBecomesDesignated {} -> False
-  -- Nor here: rule 702.134a's counter goes on a
-  -- creature that CR 508.1k has made an attacking creature, and a permanent leaving
-  -- the battlefield is removed from combat (CR 506.4) rather than mentored.
   TriggerCondition.AttachedCreatureMentors -> False
-  -- CR 603.10a's second family: rule 702.110b's exploit IS a sacrifice, so these
-  -- trigger when a player sacrifices a permanent -- and the sacrificed creature
-  -- may be the bearer itself, which the Colonel Autumn ruling says still
-  -- triggers. Proved by data/scenarios/card-trigger's "CR 603.10a Skull Skaab
-  -- exploiting itself still triggers".
+  -- CR 603.10a's sacrifice family (CR 702.110b), the bearer sacrificed included
+  -- (data/scenarios/card-trigger's "CR 603.10a Skull Skaab exploiting itself
+  -- still triggers").
   TriggerCondition.Exploits {} -> True
-  -- Not on the list: rule 702.122e's Vehicle is on the battlefield when its own
-  -- crew ability resolves, so there is no departure to look back past.
-  -- Nor here: rule 702.122a's cost taps the crewer, which is not a departure
-  -- either.
   TriggerCondition.Crews _ -> False
-  -- Entries, not departures (CR 603.6a). The rule's own CR 603.6a checks "all
-  -- permanents on the battlefield (including the newcomers)" AFTER the event.
+  -- CR 603.6a: checked AFTER the event.
   TriggerCondition.Enters _ -> False
-  -- Turn structure, the stack, damage, life, counters and the rest: none names a
-  -- zone change at all, so CR 603.10a's list cannot reach them.
   TriggerCondition.StepBegins {} -> False
   TriggerCondition.StateIs _ -> False
   TriggerCondition.DealsDamage _ -> False
@@ -1052,10 +892,8 @@ looksBack condition = case condition of
   TriggerCondition.PlayerDrawsNthCard {} -> False
   TriggerCondition.Attacks _ -> False
   TriggerCondition.Blocks _ -> False
-  -- CR 603.6c, which CR 603.10a names first; a destination or a batch reading
-  -- narrows the family without leaving it. Bound is the one subject outside:
-  -- its bearer is a CR 603.7 delayed entry the store keeps rather than the
-  -- log, and its match reads the bound id, so nothing needs a snapshot.
+  -- CR 603.6c, which CR 603.10a names first. A Bound subject's bearer is a CR
+  -- 603.7 delayed entry the store keeps, matched by the bound id.
   TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
     LeavingPermanent.Bound _ -> False
     _ -> True
@@ -1064,46 +902,28 @@ looksBack condition = case condition of
   TriggerCondition.Countered _ -> False
   TriggerCondition.DamageToPlayerPrevented _ -> False
   TriggerCondition.SelfPreventsDamage _ -> False
-  -- CR 603.10a's list names no regeneration.
   TriggerCondition.SelfRegenerates -> False
-  -- CR 603.10a's list names no life change.
   TriggerCondition.LifeChanges _ -> False
-  -- CR 603.10a's list names no counter placement or removal, so the normal
-  -- reading applies: the abilities checked are the ones existing immediately
-  -- after the event.
   TriggerCondition.CountersChange _ -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
   TriggerCondition.PutOntoStack _ -> False
-  -- CR 601.2c makes a permanent a target while it is still on the battlefield,
-  -- so there is nothing gone for CR 603.10a to look back at, whatever the
-  -- subject or batching.
   TriggerCondition.BecomesTargeted {} -> False
   TriggerCondition.SelfHalfUnlocked _ -> False
   TriggerCondition.RoomFullyUnlocked _ -> False
-  -- CR 715.2d's watcher names no zone change at all -- its event is another
-  -- ability triggering or finishing its resolution -- so CR 603.10a's four
-  -- families cannot reach it. Its bearer is a permanent standing on the
-  -- battlefield watching a Saga, and CR 603.10's first sentence is what reads
-  -- it.
   TriggerCondition.AbilityWatch _ -> False
-  -- CR 726.1's crowning names no zone change either -- it moves a DESIGNATION,
-  -- not an object -- so none of CR 603.10a's four families reaches it.
   TriggerCondition.PlayerBecomesMonarch _ -> False
-  -- CR 603.10d: a Self or Matching subject's bearer may be among the
-  -- permanents taken, and answers to its controller before (Zidane, Tantalus
-  -- Thief's ruling). A Bound subject's bearer is a CR 603.7 delayed entry the
-  -- store keeps rather than the log. A Gains direction is CR 603.10's ordinary
-  -- rule.
+  -- CR 603.10d: the bearer may be among the permanents taken, and answers to
+  -- its controller before (Zidane, Tantalus Thief's ruling). A Bound subject's
+  -- bearer is a CR 603.7 delayed entry the store keeps.
   TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) -> case direction of
     ControlDirection.Gains -> False
     ControlDirection.Loses -> case subject of
       ControlSubject.Self -> True
       ControlSubject.Bound _ -> False
       ControlSubject.Matching _ -> True
-  -- CR 603.10a's look-back is a question about which event fired the ability, and
-  -- a reflexive is fired by none. Its bearer is a CR 603.7 delayed entry too.
+  -- No event fires a reflexive, and its bearer is a CR 603.7 delayed entry.
   TriggerCondition.Reflexive -> False
 
 -- The condition less its look-back ones (looksBack), an AnyOf keeping its other
@@ -1132,42 +952,34 @@ narrowedBy narrow = Maybe.mapMaybe (\(condition, ability) -> fmap (flip (,) abil
 -- had immediately before it and those it has immediately after: what looks back
 -- (looksBack) from the first, everything else from the second. An AnyOf whose
 -- disjuncts divide between the two stays whole where the object had it at both
--- moments, and otherwise keeps the disjuncts its one moment answers for:
--- data/scenarios/leaves-trigger's Daxos freed of Lignify scenario proves it.
+-- moments, and otherwise keeps the disjuncts its one moment answers for
+-- (data/scenarios/leaves-trigger's Daxos freed of Lignify scenario).
 acrossEvent :: (Eq ability) => [(TriggerCondition.TriggerCondition, ability)] -> [(TriggerCondition.TriggerCondition, ability)] -> [(TriggerCondition.TriggerCondition, ability)]
 acrossEvent before after =
   let step unmatched entry
         | not (looksBack (fst entry)) = (unmatched, [entry])
         | Foldable.elem entry unmatched = (List.delete entry unmatched, [entry])
         | otherwise = (unmatched, narrowedBy withoutLookBack [entry])
-      -- Narrowing `gone` is a regression fence: no board in the suite strips such
-      -- an AnyOf with the event its other disjunct names.
+      -- Narrowing `gone` is a regression fence.
       (gone, kept) = Traversable.mapAccumL step (filter (looksBack . fst) before) after
    in Foldable.concat kept <> narrowedBy onlyLookBack gone
 
 -- CR 603.2c: is the whole Parun.Types.EventGroup this condition's one trigger
--- event ("whenever one or more ... die"), or is each occurrence in it
--- ("whenever another creature you control dies")? Decides how many pending
--- triggers one group may yield per (bearer, ability). matchesTriggerGiven sees
--- one event at a time and answers the same for both, so every gatherer must
--- ask this.
+-- event ("whenever one or more ... die"), or is each occurrence in it?
+-- matchesTriggerGiven sees one event at a time and answers the same for both,
+-- so every gatherer must ask this. TOTAL, so a new condition must be
+-- classified.
 --
--- A total case and never a wildcard, so a new condition must be classified.
---
--- CR 603.1b: of an AnyOf, only the branches `matches`, the matcher over the
--- one event asked about, admits have a say, and an event answering to a
+-- CR 603.1b: of an AnyOf, only the branches `matches`, the matcher over the one
+-- event asked about, admits have a say, and an event answering to a
 -- per-occurrence branch is an occurrence of its own whatever batch branch it
--- also answers to. data/scenarios's "Lo and Li, Royal Advisors" scenarios
--- prove it.
+-- also answers to (data/scenarios's "Lo and Li, Royal Advisors" scenarios).
 batchScoped :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> Bool
 batchScoped matches condition = case condition of
   TriggerCondition.RoomEntered _ -> False
-  -- Per-occurrence, and for PlayerAction.RollDice indistinguishable from the
-  -- batch reading of "one or more dice": one Effect.RollDie's throw records
-  -- exactly one roll however many dice CR 706.1's count threw, and a reroll
-  -- (CR 706.2b) is a separate, later one. Chira, All In's coins, random
-  -- discards, targets and modes are recorded so, and an instruction doing two
-  -- of them is two occurrences
+  -- One Effect.RollDie's throw records one roll however many dice (CR 706.1),
+  -- and a reroll (CR 706.2b) is a separate one. An instruction doing two of the
+  -- named things is two occurrences
   -- (docs/decisions/how-often-chira-triggers-for-one-instruction-doing-two-of-the-things-it-names.md).
   TriggerCondition.PlayerActs _ -> False
   TriggerCondition.PlayerLosesGame _ -> False
@@ -1188,42 +1000,29 @@ batchScoped matches condition = case condition of
   TriggerCondition.TurnedUpOffDeck _ -> False
   TriggerCondition.SelfPlaneswalkedAwayFrom -> False
   TriggerCondition.FlipsCoin _ -> False
-  -- Per-occurrence, either direction: CR 701.3d's routes each unattach one
-  -- permanent from one host, and no printing reads a batch of them.
+  -- CR 701.3d; no printing reads a batch of them.
   TriggerCondition.AttachmentChanges _ -> False
-  -- CR 603.2c, off the field, a Leaves' answer one zone over: Kishla Skimmer's
-  -- "whenever a card leaves your graveyard" is the rule's second sentence, so a
-  -- resolution that moved two cards out of one graveyard fires it twice, while
-  -- "one or more cards leave your graveyard" (Spirit Mascot) names the whole
-  -- CR 608.2f group Parun.Engine.Resolve brackets. Proved by
-  -- data/scenarios/leaves-trigger/cr-608-2f-rest-in-peace-exiling-three-cards-puts-one-counter-on-the-spirit-mascot.json.
+  -- CR 603.2c: "one or more cards leave your graveyard" names the whole CR
+  -- 608.2f group Parun.Engine.Resolve brackets.
+  -- (data/scenarios/leaves-trigger/cr-608-2f-rest-in-peace-exiling-three-cards-puts-one-counter-on-the-spirit-mascot.json)
   TriggerCondition.LeavesZone t -> LeavesZoneTrigger.batching t == Batching.OneOrMore
-  -- The arrival side of the same reading: Planar Void's printing is singular,
-  -- while Dutiful Knowledge Seeker's "one or more cards are put into a library"
-  -- names the whole group once.
   TriggerCondition.PutIntoZone t -> PutIntoZoneTrigger.batching t == Batching.OneOrMore
-  -- Without "one or more", each permanent a tapping event taps or untaps is
-  -- its own occurrence (Thoughtleech, Mesmeric Orb). OneOrMore ("one or more
-  -- nontoken Merfolk you control become tapped") relies on each site that taps
-  -- several bracketing its loop.
+  -- OneOrMore relies on each site that taps or untaps several bracketing its
+  -- loop.
   TriggerCondition.BecomesTapState watched -> BecomesTapState.batching watched == Batching.OneOrMore
-  -- Teferi's Imp's "whenever this creature phases out" is per actor, while The
-  -- War Doctor's "one or more other permanents phase out" is one occurrence for
-  -- Parun.Engine.Phasing.phaseOutSet's whole group, indirect riders included
-  -- (CR 702.26g).
+  -- OneOrMore is one occurrence for Parun.Engine.Phasing.phaseOutSet's whole
+  -- group, indirect riders included (CR 702.26g).
   TriggerCondition.PermanentActs watched -> PermanentActsTrigger.batching watched == Batching.OneOrMore
-  -- CR 106.12a names one resolution of one mana ability, so one occurrence;
-  -- no printing of it says "one or more".
+  -- CR 106.12a: one resolution; no printing of it says "one or more".
   TriggerCondition.TappedForMana _ -> False
   -- Caged Sun's "one or more" counts MANA within one addition, not events:
   -- Parun.Types.ManaAdded is already one per player per activation.
   TriggerCondition.AbilityAddsMana {} -> False
-  -- One resolution, one occurrence -- CR 605.3b resolves one activation at a
-  -- time, and Tyvar the Bellicose's rider counts triggerings and not events.
+  -- One resolution, one occurrence (CR 605.3b).
   TriggerCondition.SelfManaAbilityResolves -> False
-  -- OneOrMore names a whole Event.sacrificeIn bracket as one trigger event,
-  -- unsplit by batchPartition since "one or more players sacrifice" (Evin,
-  -- Waterdeep Opportunist) names every sacrificer together.
+  -- A whole Event.sacrificeIn bracket, unsplit by batchPartition: "one or more
+  -- players sacrifice" (Evin, Waterdeep Opportunist) names every sacrificer
+  -- together.
   TriggerCondition.PermanentSacrificed t -> SacrificeTrigger.batching t == Batching.OneOrMore
   TriggerCondition.AnyOf conditions -> Foldable.all (batchScoped matches) (filter matches conditions)
   TriggerCondition.CausedBy narrowed -> batchScoped matches (CausedBy.condition narrowed)
@@ -1234,106 +1033,80 @@ batchScoped matches condition = case condition of
   TriggerCondition.AttachedCreatureMentors -> False
   TriggerCondition.Exploits {} -> False
   TriggerCondition.Crews _ -> False
-  -- CR 603.2c: OneOrMore is one occurrence for the whole entry event
-  -- (Dunbarrow Revivalist's boon).
   TriggerCondition.Enters t -> EntersTrigger.batching t == Batching.OneOrMore
   TriggerCondition.StepBegins {} -> False
   TriggerCondition.StateIs _ -> False
-  -- CR 603.2c: "deals damage" naming no recipient is one occurrence per damage
-  -- event and damager, its amount summed by batchBindings and split by
-  -- batchPartition (Noble Purpose). A named recipient is one occurrence per
-  -- recipient. "For the first time each turn" is one occurrence per damager
-  -- however many players it reached (Stensia), and so is OneOrMore every time
-  -- (Briarbridge Patrol).
+  -- CR 603.2c: naming no recipient, one occurrence per damage event and
+  -- damager, its amount summed by batchBindings and split by batchPartition;
+  -- naming one, one per recipient. "For the first time each turn" and OneOrMore
+  -- are one per damager however many players it reached.
   TriggerCondition.DealsDamage watched -> Match.damageBatched watched
-  -- "Is dealt damage" is one occurrence per damaged permanent however many
-  -- sources dealt it at once (Ripjaw Raptor's and Fungusaur's rulings), split
-  -- by batchPartition, or one for the whole batch where wholeBatch says so
-  -- (Magmatic Galleon); "a source deals damage to" (Belltower Sphinx) is one
-  -- per damage event, so per source.
+  -- One occurrence per damaged permanent however many sources dealt it at once
+  -- (Ripjaw Raptor's ruling), split by batchPartition, or one for the whole
+  -- batch where wholeBatch says so; "a source deals damage to" is one per
+  -- damage event.
   TriggerCondition.IsDealtDamage watched -> PermanentIsDealtDamage.batching watched == Batching.OneOrMore
-  -- CR 603.2c: simultaneous damage to the player is one event of their being
-  -- dealt damage -- Lich's ruling sacrifices "for that damage simultaneously".
-  -- Split per damaged player, and per damaged planeswalker, by batchPartition.
+  -- CR 603.2c: simultaneous damage is one event of being dealt damage (Lich's
+  -- ruling), split per damaged player and planeswalker by batchPartition.
   TriggerCondition.PlayerIsDealtDamage _ -> True
-  -- "One or more artifact creatures ... deal combat damage" (Pia Nalaar, Chief
-  -- Mechanic) names the whole group Parun.Engine.Damage.dealWave brackets (CR
-  -- 510.2), once per damaged player or battle and, where the filter names one,
-  -- damagers' controller (Event.Binding's batchPartition).
+  -- CR 510.2: the whole group Parun.Engine.Damage.dealWave brackets, split by
+  -- batchPartition per damaged player or battle and, where the filter names
+  -- one, damagers' controller.
   TriggerCondition.PermanentsDealDamageToPlayer _ -> True
-  -- CR 726.2 prints "whenever A CREATURE deals combat damage to the monarch",
-  -- CR 603.2c's second sentence: one trigger per damaging creature.
+  -- CR 726.2's "a creature": one trigger per damaging creature.
   TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
-  -- CR 727.2's own "one or more creatures a player controls deal combat
-  -- damage", the True beside PermanentsDealDamageToPlayer's, split per
-  -- damagers' controller by batchPartition. A take is one occurrence per
-  -- taker, so the arm below is False.
+  -- CR 727.2's "one or more creatures", split per damagers' controller by
+  -- batchPartition.
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> True
   TriggerCondition.PlayerTookInitiative -> False
   TriggerCondition.SelfRevealedForMiracle -> False
   TriggerCondition.RevealedThisWay _ -> False
-  -- OneOrMore beside a OneOrMore Leaves: "whenever you discard one or more cards"
-  -- (Magmakin Artillerist) names a whole CR 608.2f / 601.2h discard as one
-  -- trigger event per discarder (Event.Binding's batchPartition), where
-  -- EachOccurrence is CR 603.2c's second sentence. Only as
-  -- good as the brackets around every caller discarding several cards at once
-  -- -- a cost, Effect.Discard, connive, the cleanup discard -- since an
-  -- unbracketed loop gives each card a group of its own.
+  -- A whole CR 608.2f / 601.2h discard, split per discarder by batchPartition.
+  -- Every caller discarding several cards at once must bracket them -- a cost,
+  -- Effect.Discard, connive, the cleanup discard -- or each card gets a group
+  -- of its own.
   TriggerCondition.Discards discardTrigger -> DiscardTrigger.batching discardTrigger == Batching.OneOrMore
-  -- CR 603.2c again, and for a trigger naming no miller the batch spans the
-  -- players milling at once (The Wise Mothman's ruling). Split per miller
-  -- otherwise, by batchPartition. EachOccurrence is one per card
-  -- (`eventOccurrences`), Glowing One's ruling.
+  -- CR 603.2c: naming no miller, the batch spans the players milling at once
+  -- (The Wise Mothman's ruling); otherwise batchPartition splits it per miller.
+  -- EachOccurrence is one per card (`eventOccurrences`).
   TriggerCondition.Mills t -> MillTrigger.batching t == Batching.OneOrMore
   TriggerCondition.PlayerDrawsNthCard {} -> False
-  -- CR 508.3b / 805.10b: one combined declaration attacks a target once, but
-  -- Parun.Engine.Combat records one GameEvent.BecameAttacked per (attacking
-  -- player, target) pair, CR 508.3e's arity, bracketed as one group. "Is
-  -- attacked" names no attacking player, so the group is the trigger event and
-  -- Event.Binding.batchPartition splits it per attacked target. data/scenarios/team's
-  -- "CR 508.3b a player two teammates attack is attacked once" is the proof.
+  -- CR 508.3b / 805.10b: Parun.Engine.Combat records one
+  -- GameEvent.BecameAttacked per (attacking player, target) pair, bracketed as
+  -- one group. "Is attacked" names no attacking player, so the group is the
+  -- trigger event, split per attacked target by batchPartition
+  -- (data/scenarios/team's "CR 508.3b a player two teammates attack is attacked
+  -- once").
   TriggerCondition.Attacks (AttackTrigger.Attacked t) -> Maybe.isNothing (AttackedTrigger.attacker t)
-  -- CR 603.2c: "one or more creatures ... attack you and aren't blocked" is one
-  -- occurrence per attacking player (Coveted Jewel's 2018-07-13 ruling), split
-  -- by batchPartition; Combat.declareBlockers brackets the declaration's
-  -- GameEvent.AttackerUnblocked records as one group.
+  -- CR 603.2c: one occurrence per attacking player (Coveted Jewel's 2018-07-13
+  -- ruling), split by batchPartition; Combat.declareBlockers brackets the
+  -- declaration's records as one group.
   TriggerCondition.Attacks (AttackTrigger.Unblocked t) -> UnblockedTrigger.batching t == Batching.OneOrMore
   TriggerCondition.Attacks _ -> False
   -- CR 509.3e's "one or more" is minted once per declaration by
-  -- Parun.Engine.Combat, so it is EachOccurrence here. OneOrMore is CR
-  -- 603.2c's batch over CREATURES (Neyith of the Dire Hunt): one trigger for
-  -- the whole group Combat.declareBlockers brackets, or of one effect's
-  -- blocks. data/scenarios/card-trigger/'s
-  -- neyith-of-the-dire-hunt-draws-once-for-two-blocked-attackers proves it.
+  -- Parun.Engine.Combat, so it is EachOccurrence here. OneOrMore is CR 603.2c's
+  -- batch over CREATURES: the whole group Combat.declareBlockers brackets, or
+  -- one effect's blocks (data/scenarios/card-trigger/'s
+  -- neyith-of-the-dire-hunt-draws-once-for-two-blocked-attackers).
   TriggerCondition.Blocks t -> BlockTrigger.batching t == Batching.OneOrMore
   -- CR 603.2c: OneOrMore names a whole CR 608.2f / 704.3 batch, which
-  -- Parun.Engine.Resolve brackets as one Parun.Types.EventGroup -- "whenever one
-  -- or more other creatures you control die" (Vengeful Townsfolk), "one or more
-  -- noncreature permanents are returned to hand" (Tameshi, Reality Architect).
-  -- EachOccurrence is CR 603.2c's second sentence: Justice, Vance Astrovik fires
-  -- once per permanent returned.
+  -- Parun.Engine.Resolve brackets as one Parun.Types.EventGroup.
   TriggerCondition.Leaves t -> LeavesTrigger.batching t == Batching.OneOrMore
   TriggerCondition.Countered _ -> False
   TriggerCondition.DamageToPlayerPrevented _ -> False
-  -- Per PREVENTION, which is what the record already is: groupPreventions
-  -- collapsed the batch to one entry per applying instance -- over recipients as
-  -- well as events -- so rule 615.13's "one or more simultaneous damage events"
-  -- is spent before this is asked; the DamageToPlayerPrevented arm above's
-  -- reasoning, one identity over.
+  -- One record per applying instance already (groupPreventions), so CR 615.13's
+  -- "one or more simultaneous damage events" is spent before this is asked.
   TriggerCondition.SelfPreventsDamage _ -> False
   -- One record per application, which is one regeneration.
   TriggerCondition.SelfRegenerates -> False
-  -- "Whenever one or more players gain life" (and CR 702.179d's "one or more
-  -- opponents lose life") names the whole CR 608.2f batch as its trigger event,
-  -- so "each player gains 4 life" is one occurrence; "a player" is CR 603.2c's
-  -- second sentence and fires once for each.
+  -- "One or more players gain life" (and CR 702.179d's "one or more opponents
+  -- lose life") names the whole CR 608.2f batch.
   TriggerCondition.LifeChanges lifeTrigger -> LifeTrigger.batching lifeTrigger == Batching.OneOrMore
-  -- CR 603.2c: EachBatch names the whole group, and EachCounter each counter
-  -- (`eventOccurrences`). EachPermanent is batch-scoped too, split per
-  -- permanent by batchPartition: GameEvent.CountersPut is one record per kind
-  -- and putter, so two kinds put together, or two teammates' -1/-1 counters
-  -- (cr-510-2-auntie-ool-triggers-once-for-two-teammates-infect-blockers),
-  -- would otherwise be two occurrences.
+  -- CR 603.2c: EachPermanent is batch-scoped too, split per permanent by
+  -- batchPartition: GameEvent.CountersPut is one record per kind and putter, so
+  -- two kinds put together would otherwise be two occurrences
+  -- (cr-510-2-auntie-ool-triggers-once-for-two-teammates-infect-blockers).
+  -- EachCounter's count is `eventOccurrences`'.
   TriggerCondition.CountersChange counterTrigger -> case CounterTrigger.grouping counterTrigger of
     CounterGrouping.EachBatch -> True
     CounterGrouping.EachPermanent -> True
@@ -1342,13 +1115,11 @@ batchScoped matches condition = case condition of
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
   TriggerCondition.PutOntoStack _ -> False
-  -- CR 603.2c: OneOrMore names the whole CR 601.2c announcement as one trigger
-  -- event. Relies on Event.becameTarget BRACKETING its per-recipient loop,
-  -- since oncePerBatch collapses only within one Parun.Types.EventGroup.
-  -- data/scenarios/leaves-trigger's "CR 603.2c one activation naming two of
-  -- your creatures draws once" proves the two together. Its bearer is
-  -- Synthetic Target Scryer because Professor Hojo's once-each-turn limit
-  -- would collapse a second firing whatever this answers.
+  -- CR 603.2c: OneOrMore names the whole CR 601.2c announcement. Relies on
+  -- Event.becameTarget BRACKETING its per-recipient loop, since oncePerBatch
+  -- collapses only within one Parun.Types.EventGroup
+  -- (data/scenarios/leaves-trigger's "CR 603.2c one activation naming two of
+  -- your creatures draws once").
   TriggerCondition.BecomesTargeted c -> BecomesTargetedTrigger.batching c == Batching.OneOrMore
   TriggerCondition.SelfHalfUnlocked _ -> False
   TriggerCondition.RoomFullyUnlocked _ -> False
@@ -1358,23 +1129,18 @@ batchScoped matches condition = case condition of
   TriggerCondition.Reflexive -> False
 
 -- The log cut into its CR 704.3 / CR 608.2f events: one block per
--- Parun.Types.EventGroup, in log order, blocks and members alike.
+-- Parun.Types.EventGroup, in log order.
 --
 -- Groups are non-decreasing along the log, so adjacent grouping is exact, and
 -- stays so for any order-preserving SUBLIST of it, as delayedPending passes.
--- Shared, so the two scans cannot disagree about which events happened at
--- once.
 eventGroups :: [LoggedEvent.LoggedEvent] -> [NonEmpty.NonEmpty LoggedEvent.LoggedEvent]
 eventGroups = NonEmpty.groupBy (\a b -> LoggedEvent.group a == LoggedEvent.group b)
 
--- CR 400.7d / 702.82b: what the bearer recorded of the costs paid for the
--- spell it was and of what it devoured, carried onto an ability it triggers
--- (Binding.triggeredRecord). Off the bearer's last known information once it
--- is gone (CR 608.2h).
--- data/scenarios/voracious-dragon-deals-twice-the-goblins-it-devoured.json
--- proves the carry, and
--- voracious-dragon-dead-before-its-trigger-still-counts-the-goblins-it-devoured
--- the last-known half.
+-- CR 400.7d / 702.82b: what the bearer recorded of the costs paid for the spell
+-- it was and of what it devoured, carried onto an ability it triggers. Off its
+-- last known information once it is gone (CR 608.2h).
+-- (data/scenarios/voracious-dragon-deals-twice-the-goblins-it-devoured.json,
+-- voracious-dragon-dead-before-its-trigger-still-counts-the-goblins-it-devoured)
 bearerRecord :: GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
 bearerRecord gs oid ability =
   Binding.triggeredRecord
@@ -1382,12 +1148,10 @@ bearerRecord gs oid ability =
     (maybe (foldMap LastKnown.record (Game.lastKnownOf oid gs)) Object.bindings (Game.lookupObject oid gs))
 
 -- CR 608.2k: what the bearer was attached to on `at`, the board its condition
--- was read against, under Binding.attachedHost for an ability that refers to it
--- (Referent.hostReferredTo): Aggression's "that creature" stays the one the Aura
--- was on as it triggered (its 2006-10-15 ruling).
--- data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json
--- proves it. Bound unnamed it would be an object the ability refers to
--- (arrivalsIfRead). `delayed` is the declarations its arms name.
+-- was read against, bound only for an ability that refers to it: bound unnamed
+-- it would be an object the ability refers to (arrivalsIfRead). `delayed` is
+-- the declarations its arms name.
+-- (data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json)
 hostIfReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
 hostIfReferredTo delayed at bearer ability =
   if Referent.hostReferredTo delayed (Right ability)
@@ -1405,30 +1169,16 @@ slotsRead delayed ability =
 
 -- CR 609.7a: the event's objects that a condition's own words never name, kept
 -- only where the ability refers to them, since one bound unread would be a
--- source it refers to (Resolve.Common.referredToSources). Which those are is
--- `unnamed`'s:
---
--- - a Leaves condition's CR 400.7e new objects: Rancor's "return it" refers to
---   that card, Doomed Traveler's text never does.
--- - a PermanentSacrificed one's `became`, the same new object. The permanent
---   sacrificed is Binding.departedPermanent, which the condition names.
--- - an AbilityActivated one's `became`, the source of the ability its event
---   names, and its sacrificedPermanent.
--- - an Enters one's Binding.attachedHost.
--- - a SpellCast one's Binding.castSpellTargets, narrowed to the targets the
---   ability describes where it refers to those alone
---   (Referent.spellTargetsReferredTo); `matching` answers which they are.
---
--- Any other slot is an object the condition watched. An AnyOf asks only the
--- branches that can bind the slot:
--- cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it.
+-- source it refers to (Resolve.Common.referredToSources). `unnamed` says which
+-- those are; any other slot is an object the condition watched. An AnyOf asks
+-- only the branches that can bind the slot. Binding.castSpellTargets is also
+-- narrowed, by `matching`, to the targets the ability describes where it refers
+-- to those alone (Referent.spellTargetsReferredTo).
 --
 -- An ability this one arms reads a slot off the environment the arm captures
--- (CR 603.7c), so its reads count:
--- cr-609-7a-a-dies-trigger-that-arms-another-refers-to-the-card-only-if-either-names-it.
--- `delayed` is the declarations its arms name. Kept too wherever the slot walk
--- cannot tell the whole of the reads (Slots.deferredSlots). The cr-609-7a-*
--- scenarios prove each case.
+-- (CR 603.7c), so its reads count; `delayed` is the declarations its arms name.
+-- Kept too wherever the slot walk cannot tell the whole of the reads
+-- (Slots.deferredSlots). (The cr-609-7a-* scenarios.)
 arrivalsIfRead :: ([Filter.Type.Filter Keyword.Type.Keyword] -> Set.Set Recipient.Recipient) -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 arrivalsIfRead matching delayed ability bindings =
   let unnamed slot condition = case condition of
@@ -1472,24 +1222,20 @@ stepTriggerPlayers gs bearer you cond event ability = case (cond, event) of
   (TriggerCondition.CausedBy narrowed, _) -> stepTriggerPlayers gs bearer you (CausedBy.condition narrowed) event ability
   _ -> Nothing
 
--- CR 805.4d: the trigger once per player whose step this is, each naming its own
--- "that player" (Binding.triggerPlayer), where stepTriggerPlayers says the
--- ability reads that player; the trigger alone otherwise. Shared by
--- eventTriggers and inherentTriggers.
+-- CR 805.4d: the trigger once per player stepTriggerPlayers names, each naming
+-- its own "that player" (Binding.triggerPlayer); the trigger alone otherwise.
 stepCopies :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> PendingTrigger.PendingTrigger -> [PendingTrigger.PendingTrigger]
 stepCopies gs bearer you cond event ability one =
   let for player = one {PendingTrigger.bindings = Binding.setTriggerPlayer player (PendingTrigger.bindings one)}
    in maybe [one] (fmap for) (stepTriggerPlayers gs bearer you cond event ability)
 
 -- CR 603.2c's second sentence for an event recorded once for several
--- occurrences: "whenever a [kind] counter is removed from this" triggers once
--- for each counter one event moved (an EachCounter CountersChange, Protean
--- Hydra's ruling), and "whenever a player mills a nonland card" once for each
--- such card (Glowing One's ruling). `matches` is the matcher over this event
--- and `admitted` how many cards a mill trigger admits, so an AnyOf counts only
--- a branch that matched. Nothing for every other condition, which keeps its
--- single trigger. data/scenarios/event's Protean Hydra cases and mill-trigger's
--- Glowing One prove it.
+-- occurrences: an EachCounter CountersChange triggers once per counter moved,
+-- and an EachOccurrence mill trigger once per card it admits, which `admitted`
+-- counts. `matches` is the matcher over this event, so an AnyOf counts only a
+-- branch that matched. Nothing for every other condition, which keeps its
+-- single trigger (data/scenarios/event's Protean Hydra cases and mill-trigger's
+-- Glowing One).
 eventOccurrences :: (TriggerCondition.TriggerCondition -> Bool) -> (MillTrigger.MillTrigger -> Milled.Milled -> Natural.Type.Natural) -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
 eventOccurrences matches admitted cond event = case cond of
   TriggerCondition.CountersChange counterTrigger
@@ -1503,15 +1249,11 @@ eventOccurrences matches admitted cond event = case cond of
   TriggerCondition.CausedBy narrowed -> eventOccurrences matches admitted (CausedBy.condition narrowed) event
   _ -> Nothing
 
--- CR 603.2 / 603.10: every event is checked against every permanent, not only
--- the object the event names, and as they stood immediately after the event:
--- each group's permanents, abilities and controllers are the ones
--- Snapshots.battlefieldWhenTriggered sampled, never the board the scan finds.
--- The sample is one projectAll per group, since projecting per (event,
--- permanent) pair made this scan quadratic in board size.
---
--- The other zones are scanned for the abilities CR 113.6k puts there, and the
--- command zone under CR 114.4; a dungeon's room abilities are
+-- CR 603.2 / 603.10: every event is checked against every permanent as it stood
+-- immediately after the event, off the sample
+-- Snapshots.battlefieldWhenTriggered took per group, never the board the scan
+-- finds. The other zones are scanned for the abilities CR 113.6k puts there,
+-- and the command zone under CR 114.4; a dungeon's room abilities are
 -- inherentTriggers' (CR 309.4c).
 --
 -- A permanent missing from its group's sample is offered from last known
@@ -1546,16 +1288,12 @@ eventTriggersGiven scope standing events gs =
       inStatedZones = restrict (standingStated standing)
       -- CR 603.10 in the command zone: the objects there immediately after the
       -- group's events, offered every ability, and those there immediately
-      -- before, offered what looks back (CR 603.10a) -- each read off the game
-      -- filed at that moment, or the live one (`standing`) for a group none is
-      -- filed for. An object new to the zone in this very group loses its
-      -- look-back abilities, `notYetThere`'s narrowing, a regression fence.
-      --
-      -- A plane that left in the group is controlled by the planar controller
-      -- after it: CR 901.6 names the new one before the old one leaves.
-      --
-      -- data/scenarios/planechase's cr-603-10-* and cr-603-10a-* scenarios
-      -- prove it.
+      -- before, offered what looks back (CR 603.10a), each read off the game
+      -- filed at that moment. An object new to the zone in this very group
+      -- loses its look-back abilities, a regression fence. A plane that left in
+      -- the group is controlled by the planar controller after it, whom CR
+      -- 901.6 names before the old one leaves (data/scenarios/planechase's
+      -- cr-603-10-* and cr-603-10a-* scenarios).
       commandAt group =
         let snapshots = GameState.snapshots gs
             held = restrict . standingCommand . standingOf
@@ -1570,36 +1308,26 @@ eventTriggersGiven scope standing events gs =
       -- The command zone immediately after the event, whose objects `commandAt`
       -- offers.
       commandAfter = GameState.command . flip Match.gameAfter gs . LoggedEvent.group
-      -- The permanent this event took OFF the battlefield, as `lastKnown` has
-      -- it from the pre-move state (CR 603.10, 603.3a). Keyed by the departing
-      -- id, the placed trigger's SOURCE (CR 113.7a); the arriving incarnation
-      -- is eventBindings' `became`.
+      -- `leftBattlefield`, below: the permanent this event took OFF the
+      -- battlefield, as `lastKnown` has it from the pre-move state (CR 603.10,
+      -- 603.3a), keyed by the departing id, the placed trigger's SOURCE (CR
+      -- 113.7a). Every destination contributes, since which count is the
+      -- condition's business (CR 603.6c); the `to /= Battlefield` guard drops
+      -- recordMintedArrival's pseudo-move.
       --
-      -- EVERY battlefield departure contributes: which destinations count is
-      -- the condition's business (CR 603.6c). The `to /= Battlefield` guard
-      -- drops recordMintedArrival's pseudo-move.
-      --
-      -- Empty for a permanent that ceased without a zone change, which files no
-      -- last known information. The abilities are those CR 113.6m leaves
-      -- functioning on the battlefield; the characteristics carry the CR 603.7
-      -- declarations its final sentence reads.
       -- CR 603.10d: the permanent this event took out of a player's control,
-      -- offered for its look-back abilities under the player who lost it. Where a
-      -- board before the change is filed and the permanent still stands,
-      -- `standingThrough` offers it instead: that entry names the new controller
-      -- and `forOne`'s controllerFor answers each look-back condition from the
-      -- board before, so a Gains condition (CR 603.10, Risky Move) beside a
-      -- granted undying is read under the player who gained it:
-      -- data/scenarios/risky-move-holding-a-granted-undying-triggers-when-you-gain-control-of-it.json
-      -- proves it.
+      -- offered for its look-back abilities under the player who lost it. Where
+      -- a board before the change is filed and the permanent still stands,
+      -- `standingThrough` offers it instead, so a Gains condition (CR 603.10)
+      -- beside a look-back one is read under the player who gained it.
+      -- (data/scenarios/risky-move-holding-a-granted-undying-triggers-when-you-gain-control-of-it.json)
       --
-      -- CR 603.10b: likewise the permanent this event phased out, which no board
-      -- after it holds, offered under its controller on the board before, the
-      -- one Parun.Engine.Phasing.phaseOutSet always files. Offered for its OWN
-      -- event alone, so a bearer phasing out beside others does not see theirs:
-      -- The War Doctor's ruling (2023-10-13), which
-      -- data/scenarios/the-war-doctor-phasing-out-with-its-aura-gets-no-time-counter.json
-      -- proves.
+      -- CR 603.10b: likewise the permanent this event phased out, under its
+      -- controller on the board before, the one
+      -- Parun.Engine.Phasing.phaseOutSet always files. Offered for its OWN
+      -- event alone, so a bearer phasing out beside others does not see theirs
+      -- (The War Doctor's 2023-10-13 ruling).
+      -- (data/scenarios/the-war-doctor-phasing-out-with-its-aura-gets-no-time-counter.json)
       lookedBackAt onBattlefield logged =
         let filed oid = case boardBefore (LoggedEvent.group logged) of
               Just board | Set.member oid (GameState.battlefield board) -> Just board
@@ -1618,11 +1346,11 @@ eventTriggersGiven scope standing events gs =
       -- The board filed immediately before the events of a group
       -- (Snapshots.boardBeforeEvent), where one is.
       boardBefore group = Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
-      -- CR 603.10: the permanents standing after a group's events, each with the
-      -- abilities it had before them where it looks back (`acrossEvent`), off
-      -- the two samples. One the earlier sample lacks keeps what it has:
-      -- `newlyThere` narrows an arrival. data/scenarios/leaves-trigger's Relic
-      -- Vial, Vampiric Sliver, Humility and Decaying Soil scenarios prove it.
+      -- CR 603.10: the permanents standing after a group's events, each with
+      -- the abilities it had before them where it looks back (`acrossEvent`),
+      -- off the two samples. One the earlier sample lacks keeps what it has:
+      -- `newlyThere` narrows an arrival (data/scenarios/leaves-trigger's Relic
+      -- Vial, Vampiric Sliver, Humility and Decaying Soil scenarios).
       standingThrough prior board =
         let earlier = onBattlefieldOf prior
          in Map.mapWithKey (\oid (controller, abilities) -> (controller, maybe abilities (\(_, before) -> acrossEvent before abilities) (Map.lookup oid earlier))) (onBattlefieldOf board)
@@ -1635,11 +1363,10 @@ eventTriggersGiven scope standing events gs =
                   Map.singleton
                     (ZoneChange.departed zc)
                     (LastKnown.controller lk, battlefieldAbilitiesOf (LastKnown.characteristics lk))
-        -- CR 800.4a: the permanent is not in the game at the CR 117.5
-        -- boundary, so last known information is the only reading of it.
-        -- Battlefield only: CR 730.4a's crossing records the event for a card
-        -- leaving any main-game zone, and a card elsewhere has no battlefield
-        -- abilities to offer.
+        -- CR 800.4a: the permanent is gone by the CR 117.5 boundary, so last
+        -- known information is the only reading of it. Battlefield only: CR
+        -- 730.4a's crossing records the event for a card leaving any main-game
+        -- zone.
         GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid from _ _)
           | from == Zone.Battlefield -> case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
               Nothing -> Map.empty
@@ -1734,28 +1461,23 @@ eventTriggersGiven scope standing events gs =
         GameEvent.BecameTarget {} -> Map.empty
         GameEvent.BecameAttached {} -> Map.empty
         GameEvent.BecameUnattached {} -> Map.empty
-      -- CR 400.7f, part of what `eventBindings` could not read off the event
-      -- it was handed: for each permanent this batch put from the battlefield
-      -- into a graveyard, the id it BECAME there, keyed by the id a borne
-      -- trigger carries as its source (CR 113.7a). Graveyard alone, the only
-      -- destination the rule names.
-      --
-      -- The whole scanned batch rather than one group, because the rule's
-      -- second sentence is the CR 704.5m burial, which happens at a strictly
-      -- later SBA pass than the host's death. No wider than the rule: a
-      -- permanent that reached a graveyard EARLIER than the event is offered
-      -- by no candidate source below.
+      -- CR 400.7f: for each permanent this batch put from the battlefield into
+      -- a graveyard, the id it BECAME there, keyed by the id a borne trigger
+      -- carries as its source (CR 113.7a). The whole scanned batch rather than
+      -- one group, because the CR 704.5m burial happens at a strictly later SBA
+      -- pass than the host's death. No wider than the rule: a permanent that
+      -- reached a graveyard EARLIER than the event is offered by no candidate
+      -- source below.
       becameInGraveyard =
         Map.fromList
           ( Maybe.mapMaybe
               (fmap (\zc -> (ZoneChange.departed zc, ZoneChange.object zc)) . Game.diedChange . LoggedEvent.event)
               events
           )
-      -- CR 400.7e's new object for the sacrifice a CR 603.10a look-back event
-      -- names by its pre-move id: nothing on GameEvent.PermanentSacrificed
-      -- names what the permanent became. Every PUBLIC destination, so Rest in
-      -- Peace's exile counts; a hand or library contributes nothing. Every
-      -- card a melded or merged permanent became (CR 713.8c, 731.3c).
+      -- CR 400.7e's new object for a sacrifice, which
+      -- GameEvent.PermanentSacrificed names only by its pre-move id. Every
+      -- PUBLIC destination, and every card a melded or merged permanent became
+      -- (CR 713.8c, 731.3c).
       becameInPublicZone =
         Map.fromList
           ( Maybe.mapMaybe
@@ -1769,112 +1491,74 @@ eventTriggersGiven scope standing events gs =
             not (Game.isHiddenZone (ZoneChange.to change)) ->
               Just (ZoneChange.departed change, Moved.arrivals m)
         _ -> Nothing
-      -- The batch cut into its CR 704.3 / CR 608.2f events, by the one reading of
-      -- simultaneity delayedPending shares (`eventGroups` above).
       groups = eventGroups events
-      -- `leftBattlefield` over one event group, computed ONCE per group and
-      -- shared by `laterGroups` and `sameGroup` below.
+      -- Computed ONCE per group and shared by `laterGroups` and `sameGroup`
+      -- below.
       perGroup = fmap (Map.unions . fmap (leftBattlefield . LoggedEvent.event)) groups
-      -- CR 603.10's first sentence, per EVENT GROUP: the permanents still on the
-      -- battlefield when each event happened that have left by the CR 117.5
-      -- boundary. Entry i is the union of `leftBattlefield` over the events at a
-      -- strictly LATER group -- so neither an event's own departure nor a
-      -- SIMULTANEOUS one is in its entry. That is not an optimisation: a
-      -- permanent removed by this same event does not exist immediately after it,
-      -- and reaches it only through the look-back below.
+      -- CR 603.10's first sentence, per EVENT GROUP: the permanents still on
+      -- the battlefield when each event happened that have left since. Entry i
+      -- is the union of `leftBattlefield` over the strictly LATER groups (`drop
+      -- 1`), never strictly later indices: a permanent this same group removed
+      -- does not exist immediately after it, and reaches it only through
+      -- `sameGroup`.
       --
-      -- Strictly later GROUP, never strictly later index: the events of one
-      -- group are simultaneous, whatever order they were recorded in.
+      -- The controller and abilities are those the permanent had as it LEFT,
+      -- one moment too late, so the sample at the event itself must win
+      -- (`candidates`' left bias). This decides only for a group the sample
+      -- does not name.
       --
-      -- A right scan over the groups shares each suffix's union with the one
-      -- before; `drop 1` shifts scanr's "from i onward" to "from i+1 onward".
-      --
-      -- The controller and abilities here are the ones the permanent had as it
-      -- LEFT, one moment after the event that triggered them rather than at it
-      -- -- so this is the SECOND reading of such a permanent, and loses to the
-      -- first. `onBattlefieldOf` above, sampled at the event itself, already
-      -- holds it, and Map.unions is left-biased. This binding decides only for
-      -- a group the sample does not name.
-      --
-      -- CR 113.6m applies here the same way it applies to `leftBattlefield`
-      -- now: this permanent WAS on the battlefield when the event happened, so
-      -- one of its abilities that functions only in a graveyard was no more
-      -- watching then than it is now. Where the sample above holds the
-      -- permanent, that reading wins.
-      --
-      -- NARROWED by `arrivedOnBattlefieldLater` below, the mirror question this
-      -- recovery does not otherwise ask: a permanent the batch put onto the
-      -- battlefield AFTER this event did not exist immediately after it, so its
-      -- departure at a later group makes it no witness rather than one.
+      -- NARROWED by `arrivedOnBattlefieldLater`: a permanent the batch put onto
+      -- the battlefield AFTER this event did not exist immediately after it.
       laterGroups = List.zipWith Map.withoutKeys (drop 1 (List.scanr Map.union Map.empty perGroup)) arrivedOnBattlefieldLater
-      -- The ids a BATTLEFIELD arrival in this block minted, keyed the way
-      -- `leftBattlefield` keys a departure: ZoneChange.object here and
-      -- ZoneChange.departed there name the same incarnation. A token's or
-      -- conjured card's arrival, recorded as from == to == Battlefield by
-      -- recordMintedArrival, counts too.
+      -- The ids a BATTLEFIELD arrival in this block minted: ZoneChange.object
+      -- here and `leftBattlefield`'s ZoneChange.departed name the same
+      -- incarnation. A token's or conjured card's arrival counts too
+      -- (recordMintedArrival).
       arrivalsOnBattlefieldIn block = Set.fromList (Maybe.mapMaybe (arrivedOnBattlefieldAt . LoggedEvent.event) (Foldable.toList block))
       arrivedOnBattlefieldAt event = fmap ZoneChange.object (Game.enteredBattlefieldChange event)
-      -- CR 603.10's first sentence on the battlefield's ARRIVAL side: entry i
-      -- holds the ids that reached the battlefield at a STRICTLY LATER group,
-      -- which `laterGroups` subtracts. Strictly later because a permanent that
-      -- entered alongside the event did exist immediately after it (CR
-      -- 603.6a).
-      --
-      -- That boundary is UNOBSERVABLE on any recorded board, since
-      -- `onBattlefieldOf` already holds such an id. It decides only where the
-      -- sample falls back to the LIVE board, a fixture appending to the log
-      -- directly.
-      --
-      -- Not applied to `sameGroup`: CR 603.10a's look-back asks about the
-      -- board before the event.
+      -- CR 603.10's first sentence on the battlefield's ARRIVAL side: the ids
+      -- that reached it at a STRICTLY LATER group. One that entered alongside
+      -- the event did exist immediately after it (CR 603.6a), a boundary
+      -- unobservable on any recorded board, whose sample already holds such an
+      -- id. Not applied to `sameGroup`: CR 603.10a asks about the board before
+      -- the event.
       arrivedOnBattlefieldLater = drop 1 (List.scanr (Set.union . arrivalsOnBattlefieldIn) Set.empty groups)
-      -- The ids an arrival in `zone` in this block minted, keyed by the ARRIVING
-      -- incarnation -- ZoneChange.object, the key the live read would hold them
-      -- under, and the key `leftZone` files the same card's later departure
-      -- under (`leftZone` argues that the two ids coincide).
+      -- The ids an arrival in `zone` in this block minted, the key the live
+      -- read and `leftZone` file the same card under.
       arrivalsIn zone block = Set.fromList (Maybe.mapMaybe (arrivedAt zone . LoggedEvent.event) (Foldable.toList block))
       arrivedAt zone event = case movedOf event of
         Just zc | ZoneChange.to zc == zone -> Just (ZoneChange.object zc)
         _ -> Nothing
       -- CR 603.10's first sentence on the ARRIVAL side: a card that reached
       -- `zone` at a STRICTLY LATER group did not exist immediately after this
-      -- group's events, so it is subtracted from the live read below. A card
-      -- buried by the SAME group did. A card there BEFORE the batch has no
-      -- arrival event in the log this scan reads, so it survives every
-      -- subtraction.
+      -- group's events; one buried by the SAME group did. One there BEFORE the
+      -- batch has no arrival event in the log this scan reads, so it survives.
       arrivedLater zone = drop 1 (List.scanr (Set.union . arrivalsIn zone) Set.empty groups)
-      -- CR 603.10's first sentence on the DEPARTURE side, `laterGroups`'
-      -- graveyard and exile twin: entry i holds every card that left `zone` at
-      -- a STRICTLY LATER group, recovered from CR 608.2h last known
-      -- information. A card removed by this group's own event did not exist
-      -- immediately after it; the look-back exception is `leftSame` below.
-      -- data/scenarios/zone-trigger's "CR 603.10 Bloodghast sees a land enter
-      -- before the same resolution returns it to hand" and
-      -- data/scenarios/leaves-trigger's cr-702-55c-blind-hunter-spent-* prove
-      -- it.
-      --
-      -- A card the batch itself put there is narrowed by `arrivedLater` in
-      -- `zoneAt` below, so it reaches no event before its own arrival. Both
-      -- boundaries -- strictly later, and that narrowing -- are regression
+      -- `laterGroups`' graveyard and exile twin: entry i holds every card that
+      -- left `zone` at a STRICTLY LATER group, from CR 608.2h last known
+      -- information (data/scenarios/zone-trigger's "CR 603.10 Bloodghast sees a
+      -- land enter before the same resolution returns it to hand" and
+      -- data/scenarios/leaves-trigger's cr-702-55c-blind-hunter-spent-*).
+      -- `zoneAt` narrows it by `arrivedLater`, so a card the batch put there
+      -- reaches no event before its own arrival. Both boundaries are regression
       -- fences.
       leftLater zone = drop 1 (List.scanr (Map.union . Map.unions . fmap (leftZone zone . LoggedEvent.event)) Map.empty groups)
       -- CR 603.10a, `sameGroup`'s twin: a card that left `zone` at the event's
       -- OWN group, offered for its look-back abilities only. Disjoint from
-      -- `leftLater`'s entry, an id departing at exactly one group. Proved by
-      -- data/scenarios/zone-trigger's "CR 603.10a a card's own
-      -- leaves-your-graveyard trigger sees its own departure". In exile a
+      -- `leftLater`'s entry, an id departing at exactly one group
+      -- (data/scenarios/zone-trigger's "CR 603.10a a card's own
+      -- leaves-your-graveyard trigger sees its own departure"). In exile a
       -- regression fence.
       leftSame zone = fmap (Map.filter (not . Foldable.null . snd) . Map.map (fmap (filter (looksBack . fst))) . Map.unions . fmap (leftZone zone . LoggedEvent.event) . NonEmpty.toList) groups
-      -- CR 111.7 / 704.5e: the tokens and copies the batch put into `zone`
-      -- that have ceased to exist there. No event says so, unlike a departure,
-      -- so the filed boards say how long each stood: an ability is checked
-      -- against the board after the group, or, looking back (CR 603.10a), the
-      -- board before it. It was there immediately after the group that put it
-      -- there, even when no filed board holds it: one state-based action check
-      -- both buries a token and ends it. `notYetThere` drops its look-back
-      -- conditions for that group. data/scenarios/leaves-trigger's cr-111-7-*,
-      -- cr-704-5e-*, cr-702-55a-a-* and cr-603-10a-a-token-* prove it. In
-      -- exile a regression fence.
+      -- CR 111.7 / 704.5e: the tokens and copies the batch put into `zone` that
+      -- have ceased to exist there. No event says so, so the filed boards say
+      -- how long each stood: an ability is checked against the board after the
+      -- group, or, looking back (CR 603.10a), the board before it. It was there
+      -- immediately after the group that put it there even when no filed board
+      -- holds it, since one state-based action check both buries a token and
+      -- ends it; `notYetThere` drops its look-back conditions for that group
+      -- (data/scenarios/leaves-trigger's cr-111-7-*, cr-704-5e-*,
+      -- cr-702-55a-a-* and cr-603-10a-a-token-*). In exile a regression fence.
       ceased zone = Map.unions (fmap (recordedIn zone) (filter (\oid -> Maybe.isNothing (Game.lookupObject oid gs)) (Set.toAscList (foldMap (arrivalsIn zone) groups))))
       ceasedAt zone =
         let gone = ceased zone
@@ -1885,11 +1569,11 @@ eventTriggersGiven scope standing events gs =
                   before = Map.findWithDefault after group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
                in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> Set.member oid arrived || standsIn (if looksBack condition then before else after) oid))) gone)
          in zipWith at groups (arrivedSame zone)
-      -- CR 603.10a on the ARRIVAL side: a card the event's OWN group put into
-      -- a zone was not there immediately before it, so it keeps only its
-      -- first-sentence conditions for that group (the Nether Traitor ruling).
-      -- data/scenarios/zone-trigger's "CR 603.10a a Kami of Mourning grant
-      -- does not see the death that buried its own card" proves it.
+      -- CR 603.10a on the ARRIVAL side: a card the event's OWN group put into a
+      -- zone was not there immediately before it, so it keeps only its
+      -- first-sentence conditions for that group (data/scenarios/zone-trigger's
+      -- "CR 603.10a a Kami of Mourning grant does not see the death that buried
+      -- its own card").
       arrivedSame zone = fmap (arrivalsIn zone) groups
       notYetThere arrived =
         Map.filter (not . Foldable.null . snd) . Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (filter (not . looksBack . fst)) entry else entry)
@@ -1897,8 +1581,7 @@ eventTriggersGiven scope standing events gs =
       -- live read, plus what departed later, looks back at its own departure or
       -- ceased to exist, less what arrived later, and less the look-back
       -- conditions of what arrived in this very group. What looks back is read
-      -- off the board before the group where one is filed (`acrossEvent`): a
-      -- Nether Traitor does not see the Yixlid Jailer silencing it die.
+      -- off the board before the group where one is filed (`acrossEvent`).
       zoneAt zone standingIn =
         let throughGroup block current = case boardBefore (LoggedEvent.group (NonEmpty.head block)) of
               Nothing -> current
@@ -1920,28 +1603,19 @@ eventTriggersGiven scope standing events gs =
               (arrivedSame zone)
       graveyardAt = zoneAt Zone.Graveyard standingGraveyards
       exileAt = zoneAt Zone.Exile standingExile
-      -- CR 603.10a: a LOOK-BACK condition is checked against the board
-      -- immediately prior to the event, so a bearer that departed in the
-      -- event's OWN group is offered alongside the strictly-later ones.
-      -- data/scenarios/zone-trigger's cr-603-10a-meren-sees-the-piker-* pair
-      -- proves it for BOTH object-id orders.
-      --
-      -- Narrowed to look-back conditions HERE rather than at the match:
-      -- admitting the bearer for a first-sentence condition would say a
-      -- permanent existed immediately after the event that removed it.
+      -- CR 603.10a: a bearer that departed in the event's OWN group, offered
+      -- for its look-back conditions alone, an AnyOf's disjuncts included (CR
+      -- 603.1b): it did not exist immediately after the event that removed it.
       -- Disjoint from the later groups' entry, since an id departs at exactly
-      -- one group. An AnyOf keeps its look-back disjuncts alone (CR 603.1b):
-      -- Sludge Strider does not see an artifact enter as it leaves.
+      -- one group (data/scenarios/zone-trigger's
+      -- cr-603-10a-meren-sees-the-piker-* pair, for BOTH object-id orders).
       sameGroup = fmap (Map.map (fmap (narrowedBy onlyLookBack))) perGroup
       -- CR 113.6k / 702.29c: the discarded card, cycled or not, where no
-      -- standing scan finds it: in a library a redirect revealed it into
-      -- (Wheel of Sun and Moon), in the command zone (CR 903.9b), or gone
-      -- since from the zone it landed in (CR 903.9a). The graveyard is
-      -- `inGraveyards`' and exile `inExile`'s.
-      --
-      -- A card nobody saw, Library of Leng's, triggers nothing (CR 603.2f, CR
-      -- 701.9c). The quagnoth-*, titanbones-* and into-the-command-zone
-      -- discard scenarios prove each.
+      -- standing scan finds it: in a library a redirect revealed it into, in
+      -- the command zone (CR 903.9b), or gone since from the zone it landed in
+      -- (CR 903.9a). A card nobody saw triggers nothing (CR 603.2f, CR 701.9c).
+      -- (The quagnoth-*, titanbones-* and into-the-command-zone discard
+      -- scenarios.)
       --
       -- Abilities come from the PROJECTION or its last known record (CR 613.1,
       -- CR 608.2h). The controller is the OWNER (CR 113.8, CR 108.4).
@@ -1960,43 +1634,32 @@ eventTriggersGiven scope standing events gs =
                       Nothing -> Map.empty
                       Just lk -> offered (LastKnown.owner lk) (LastKnown.zone lk) (LastKnown.characteristics lk)
         _ -> Map.empty
-      -- A card this event took OUT of a graveyard, or of exile, recovered from
-      -- CR 608.2h last known information: the twin of `leftBattlefield`, and
-      -- what `leftLater` above offers to the batch's earlier events. Corpse
-      -- Churn milling Narcomoeba and returning it in one resolution is the
-      -- board for a card the batch itself put there, in
-      -- data/scenarios/zone-trigger's "CR 603.10 Corpse Churn mills Narcomoeba
-      -- and returns it in one resolution; the trigger still fires".
+      -- A card this event took OUT of a graveyard, or of exile, from CR 608.2h
+      -- last known information: the twin of `leftBattlefield`
+      -- (data/scenarios/zone-trigger's "CR 603.10 Corpse Churn mills Narcomoeba
+      -- and returns it in one resolution; the trigger still fires").
       --
-      -- Keyed by `ZoneChange.departed`, the incarnation in that zone: the id
-      -- `ZoneChange.object` named when it ARRIVED, which is the id `arrivedLater`
-      -- subtracts, the id the live read would have offered, and the one
-      -- `matchesTriggerGiven` compares against for a Self PutIntoZone.
-      -- The two ids coincide by construction, and that is the hinge of this source.
+      -- Keyed by `ZoneChange.departed`, the id `ZoneChange.object` named when
+      -- it ARRIVED in that zone: the one `arrivedLater` subtracts, the live
+      -- read would have offered, and `matchesTriggerGiven` compares against for
+      -- a Self PutIntoZone.
       --
-      -- Abilities from the last known projection rather than a printed face: a
-      -- ceased id has no face to look up, and `LastKnown` carries none. So a
-      -- granted ability is seen here -- Oglor, Devoted Assistant's perpetual
-      -- leaves-your-graveyard trigger, for a card that has already left, and
-      -- data/scenarios/zone-trigger's "CR 603.10a Oglor's perpetual grant fires as the
-      -- milled card leaves the graveyard" proves it. The KEYWORD-MINTED abilities
-      -- join them unfiltered, as in `standingOf`: haunt still targets and recover
-      -- still asks for its payment with no card left to move.
-      -- data/scenarios/leaves-trigger's cr-702-59a-grim-harvest-delved-* proves
-      -- it for recover.
+      -- Abilities come from the last known projection, so a granted one is seen
+      -- (data/scenarios/zone-trigger's "CR 603.10a Oglor's perpetual grant
+      -- fires as the milled card leaves the graveyard"). The KEYWORD-MINTED
+      -- abilities join them unfiltered, as in `standingOf`
+      -- (data/scenarios/leaves-trigger's cr-702-59a-grim-harvest-delved-*). The
+      -- controller is the OWNER (CR 113.8, 108.4).
       --
-      -- The controller is `LastKnown.controller`, which for a card in a
-      -- graveyard or exile is the OWNER (CR 113.8, 108.4), as in `standingOf`.
+      -- `functionsIn` is CR 113.6k's own gate: without it a battlefield-only
+      -- watcher would be offered its trigger for the move that buried it
+      -- (data/scenarios/zone-trigger's "CR 113.6k a battlefield-only trigger on
+      -- a card that arrived in a graveyard and left it is not offered").
       --
-      -- `functionsIn` is CR 113.6k's own gate: without it a "whenever another
-      -- creature dies" watcher would be offered its trigger for the move that
-      -- buried it, CR 400.7 having minted it a fresh id.
-      -- data/scenarios/zone-trigger's "CR 113.6k a battlefield-only trigger on a card
-      -- that arrived in a graveyard and left it is not offered" is the proof.
-      --
-      -- Disjoint from the live read by construction, not by Map.union's bias: an
-      -- id in `lastKnown` is one the same write deleted from GameState.objects,
-      -- and CR 400.7 mints a fresh id per move, so `standingOf` drops it.
+      -- Disjoint from the live read by construction, not by Map.union's bias:
+      -- an id in `lastKnown` is one the same write deleted from
+      -- GameState.objects, and CR 400.7 mints a fresh id per move, so
+      -- `standingOf` drops it.
       --
       -- Unprinted: a card exiled face down (CR 406.3a) whose own ability would
       -- trigger there; its record is filed face up and would be offered.
@@ -2016,27 +1679,25 @@ eventTriggersGiven scope standing events gs =
                     [] -> Map.empty
                     abilities -> Map.singleton oid (LastKnown.controller lk, abilities)
         _ -> Map.empty
-      -- CR 702.35a's SECOND ability, minted off the madness ability the
-      -- discard RECORDED as applied (Discarded.madness) and not off the exiled
-      -- card's keywords now: a madness Falkenrath Gorger granted still
-      -- triggers after the Gorger has left, since state-based actions run
-      -- before triggers are gathered (CR 117.5). The controller is the OWNER.
-      -- data/scenarios/cast's "CR 702.35a the Gorger dying before the trigger
-      -- is gathered still casts the Vampire" proves it.
+      -- CR 702.35a's SECOND ability, minted off the madness ability the discard
+      -- RECORDED as applied (Discarded.madness), not off the exiled card's
+      -- keywords now: a granted one still triggers after its grantor has left,
+      -- since state-based actions run before triggers are gathered (CR 117.5)
+      -- (data/scenarios/cast's "CR 702.35a the Gorger dying before the trigger
+      -- is gathered still casts the Vampire"). The controller is the OWNER.
       exiledForMadness event = case event of
         GameEvent.Discarded (Discarded.MkDiscarded _ oid _ (Just payload) _ _)
           | Just obj <- Game.lookupObject oid gs ->
               Map.singleton oid (Object.owner obj, [whole (Keyword.madnessCast payload)])
         _ -> Map.empty
       -- CR 603.10g: the planes and phenomena a planeswalk walked away from,
-      -- read back in time. Each that is gone by the scan -- turned face down
-      -- into a new object (CR 901.7a) or out of the game with its owner (CR
-      -- 901.10, CR 701.31d) -- has its printed face read from CR 608.2h last
-      -- known information, keyed by the id it had face up. One still face up
-      -- is `commandAt`'s; that gate is unobserved. Its look-back abilities
-      -- only, `sameGroup`'s narrowing. CR 901.6's controller is the player who
-      -- planeswalked (CR 701.31a): the record would name the departing owner
-      -- for a plane that left with them (CR 800.4p).
+      -- offered for their look-back abilities only. Each that is gone by the
+      -- scan -- turned face down into a new object (CR 901.7a) or out of the
+      -- game with its owner (CR 901.10, CR 701.31d) -- has its printed face
+      -- read from CR 608.2h last known information. One still face up is
+      -- `commandAt`'s; that gate is unobserved. CR 901.6's controller is the
+      -- player who planeswalked (CR 701.31a): the record would name the
+      -- departing owner for a plane that left with them (CR 800.4p).
       walkedAwayFrom logged = case LoggedEvent.event logged of
         GameEvent.TurnedUpOffDeck e ->
           Map.fromList
@@ -2049,12 +1710,11 @@ eventTriggersGiven scope standing events gs =
                 pure (oid, (TurnedUpOffDeck.player e, abilities))
             )
         _ -> Map.empty
-      -- CR 311.7's last case: chaos ensuing for one plane card still in its
-      -- planar deck, controlled by the current planar controller. Read through
-      -- last known information (CR 608.2h), so a card the resolving effect has
-      -- moved on since still triggers. One face up is `commandAt`'s.
-      -- Parun.PlanechaseSpec's "CR 311.7 Pools of Becoming triggers each
-      -- revealed plane's chaos ability" proves it.
+      -- CR 311.7's last case: chaos ensuing for a plane card still in its
+      -- planar deck. Last known information (CR 608.2h), so a card the
+      -- effect has moved on since still triggers. One face up is
+      -- `commandAt`'s. (Parun.PlanechaseSpec's "CR 311.7 Pools of Becoming
+      -- triggers each revealed plane's chaos ability")
       --
       -- Implementation-defined: in Grand Melee, the worked turn's planar
       -- controller, CR 311.7 naming one "current planar controller" of
@@ -2067,22 +1727,15 @@ eventTriggersGiven scope standing events gs =
             abilities@(_ : _) <- filter (Set.member Zone.Command . zonesTriggeredFrom . fst) (fmap whole (Face.triggeredAbilities face)) ->
               Map.singleton oid (Plane.planarController gs, abilities)
         _ -> Map.empty
-      -- CR 113.6k's other zone: the spell that just became cast, offered from
-      -- the STACK, where CR 601.2a leaves it.
+      -- CR 113.6k: the spell that just became cast, offered from the stack
+      -- (CR 601.2a). Only the cast event: no other condition
+      -- `zonesTriggeredFrom` puts there matches another, and an ability
+      -- stating the stack (CR 113.6b) is `inStatedZones`'.
       --
-      -- Scoped to the CAST EVENT for cost: a Self SpellCast is the only
-      -- condition zonesTriggeredFrom puts on the stack and it matches no other
-      -- event. An ability that states it functions on the stack (CR 113.6b)
-      -- and watches some other event is `inStatedZones`' instead.
-      --
-      -- The KEYWORD-MINTED abilities are NOT filtered by `functionsIn`: the
-      -- rule minting each states the zone itself (CR 702.85a).
-      --
-      -- The abilities and keywords are the PROJECTION's (CR 613.1 names no
-      -- zone):
-      -- data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json
-      -- proves it. The delayed declarations are the projection's too (CR
-      -- 707.2); the face only gates a spell with a card behind it.
+      -- Keyword-minted abilities skip `functionsIn`: their rule states the
+      -- zone (CR 702.85a). All are the PROJECTION's (CR 613.1, CR 707.2):
+      -- (data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json).
+      -- The face only gates a spell with a card behind it.
       spellCast event = case event of
         GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
@@ -2181,23 +1834,16 @@ eventTriggersGiven scope standing events gs =
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
-      -- CR 113.6k's last zone: the card a player just revealed from their HAND
-      -- as they drew it (CR 702.94a, CR 121.9). An ability that states it
-      -- functions in a hand (CR 113.6b) is `inStatedZones`' instead.
+      -- CR 113.6k: the card just revealed from a HAND as it was drawn (CR
+      -- 702.94a, CR 121.9). An ability stating the hand (CR 113.6b) is
+      -- `inStatedZones`'.
       --
-      -- FILTERED BY `functionsIn`: without it a drawn Doomed Traveler would be
-      -- offered its dies trigger from a hand.
+      -- Filtered by `functionsIn`, or a drawn creature would be offered its
+      -- dies trigger from a hand. The keywords are the PROJECTION's (CR
+      -- 613.1), as Event.offerMiracleReveal's are, so a granted miracle mints
+      -- its trigger -- only the revealed one (Keyword.revealedForMiracle).
       --
-      -- The abilities are the ability face's (Projection.abilityFaceOf) plus
-      -- the ones rule 702 MINTS from the card's keywords, which miracle's is.
-      -- The keywords are the PROJECTION's (CR 613.1),
-      -- Event.offerMiracleReveal's read, so a miracle an effect granted in the
-      -- hand mints the trigger its reveal was offered for. Only the revealed
-      -- ability's own trigger, of the card's miracle abilities
-      -- (Keyword.revealedForMiracle).
-      --
-      -- The controller is the OWNER (CR 113.8, CR 108.4), who is also the
-      -- revealer.
+      -- The controller is the OWNER (CR 113.8, CR 108.4).
       revealedInHand event = case event of
         GameEvent.Revealed (Revealed.MkRevealed _ oid (RevealCause.ForMiracle cost) _) -> case Game.lookupObject oid gs of
           Just obj | Just face <- Projection.abilityFaceOf oid obj gs ->
@@ -2206,8 +1852,7 @@ eventTriggersGiven scope standing events gs =
               abilities -> Map.singleton oid (Object.owner obj, abilities)
           _ -> Map.empty
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.Ordinary _) -> Map.empty
-        -- CR 607.2h: the linked trigger is on the battlefield permanent whose
-        -- static revealed the card, which the battlefield scan finds.
+        -- CR 607.2h: the linked trigger is the revealing permanent's.
         GameEvent.Revealed (Revealed.MkRevealed _ _ (RevealCause.AsDrawnUnder _) _) -> Map.empty
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDown _) -> Map.empty
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDownComponent _) -> Map.empty
@@ -2303,14 +1948,11 @@ eventTriggersGiven scope standing events gs =
         GameEvent.CardArrived _ -> Map.empty
       forOne prior board arrived logged (oid, (sampled, abilities)) =
         let event = LoggedEvent.event logged
-            -- CR 603.3a's "at the time it triggered" is, for a look-back
-            -- ability (CR 603.10), immediately before the event, so a bearer
-            -- standing through it answers to its controller on the board
-            -- before (Zidane, Tantalus Thief's ruling). data/scenarios's
-            -- "Funeral March stays while its stealer leaves" and "Angelic
-            -- Sleuth stolen by a conceding player" scenarios prove it. `back`
-            -- is whether the half of the condition the event answers looks
-            -- back (`answering`).
+            -- CR 603.3a, CR 603.10: a look-back ability's bearer answers to its
+            -- controller on the board BEFORE the event (Zidane, Tantalus Thief's
+            -- ruling). `back` is `answering`'s. (data/scenarios's "Funeral March
+            -- stays while its stealer leaves" and "Angelic Sleuth stolen by a
+            -- conceding player" scenarios)
             controllerFor back = case boardBefore (LoggedEvent.group logged) of
               Just before
                 | back,
@@ -2318,83 +1960,63 @@ eventTriggersGiven scope standing events gs =
                   Set.member oid (GameState.battlefield before) ->
                     Maybe.fromMaybe sampled (Projection.controllerOf oid before)
               _ -> sampled
-            -- CR 603.10: the board before the event for a look-back condition,
-            -- the one after it for any other.
+            -- CR 603.10: the board before the event when looking back, else
+            -- the one after.
             readAgainst back =
               Maybe.fromMaybe
                 (Match.gameAfter (LoggedEvent.group logged) gs)
                 (Monad.guard back *> boardBefore (LoggedEvent.group logged))
-            -- CR 113.7a: frozen off the sample the ability itself came from
-            -- (`standingThrough`). A regression fence: no card is granted a
-            -- look-back ability declaring a delayed one by what leaves with the
-            -- event.
+            -- CR 113.7a: frozen off the sample the ability came from
+            -- (`standingThrough`). A regression fence: no card reaches `prior`.
             declared back = delayedAsTriggered (if back && Map.member oid board && Map.member oid prior then prior else board) oid gs
-            -- The bearer's own slot environment, so a condition naming a slot
-            -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
-            -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
-            -- left, there being no object to ask -- whether it arrived here out of
-            -- last known information or out of a sample taken while it stood.
+            -- For a condition naming a slot (a Bound ControlChanges). Empty for a
+            -- bearer that has since left.
             bindings = maybe Map.empty Object.bindings (Game.lookupObject oid gs)
-            -- Each entry pairs the conditions that function in the bearer's
-            -- zone (`functionsIn`) with the ability as printed, which is what
-            -- the pending trigger carries. The event must have happened within
-            -- the controller's range (CR 801.7), and no effect silence the
-            -- ability whatever its event (CR 613.11, Match.bearerTriggers). CR
-            -- 901.12c: a planar bearer's "you" is each member of the planar
-            -- team, so its condition matches any member's act, and the ability
-            -- triggers once (Plane.planarYous).
+            -- The event must be within the controller's range (CR 801.7), and no
+            -- effect silence the ability (CR 613.11, Match.bearerTriggers). A
+            -- planar bearer's "you" is each member of the planar team, triggering
+            -- once (CR 901.12c, Plane.planarYous).
             --
-            -- `matched` asks it of one half of a condition (`halves`) or of
-            -- one branch, for the controller that half answers to.
+            -- `matched` asks one half of a condition (`halves`) or one branch,
+            -- for the controller that half answers to.
             matched branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor (looksBack branch)) gs)
-            -- CR 603.10a, 603.10b: a permanent the event's own group put onto
-            -- the battlefield or phased in (CR 702.26b) sees nothing of that
-            -- group with its look-back conditions. Asked of the match alone,
-            -- so the pending trigger keeps the printed condition its bindings
-            -- are read by. The Goblin Welder scenarios with Magnetic Mine and
-            -- Ichor Wellspring, and
-            -- data/scenarios/phasing/cr-603-10b-the-war-doctor-phasing-in-does-not-see-breezekeeper-phase-out.json,
-            -- prove it.
+            -- CR 603.10a, 603.10b: a permanent the event's own group put onto the
+            -- battlefield or phased in (CR 702.26b) sees nothing of that group with
+            -- its look-back conditions. Asked of the match alone: the pending
+            -- trigger keeps the printed condition its bindings are read by. (The
+            -- Goblin Welder scenarios with Magnetic Mine and Ichor Wellspring, and
+            -- data/scenarios/phasing/cr-603-10b-the-war-doctor-phasing-in-does-not-see-breezekeeper-phase-out.json)
             newlyThere = Map.member oid board && (Set.member oid arrived || maybe False (Set.notMember oid . GameState.battlefield) (boardBefore (LoggedEvent.group logged)))
-            -- CR 603.10: the look-back conditions and the others, judged at
-            -- different moments, so each half apart, paired with whether it
-            -- looks back.
+            -- CR 603.10: the two halves are judged at different moments. Each is
+            -- paired with whether it looks back.
             halves cond =
               fmap ((,) True) (Maybe.maybeToList (Monad.guard (not newlyThere) *> onlyLookBack cond))
                 <> fmap ((,) False) (Maybe.maybeToList (withoutLookBack cond))
-            -- The half of the condition the event answers, as whether it looks
-            -- back; Nothing where the ability does not trigger.
-            -- data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json
-            -- proves the halves have controllers of their own.
+            -- Whether the half the event answers looks back; Nothing where the
+            -- ability does not trigger. The halves have controllers of their own:
+            -- (data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json)
             answering (cond, ab) =
               let fires (back, half) =
                     matched half
                       && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor back) gs) event
                       && Match.bearerTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
                in fmap fst (Foldable.find fires (halves cond))
-            -- CR 400.7d: an ability of a permanent may read what costs were
-            -- paid for the spell it was, so the bearer's record rides on every
-            -- ability it triggers, as what it devoured does (bearerRecord).
+            -- CR 400.7d: the costs paid for the spell the bearer was ride on
+            -- every ability it triggers (bearerRecord).
             pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing
-            -- CR 603.2d: an event may make an ability trigger additional
-            -- times. A permanent entering doubles whichever side of the move
-            -- its condition names
+            -- CR 603.2d. A permanent entering doubles whichever side of the move
+            -- the condition names
             -- (docs/decisions/a-silenced-entry-silences-its-departure.md), but
             -- not an event riding the entry
-            -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
-            -- A creature dying doubles for every card the death puts into a
-            -- graveyard (CR 713.8, 731.3), but not an event causing the death,
-            -- a sacrifice being its own (Teysa Karlov's ruling). Attacks are
-            -- counted over the creatures whose attacking was the event
-            -- (Binding.attackCausers), and a crime or an expend a cast makes
-            -- is that cast.
+            -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). A
+            -- death doubles for every card it puts into a graveyard (CR 713.8,
+            -- 731.3), but not an event causing it (Teysa Karlov's ruling).
+            -- Attacks count over Binding.attackCausers, and a crime or an expend
+            -- a cast makes is that cast.
             --
-            -- Whose abilities it doubles is the effect's
-            -- (EntriesTrigger.bearers). A "triggers only once" limit still
-            -- caps the instances: the additional instance is a second
-            -- triggering (Yarok's ruling of 2019-07-12), and CR 101.2 puts the
-            -- limit over it. Delayed and reflexive triggers are gathered
-            -- elsewhere and never multiplied. Each effect adds its own.
+            -- A "triggers only once" limit still caps the instances (CR 101.2;
+            -- Yarok's ruling of 2019-07-12). Delayed and reflexive triggers are
+            -- never multiplied.
             additional back (cond, ab) =
               Match.additionalTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
                 + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)
@@ -2406,8 +2028,8 @@ eventTriggersGiven scope standing events gs =
                       | LeftTheGame.from left == Zone.Battlefield ->
                           Match.additionalLeavingTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (LeftTheGame.object left) False
                     _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back) (Monad.mfilter ((== Zone.Battlefield) . ZoneChange.from) (movedOf event))
-            -- CR 805.4d: one trigger per player whose step this is (stepCopies).
-            -- Each paired with which of CR 603.2d's instances it is.
+            -- CR 805.4d: one trigger per player whose step this is (stepCopies),
+            -- each paired with which of CR 603.2d's instances it is.
             pends back (cond, ab) =
               let perPlayer = stepCopies gs oid (controllerFor back) cond event ab (pend back (cond, ab))
                   occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (eventOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor (looksBack c)) c event) (\t -> Natural.length . Event.Binding.admittedMilled gs oid (controllerFor back) t) cond event)
@@ -2415,29 +2037,20 @@ eventTriggersGiven scope standing events gs =
                     extra <- [0 .. additional back (cond, ab)]
                     trigger <- occurrences
                     pure (extra, trigger)
-            -- CR 603.2c's key, for `oncePerBatch` below: which ability of
-            -- which bearer this pending trigger came from, or Nothing when the
-            -- condition is per-occurrence. Keyed by the ability's POSITION in
-            -- the bearer's list (`positioned`), so a permanent printing the
-            -- same batch condition twice keeps both.
-            --
-            -- And by the seats `batchPartition` names, CR 603.2c's second
-            -- sentence inside the batch: Norn's Decree's damagers two
-            -- opponents control are two occurrences of one CR 510.2 step.
-            --
-            -- And by CR 603.2d's instance, so a batch trigger's additional
-            -- instances survive; `oncePerBatch` joins the batch's bindings
-            -- without it.
+            -- CR 603.2c's key for `oncePerBatch`, Nothing when the condition is
+            -- per-occurrence. By the ability's POSITION in the bearer's list
+            -- (`positioned`), so two printings of one batch condition both
+            -- trigger; by the seats `batchPartition` names, each an occurrence of
+            -- its own; and by CR 603.2d's instance, so the additional ones
+            -- survive.
             key (index, (cond, _)) (extra, trigger) =
               if batchScoped matched cond
                 then Just ((oid, index :: (Bool, Natural.Type.Natural), Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
-            -- Abilities that look back and those that do not are counted
-            -- apart, since one group's events do not all offer one list:
-            -- `sameGroup` and `lookedBackAt` keep the look-back abilities
-            -- alone or put them first, each in order.
-            -- data/scenarios/rinoa-angel-wing-dying-with-another-attacker-returns-the-other.json
-            -- proves it.
+            -- Look-back abilities are counted apart: one group's events do not all
+            -- offer one list, `sameGroup` and `lookedBackAt` keeping those alone or
+            -- first, each in order.
+            -- (data/scenarios/rinoa-angel-wing-dying-with-another-attacker-returns-the-other.json)
             positioned listed =
               let number seen ability =
                     let back = looksBack (fst ability)
@@ -2445,27 +2058,22 @@ eventTriggersGiven scope standing events gs =
                in snd (Traversable.mapAccumL number Map.empty listed)
             keyed indexed = foldMap (\back -> fmap (\pair -> (key indexed pair, snd pair)) (pends back (snd indexed))) (answering (snd indexed))
          in Foldable.concatMap keyed (positioned abilities)
-      -- Map.unions is left-biased: one entry per id means one pass of `forOne`
-      -- per id, which rules out a double fire. The order matters where sources
-      -- overlap:
+      -- Map.unions is left-biased: one entry per id, so no double fire. The
+      -- order matters where sources overlap:
       --
       -- - `lookedBackAt` before `onBattlefield`, for a control change no board
       --   before is filed for.
-      -- - `onBattlefield` before `later`: a permanent that departs at a LATER
-      --   group is in both, and the sample's at-the-event reading is the one
-      --   CR 603.10 asks for.
+      -- - `onBattlefield` before `later`: a permanent departing at a LATER
+      --   group is in both, and CR 603.10 asks for the at-the-event sample.
       -- - `revealedInHand` and `spellCast` before `inStatedZones`: each offers
       --   the stated abilities the scan would, plus its keyword-minted ones.
       --
       -- Other overlaps offer equivalent abilities.
       candidates onBattlefield inCommand logged later same graveyard inExile = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
       scanOne prior board onBattlefield arrived inCommand later same graveyard inExile logged = Foldable.concatMap (forOne prior board arrived logged) (candidates onBattlefield inCommand logged later same graveyard inExile)
-      -- The battlefield reading is per GROUP and so is hoisted out of the block:
-      -- every event in one group happened at the same time, so they share it. A
-      -- group with no events cannot occur, which `eventGroups` states in the type.
-      -- A group no trigger condition can read (Match.anyTriggerReads, which
-      -- every `fires` passes through) triggers nothing, so it is skipped before
-      -- the candidates force its whole-board sample; see #11568.
+      -- The battlefield reading is per group, so shared by the block. A group
+      -- no condition can read (Match.anyTriggerReads, which every `fires`
+      -- passes through) is skipped before its whole-board sample is forced.
       scanBlock block later same graveyard inExile =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
           then
@@ -2477,26 +2085,19 @@ eventTriggersGiven scope standing events gs =
    in Foldable.concat (List.zipWith5 scanBlock groups laterGroups sameGroup graveyardAt exileAt)
 
 -- CR 603.2c, applied to ONE event group's matches: a batch-scoped condition
--- triggers once for the whole group, a per-occurrence one once per matching
--- member. Each entry carries its batch key, Nothing for a per-occurrence
--- match.
---
--- The FIRST match keeps its place, so the canonical order stands. Its BINDINGS
--- are every duplicate's, joined by batchBindings, and its EVENTS
--- (PendingTrigger.firedBy) every duplicate's too -- Rakshasa Vizier's "that
--- many" counts every card the group moved.
+-- triggers once for the whole group, a per-occurrence one (key Nothing) once
+-- per matching member. The FIRST match keeps its place, with every duplicate's
+-- bindings (batchBindings) and events.
 --
 -- `joinOn` names which keys share those: every CR 603.2d instance of one batch
 -- trigger is a trigger of the whole batch. The join reads the least key's
 -- members alone, since each further instance repeats the same events and would
 -- count them again.
--- data/scenarios/harmonic-prodigy-killed-by-the-damage-still-doubled-what-it-triggered.json
--- proves it.
+-- (data/scenarios/harmonic-prodigy-killed-by-the-damage-still-doubled-what-it-triggered.json)
 --
--- Per GROUP and never per scan: several groups can share one CR 117.5 scan,
--- and CR 704.3 makes each state-based-action pass its own single event.
--- data/scenarios/zone-trigger/cr-704-3-two-death-groups-in-one-trigger-scan-are-two-trigger-events.json
--- proves it.
+-- Per GROUP, never per scan: several groups can share one CR 117.5 scan, and
+-- each state-based-action pass is its own event (CR 704.3).
+-- (data/scenarios/zone-trigger/cr-704-3-two-death-groups-in-one-trigger-scan-are-two-trigger-events.json)
 oncePerBatch :: (Ord j, Ord k) => (k -> j) -> [(Maybe k, PendingTrigger.PendingTrigger)] -> [PendingTrigger.PendingTrigger]
 oncePerBatch joinOn entries =
   let canonical =
@@ -2531,27 +2132,19 @@ oncePerBatch joinOn entries =
    in go Set.empty entries
 
 -- CR 726.2, 727.2, 702.179d, 729.1, 901.8 and 309.4c: the triggered abilities
--- the rulebook rather than a card writes out, matched against a batch of
--- events the way eventTriggers matches an object's. No such ability reads
--- "that player" yet, so stepCopies is a regression fence here.
+-- the rulebook rather than a card writes out. No such ability reads "that
+-- player" yet, so stepCopies is a regression fence here.
 --
--- The designations' and the planar die's have no source
--- (TriggerSource.Sourceless), so the matcher is handed an id naming no object
--- (Bookkeeping.nextObjectId) and a self-scoped condition could never match. A
--- room ability's bearer is the dungeon card, which CR 309.4c's "this room" is
--- matched against.
+-- A Sourceless one is matched with an id naming no object, so a self-scoped
+-- condition could never match. A room ability's bearer is the dungeon card,
+-- CR 309.4c's "this room".
 --
--- CR 801.11 applies the controller's range of influence to the sourceless
--- ones, CR 801.7 asking about a source's controller.
+-- `held` answers who holds which, asked of the game filed after each group's
+-- events (CR 603.10):
+-- (data/scenarios/speed/cr-702-179d-life-lost-before-you-had-speed-raises-nothing.json)
 --
--- `held` answers who holds which on a game, and is asked the one filed after
--- each group's events (CR 603.10):
--- data/scenarios/speed/cr-702-179d-life-lost-before-you-had-speed-raises-nothing.json
--- proves it.
---
--- Groups outer, then abilities, then events, which the CR 603.3b ordering
--- prompt indexes into. A group no condition can read is skipped, as
--- eventTriggersGiven skips it.
+-- Groups outer, then abilities, then events: the CR 603.3b ordering prompt
+-- indexes into that order.
 inherentTriggers :: (GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]) -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 inherentTriggers held events gs =
   let forBlock block =
@@ -2564,9 +2157,8 @@ inherentTriggers held events gs =
               TriggerSource.OfObject oid -> oid
               TriggerSource.Sourceless -> Bookkeeping.nextObjectId (GameState.bookkeeping gs)
             cond = TriggeredAbility.condition ability
-            -- CR 801.11, as eventTriggers asks it: a sourceless ability sees
-            -- through its holder's range. The planar arm is a regression
-            -- fence: the one bearer here is a dungeon card.
+            -- CR 801.11: a sourceless ability sees through its holder's range.
+            -- The planar arm is a regression fence.
             perspective = case source of
               TriggerSource.OfObject oid -> Plane.rangePerspective oid you gs
               TriggerSource.Sourceless -> Just you
@@ -2576,14 +2168,12 @@ inherentTriggers held events gs =
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
             pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
-            -- CR 603.2d: a room ability triggers additional times (Hama
-            -- Pashar, Ruin Seeker), its dungeon card read as the bearer off the
-            -- game after the event; a sourceless ability has no object to name.
+            -- CR 603.2d: a sourceless ability has no object to name.
             additional = case source of
               TriggerSource.OfObject oid -> PlayerEffect.additionalTriggers you oid ability (Match.gameAfter (LoggedEvent.group (NonEmpty.head block)) gs)
               TriggerSource.Sourceless -> 0
-            -- Keyed by the instance too, as eventTriggers keys it, so a batch
-            -- trigger's additional instances survive the join.
+            -- Keyed by the instance too, so a batch trigger's additional
+            -- instances survive the join.
             key event extra trigger = if batchScoped (matched event) cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural.Type.Natural) else Nothing
          in oncePerBatch
               fst
@@ -2598,40 +2188,32 @@ inherentTriggers held events gs =
    in Maybe.mapMaybe (asTriggered gs) (Foldable.concatMap forBlock (eventGroups events))
 
 -- CR 113.6m read off a TRIGGERED ability, AbilityZone.zonesFunctionedIn being
--- the activated half: the zones its effect moves its own object out of. Read
--- over ALL MODES (CR 700.2) and conjoined as there (EffectZone.conjoin), so
--- two such zones leave it functioning nowhere: a regression fence.
+-- the activated half: the zones its effect moves its own object out of, over
+-- ALL MODES (CR 700.2) and conjoined (EffectZone.conjoin), so two such zones
+-- leave it functioning nowhere: a regression fence.
 --
--- CR 113.6m's "unless" clause has two halves a trigger condition can satisfy,
--- for an immediate or a delayed return alike. `enchantedObjectLeaves`, gated
--- on the bearer being an Aura: without it an Aura whose payload returns its
--- own source from the graveyard would be pinned there, where its condition can
--- never be checked. Parun.LeavesTriggerSpec's `widowedBladeSpec` proves the
--- gate. And `conditionPutsSelfInto`, for a condition that is what put the card
--- in the zone its effect names. The clause's "a previous part of its cost or
--- effect" half is the fold's (Parun.Engine.AbilityZone.zonesFunctionedIn).
+-- A trigger condition satisfies CR 113.6m's "unless" clause two ways:
+-- `enchantedObjectLeaves`, only for an Aura bearer (Parun.LeavesTriggerSpec's
+-- `widowedBladeSpec`), and `conditionPutsSelfInto`. The clause's "previous part
+-- of its cost or effect" half is the fold's, as is the look into the `delayed`
+-- map for an arm an Effect.ArmDelayedTrigger names.
 --
--- The SUBTYPES are projected rather than printed wherever the caller has a
--- projection: an object that becomes an Aura in layer 4 is one here too.
+-- The SUBTYPES are projected wherever the caller has a projection: an object
+-- that becomes an Aura in layer 4 is one here too.
 --
--- CR 113.6m's FINAL sentence is read by the fold as well: the arm an
--- Effect.ArmDelayedTrigger names is looked up in the `delayed` map (Prized
--- Amalgam).
---
--- PER CONDITION, CR 113.6k's second sentence: each condition of a CR 603.1b
--- AnyOf is exempted or pinned on its own, and the ability functions in the
--- union. Parun.ZoneTriggerSpec's `anyOfEffectZoneTriggerSpec` proves it.
+-- PER CONDITION (CR 113.6k's second sentence): each disjunct of an AnyOf is
+-- exempted or pinned on its own, and the ability functions in the union.
+-- (Parun.ZoneTriggerSpec's `anyOfEffectZoneTriggerSpec`)
 zonesFunctionedIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set Zone.Zone
 zonesFunctionedIn subtypes delayed ability = conditionZones subtypes delayed ability (TriggeredAbility.condition ability)
 
--- `zonesFunctionedIn`'s answer for one condition of the ability, which may be
--- a disjunct of its AnyOf: the effect's pin is the ability's, the exemption
--- the condition's own. CR 113.6b comes ahead of all of it: an ability that
--- states its zones functions only there.
+-- `zonesFunctionedIn`'s answer for one condition of the ability, perhaps a
+-- disjunct: the effect's pin is the ability's, the exemption the condition's
+-- own. An ability stating its zones (CR 113.6b) comes ahead of all of it.
 --
 -- CR 613.1f: an ability acquired from a lending card arms that card's delayed
--- ability of a name (Binding.delayedAsRead), proved by the scenario
--- koh-the-face-stealer-s-borrowed-graveyard-trigger-does-not-function-on-the-battlefield.
+-- ability of a name (Binding.delayedAsRead).
+-- (koh-the-face-stealer-s-borrowed-graveyard-trigger-does-not-function-on-the-battlefield)
 conditionZones :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> TriggerCondition.TriggerCondition -> Set.Set Zone.Zone
 conditionZones subtypes delayed ability
   | not (Set.null (TriggeredAbility.functionsFrom ability)) = const (TriggeredAbility.functionsFrom ability)
@@ -2644,98 +2226,70 @@ conditionZones subtypes delayed ability
             _ -> Maybe.fromMaybe (zonesTriggeredFrom c) (EffectZone.conjoin (EffectZone.onlyIn (Set.filter (not . exempted c) pinned)))
        in zonesOf
 
--- Which slots name "the object it's on" for CR 113.6m, given what the ability
--- watches. CR 113.7a's source slot always; CR 400.7e's `became` as well when
--- the condition is the bearer's OWN arrival somewhere
--- (`conditionPutsSelfInto`), because an effect that moves the card then has to
--- name the incarnation CR 400.7 minted (Ivory Gargoyle). A bystander's death
--- binds `became` to somebody else's card, so Yedora, Grave Gardener's ability
--- must not be pinned to a graveyard by it.
---
--- A self Leaves naming no destination is the source slot alone.
+-- Which slots name "the object it's on" for CR 113.6m. CR 113.7a's source slot
+-- always; CR 400.7e's `became` only when the condition is the bearer's OWN
+-- arrival somewhere (`conditionPutsSelfInto`), whose effect must name the new
+-- incarnation. A bystander's death binds `became` to somebody else's card, which
+-- must not pin the ability to a graveyard.
 selfNamingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 selfNamingSlots condition =
   Set.insert
     Binding.triggerSource
     (if Foldable.any (conditionPutsSelfInto condition) [minBound ..] then Set.singleton Binding.became else Set.empty)
 
--- CR 113.6m's Aura clause, asked of a trigger condition: does it specify "that
--- the object it enchants leaves the battlefield"? Any one condition of a CR
--- 603.1b AnyOf is enough.
+-- CR 113.6m's Aura clause: does the condition specify "that the object it
+-- enchants leaves the battlefield"? Any one condition of an AnyOf is enough.
 --
--- This reads the condition alone; the caller asks separately whether the
--- bearer is an Aura, since an Equipment's "equipped creature" (CR 301.5f) is
--- the same TriggerCondition and the exception does not reach it.
--- Parun.LeavesTriggerSpec's `widowedBladeSpec` proves it.
---
--- The `_` is a decision: every other condition gets the rule's main sentence.
+-- The caller must ask separately whether the bearer is an Aura: an Equipment's
+-- "equipped creature" (CR 301.5f) is the same TriggerCondition.
+-- (Parun.LeavesTriggerSpec's `widowedBladeSpec`)
 enchantedObjectLeaves :: TriggerCondition.TriggerCondition -> Bool
 enchantedObjectLeaves condition = case condition of
   TriggerCondition.Leaves t -> LeavesTrigger.permanent t == LeavingPermanent.Attached
-  -- False, stated rather than left to the wildcard: this watches the SAME
-  -- attachment link, but for an event that leaves the enchanted permanent right
-  -- where it was, so CR 113.6m's Aura clause has nothing to exempt.
+  -- The attachment link again, but the enchanted permanent does not leave.
   TriggerCondition.BecomesTapState _ -> False
-  -- False for the arm above's reason: the enchanted permanent stays exactly
-  -- where it was, so CR 113.6m's Aura clause has nothing to exempt.
   TriggerCondition.TappedForMana _ -> False
   TriggerCondition.AnyOf conditions -> Foldable.any enchantedObjectLeaves conditions
   TriggerCondition.CausedBy narrowed -> enchantedObjectLeaves (CausedBy.condition narrowed)
   _ -> False
 
 -- CR 113.6m's general clause: does the condition specify that the OBJECT THE
--- ABILITY IS ON is put into this zone? Self-scoped conditions only: a Leaves
--- of `Attached` answers False, since the enchanted creature dying does not put
--- the Aura itself anywhere.
+-- ABILITY IS ON is put into this zone? Self-scoped conditions only: the
+-- enchanted creature dying does not put the Aura itself anywhere.
 --
 -- The discard arm lets an ability returning the card "from your graveyard"
--- trigger where a replacement exiled the card instead, as the
--- mangaras-blessing-exiled-* scenario proves. The put-into-a-zone arm is
--- unobservable today: `zonesTriggeredFrom` already answers that zone.
+-- trigger where a replacement exiled the card instead (the
+-- mangaras-blessing-exiled-* scenario). The put-into-a-zone arm is unobservable
+-- today: `zonesTriggeredFrom` already answers that zone.
 --
 -- A self condition spelled as a bystander constructor narrowed by
--- Filter.IsSource (Biolume Egg's PermanentSacrificed {You, IsSource}) answers
--- False through the `_`, so `selfNamingSlots` leaves `became` out and the
--- battlefield default stands. Parun.LeavesTriggerSpec's `biolumeEggSpec`
--- proves the Egg returns.
---
--- The AnyOf arm serves `selfNamingSlots`; `zonesFunctionedIn` asks each
--- disjunct on its own. The `_` is otherwise a decision.
+-- Filter.IsSource answers False through the `_`, so `selfNamingSlots` leaves
+-- `became` out and the battlefield default stands. (Parun.LeavesTriggerSpec's
+-- `biolumeEggSpec`)
 conditionPutsSelfInto :: TriggerCondition.TriggerCondition -> Zone.Zone -> Bool
 conditionPutsSelfInto condition zone = case condition of
-  -- CR 700.4's "dies" puts the object in the graveyard and nowhere else, and any
-  -- other named destination likewise. CR 603.6c's unnarrowed departure names NO
-  -- destination, and the rule's exemption is for a condition that "specifies
-  -- that the object is put into that zone" -- so the main sentence stands, and
-  -- an ability of that shape whose effect names its graveyard functions only
-  -- there, where a leaves-the-battlefield condition can never be met. No
-  -- printing writes it; the printed shape is "dies".
+  -- CR 603.6c's unnarrowed departure names no destination, so CR 113.6m's
+  -- exemption does not reach it. The printed shape is "dies" (CR 700.4).
   TriggerCondition.Leaves (LeavesTrigger.MkLeavesTrigger LeavingPermanent.Self destinations _ _ _ _) -> Foldable.any ((== zone) . OwnedZone.zone) destinations
-  -- CR 701.9a: discarding puts the object in the graveyard, cycling's included
-  -- (CR 702.29c). ExiledForMadness falls to the `_`: its keyword-minted
-  -- ability is scanned in exile without asking `functionsIn` (`exileCandidate`).
+  -- CR 701.9a, cycling's included (CR 702.29c). ExiledForMadness falls to the
+  -- `_`: `exileCandidate` scans its keyword-minted ability unasked.
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _ _)
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
-  -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
+  -- CR 603.6, whatever the origin or CR 608.2n's cause.
   TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ _ to _ _ _ _) -> zone == to
   TriggerCondition.AnyOf conditions -> Foldable.any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False
 
--- CR 113.6, asked of one zone and one triggered ability: does it function from
--- there? In precedence order, each read per condition by `zonesFunctionedIn`
--- above: the zones the ability states (CR 113.6b); the ONLY zone its effect
--- names (CR 113.6m); the zones a condition that cannot trigger from the
--- battlefield can trigger from (CR 113.6k); and the battlefield by default. CR
--- 113.6m and 113.6k cannot presently disagree: no printing states an origin
--- zone on an ability whose condition already answers CR 113.6k.
+-- CR 113.6: does this triggered ability function from this zone? In precedence
+-- order (`conditionZones`): the zones it states (CR 113.6b); the ONLY zone its
+-- effect names (CR 113.6m); the zones its condition can trigger from (CR
+-- 113.6k); the battlefield. No printing sets CR 113.6m against 113.6k.
 --
--- The answer is the CONDITION AS IT FUNCTIONS THERE beside the ability as
--- printed, or Nothing. CR 113.6k's second sentence cuts an AnyOf down to the
--- disjuncts that function in the zone, so a disjunct functioning only
--- elsewhere cannot match from it. A nested AnyOf is kept or dropped whole. The
--- ability stays whole because it is what goes on the stack, and CR 707.9a's
--- "except it has this ability" copies it from there.
+-- The answer pairs the CONDITION AS IT FUNCTIONS THERE with the ability as
+-- printed: CR 113.6k's second sentence cuts an AnyOf down to the disjuncts that
+-- function in the zone. A nested AnyOf is kept or dropped whole. The ability
+-- stays whole because it goes on the stack, where CR 707.9a copies it from.
 functionsIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Zone.Zone -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe (TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 functionsIn subtypes delayed zone ability =
   let here = Set.member zone . conditionZones subtypes delayed ability
@@ -2748,339 +2302,185 @@ functionsIn subtypes delayed zone ability =
             | otherwise -> Just (TriggerCondition.AnyOf kept, ability)
         _ -> if here condition then Just (condition, ability) else Nothing
 
--- A candidate whose every condition functions where it is offered -- a source
--- that `functionsIn` does not filter -- paired as `functionsIn` pairs.
+-- A candidate from a source `functionsIn` does not filter, paired as
+-- `functionsIn` pairs.
 whole :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> (TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 whole ability = (TriggeredAbility.condition ability, ability)
 
--- CR 113.6k: the zones a trigger condition can trigger from, or the
--- battlefield (CR 113.6) where it can trigger from there. A SET because
--- different conditions of one ability may function in different zones
--- (Absolver Thrull).
+-- CR 113.6k: the zones a trigger condition can trigger from, or the battlefield
+-- (CR 113.6) where it can trigger from there. A SET: conditions of one ability
+-- may function in different zones.
 --
--- The graveyard, the stack, exile and the hand are the non-battlefield answers
--- eventTriggers can act on. The command zone IS scanned too, but by a source
--- CR 114.4 governs; a discarded card's Command answer is `discardedCard`'s, CR
--- 903.9b having put it there.
---
--- Looks at the CONDITION only: CR 113.6m is `functionsIn`'s to apply first.
+-- Looks at the CONDITION only: CR 113.6m is `functionsIn`'s to apply first. The
+-- command zone's scan is CR 114.4's, but for a discarded card's, which is
+-- `discardedCard`'s (CR 903.9b).
 zonesTriggeredFrom :: TriggerCondition.TriggerCondition -> Set.Set Zone.Zone
 zonesTriggeredFrom cond =
   let battlefield = Set.singleton Zone.Battlefield
    in case cond of
-        -- CR 309.4c: "as long as a dungeon card is in the command zone, its abilities
-        -- may trigger". The honest answer, and inert: eventTriggers' command-zone source
-        -- is CR 114.4's and takes emblems alone, so nothing consults this arm --
-        -- inherentTriggers gathers a room ability off Dungeon.abilities.
+        -- CR 309.4c. Inert: inherentTriggers gathers a room ability off
+        -- Dungeon.abilities.
         TriggerCondition.RoomEntered _ -> Set.singleton Zone.Command
-        -- CR 113.6's default: no player's act is a condition that cannot trigger
-        -- from the battlefield, so CR 113.6k's exception does not apply. NOT the
-        -- graveyard, though Dungeon Crawler watches a completed dungeon from
-        -- there: what puts its ability in the graveyard is CR 113.6m, read off its
-        -- effect by `zonesFunctionedIn` above -- Squee, Goblin Nabob's road, proved
-        -- by data/scenarios/dungeon's "completing a dungeon triggers Dungeon
-        -- Crawler out of the graveyard".
+        -- NOT the graveyard, though Dungeon Crawler watches from there: CR
+        -- 113.6m puts it there, read off its effect by `zonesFunctionedIn`.
+        -- (data/scenarios/dungeon's "completing a dungeon triggers Dungeon
+        -- Crawler out of the graveyard")
         TriggerCondition.PlayerActs _ -> battlefield
         TriggerCondition.PlayerPlaysLand _ -> battlefield
         TriggerCondition.PlayerManifestsDread _ -> battlefield
         TriggerCondition.PlayerFacesDilemma _ -> battlefield
         TriggerCondition.PlayerCommitsCrime _ -> battlefield
-        -- CR 113.6's default: Bark-Knuckle Boxer is a creature.
         TriggerCondition.PlayerExpends _ -> battlefield
-        -- CR 113.6's default: Withengar Unbound is a creature.
         TriggerCondition.PlayerLosesGame _ -> battlefield
-        -- CR 113.6's default: Renegade Krasis and Wildgrowth Walker are creatures,
-        -- and no permanent's act is a condition that cannot trigger from the
-        -- battlefield. For CR 701.43c's exert it is the only possible answer: an
-        -- object that isn't on the battlefield can't be exerted, so a Self bearer is
-        -- standing there when its own exert is recorded.
+        -- An exerted Self bearer is on the battlefield (CR 701.43c).
         TriggerCondition.PermanentActs _ -> battlefield
-        -- CR 113.6's default. A Good Day to Pie functions from the graveyard by
-        -- CR 113.6m instead, its return naming that zone;
-        -- data/scenarios/sticker's cr-113-6m-a-good-day-to-pie-* pair proves
-        -- it.
+        -- A Good Day to Pie's graveyard is CR 113.6m's.
+        -- (data/scenarios/sticker's cr-113-6m-a-good-day-to-pie-* pair)
         TriggerCondition.PlacesSticker _ -> battlefield
-        -- CR 113.6's default again: nothing about rolling a die is a condition
-        -- that cannot trigger from the battlefield.
         TriggerCondition.PlayerRollsPlanarDie _ -> battlefield
         TriggerCondition.PlayerRollsResult _ -> battlefield
         -- CR 311.7 / 901.7: a chaos ability triggers from the face-up plane.
         TriggerCondition.ChaosEnsues -> Set.singleton Zone.Command
-        -- CR 113.6's default: Firmament Sage is a creature. Sunstreak Phoenix
-        -- functions from the graveyard by CR 113.6m instead.
         TriggerCondition.DaytimeChanges -> battlefield
         TriggerCondition.PlayersFinishVoting -> battlefield
-        -- CR 113.6's default; a vanguard's reaches the command zone by CR 902.7
+        -- A vanguard's reaches the command zone by CR 902.7
         -- (Vanguard.functionsFromCommandZone).
         TriggerCondition.GameBegins -> battlefield
-        -- CR 904.9 / 312.5: a scheme's set-in-motion ability and a phenomenon's
-        -- encounter ability trigger from the card face up in the command zone.
+        -- CR 904.9 / 312.5: the card is face up in the command zone.
         TriggerCondition.TurnedUpOffDeck _ -> Set.singleton Zone.Command
-        -- CR 901.7: a plane's planeswalk-away ability triggers from the card as
-        -- it stood face up, read back in time (CR 603.10g).
+        -- CR 901.7: from the card as it stood face up (CR 603.10g).
         TriggerCondition.SelfPlaneswalkedAwayFrom -> Set.singleton Zone.Command
         TriggerCondition.Visit -> battlefield
         TriggerCondition.FlipsCoin _ -> battlefield
-        -- CR 113.6's default: the host of an attachment is a permanent (CR
-        -- 701.3a). The battlefield for Unattaches too, though the bearer may
-        -- have left it (CR 701.3d): this names where the ability FUNCTIONS,
-        -- and CR 603.10c is what lets a bearer that has left be offered
-        -- anyway.
+        -- The battlefield for Unattaches too, though the bearer may have left it
+        -- (CR 701.3d): CR 603.10c is what still offers that one.
         TriggerCondition.AttachmentChanges _ -> battlefield
-        -- EXILE, and this arm is CR 113.6k's exception rather than its default:
-        -- CR 702.170b's special action exiles the card as it becomes plotted, so
-        -- the object bearing Aloe Alchemist's "when this card becomes plotted" is
-        -- in exile at the moment it fires and can never be on the battlefield for
-        -- it. Answering `battlefield` here would leave the trigger unreachable --
-        -- eventTriggers finds this bearer through its exile scan, which is gated on
-        -- exactly this answer.
+        -- CR 702.170b exiles the card as it becomes plotted. eventTriggers' exile
+        -- scan is gated on this answer.
         TriggerCondition.SelfBecomesPlotted -> Set.singleton Zone.Exile
-        -- CR 603.6a is an enters-the-battlefield ability; its bearer is on the
-        -- battlefield when it fires.
         TriggerCondition.Enters _ -> battlefield
         TriggerCondition.StepBegins {} -> battlefield
-        -- CR 709.5c makes an unlocked designation something a permanent ON THE
-        -- BATTLEFIELD has, so this condition cannot trigger from a graveyard at all.
         TriggerCondition.SelfHalfUnlocked _ -> battlefield
-        -- CR 709.5c again, one object over: the permanent that became fully unlocked is
-        -- on the battlefield, and CR 113.6 leaves the WATCHER where it usually is.
-        -- Balemurk Leech is a creature and does nothing from a graveyard.
         TriggerCondition.RoomFullyUnlocked _ -> battlefield
-        -- CR 113.6k's second sentence: the ability is offered from every zone
-        -- any of its conditions reaches. That cannot double-fire it, since
-        -- `functionsIn` hands each zone's scan only the conditions that
-        -- function there.
+        -- CR 113.6k's second sentence. No double fire: `functionsIn` hands each
+        -- zone's scan only the conditions that function there.
         --
-        -- The empty list falls to CR 113.6's default rather than to the empty
-        -- union, which would say the ability functions nowhere. No card writes
-        -- one.
+        -- The empty list, which no card writes, takes CR 113.6's default rather
+        -- than functioning nowhere.
         TriggerCondition.AnyOf conditions -> case conditions of
           [] -> battlefield
           _ -> Set.unions (fmap zonesTriggeredFrom conditions)
-        -- The narrowed condition's zones: the cause asks which effect made the
-        -- event, never where the watcher is.
         TriggerCondition.CausedBy narrowed -> zonesTriggeredFrom (CausedBy.condition narrowed)
-        -- CR 708.7 is about a PERMANENT being turned face up, and CR 110.1 puts
-        -- permanents on the battlefield alone, so CR 113.6k never reaches a Self
-        -- subject. A Matching subject's WATCHER is an ordinary permanent doing
-        -- its watching from the battlefield -- Aven Farseer is a creature -- so
-        -- CR 113.6k's exception, which is for a condition that cannot trigger
-        -- from the battlefield at all, does not apply: CR 113.6's default.
         TriggerCondition.TurnedFaceUp _ -> battlefield
-        -- CR 701.27a transforms a PERMANENT, which CR 110.1 puts on the battlefield
-        -- alone, so CR 113.6k never reaches a Self subject either; and CR 113.6's
-        -- default for the watcher's side, a Matching TurnedFaceUp's reason above:
-        -- Cult of the Waxing Moon is a creature watching from the battlefield.
         TriggerCondition.Transforms _ -> battlefield
         TriggerCondition.FaceDownPermanentLeavesRevealed -> battlefield
-        -- The same default: CR 702.112b's "only permanents can be or become renowned"
-        -- keeps the subject on the battlefield, and Valeron Wardens watches from it.
         TriggerCondition.PermanentBecomesDesignated {} -> battlefield
-        -- The same default again, from the Equipment's side: CR 301.5c unattaches
-        -- an Equipment rather than moving it, so one that equips anything is on the
-        -- battlefield, and Aegis of the Legion watches from there -- CR 113.6k's exception
-        -- is for a condition that cannot trigger from the battlefield at all.
         TriggerCondition.AttachedCreatureMentors -> battlefield
-        -- The same default for the same reason, and more plainly: an Aura enchanting a
-        -- permanent is itself a permanent on the battlefield, and CR 113.6k's exception
-        -- is for a condition that cannot trigger from there at all.
         TriggerCondition.BecomesTapState _ -> battlefield
-        -- The same default and the same reason, one event over; and for a Matching
-        -- subject, Autumn Willow, Harmony is a creature watching from the board it
-        -- stands on, so CR 113.6k's exception does not apply.
         TriggerCondition.TappedForMana _ -> battlefield
-        -- CR 605.1b's mana-added event: the same answer, for the same reason.
         TriggerCondition.AbilityAddsMana {} -> battlefield
-        -- CR 113.6's default once more: the bearer's own mana ability resolved,
-        -- so the bearer is a permanent on the battlefield.
         TriggerCondition.SelfManaAbilityResolves -> battlefield
-        -- The same default from the exploiting creature's own side: rule 702.110a's
-        -- ability fires on its bearer's entry, so the bearer is on the battlefield.
-        -- From a bystander's side too: Skull Skaab watches from the battlefield,
-        -- and CR 113.6k's exception does not apply.
         TriggerCondition.Exploits {} -> battlefield
-        -- The same default: CR 702.122a's ability is a Vehicle permanent's, so its
-        -- bearer is on the battlefield and CR 113.6k's exception does not apply.
-        -- The same default once more: rule 702.122a taps a creature on the
-        -- battlefield, so its bearer is there too.
         TriggerCondition.Crews _ -> battlefield
-        -- CR 113.6's default: an ability of a permanent functions only while that
-        -- permanent is on the battlefield. CR 113.6k's exception is for a trigger
-        -- condition that CANNOT trigger from the battlefield, and this one plainly can
-        -- -- Mayhem Devil watches every sacrifice from the board it stands on.
         TriggerCondition.PermanentSacrificed {} -> battlefield
-        -- CR 603.8's state triggers are not event triggers, so this scan is not their
-        -- reader in any zone; stateTriggers below gathers them from the battlefield
-        -- and, for CR 113.6p's objects, the command zone.
+        -- CR 603.8: not an event trigger; stateTriggersOn gathers it, from the
+        -- battlefield and, for CR 113.6p's objects, the command zone.
         TriggerCondition.StateIs _ -> battlefield
-        -- CR 113.6's default: a Self bearer is the damage's SOURCE, and a
-        -- noncombat source on the stack or in a graveyard is a different object
-        -- from this permanent. A bystander (Curiosity) watches from the
-        -- battlefield as every other does.
         TriggerCondition.DealsDamage _ -> battlefield
-        -- CR 113.6's default again, and the match's own shape on top of it: a Self
-        -- reading compares the bearer against the event's RECIPIENT, and CR 120.3's
-        -- recipient is a player or a permanent -- so a bearer anywhere but the
-        -- battlefield can never be the one damaged. A bystander (Death Pits of
-        -- Rath) watches from the battlefield as every other does.
         TriggerCondition.IsDealtDamage _ -> battlefield
         TriggerCondition.PlayerIsDealtDamage _ -> battlefield
-        -- The batch reading watches from the battlefield too, for DealsDamage's
-        -- reason: its bearer is a bystander.
         TriggerCondition.PermanentsDealDamageToPlayer _ -> battlefield
         TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> battlefield
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> battlefield
         TriggerCondition.PlayerTookInitiative -> battlefield
-        -- CR 302.6 / 508.1a: only a permanent on the battlefield can be declared as an
-        -- attacker, and CR 508.1b / 310.5's announcement names a planeswalker the
-        -- defending player CONTROLS or a battle they protect, both battlefield
-        -- permanents, so CR 113.6k never reaches this.
         TriggerCondition.Attacks _ -> battlefield
         TriggerCondition.Blocks _ -> battlefield
-        -- CR 603.10a's look-back makes a leaves-the-battlefield trigger one
-        -- that CAN trigger from the battlefield, a self subject included:
-        -- `leftBattlefield` serves the bearer from CR 608.2h, and neither
-        -- graveyard source may, or the ability would be read off the graveyard
-        -- card and credited to its owner. Haunted is CR 702.55c's exile, which
-        -- standingOf's `inExile` serves. A Bound subject's bearer is a
-        -- StoredEffects.delayedTriggers entry, so its answer is never
-        -- consulted.
+        -- CR 603.10a's look-back lets a self subject trigger from the
+        -- battlefield: `leftBattlefield` serves it, and neither graveyard source
+        -- may, or the graveyard card's owner would be credited. Haunted is CR
+        -- 702.55c's exile. A Bound subject's answer is never consulted: its
+        -- bearer is a StoredEffects.delayedTriggers entry.
         TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
           LeavingPermanent.Haunted -> Set.singleton Zone.Exile
           _ -> battlefield
-        -- CR 113.6k's fourth zone: rule 702.94a's reveal happens FROM a hand and rule
-        -- 701.20b leaves the card there, so this condition cannot trigger from the
-        -- battlefield at all and the hand is the one zone it can. eventTriggers'
-        -- `revealedInHand` is what serves it.
+        -- CR 702.94a's reveal leaves the card in the hand (CR 701.20b).
+        -- eventTriggers' `revealedInHand` serves it.
         TriggerCondition.SelfRevealedForMiracle -> Set.singleton Zone.Hand
-        -- CR 113.6's default: the linked static functions on the battlefield, and
-        -- so does its trigger (Rowen).
         TriggerCondition.RevealedThisWay _ -> battlefield
-        -- CR 113.6k's exception: CR 701.9a discards a card from a HAND, so a
-        -- Self discard can never trigger from the battlefield, and the zone the
-        -- card winds up in is the one the scan meets it in: the graveyard rule
-        -- 701.9a moves it to, or the exile, library or command zone (CR 903.9b)
-        -- a replacement sent it to instead (Quagnoth's 2007-05-01 ruling),
-        -- cycling's included (rule 702.29c's second sentence). standingOf's
+        -- CR 701.9a discards from a HAND, so a Self discard triggers from the
+        -- zone the card winds up in: the graveyard, or the exile, library or
+        -- command zone (CR 903.9b) a replacement sent it to (Quagnoth's
+        -- 2007-05-01 ruling), cycling's included (CR 702.29c). standingOf's
         -- `inGraveyards` and `inExile` and eventTriggersGiven's `discardedCard`
-        -- serve them, and data/scenarios/event-trigger's "CR 701.9a whole card:
-        -- discarding Bartered Cow creates a Food token" proves it. For
-        -- ExiledForMadness it is the exile rule 702.35a's replacement put it in
-        -- -- unread in practice, since the exile scan takes keyword-minted
-        -- abilities without asking `functionsIn` (`exileCandidate`).
-        --
-        -- A Discarder is CR 113.6's default: the bearer is a permanent watching a
-        -- hand, not the discarded card, so where that card winds up is nothing to
-        -- do with where the ability functions.
+        -- serve them. (data/scenarios/event-trigger's "CR 701.9a whole card:
+        -- discarding Bartered Cow creates a Food token") ExiledForMadness's
+        -- exile (CR 702.35a) is unread in practice (`exileCandidate`).
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
           DiscardSubject.Self
             | DiscardTrigger.way discardTrigger == DiscardWay.ExiledForMadness -> Set.singleton Zone.Exile
             | otherwise -> Set.fromList [Zone.Graveyard, Zone.Exile, Zone.Library, Zone.Command]
           DiscardSubject.Discarder _ -> battlefield
-        -- CR 113.6's default. Infesting Radroach's graveyard is
-        -- TriggeredAbility.functionsFrom's.
+        -- Infesting Radroach's graveyard is TriggeredAbility.functionsFrom's.
         TriggerCondition.Mills _ -> battlefield
-        -- CR 113.6's default again: Erudite Wizard watches its controller's draws from
-        -- the battlefield. CR 702.94a's miracle answers a hand below, and it is a
-        -- different condition -- it watches the REVEAL, not the draw.
         TriggerCondition.PlayerDrawsNthCard {} -> battlefield
-        -- CR 113.6k: a Self arrival is denied the leaves-the-battlefield
-        -- look-back by CR 603.6c's last sentence, so the bearer is always the
-        -- card that arrived, never the permanent on the battlefield. CR
-        -- 608.2n's cause has put the card there too by the time the ability is
-        -- gathered.
-        --
-        -- A Matching card takes CR 113.6's default instead: the watcher is a
-        -- permanent on the battlefield (Planar Void).
+        -- A Self arrival has no look-back (CR 603.6c's last sentence), so the
+        -- bearer is the card that arrived. CR 608.2n's cause has put it there by
+        -- the time the ability is gathered.
         TriggerCondition.PutIntoZone t -> case PutIntoZoneTrigger.card t of
           ActingPermanent.Self -> Set.singleton (PutIntoZoneTrigger.to t)
           ActingPermanent.Matching _ -> battlefield
-        -- CR 113.6k: a card leaving a graveyard is in one until it leaves, so the
-        -- zone it leaves is the one a Self subject can trigger from.
-        -- eventTriggersGiven's `leftSame` is what serves it, the departure
-        -- being its own event. A Matching card takes CR 113.6's default: Kishla
-        -- Skimmer watches its controller's graveyard from the battlefield.
+        -- A Self subject triggers from the zone it leaves; eventTriggersGiven's
+        -- `leftSame` serves it.
         TriggerCondition.LeavesZone t -> case LeavesZoneTrigger.card t of
           ActingPermanent.Self -> Set.singleton (LeavesZoneTrigger.from t)
           ActingPermanent.Matching _ -> battlefield
-        -- CR 113.6's default again: the bearer watches from the battlefield.
         TriggerCondition.Countered _ -> battlefield
-        -- The same default: Selfless Squire watches damage addressed to its controller from
-        -- the battlefield, and a card in a graveyard sees nothing prevented.
         TriggerCondition.DamageToPlayerPrevented _ -> battlefield
-        -- CR 113.6's default: the Vindicator's prevention ability functions on the
-        -- battlefield, so the trigger paired with it watches from there too.
         TriggerCondition.SelfPreventsDamage _ -> battlefield
-        -- CR 113.6's default, the arm above's reason.
         TriggerCondition.SelfRegenerates -> battlefield
-        -- CR 113.6's default once more: Ajani's Pridemate has to be on the battlefield
-        -- to receive the counter its own ability puts on it, and Exquisite Blood
-        -- functions only where the permanent is.
         TriggerCondition.LifeChanges _ -> battlefield
-        -- CR 113.6's default: CR 122.1 puts counters on objects, CR 715.3 keeps a
-        -- Saga's lore counters on the permanent, and a bystander watches from the
-        -- battlefield. Benalish Commander's
-        -- "while it's exiled" is the ability stating its zone
-        -- (TriggeredAbility.functionsFrom, CR 113.6b), which `conditionZones`
-        -- reads ahead of this; data/scenarios/special-action/cr-113-6b-a-suspended-benalish-*.json
-        -- proves the exile answer.
+        -- "While it's exiled" is the ability stating its zone
+        -- (TriggeredAbility.functionsFrom, CR 113.6b), read ahead of this.
+        -- (data/scenarios/special-action/cr-113-6b-a-suspended-benalish-*.json)
         TriggerCondition.CountersChange _ -> battlefield
         TriggerCondition.SelfBecomesClassLevel _ -> battlefield
-        -- CR 113.6's default for a Matching subject (Young Pyromancer). CR
-        -- 113.6k for a Self subject: CR 601.2a leaves the object on the stack,
-        -- the one zone this can trigger from, which eventTriggers' `spellCast`
-        -- serves.
+        -- A Self subject is on the stack (CR 601.2a); eventTriggers' `spellCast`
+        -- serves it.
         TriggerCondition.SpellCast c -> case SpellCast.spell c of
           ActingPermanent.Self -> Set.singleton Zone.Stack
           ActingPermanent.Matching _ -> battlefield
         TriggerCondition.AbilityActivated _ -> battlefield
         TriggerCondition.PutOntoStack _ -> battlefield
-        -- CR 113.6's default, unlike a Self SpellCast just above: ward (CR
-        -- 702.21a) is printed on a permanent, so the bearer watches the
-        -- announcement from the battlefield. A bearer on the stack could too,
-        -- and no card in the pool watches from there.
+        -- A bearer on the stack could watch too, and no card in the pool does.
         TriggerCondition.BecomesTargeted {} -> battlefield
-        -- CR 113.6's default a last time: Historian's Boon is an enchantment watching
-        -- the battlefield's Sagas, and a card in a graveyard sees no chapter fire.
         TriggerCondition.AbilityWatch _ -> battlefield
-        -- CR 113.6's default once more: Custodi Lich is a creature and watches the
-        -- crown from the battlefield, so the card sees no crowning from a graveyard.
         TriggerCondition.PlayerBecomesMonarch _ -> battlefield
-        -- CR 113.6's default: a Self bearer losing control by leaving the
-        -- battlefield is offered from last known information (Event.Match's
-        -- leftUnder). A Bound subject never consults this: its only carrier is
-        -- a CR 603.7 delayed entry, gathered out of
-        -- StoredEffects.delayedTriggers rather than a zone.
+        -- A Self bearer losing control by leaving is offered from last known
+        -- information (Event.Match's leftUnder). A Bound subject never consults
+        -- this: its only carrier is a CR 603.7 delayed entry.
         TriggerCondition.ControlChanges _ -> battlefield
-        -- Never consulted either, and for the same reason: CR 603.12 routes a
-        -- reflexive through rule 603.7, so its only carrier is a delayed entry
-        -- Event.delayedPending gathers out of StoredEffects.delayedTriggers. EMPTY rather
-        -- than CR 113.6's default, which is the honest answer here where it is not for
-        -- the arm above: a reflexive is created by a RESOLVING spell or ability and
-        -- watches no zone at all, its source having been able to leave before it fires.
+        -- Never consulted: a reflexive's only carrier is a delayed entry (CR
+        -- 603.12), and it watches no zone.
         TriggerCondition.Reflexive -> Set.empty
 
--- CR 603.8: state triggers. For every battlefield permanent, each StateIs
--- ability it bears whose condition is currently TRUE -- once for the bearer,
--- or once per watched permanent meeting it -- and which has no instance of
--- ITSELF for that object already on the stack.
+-- CR 603.8: state triggers. Each StateIs ability whose condition is currently
+-- TRUE -- once for the bearer, or once per watched permanent meeting it -- and
+-- which has no instance of ITSELF for that object already on the stack.
 --
--- Armedness is DERIVED, never stored: an instance sitting on the stack is the
--- whole suppression rule. The triggered-but-not-yet-placed window (CR 704.3
--- holds placement until a quiet check) is `stateTriggers`' to span.
+-- Armedness is DERIVED, never stored: an instance on the stack is the whole
+-- suppression rule. The triggered-but-not-yet-placed window (CR 704.3) is
+-- `stateTriggers`' to span.
 --
--- A trigger whose modes are all unfillable would be removed from the stack (CR
--- 603.3c) and re-trigger on the next settle pass while its condition held,
--- which would not terminate. No card in the pool can do that; the first that
--- could must revisit this.
+-- A trigger whose modes are all unfillable would be removed (CR 603.3c) and
+-- re-trigger on every settle pass, never terminating. No card in the pool can
+-- do that; the first that could must revisit this.
 --
--- The command zone too: CR 114.4 makes an emblem's abilities function there.
--- Parun.ZoneTriggerSpec's "CommandZoneStateTrigger" proves it.
+-- The command zone too (CR 114.4). (Parun.ZoneTriggerSpec's
+-- "CommandZoneStateTrigger")
 --
--- Off a Snapshot already taken, or else a bare state, of which only the
--- permanents `mayBearStateTrigger` admits and those their conditions read are
--- projected, each once: this runs after every instruction and every draw
--- (`fileBoards`).
+-- Off a bare state, only the permanents `mayBearStateTrigger` admits and those
+-- their conditions read are projected, each once: this runs after every
+-- instruction and every draw (`fileBoards`).
 stateTriggersOn :: Either GameState.GameState Snapshot.Snapshot -> [PendingTrigger.PendingTrigger]
 stateTriggersOn board =
   let snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) = either Snapshot.each id board
@@ -3088,13 +2488,12 @@ stateTriggersOn board =
       viewOf = Just . Snapshot.views snapshot
       onBattlefield oid = case Projection.controllerOfGiven (Snapshot.grants snapshot) oid gs of
         Nothing -> []
-        -- CR 603.3a / 109.5: the ability's controller is its source's, and that is
-        -- what "you" in the condition means. Outside the layer fold, so the ViewOf
-        -- is the FULL projection rather than the layer-bounded one.
+        -- CR 603.3a / 109.5. Outside the layer fold, so the ViewOf is the FULL
+        -- projection rather than the layer-bounded one.
         Just ctrl -> forOne oid ctrl (PC.triggeredAbilities (Projection.projectGiven (Snapshot.projected snapshot) oid gs))
-      -- standingOf's `commandCandidate`, read the same way: CR 113.6p's objects
-      -- only, unfiltered by `functionsIn` (CR 114.4 is about the object), the owner
-      -- as controller (CR 114.2, CR 902.6), and the ability face's (CR 114.3).
+      -- As standingOf's `commandCandidate`: CR 113.6p's objects only,
+      -- unfiltered by `functionsIn` (CR 114.4), the owner as controller (CR
+      -- 114.2, CR 902.6).
       inCommand oid = case Game.lookupObject oid gs of
         Just obj
           | Vanguard.functionsFromCommandZone oid gs,
@@ -3102,23 +2501,19 @@ stateTriggersOn board =
               forOne oid (Plane.commandControllerOf oid obj gs) (Face.triggeredAbilities face)
         _ -> []
       -- CR 603.8's suppression, scoped to (source, ability) and COUNTED,
-      -- because CR 113.2c makes each of two identical abilities on one object
-      -- function independently. Object.source cannot tell their instances
-      -- apart, but which one an instance came from is unobservable, so N live
-      -- copies minus K instances on the stack is exact (TriggerSpec, "one
-      -- instance leaving re-arms ITS ability").
+      -- because each of two identical abilities on one object functions
+      -- independently (CR 113.2c). Which one an instance came from is
+      -- unobservable, so N live copies minus K instances on the stack is exact
+      -- (TriggerSpec, "one instance leaving re-arms ITS ability").
       --
-      -- And per watched object, for a subject other than the bearer: an
-      -- instance holds back only the object it bound
+      -- And per watched object:
       -- (docs/decisions/a-state-trigger-watching-several-objects-triggers-per-object.md).
       instancesOnStack srcId ab watched =
         let isInstance sid = case Game.lookupObject sid gs of
-              -- The SOURCE and the ABILITY, rather than the whole record: CR
-              -- 603.7a's creation moment also rides on that arm. As printed, a
-              -- text change leaving it the same ability (CR 612.1):
-              -- data/scenarios'
-              -- dandan-s-ability-on-the-stack-is-not-doubled-by-a-text-change
-              -- proves it.
+              -- Not the whole record: CR 603.7a's creation moment also rides on
+              -- that arm. As printed, a text change leaving it the same ability
+              -- (CR 612.1). (data/scenarios'
+              -- dandan-s-ability-on-the-stack-is-not-doubled-by-a-text-change)
               Just obj
                 | Source.OfTrigger triggered <- Object.source obj ->
                     TriggeredAbilitySource.source triggered == srcId
@@ -3129,10 +2524,9 @@ stateTriggersOn board =
       forOne oid ctrl abilities =
         let context = Projection.sourceContext gs (Just ctrl) oid
             -- Which objects meet the state: Nothing for the bearer, Just each
-            -- watched permanent the Filter admits, the condition judged against
-            -- it with the ability's source as its context. None does where the
-            -- condition reads a choice never made for the source (CR 607.5a;
-            -- Lurebound Scarecrow's ruling, 2008-05-01).
+            -- watched permanent. None does where the condition reads a choice
+            -- never made for the source (CR 607.5a; Lurebound Scarecrow's
+            -- ruling, 2008-05-01).
             meeting (StateTrigger.MkStateTrigger subject cond) = case subject of
               _ | Condition.readsUndefinedChoice context cond -> []
               ActingPermanent.Self -> Nothing <$ Monad.guard (Condition.holds viewOf context gs oid cond)
@@ -3141,32 +2535,20 @@ stateTriggersOn board =
             liveCondition condition = case condition of
               TriggerCondition.StateIs state -> meeting state
               TriggerCondition.Enters _ -> []
-              -- CR 309.4c is an EVENT trigger too: the marker MOVING into the room
-              -- is what fires it, not the marker sitting there.
+              -- Each [] arm is no CR 603.8 state. A state read of what an event
+              -- leaves behind (a designation, a face, a tapped permanent) would
+              -- fire again on every settle (CR 603.2e).
               TriggerCondition.RoomEntered _ -> []
-              -- CR 603.2 again: a player's act is something that HAPPENS, with
-              -- its own log entry, not a state that could be true standing still.
               TriggerCondition.PlayerActs _ -> []
-              -- CR 104.3: losing the game happens; it is not a CR 603.8 state.
               TriggerCondition.PlayerLosesGame _ -> []
-              -- CR 603.2 event triggers: a land play, a manifest dread, a card
-              -- becoming plotted, an explore and a connive are things that HAPPEN,
-              -- each with its own log entry, and none of them is a CR 603.8 state
-              -- that could be true standing still.
               TriggerCondition.PlayerPlaysLand _ -> []
               TriggerCondition.PlayerManifestsDread _ -> []
               TriggerCondition.PlayerFacesDilemma _ -> []
               TriggerCondition.PlayerCommitsCrime _ -> []
               TriggerCondition.PlayerExpends _ -> []
               TriggerCondition.SelfBecomesPlotted -> []
-              -- CR 603.2 again: a permanent's act HAPPENS, with its own log entry,
-              -- and leaves no state behind that says it did -- CR 702.100b's and CR
-              -- 702.149c's counters are counters like any other, and CR 701.43b
-              -- makes "already exerted" no bar to exerting again.
               TriggerCondition.PermanentActs _ -> []
               TriggerCondition.PlacesSticker _ -> []
-              -- CR 603.2 once more: a die roll is something that HAPPENS, with its own log
-              -- entry, never a CR 603.8 state that could be true standing still.
               TriggerCondition.PlayerRollsResult _ -> []
               TriggerCondition.Visit -> []
               TriggerCondition.ChaosEnsues -> []
@@ -3177,12 +2559,6 @@ stateTriggersOn board =
               TriggerCondition.TurnedUpOffDeck _ -> []
               TriggerCondition.SelfPlaneswalkedAwayFrom -> []
               TriggerCondition.FlipsCoin _ -> []
-              -- CR 603.2 once more: becoming attached is something that HAPPENS,
-              -- with its own log entry. Standing attached is a state, but no
-              -- condition here asks about it.
-              -- And becoming unattached likewise. Standing UNattached is a state
-              -- CR 704.5m acts on, but it is a state-based action rather than a
-              -- CR 603.8 trigger, and no condition here asks about it.
               TriggerCondition.AttachmentChanges _ -> []
               TriggerCondition.StepBegins {} -> []
               TriggerCondition.DealsDamage _ -> []
@@ -3194,9 +2570,6 @@ stateTriggersOn board =
               TriggerCondition.PlayerTookInitiative -> []
               TriggerCondition.Attacks _ -> []
               TriggerCondition.Blocks _ -> []
-              -- CR 603.6c's departure is an EVENT: a card lying in a graveyard says
-              -- nothing about when it got there, nor which permanent an Aura there
-              -- used to enchant.
               TriggerCondition.Leaves _ -> []
               TriggerCondition.SelfRevealedForMiracle -> []
               TriggerCondition.RevealedThisWay _ -> []
@@ -3210,123 +2583,50 @@ stateTriggersOn board =
               TriggerCondition.SelfPreventsDamage _ -> []
               TriggerCondition.SelfRegenerates -> []
               TriggerCondition.LifeChanges _ -> []
-              -- CR 715.2d's watcher is an EVENT trigger too, and the event is
-              -- another ability triggering or finishing its resolution: nothing
-              -- about it is a state a settle could re-read.
               TriggerCondition.AbilityWatch _ -> []
-              -- CR 603.2 event trigger, not a CR 603.8 state: this fires on a
-              -- player BECOMING the monarch, and a settle re-reading "is the
-              -- monarch" would fire it again every time until the crown moved.
               TriggerCondition.PlayerBecomesMonarch _ -> []
-              -- CR 603.2 event trigger too, and not a state: it fires on control
-              -- CHANGING, and a settle re-reading "somebody else controls it" would
-              -- fire it again on every pass thereafter.
               TriggerCondition.ControlChanges _ -> []
-              -- CR 603.12 sends a reflexive through rule 603.7, and CR 603.8's
-              -- state triggers are a different family: nothing about "when you
-              -- do" is a state that could be standing true.
               TriggerCondition.Reflexive -> []
-              -- CR 709.5h is an EVENT trigger: it fires on the permanent BEING
-              -- GIVEN the designation, which CR 709.5c leaves it holding
-              -- thereafter, so a state read would fire it again every time the
-              -- board settles.
               TriggerCondition.SelfHalfUnlocked _ -> []
-              -- CR 603.2: an EVENT trigger. CR 708.8 leaves the permanent face
-              -- up thereafter, so a state read would fire it again every
-              -- settle, and a watcher has no state to read at all.
               TriggerCondition.TurnedFaceUp _ -> []
-              -- CR 701.27a is an EVENT trigger for that reason exactly: CR
-              -- 712.15 leaves the permanent on its new face thereafter, so a
-              -- state read would fire it again on every settle. The bystander's
-              -- form likewise: a board showing a permanent on its back face says
-              -- nothing about when it turned over.
               TriggerCondition.Transforms _ -> []
               TriggerCondition.FaceDownPermanentLeavesRevealed -> []
-              -- CR 702.112b's designation is exactly that shape once more: the
-              -- permanent keeps it, so a state read would fire every settle.
               TriggerCondition.PermanentBecomesDesignated {} -> []
-              -- CR 702.134c is an EVENT trigger and leaves no state behind: what it fires
-              -- on is a resolution, and the counter that resolution put is a
-              -- counter like any other, so the board afterwards says nothing about
-              -- which creature mentored which.
               TriggerCondition.AttachedCreatureMentors -> []
-              -- CR 701.26a's tap is an EVENT too. A tapped enchanted permanent is
-              -- a state the board can read, which is exactly why this must be
-              -- False: CR 603.2e says a "becomes" condition does not retrigger
-              -- while the state persists, and a state trigger would do nothing but.
-              -- CR 701.26b's untap is an EVENT for the identical reason.
               TriggerCondition.BecomesTapState _ -> []
-              -- CR 106.12a is an EVENT too, and more plainly than the arm
-              -- above: a mana ability having resolved is nothing a later
-              -- board read can recover.
               TriggerCondition.TappedForMana _ -> []
-              -- CR 605.1b's mana-added event: the same answer, for the same reason.
               TriggerCondition.AbilityAddsMana {} -> []
-              -- CR 605.3b's resolution likewise: the counters it puts are
-              -- counters like any other, so the board afterwards cannot say a
-              -- mana ability was what resolved.
               TriggerCondition.SelfManaAbilityResolves -> []
-              -- CR 702.110b the same: it fires on a resolution, and a creature
-              -- missing from the battlefield afterwards could have left for any
-              -- reason, so the board says nothing about who exploited it.
               TriggerCondition.Exploits {} -> []
-              -- CR 702.122e likewise fires on a resolution, and the board
-              -- afterwards -- an animated Vehicle -- is CR 702.122a's effect
-              -- rather than a record of the crewing.
-              -- Rule 702.122b fires on that same resolution, and a tapped
-              -- creature is CR 702.122a's cost rather than a record of which
-              -- Vehicle it paid for.
               TriggerCondition.Crews _ -> []
-              -- CR 701.21a is a game ACTION, so this is an event trigger too: it
-              -- fires on the moment the permanent is sacrificed, and the board
-              -- afterwards holds no state a read could recover.
               TriggerCondition.PermanentSacrificed {} -> []
-              -- CR 715.2b is an EVENT trigger too: it fires on the moment counters
-              -- are PUT ON, not on the count standing at or above N -- which is
-              -- exactly the difference CR 603.8 draws, and the reason a Saga does
-              -- not re-run its final chapter for as long as it sits there.
               TriggerCondition.CountersChange _ -> []
               TriggerCondition.SelfBecomesClassLevel _ -> []
               TriggerCondition.SpellCast {} -> []
               TriggerCondition.AbilityActivated _ -> []
               TriggerCondition.PutOntoStack _ -> []
               TriggerCondition.BecomesTargeted {} -> []
-              -- CR 709.5i is an EVENT trigger, for CR 709.5h's reason one arm up:
-              -- it fires on the LAST designation arriving, and CR 709.5c leaves
-              -- the permanent holding both thereafter, so a state read would fire
-              -- it again on every settle.
               TriggerCondition.RoomFullyUnlocked _ -> []
-              -- The union, which is matchesTrigger's AnyOf arm read into this
-              -- scan: an ability with a CR 603.8 clause is a state trigger,
-              -- whatever else it also has. Never non-empty today -- Parun.CardSpec's lint
-              -- forbids a StateIs inside an AnyOf, precisely so that an ability
-              -- cannot be gathered by this scan and by the event scan at once --
-              -- so what this arm really says is that the classification stays
-              -- coherent if that lint is ever relaxed.
+              -- Never non-empty today: Parun.CardSpec's lint forbids a StateIs
+              -- inside an AnyOf, so that an ability cannot be gathered by this
+              -- scan and by the event scan at once.
               TriggerCondition.AnyOf conditions -> Set.toList (Set.fromList (Foldable.concatMap liveCondition conditions))
               TriggerCondition.CausedBy narrowed -> liveCondition (CausedBy.condition narrowed)
             lives = Foldable.concatMap (\ab -> fmap ((,) ab) (liveCondition (TriggeredAbility.condition ab))) abilities
-            -- Each live copy against the copies of itself that came earlier in
-            -- the list, which gives it a 1-based ordinal among its equals: the
-            -- j-th copy is armed exactly when fewer than j instances of it are
-            -- already on the stack. That is the N-minus-K subtraction
-            -- instancesOnStack describes, written without ever needing an Ord on
-            -- a triggered ability.
+            -- The j-th equal copy is armed exactly when fewer than j instances of
+            -- it are on the stack: instancesOnStack's N-minus-K subtraction.
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
-            -- CR 400.7d and 608.2k, the event scan's stamps above on this road
-            -- too. A fence: no state trigger in data/cards/ reads either.
+            -- CR 400.7d and 608.2k, the event scan's stamps. A fence: no state
+            -- trigger in data/cards/ reads either.
             pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
-            -- CR 603.2d: a state trigger triggers additional times like any other,
-            -- on a permanent; CR 603.8 holds each back while any is on the stack.
+            -- CR 603.2d, on a permanent; CR 603.8 holds each back while any is on
+            -- the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
          in Foldable.concatMap ((\live -> List.genericReplicate (instances (fst live)) (pend live)) . snd) (filter armed (zip (List.inits lives) lives))
    in -- A stack id whose object can't be found: fail CLOSED, not open. This runs
       -- inside the settleForPriority fixpoint, so a lost suppression loops forever
-      -- -- a hang, not a wrong answer -- while failing closed costs at most one
-      -- settle pass. Unreachable: Game.cease removes the stack entry and its object
-      -- together. Hoisted to the whole function because that is what the per-ability
-      -- check it replaces amounted to: one unreadable stack entry suppressed every
-      -- ability of every source.
+      -- while failing closed costs at most one settle pass. Unreachable: Game.cease
+      -- removes the stack entry and its object together.
       if Foldable.any (\sid -> Maybe.isNothing (Game.lookupObject sid gs)) (Game.allStacks gs)
         then []
         else Foldable.concatMap onBattlefield bearers <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
@@ -3335,16 +2635,12 @@ stateTriggersOn board =
 -- one armed on any board held since triggers were last placed (`holdBoard`)
 -- has triggered although something later made its condition false, and is
 -- gathered off the board it was armed on, CR 603.4's check with it. Each later
--- board adds only the instances of a source's ability, for one watched object
--- (`became`), beyond what the earlier readings already hold: an instance armed
--- on two boards is one waiting ability, and it triggered on the first, whose
--- controller has it (CR 603.3a):
--- data/scenarios/between-instructions/cr-603-3a-covetous-dragon-s-ability-is-its-controller-s-as-the-last-artifact-went.json
--- proves it. data/scenarios/trigger's City in a Bottle scenario proves the
--- held board, and data/scenarios/between-instructions' cr-603-8-* ones a board
--- within a resolution.
---
--- `board` is stateTriggersOn's, the live one alone.
+-- board adds only the instances beyond what the earlier readings already hold:
+-- an instance armed on two boards is one waiting ability, and it triggered on
+-- the first, whose controller has it (CR 603.3a):
+-- (data/scenarios/between-instructions/cr-603-3a-covetous-dragon-s-ability-is-its-controller-s-as-the-last-artifact-went.json)
+-- (data/scenarios/trigger's City in a Bottle scenario, and
+-- data/scenarios/between-instructions' cr-603-8-* ones within a resolution)
 stateTriggers :: Either GameState.GameState Snapshot.Snapshot -> [PendingTrigger.PendingTrigger]
 stateTriggers board = Foldable.foldl' widenArmed [] (fmap HeldBoard.armed (Snapshots.heldBoards (GameState.snapshots (either id Snapshot.state board))) <> [stateTriggersArmedOn board])
 
@@ -3364,32 +2660,24 @@ newlyArmed earlier armed =
       held k = Foldable.length . filter ((== k) . key)
    in fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) earlier) (zip (List.inits armed) armed))
 
--- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
--- needs. This is the card's OWN further restriction: an ability printed "on
--- your next turn" fires on that one turn and no other, whatever its
--- condition matches. Read against the LIVE turn number, so an entry with no
--- onset is untouched.
+-- The card's OWN onset ("on your next turn"), read against the LIVE turn
+-- number. CR 603.7a's floor is the watermark's job.
 delayedArmed :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> Bool
 delayedArmed gs entry = case DelayedTrigger.window entry of
   TurnWindow.AnyTurn -> True
-  -- The named turn has not begun, so no occurrence counts -- including one
-  -- in the turn that armed the ability, which is why the onset exists.
+  -- The named turn has not begun, so no occurrence counts.
   TurnWindow.NextTurnOf _ -> False
   TurnWindow.OnExtraTurn _ -> False
-  -- EQUALITY, not a floor: the printed onset names ONE turn, and once that turn
-  -- is over its event is impossible (CR 603.7a), so the window has an upper end
-  -- and not merely a lower one.
+  -- EQUALITY, not a floor: the printed onset names ONE turn.
   TurnWindow.OnTurn n -> n == TurnRegisters.turnNumber (GameState.turn gs)
-  -- CR 500.8: the named combat phase is the one under way exactly when the
-  -- schedule holds that many combat phases behind it, read at scan time as
-  -- Expiry.reachCombatPhase reads it.
+  -- CR 500.8: the named combat phase is under way exactly when the schedule
+  -- holds that many combat phases behind it.
   TurnWindow.InCombatPhase behind -> Turn.combatPhasesIn (TurnRegisters.remaining (GameState.turn gs)) == behind
   -- Armed, `delayedSees` bounding which events it still sees.
   TurnWindow.Lapsed _ -> True
 
 -- CR 514.2: a lapsed entry sees the events of the action that ended its
--- duration and earlier, never a later one (the cleanup step's CR 514.3a
--- state-based actions included). Every other window sees every event.
+-- duration and earlier, never a later one (CR 514.3a's included).
 delayedSees :: DelayedTrigger.DelayedTrigger -> LoggedEvent.LoggedEvent -> Bool
 delayedSees entry logged = case DelayedTrigger.window entry of
   TurnWindow.Lapsed ended -> LoggedEvent.group logged <= ended
@@ -3406,19 +2694,15 @@ hasLapsed entry = case DelayedTrigger.window entry of
 -- where its trigger event has already occurred -- by the CR 118.12 pay-gate
 -- branch that ran, and by Resolve.applyClauseEffects, which skips the arm when
 -- the preceding instruction did nothing (CR 701.28f) -- so its EXISTENCE is
--- the affirmative answer and no event is needed. It fires at the first gather
--- after it was armed.
+-- the affirmative answer, and it fires at the first gather after.
 --
 -- `delayedArmed` still gates it, a regression fence: CardSpec's onset lint
 -- keeps an onset off this condition.
 isReflexive :: DelayedTrigger.DelayedTrigger -> Bool
 isReflexive entry = TriggeredAbility.condition (DelayedTrigger.ability entry) == TriggerCondition.Reflexive
 
--- One firing, whatever the batch holds. CR 603.12a's second sentence wants
--- exactly that for a cost payable several times, and delayedPending's `spent`
--- retires the entry immediately after, an expiry-less entry having CR 603.7b's one
--- shot. That rule's FIRST sentence, once per occurrence, is one entry armed per
--- occurrence (TriggerCondition.Reflexive).
+-- One firing, whatever the batch holds (CR 603.12a's second sentence). Its
+-- FIRST sentence, once per occurrence, is one entry armed per occurrence.
 reflexiveFiring :: DelayedTrigger.DelayedTrigger -> PendingTrigger.PendingTrigger
 reflexiveFiring entry =
   PendingTrigger.MkPendingTrigger
@@ -3426,19 +2710,14 @@ reflexiveFiring entry =
     (DelayedTrigger.controller entry)
     (DelayedTrigger.ability entry)
     (DelayedTrigger.bindings entry)
-    -- CR 603.12: a reflexive ability follows CR 603.7, so it carries the
-    -- creation moment too. No card exercises the pairing -- nothing
-    -- reflexive transforms -- so this is CR 701.27g as the rule states it
-    -- rather than a behaviour a test pins.
+    -- CR 603.12: it follows CR 603.7, so it carries the creation moment. No
+    -- card exercises the pairing (CR 701.27g).
     (Just (DelayedTrigger.createdAt entry))
-    -- CR 603.12: the entry's existence is the affirmative answer, so there
-    -- is no one event this fired from.
+    -- CR 603.12: no one event fired this.
     Nothing
-    -- CR 603.12: it triggered as it was created, during its parent's
-    -- resolution, so a crowning later in that resolution or among the
-    -- state-based actions before CR 603.3's placement counts (CR 610.3b).
-    -- data/scenarios/trigger/cr-610-3b-a-crowning-before-a-reflexive-exile-reaches-the-stack-keeps-the-creature.json
-    -- proves it.
+    -- CR 603.12: it triggered as it was created, so a crowning between then
+    -- and CR 603.3's placement counts (CR 610.3b).
+    -- (data/scenarios/trigger/cr-610-3b-a-crowning-before-a-reflexive-exile-reaches-the-stack-keeps-the-creature.json)
     (DelayedTrigger.armedIn entry)
     1
     -- CR 113.7a: its own text, frozen as it was created. A regression fence:
@@ -3446,26 +2725,24 @@ reflexiveFiring entry =
     (DelayedTrigger.delayed entry)
     Nothing
 
--- CR 113.2c: how many instances of `ability` a bearer's list holds, which is
--- PendingTrigger.copies. Two Well Rested grant one creature two.
+-- CR 113.2c: how many instances of `ability` a bearer's list holds
+-- (PendingTrigger.copies).
 copiesIn :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Natural.Type.Natural
 copiesIn abilities ability = List.genericLength (filter (== ability) abilities)
 
--- CR 603.7 and CR 603.2c: the occurrences among `grouped` that fire one delayed
--- entry, and the pending trigger each one becomes -- before CR 603.7b's one-shot
+-- CR 603.7, CR 603.2c: the occurrences among `grouped` that fire one delayed
+-- entry, and the pending trigger each becomes -- before CR 603.7b's one-shot
 -- choice and CR 603.4's check, which delayedPending applies. Pure, so
 -- Parun.Engine.Mana's offer reads the same match the payment fires.
 delayedMatches :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> (DelayedTrigger.DelayedTrigger -> [LoggedEvent.LoggedEvent], DelayedTrigger.DelayedTrigger -> LoggedEvent.LoggedEvent -> PendingTrigger.PendingTrigger)
 delayedMatches grouped gs =
   let -- WHICH events fired the entry, rather than merely whether one did: the
-      -- payload reads CR 603.2's event through eventBindings below, so the match
-      -- has to hand each event forward.
+      -- payload reads each (`eventSlots`).
       matching entry =
         let cond = TriggeredAbility.condition (DelayedTrigger.ability entry)
          in -- The entry's own bindings, which is CR 603.7c's captured environment:
-            -- a Bound TriggerCondition.ControlChanges asks about an object named as the
-            -- arming spell resolved, and the store is the only thing that still
-            -- remembers it.
+            -- a Bound ControlChanges asks about an object only the store
+            -- still remembers.
             if delayedArmed gs entry
               then
                 filter
@@ -3477,22 +2754,16 @@ delayedMatches grouped gs =
                   )
                   grouped
               else []
-      -- CR 901.12c, as eventTriggers asks it: a planar source's "you" is any
-      -- member of the planar team (Selesnya Loft Gardens' "whenever you tap a
-      -- land for mana").
+      -- CR 901.12c: a planar source's "you" is any member of the planar team.
       matched entry logged branch = Foldable.any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) (battlefieldAt (LoggedEvent.group logged) gs) (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you branch (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
       -- `batchScoped` of one event the entry matched.
       batched entry logged = batchScoped (matched entry logged) (TriggeredAbility.condition (DelayedTrigger.ability entry))
-      -- CR 603.2c on the CR 603.7 path, `oncePerBatch` asked of a delayed
-      -- entry: a batch-scoped condition is ONE occurrence per event group
-      -- however many of its members matched, where a per-occurrence
-      -- condition's whole match list stands, each member keyed by its own
-      -- position. Per GROUP and never per scan (CR 704.3).
-      --
-      -- One per `batchPartition` key within the group:
-      -- data/scenarios/event-trigger/cr-603-2c-the-ravens-warning-draws-once-per-player-its-flyers-hit.json
-      -- proves it, and Parun.LifeTriggerSpec's three-seat Forth Eorlingas!
-      -- case that "to one or more players" is one occurrence.
+      -- CR 603.2c, `oncePerBatch` asked of a delayed entry: a batch-scoped
+      -- condition is ONE occurrence per `batchPartition` key per event GROUP,
+      -- never per scan (CR 704.3); a per-occurrence one keeps its whole match
+      -- list, each member keyed by its position.
+      -- (data/scenarios/event-trigger/cr-603-2c-the-ravens-warning-draws-once-per-player-its-flyers-hit.json)
+      -- (Parun.LifeTriggerSpec's three-seat Forth Eorlingas! case)
       occurrences entry =
         let key (index, logged)
               | batched entry logged = Right (partitionOf entry logged)
@@ -3500,9 +2771,9 @@ delayedMatches grouped gs =
          in Foldable.concatMap (fmap snd . ListUtils.nubOrdOn key . zip [0 ..] . NonEmpty.toList) (eventGroups (matching entry))
       memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
       partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
-      -- CR 603.2c's first sentence on this path, `oncePerBatch`'s join: a
-      -- batch-scoped condition's trigger event is every matching member of the
-      -- group that fired it, a per-occurrence one's its own event.
+      -- CR 603.2c, `oncePerBatch`'s join: a batch-scoped condition's trigger
+      -- event is every matching member of the occurrence, a per-occurrence
+      -- one's its own event.
       members entry logged =
         let sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && batched entry other && partitionOf entry other == partitionOf entry logged
          in case filter sameOccurrence (matching entry) of
@@ -3515,103 +2786,63 @@ delayedMatches grouped gs =
           (DelayedTrigger.controller entry)
           (DelayedTrigger.ability entry)
           -- CR 603.2's event slots over CR 603.7c's captured environment.
-          -- Map.union is left-biased, so a name the arming environment shares
-          -- is read as THIS firing's: False Cure's "that player" is the seat
-          -- that just gained.
+          -- Map.union is left-biased, so a shared name is THIS firing's.
           --
-          -- Except a step's beginning, which names only the seat the turn
-          -- began with (Binding.eventBindingsOver): under CR 805.4 that seat
-          -- may be a teammate of the one the ability means, so what the arming
-          -- environment named stands. Proved by
-          -- data/scenarios/nafs-asp-under-shared-turns-costs-the-teammate-it-hit.json.
+          -- Except a step's beginning, which names only the seat the turn began
+          -- with: under CR 805.4 that may be a teammate of the one the ability
+          -- means, so the arming environment stands.
+          -- (data/scenarios/nafs-asp-under-shared-turns-costs-the-teammate-it-hit.json)
           --
-          -- No bearer arrival (CR 400.7f) and an empty arrival table: this
-          -- scan gathers no batch, which is why CR 400.7e's new object is
-          -- claimed by eventBindingSlotsSometimes.
+          -- No bearer arrival (CR 400.7f) and an empty arrival table: this scan
+          -- gathers no batch, so CR 400.7e's new object is claimed by
+          -- eventBindingSlotsSometimes.
           ( case LoggedEvent.event logged of
               GameEvent.StepBegan _ -> Map.union (DelayedTrigger.bindings entry) (eventSlots entry logged)
               _ -> Map.union (arrivalsIfRead (Match.spellTargetsMatching (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) (LoggedEvent.group logged) gs (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (LoggedEvent.event logged)) (DelayedTrigger.delayed entry) (DelayedTrigger.ability entry) (eventSlots entry logged)) (DelayedTrigger.bindings entry)
           )
-          -- CR 603.7a: what tells the ability this becomes apart from one its
-          -- source simply has, once it is on the stack.
+          -- CR 603.7a: tells this ability apart from one its source simply has.
           (Just (DelayedTrigger.createdAt entry))
-          -- CR 603.2's event, the same members the slots above were read off.
+          -- The same members the slots above were read off.
           (Just (members entry logged))
           (EventGroup.next (LoggedEvent.group logged))
-          -- One entry is one instance, CR 603.7's ability created on its own.
           1
-          -- CR 603.7 / 113.7a: its own text, frozen as it was created
-          -- (Projection.delayedReadBy), never its source's as it fires.
+          -- CR 113.7a: frozen as it was created (Projection.delayedReadBy).
           (DelayedTrigger.delayed entry)
           Nothing
    in (occurrences, pend)
 
--- CR 603.7: delayed abilities whose trigger event is among these events. An
--- entry that TRIGGERS is REMOVED from the store (CR 603.7b) unless it carries
--- a stated duration, which one of Expiry's sweeps ends; Expiry.firesOnce says
--- which entries are one-shot. The survivors are returned so the caller can
--- store them back. CR 603.7d-f: the controller travels with the entry.
+-- CR 603.7: delayed abilities whose trigger event is among these events, and
+-- the surviving store. An entry that TRIGGERS is removed (CR 603.7b) unless it
+-- carries a stated duration (Expiry.firesOnce). The controller travels with the
+-- entry (CR 603.7d-f).
 --
--- delayedMatches matches only against EVENTS, so a stored entry whose
--- condition is StateIs would never fire. No card in this pool arms one.
+-- A stored entry whose condition is StateIs would never fire. No card in this
+-- pool arms one.
 --
--- CR 603.4 is applied HERE rather than in gatherTriggers, because the
--- surviving store depends on it: an entry whose intervening "if" is false at
--- the occurrence has not triggered, so it spends nothing against CR 603.7b's
--- one shot and stays armed -- but for a reflexive entry, which CR 603.12
--- checks once (`spent` below).
+-- CR 603.4 is applied HERE rather than in gatherTriggers, because the store
+-- depends on it: an entry whose "if" is false has not triggered, so it spends
+-- nothing against CR 603.7b's one shot -- but for a reflexive one (`spent`).
 delayedPending :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
 delayedPending grouped gs =
   let (occurrences, pend) = delayedMatches grouped gs
-      -- Which entries CR 603.7b's second sentence actually ASKS, answered without
-      -- asking: the CR 101.4c ordering below has to know before the first
-      -- question is raised. The three gates are firedBy's own, read through this
-      -- one predicate rather than restated -- a duration other than a one-shot
-      -- one lifts the rule entirely, a isReflexive entry never reaches firedBy,
-      -- and one candidate is no choice. Nor is a controller who has left asked:
-      -- CR 800.4d never puts that ability on the stack.
+      -- Which entries `firedBy` will prompt for, known ahead for the CR 101.4c
+      -- ordering below. A controller who has left is not asked (CR 800.4d).
       asks entry =
         not (isReflexive entry)
           && once entry
           && case eventGroups (occurrences entry) of
             block : _ -> not (Foldable.null (NonEmpty.tail block)) && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
             [] -> False
-      -- CR 603.7b's exception, read through CR 603.2c. A stated duration lifts
-      -- the one shot, and 603.2c then applies unmodified -- "it can trigger
-      -- repeatedly if one event contains multiple occurrences" -- so every
-      -- occurrence in the batch fires the entry once. Centaur Peacemaker's
-      -- "each player gains 4 life" is that batch for False Cure, and
-      -- data/scenarios/life-trigger's "CR 603.2c three seats gain in one batch,
-      -- so the entry fires three times" proves the count. What an OCCURRENCE is
-      -- is `occurrences` above: three for False Cure's per-seat condition on
-      -- that batch, one for Forth Eorlingas!'s batch condition on a combat
-      -- damage step where two of its tokens connect.
+      -- CR 603.7b: a stated duration lifts the one shot, and every occurrence in
+      -- the batch fires the entry once (CR 603.2c). (data/scenarios/life-trigger's
+      -- "CR 603.2c three seats gain in one batch, so the entry fires three
+      -- times")
       --
-      -- For a one-shot entry, CR 603.7b's two sentences read as two steps over
-      -- the GROUPED batch. The first sentence -- "the next time its trigger
-      -- event occurs" -- commits the entry to the EARLIEST
-      -- Parun.Types.EventGroup that holds an occurrence, so taking the first
-      -- block stays right. The second then decides WITHIN that group:
-      -- occurrences sharing one group are simultaneous (CR 608.2f), and "the
-      -- controller of the delayed triggered ability chooses which event causes
-      -- the ability to trigger". A batch of simultaneous occurrences is
-      -- producible: Parun.Engine.Resolve.Arms.Zones' life arms share one
-      -- EventGroup across the seats they name, which is what Synthetic Singular
-      -- Cure reads (data/scenarios/life-trigger's cr-603-7b-* cases).
-      --
-      -- That second sentence turns on "its trigger event occurs MORE THAN ONCE",
-      -- so a batch-scoped condition reaches it only when one group holds two of
-      -- `batchPartition`'s keys: `occurrences` has already left one event per
-      -- key, so the block below is otherwise a singleton and the prompt is not
-      -- raised. Asking would be a question the rule does not authorise.
-      --
-      -- Adjacency AND tag equality, which coincide by construction: `eventGroups`
-      -- above is where that argument lives, and both scans read that one function
-      -- rather than each cutting the log its own way.
-      --
-      -- One candidate is not a choice, so no prompt is raised -- which is every
-      -- board but a PER-OCCURRENCE condition's batch. A batch-scoped one is never
-      -- a choice, `occurrences` having left the block a singleton.
+      -- A one-shot entry commits to the EARLIEST group holding an occurrence, CR
+      -- 603.7b's "next time". Occurrences sharing that group are simultaneous (CR
+      -- 608.2f), and the controller chooses among them
+      -- (data/scenarios/life-trigger's cr-603-7b-* cases). A batch-scoped
+      -- condition gets there only when one group holds two `batchPartition` keys.
       firedBy entry
         | not (once entry) = pure (occurrences entry)
         | otherwise = case eventGroups (occurrences entry) of
@@ -3622,56 +2853,37 @@ delayedPending grouped gs =
                     then pure [NonEmpty.head block]
                     else do
                       let controller = DelayedTrigger.controller entry
-                      -- Filtered rather than trusted: every candidate offered
-                      -- already matched the entry's condition, and an answer off
-                      -- the end falls back to the earliest.
+                      -- An answer off the end falls back to the earliest.
                       answer <- Game.choose (Prompt.ChooseDelayedTriggerEvent (Decide.deciderFor controller gs) controller (DelayedTrigger.source entry) candidates)
                       pure [Replacement.at (NonEmpty.toList block) answer (NonEmpty.head block)]
       store = StoredEffects.delayedTriggers (GameState.stored gs)
-      -- CR 603.2 plus CR 603.4: the event matched AND the intervening "if"
-      -- held. AFTER firedBy, so a one-shot entry commits to the occurrence CR
-      -- 603.7b's chooser named and then triggers or does not, never skipping
-      -- to a later one in the batch. The choice is not narrowed to the
-      -- occurrences whose "if" holds.
+      -- CR 603.4 AFTER firedBy: a one-shot entry commits to the occurrence CR
+      -- 603.7b's chooser named, then triggers or does not, never skipping to a
+      -- later one. The choice is not narrowed to those whose "if" holds.
       triggered entry
         | isReflexive entry = pure (Maybe.mapMaybe (asTriggered gs) (if delayedArmed gs entry then [reflexiveFiring entry] else []))
         | otherwise = fmap (Maybe.mapMaybe (asTriggered gs . pend entry)) (firedBy entry)
-      -- Triggering spends the one shot only for a one-shot entry. A reflexive
-      -- entry's is spent by the check itself: CR 603.12 has it "checked
-      -- immediately after being created", so one whose "if" was false (CR 603.4)
-      -- has no later occurrence to wait for. The scenario
-      -- earthbender-ascension-triggers-nothing-at-its-third-quest-counter-and-once-at-its-fourth
-      -- proves it.
+      -- A reflexive entry's one shot is spent by the check itself, its "if" false
+      -- or not (CR 603.12).
+      -- (earthbender-ascension-triggers-nothing-at-its-third-quest-counter-and-once-at-its-fourth)
       spent (entry, fired) = (checked entry || not (Foldable.null fired)) && once entry
       checked entry = isReflexive entry && delayedArmed gs entry
       once entry = Expiry.firesOnce gs (DelayedTrigger.source entry) (DelayedTrigger.expiry entry)
    in do
-        -- One pass, because `triggered` can ASK: the prompt must be raised
-        -- once per entry, and `spent` reads the answer rather than recomputing
-        -- it.
+        -- One pass, because `triggered` can ASK: once per entry, `spent` reading
+        -- the answer.
         --
-        -- CR 101.4: two entries with different controllers matched by one
-        -- batch are choices made at the same time, so they are asked in APNAP
-        -- order, and CR 101.4b lets the later chooser know the earlier answer.
-        -- All of one player's choices come before the next player's. The seat
-        -- is the ENTRY's controller (CR 603.7d-f), not Decide.deciderFor's
-        -- decider. A STABLE sort, so entries sharing a controller reach
-        -- `ordering` in arming order.
+        -- CR 101.4: entries with different controllers are asked in APNAP order,
+        -- by the ENTRY's controller (CR 603.7d-f), not Decide.deciderFor's
+        -- decider. A STABLE sort, so one controller's entries stay in arming
+        -- order. CR 101.4c: within one controller's share the order of asking is
+        -- that player's choice, prompted only where TWO or more will ask.
         --
-        -- CR 101.4c: within one controller's share, the order the questions
-        -- are asked in is that player's choice, asked as CR 603.3b's
-        -- Prompt.OrderTriggers over the entries that will ask, and only where
-        -- TWO or more do.
-        --
-        -- The ASKING is all that is reordered. `outcomes` is reassembled in
-        -- store order: the pending list is Engine.orderPending's to order, and
-        -- the surviving store's order is the arming order every later pass
-        -- reads.
+        -- Only the ASKING is reordered. `outcomes` is reassembled in store order,
+        -- the arming order every later pass reads.
         let seated = List.sortOn (Replacement.seatOf (Game.apnapOrder gs) . DelayedTrigger.controller . snd) (zip [0 :: Int ..] (Foldable.toList store))
             controllers = ListUtils.nubOrd (fmap (DelayedTrigger.controller . snd) seated)
-            -- CR 603.3b's entry, built from a STORE entry: the question is asked
-            -- before the entry has fired, so the PendingTrigger that
-            -- Parun.Engine.Engine.entryOf reads does not exist yet.
+            -- Built from a STORE entry: no PendingTrigger exists yet.
             entryOf entry = TriggerEntry.MkTriggerEntry (TriggerSource.OfObject (DelayedTrigger.source entry)) (DelayedTrigger.ability entry)
             ordering pid =
               let mine = filter ((pid ==) . DelayedTrigger.controller . snd) seated
@@ -3679,8 +2891,8 @@ delayedPending grouped gs =
                in if Foldable.length asking < 2
                     then pure mine
                     else do
-                      -- Filtered rather than trusted: Game.permute keeps the
-                      -- offered order for an answer that is not a permutation.
+                      -- Game.permute keeps the offered order for an answer that
+                      -- is not a permutation.
                       answer <- Game.choose (Prompt.OrderTriggers (Decide.deciderFor pid gs) pid (fmap (entryOf . snd) asking))
                       pure (Game.permute asking answer <> filter (not . asks . snd) mine)
             asked (index, entry) = fmap (\fired -> (index, (entry, fired))) (triggered entry)
@@ -3688,39 +2900,20 @@ delayedPending grouped gs =
         let outcomes = Seq.fromList (fmap snd (List.sortOn fst answered))
         pure (Foldable.concatMap snd outcomes, fmap fst (Seq.filter (\outcome -> not (spent outcome || hasLapsed (fst outcome))) outcomes))
 
--- CR 603.4: the ability doesn't trigger at all when its intervening "if" is false
--- as the trigger event occurs. Decided at the gather rather than at placement,
--- because "doesn't trigger" must be indistinguishable from "no ability existed",
--- including to the CR 117.5 settle loop's re-run flag -- but READ off the board
--- the event left (`boardWhenTriggered`), not the one the gather sees: a later
--- instruction of the same resolution (CR 608.2c), and each state-based action
--- check CR 704.3 holds placement back for, can change the answer.
--- data/scenarios/trigger's Moonlit Scavengers and Slaughterhouse Bouncer
--- scenarios prove it.
+-- CR 603.4: the ability doesn't trigger at all when its intervening "if" is
+-- false as the trigger event occurs. Decided at the gather, because "doesn't
+-- trigger" must be indistinguishable from "no ability existed" to the CR 117.5
+-- settle loop's re-run flag, but READ off the board the event left
+-- (`boardWhenTriggered`): a later instruction (CR 608.2c) or state-based action
+-- (CR 704.3) can change the answer. (data/scenarios/trigger's Moonlit
+-- Scavengers and Slaughterhouse Bouncer scenarios)
 --
--- A SOURCELESS pending trigger (inherentTriggers) is asked too: CR 702.179d's
--- "if your speed is less than 4" and CR 729.1's "if that player has one or more
--- rad counters" are intervening clauses like any printed one.
---
--- CR 608.2h supplies the view: a look-back trigger's source (CR 603.10a) has an
--- id CR 400.7 has since deleted, which fullView describes as an object with no
--- characteristics. Stack's CR 608.2a re-check must read the same way, or a
+-- Stack's CR 608.2a re-check must read the same view and the same slots, or a
 -- trigger would be placed and then removed for disagreeing with itself.
 --
--- The trigger's own bindings ride in as the context's slots, BOTH halves, which
--- is what lets CR 702.100a's "if THAT CREATURE's power is greater" read the
--- entrant through Quantity.AgainstSlot rather than the bearer, and CR 603.2's
--- "if THAT PLAYER has seven or more cards in hand" read the seat the event
--- stamped rather than the source's controller (Ebony Owl Netsuke). Stack's
--- re-check reads the same slots off the placed ability.
---
--- Hence the UNSCOPED viewWithLastKnownAnywhere: a slot may name an object that
--- has since left.
---
--- Nothing OBSERVES that at this end: every ability whose "if" reads an OBJECT
--- slot (evolve, Breathless Knight) has its entrant on the battlefield by
--- construction, and a PLAYER slot needs no view. A fence keeping the two checks
--- alike; the proved one is Stack's re-check.
+-- The UNSCOPED viewWithLastKnownAnywhere, since a look-back trigger's source or
+-- a slot may name an object that has since left (CR 608.2h). For a slot, a
+-- fence keeping the two checks alike: nothing observes it at this end.
 interveningHolds :: GameState.GameState -> PendingTrigger.PendingTrigger -> Bool
 interveningHolds live pending =
   let (gs, oid, context) = triggerFrame live pending
@@ -3729,16 +2922,14 @@ interveningHolds live pending =
         Just cond -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) context gs oid cond
 
 -- CR 603.2: the pending trigger as it triggered -- Nothing where CR 603.4's
--- check refuses it, and otherwise carrying each TriggeredAbility.fixed amount
--- read now rather than as it resolves (Imminent Doom's ruling). An amount that
--- cannot be evaluated binds nothing, a negative one (CR 107.1b) among them.
--- data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json
--- proves it.
+-- check refuses it, otherwise with each TriggeredAbility.fixed amount read now
+-- rather than as it resolves (Imminent Doom's ruling). An amount that cannot be
+-- evaluated binds nothing, a negative one (CR 107.1b) among them.
+-- (data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json)
 --
 -- A look-back ability (CR 603.10a) reads them off the board before its event
--- where its bearer is on that board (Match.bearerBoard):
--- data/scenarios/kodama-of-the-center-tree-soulshifts-counting-itself.json
--- proves it.
+-- where its bearer is on that board (Match.bearerBoard).
+-- (data/scenarios/kodama-of-the-center-tree-soulshifts-counting-itself.json)
 asTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe PendingTrigger.PendingTrigger
 asTriggered live pending
   | interveningHolds live pending =
@@ -3758,33 +2949,26 @@ asTriggered live pending
 triggerFrame :: GameState.GameState -> PendingTrigger.PendingTrigger -> (GameState.GameState, ObjectId.ObjectId, Filter.Context)
 triggerFrame live pending =
   let gs = boardWhenTriggered live pending
-      -- An inherent ability has no source, so an id naming no object stands in
-      -- for one, as the ability object itself does at Stack's re-check: either
-      -- way the subject has no characteristics, and the clause reads a player.
+      -- An inherent ability has no source; an id naming no object stands in.
       oid = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> bearer
         TriggerSource.Sourceless -> Bookkeeping.nextObjectId (GameState.bookkeeping gs)
-      -- CR 113.7a: the source slot Engine.placeBorne stamps, framed here too, so
-      -- Hawkeye, Avenging Archer's "if Hawkeye dealt damage to it" reads a
-      -- source that died beside the creature off its last known information at
-      -- both checks.
+      -- CR 113.7a: the source slot Engine.placeBorne stamps, so a source that
+      -- died is read off its last known information at both checks.
       bindings = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> Binding.setTriggerSource bearer (PendingTrigger.bindings pending)
         TriggerSource.Sourceless -> PendingTrigger.bindings pending
    in ( gs,
         oid,
-        -- The SOURCE's frame, slots beside it: Ray of Frost's "if enchanted
-        -- creature is red" asks the source's CR 303.4b host and Tablet of the
-        -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
-        -- re-check builds the same record so the two checks cannot disagree.
-        -- Its recallsDeparted is a regression fence here: no card's clause asks
-        -- what a player its trigger event finds already gone controls or holds.
+        -- The SOURCE's frame, for its CR 303.4b host and CR 607.2d choices.
+        -- Stack's CR 608.2a re-check must build the same record.
+        -- recallsDeparted is a regression fence here: no card's clause asks what
+        -- a departed player controls or holds.
         (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.interveningAmounts bindings (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
       )
 
--- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed
--- under the event's group (`gameAfter`). An ability no event fired (a reflexive
--- one) is answered by `live`.
+-- CR 603.4's "when the trigger event occurs": the board filed under the
+-- event's group, or `live` where no event fired it.
 boardWhenTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> GameState.GameState
 boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
   Just fired -> Match.gameAfter (LoggedEvent.group (NonEmpty.head fired)) live
@@ -3792,18 +2976,17 @@ boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
 
 -- CR 801.16: the players a triggered ability's placement names as in a loop
 -- beside its controller -- the controllers of the continuous effects it needed
--- to trigger. The candidates are the effects applying to its source or to an
--- object its event bound (Projection.effectSourcesOn).
+-- to trigger, among those applying to its source or to an object its event
+-- bound (Projection.effectSourcesOn).
 --
 -- A source is needed when it belongs to some MINIMAL set of candidates that is
 -- enough for the trigger to fire on its own (`firesWithout` the rest). Each of
 -- two Life and Limbs is such a set, so both are needed although removing
--- either alone changes nothing. Parun.RangeOfInfluenceSpec's six-seat CR
--- 801.16 loop proves it.
+-- either alone changes nothing. (Parun.RangeOfInfluenceSpec's six-seat CR
+-- 801.16 loop)
 --
 -- An effect sourced by the trigger's source or by a bound object is named
--- without the question, and never removed: removing it would remove an object
--- of the event itself.
+-- without the question: removing it would remove an object of the event itself.
 loopShapers :: PendingTrigger.PendingTrigger -> GameState.GameState -> [PlayerId.PlayerId]
 loopShapers pending gs =
   let bearer = case PendingTrigger.source pending of
@@ -3817,11 +3000,9 @@ loopShapers pending gs =
    in ListUtils.nubOrd (Maybe.mapMaybe named (direct <> Set.toList (neededAmong (Set.fromList open) pending gs)))
 
 -- The union of the minimal subsets of `open` enough for the trigger to fire
--- with every other member of `open` gone, walked smallest first so that a
--- superset of one already found is skipped. None when it fires with all of
--- `open` gone. A board with more candidates than `neededLimit` names them all
--- rather than walk every subset -- never short of the rule, at worst over it.
--- That bound is a regression fence: no spec board reaches it.
+-- with the rest of `open` gone, walked smallest first so that a superset of one
+-- already found is skipped. Past `neededLimit` candidates it names them all --
+-- never short of the rule, at worst over it. That bound is a regression fence.
 neededAmong :: Set.Set ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> GameState.GameState -> Set.Set ObjectId.ObjectId
 neededAmong open pending gs
   | firesWithout open pending gs = Set.empty
@@ -3844,24 +3025,22 @@ neededLimit :: Int
 neededLimit = 8
 
 -- Would this pending trigger still have fired with the continuous effects of
--- every source in `gone` removed? The trigger's own event is scanned again
--- (`eventTriggers`) against that board, with the event's snapshot re-read
--- there (`resnapshot`), and must yield the same ability of the same source
--- under the same controller, its CR 603.4 "if" still holding (a regression
--- fence). It is scanned under its own group, since a match on an amount of
--- damage sums the group's logged events (CR 603.2c):
--- Parun.RangeOfInfluenceSpec's lent Matoc, Lavamancer proves it.
+-- every source in `gone` removed? Its event is scanned again against that board,
+-- snapshot re-read there (`resnapshot`), and must yield the same ability,
+-- source and controller, its CR 603.4 "if" still holding (a regression fence).
+-- Scanned under its own group, since a match on an amount of damage sums the
+-- group's logged events (CR 603.2c). (Parun.RangeOfInfluenceSpec's lent Matoc,
+-- Lavamancer)
 --
 -- Answers False -- the effects count -- wherever the question cannot be put: a
--- delayed, reflexive or state trigger, which has no event scan to repeat, and
--- a snapshot `resnapshot` cannot re-read.
+-- delayed, reflexive or state trigger, or a snapshot `resnapshot` cannot
+-- re-read.
 --
 -- The re-scan reads the live board, not the event's CR 603.10 sample, which
--- holds projections and so cannot be re-projected without `gone`. The two
--- differ only where a CR 704 action between the event and the scan changed a
--- subject the match reads off the sample (Event.Binding.postEventView), which
--- matters only for an enters trigger inside a CR 801.16 loop whose entrant a
--- state-based action re-shapes.
+-- cannot be re-projected without `gone`. The two differ only where a CR 704
+-- action since the event changed a subject the match reads off the sample
+-- (Event.Binding.postEventView): an enters trigger inside a CR 801.16 loop
+-- whose entrant a state-based action re-shapes.
 firesWithout :: Set.Set ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> GameState.GameState -> Bool
 firesWithout gone pending gs =
   case (PendingTrigger.firedBy pending, PendingTrigger.createdAt pending, PendingTrigger.source pending) of
@@ -3899,24 +3078,19 @@ triggersOn event gs =
 
 -- An event as it would have been recorded on the board `without`: each
 -- characteristics snapshot is re-read there, off the object it describes --
--- for a move, the incarnation that LEFT (Parun.Types.Moved) and, for its
--- `arrived`, the one that arrived. The snapshot is kept where that object is
--- gone or reads the same on both boards, and replaced where the object still
--- reads as the snapshot on `gs`. One that has changed since the event and that
--- `without` reads differently cannot be re-read, and answers Nothing.
+-- for a move, the incarnation that LEFT and, for its `arrived`, the one that
+-- arrived. Kept where that object is gone or reads the same on both boards,
+-- replaced where it still reads as the snapshot on `gs`. One changed since the
+-- event that `without` reads differently cannot be re-read: Nothing.
+-- (Parun.RangeOfInfluenceSpec's Thelonite Hermit board) WHICH snapshot the
+-- re-read hands on is unobserved.
 --
--- Giving up is observed (Parun.RangeOfInfluenceSpec's Thelonite Hermit board);
--- WHICH snapshot the re-read hands on is not.
---
--- A TOTAL case: a new event carrying a snapshot must be read here rather than
--- silently kept.
+-- A TOTAL case: a new event carrying a snapshot must be read here, not kept.
 resnapshot :: GameState.GameState -> GameState.GameState -> GameEvent.GameEvent -> Maybe GameEvent.GameEvent
 resnapshot gs without event =
   let reread = rereadBy Projection.project
-      -- A reveal's or a look's snapshot is what it showed (Event.revealedOn,
-      -- Event.look), so it is re-read the same way. A fence rather than a
-      -- proof: reading Projection.project here instead reddens nothing in the
-      -- suite.
+      -- By the view that took it: a reveal's or a look's snapshot is what it
+      -- showed. A fence: Projection.project instead reddens nothing.
       rereadBy :: (Eq a) => (ObjectId.ObjectId -> GameState.GameState -> a) -> ObjectId.ObjectId -> a -> Maybe a
       rereadBy view oid pc =
         let before = view oid gs
@@ -3924,9 +3098,8 @@ resnapshot gs without event =
          in if not (Map.member oid (GameState.objects gs)) || before == after
               then Just pc
               else if before == pc then Just after else Nothing
-      -- CR 611.3a: a snapshot that carries its "as long as" clauses' answers is
-      -- re-read with them, since `without` can flip a clause while leaving the
-      -- characteristics, which hold each granted ability unasked, the same.
+      -- CR 611.3a: re-read with its "as long as" clauses' answers, since
+      -- `without` can flip a clause and leave the characteristics the same.
       sampled oid g =
         let pc = Projection.project oid g
          in (pc, Projection.lapsedGrantsOf (Projection.fullView g) pc oid g)
@@ -3975,9 +3148,8 @@ resnapshot gs without event =
         GameEvent.AttackerDeclared d -> fmap (\resampled -> GameEvent.AttackerDeclared d {AttackerDeclared.snapshot = resampled}) (resampleObject (AttackerDeclared.snapshot d))
         GameEvent.BecameAttacked {} -> Just event
         GameEvent.AttackersDeclared {} -> Just event
-        -- Kept, snapshots and all, as CountersPut is: no trigger's match reads
-        -- them, only Count.blockPartnersThisTurn's look-back, so a partner
-        -- changed since the block gives no reason to give up.
+        -- Kept, snapshots and all: no trigger's match reads them, only
+        -- Count.blockPartnersThisTurn's look-back.
         GameEvent.BecameBlocking {} -> Just event
         GameEvent.AttackerBlocked {} -> Just event
         GameEvent.AttackerUnblocked {} -> Just event
@@ -3987,17 +3159,15 @@ resnapshot gs without event =
         GameEvent.LifeLost {} -> Just event
         GameEvent.LifeGained {} -> Just event
         GameEvent.AbilityActivated {} -> Just event
-        -- Kept, snapshot and all: no trigger's match reads it (Match's
-        -- CounterMotion.Put arm asks the board), only Count.snapshotView's
-        -- look-back, and a later placement in the same batch changes the
-        -- object, which a re-read would answer Nothing for.
+        -- Kept, snapshot and all: no trigger's match reads it, only
+        -- Count.snapshotView's look-back, and a later placement in the batch
+        -- changes the object, so a re-read would answer Nothing.
         GameEvent.CountersPut {} -> Just event
         GameEvent.CountersRemoved {} -> Just event
         GameEvent.PlayerCountersPut {} -> Just event
         GameEvent.PlayerCountersRemoved {} -> Just event
         GameEvent.HalfUnlocked {} -> Just event
         GameEvent.TurnedFaceUp {} -> Just event
-        -- An explore's reveal, re-read as GameEvent.Revealed's is.
         GameEvent.PermanentActed a -> case PermanentActed.revealed a of
           Nothing -> Just event
           Just r -> fmap (\pc -> GameEvent.PermanentActed a {PermanentActed.revealed = Just r {Revealed.characteristics = pc}}) (rereadBy Projection.projectShown (Revealed.card r) (Revealed.characteristics r))
@@ -4037,9 +3207,8 @@ resnapshot gs without event =
         GameEvent.Plotted {} -> Just event
         GameEvent.BecameTapped {} -> Just event
         GameEvent.BecameUntapped {} -> Just event
-        -- Kept, snapshot and all, CountersPut's reason: no trigger's match reads
-        -- the snapshot, only Count.tappedForManaThisTurn's look-back and
-        -- EventShape.TappedToPay's.
+        -- Kept, snapshot and all: no trigger's match reads it, only
+        -- Count.tappedForManaThisTurn's look-back and EventShape.TappedToPay's.
         GameEvent.TappedForMana {} -> Just event
         GameEvent.TappedToPay {} -> Just event
         GameEvent.ManaAdded {} -> Just event

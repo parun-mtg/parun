@@ -41,18 +41,13 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 713.8a: the order an owner arranges a melded permanent's cards in, as they
--- are put into a graveyard or library. Answers the components in the order they
--- are to be PUT INTO the zone; Prompt.OrderComponentCards says how that maps
--- onto which card ends up on top.
+-- CR 713.8a, 731.3a: the order an owner arranges a melded or merged permanent's
+-- cards in, as they are put into a graveyard or library. Answers the order they
+-- are to be PUT INTO the zone; Prompt.OrderComponentCards says which ends up on
+-- top. Not exile: CR 713.8b asks the EXILING player, after the placements
+-- (Restamp.orderFor).
 --
--- Read off `dest` and never off the source's identity: CR 731.3a restates the
--- sentence for a merged permanent, which reaches this through the same Seq.
--- Exile is NOT here: CR 713.8b asks the EXILING player about relative
--- timestamps, after the placements (Restamp.orderFor).
---
--- FILTERED, NOT TRUSTED: Game.permute keeps the melded order for an answer that
--- is not a permutation of the offered indices.
+-- Game.permute keeps the melded order for an answer that is no permutation.
 arrangeComponents :: PlayerId.PlayerId -> Zone.Zone -> Seq.Seq MergeComponent.MergeComponent -> Game.Type.Game (Seq.Seq MergeComponent.MergeComponent)
 arrangeComponents pid dest components =
   if Seq.length components < 2 || (dest /= Zone.Graveyard && dest /= Zone.Library)
@@ -60,38 +55,34 @@ arrangeComponents pid dest components =
     else do
       gs <- State.get
       let offered = Foldable.toList components
-      -- The PROMPT names printings, which is what a player picking an order sees;
-      -- the permutation is applied to the components themselves, so a token
-      -- component keeps its kind through the arrangement.
+      -- The prompt names printings; the permutation is applied to the
+      -- components, so a token component keeps its kind.
       answer <- Game.choose (Prompt.OrderComponentCards (Decide.deciderFor pid gs) pid dest (fmap Game.printingOfComponent offered))
       pure (Seq.fromList (Game.permute offered answer))
 
--- CR 400.7a: effects that change a permanent spell's characteristics or
--- controller keep applying to the permanent it becomes. CR 400.7 mints a fresh
--- id for that permanent, so this re-keys every effect stored against the
--- SPELL's. Only Affected.TheseObjects, the one arm a resolution effect stores
--- (CR 611.2c); the dynamic arms are re-derived each projection.
+-- CR 400.7a: re-keys every effect stored against the SPELL's id to the
+-- permanent it becomes. Only Affected.TheseObjects, the one arm a resolution
+-- effect stores (CR 611.2c); the dynamic arms are re-derived each projection.
 --
 -- Called INSIDE changeZoneWithCause, before the CR 614.1c entry loop and only
--- where the settled destination is the battlefield; Parun.Types.CarryOver says
--- whether the move is one of CR 400.7's exceptions.
+-- where the settled destination is the battlefield.
 --
 -- The same re-keying carries:
 --
 -- - a prevention effect on the spell's damage (CR 400.7c, 609.7a; `rewatch`);
 -- - an ability a permission's rider granted, stored as the spell is cast (CR
---   400.7b): Parun.CastPermissionSpec's "CR 400.7b / 611.3d the permanent a
---   graveyard cast became keeps the rider past the Paragon" proves it;
+--   400.7b) (Parun.CastPermissionSpec's "CR 400.7b / 611.3d the permanent a
+--   graveyard cast became keeps the rider past the Paragon");
 -- - a static ability's grant to the spell, which Parun.Engine.Stack.carryGrants
---   stores just before the move, or castForGrant at the cast:
---   Parun.PlanechaseSpec's "CR 400.7b" group proves it;
+--   stores just before the move, or castForGrant at the cast
+--   (Parun.PlanechaseSpec's "CR 400.7b" group);
 -- - CR 607.2q's link (`relink`);
 -- - a floating entry replacement naming the spell by slot (`reenter`), which is
 --   no CR 400.7 exception;
 -- - the board the spell became cast on (CR 400.7d; `recast`).
 --
--- CR 400.7g is implemented on Parun.Engine.Cast.keywordsBefore and
--- Parun.Types.Object.castGrants rather than here.
+-- CR 400.7g is on Parun.Engine.Cast.keywordsBefore and
+-- Parun.Types.Object.castGrants instead.
 --
 -- A land play (CarryOver.Played) runs `reenter` alone, for a play permission's
 -- "each land played this way enters tapped".
@@ -106,9 +97,8 @@ carryOver carrying oldId newId = case carrying of
       let referred = recast oldId newId (referTo oldId newId gs)
        in referred {GameState.stored = (GameState.stored referred) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored referred))}}
 
--- carryOver's CR 400.7d half for the board the spell became cast on: Orator of
--- Ojutai's and Scaleguard Sentinels' "as you cast this spell". Their scenarios
--- under data/scenarios prove it.
+-- carryOver's CR 400.7d half, the board the spell became cast on (Orator of
+-- Ojutai's and Scaleguard Sentinels' scenarios under data/scenarios).
 recast :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recast oldId newId gs =
   let snapshots = GameState.snapshots gs
@@ -117,12 +107,10 @@ recast oldId newId gs =
         Nothing -> gs
         Just board -> gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert newId board (Map.delete oldId boards)}}
 
--- CR 601.2i: drops the board `oid` became cast on (Snapshots.boardAsCast)
--- unless `reader` picks one out of Projection.readsCastBoard's answer for
--- it: the permanent's half once it has entered as whatever it copied
--- (Parun.Engine.Stack), the spell's half as it leaves the stack for anything
--- else (Parun.Engine.Event.Core). Parun.Engine.Cast.fileCastBoard files every
--- permanent spell's board for a copy's sake; this keeps only the read ones.
+-- CR 601.2i: drops the board `oid` became cast on unless `reader` picks one out
+-- of Projection.readsCastBoard's answer: the permanent's half once it has
+-- entered as whatever it copied (Parun.Engine.Stack), the spell's half as it
+-- leaves the stack for anything else (Parun.Engine.Event.Core).
 forgetCastBoard :: ((Bool, Bool) -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 forgetCastBoard reader oid gs =
   let snapshots = GameState.snapshots gs
@@ -131,10 +119,9 @@ forgetCastBoard reader oid gs =
         then gs
         else gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.delete oid boards}}
 
--- CR 702.140f: an effect referring to or modifying a mutating creature spell
--- refers to or modifies the permanent it merged with. carryOver's re-keying
--- without `reenter`, which `merge` runs: CR 731.2b's merge is no entry, so no
--- EntryR row watches it.
+-- CR 702.140f: carryOver's re-keying for a mutating creature spell and the
+-- permanent it merged with. No `reenter`: a merge is no entry (CR 731.2b), so
+-- no EntryR row watches it.
 referTo :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 referTo oldId newId gs =
   gs
@@ -142,56 +129,41 @@ referTo oldId newId gs =
       GameState.links = (GameState.links gs) {Links.exiledWith = fmap (relink oldId newId) (Links.exiledWith (GameState.links gs))}
     }
 
--- carryOver's CR 607.2q half: a card exiled to pay the cost of a permanent spell
--- is linked to the permanent that spell becomes, so a link naming the spell
--- names the permanent instead, as the one a copy of the spell shares does for
--- its token (CR 707.10f). Parun.Engine.Cost.linkPaidExiles is the
--- writer; Parun.CostSpec's Champion of the Weird group and Skyway Robber's and
--- Fear of Abduction's scenarios are the proofs.
+-- carryOver's CR 607.2q half: a link naming the spell names the permanent it
+-- becomes instead, or a copy of the spell its token (CR 707.10f).
+-- (Parun.CostSpec's Champion of the Weird group; Skyway Robber's and Fear of
+-- Abduction's scenarios)
 relink :: ObjectId.ObjectId -> ObjectId.ObjectId -> ExileLink.ExileLink -> ExileLink.ExileLink
 relink oldId newId link =
   let renamed oid = if oid == oldId then newId else oid
    in link {ExileLink.source = renamed (ExileLink.source link), ExileLink.copies = Set.map renamed (ExileLink.copies link)}
 
--- carryOver's CR 614.1d half: "that creature enters with an additional +1/+1
--- counter on it" (Boreal Outrider) is a replacement from another source (CR
--- 614.12) watching the spell enter as a permanent (CR 608.3a), and its slot
--- still names the spell, so the slot is re-keyed onto the arrival before the
--- entry loop reads it. Parun.ManaSymbolSpec's BorealOutrider group proves it,
--- and the scenario
--- cr-614-1-a-countered-spell-s-boreal-outrider-counter-never-finds-the-card-again
--- that no other move re-keys the row.
+-- carryOver's CR 614.1d half: a replacement from another source (CR 614.12)
+-- watching the spell enter (CR 608.3a) names the spell in its slot, so the slot
+-- is re-keyed onto the arrival before the entry loop reads it.
+-- (Parun.ManaSymbolSpec's BorealOutrider group;
+-- cr-614-1-a-countered-spell-s-boreal-outrider-counter-never-finds-the-card-again)
 --
--- Only an EntryR row: a row of any other class watches an event about the spell
--- itself, which the permanent, a new object (CR 400.7), never is. A regression
--- fence: the floating rows in data/cards/ naming a spell by slot outside an
--- EntryR (2026-10-27) all name an instant or sorcery.
+-- Only an EntryR row: any other class watches an event about the spell itself,
+-- which the permanent, a new object (CR 400.7), never is. A regression fence.
 reenter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> ActiveReplacement.ActiveReplacement
 reenter oldId newId row = case ActiveReplacement.effect row of
   ReplacementEffect.EntryR _ -> renameSlots oldId newId row
   _ -> row
 
--- A floating row's captured slots with every naming of `old` renamed to `new`:
--- the one rewrite behind `reenter` above and CR 400.7h's
--- Parun.Engine.Cast.followIntoSpell, which differ only in which rows they pick.
+-- A floating row's captured slots with every naming of `old` renamed to `new`.
 renameSlots :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> ActiveReplacement.ActiveReplacement
 renameSlots old new row =
   row {ActiveReplacement.slots = fmap (Set.map (Binding.renameRecipientObject old new)) (ActiveReplacement.slots row)}
 
--- carryOver's damage-row half, CR 400.7c: a floating damage row watching the
--- spell watches the permanent instead. DamagePattern.whichSource (CR 609.7a's
--- chosen source) is the one field that can name a permanent spell;
--- `whichRecipient` cannot (CR 120.3). DamageR is the only arm of
--- Parun.Types.ReplacementEffect carrying a DamagePattern, which is what makes
--- the fallthrough below exhaustive rather than lazy.
---
--- No case on any effect's identity: DamageR is CR 614.1a's CLASSIFICATION of a
--- replacement.
+-- carryOver's CR 400.7c half: a floating damage row watching the spell watches
+-- the permanent instead. DamagePattern.whichSource (CR 609.7a) is the one field
+-- that can name a permanent spell; `whichRecipient` cannot (CR 120.3). DamageR
+-- is the only arm of Parun.Types.ReplacementEffect carrying a DamagePattern, so
+-- the fallthrough misses none.
 --
 -- PlayerEffect.DamageCantBePrevented and its CR 614.17 twin carry the same
--- pattern type and are left alone: neither is a prevention effect, so CR 400.7c
--- does not speak to them. Lava Burst's Filter.IsSource names a SORCERY spell,
--- which becomes no permanent.
+-- pattern type and are left alone: neither is a prevention effect.
 rewatch :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> ActiveReplacement.ActiveReplacement
 rewatch oldId newId row = case ActiveReplacement.effect row of
   ReplacementEffect.DamageR damage
@@ -200,35 +172,26 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
          in row {ActiveReplacement.effect = ReplacementEffect.DamageR damage {DamageR.matching = pattern_ {DamagePattern.whichSource = Just newId}}}
   _ -> row
 
--- Alchemy's "perpetually": the stored effects that FOLLOW their objects across
--- a zone change, re-anchored to every incarnation that just arrived. No rule of
--- the CR names the word -- it is digital-only, and the printed sentence is the
--- authority -- which alone licenses the rewrite: CR 400.7 makes the arriving
--- object a new one, and CR 611.2c gives a FIXED id set to rewrite.
+-- Alchemy's "perpetually", digital-only and in no CR rule: the stored effects
+-- that FOLLOW their objects across a zone change, re-anchored to every
+-- incarnation that just arrived (CR 400.7, 611.2c).
 --
--- carryOver's shape and reanchor's rewrite, with two differences. It is not
--- gated on Parun.Types.CarryOver or on the destination, because the sentence
--- names neither: the effect follows the card onto the battlefield, into a
--- graveyard, into a hand and back out again. And it re-anchors only the
--- CONTINUOUS effects, not the replacements beside them -- CR 400.7c's carrier is
--- a different sentence, and no printed perpetual rider is a prevention effect.
+-- Unlike carryOver, not gated on Parun.Types.CarryOver or the destination, the
+-- printed sentence naming neither; and only the CONTINUOUS effects, no printed
+-- perpetual rider being a prevention effect.
 --
--- Parun.Engine.Expiry.follows is asked rather than a case on the arm, since that
--- module is the only one that may case on Parun.Types.Expiry.
+-- Only Parun.Engine.Expiry may case on Parun.Types.Expiry, hence
+-- Expiry.follows.
 --
--- EVERY arrival and not just the leading one (CR 713.8c), unlike carryOver,
--- which names the head alone because a spell melds into nothing.
--- data/scenarios/meld/'s CR 713.8c cases are the proof.
--- docs/decisions/how-perpetual-effects-follow-a-meld.md.
---
--- meld calls this too, one component at a time -- the same shape read backwards,
--- two departures with one arrival each. Its own comment has the reason.
+-- EVERY arrival and not just the leading one (CR 713.8c;
+-- docs/decisions/how-perpetual-effects-follow-a-meld.md)
+-- (data/scenarios/meld/). `meld` calls this one component at a time, two
+-- departures with one arrival each.
 perpetuate :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 perpetuate oldId newIds = State.modify' (perpetuated oldId (Set.fromList (Foldable.toList newIds)))
 
 -- perpetuate's rewrite on a bare state, for a new object minted without a zone
--- change (forgetShown), or come home from a subgame
--- (Parun.Engine.Setup.followHome).
+-- change or come home from a subgame.
 perpetuated :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 perpetuated oldId arrivals gs =
   let follow eff =
@@ -237,13 +200,11 @@ perpetuated oldId arrivals gs =
           else eff
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap follow (StoredEffects.continuousEffects (GameState.stored gs))}}
 
--- carryOver's and perpetuate's per-effect half: swap oldId for the arriving ids
--- in a locked affected set that names it, and leave every other effect alone. A
--- SET of new ids rather than one, because CR 713.8's split makes a single
--- departure into two arrivals; carryOver passes a singleton, since the road it
--- gates is the one a melded permanent cannot take -- CR 713.8's own condition is
--- a departure FROM the battlefield, and carryOver runs only for an arrival ONTO
--- it.
+-- Swap oldId for the arriving ids in a locked affected set that names it, and
+-- leave every other effect alone. A SET of new ids, because CR 713.8's split
+-- makes one departure into two arrivals; carryOver passes a singleton, since
+-- that split is of a departure FROM the battlefield and carryOver runs only for
+-- an arrival ONTO it.
 reanchor :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> ContinuousEffect.ContinuousEffect Card.Type.Card -> ContinuousEffect.ContinuousEffect Card.Type.Card
 reanchor oldId newIds eff = case ContinuousEffect.affected eff of
   Affected.TheseObjects oids
@@ -252,12 +213,10 @@ reanchor oldId newIds eff = case ContinuousEffect.affected eff of
   _ -> eff
 
 -- CR 400.7 / 614.6: an entry undone, the continuous effects its loop stored
--- since `since` naming `oid` no more, as unenter does for a moved card. A minted
--- object a redirect took keeps its id, so without this a creature type or
--- keyword an EntersWith row gave it (Master Biomancer's Mutant) stayed on the
--- card in exile. The scenario
--- hallowed-moonlight-exiles-a-conjured-card-master-biomancer-made-a-mutant
--- proves it.
+-- since `since` naming `oid` no more, as `unenter` does for a moved card. A
+-- minted object a redirect took keeps its id, so without this what an
+-- EntersWith row gave it would stay on it in exile.
+-- (hallowed-moonlight-exiles-a-conjured-card-master-biomancer-made-a-mutant)
 forgetSince :: Timestamp.Timestamp -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 forgetSince since oid gs =
   let forget eff = if ContinuousEffect.timestamp eff < since then Just eff else unname oid eff
@@ -274,12 +233,12 @@ unname oid eff = case ContinuousEffect.affected eff of
   _ -> Just eff
 
 -- CR 614.6 / 616.1e: a card's entry a redirect took, unmade for the card alone,
--- so what the entry loop applied before the redirect stands (Wood Elemental's
--- sacrifice): `newId` is gone, and `oid` is back where `unentered` held it, with
--- what the move re-keyed to `newId` (carryOver, perpetuate) re-keyed back. A
--- stored effect made inside the loop names `newId` no more. Proved by the
--- scenarios hallowed-moonlight-exiles-a-wood-elemental-card-after-it-sacrifices
--- and hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature.
+-- so what the entry loop applied before the redirect stands: `newId` is gone,
+-- and `oid` is back where `unentered` held it, with what the move re-keyed to
+-- `newId` (carryOver, perpetuate) re-keyed back. A stored effect made inside
+-- the loop names `newId` no more.
+-- (hallowed-moonlight-exiles-a-wood-elemental-card-after-it-sacrifices,
+-- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature)
 unenter :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unenter unentered oid newId gs =
   let restore field = Map.alter (const (Map.lookup oid (field unentered))) oid
@@ -308,13 +267,13 @@ unenter unentered oid newId gs =
         }
 
 -- CR 122.2: `arriving`, what the object `oid` becomes as it moves, with the
--- counters an ability of its own says remain on it
--- (RulePermission.keepsCounters, asked of `asOf`, the board the move began on).
--- They are not put on it, so nothing is recorded and no CR 614.16 row sees
--- them, and each kind keeps the timestamp of its last placement (CR 613.7c).
+-- counters an ability of its own says remain on it, asked of `asOf`, the board
+-- the move began on. They are not put on it, so nothing is recorded and no CR
+-- 614.16 row sees them, and each kind keeps the timestamp of its last placement
+-- (CR 613.7c).
 --
 -- Every object a melded or merged permanent becomes keeps them all (CR 713.8c,
--- 731.3c); CR 123.5c's choice of one is stickers' alone.
+-- 731.3c), unlike stickers (CR 123.5c).
 keepingCounters :: GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Object.Object -> Object.Object
 keepingCounters asOf oid departing =
   let held = Map.filter (> 0) (Object.counters departing)

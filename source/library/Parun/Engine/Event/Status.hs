@@ -54,21 +54,18 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 import qualified Parun.Types.TypeLine as TypeLine
 
 -- | CR 701.27a, recorded: one GameEvent.Transformed per permanent that turned
--- over. The ONE writer of that event; Parun.Engine.Daytime reaches it as a
--- function argument because this module already imports that one.
+-- over. The ONE writer of that event.
 --
--- Called with the ids that ACTUALLY turned (Parun.Engine.Game.facesTurned),
--- never with the instruction's victims (CR 701.27d/f, CR 702.145b).
+-- Called with the ids that ACTUALLY turned, never with the instruction's victims
+-- (CR 701.27d/f, CR 702.145b).
 --
--- AFTER the write (CR 701.27f), so the characteristics sampled here are the
--- turned permanent's, and recordEvent's own sample of the battlefield sees the
--- back face's abilities.
+-- AFTER the write (CR 701.27f), so the characteristics and battlefield sampled
+-- here have the turned permanent's back face.
 --
--- ONE event group for the whole set (CR 608.2f): Moonmist transforms every
--- Human at once, and CR 603.10a must not tell two of them apart. CR 701.27i:
--- the as-transforms abilities of what turned are applied first (`transformed`),
--- but one that runs effects is only queued there, so its drain samples the
--- event again (resampleTransformed).
+-- ONE event group for the whole set (CR 608.2f), which CR 603.10a must not tell
+-- apart. CR 701.27i: the as-transforms abilities of what turned are applied
+-- first, but one that runs effects is only queued there, so its drain samples
+-- the event again (resampleTransformed).
 recordTransformed :: [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 recordTransformed oids gs = case oids of
   [] -> gs
@@ -82,30 +79,22 @@ recordTransformed oids gs = case oids of
       )
       gs
 
--- | CR 702.145b's third static ability -- "this permanent can't transform except
--- due to its daybound ability" -- and CR 702.145e's second, its nightbound
--- mirror; or CR 101.2's printed prohibition (RestrictedAction.Transform, Bound
--- by Moonsilver). True when this permanent refuses an instruction's transform.
+-- | CR 702.145b's third static ability and CR 702.145e's second, its nightbound
+-- mirror; or CR 101.2's printed prohibition. True when this permanent refuses an
+-- instruction's transform.
 --
--- Asked of the PERMANENT, as both rules are worded: the transform the rules DO
--- permit is CR 702.145c's and CR 702.145f's own sweep, Parun.Engine.Daytime's
--- `turnDue`, which reaches Parun.Engine.Game.turnFaceOver directly and never
--- asks this. Every other road to a turn goes through an instruction:
--- Parun.Engine.Resolve.Common.turnsOver, or a replacement's (transformSource).
+-- The transform the rules DO permit is CR 702.145c's and CR 702.145f's own
+-- sweep, which reaches Parun.Engine.Game.turnFaceOver directly and never asks
+-- this. The prohibition has no exception, so that sweep asks it itself (CR
+-- 101.2).
 --
 -- Daybound and nightbound together: neither clause reads the designation or the
--- face, which are Parun.Engine.Daytime's `dueToTurn`.
+-- face.
 --
--- The PROJECTED keywords, as Parun.Engine.Daytime's sweep reads them: a
--- permanent stripped by Humility (CR 613.1f) has no daybound ability left, so it
--- has no restriction either -- the restriction IS part of the ability. A GRANTED
--- daybound brings its restriction with it by the same read.
+-- The PROJECTED keywords: a permanent stripped of daybound (CR 613.1f) has no
+-- restriction, and a GRANTED daybound brings its own.
 --
--- Read by CR 701.28's convert too(CR 701.28g), both opcodes sharing
--- Parun.Engine.Resolve.Common.turnPermanentsOver.
---
--- The prohibition has no exception, so Parun.Engine.Daytime's sweep asks it too
--- (CR 101.2 beats CR 702.145c/f).
+-- Read by CR 701.28's convert too (CR 701.28g).
 restrictsTransform :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Bool
 restrictsTransform pcs gs oid =
   ( case Map.lookup oid pcs of
@@ -115,12 +104,11 @@ restrictsTransform pcs gs oid =
     || ObjectRestriction.prohibited RestrictedAction.Transform oid gs
 
 -- CR 701.27f / 701.27i: an "as this transforms" row's effects are part of the
--- transform, so once its drain has run them (Olag, Ludevic's Hubris's copy) the
--- permanent's unscanned GameEvent.Transformed is sampled again, and its group's
--- CR 603.10 board with it, resampleEntry's posture. A permanent the effects took
--- off the battlefield keeps the first sample. data/scenarios/transform's Cult of
--- the Waxing Moon and Olag scenarios prove the event's resample; the board's is
--- a regression fence, no pool card's trigger riding on what Olag copies.
+-- transform, so once its drain has run them the permanent's unscanned
+-- GameEvent.Transformed is sampled again, and its group's CR 603.10 board with
+-- it. A permanent the effects took off the battlefield keeps the first sample.
+-- (data/scenarios/transform's Cult of the Waxing Moon and Olag scenarios, the
+-- event's resample alone)
 resampleTransformed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 resampleTransformed oid gs =
   let logged = TurnRegisters.events (GameState.turn gs)
@@ -142,13 +130,11 @@ resampleTransformed oid gs =
                   }
 
 -- CR 603.10's "what the objects involved in the event look like", sampled off
--- the board the turn has just been written to: the projected characteristics,
--- who controls the permanent, and what is attached to it.
+-- the board the turn has just been written to.
 --
--- The CR 117.5 scan runs AFTER state-based actions, too late for the last two:
--- CR 704.5n unattaches an Equipment from a permanent that has just turned into
--- a noncreature, so Neglected Heirloom would never fire, and its ruling says it
--- does.
+-- The CR 117.5 scan runs AFTER state-based actions, too late for the controller
+-- and the attachments: CR 704.5n unattaches an Equipment from a permanent that
+-- has just turned into a noncreature (Neglected Heirloom's ruling).
 --
 -- The attachers' IDS, not their views; Parun.Types.Transformed says why.
 transformedAt :: ObjectId.ObjectId -> GameState.GameState -> Transformed.Transformed
@@ -165,11 +151,8 @@ transformedAt oid gs =
 -- CR 110.5b: stamp a tap status onto an entering permanent (CR 614.1c,
 -- 614.1d).
 --
--- ENTERS TAPPED, not "enters, then is tapped": the status goes straight onto
--- the object rather than through `Core.tap`, so nothing watching for a
--- permanent becoming tapped fires (CR 603.2e). See the arms in `apply` for why
--- stamping the already-materialized incarnation is observationally the same as
--- minting it tapped.
+-- Not through `Core.tap`: it ENTERS TAPPED, so nothing watching for a permanent
+-- becoming tapped fires (CR 603.2e).
 enterTapState :: TapState.TapState -> ObjectId.ObjectId -> Game.Type.Game ()
 enterTapState status oid =
   State.modify' $ \gs ->
@@ -177,19 +160,14 @@ enterTapState status oid =
      in gs {GameState.objects = Map.adjust stamp oid (GameState.objects gs)}
 
 -- CR 701.40b / 701.40g and CR 701.58b / 701.58g: the card representing a
--- face-down permanent, its face and its card types, which is what those rules
--- show, price and reveal. Copy effects do not change the card (Soul Summons'
--- ruling), but a conjured duplicate's values (Object.duplicate) are the
--- card's own. Parun.FaceDownSpec's "CR 701.40b a manifested creature under a
--- copy is priced at its own card's mana cost" proves a stored copy is
--- ignored.
+-- face-down permanent, its face and its card types. Copy effects do not change
+-- the card (Soul Summons' ruling), but a conjured duplicate's values
+-- (Object.duplicate) are the card's own. (Parun.FaceDownSpec's "CR 701.40b a
+-- manifested creature under a copy is priced at its own card's mana cost")
 --
--- The face is the printed card's own (Game.resolveFace), never
--- Game.faceUpFaceOf, whose Room and copied-half arms read a copy STAMP: the
--- scenario
+-- The face is Game.resolveFace's, never Game.faceUpFaceOf's, whose Room and
+-- copied-half arms read a copy STAMP:
 -- data/scenarios/face-down/cr-701-40b-a-manifested-creature-stamped-a-copy-of-a-room-is-priced-at-its-own-card-s-mana.json
--- proves that. The printing is a meld's result and a merged permanent's top
--- component (Game.printingOfObject). The duplicate arm is a regression fence.
 representingCardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card, Set.Set CardType.CardType)
 representingCardOf oid gs = do
   object <- Game.lookupObject oid gs
@@ -201,19 +179,15 @@ representingCardOf oid gs = do
 
 -- CR 701.40g and CR 701.58g: a manifested or cloaked permanent represented by
 -- an instant or sorcery card is revealed and left face down instead of
--- turning face up. performTurnFaceUp performs the reveal, by the permanent's
--- controller.
+-- turning face up.
 --
 -- The reason on the status is asked (CR 708.6), since a morph-cast permanent is
--- not covered; the card is representingCardOf's.
---
--- EnteredFaceDown joins them on Magar of the Magic Strings' ruling
--- (2022-10-07). Yedora, Grave Gardener's is also EnteredFaceDown, so an instant
--- or sorcery card it brings back stays face down by the same reading.
+-- not covered. EnteredFaceDown joins them on Magar of the Magic Strings' ruling
+-- (2022-10-07), and Yedora, Grave Gardener's by the same reading.
 --
 -- CR 731.2g is the same replacement for a face-down MERGED permanent, asked of
--- every card component (Game.componentsOf) with no reason at all, and read off
--- each card's own characteristics (Card.combined).
+-- every card component with no reason at all, and read off each card's own
+-- characteristics.
 revealsInsteadOfTurningUp :: ObjectId.ObjectId -> GameState.GameState -> Bool
 revealsInsteadOfTurningUp oid gs =
   let instantOrSorcery = Set.fromList [CardType.Instant, CardType.Sorcery]
@@ -237,62 +211,49 @@ tapPermitted cause oid gs = case cause of
   TapCause.OtherTap -> Set.null (RestrictedCreatures.prohibited Prohibition.TapExceptAttacking [oid] gs)
 
 -- CR 614.1a / Illusionary Mask: does this permanent's face-down status turn it
--- face up before this event (FaceDownState.turnsUpBefore)? The read the two
--- funnels that apply it without a proposed event share -- `Core.tap` and
--- Parun.Engine.Damage.gatherCombatDamage's CR 510.1 assignment -- beside
--- Parun.Engine.Projection.turnUpOf, which mints the damage half as rows.
+-- face up before this event? The read of the funnels that apply it without a
+-- proposed event; Projection.turnUpOf mints the damage half as rows.
 turnsUpBefore :: TurnUpEvent.TurnUpEvent -> ObjectId.ObjectId -> GameState.GameState -> Bool
 turnsUpBefore event oid gs = case fmap Object.facing (Game.lookupObject oid gs) of
   Just (Facing.FaceDown state) -> Set.member event (FaceDownState.turnsUpBefore state)
   _ -> False
 
--- CR 701.43a: `pid` exerts the permanent, joining Object.exertedBy, which
--- Parun.Engine.Engine.untapAll applies at that seat's untap step and CR 701.43b
--- expires. `linked` names the CR 701.43d paragraph it was made through, if any
--- (CR 607.2h). The one write CR 508.1g's attack cost
--- (Parun.Engine.Combat) and an activation cost (Parun.Engine.Cost) both make.
+-- CR 701.43a: `pid` exerts the permanent, which untapAll applies at that seat's
+-- untap step and CR 701.43b expires. `linked` names the CR 701.43d paragraph it
+-- was made through, if any (CR 607.2h).
 exert :: PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 exert pid linked oid gs =
   Record.recordEvent
     (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Exert oid Nothing Nothing [] linked))
     gs {GameState.objects = Map.adjust (\o -> o {Object.exertedBy = Set.insert pid (Object.exertedBy o)}) oid (GameState.objects gs)}
 
--- The write itself, shared by `untap` and CR 502.3's batch so the two cannot
--- disagree about what untapping is. Over the OBJECT MAP rather than the whole
--- state, which is what lets Engine.untapAll fold it across a set inside one
--- State.modify' and so untap them simultaneously.
+-- The write itself. Over the OBJECT MAP, which lets CR 502.3's batch fold it
+-- across a set inside one State.modify' and so untap them simultaneously.
 writeUntappedIn :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 writeUntappedIn = Map.adjust (\o -> o {Object.tapped = TapState.Untapped})
 
 -- CR 709.5f / 709.5c: give this permanent the unlocked designations for the
 -- halves named -- the single door every unlock goes through, and the only
--- writer of Object.unlockedHalves after the entry designation the move itself
--- writes (CR 709.5d, changeZoneWithCause's mkObj).
+-- writer of Object.unlockedHalves after the entry designation (CR 709.5d).
 --
--- A SET and not one half: CR 709.5i's second branch, "when it has neither
--- designation and gains both", needs a write that gives both at once. Every
--- designation lands in one State.modify', so nothing can observe the permanent
--- midway.
+-- A SET and not one half: CR 709.5i's second branch needs a write that gives
+-- both at once. Every designation lands in one State.modify', so nothing can
+-- observe the permanent midway.
 --
--- ONE EVENT PER DESIGNATION, since CR 709.5h asks its question about a
--- particular half; CR 709.5i's flag rides on exactly one of them, for the reason
+-- ONE EVENT PER DESIGNATION, since CR 709.5h asks about a particular half; CR
+-- 709.5i's flag rides on exactly one of them, for the reason
 -- Parun.Types.HalfUnlocked's own comment gives.
 --
--- IDEMPOTENT by CR 709.5h: a permanent that already has the designation is
--- given nothing and nothing fires. An effect that unlocks without choosing a
--- LOCKED half can reach this with a door already open.
+-- IDEMPOTENT by CR 709.5h: an effect that unlocks without choosing a LOCKED half
+-- can reach this with a door already open.
 --
--- The ACTOR is CR 709.5h/709.5i's "a player unlocks", passed in because only the
--- caller knows it: rule 709.5e's payer, or the controller of the resolving
--- object carrying out rule 709.5f's instruction.
---
--- CR 709.5g's LOCK is lockHalf below, this function's inverse.
+-- The ACTOR is CR 709.5h/709.5i's "a player unlocks": CR 709.5e's payer, or the
+-- controller of the object carrying out CR 709.5f's instruction.
 unlockHalves :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set CardName.CardName -> Game.Type.Game ()
 unlockHalves actor oid halves = do
   gs <- State.get
-  -- CR 709.5b: the halves the permanent HAS, which for one that copied a Room
-  -- are the copied Room's (Game.halvesOf) and not the card printed underneath
-  -- it. The chosen names become CR 709.5c's positions against them.
+  -- CR 709.5b: the halves the permanent HAS, a copied Room's and not the card
+  -- printed underneath it. The names become CR 709.5c's positions.
   case (Game.lookupObject oid gs, Game.halvesOf oid gs) of
     (Just obj, Just card) -> do
       let chosen = Set.fromList (Maybe.mapMaybe (\x -> Card.halfPositionOf x card) (Set.toList halves))
@@ -308,11 +269,11 @@ unlockHalves actor oid halves = do
             State.modify' (Record.recordEvent (GameEvent.HalfUnlocked (HalfUnlocked.MkHalfUnlocked oid actor half (fully && Set.lookupMax given == Just position))))
     _ -> pure ()
 
--- CR 709.5g: take one unlocked designation back away. unlockHalves's inverse
--- and the single door every lock goes through.
+-- CR 709.5g: take one unlocked designation back away, the single door every
+-- lock goes through.
 --
--- NO EVENT, unlike unlockHalves: CR 709.5h and 709.5i ask only about GAINING a
--- designation. So unguarded too, the deletion being idempotent.
+-- NO EVENT: CR 709.5h and 709.5i ask only about GAINING a designation. So
+-- unguarded too, the deletion being idempotent.
 lockHalf :: ObjectId.ObjectId -> CardName.CardName -> Game.Type.Game ()
 lockHalf oid half =
   State.modify' $ \g -> case Game.halvesOf oid g >>= Card.halfPositionOf half of
@@ -322,25 +283,16 @@ lockHalf oid half =
        in g {GameState.objects = Map.adjust shut oid (GameState.objects g)}
 
 -- CR 709.5i's "fully unlocks", answered about the designations a permanent has
--- ONCE a write has landed: "such an ability triggers when that permanent has one
--- of the two unlocked designations and gets the other, or when it has neither
--- designation and gains both."
+-- ONCE a write has landed.
 --
--- Takes the designation set rather than the object, so both writers of
--- Object.unlockedHalves -- unlockHalves above and changeZoneWithCause's mkObj
--- (CR 709.5d) -- hand over the set they are about to store. An entry gives at
--- most one designation, so only unlockHalves reaches CR 709.5i's second branch,
--- which data/scenarios/room's "CR 709.5i a Room that gains both designations at
--- once fires once" proves. Computed AT THE WRITE and carried on
--- GameEvent.HalfUnlocked: by the time a trigger is matched the board has moved
--- on.
+-- Both writers of Object.unlockedHalves hand over the set they are about to
+-- store. Only unlockHalves reaches CR 709.5i's second branch, since an entry
+-- gives at most one designation (CR 709.5d) (data/scenarios/room's "CR 709.5i a
+-- Room that gains both designations at once fires once"). Computed AT THE WRITE:
+-- by the time a trigger is matched the board has moved on.
 --
--- ALL the halves: the rule asks whether any half is still locked (CR 709.5c).
---
--- False for a card with no shared type line, which has no halves (CR 709.5).
---
--- Nothing -- an object with no halves (Game.halvesOf) -- answers False, there
--- being no faces to compare against.
+-- ALL the halves must be unlocked (CR 709.5c). False for a card with no shared
+-- type line, which has no halves (CR 709.5), and for no card at all.
 fullyUnlockedAfter :: Set.Set RoomHalf.RoomHalf -> Maybe Card.Type.Card -> Bool
 fullyUnlockedAfter halves card = case card of
   Nothing -> False

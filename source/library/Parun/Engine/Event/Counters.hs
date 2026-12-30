@@ -63,8 +63,8 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- (`arrivingAfter`).
 type Arriving = [(CounterCause.CounterCause, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 
--- The counters a row states for the object it moves. One arm per constructor
--- and no wildcard, `shufflesAfter`'s discipline below.
+-- The counters a row states for the object it moves. No wildcard, so a new
+-- constructor has to answer.
 arrivalCounters :: ReplacementCandidate.ReplacementCandidate -> Maybe WithCounters.WithCounters
 arrivalCounters candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.ZoneChangeR zoneChangeR -> ZoneChangeR.counters zoneChangeR
@@ -93,22 +93,16 @@ arrivalCounters candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.PhaseR _ -> Nothing
 
 -- CR 614.1c: the counters the entering permanent turned out to be entering
--- with, placed once, after CR 616.1's loop has finished deciding how many that
--- is.
+-- with, placed once, after CR 616.1's loop. Through settleCounters and not
+-- putCounters, which would offer every counter-scaling row a second opportunity
+-- (CR 614.5).
 --
--- Through settleCounters and not putCounters: the CR 616.1 loop has already run
--- at the entry level, and putCounters would offer every counter-scaling row a
--- second opportunity (CR 614.5).
+-- One event however many kinds (CR 122.6, 603.2c).
+-- (cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event)
 --
--- One event however many kinds (CR 122.6, 603.2c), proved by
--- cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event.
---
--- Each share by its own putter (Replacement.enteringPutter), in ascending order
--- so the CountersPut events are deterministic; no trigger scan runs between
--- them.
---
--- The id is deleted whether or not anything was pending, so a nested entry
--- cannot inherit an outer subject's leftovers.
+-- Each share by its own putter, in ascending order so the CountersPut events
+-- are deterministic. The id is deleted whether or not anything was pending, so
+-- a nested entry cannot inherit an outer subject's leftovers.
 flushEnteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
 flushEnteringCounters oid = do
   pending <- takeEnteringCounters oid
@@ -129,12 +123,9 @@ takeEnteringCounters oid = do
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringCounters = Map.delete oid (Scratch.enteringCounters (GameState.scratch gs)), Scratch.copyExceptionCounters = Map.delete oid (Scratch.copyExceptionCounters (GameState.scratch gs))}})
   pure pending
 
--- The write-and-emit half of putCounters, with no CR 616.1 loop in front of it:
--- the counters have already been settled and this records them, each placement
--- a putter, a permanent and its kinds, answering what landed.
---
--- The placements are simultaneous (CR 608.2f), so what may land is asked of the
--- board before any of them.
+-- The write-and-emit half of putCounters, with no CR 616.1 loop in front of it,
+-- answering what landed. The placements are simultaneous (CR 608.2f), so what
+-- may land is asked of the board before any of them.
 settleCounters :: [(PlayerId.PlayerId, ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 settleCounters placements = do
   gs <- State.get
@@ -144,15 +135,14 @@ settleCounters placements = do
       --
       -- CR 101.2 with CR 122.6: `prohibited` is a fence behind the two gates
       -- ahead of CR 616.1's loops, putCountersTogether's and Replacement's
-      -- matchingEnteringCounters, where a later entry row (a copy rewrite) may
-      -- still change what the permanent is after a counter row was matched.
+      -- matchingEnteringCounters: a later entry row (a copy rewrite) may still
+      -- change what the permanent is after a counter row was matched.
       lands target kind n = n > 0 && Maybe.isJust (Game.lookupObject target gs) && not (CounterRestriction.prohibited CounterAct.Put target kind gs)
       landing = fmap (\(putter, target, kinds) -> (putter, target, Map.filterWithKey (lands target) kinds)) placements
   written <- fmap Foldable.concat . Traversable.for landing $ \(putter, target, kinds) ->
     Traversable.for (Map.toAscList kinds) $ \(kind, n) -> do
       before <- State.gets (maybe 0 (Map.findWithDefault 0 kind . Object.counters) . Game.lookupObject target)
-      -- CR 613.7c: the counters arriving get a timestamp, and the ones of
-      -- that kind already there get the same one.
+      -- CR 613.7c: those of the kind already there get the same timestamp.
       ts <- State.state Game.freshTimestamp
       let bump o =
             o
@@ -162,11 +152,8 @@ settleCounters placements = do
       State.modify' (\g -> g {GameState.objects = Map.adjust bump target (GameState.objects g)})
       pure (target, CountersPlaced.MkCountersPlaced putter target kind before (before + n))
   -- CR 122.6's placement, recorded AFTER every write and from the SETTLED
-  -- count, so a Doubling Season that turned one counter into two records
-  -- the crossing the board actually saw. The before/after pair is what
-  -- CR 715.2b's chapter ability reads.
-  --
-  -- CR 608.2i: and beside it the object as the counters landed.
+  -- count, with the object as the counters landed (CR 608.2i). The before/after
+  -- pair is what CR 715.2b's chapter ability reads.
   Foldable.for_ written $ \(target, placed) ->
     State.modify' $ \g ->
       maybe g (\snapshot -> Record.recordEvent (GameEvent.CountersPut (placed snapshot)) g) (Projection.objectSnapshot target g)
@@ -174,26 +161,21 @@ settleCounters placements = do
 
 -- | CR 614.1c's counter half, placed for every row that carries one. Into the
 -- pending map through addEnteringCounters, not a direct write to
--- Object.counters, so that CR 614.16's scaling rows see these as rows against
--- the same WouldEnter event, for CR 616.1 to order.
+-- Object.counters, so CR 614.16's scaling rows see these against the same
+-- WouldEnter event.
 --
--- The amount is a Quantity, evaluated once, when the row applies (CR 608.2h),
--- and clamped to zero (CR 107.1b).
+-- The amount is evaluated once, when the row applies (CR 608.2h), and clamped
+-- to zero (CR 107.1b), in the row's Context: CR 109.5's "you" is the row's
+-- controller, not the entrant's.
 --
--- The Context is the row's, through Replacement.candidateContext: CR 109.5's
--- "you" is the row's controller rather than the entrant's, and a floating row's
--- captured slot bindings ride along.
---
--- The amount counts over Projection.boardAsEntering rather than the live
--- battlefield (CR 614.12), so Squad Captain does not count a creature arriving
--- in the same batch. Proved by data/scenarios/entry-replacement's "CR 614.12
--- the two creatures reanimated in the same sweep are not on the battlefield
--- yet, so its own count is zero". The view is Projection.viewAsEntering's, so
--- the entrant's own static abilities reach no other object it reads.
+-- It counts over Projection.boardAsEntering rather than the live battlefield
+-- (CR 614.12), so a creature arriving in the same batch is not counted.
+-- (data/scenarios/entry-replacement's "CR 614.12 the two creatures reanimated
+-- in the same sweep are not on the battlefield yet, so its own count is zero")
 --
 -- The view answers a gone object from last known information (CR 608.2h), since
--- a slot can name one, proved by
--- scarlet-spider-ben-reilly-web-slung-enters-with-counters-equal-to-the-returned-creatures-mana.
+-- a slot can name one.
+-- (scarlet-spider-ben-reilly-web-slung-enters-with-counters-equal-to-the-returned-creatures-mana)
 placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity -> Game.Type.Game ()
 placeEntryCounters candidate oid counters = do
   gs <- State.get
@@ -205,13 +187,11 @@ placeEntryCounters candidate oid counters = do
       Just n -> addEnteringCounters Nothing oid kind (Integer.toNaturalSaturating n)
 
 -- CR 122.6a: the counters an effect's rider says `oid` enters with, into the
--- pending map through addEnteringCounters. Each kind's gate
--- (EntryCounter.onlyIf) reads the entrant as it would exist on the battlefield
--- (CR 614.12), and all of them before any is placed, so one kind cannot admit
--- another. Proved by
--- chief-montgomery-scott-gives-a-spacecraft-that-enters-as-a-creature-both-kinds.
--- Answers the gates that do not admit it yet, each with the counters it
--- withholds, for the entry loop to offer again (Core.changeZoneWithCause).
+-- pending map. Each kind's gate reads the entrant as it would exist on the
+-- battlefield (CR 614.12), and all of them before any is placed, so one kind
+-- cannot admit another. Answers the gates that do not admit it yet, each with
+-- the counters it withholds, for the entry loop to offer again.
+-- (chief-montgomery-scott-gives-a-spacecraft-that-enters-as-a-creature-both-kinds)
 placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Game.Type.Game [(Filter.Type.Filter Keyword.Type.Keyword, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 placeRiderCounters oid entering = do
   gs <- State.get
@@ -223,9 +203,7 @@ placeRiderCounters oid entering = do
 
 -- CR 614.1c: this permanent is going to enter with n more counters of a kind,
 -- put by `putter`, or Nothing for CR 122.6a's default, the object's controller.
--- Written to the pending map rather than to the object; flushEnteringCounters
--- places them once the entry's own CR 616.1 loop has finished. That loop's
--- `notSibling` covers CR 614.12's same-batch exclusion.
+-- Pending until flushEnteringCounters places them.
 addEnteringCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 addEnteringCounters putter oid kind n =
   Monad.when (n > 0) . State.modify' $ \gs ->
@@ -237,9 +215,8 @@ addEnteringCounters putter oid kind n =
             }
       }
 
--- CR 707.9e: addEnteringCounters for a copy effect's additional-counters
--- exception, remembering the share in Scratch.copyExceptionCounters so that a
--- copy effect applied to the same entry afterwards can take it back.
+-- CR 707.9e: addEnteringCounters for a copy effect's exception, remembering the
+-- share so a copy effect applied to the same entry afterwards can take it back.
 addCopyExceptionCounters :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 addCopyExceptionCounters oid kind n = do
   addEnteringCounters Nothing oid kind n
@@ -253,9 +230,9 @@ addCopyExceptionCounters oid kind n = do
       }
 
 -- CR 707.9e: the earlier copy effect's exception does not happen, so its share
--- comes back off the pending map. Exact rather than approximate: CR 616.1c ranks
--- every copy effect ahead of a CR 616.1e counter scaler (Doubling Season), so
--- nothing can have rescaled the share between the two copy effects.
+-- comes back off the pending map. Exact: CR 616.1c ranks every copy effect
+-- ahead of a CR 616.1e counter scaler, so nothing can have rescaled the share
+-- between the two.
 takeBackCopyException :: ObjectId.ObjectId -> Game.Type.Game ()
 takeBackCopyException oid = State.modify' $ \gs ->
   let placed = Map.findWithDefault Map.empty oid (Scratch.copyExceptionCounters (GameState.scratch gs))
@@ -268,24 +245,17 @@ takeBackCopyException oid = State.modify' $ \gs ->
               }
         }
 
--- CR 122: take counters off an object, recording a CountersRemoved event from
--- the before/after pair so a trigger can read the crossing, and the remover it
--- is told (CounterChange.remover).
+-- CR 122: take counters off an object, recording a CountersRemoved event. No CR
+-- 614.16 loop: that rule replaces a placement, and CounterLossR watches only
+-- the counters damage removes (resolveCounterLoss), which never come through
+-- here.
 --
--- No CR 614.16 loop, unlike Core.putCounters: that rule replaces a placement,
--- and CounterLossR watches only the counters damage removes
--- (resolveCounterLoss), which never come through here.
---
--- Saturating: removing more than are present leaves the kind absent from the
--- map rather than negative.
---
--- CR 101.2: nothing comes off where an effect says it can't
--- (CounterRestriction.prohibited). A fence: every road in the pool that could
--- meet one reads CounterRestriction.removable first.
+-- CR 101.2: nothing comes off where an effect says it can't. A fence: every
+-- road in the pool that could meet one reads CounterRestriction.removable
+-- first.
 --
 -- CR 704.5q's annihilation is a removal (CR 122.3) and comes through
--- `removeCountersPure` from Parun.Engine.Sba's pure fold. CR 122.2's zone
--- change is not one and records nothing: the counters "simply cease to exist".
+-- `removeCountersPure`; CR 122.2's zone change is not one and records nothing.
 removeCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 removeCounters remover oid kind n = State.modify' (removeCountersPure remover oid kind n)
 
@@ -321,19 +291,15 @@ moveToughness oid delta gs =
           }
    in gs2 {GameState.stored = (GameState.stored gs2) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs2)}}
 
--- `removeCounters` over a bare state, for a caller inside a pure fold.
---
--- Modification.LoyaltyIsToughness: loyalty counters this permanent would lose
--- lower its toughness instead, putCountersTogether's redirect.
+-- `removeCounters` over a bare state. Under Modification.LoyaltyIsToughness,
+-- loyalty counters this permanent would lose lower its toughness instead.
 removeCountersPure :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 removeCountersPure remover oid kind n gs
   | n == 0 = gs
   | loyaltyAsToughness oid kind gs = moveToughness oid (negate (toInteger n)) gs
   | otherwise =
-      -- ONE lookup answers both questions -- whether the object is there, and how
-      -- many of the kind it has -- for putCounters' reason: Map.adjust on a
-      -- missing id is a silent no-op, so proceeding would record a removal the
-      -- state does not show.
+      -- Map.adjust on a missing id is a silent no-op, so proceeding would
+      -- record a removal the state does not show.
       case Game.lookupObject oid gs of
         Nothing -> gs
         Just obj ->
@@ -348,19 +314,17 @@ removeCountersPure remover oid kind n gs
                   }
               dropped = gs {GameState.objects = Map.adjust drop_ oid (GameState.objects gs)}
            in -- Nothing to remove is nothing to record: an event for a removal that
-              -- did not happen would fire a counter-watching trigger off nothing,
-              -- which is the guard putCounters puts on its own write.
-              -- The snapshot is the object as the counters left, before the
-              -- write, as putCounters' is the object as they landed.
+              -- did not happen would fire a counter-watching trigger off
+              -- nothing. The snapshot is the object before the write.
               case Projection.objectSnapshot oid gs of
                 Just snapshot | before > 0 && not (CounterRestriction.prohibited CounterAct.Remove oid kind gs) -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover)) dropped
                 _ -> gs
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
--- player, floored at what they have, off the team's shared count where every
--- sharer holds it (Game.counterSharers), recording GameEvent.PlayerCountersRemoved
--- for the player named, where any came off. The count removed, then the result.
--- Every removal of a player's counters goes through here, paid (CR 107.14) or not.
+-- player, off the team's shared count where every sharer holds it, recording an
+-- event for the player named where any came off. The count removed, then the
+-- result. Every removal of a player's counters goes through here, paid (CR
+-- 107.14) or not.
 removePlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> (Natural.Type.Natural, GameState.GameState)
 removePlayerCounters kind pid n gs =
   let held = maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
