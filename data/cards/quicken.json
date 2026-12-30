@@ -25,10 +25,12 @@
                         "type": "UntilUsed"
                       },
                       "effect": {
-                        "type": "MayPlayAsThoughItHadFlash",
+                        "type": "CastAsThoughItHadFlash",
                         "value": {
-                          "type": "HasCardType",
-                          "value": "Sorcery"
+                          "matching": {
+                            "type": "HasCardType",
+                            "value": "Sorcery"
+                          }
                         }
                       },
                       "players": {
