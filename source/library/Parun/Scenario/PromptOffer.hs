@@ -664,6 +664,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 103.5b / 103.6: each card's action, then none.
   Prompt.MulliganAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
   Prompt.OpeningHandAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
+  Prompt.DeckAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
   -- CR 608.2g: each castable half and facing as a Cast action, then none.
   Prompt.CastWhileSearching _ _ casts -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (\(oid, name, facing) -> Offer.offer namer gs (Action.Cast oid name facing)) casts))] (fmap Just casts <> [Nothing])
   -- Exactly the count, as many as there are where fewer (CR 701.21a).

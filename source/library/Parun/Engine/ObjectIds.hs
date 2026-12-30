@@ -245,6 +245,7 @@ response f answer = case answer of
   Response.PutOnBottom x -> fmap Response.PutOnBottom (traverse f x)
   Response.TookMulliganAction x -> fmap Response.TookMulliganAction (traverse (Bitraversable.bitraverse f pure) x)
   Response.TookOpeningHandAction x -> fmap Response.TookOpeningHandAction (traverse (Bitraversable.bitraverse f pure) x)
+  Response.TookDeckAction x -> fmap Response.TookDeckAction (traverse (Bitraversable.bitraverse f pure) x)
   Response.ChoseOptional _ -> pure answer
   Response.ChoseClause _ -> pure answer
   Response.ChoseOfferedCast _ -> pure answer

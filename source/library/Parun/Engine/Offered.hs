@@ -142,6 +142,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Bottom _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.MulliganAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
   Prompt.OpeningHandAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
+  Prompt.DeckAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
   Prompt.ChooseCost _ _ _ costs _ _ -> Foldable.elem chosen costs
   Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.all (\y -> Foldable.elem y candidates) chosen
   Prompt.ChooseExtraManaSource _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) chosen

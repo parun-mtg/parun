@@ -283,6 +283,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     castingCosts :: CastingCosts.CastingCosts,
     -- | CR 707.2 / 601.3: the printed restrictions on casting it (Face.castingRestrictions).
     castingRestrictions :: [CastingRestriction.CastingRestriction],
+    -- | CR 113.6 / 707.2: does its text grant an action before the game (Card.actsBeforeGame)?
+    actsBeforeGame :: Bool,
     -- | CR 613.1f / 601.2f: the reductions of its own cost layer 6 GRANTED the object.
     --
     -- Apart from castingCosts, which is copiable and read off

@@ -28,6 +28,7 @@ import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
@@ -91,6 +92,7 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
@@ -239,6 +241,22 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     Spec.assertEqWith s "alice's notes are on alice" (notesOf S.alice built) (Just notes)
     Spec.assertEqWith s "bob noted nothing" (notesOf S.bob built) (Just Map.empty)
     Spec.assertEqWith s "a subgame keeps alice's notes" (notesOf S.alice (Setup.subgameStateFrom S.alice built)) (Just notes)
+
+  -- CR 701.24a: its owner saw which card was offered, and the shuffle's fresh id
+  -- is what keeps them from following it through the library.
+  Spec.it s "CR 701.24a a Buried Ogre left in the deck is a new object once shuffled" $ do
+    ogre <- S.printingOf s registry "Buried Ogre"
+    swamp <- S.printingOf s registry "Swamp"
+    let built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice (Deck.fromCards (Map.fromList [(ogre, 1), (swamp, 3)])))
+        offered = S.runPure S.identityAnswer built (Mulligan.deckActions S.performer [S.alice])
+        shuffled = S.runPure S.identityAnswer offered (Event.shuffleLibrary S.alice)
+        ogresIn gs = filter (\oid -> S.soleFaceName oid gs == CardName.MkCardName (Text.pack "Buried Ogre")) (Game.zoneMembers Zone.Library S.alice gs)
+        looks gs = do
+          GameEvent.Looked looked <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+          pure (Looked.player looked, Looked.card looked)
+    Spec.assertEqWith s "declined, it is still in the library" (Foldable.length (ogresIn shuffled)) 1
+    Spec.assertBool s (Foldable.all (\oid -> Foldable.notElem oid (ogresIn built)) (ogresIn shuffled)) "under an id its owner has not seen"
+    Spec.assertEqWith s "CR 701.20e the card offered is looked at, and no other" (looks offered) (fmap ((,) S.alice) (ogresIn built))
 
   -- docs/decisions/which-cards-outside-the-game-are-in-a-card-pool.md.
   Spec.it s "CR 905.1d a player's whole card pool is in play but for a sideboard card, basic lands aside, or one exiled before the game" $ do

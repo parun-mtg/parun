@@ -1276,6 +1276,7 @@ exchangeTextBoxFrom from pc =
       PC.replacementEffects = PC.replacementEffects from,
       PC.enchant = PC.enchant from,
       PC.castingPermissions = PC.castingPermissions from,
+      PC.actsBeforeGame = PC.actsBeforeGame from,
       -- CR 604.3: a characteristic-defining ability is printed in the text box.
       -- Unproven: the one producer's test board uses two literal
       -- power/toughness boxes.
@@ -1415,7 +1416,8 @@ setLandSubtypeTo types s pc
           -- sets the land subtype of a permanent that has one.
           PC.enchant = [],
           -- CR 601.3's permission is an ability too; unproven for the same reason.
-          PC.castingPermissions = []
+          PC.castingPermissions = [],
+          PC.actsBeforeGame = False
         }
 
 -- CR 613.4b: layer 7b establishes base P/T, so an object with no printed P/T

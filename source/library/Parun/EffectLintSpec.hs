@@ -4970,18 +4970,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends c = isVanguard c /= Maybe.isJust (Face.vanguard c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "vanguard iff modifiers" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Engine.Setup.takeGameStartActions takes Face.gameStartActions off a
-  -- player's vanguard and conspiracies only (CR 902.7, 315.5a), so the field on
-  -- any other card is never read, and performs each action without reading its HandAction.condition.
-  -- Buried Ogre (CMB2) prints a non-vanguard game-start action and is not in
-  -- the pool (#9918).
-  Spec.it s "only a vanguard or a conspiracy acts as the game begins, unconditionally" $ do
+  -- Parun.Engine.Setup.takeGameStartActions performs a vanguard's or a
+  -- conspiracy's Face.gameStartActions (CR 902.7, 315.5a) without reading its
+  -- HandAction.condition. Any other card's are Mulligan.deckActions' to offer
+  -- from the deck, until the card has left it.
+  Spec.it s "only a vanguard or a conspiracy acts as the game begins without leaving the deck" $ do
     ps <- S.allPrintings s corpus
-    let offends c =
-          (not (Foldable.null (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
+    let leavesDeck =
+          Foldable.any
+            ( \effect -> case effect of
+                Effect.MoveToZone move -> MoveToZone.ref move == ObjectRef.InSlot Binding.triggerSource && MoveToZone.zone move /= Zone.Library
+                _ -> False
+            )
+            . HandAction.effects
+        offends c =
+          (not (Foldable.all leavesDeck (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
             || Foldable.any (Maybe.isJust . HandAction.condition) (Face.gameStartActions c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no other card in the pool acts as the game begins" (fmap (S.nameOf . Printing.card) offenders) []
+    ogre <- S.combinedFace <$> S.printingOf s registry "Buried Ogre"
+    Spec.assertBool s (not (Foldable.null (Face.gameStartActions ogre)) && not (offends ogre)) "the real Buried Ogre is accepted"
     avatar <- S.combinedFace <$> S.printingOf s registry "Elvish Champion Avatar"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (not (offends avatar)) "the real Elvish Champion Avatar is accepted"

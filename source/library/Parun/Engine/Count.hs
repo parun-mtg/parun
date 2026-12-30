@@ -2318,6 +2318,7 @@ characteristicsHaveAnyAbility activated pc =
                   || not (Foldable.null (PC.specialActions pc))
                   || PC.castingCosts pc /= CastingCosts.none
                   || not (Foldable.null (PC.castingRestrictions pc))
+                  || PC.actsBeforeGame pc
                   || Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
                   || (Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (Foldable.null (Modal.modes (PC.spell pc))))
               )

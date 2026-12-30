@@ -280,6 +280,7 @@ encode p answer = case p of
   Prompt.Bottom {} -> Response.PutOnBottom answer
   Prompt.MulliganAction {} -> Response.TookMulliganAction answer
   Prompt.OpeningHandAction {} -> Response.TookOpeningHandAction answer
+  Prompt.DeckAction {} -> Response.TookDeckAction answer
   Prompt.ChooseOptional {} -> Response.ChoseOptional answer
   Prompt.ChooseClause {} -> Response.ChoseClause answer
   Prompt.OfferedCast {} -> Response.ChoseOfferedCast answer
@@ -798,6 +799,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.OpeningHandAction {} -> case response of
     Response.TookOpeningHandAction moid -> Just moid
+    _ -> Nothing
+  Prompt.DeckAction {} -> case response of
+    Response.TookDeckAction moid -> Just moid
     _ -> Nothing
   Prompt.ChooseOptional {} -> case response of
     Response.ChoseOptional decision -> Just decision
@@ -1459,6 +1463,8 @@ defaultAnswer p = case p of
   Prompt.MulliganAction {} -> Nothing
   -- CR 103.6: declining is always legal.
   Prompt.OpeningHandAction {} -> Nothing
+  -- CR 103.3: and so is this.
+  Prompt.DeckAction {} -> Nothing
   -- CR 603.5: declining a "may" is always legal and changes nothing.
   Prompt.ChooseOptional {} -> OptionalDecision.Declines
   -- CR 603.5 / 118.12: where "neither" is on offer, declining it is always

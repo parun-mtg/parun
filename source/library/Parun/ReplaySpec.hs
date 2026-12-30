@@ -666,6 +666,10 @@ combatReplaySpec s =
           let p = Prompt.OpeningHandAction decider S.alice [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 8, HandActionIndex.MkHandActionIndex 0)]
               answer = Just (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0)
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+        Spec.it s "DeckAction records and replays which action of which card" $ do
+          let p = Prompt.DeckAction decider S.alice [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 8, HandActionIndex.MkHandActionIndex 0)]
+              answer = Just (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0)
+          Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
         -- CR 603.5: both answers to a printed "may", so the transcript is
         -- proved to distinguish them -- a codec that collapsed them would
         -- replay a declined Renewed Faith as a taken one.

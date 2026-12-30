@@ -765,6 +765,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "stickers" (drawn (Prompt.ChooseStickerOrNone decider S.alice oid stickers)) (orNone stickers)
     Spec.assertEqWith s "mulligan actions" (drawn (Prompt.MulliganAction decider S.alice actions)) (orNone actions)
     Spec.assertEqWith s "opening hand actions" (drawn (Prompt.OpeningHandAction decider S.alice actions)) (orNone actions)
+    Spec.assertEqWith s "deck actions" (drawn (Prompt.DeckAction decider S.alice actions)) (orNone actions)
 
   Spec.it s "picks any of a fixed set of decisions or a number up to its bound" $ do
     let free = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
