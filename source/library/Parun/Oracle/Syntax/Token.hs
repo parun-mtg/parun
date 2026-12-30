@@ -73,7 +73,8 @@ tokens quotation =
         Quantity.Literal _ -> False
         Quantity.InSlot _ -> False
         _ -> True
-   in Grammar.choice [plain, Count.perEach plain, equal]
+      half = Count.halvedOf (Grammar.before "half " (Grammar.both (Grammar.after Number.x " ") (token quotation Oracle.Filter.Plural)))
+   in Grammar.choice [plain, Count.perEach plain, equal, half]
 
 -- | One token, and whether it enters tapped (CR 110.5b).
 token :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar (TapState.TapState, Card.Card)

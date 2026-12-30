@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Syntax.Scope
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -33,6 +34,20 @@ compares q comparison k = Condition.Compares (Compares.MkCompares q comparison (
 -- | So much or more of what a rule counts.
 least :: Integer -> Quantity.Quantity -> Condition.Condition
 least k q = compares q Comparison.AtLeast k
+
+-- | How far apart the two numbers of a condition are, where it is that one is
+-- less than the other: "if you have fewer than seven cards in hand".
+difference :: Condition.Condition -> Maybe Quantity.Quantity
+difference c =
+  let minus a b = Just (Count.sum_ (a, Quantity.Arithmetic (Arithmetic.Negate b)))
+   in case c of
+        Condition.Compares (Compares.MkCompares q Comparison.LessThan k) -> minus k q
+        Condition.Compares (Compares.MkCompares q Comparison.GreaterThan k) -> minus q k
+        _ -> Nothing
+
+-- | A condition after which "the difference" is that of its numbers.
+parting :: Grammar Condition.Condition -> Grammar Condition.Condition
+parting = Reference.noting (\c s -> s {Syntax.Scope.difference = difference c})
 
 -- | The number a condition of the words around it asks for.
 threshold :: (Integer -> Condition.Condition) -> Grammar Integer -> Grammar Condition.Condition

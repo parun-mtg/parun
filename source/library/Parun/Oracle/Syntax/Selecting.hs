@@ -171,6 +171,12 @@ looping relation holder es =
 sacrificed :: Noun.Conjunct -> Effect
 sacrificed f = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.EachMatching f) Sacrificer.PermanentController Nothing Nothing)
 
+-- | 'sacrificed', undone.
+unsacrificed :: Effect -> Maybe Noun.Conjunct
+unsacrificed e = case e of
+  Effect.Sacrifice x | ObjectRef.EachMatching f <- SacrificeEffect.ref x -> Monad.guard (sacrificed f == e) *> Just f
+  _ -> Nothing
+
 -- | An instruction said of a player, whose verb is then in the third person:
 -- "exiles it".
 agreeing :: Grammar Effect -> Grammar Effect

@@ -9,6 +9,28 @@
               "value": 1
             }
           ],
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "LessThan",
+              "measured": {
+                "type": "LifeTotal",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              },
+              "threshold": {
+                "type": "StartingLifeTotal",
+                "value": {
+                  "player": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
+                }
+              }
+            }
+          },
           "perEach": {
             "type": "Plus",
             "value": {

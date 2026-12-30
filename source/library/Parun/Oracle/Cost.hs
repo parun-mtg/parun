@@ -28,6 +28,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -65,6 +66,7 @@ import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
@@ -214,6 +216,7 @@ component self named c =
         CostComponent.SacrificeThis -> [Text.pack "Sacrifice " <> self]
         CostComponent.PayLife (CostAmount.Fixed n) -> [Text.pack ("Pay " <> show n <> " life")]
         CostComponent.PayLife (CostAmount.Announced _) -> [Text.pack "Pay X life"]
+        CostComponent.PayComputedLife (ComputedLife.HalfLife rounding) -> [Text.pack ("Pay half your life, rounded " <> (case rounding of Rounding.Up -> "up"; Rounding.Down -> "down"))]
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))

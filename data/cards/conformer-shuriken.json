@@ -61,6 +61,26 @@
                             ]
                           },
                           {
+                            "condition": {
+                              "type": "Compares",
+                              "value": {
+                                "comparison": "GreaterThan",
+                                "measured": {
+                                  "type": "AgainstSlot",
+                                  "value": {
+                                    "quantity": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    },
+                                    "slot": "target"
+                                  }
+                                },
+                                "threshold": {
+                                  "type": "Measure",
+                                  "value": "Power"
+                                }
+                              }
+                            },
                             "effects": [
                               {
                                 "type": "PutCounters",
@@ -69,31 +89,28 @@
                                     "type": "PlusOnePlusOne"
                                   },
                                   "quantity": {
-                                    "type": "NonNegative",
+                                    "type": "Plus",
                                     "value": {
-                                      "type": "Plus",
-                                      "value": {
-                                        "left": {
+                                      "left": {
+                                        "type": "AgainstSlot",
+                                        "value": {
+                                          "quantity": {
+                                            "type": "Measure",
+                                            "value": "Power"
+                                          },
+                                          "slot": "target"
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Negate",
+                                        "value": {
                                           "type": "AgainstSlot",
                                           "value": {
                                             "quantity": {
                                               "type": "Measure",
                                               "value": "Power"
                                             },
-                                            "slot": "target"
-                                          }
-                                        },
-                                        "right": {
-                                          "type": "Negate",
-                                          "value": {
-                                            "type": "AgainstSlot",
-                                            "value": {
-                                              "quantity": {
-                                                "type": "Measure",
-                                                "value": "Power"
-                                              },
-                                              "slot": "self"
-                                            }
+                                            "slot": "self"
                                           }
                                         }
                                       }

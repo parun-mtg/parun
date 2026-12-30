@@ -127,15 +127,14 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "HeldByRecipient",
-                                "value": "Owner"
+                                "type": "And",
+                                "value": []
                               },
                               "scope": {
                                 "type": "InZone",
                                 "value": {
                                   "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
+                                    "type": "Candidate"
                                   },
                                   "zone": "Hand"
                                 }

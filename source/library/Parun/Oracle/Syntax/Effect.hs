@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.Syntax.Apiece as Apiece
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
@@ -174,6 +175,10 @@ stated =
     Grammar.only Voting.vote,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
     Selecting.evening,
+    Grammar.only Apiece.siding,
+    Grammar.only Apiece.sorted,
+    Grammar.only Apiece.raised,
+    Apiece.spared,
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
@@ -221,6 +226,7 @@ commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
     Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
+    Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,
@@ -330,7 +336,11 @@ players mood =
       -- An effect on a card that names nobody is by whose hand it is in.
       whoever s es = case take 1 (foldMap Player.actor es) of
         [] -> foldMap (pure . snd) (Scope.exposed s)
-        whom -> whom
+        whom -> whom <> foldMap (friendly s) whom
+      -- A friend's hand is that of a player in a slot.
+      friendly s p = case p of
+        PlayerRef.InSlot slot | Scope.friends s == Just slot -> [PlayerRef.EachInSlot slot]
+        _ -> []
       -- Only a wording asks what is known.
       informed g = (g Scope.empty) {Grammar.render = \s es -> Grammar.render (g s) s es}
    in Grammar.choice

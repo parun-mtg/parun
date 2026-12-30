@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardSelection as CardSelection
@@ -54,6 +55,7 @@ import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Reveal as Reveal
@@ -231,16 +233,22 @@ actions verb who = do
 -- 608.2h).
 wheels :: PlayerRef.PlayerRef -> Grammar [Effect]
 wheels who =
-  let scoped = whose who
+  let scoped = case who of
+        PlayerRef.EachInSlot slot -> Just (ZoneScope.InSlot slot)
+        _ -> whose who
       count = case who of
         PlayerRef.InSlot _ -> Quantity.BoundCount discardedSlot
         _ | who == Reference.you -> Quantity.BoundCount discardedSlot
         -- Each player's own.
         _ -> Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound discardedSlot, Count.filter = Filter.HeldByRecipient Holder.Owner, Count.aggregation = Aggregation.Members}
-      drawn = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = count, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+      drawn n = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
       -- Yours is one hand too.
       literal = if who == Reference.you then "discard all the cards in your hand, then draw that many cards" else "discards all the cards in their hand, then draws that many cards"
-   in Grammar.choice (foldMap (\scope -> [Grammar.exactly literal [discarding (Just discardedSlot) (cards scope Nothing), drawn]]) scoped)
+      stepped k = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus count (Quantity.Literal k)))
+      -- No one draws fewer than no cards (CR 107.1b).
+      ways = [("", count), (" plus one", stepped 1), (" minus one", Quantity.Arithmetic (Arithmetic.NonNegative (stepped (-1))))]
+      said scope words_ = fmap (\(end, n) -> Grammar.exactly (words_ <> end) [discarding (Just discardedSlot) (cards scope Nothing), drawn n]) ways
+   in Grammar.choice (foldMap (\scope -> said scope literal <> fmap Scope.rarely (said scope "discards all cards from their hand, then draws that many cards")) scoped)
 
 -- | A grammar for a hand revealed or looked at.
 over :: [String] -> (Scope.Hand -> Grammar a) -> Grammar a

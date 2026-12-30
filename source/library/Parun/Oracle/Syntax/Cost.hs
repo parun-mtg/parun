@@ -69,6 +69,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
@@ -285,11 +286,11 @@ removals :: [Component] -> Scope.Scope -> Scope.Scope
 removals cs s =
   let slot = Quantity.InSlot Target.removedCountersSlot
       variable r = CountersFromPermanents.count r == ObjectCount.Every || CountersFromPermanents.spread r == CounterSpread.FromAmongAtLeast
+      told kind q after = let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") q (Scope.tallying False ("counter removed", "counters removed") q after)
       noted c after = case c of
         CostComponent.RemoveCounters r
-          | WhichCounters.OfKind kind <- CountersFromPermanents.kind r,
-            variable r ->
-              let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot (Scope.tallying False ("counter removed", "counters removed") slot after)
+          | WhichCounters.OfKind kind <- CountersFromPermanents.kind r, variable r -> told kind slot after
+          | WhichCounters.OfKind kind <- CountersFromPermanents.kind r, ObjectCount.Exactly (CostAmount.Announced x) <- CountersFromPermanents.count r -> (told kind (Quantity.InSlot x) after) {Scope.much = Scope.much after}
         _ -> after
    in Foldable.foldr noted s cs
 
@@ -648,6 +649,7 @@ component =
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
             -- CR 903.4.
+            Grammar.choice (fmap (\(words_, rounding) -> Grammar.exactly ("Pay half your life, rounded " <> words_) (CostComponent.PayComputedLife (ComputedLife.HalfLife rounding))) [("up", Rounding.Up), ("down", Rounding.Down)]),
             Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
             Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             discards_ (discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card "")),
