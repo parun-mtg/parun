@@ -7,20 +7,15 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
-import qualified Parun.Types.EntryLink as EntryLink
-import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.History as History
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
-import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -29,10 +24,8 @@ import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.RestartSignal as RestartSignal
 import qualified Parun.Types.Result as Result
-import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -104,21 +97,11 @@ data GameState = MkGameState
     outsideFinds :: Map.Map ObjectId.ObjectId OutsideCard.OutsideCard,
     -- | CR 601.3 / 707.13: `outsideCopies` standing in for a StoredEffects.copyCasts row's copy.
     copyStandIns :: Map.Map ObjectId.ObjectId Timestamp.Timestamp,
-    -- | CR 707.13: the card names each object's ability has chosen, by acquisition (CR 607.5).
-    namedCopyChoices :: Map.Map ObjectId.ObjectId (Map.Map Acquisition.Acquisition (Set.Set CardName.CardName)),
-    -- | CR 707.14: the card whose name an effect noted as each object entered; a copy knows none.
-    notedCards :: Map.Map ObjectId.ObjectId PrintingId.PrintingId,
-    -- | CR 607.1 / 607.2e: what a linked ability recorded for each object (CR 607.5).
-    notes :: Map.Map ObjectId.ObjectId (Map.Map Acquisition.Acquisition Noted.Noted),
     -- | CR 801.16: nextTimestamp as each player was last involved (Parun.Engine.Game.involve).
     loopInvolvement :: Map.Map PlayerId.PlayerId Timestamp.Timestamp,
     drewFromEmpty :: Set.Set PlayerId.PlayerId,
     -- | CR 305.2a: how many lands each player has played this turn, cleared at their untap step.
     landsPlayed :: Map.Map PlayerId.PlayerId Natural.Natural,
-    -- | CR 305.1 / 601.2a: who played each card, by its ids before and after the play (CR 400.7h).
-    --
-    -- Never cleared: a delayed trigger may ask on a later turn (CR 603.7).
-    cardsPlayed :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
     -- | CR 401.6: each library's top card as the last settle found it revealed to every player.
     revealedTops :: Map.Map PlayerId.PlayerId ObjectId.ObjectId,
     -- | CR 801.2c: the players who left the game this turn, whose seats still count toward range.
@@ -141,38 +124,8 @@ data GameState = MkGameState
     daytime :: Maybe Daytime.Daytime,
     -- | CR 608.2i: what this game did that outlives the turn's log.
     history :: History.History,
-    -- | CR 615.5 / 615.13: how much damage each object's printed prevention effect has stopped.
-    --
-    -- Never cleared: a next end step can come on a later turn.
-    damagePreventedBy :: Map.Map ObjectId.ObjectId Natural.Natural,
-    -- | CR 610.3: objects moved "until" an event, by the incarnation the move minted.
-    movedUntil :: Map.Map ObjectId.ObjectId ReturnWatch.ReturnWatch,
-    -- | CR 702.55b: what each haunting card haunts, by exiled incarnation; kept once that dies.
-    haunting :: Map.Map ObjectId.ObjectId ObjectId.ObjectId,
-    -- | CR 702.99b: the creature each card with cipher is encoded on, by exiled incarnation.
-    encoded :: Map.Map ObjectId.ObjectId ObjectId.ObjectId,
-    -- | CR 607.2: the object each exiled card is linked to, and the exiling ability (CR 607.2a).
-    --
-    -- Written as a difference over GameState.exile, never a case over the
-    -- opcode, but for EntryRewrite.ExileFromGraveyard (rule 614.14), whose
-    -- entering permanent no diff can find. A card that left exile keeps its row
-    -- where its source reads it (Parun.Engine.LinkReaders.countsOwnExiles).
-    exiledWith :: Map.Map ObjectId.ObjectId ExileLink.ExileLink,
-    -- | CR 400.7 / 607.5: what put each permanent onto the battlefield or assimilated it.
-    --
-    -- A SET, since a permanent that entered with one source can be assimilated
-    -- with another. Written only where the source can read it
-    -- (Parun.Engine.LinkReaders.recordEntry).
-    enteredWith :: Map.Map ObjectId.ObjectId (Set.Set EntryLink.EntryLink),
-    -- | CR 400.7 / 607.1: the sources whose effects put counters on or took them off each object.
-    --
-    -- Written off the instruction's counter events, never a case over the
-    -- opcode.
-    counteredWith :: Map.Map ObjectId.ObjectId (Set.Set CounterLink.CounterLink),
-    -- | CR 406.4: which pile each face-down exiled card is in, one per execution of an instruction.
-    exilePiles :: Map.Map ObjectId.ObjectId Timestamp.Timestamp,
-    -- | CR 607.2n: the name of the cards each card exiled before the game was exiled with.
-    exiledBeforeGame :: Map.Map ObjectId.ObjectId CardName.CardName,
+    -- | What each object is linked to, by its id; strict for `snapshots`' reason.
+    links :: !Links.Links,
     -- | CR 500.7: the extra turns created and not yet taken, most recently created first.
     extraTurns :: [ExtraTurn.ExtraTurn],
     -- | CR 500.7: the extra turns waiting for their taker's next turn, most recently created first.

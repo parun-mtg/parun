@@ -29,7 +29,7 @@ data CreateCopy card ability = MkCreateCopy
     exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | CR 111.2: who creates the copies, so who owns and controls them.
     creator :: PlayerRef.PlayerRef,
-    -- | CR 607.1: does a later ability of the source refer to this token (GameState.enteredWith)?
+    -- | CR 607.1: does a later ability of the source refer to this token (Links.enteredWith)?
     --
     -- Opt-in, since a row keeps two otherwise identical mana sources from being
     -- interchangeable (data/scenarios/dance-of-many-*.json).

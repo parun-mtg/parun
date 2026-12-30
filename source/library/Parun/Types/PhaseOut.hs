@@ -14,7 +14,7 @@ import qualified Parun.Types.TapState as TapState
 -- schedule; a MoveDuration is CR 610.4's "until", which declines the phase-out
 -- when the event has already happened (CR 610.4b, 610.4c). A crowning never
 -- ends a phase-out (Parun.Engine.Monarch.crown marks only
--- GameState.movedUntil); nothing prints one.
+-- Links.movedUntil); nothing prints one.
 --
 -- `slot` receives the count of named permanents that actually phased out.
 --

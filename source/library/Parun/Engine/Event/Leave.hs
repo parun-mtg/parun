@@ -36,6 +36,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -381,7 +382,7 @@ lastKnownFrom gs oid obj =
 -- applied to the running state `g`. CR 608.2h's record and CR 604.2's handover
 -- are read off `asOf`, then the object is deleted from `g` with everything
 -- keyed on it (Game.ceaseCombat keeps CR 508.5's defending player), but
--- GameState.exiledWith where the link's source counts it
+-- Links.exiledWith where the link's source counts it
 -- (LinkReaders.countsOwnExiles).
 --
 -- Only an entry whose KEY is the departing object goes. One whose VALUE names
@@ -411,13 +412,31 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
               (GameState.turn g1)
                 { TurnRegisters.combat = combat {Combat.struckFirst = fmap (Set.delete oid) (Combat.struckFirst combat)}
                 },
-            GameState.movedUntil = Map.delete oid (GameState.movedUntil g1),
-            GameState.haunting = Map.delete oid (GameState.haunting g1),
-            GameState.encoded = Map.delete oid (GameState.encoded g1),
-            GameState.exiledWith = Map.update (\link -> if LinkReaders.countsOwnExiles g (ExileLink.source link) then Just link else Nothing) oid (GameState.exiledWith g1),
-            GameState.exilePiles = Map.delete oid (GameState.exilePiles g1),
-            GameState.exiledBeforeGame = Map.delete oid (GameState.exiledBeforeGame g1)
+            GameState.links = withoutLinksOf g oid (GameState.links g1)
           }
+
+-- | These links less what goes with an object leaving the game (leaveTheGame),
+-- `g` being the state it leaves. Matched by position, so a new map is an arity
+-- error here. The maps kept whole answer an ability on the stack that asks by
+-- the departed id (CR 113.7a).
+withoutLinksOf :: GameState.GameState -> ObjectId.ObjectId -> Links.Links -> Links.Links
+withoutLinksOf g oid links = case links of
+  Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed damagePreventedBy ->
+    Links.MkLinks
+      { Links.movedUntil = Map.delete oid movedUntil,
+        Links.haunting = Map.delete oid haunting,
+        Links.encoded = Map.delete oid encoded,
+        Links.exiledWith = Map.update (\link -> if LinkReaders.countsOwnExiles g (ExileLink.source link) then Just link else Nothing) oid exiledWith,
+        Links.enteredWith = enteredWith,
+        Links.counteredWith = counteredWith,
+        Links.exilePiles = Map.delete oid exilePiles,
+        Links.exiledBeforeGame = Map.delete oid exiledBeforeGame,
+        Links.notes = notes,
+        Links.notedCards = notedCards,
+        Links.namedCopyChoices = namedCopyChoices,
+        Links.cardsPlayed = cardsPlayed,
+        Links.damagePreventedBy = damagePreventedBy
+      }
 
 -- | CR 701.3d: the unattachment of an Aura, Equipment or Fortification leaving
 -- the game off the battlefield, read off `asOf`; the board CR 603.10c looks back

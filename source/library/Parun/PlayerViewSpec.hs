@@ -120,6 +120,7 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaCost as ManaCost
@@ -793,7 +794,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     giant <- S.printingOf s registry "Hill Giant"
     let (victim, g1) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
         (card, g2) = S.addExiledCard hunter S.alice g1
-        gs = g2 {GameState.haunting = Map.singleton card victim}
+        gs = g2 {GameState.links = (GameState.links g2) {Links.haunting = Map.singleton card victim}}
     linkedBoth s gs card (ObjectLink.Haunts victim) "Haunts Hill Giant" "Haunted by Blind Hunter"
     Spec.assertEqWith s "once the Giant dies, the Hunter links to nothing" (linksOf S.bob (destroying victim gs) card) []
   -- CR 702.99c: Last Thoughts stays encoded while it is exiled and the
@@ -803,7 +804,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     giant <- S.printingOf s registry "Hill Giant"
     let (bearer, g1) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
         (card, g2) = S.addExiledCard thoughts S.alice g1
-        gs = g2 {GameState.encoded = Map.singleton card bearer}
+        gs = g2 {GameState.links = (GameState.links g2) {Links.encoded = Map.singleton card bearer}}
     linkedBoth s gs card (ObjectLink.EncodedOn bearer) "Encoded on Hill Giant" "Encoded on it: Last Thoughts"
     Spec.assertEqWith s "CR 702.99c once the Giant leaves, Last Thoughts links to nothing" (linksOf S.bob (destroying bearer gs) card) []
   -- CR 702.95b: each paired creature carries the pairing, so neither sheet

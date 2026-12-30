@@ -66,6 +66,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
@@ -1009,10 +1010,10 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
             (jailerExile slot)
         exiled = snd (Engine.runGamePure S.identityAnswer base exile)
         settled = snd (Engine.runGamePure S.identityAnswer exiled (MoveDuration.returnDue Settle.none))
-    Spec.assertEqWith s "the watch was registered" (Map.size (GameState.movedUntil exiled)) 1
+    Spec.assertEqWith s "the watch was registered" (Map.size (Links.movedUntil (GameState.links exiled))) 1
     Spec.assertEqWith s "bob is still the monarch, unchanged" (S.monarchOf settled) (Just S.bob)
     Spec.assertEqWith s "nothing came back to the battlefield" (Set.size (GameState.battlefield settled)) 0
-    Spec.assertEqWith s "and the watch is still armed" (Map.size (GameState.movedUntil settled)) 1
+    Spec.assertEqWith s "and the watch is still armed" (Map.size (Links.movedUntil (GameState.links settled))) 1
   -- The whole arc, still two seats. The crown must actually CHANGE HANDS to an
   -- opponent before the creature comes back, and alice taking it herself in
   -- between must not discharge the watch.
@@ -1038,10 +1039,10 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
         alicesCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown Crown.Monarch S.alice exiled) (MoveDuration.returnDue Settle.none))
         -- bob deals combat damage to the monarch (CR 726.3) and takes it back.
         bobsCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown Crown.Monarch S.bob alicesCrown) (MoveDuration.returnDue Settle.none))
-    Spec.assertEqWith s "alice holding the crown does not discharge the watch" (Map.size (GameState.movedUntil alicesCrown)) 1
+    Spec.assertEqWith s "alice holding the crown does not discharge the watch" (Map.size (Links.movedUntil (GameState.links alicesCrown))) 1
     Spec.assertEqWith s "nor return the creature" (Set.size (GameState.battlefield alicesCrown)) 0
     Spec.assertEqWith s "bob retaking it does return the creature" (Set.size (GameState.battlefield bobsCrown)) 1
-    Spec.assertEqWith s "and discharges the watch" (Map.size (GameState.movedUntil bobsCrown)) 0
+    Spec.assertEqWith s "and discharges the watch" (Map.size (Links.movedUntil (GameState.links bobsCrown))) 0
   -- The crown VANISHING is not an opponent becoming the monarch. CR 726.1's
   -- ruling says the game keeps exactly one monarch once it has one, and the
   -- single way back to none is CR 726.4's last player standing leaving -- but
@@ -1063,7 +1064,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
         -- CR 726.4's third sentence is the only way back to no monarch, and it
         -- crowns nobody, so this is a bare field write by construction.
         noMonarch = snd (Engine.runGamePure S.identityAnswer exiled {GameState.crowns = Map.empty} (MoveDuration.returnDue Settle.none))
-    Spec.assertEqWith s "the watch is still armed" (Map.size (GameState.movedUntil noMonarch)) 1
+    Spec.assertEqWith s "the watch is still armed" (Map.size (Links.movedUntil (GameState.links noMonarch))) 1
     Spec.assertEqWith s "and nothing returned" (Set.size (GameState.battlefield noMonarch)) 0
 
 -- Palace Jailer's exile as its card file spells it: CR 610.3's move with CR

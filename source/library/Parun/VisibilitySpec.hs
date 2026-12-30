@@ -48,6 +48,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -122,7 +123,7 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
         exiledWith source g =
           let (oid, added) = S.addExiledCard piker S.bob g
               link = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
-           in (oid, added {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) oid (GameState.objects added), GameState.exiledWith = Map.insert oid link (GameState.exiledWith added)})
+           in (oid, added {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) oid (GameState.objects added), GameState.links = (GameState.links added) {Links.exiledWith = Map.insert oid link (Links.exiledWith (GameState.links added))}})
         (hers, g3) = exiledWith thiefId g2
         (his, gs) = exiledWith otherId g3
         seers oid = filter (\pid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) [S.alice, S.bob]

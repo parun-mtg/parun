@@ -175,6 +175,7 @@ import qualified Parun.Types.LifeGainRewrite as LifeGainRewrite
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.Milled as Milled
@@ -1520,7 +1521,7 @@ apply settle batch applied batchPrevented candidate event =
                 -- data/scenarios/entry-replacement proves it: Spirit Mascot fires once.
                 arrivals <- changeZonesTogether settle (fmap (\card -> (card, Zone.Exile)) chosen)
                 State.modify' $ \gs2 ->
-                  gs2 {GameState.exiledWith = Foldable.foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}) (GameState.exiledWith gs2) (foldMap Foldable.toList arrivals)}
+                  gs2 {GameState.links = (GameState.links gs2) {Links.exiledWith = Foldable.foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}) (Links.exiledWith (GameState.links gs2)) (foldMap Foldable.toList arrivals)}}
                 -- "For each creature card exiled this way": the cards that reached
                 -- exile, one choice of kind each.
                 exiled <- State.gets (\gs2 -> filter (\x -> Set.member x (GameState.exile gs2)) (foldMap Foldable.toList arrivals))
@@ -5207,7 +5208,7 @@ changeZoneWithCause settle seat relocation = do
                   -- Every arrival is linked, not just the first (CR 713.8c).
                   Foldable.for_ (if dest == Zone.Exile then exiledBy else Nothing) $ \linked ->
                     Foldable.for_ arrivals $ \arrival ->
-                      State.modify' (\g -> g {GameState.exiledWith = Map.insert arrival ExileLink.MkExileLink {ExileLink.source = linked, ExileLink.ability = Nothing, ExileLink.acquisition = Game.acquisitionOf linked g, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown linked g, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty} (GameState.exiledWith g)})
+                      State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.exiledWith = Map.insert arrival ExileLink.MkExileLink {ExileLink.source = linked, ExileLink.ability = Nothing, ExileLink.acquisition = Game.acquisitionOf linked g, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown linked g, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty} (Links.exiledWith (GameState.links g))}})
                   -- CR 603.2g: record the resolved event, carrying the new
                   -- object's id beside the id it had in `fromZone`, which is
                   -- the key `lastKnown` is filed under (CR 603.10a's look-back
@@ -5681,7 +5682,7 @@ discardPermitted settle cause announcedX pid oid before = do
   moved <- changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Graveyard) {Relocation.discarded = Just cause}
   after <- State.get
   -- CR 702.35a's "exiled this way": which redirect the CR 616.1 loop applied,
-  -- not where the card wound up. GameState.exiledWith records the object whose
+  -- not where the card wound up. Links.exiledWith records the object whose
   -- replacement effect made the destination exile (CR 607.2b), so the row was
   -- CR 702.35a's exactly when that object is the discarded card itself. Rest in
   -- Peace's row chosen instead files Rest in Peace, and an unredirected discard
@@ -5696,7 +5697,7 @@ discardPermitted settle cause announcedX pid oid before = do
   -- granted. Recorded here, and read by the trigger off this event rather than
   -- off the exiled card (Discarded.madness).
   let madnessOf newId =
-        if fmap ExileLink.source (Map.lookup newId (GameState.exiledWith after)) == Just oid
+        if fmap ExileLink.source (Map.lookup newId (Links.exiledWith (GameState.links after))) == Just oid
           then madness
           else []
   -- One record per arrival: a card discarded is a card, so this loop runs once

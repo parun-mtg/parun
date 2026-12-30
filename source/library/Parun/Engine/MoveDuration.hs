@@ -5,7 +5,7 @@
 -- abilities.
 --
 -- Two halves live here: the EVENT -- has it happened? -- and rule 610.3's
--- SECOND ONE-SHOT EFFECT, for every watch in GameState.movedUntil. Rule 610.4's
+-- SECOND ONE-SHOT EFFECT, for every watch in Links.movedUntil. Rule 610.4's
 -- is Parun.Engine.Phasing.phaseInDue. Nothing here reads which card or which
 -- effect moved the object.
 module Parun.Engine.MoveDuration where
@@ -29,6 +29,7 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.MoveDuration as MoveDuration.Type
@@ -142,7 +143,7 @@ markPlaneswalked away gs =
         PhasedOut.Until under ending phasesIn -> PhasedOut.Until under (fmap mark ending) phasesIn
         _ -> row
    in gs
-        { GameState.movedUntil = fmap (\watch -> watch {ReturnWatch.ending = mark (ReturnWatch.ending watch)}) (GameState.movedUntil gs),
+        { GameState.links = (GameState.links gs) {Links.movedUntil = fmap (\watch -> watch {ReturnWatch.ending = mark (ReturnWatch.ending watch)}) (Links.movedUntil (GameState.links gs))},
           GameState.phasedOut = fmap markRow (GameState.phasedOut gs)
         }
 
@@ -203,11 +204,11 @@ returnDue settle = do
         Map.fromListWith
           (flip (<>))
           ( do
-              (oid, watch) <- Map.toList (GameState.movedUntil gs)
+              (oid, watch) <- Map.toList (Links.movedUntil (GameState.links gs))
               Just group <- [dueIn (ReturnWatch.ending watch) gs]
               pure (maybe (Right ()) Left group, [(oid, watch)])
           )
-      discharge g oid = g {GameState.movedUntil = Map.delete oid (GameState.movedUntil g)}
+      discharge g oid = g {GameState.links = (GameState.links g) {Links.movedUntil = Map.delete oid (Links.movedUntil (GameState.links g))}}
   if Map.null batches
     then pure False
     else do

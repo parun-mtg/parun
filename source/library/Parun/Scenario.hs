@@ -141,6 +141,7 @@ import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.KeywordsAre as KeywordsAre
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeIs as LifeIs
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
@@ -1039,7 +1040,7 @@ placeAll registry zone deck owner placements board = case placements of
                     placed
                       { GameState.objects = Map.adjust adjust oid (GameState.objects placed),
                         -- CR 607.2n, as Setup.createDeck records it.
-                        GameState.exiledBeforeGame = maybe id (Map.insert oid) (Placement.exiledWith placement) (GameState.exiledBeforeGame placed)
+                        GameState.links = (GameState.links placed) {Links.exiledBeforeGame = maybe id (Map.insert oid) (Placement.exiledWith placement) (Links.exiledBeforeGame (GameState.links placed))}
                       },
                   Staged.objects = Foldable.foldr (\label -> Map.insert label oid) (Staged.objects board) (Placement.label placement)
                 }

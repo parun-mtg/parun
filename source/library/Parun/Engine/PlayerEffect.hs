@@ -114,6 +114,7 @@ import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
@@ -3192,7 +3193,7 @@ castPermissionsFrom variable pid origin oid gs =
         -- and data/scenarios/evelyn-the-covetous-refuses-what-an-opponent-s-evelyn-exiled.json
         -- prove both directions.
         PermissionPool.ExiledByYou ->
-          (ExileLink.controller =<< Map.lookup oid (GameState.exiledWith gs)) == Just (permissionHolder pid (RowSource.object source) gs)
+          (ExileLink.controller =<< Map.lookup oid (Links.exiledWith (GameState.links gs))) == Just (permissionHolder pid (RowSource.object source) gs)
         -- CR 404.1: the graveyard's top card on THIS board, so the card under
         -- one just cast becomes castable once that spell leaves the pile.
         -- data/scenarios/bosium-strip-casts-only-the-top-graveyard-instant-or-sorcery-and-exiles-it.json
@@ -3205,13 +3206,13 @@ castPermissionsFrom variable pid origin oid gs =
    in fmap (Bifunctor.first RowSource.object) (filter allows (Maybe.mapMaybe grantOf (applying pid gs)))
 
 -- | CR 607.2a: is this card in the pile a row's ability reads? The linked set is
--- the cards GameState.exiledWith files against the row's very source object,
+-- the cards Links.exiledWith files against the row's very source object,
 -- under the row's ability's pair (CR 607.5, Binding.isLinkedExile).
 -- data/scenarios/urianger-augurelt-s-play-arcanum-skips-what-an-acquired-ability-exiled.json
 -- and data/scenarios/patchwork-crawler-s-acquired-play-arcanum-plays-only-what-its-pair-exiled.json
 -- prove both directions.
 inExiledPile :: RowSource.RowSource -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> Bool
-inExiledPile source pile oid gs = case (RowSource.object source, Map.lookup oid (GameState.exiledWith gs)) of
+inExiledPile source pile oid gs = case (RowSource.object source, Map.lookup oid (Links.exiledWith (GameState.links gs))) of
   (Just sid, Just filed) | Just link <- Game.linkSeenBy sid gs filed -> Binding.isLinkedExile (RowSource.ability source) (maybe (Game.acquisitionFor (RowSource.ability source) sid gs) SourceChoices.acquisition (RowSource.choices source)) pile sid link
   _ -> False
 

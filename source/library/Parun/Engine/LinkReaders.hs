@@ -14,6 +14,7 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Source as Source
@@ -76,5 +77,5 @@ stackedReads asking source gs oid =
 -- data/scenarios/mana-source/ proves it.
 recordEntry :: EntryLink.EntryLink -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordEntry link entrant gs
-  | readsOwnLinks gs (EntryLink.source link) = gs {GameState.enteredWith = Map.insertWith Set.union entrant (Set.singleton link) (GameState.enteredWith gs)}
+  | readsOwnLinks gs (EntryLink.source link) = gs {GameState.links = (GameState.links gs) {Links.enteredWith = Map.insertWith Set.union entrant (Set.singleton link) (Links.enteredWith (GameState.links gs))}}
   | otherwise = gs

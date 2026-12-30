@@ -43,6 +43,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Moved as Moved
@@ -290,9 +291,9 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
   Spec.it s "CR 726 a crowning watch KEYED on the departing player's own object is dropped" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (onField, g1) = S.addPermanent piker S.bob S.threePlayerGame
-        exiled = g1 {GameState.movedUntil = Map.singleton onField (ReturnWatch.MkReturnWatch (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = S.alice, MonarchWatch.due = Nothing}) Zone.Battlefield (EntryLink.MkEntryLink (ObjectId.MkObjectId 0) Acquisition.Own (ObjectId.MkObjectId 0)) S.alice)}
+        exiled = g1 {GameState.links = (GameState.links g1) {Links.movedUntil = Map.singleton onField (ReturnWatch.MkReturnWatch (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = S.alice, MonarchWatch.due = Nothing}) Zone.Battlefield (EntryLink.MkEntryLink (ObjectId.MkObjectId 0) Acquisition.Own (ObjectId.MkObjectId 0)) S.alice)}}
         gone = S.departs Departure.Type.Conceded S.bob exiled
-    Spec.assertEqWith s "the entry keyed on bob's own (now-gone) object is dropped" (GameState.movedUntil gone) Map.empty
+    Spec.assertEqWith s "the entry keyed on bob's own (now-gone) object is dropped" (Links.movedUntil (GameState.links gone)) Map.empty
 
   -- CR 509.1h's last sentence: "A creature remains blocked even if all the
   -- creatures blocking it are removed from combat." The blocker here is

@@ -234,6 +234,7 @@ import qualified Parun.Types.LifeGainR as LifeGainR
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -3625,7 +3626,7 @@ objectRefObjects resolution gs ref = case ref of
           | departed = Set.toAscList (Game.everExiled reader acquisition pile (Resolution.source resolution) gs)
           | otherwise = Game.linkedPile (Just (Resolution.controller resolution)) reader acquisition pile (Resolution.source resolution) gs
      in (if top then take 1 else id) (filter stated held)
-  -- CR 702.99b's relation, the arm above's shape over GameState.encoded. Keyed
+  -- CR 702.99b's relation, the arm above's shape over Links.encoded. Keyed
   -- on the source's id alone, so a trigger whose creature has since left still
   -- finds the card it last had encoded (CR 608.2h).
   ObjectRef.EachCardEncodedOnSource mFilter ->
@@ -3635,7 +3636,7 @@ objectRefObjects resolution gs ref = case ref of
           Nothing -> True
           Just filter_ -> Filter.matches context (viewOf oid) filter_
      in filter
-          (\oid -> Map.lookup oid (GameState.encoded gs) == Just (Resolution.source resolution) && stated oid)
+          (\oid -> Map.lookup oid (Links.encoded (GameState.links gs)) == Just (Resolution.source resolution) && stated oid)
           (Set.toList (GameState.exile gs))
   -- CR 109.2b's reading of a description carrying the word "spell" -- the
   -- stack, not the battlefield. Game.isSpell keeps the abilities sharing the

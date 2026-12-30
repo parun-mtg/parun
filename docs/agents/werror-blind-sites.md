@@ -40,13 +40,14 @@ across there.
 
 A NEW `GameState` FIELD's group decides whether it survives a restart
 and a subgame (`Parun.Engine.Setup`): `match` crosses whole,
-`bookkeeping` through `inheritedBookkeeping`, and `scratch`, `history`
+`bookkeeping` through `inheritedBookkeeping`, `links` by
+the maps `inheritedLinks` and `restartGame` name, and `scratch`, `history`
 and every other group reset in `blankGame`. A top-level field resets
 too unless `restartGame` or `subgameStateFrom` names it; only a board
 field the rebuild carries belongs there.
 
-A NEW RELATION keyed by `ObjectId` (a `GameState` map, an `Object`
-field naming another object) gets a `Parun.Types.ObjectLink`
+A NEW RELATION outside `GameState.links` (an `Object` field naming another
+object, say) gets a `Parun.Types.ObjectLink`
 constructor, built in `Parun.Engine.PlayerView.objectLinks`, or a line
 in `docs/agents/unshown-relations.md` saying why no seat sees it.
 

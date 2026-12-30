@@ -242,6 +242,7 @@ import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopPick as LoopPick
@@ -923,8 +924,7 @@ happenedBetween before after =
             -- `before`'s on both sides, so the comparison does not walk the game.
             GameState.history = (GameState.history gs) {History.pastTurns = History.pastTurns (GameState.history before)},
             GameState.drewFromEmpty = GameState.drewFromEmpty before,
-            GameState.exiledWith = GameState.exiledWith before,
-            GameState.exilePiles = GameState.exilePiles before,
+            GameState.links = (GameState.links gs) {Links.exiledWith = Links.exiledWith (GameState.links before), Links.exilePiles = Links.exilePiles (GameState.links before)},
             GameState.objects = objectTallyless (GameState.objects gs),
             GameState.detachedBindings = Map.filter (not . Map.null) (fmap tallyless (GameState.detachedBindings gs))
           }
@@ -2701,7 +2701,7 @@ exileFoundFor agent exiled =
         granted = case Projection.controllerOf agent gs of
           Just you -> Foldable.foldr (Map.adjust (grant you)) (GameState.objects gs) exiled
           Nothing -> GameState.objects gs
-     in gs {GameState.exiledWith = Foldable.foldr file (GameState.exiledWith gs) exiled, GameState.objects = granted}
+     in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Foldable.foldr file (Links.exiledWith (GameState.links gs)) exiled}, GameState.objects = granted}
 
 -- CR 724.1 / 805.8: the players an effect making `controller` control `target`
 -- reaches -- `target`, and under the shared team turns option each of their
@@ -2971,7 +2971,7 @@ linkCraftMaterials resolving entered gs =
   let paid = foldMap Set.toList (Map.lookup Binding.craftMaterials (Binding.targetsOf (Slots.slotBindings resolving gs)))
       materials = filter (\x -> Set.member x (GameState.exile gs)) (Maybe.mapMaybe Recipient.objectOf paid)
       link = ExileLink.MkExileLink {ExileLink.source = entered, ExileLink.ability = Just Binding.craftLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown resolving gs, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
-   in gs {GameState.exiledWith = Foldable.foldr (\x -> Map.insert x link) (GameState.exiledWith gs) materials}
+   in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Foldable.foldr (\x -> Map.insert x link) (Links.exiledWith (GameState.links gs)) materials}}
 
 -- CR 607.1: the counters this instruction's effect put on or removed from each
 -- object, filed against `source` off the counter events it logged after the
@@ -2990,8 +2990,8 @@ recordCounteredWith source acquisition logged gs =
         _ -> []
       filed = Foldable.concatMap moves (Seq.drop logged (TurnRegisters.events (GameState.turn gs)))
       -- Forced, as nothing may read it for a turn, and the thunk holds `gs`.
-      links = Foldable.foldr (\(oid, moved) -> Map.insertWith Set.union oid (Set.singleton (link moved))) (GameState.counteredWith gs) filed
-   in seq links gs {GameState.counteredWith = links}
+      links = Foldable.foldr (\(oid, moved) -> Map.insertWith Set.union oid (Set.singleton (link moved))) (Links.counteredWith (GameState.links gs)) filed
+   in seq links gs {GameState.links = (GameState.links gs) {Links.counteredWith = links}}
 
 -- CR 609.1's cause for an instruction of the spell or ability resolving as
 -- `resolving`, which Event.causedBy stamps on the moves and discards it makes.
@@ -3160,9 +3160,9 @@ recordExiledWith link before gs =
       file oid = Map.insertWith (\_ inner -> inner) oid link
       kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
       -- Forced, recordCounteredWith's reason.
-      links = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)
-      filed = seq links gs {GameState.exiledWith = links}
-   in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
+      links = Map.filterWithKey kept (Foldable.foldr file (Links.exiledWith (GameState.links gs)) arrived)
+      filed = seq links gs {GameState.links = (GameState.links gs) {Links.exiledWith = links}}
+   in if Set.null (Set.difference arrived (Map.keysSet (Links.exiledWith (GameState.links gs))))
         then filed
         else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed
 
@@ -3185,16 +3185,16 @@ recordExiledWith link before gs =
 -- id, so the old key can never be named again.
 recordExilePile :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordExilePile before gs =
-  let kept = Map.restrictKeys (GameState.exilePiles gs) (GameState.exile gs)
+  let kept = Map.restrictKeys (Links.exilePiles (GameState.links gs)) (GameState.exile gs)
       unstamped =
         filter
           (\oid -> not (Map.member oid kept) && maybe False Object.exiledFaceDown (Game.lookupObject oid gs))
           (Set.toList (Set.difference (GameState.exile gs) before))
    in case unstamped of
-        [] -> gs {GameState.exilePiles = kept}
+        [] -> gs {GameState.links = (GameState.links gs) {Links.exilePiles = kept}}
         _ ->
           let (stamp, gs1) = Game.freshTimestamp gs
-           in gs1 {GameState.exilePiles = Foldable.foldr (\oid -> Map.insert oid stamp) kept unstamped}
+           in gs1 {GameState.links = (GameState.links gs1) {Links.exilePiles = Foldable.foldr (\oid -> Map.insert oid stamp) kept unstamped}}
 
 -- CR 725.1c / 725.2c: state-based action passes to a fixpoint (CR 704.3),
 -- placing no trigger. A state trigger armed on the board before a pass has

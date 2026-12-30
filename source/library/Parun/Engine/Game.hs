@@ -112,6 +112,7 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -226,18 +227,18 @@ lookupObject oid gs = Map.lookup oid (GameState.objects gs)
 
 -- | CR 607.2a: the cards in exile in `src`'s `pile`, as a reader named `reader`
 -- that came with `acquisition` means it (Binding.isLinkedExile), in ascending
--- id and thus arrival order. THE one sweep of GameState.exiledWith's piles.
+-- id and thus arrival order. THE one sweep of Links.exiledWith's piles.
 -- Only cards in exile NOW: one that left is a new object (CR 400.7).
 --
--- CR 607.2n's pile is read off GameState.exiledBeforeGame for the player `you`,
+-- CR 607.2n's pile is read off Links.exiledBeforeGame for the player `you`,
 -- the reading ability's controller, whatever `src` is.
 -- data/scenarios/arcane-savant-copies-a-card-its-controller-exiled-before-the-game.json
 -- proves it.
 linkedPile :: Maybe PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 linkedPile you reader acquisition pile src gs =
   let linked o = case pile of
-        ExiledPile.WithCardsNamed name -> Maybe.isJust you && Map.lookup o (GameState.exiledBeforeGame gs) == Just name && fmap Object.owner (lookupObject o gs) == you
-        _ -> maybe False (Binding.isLinkedExile reader acquisition pile src) (Map.lookup o (GameState.exiledWith gs) >>= linkSeenBy src gs)
+        ExiledPile.WithCardsNamed name -> Maybe.isJust you && Map.lookup o (Links.exiledBeforeGame (GameState.links gs)) == Just name && fmap Object.owner (lookupObject o gs) == you
+        _ -> maybe False (Binding.isLinkedExile reader acquisition pile src) (Map.lookup o (Links.exiledWith (GameState.links gs)) >>= linkSeenBy src gs)
    in filter linked (Set.toAscList (GameState.exile gs))
 
 -- | CR 607.2a: the cards `src`'s `pile`, read as linkedPile reads it, has ever
@@ -246,7 +247,7 @@ linkedPile you reader acquisition pile src gs =
 -- (CR 400.7).
 everExiled :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 everExiled reader acquisition pile src gs =
-  Map.keysSet (Map.filter (maybe False (Binding.isLinkedExile reader acquisition pile src) . linkSeenBy src gs) (GameState.exiledWith gs))
+  Map.keysSet (Map.filter (maybe False (Binding.isLinkedExile reader acquisition pile src) . linkSeenBy src gs) (Links.exiledWith (GameState.links gs)))
 
 -- | CR 607.1d: Binding.linkAsSeenBy, with the creator an emblem `src` records
 -- (Object.creator).
@@ -267,7 +268,7 @@ sharePaidExiles acquired original copy gs =
   let share link
         | Set.member original (Binding.linkHolders link) && ExileLink.acquisition link == acquired = link {ExileLink.copies = Set.insert copy (ExileLink.copies link)}
         | otherwise = link
-   in gs {GameState.exiledWith = fmap share (GameState.exiledWith gs)}
+   in gs {GameState.links = (GameState.links gs) {Links.exiledWith = fmap share (Links.exiledWith (GameState.links gs))}}
 
 -- | CR 607.2d: `card` becomes the one chosen card among `pile`, cards in
 -- exile linked to one source, whose earlier choice ends; Nothing leaves none
@@ -275,7 +276,7 @@ sharePaidExiles acquired original copy gs =
 markChosenExile :: Set.Set ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 markChosenExile pile card gs =
   let mark o link = if Set.member o pile then link {ExileLink.chosen = Just o == card} else link
-   in gs {GameState.exiledWith = Map.mapWithKey mark (GameState.exiledWith gs)}
+   in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Map.mapWithKey mark (Links.exiledWith (GameState.links gs))}}
 
 -- | CR 607.2a / 613.7d: the LAST of these cards to have been exiled, the one
 -- with the latest timestamp -- Duplicant's "the last creature card exiled with
@@ -673,6 +674,25 @@ blankScratch =
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,
       Scratch.bracketsAroundReplacement = 0
+    }
+
+-- The links of a game nothing has happened in yet.
+blankLinks :: Links.Links
+blankLinks =
+  Links.MkLinks
+    { Links.movedUntil = Map.empty,
+      Links.haunting = Map.empty,
+      Links.encoded = Map.empty,
+      Links.exiledWith = Map.empty,
+      Links.enteredWith = Map.empty,
+      Links.counteredWith = Map.empty,
+      Links.exilePiles = Map.empty,
+      Links.exiledBeforeGame = Map.empty,
+      Links.notes = Map.empty,
+      Links.notedCards = Map.empty,
+      Links.namedCopyChoices = Map.empty,
+      Links.cardsPlayed = Map.empty,
+      Links.damagePreventedBy = Map.empty
     }
 
 -- The history of a game nothing has happened in yet.
@@ -2814,9 +2834,9 @@ storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map Stored
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
 
 -- | CR 607.2e / 607.5: what this object's abilities acquired as `acquisition`
--- noted (GameState.notes), Nothing where they noted nothing (CR 607.5a).
+-- noted (Links.notes), Nothing where they noted nothing (CR 607.5a).
 noteUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe Noted.Noted
-noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (GameState.notes gs)
+noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (Links.notes (GameState.links gs))
 
 -- CR 613.1a: the object as layer 1a leaves it -- `storedCopyOf`'s row laid into
 -- its copy binding, and the object itself where no row covers it. For the

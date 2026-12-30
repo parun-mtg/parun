@@ -1018,7 +1018,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (Codec.encode Keyword.codec (Keyword.Tribute 3) /= Codec.encode Keyword.codec (Keyword.Bloodthirst (Just 3)))
       "tribute 3 is not bloodthirst 3"
   -- CR 702.55a's haunt writes no payload at all -- the haunted object is board
-  -- state (GameState.haunting), not a field of the keyword.
+  -- state (Links.haunting), not a field of the keyword.
   Spec.it s "Haunt" $
     CommonSpec.assertCodec
       s

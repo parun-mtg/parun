@@ -82,6 +82,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
@@ -535,7 +536,7 @@ objectView viewpoint gs oid = do
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,
         ObjectView.awaiting = awaitedEvent gs oid,
         -- CR 607.2n / 406.3: every such card was exiled face up, for every seat.
-        ObjectView.exiledBeforeGame = Map.lookup oid (GameState.exiledBeforeGame gs),
+        ObjectView.exiledBeforeGame = Map.lookup oid (Links.exiledBeforeGame (GameState.links gs)),
         ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
         ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
@@ -745,6 +746,19 @@ objectLinks gs oid =
   let onBattlefield x = Set.member x (GameState.battlefield gs)
       inExile = Set.member oid (GameState.exile gs)
       object = Game.lookupObject oid gs
+      -- By position, so a new map is an arity error here: it gets an ObjectLink
+      -- below or a line saying why no seat sees it.
+      --
+      -- - movedUntil: ReturnsWhenLeaves, through returnEnding.
+      -- - exiledWith: ExiledWith, through Exile.exiledWith.
+      -- - enteredWith, counteredWith: bookkeeping rules text reads (Lagrella,
+      --   counter-linked filters).
+      -- - exilePiles names no object; ObjectView.faceDownPile shows the pile.
+      -- - exiledBeforeGame names no object; ObjectView.exiledBeforeGame shows it.
+      -- - notes, notedCards, namedCopyChoices, cardsPlayed, damagePreventedBy:
+      --   what is recorded is a value, a card's name or printing, a player or an
+      --   amount, and no other object.
+      Links.MkLinks _movedUntil haunting encoded _exiledWith _enteredWith _counteredWith _exilePiles _exiledBeforeGame _notes _notedCards _namedCopyChoices _cardsPlayed _damagePreventedBy = GameState.links gs
    in Seq.fromList . Maybe.catMaybes $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
           -- CR 610.3 / 610.4: the object returns the moment the permanent
@@ -757,13 +771,13 @@ objectLinks gs oid =
           -- CR 702.55b: the row outlives the haunted creature on purpose; the
           -- link is to the object it targeted, gone once that leaves.
           do
-            x <- Map.lookup oid (GameState.haunting gs)
+            x <- Map.lookup oid haunting
             Monad.guard (inExile && onBattlefield x)
             pure (ObjectLink.Haunts x),
           -- CR 702.99c: encoded while the card stays exiled and the creature on
           -- the battlefield.
           do
-            x <- Map.lookup oid (GameState.encoded gs)
+            x <- Map.lookup oid encoded
             Monad.guard (inExile && onBattlefield x)
             pure (ObjectLink.EncodedOn x),
           -- CR 702.95e: unpaired once the partner leaves, before
@@ -791,7 +805,7 @@ objectLinks gs oid =
 -- Nothing for one whose phase-in was held (Parun.Types.PhasedOut.Until).
 returnEnding :: GameState.GameState -> ObjectId.ObjectId -> Maybe ReturnEnding.ReturnEnding
 returnEnding gs oid =
-  fmap ReturnWatch.ending (Map.lookup oid (GameState.movedUntil gs)) Applicative.<|> do
+  fmap ReturnWatch.ending (Map.lookup oid (Links.movedUntil (GameState.links gs))) Applicative.<|> do
     PhasedOut.Until _ ending _ <- Map.lookup oid (GameState.phasedOut gs)
     ending
 

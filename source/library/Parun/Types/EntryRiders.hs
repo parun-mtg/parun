@@ -80,7 +80,7 @@ data EntryRiders count ability = MkEntryRiders
     faceDown :: Maybe (FaceDownState.FaceDownState ability),
     -- | CR 110.5b: the permanent enters flipped. Read by MoveToZone alone.
     flipped :: Bool,
-    -- | CR 707.14: note the card being moved, for a later copy by name (GameState.notedCards).
+    -- | CR 707.14: note the card being moved, for a later copy by name (Links.notedCards).
     noted :: Bool,
     -- | CR 611.2e: the continuous effects the instruction says it is under as it enters.
     --

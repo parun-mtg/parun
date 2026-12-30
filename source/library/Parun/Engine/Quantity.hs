@@ -90,6 +90,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LetterCount as LetterCount
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -860,11 +861,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           _ -> Nothing
         -- CR 305.1 / 601.2a as a 0/1. CR 400.7 gives the played card a new id,
         -- and a slot captured before the play still names the old one, which
-        -- GameState.cardsPlayed keys too. Off the BOARD for
+        -- Links.cardsPlayed keys too. Off the BOARD for
         -- ControlGained's reason: it relates an object to a
         -- player.
         Quantity.PlayedBy ref -> case (playersOf ref, mOid) of
-          (Just [pid], Just oid) -> Just (if Map.lookup oid (GameState.cardsPlayed gs) == Just pid then 1 else 0)
+          (Just [pid], Just oid) -> Just (if Map.lookup oid (Links.cardsPlayed (GameState.links gs)) == Just pid then 1 else 0)
           _ -> Nothing
         -- CR 120.1's damage by the other side of each event, read off the
         -- event log for the object the quantity is aimed at
@@ -1114,7 +1115,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 615.5: off the game-long tally, the log being cleared before a next
         -- end step on a later turn can read it. Nothing aimed at no source.
         Quantity.DamagePreventedThisWay ->
-          fmap (\printer -> toInteger (Map.findWithDefault 0 printer (GameState.damagePreventedBy gs))) (Filter.source context)
+          fmap (\printer -> toInteger (Map.findWithDefault 0 printer (Links.damagePreventedBy (GameState.links gs)))) (Filter.source context)
         -- CR 607.2a: AgainstExiledPile's pile over the whole game, so nothing is
         -- read off the cards. Nothing aimed at no source.
         Quantity.CardsExiledWithSource ->

@@ -215,6 +215,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LimitedAct as LimitedAct
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -3749,7 +3750,7 @@ linkExiles :: ObjectId.ObjectId -> ExileLink.ExileLink -> [ObjectId.ObjectId] ->
 linkExiles oid link arrived = do
   gs <- State.get
   let exiled = filter (\x -> Set.member x (GameState.exile gs)) arrived
-  Monad.unless (Foldable.null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid (ExileLink.controller link)) gs {GameState.exiledWith = Foldable.foldr (\x -> Map.insert x link) (GameState.exiledWith gs) exiled}))
+  Monad.unless (Foldable.null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid (ExileLink.controller link)) gs {GameState.links = (GameState.links gs) {Links.exiledWith = Foldable.foldr (\x -> Map.insert x link) (Links.exiledWith (GameState.links gs)) exiled}}))
 
 -- CR 607.2q: whether a cost component paid for the spell `oid` is one an
 -- ability printed on its card states -- an additional cost, a choice, an
@@ -5232,7 +5233,7 @@ steady from gs =
             && Foldable.all unconditional (Modal.shared (ActivatedAbility.modal ability))
             && Foldable.all (Foldable.all unconditional . Mode.clauses) (Modal.modes (ActivatedAbility.modal ability))
    in unstored
-        && Map.null (GameState.movedUntil gs)
+        && Map.null (Links.movedUntil (GameState.links gs))
         && Map.null (GameState.phasedOut gs)
         && Set.null (Mana.watchHolders (Mana.sourceWatch from))
         && Set.isSubsetOf (Set.union (Mana.takeable from) (Set.fromList (Mana.sourceIds from))) (GameState.battlefield gs)
@@ -8754,7 +8755,7 @@ lifeOrderObservable slots pid parts gs =
             )
       -- CR 610.3: what each permanent gone was holding off the battlefield.
       returning gone board =
-        let freed = Map.keysSet (Map.filter (\watch -> ReturnWatch.zone watch == Zone.Battlefield && Foldable.any ((== ReturnWatch.ending watch) . ReturnEnding.Leaves) gone) (GameState.movedUntil board))
+        let freed = Map.keysSet (Map.filter (\watch -> ReturnWatch.zone watch == Zone.Battlefield && Foldable.any ((== ReturnWatch.ending watch) . ReturnEnding.Leaves) gone) (Links.movedUntil (GameState.links board)))
             arrive obj = obj {Object.zone = Zone.Battlefield}
          in board
               { GameState.battlefield = Set.union (GameState.battlefield board) freed,

@@ -28,6 +28,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -169,7 +170,7 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
               Relocation.characteristics = fmap ((,) source) (EntryRiders.characteristics riders)
             }
       Foldable.for_ noted $ \printingId ->
-        State.modify' $ \g -> g {GameState.notedCards = Foldable.foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
+        State.modify' $ \g -> g {GameState.links = (GameState.links g) {Links.notedCards = Foldable.foldr (\x -> Map.insert x printingId) (Links.notedCards (GameState.links g)) entered}}
       pure entered
 
 -- CR 601.2a's move: the card goes onto the stack and "that player becomes its

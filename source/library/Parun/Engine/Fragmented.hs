@@ -65,6 +65,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -140,28 +141,43 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 digest :: GameState.GameState -> StateDigest.StateDigest
 digest gs =
   let (effects, objects, reacquire) = canonicalStamps gs
+      -- By position, so a new map is an arity error here; one left out below
+      -- is compared whole.
+      Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles _exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed _damagePreventedBy = GameState.links gs
       unlinked =
         gs
           { GameState.turn = untallied (GameState.turn gs),
             -- CR 807.4b: each parked Grand Melee turn's the same way, so a
             -- lap on one stack reads as one while another turn runs too.
             GameState.parkedTurns = fmap untallied (GameState.parkedTurns gs),
-            GameState.counteredWith = Map.filter (not . Set.null) (fmap (Set.map (\link -> link {CounterLink.acquisition = reacquire (CounterLink.acquisition link)}) . Set.filter (LinkReaders.readsOwnLinks gs . CounterLink.source)) (GameState.counteredWith gs)),
-            -- Only a countdown shield's key is read, and its row, compared here, shrinks as it grows.
-            GameState.damagePreventedBy = Map.empty,
+            -- Compared apart, by `keyed` and `departed`, but for
+            -- exiledBeforeGame, compared whole, and damagePreventedBy, not
+            -- at all: only a countdown shield's key is read, and its row,
+            -- compared here, shrinks as it grows.
+            GameState.links =
+              (GameState.links gs)
+                { Links.movedUntil = Map.empty,
+                  Links.haunting = Map.empty,
+                  Links.encoded = Map.empty,
+                  Links.exiledWith = Map.empty,
+                  Links.enteredWith = Map.empty,
+                  Links.counteredWith = Map.empty,
+                  Links.exilePiles = Map.empty,
+                  Links.notes = Map.empty,
+                  Links.notedCards = Map.empty,
+                  Links.namedCopyChoices = Map.empty,
+                  Links.cardsPlayed = Map.empty,
+                  Links.damagePreventedBy = Map.empty
+                },
             GameState.loopInvolvement = Map.empty,
             -- Written only at the turn handoff, and the digest keeps turnNumber.
             GameState.history = (GameState.history gs) {History.pastTurns = Seq.empty},
             GameState.bookkeeping = Game.blankBookkeeping,
             GameState.snapshots = Game.blankSnapshots,
-            GameState.cardsPlayed = Map.empty,
             -- Canonical rather than dropped, so CR 733.3's own example recurs,
             -- and a loop that moves a counter back.
             GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = effects, StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.armedIn = EventGroup.first}) (StoredEffects.delayedTriggers (GameState.stored gs)), StoredEffects.playerEffects = fmap (\row -> row {ActivePlayerEffect.began = EventGroup.first}) (StoredEffects.playerEffects (GameState.stored gs))},
             GameState.objects = objects,
-            GameState.exiledWith = fmap (\link -> link {ExileLink.acquisition = reacquire (ExileLink.acquisition link)}) (GameState.exiledWith gs),
-            GameState.enteredWith = fmap (Set.map (\link -> link {EntryLink.acquisition = reacquire (EntryLink.acquisition link)})) (GameState.enteredWith gs),
-            GameState.movedUntil = fmap (\watch -> watch {ReturnWatch.link = (ReturnWatch.link watch) {EntryLink.acquisition = reacquire (EntryLink.acquisition (ReturnWatch.link watch))}}) (GameState.movedUntil gs),
             -- Canonical rather than dropped: a payment leaves an empty pool
             -- behind where there was no entry, and no card tells the two apart.
             GameState.manaPool = Map.filter (not . Foldable.null . Mana.unwrap) (GameState.manaPool gs)
@@ -169,24 +185,24 @@ digest gs =
       fixedTo row = case ContinuousEffect.affected row of
         Affected.TheseObjects oids -> Just oids
         _ -> Nothing
-      unkeyed = without blankRendered (show unlinked {GameState.turn = unnoted (GameState.turn unlinked), GameState.parkedTurns = fmap unnoted (GameState.parkedTurns unlinked), GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
+      unkeyed = without blankRendered (show unlinked {GameState.turn = unnoted (GameState.turn unlinked), GameState.parkedTurns = fmap unnoted (GameState.parkedTurns unlinked), GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
       unnoted registers = registers {TurnRegisters.notedThisTurn = Map.empty}
       linked = shownIds unkeyed
-      watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
+      watched = Map.restrictKeys (fmap (\watch -> watch {ReturnWatch.link = (ReturnWatch.link watch) {EntryLink.acquisition = reacquire (EntryLink.acquisition (ReturnWatch.link watch))}}) movedUntil) linked
       -- A departed card's row stays where its source counts it (CR 607.2a).
-      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (not (Set.disjoint (Binding.linkHolders link) linked) && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
-      entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
-      countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
-      noted = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.notes unlinked)) linked
+      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (not (Set.disjoint (Binding.linkHolders link) linked) && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (fmap (\link -> link {ExileLink.acquisition = reacquire (ExileLink.acquisition link)}) exiledWith)
+      entered = Map.restrictKeys (fmap (Set.map (\link -> link {EntryLink.acquisition = reacquire (EntryLink.acquisition link)})) enteredWith) linked
+      countered = Map.restrictKeys (Map.filter (not . Set.null) (fmap (Set.map (\link -> link {CounterLink.acquisition = reacquire (CounterLink.acquisition link)}) . Set.filter (LinkReaders.readsOwnLinks gs . CounterLink.source)) counteredWith)) linked
+      noted = Map.restrictKeys (fmap (Map.mapKeys reacquire) notes) linked
       notedNumbers = Map.restrictKeys (fmap (Set.map (Bifunctor.first reacquire)) (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn unlinked)) linked
-      notedCards = Map.restrictKeys (GameState.notedCards unlinked) linked
-      named = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.namedCopyChoices unlinked)) linked
-      haunts = Map.restrictKeys (GameState.haunting unlinked) linked
-      encodings = Map.restrictKeys (GameState.encoded unlinked) linked
-      piles = Map.restrictKeys (GameState.exilePiles unlinked) linked
+      notedPrintings = Map.restrictKeys notedCards linked
+      named = Map.restrictKeys (fmap (Map.mapKeys reacquire) namedCopyChoices) linked
+      haunts = Map.restrictKeys haunting linked
+      encodings = Map.restrictKeys encoded linked
+      piles = Map.restrictKeys exilePiles linked
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
       shown = unkeyed <> keyed
-      keyed = show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedCards, named, haunts, encodings, piles)
+      keyed = show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedPrintings, named, haunts, encodings, piles)
       held = linked <> shownIds keyed
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
@@ -196,7 +212,7 @@ digest gs =
       -- moves anything is read, and one that moves nothing holds no earlier
       -- turn's departed id it did not hold before.
       told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid, Count.wasMilled gs oid, Count.wasSurveilled gs oid)
-      departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
+      departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys cardsPlayed held, fmap told (Set.toAscList held))
       rendered = shown <> departed
       ids = Map.fromDistinctAscList (zip (fmap (Word64.toNatural . ObjectId.unwrap) (Set.toAscList (held <> shownIds departed))) [0 :: Int ..])
       logs registers = (TurnRegisters.events registers, TurnRegisters.activationsThisTurn registers)
@@ -382,7 +398,7 @@ choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 -- data/scenarios/fragmented's Mist Dragon scenarios prove both halves for the
 -- rows, its Arcanum Wings one the floor, and its Grim Poppet ones both for the
 -- counters. Also answers the restamping of an acquisition, for the links keyed
--- by one (GameState.exiledWith, GameState.enteredWith).
+-- by one (Links.exiledWith, Links.enteredWith).
 canonicalStamps :: GameState.GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
 canonicalStamps gs =
   let -- When a perpetual effect began is read only by what a client remembers

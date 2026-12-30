@@ -131,6 +131,7 @@ import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1480,7 +1481,7 @@ grantedCastKeyword castFor oid gs = do
 -- the play's event for Voltaic Visionary's "a card exiled with this creature".
 exileLinkLeaving :: ObjectId.ObjectId -> GameState.GameState -> Maybe ExileLink.ExileLink
 exileLinkLeaving oid before
-  | Game.zoneOf oid before == Just Zone.Exile = Map.lookup oid (GameState.exiledWith before)
+  | Game.zoneOf oid before == Just Zone.Exile = Map.lookup oid (Links.exiledWith (GameState.links before))
   | otherwise = Nothing
 
 -- CR 601.2a: record on the spell the zone it was moved to the stack from, and
@@ -3499,7 +3500,7 @@ playLandAs settle offered asCopy pid oid mName = do
     State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = Foldable.concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
     -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
     -- permanent's.
-    State.modify' (\g -> g {GameState.cardsPlayed = Foldable.foldr (\x -> Map.insert x pid) (GameState.cardsPlayed g) (oid <| moved)})
+    State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.cardsPlayed = Foldable.foldr (\x -> Map.insert x pid) (Links.cardsPlayed (GameState.links g)) (oid <| moved)}})
     -- CR 400.7i, followIntoSpell's land half: the rest of the effect that
     -- allowed this play names the permanent rather than the card, so Fires of
     -- Mount Doom's "when you play a card this way" finds it. Nothing for a
@@ -5465,7 +5466,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))
                               -- CR 601.2a / 400.7h: the card was played, under the
                               -- id it had before the move and the spell's.
-                              State.modify' (\g -> g {GameState.cardsPlayed = Map.insert sid pid (Map.insert oid pid (GameState.cardsPlayed g))})
+                              State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.cardsPlayed = Map.insert sid pid (Map.insert oid pid (Links.cardsPlayed (GameState.links g)))}})
                               -- CR 723.3c / 601.2i: the permanent loses the
                               -- prepared designation as the spell becomes cast,
                               -- so after the last step that can reject. The

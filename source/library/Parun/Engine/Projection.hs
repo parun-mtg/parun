@@ -151,6 +151,7 @@ import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
@@ -4990,7 +4991,7 @@ encodedGathered gs =
                   }
               ]
         _ -> []
-   in Foldable.concatMap fromRow (Map.toList (GameState.encoded gs))
+   in Foldable.concatMap fromRow (Map.toList (Links.encoded (GameState.links gs)))
 
 -- A characteristic a projection holds, at the coarseness CR 613.8a's dependency
 -- question needs: applying one effect can only change what another applies to

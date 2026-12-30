@@ -285,7 +285,7 @@ continuesAfterDeparture gs = Foldable.length (GameState.seating gs) > 2
 --     controlEffectsEnd's.
 --   * StoredEffects.delayedTriggers, no objects either; CR 800.4d stops one
 --     reaching the stack (Engine.apnapPlayers).
---   * a CR 726 crowning watch in GameState.movedUntil whose controller is
+--   * a CR 726 crowning watch in Links.movedUntil whose controller is
 --     departing: Parun.Engine.Monarch.crown settles it.
 --   * any other row whose VALUE names a departing object; Event.leaveTheGame
 --     says why.

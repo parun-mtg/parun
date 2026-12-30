@@ -56,6 +56,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Object as Object
@@ -1508,7 +1509,7 @@ processDamage settle events = do
 tallyPrevention :: Prevention.Prevention -> GameState.GameState -> GameState.GameState
 tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
   Nothing -> gs
-  Just printer -> gs {GameState.damagePreventedBy = Map.insertWith (+) printer (Foldable.sum (fmap Foldable.sum (Prevention.amounts p))) (GameState.damagePreventedBy gs)}
+  Just printer -> gs {GameState.links = (GameState.links gs) {Links.damagePreventedBy = Map.insertWith (+) printer (Foldable.sum (fmap Foldable.sum (Prevention.amounts p))) (Links.damagePreventedBy (GameState.links gs))}}
 
 -- CR 120.3f's gain, RECORDED -- processDamage performs it and hands back what
 -- it settled -- so that "whenever you gain life" sees lifelink (CR 702.15b).

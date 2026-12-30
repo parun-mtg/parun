@@ -510,7 +510,7 @@ contextNames = context
 --
 -- - IDENTITY: IsObject names an id outright.
 -- - A record kept per object id: the turn's EVENT LOG for the look-back atoms,
---   GameState.enteredWith, GameState.counteredWith,
+--   Links.enteredWith, Links.counteredWith,
 --   TurnRegisters.couldAttackThisTurn and Measure.CastOrdinal, answered by
 --   Asking's keyed -- and the look-back atoms and the cast ordinal by its
 --   history too.

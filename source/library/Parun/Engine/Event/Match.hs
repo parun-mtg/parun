@@ -145,6 +145,7 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
@@ -806,7 +807,7 @@ enters context board atEvent gs bearer you t event =
 -- - Attached reads the departed host's own record of what was attached to it
 --   (LastKnown.attached): CR 704.5m and 704.5n act in the same SBA batch, so
 --   the bearer no longer says what it was attached to.
--- - Haunted compares against the id GameState.haunting files the bearer under
+-- - Haunted compares against the id Links.haunting files the bearer under
 --   (CR 702.55b), reading no characteristic.
 -- - Bound compares against the object CR 603.7c's captured environment named.
 -- - Chosen compares against the objects the bearer's linked ability chose (CR
@@ -852,7 +853,7 @@ leaves bindings context before gs bearer you t event =
               _ -> False
           | otherwise -> maybe False (\view -> Filter.matches lookedBack view f) (Projection.viewWithLastKnown departed gs departed)
         LeavingPermanent.Attached -> maybe False (Map.member bearer . LastKnown.attached) (Game.lastKnownOf departed gs)
-        LeavingPermanent.Haunted -> Map.lookup bearer (GameState.haunting gs) == Just departed
+        LeavingPermanent.Haunted -> Map.lookup bearer (Links.haunting (GameState.links gs)) == Just departed
         LeavingPermanent.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just departed
         LeavingPermanent.Chosen -> Foldable.any (Set.member departed) (Game.choiceWithLastKnown Chosen.Objects (Game.acquisitionOf bearer gs) bearer gs)
    in case event of

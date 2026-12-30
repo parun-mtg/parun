@@ -52,6 +52,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
@@ -120,7 +121,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
 unlinkEntryExiles :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unlinkEntryExiles oid gs =
   let its link = ExileLink.source link == oid && ExileLink.ability link == Just Binding.entryExileLink
-   in gs {GameState.exiledWith = Map.filter (not . its) (GameState.exiledWith gs)}
+   in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Map.filter (not . its) (Links.exiledWith (GameState.links gs))}}
 
 -- CR 303.4f for an object that is an Aura only once its entry loop has run
 -- (Copy Enchantment, CR 707.5, 614.12a) or only once it is placed, under CR
