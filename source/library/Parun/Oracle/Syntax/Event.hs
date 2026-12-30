@@ -209,7 +209,8 @@ entering =
             (\f -> TriggerCondition.Enters (EntersTrigger.matching (Filter.Or [Filter.IsSource, f])) {EntersTrigger.batching = Batching.OneOrMore})
             (Grammar.before (Reference.self <> " and/or one or more other ") (Grammar.after (Noun.filtered Subject.plural) " enter"))
    in Grammar.choice
-        [ single [Filter.IsTapped] " enters tapped",
+        [ Befalling.about [Target.becameSlot] (Subject.shaped [] enters (Grammar.after Subject.alongside " enters")),
+          single [Filter.IsTapped] " enters tapped",
           single [Filter.Not Filter.IsTapped] " enters untapped",
           single [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Exile, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}] " enters from exile",
           single [Filter.HasCountersOfAnyKind] " enters with a counter on it",

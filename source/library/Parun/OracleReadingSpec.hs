@@ -3893,6 +3893,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "a noncreature artifact is sacrificed or destroyed",
         "a creature dies or a creature card is put into a graveyard from a library",
         "a creature card leaves an opponent's graveyard",
+        "~ or a legendary creature you control enters",
         "a nonblack card is put into a player's graveyard from anywhere",
         -- Being targeted.
         "~ becomes the target of an ability that targets only it",
@@ -3966,7 +3967,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- none fights itself.
     unread "{1}: Draw a card. When you discard a card this way, draw a card."
     unread "Whenever ~ mentors a creature, draw a card."
-    unread "When ~ enters, choose target creature an opponent controls. Target creature you control fights that creature."
+    Spec.assertEq s (Foldable.length (Ability.parse Scope.empty (Text.pack "choose target creature an opponent controls. when that creature dies this turn, you gain 3 life. target creature you control fights that creature."))) 0
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
