@@ -831,10 +831,8 @@ affectedNames oid source gs affected = case affected of
 -- Searched rather than required empty, because requiring emptiness makes an
 -- unrelated phased-out permanent decide a pair it says nothing about.
 --
--- The haunting arm's VALUE side is proved by the scenario "an Elf a haunting
--- card in exile haunts is a candidate of its own"
--- (data/scenarios/mana-source/), the last turn's attacks by halls-of-mist's
--- ...-a-distinct-mana-source, and Links.notes' by
+-- The last turn's attacks are proved by halls-of-mist's
+-- ...-a-distinct-mana-source, and Links.notes by
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
 -- The rest are regression fences: do not read a green suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
