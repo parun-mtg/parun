@@ -25,6 +25,9 @@ data CastingRestriction
     -- (Parun.TurnSpec)
     DuringPhase DuringPhase.DuringPhase
   | -- | Only if the CASTING player has been attacked this step (CR 506.2, 508.1k).
+    --
+    -- Not where only their planeswalkers were (Eightfold Maze's ruling,
+    -- 2009-10-01).
     AttackedThisStep
   | -- | CR 506.8b: only during combat after blockers are declared, in any combat phase (CR 506.8c).
     --

@@ -28,6 +28,8 @@ data PermanentAction
   | -- | CR 702.26c: it phased in.
     PhaseIn
   | -- | CR 702.30a: its echo cost was paid, however it was paid.
+    --
+    -- (Shah of Naar Isle's ruling, 2007-05-01)
     PayEcho
   | -- | CR 702.24a: its cumulative upkeep was paid.
     PayCumulativeUpkeep

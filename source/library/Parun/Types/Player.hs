@@ -41,7 +41,8 @@ data Player = MkPlayer
     -- were.
     --
     -- Not bounded above: CR 702.179d's 4 caps only its own climb, and an effect
-    -- may pass it.
+    -- may pass it. Nothing lowers it unless a spell or ability says so
+    -- (Hazoret, Godseeker's ruling, 2025-02-07).
     speed :: Maybe Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, which others may share.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
