@@ -138,9 +138,11 @@ quotation costed payload =
                 followed n = Text.length quoted - min (Text.length body) (Text.length said + 1 - n)
             Monad.guard (not (Text.null end))
             -- "The exiled card", where the words around it exiled something, is
-            -- that and not one of the source's own abilities' (CR 607.2a).
+            -- that and not one of the source's own abilities' (CR 607.2a). A
+            -- token's is seen to where it is created
+            -- ('Parun.Oracle.Syntax.Copying.linking').
             let mentioned = Text.isInfixOf (Text.pack "the exiled card") said
-            Monad.guard (not mentioned || not (exiling s) || Maybe.isJust (outcast s))
+            Monad.guard (not mentioned || Set.member Filter.IsToken (Scope.bearer s) || not (exiling s) || Maybe.isJust (outcast s))
             a <- Attempt.measured followed tried
             pure (a, if mentioned then spoken s else s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do
@@ -158,11 +160,13 @@ exiling s = Maybe.isJust (Scope.exiled s) || Foldable.any isExile (Scope.deeds s
 isExile :: Scope.Deed -> Bool
 isExile = Foldable.elem (Text.pack "exiled") . Scope.participles
 
--- | The one card they exiled, in the slot holding it since.
+-- | The one card they exiled, in the slot holding it since. A token's or an
+-- emblem's is what its creator exiled (CR 607.1d).
 outcast :: Scope.Scope -> Maybe SlotName.SlotName
-outcast s = case Scope.exiled s of
-  Just (slot, several) -> Monad.guard (not several) *> Just slot
-  Nothing -> fmap Scope.done (Foldable.find (\d -> isExile d && Scope.carded d) (Scope.deeds s))
+outcast s =
+  Monad.guard (Set.disjoint (Set.fromList [Filter.IsToken, Filter.IsEmblem]) (Scope.bearer s)) *> case Scope.exiled s of
+    Just (slot, several) -> Monad.guard (not several) *> Just slot
+    Nothing -> fmap Scope.done (Foldable.find (\d -> isExile d && Scope.carded d) (Scope.deeds s))
 
 -- | The scope once that card has been spoken of.
 spoken :: Scope.Scope -> Scope.Scope
@@ -176,8 +180,7 @@ within s =
       attached subtype = Set.member (Filter.HasSubtype subtype) kinds
    in Scope.empty
         { Scope.amounts = Scope.amounts s,
-          -- A token's or an emblem's is what its creator exiled (CR 607.1d).
-          Scope.outcast = Monad.guard (Set.disjoint (Set.fromList [Filter.IsToken, Filter.IsEmblem]) kinds) *> outcast s,
+          Scope.outcast = outcast s,
           Scope.lax = Scope.lax s,
           Scope.quoted = True,
           Scope.title = Scope.title s,

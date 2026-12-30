@@ -381,6 +381,7 @@ performed quotation person who =
           Searching.buries person who,
           Searching.conceals person who,
           Searching.conceded person who,
+          Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),

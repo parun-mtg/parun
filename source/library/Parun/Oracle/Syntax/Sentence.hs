@@ -20,9 +20,11 @@ import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -40,6 +42,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.MayPass as MayPass
@@ -51,6 +54,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
@@ -286,6 +290,23 @@ postponing g =
             _ -> Grammar.render g s es
         }
 
+-- | "Exile it at end of combat, then return it to the battlefield transformed
+-- under your control": both are done then, by one delayed ability (CR 603.7).
+rebounding :: Grammar Effect
+rebounding =
+  let make ((ref, (onset, condition)), riders) = Reflexive.delay onset condition (payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (clause Optionality.Mandatory Nothing (Move.departing ref <> back riders)), Mode.targetSlots = Map.empty}])
+      back riders = case Move.moving Zone.Battlefield Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot Move.goneSlot) of
+        Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.riders = riders}]
+        e -> [e]
+      match e = do
+        (moment, m) <- Reflexive.delayed e
+        case foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m) of
+          [Effect.MoveToZone a, Effect.MoveToZone b] -> Just ((MoveToZone.ref a, moment), MoveToZone.riders b)
+          _ -> Nothing
+      named = Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it"))
+   in Grammar.mentioning ", then return it to the battlefield" . Reference.forgetting . Grammar.embed make match $
+        Grammar.both (Grammar.both (Grammar.before "exile " named) Time.later) (Grammar.before ", then return it to the battlefield" (Return.riding False Oracle.Filter.Singular))
+
 -- | A clause that arms no delayed ability: an "if" after one is asked by it, as
 -- it resolves (CR 603.7).
 present :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
@@ -303,7 +324,7 @@ awaiting moment g =
         _ -> Nothing
       -- What is named only then is not named after it.
       restored s after = s {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
-      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded one), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded one) s t), Grammar.render = \s x -> fmap (fmap (const s)) (Grammar.render (moded one) s x)}
+      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded one), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded one) s t), Grammar.render = \s x -> fmap (fmap (restored s)) (Grammar.render (moded one) s x)}
    in Grammar.partial (\((onset, condition), x) -> Just (Reflexive.delay onset condition (whole x))) (Reflexive.delayed Monad.>=> traverse single) (Grammar.both moment apart_)
 
 -- | A clause and the sentences after it that speak of what it filled a slot
