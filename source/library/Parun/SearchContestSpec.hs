@@ -114,37 +114,6 @@ spec s registry =
       steady <- chosen 4
       Spec.assertEqWith s "after four more" steady Action.RollPlanarDie
 
-    Spec.it s "only options the scores don't tell apart are played out further: none past a lead in every sample, one led in some until it is settled" $ do
-      gs <- castingAtLife s registry [] [] [] 20
-      let choices :: NonEmpty.NonEmpty Action.Action
-          choices = Action.Pass :| [Action.PutCompanionIntoHand, Action.RollPlanarDie]
-          -- The rounds each option is played out in, a pass scoring 0, the
-          -- companion 5 and the die these, then 0.
-          rounds die = do
-            let score index before = case index of
-                  0 -> 0
-                  1 -> 5
-                  _ -> Maybe.fromMaybe 0 (Maybe.listToMaybe (drop before die))
-                play _ tallies (index, _) = do
-                  Game.underneath (State.modify' (Map.insertWith (+) index (1 :: Int)))
-                  pure (Map.insertWith (flip (<>)) index (Seq.singleton (score index (maybe 0 Seq.length (Map.lookup index tallies)))) tallies)
-            (played, counted) <- State.runStateT (Except.runExceptT (State.evalStateT (Contest.contested PlayOptions.budget {SearchBudget.samples = 2, SearchBudget.finals = 9} (pure False) (pure gs) play id Map.empty choices Rollout.Acted) (S.seeded 1))) Map.empty
-            taken <- either (Spec.assertFailure s . Text.unpack) pure played
-            pure (taken, Map.elems counted)
-      settled <- rounds [1, 1]
-      Spec.assertEqWith s "a lead in every sample" settled (Action.PutCompanionIntoHand, [2, 2, 2])
-      close <- rounds [6, 3]
-      Spec.assertEqWith s "a lead in one of two, two standard errors after three more rounds" close (Action.PutCompanionIntoHand, [2, 5, 5])
-
-    Spec.it s "the search bot casts Erratic Explosion at a Hill Giant its library kills four times in five, where two samples alone may pass" $ do
-      gs <- holdingExplosion s registry
-      asked <- alicesPriority s gs
-      let passes budget = Foldable.length . filter (== Action.Pass) <$> traverse (searchedAt s budget Weights.neutral asked) [1 .. 24]
-      further <- passes PlayOptions.budget
-      Spec.assertEqWith s "passes at parun play's budget" further 0
-      twice <- passes PlayOptions.budget {SearchBudget.finals = 0}
-      Spec.assertBool s (twice > 0) "a pass with no further playouts"
-
     Spec.it s "the search bot making a mistake at every decision takes the option scored next below the best: no attack on an opponent at 1 life who has nothing untapped" $ do
       (_, asked) <- openAttack s registry
       declared <- traverse (searchedMaking s 100 asked) [1 .. 4]
@@ -286,17 +255,6 @@ castingAtLife s registry hand lands his life = do
       bob = (S.battlefield S.bob (fmap (\(n, name) -> S.settled ("his" <> show n) name) (zip [1 :: Int ..] his))) {Seat.life = life, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
   pure gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}
-
--- Alice's postcombat main phase with three Mountains and Erratic Explosion
--- alone in hand, her library eight Hill Giants and two Ornithopters, Bob with
--- a Hill Giant.
-holdingExplosion :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
-holdingExplosion s registry = do
-  let cards :: [String] -> Seq.Seq Placement.Placement
-      cards = Seq.fromList . fmap S.cardSetup
-      alice = (S.battlefield S.alice (fmap S.cardSetup (replicate 3 "Mountain"))) {Seat.hand = cards ["Erratic Explosion"], Seat.library = cards (replicate 8 "Hill Giant" <> replicate 2 "Ornithopter")}
-      bob = (S.battlefield S.bob [S.settled "giant" "Hill Giant"]) {Seat.library = cards (replicate 6 "Forest")}
-  Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice Phase.PostcombatMain)
 
 -- The search bot's budget unless told otherwise, by `method`, with finals.
 convinced :: SearchMethod.SearchMethod -> SearchBudget.SearchBudget

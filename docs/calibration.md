@@ -484,6 +484,59 @@ the CPU time including loading the cards:
 40 takes a third more CPU time in all, 20 about 6% more. 20 was not measured
 for strength.
 
+### Playing out only close decisions further, 2026-12-30
+
+`--finals` spends its playouts on the leading options whether or not the choice
+is close. The change, in `a25d4ff78` on the branch of the PR adding this
+section, plays one more round at a time of the options within two standard
+errors of the best, up to 14, and stops once one is left or all score alike.
+Over core-set precons, on four cores in one sitting of under an hour, a few builds beside it,
+from `c514e78b2` with the change:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 40 --finals 1=14 --finals 2=0 close-14-against-0
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 80 | 5 | 10 | 65 | 0 | 46.9% | 0.302 |
+
+The log likelihood ratio was -3.43, past "not better" at -2.94, after 20
+batches. 15 deals that count can't say the change is worse. It was not kept.
+
+It does pick what the playouts score best more often. A throwaway patch played
+every option of 482 searched decisions, from 10 precon games, some cut short, 48 times. Each
+rule then chose from 16 of those rounds, twice, and the other 32 scored its
+choice. A clear mistake is a choice they put at least 1 point and three standard
+errors below the best:
+
+| Rule | Clear mistakes of 964 | Playouts a decision |
+| --- | --- | --- |
+| 2 samples | 15 | 7.4 |
+| 2 samples, `--finals 2` as it is | 12 | 13.4 |
+| 4 samples | 11 | 14.8 |
+| 2 samples, up to 14 more where close | 6 | 11.3 |
+
+The scores are the playouts' own, so a better choice by them need not win more.
+
+What it costs, both seats at the same setting, a core each, 4 games a pairing,
+the CPU time including loading the cards:
+
+| Decks | CPU seconds a turn, 2 samples | Up to 14 more where close |
+| --- | --- | --- |
+| Mono Red against Rakdos Madness | 1.36 | 2.65 |
+| Nature's Fury against Presence of Mind (M10) | 1.59 | 1.88 |
+| Mystical Might against Vampire Onslaught (M12) | 1.12 | 1.91 |
+
+The mistakes that asked for it (see #16393) were looked for on small boards built
+like them, 24 seeds each at 2 samples: a land and a castable Hill Giant in hand
+after combat, Infuriate with only the opponent's Grizzly Bears to cast it on, and
+Noble Templar's plainscycling in the draw step. None was made. 2 samples still
+miss a gamble that usually pays: Erratic Explosion at a Hill Giant, with eight
+Hill Giants and two Ornithopters in the library, was passed up on 7 of 24 seeds,
+and on none with the change or with 16 samples.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

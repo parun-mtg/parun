@@ -64,8 +64,7 @@ bot = (budget, Weights.neutral)
 -- | The search bot's budget unless told otherwise: 2 samples, cut off as the
 -- next turn begins or after 40 prompts besides concessions, a budget a browser
 -- turn stays responsive at, making no mistakes, played out by the tactical
--- policy. Up to 14 further samples of the options too close to call, which stop
--- more clear mistakes than 4 of every option for less of a wait
--- (docs/calibration.md).
+-- policy. No further samples of the options leading, whose wait bought no clear
+-- gain at this cutoff (docs/calibration.md).
 budget :: SearchBudget.SearchBudget
-budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 14, SearchBudget.method = SearchMethod.Flat}
+budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}

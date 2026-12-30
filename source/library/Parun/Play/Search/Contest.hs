@@ -61,43 +61,27 @@ scoredOnly scored = Maybe.fromMaybe scored (NonEmpty.nonEmpty (NonEmpty.filter (
 type Tallies = Map.Map Int (Seq.Seq Integer)
 
 -- | The choice taken once every option is played out in `SearchBudget.samples`
--- worlds, then those 'contending' in one more at a time until one is left or all
--- score alike, `SearchBudget.finals` at most, `play` folding each playout into a state
--- `tallied` reads the scores of.
+-- worlds, then a pass and the 'finalists' leading it in `SearchBudget.finals`
+-- more, `play` folding each playout into a state `tallied` reads the scores
+-- of.
 contested :: (Monad m) => SearchBudget.SearchBudget -> Game.Play m Bool -> Game.Play m GameState.GameState -> (GameState.GameState -> s -> (Int, a) -> Game.Play m s) -> (s -> Tallies) -> s -> NonEmpty.NonEmpty a -> (a -> Rollout.Move) -> Game.Play m a
 contested budget expired deal play tallied start choices move = do
   let indexed = NonEmpty.zip (NonEmpty.iterate (+ 1) (0 :: Int)) choices
-      scores state (index, _) = foldMap Foldable.toList (Map.lookup index (tallied state))
-      further left field state = do
-        let rivals = contending (scores state) (idle . move . snd) field
-            settled = Foldable.all ((== scores state (NonEmpty.head rivals)) . scores state) rivals
-        over <- if left == 0 || settled then pure True else expired
-        if over
-          then settling budget move (tallied state) field
-          else spending expired 1 deal play state (NonEmpty.toList rivals) >>= further (left - 1) rivals
+      average state (index, _) = maybe 0 (mean . Foldable.toList) (Map.lookup index (tallied state))
+      leading state =
+        let (resting, others) = NonEmpty.partition (idle . move . snd) indexed
+         in resting <> take finalists (List.sortOn (Ord.Down . average state) others)
   sifted <- spending expired (SearchBudget.samples budget) deal play start (NonEmpty.toList indexed)
-  further (SearchBudget.finals budget) indexed sifted
-
--- | The options still in contention for the best average, from the scores of
--- each: a pass and the 'finalists' leading it, less each the best leads by
--- 'doubt' standard errors or more. One round tells none of them apart.
-contending :: (option -> [Integer]) -> (option -> Bool) -> NonEmpty.NonEmpty option -> NonEmpty.NonEmpty option
-contending scores resting field =
-  let best = Foldable.maximumBy (Ord.comparing (mean . scores)) field
-      close option = case zipWith (-) (scores best) (scores option) of
-        leads@(_ : _ : _) -> Foldable.all (== 0) leads || not (convincing doubt leads)
-        _ -> True
-      (passing, others) = List.partition resting (NonEmpty.filter close field)
-   in Maybe.fromMaybe field (NonEmpty.nonEmpty (passing <> take finalists (List.sortOn (Ord.Down . mean . scores) others)))
+  over <- if SearchBudget.finals budget == 0 then pure True else expired
+  case NonEmpty.nonEmpty (leading sifted) of
+    Just finalist | not over -> do
+      final <- spending expired (SearchBudget.finals budget) deal play sifted (NonEmpty.toList finalist)
+      settling budget move (tallied final) finalist
+    _ -> settling budget move (tallied sifted) indexed
 
 -- | The options beside a pass played out further ('contested').
 finalists :: Int
 finalists = 3
-
--- | The standard errors the best option must lead another by for the other to
--- be played out no further ('contending').
-doubt :: Natural.Type.Natural
-doubt = 2
 
 -- | The choice taken of those numbered, from the scores of each, a round
 -- each: the best average ('slipping') over the rounds every one was played
@@ -118,20 +102,15 @@ settling budget move tallies indexed =
 unconvincing :: Natural.Type.Natural -> Rollout.Move -> [Integer] -> [Integer] -> [Integer]
 unconvincing margin move passing scores =
   let leads = zipWith (-) scores passing
+      lead = mean leads
+      n = toRational (Foldable.length leads)
+      spreading = Foldable.sum (fmap (\x -> (toRational x - lead) ^ (2 :: Int)) leads)
       landing = case move of
         Rollout.Acted Action.Play {} -> True
         _ -> False
-   in if mean leads > 0 && not landing && not (convincing margin leads) then passing else scores
-
--- | Whether the mean of these leads, a round each, is `margin` standard errors
--- or more.
-convincing :: Natural.Type.Natural -> [Integer] -> Bool
-convincing margin leads =
-  let lead = mean leads
-      n = toRational (Foldable.length leads)
-      spreading = Foldable.sum (fmap (\x -> (toRational x - lead) ^ (2 :: Int)) leads)
-   in -- lead >= margin * sqrt (spreading / (n (n - 1))), squared.
-      lead * lead * n * (n - 1) >= toRational margin * toRational margin * spreading
+      -- lead >= margin * sqrt (spreading / (n (n - 1))), squared.
+      convincing = lead * lead * n * (n - 1) >= toRational margin * toRational margin * spreading
+   in if lead > 0 && not landing && not convincing then passing else scores
 
 -- | The mean of some scores, 0 of none.
 mean :: [Integer] -> Rational
