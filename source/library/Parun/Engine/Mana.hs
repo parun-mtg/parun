@@ -54,6 +54,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
@@ -124,7 +125,6 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -135,7 +135,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealCause as RevealCause
-import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
@@ -167,9 +166,9 @@ import qualified Parun.Types.Zone as Zone
 --
 -- A callback because Parun.Engine.Cost, whose manaActivations is the answer,
 -- imports this module. The Measure says whether the route's own mana part is
--- asked about (`supplyCapacity`). The board is pre-projected for CR 302.6's
--- reads (#200).
-type Capacity = Measure -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> Activations.Activations
+-- asked about (`supplyCapacity`). The snapshot and the player come first, so a
+-- sweep applies it to those once and its routes share what it reads of them.
+type Capacity = Snapshot.Snapshot -> PlayerId.PlayerId -> Measure -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Activations.Activations
 
 -- CR 605.3c's set: which ABILITY of which object is mid-activation, so that a
 -- payment window nested inside it cannot offer that ability again; the object's
@@ -198,10 +197,6 @@ inFlightRoute inFlight oid ability = Set.member (oid, ability) inFlight
 data Measure
   = ForOffer
   | ForSupply
-  | -- | ForSupply for this player on a board other than the one the capacity's
-    -- caller gathered its effects from: that board less a permanent holding one
-    -- (`sweepWithout`). Applied to this alone it gathers once for every route.
-    ForSupplyOn PlayerId.PlayerId GameState.GameState
 
 -- The same question asked by the SUPPLY WALK rather than at the offer: what one
 -- activation of this route puts on a board, with the mana CR 602.2b makes that
@@ -212,7 +207,7 @@ data Measure
 -- yield gross would offer a cast that then cannot be paid (#1120).
 --
 -- So `capacity` is asked the ForSupply question:
--- Parun.Engine.Cost.manaActivationsGiven then skips its CR 118.3 read of the
+-- Parun.Engine.Cost.manaActivations then skips its CR 118.3 read of the
 -- route's OWN mana part and answers everything else, and the demand is
 -- Activations.charges. Skipping it is also what TERMINATES the recursion, that
 -- read asking canPayCommitting, whose walk runs on this capacity again.
@@ -228,9 +223,11 @@ data Measure
 -- same thing. The incoming Measure is DISCARDED for that reason: a caller
 -- cannot ask the supply walk for the offer's answer.
 supplyCapacity :: Capacity -> Capacity
-supplyCapacity capacity _measure pcs pid oid cost restrictions ability gs = case Cost.mana cost of
-  Nothing -> noActivations
-  Just _ -> capacity ForSupply pcs pid oid cost restrictions ability gs
+supplyCapacity capacity board pid =
+  let measured = capacity board pid ForSupply
+   in \_ oid cost restrictions ability -> case Cost.mana cost of
+        Nothing -> noActivations
+        Just _ -> measured oid cost restrictions ability
 
 -- No activation at all: the answer a Capacity gives for a route this player
 -- cannot take.
@@ -319,17 +316,17 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `xCeiling` is the largest X a route announcing one is priced at (`announcing`
 -- below); payableResolutionsGiven says why its bound is exact.
 --
--- `watch` is `gs`'s watchOf and `readings` is Production.readingsOf of it,
--- handed in so a sweep reads the board once rather than per source.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> Production.Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
-manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
+-- `watch` is `board`'s watchOf and `readings` is Production.readingsOf of its
+-- state, handed in so a sweep reads the board once rather than per source.
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> Production.Readings -> Snapshot.Snapshot -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs}) pid borrowed oid =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
       -- model a property of the walk rather than of who called it. Idempotent,
       -- forcing ForSupply twice being forcing it once, so a caller that has
       -- already wrapped its own copy (to build the matching source list) loses
       -- nothing.
-      supply = supplyCapacity capacity
+      supply = supplyCapacity capacity board pid ForOffer
       measured option =
         ( measuredCost (ManaOption.cost option) option,
           payerShare option,
@@ -570,7 +567,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
           Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject oid gs))
         _ -> 0
       measuredAt x option = measuredCost (CostAmount.Engine.substituteAnnounced Binding.variableX x (ManaOption.cost option)) option
-      measuredCost cost option = supply ForOffer pcs pid oid cost (ManaOption.restrictions option) (ManaOption.ability option) gs
+      measuredCost cost option = supply oid cost (ManaOption.restrictions option) (ManaOption.ability option)
       -- CR 601.2h / 118.1 on the supply side: a yield reading how many counters
       -- its cost removed (Mana Battery) is one supply per number the cost could
       -- remove, each priced with that number bound: the floor alone where the
@@ -694,11 +691,10 @@ data Watch = MkWatch
     watchHolders :: Set.Set ObjectId.ObjectId
   }
 
--- `gs`'s Watch, over a board and grant list the caller already took of that
--- same `gs` (Trigger.battlefieldCandidatesGiven).
-watchOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Watch
-watchOf pcs grants gs =
-  let sample = Trigger.battlefieldCandidatesGiven pcs grants gs
+-- `board`'s Watch.
+watchOf :: Snapshot.Snapshot -> Watch
+watchOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
+  let sample = Trigger.battlefieldCandidatesGiven (Snapshot.projected board) (Snapshot.grants board) gs
       standing = Trigger.standingOf gs
       holders sources = Map.keysSet (Map.filter (Foldable.any (ManaAbility.mayBeTriggeredManaAbility . snd) . snd) sources)
    in MkWatch
@@ -1128,19 +1124,14 @@ endRetentionAtEndOf ending gs =
 -- holds because nothing moves within one GameState; Parun.Engine.Cost.payMana's
 -- loop, which taps, takes a fresh State.get on every pass.
 manaSources :: Capacity -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSources capacity pid gs =
-  let (pcs, off) = Projection.projectBoard gs
-   in manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off (PlayerEffect.applying pid gs) pid gs
+manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Snapshot.whole gs) pid
 
 -- `inFlight` is CR 605.3c's narrowing, applied per route beside CR 118.3's
 -- gate: filtering the answer by object would take a permanent's OTHER mana
 -- ability off a window its first one opened (scenario
 -- mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability).
---
--- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants`, `pcs`
--- and `off` (candidatesGiven's) a read of that same state.
-manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
+manaSourcesGiven :: InFlight -> Capacity -> Snapshot.Snapshot -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+manaSourcesGiven inFlight capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let -- A route answered 0 is no route at all, so a permanent whose every
       -- route is refused (CR 118.3, CR 107.5, CR 302.6) is not a source. Asked
       -- of the routes rather than the options, since a colour choice cannot
@@ -1149,11 +1140,12 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- Per route and not once for the permanent: the tap and sickness rules
       -- reach only a cost including {T} (CR 106.12), so a Blood Pet is a black
       -- source while tapped and on the turn it arrives (#1116).
-      isSource oid = Foldable.any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)
+      isSource oid = Foldable.any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (measured oid cost restrictions ability) > 0) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)
+      measured = capacity board pid ForOffer
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
-      borrowed = PlayerEffect.tapForManaGrants effects gs
-      MkCandidates own others offBoard routesBoard = candidatesGiven grants pcs off pid gs
+      borrowed = PlayerEffect.tapForManaGrants (Snapshot.playerRowsOf board pid) gs
+      MkCandidates own others offBoard routesBoard = candidatesGiven board pid
       mine = Set.fromList own
       owned = Set.fromList offBoard
       -- CR 724.7 as Word of Command prints it: only mana abilities of lands
@@ -1168,7 +1160,7 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
       -- proves it.
       landsOnly = Decide.landManaOnly pid gs
-      isLand oid = Set.member CardType.Land (foldMap PC.cardTypes (Map.lookup oid pcs))
+      isLand oid = Set.member CardType.Land (foldMap PC.cardTypes (Map.lookup oid (Snapshot.projected board)))
    in filter (\oid -> isSource oid && (not landsOnly || (isLand oid && Set.member oid mine))) (own <> others <> offBoard)
 
 -- | CR 602.2's candidates manaSourcesGiven asks of their routes, and the board
@@ -1184,24 +1176,21 @@ data Candidates = MkCandidates
     -- (manaRoutesOfGiven): Activatable.activationSourcesGiven's list for the
     -- stack.
     candidatesOffBoard :: [ObjectId.ObjectId],
-    -- | `pcs` beside `off`, the off-battlefield cards' map.
+    -- | Every permanent's projection beside the off-battlefield cards'.
     candidatesBoard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
   }
 
--- | `pid`'s Candidates on `gs`, whose control grants and projection `grants`
--- and `pcs` are, and `off` its Projection.projectOffBoard map: one gather for
--- every off-battlefield card, each projected only once read, which the legal
--- menu hands in from its Snapshot rather than gathering again (#10802).
-candidatesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Candidates
-candidatesGiven grants pcs off pid gs =
-  let own = Projection.controlsGiven grants pid gs
+-- | `pid`'s Candidates on `board`.
+candidatesGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> Candidates
+candidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let own = Projection.controlsGiven (Snapshot.grants board) pid gs
       mine = Set.fromList own
       offBoard = Game.activationZoneMembers pid gs
    in MkCandidates
         { candidatesOwn = own,
           candidatesOthers = filter (\x -> Set.notMember x mine) (Set.toList (GameState.battlefield gs)),
           candidatesOffBoard = offBoard,
-          candidatesBoard = Map.union pcs off
+          candidatesBoard = Map.union (Snapshot.projected board) (Snapshot.offBoard board)
         }
 
 -- CR 602.2's permission over one mana route: whoever its ability's activator
@@ -2303,8 +2292,7 @@ canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither Nothing ManaNa
 -- #1134).
 canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommitting subject capacity spending pid commitment cost gs =
-  let (pcs, off) = Projection.projectBoard gs
-      sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
+  let sources = supplySourcesGiven capacity (Snapshot.whole gs) pid
    in canPayCommittingGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pid commitment cost gs
 
 -- The same question given a board already walked; see payableResolutionsGiven
@@ -3866,17 +3854,17 @@ data Sweep = MkSweep
     sweepWithout :: Set.Set ObjectId.ObjectId -> Sweep
   }
 
--- The sweep behind supplySourcesGiven, `effects` being one gather of `pid`'s
--- player rows.
-sweepGiven :: Capacity -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sweep
-sweepGiven capacity effects grants pcs off pid gs =
-  let swept = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
+-- The sweep behind supplySourcesGiven.
+sweepGiven :: Capacity -> Snapshot.Snapshot -> PlayerId.PlayerId -> Sweep
+sweepGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs}) pid =
+  let effects = Snapshot.playerRowsOf board pid
+      swept = manaSourcesGiven Set.empty (supplyCapacity capacity) board pid
       borrowed = PlayerEffect.tapForManaGrants effects gs
-      watch = watchOf pcs grants gs
+      watch = watchOf board
       readings = Production.readingsOf gs (Just pid)
       colors = PlayerEffect.lifeForSymbols effects
-      suppliesOn sampled board limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch sampled pcs pid (borrowed oid) oid board)
-      unturned = fmap (suppliesOn readings gs 0) swept
+      suppliesOn sampled asked limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch sampled asked pid (borrowed oid) oid)
+      unturned = fmap (suppliesOn readings board 0) swept
       -- What each untapped permanent of the payer's that untaps itself makes by
       -- turning.
       turning =
@@ -3884,14 +3872,18 @@ sweepGiven capacity effects grants pcs off pid gs =
           (not . Foldable.null)
           ( Map.fromList
               ( do
-                  oid <- Projection.controlsGiven grants pid gs
+                  oid <- Projection.controlsGiven (Snapshot.grants board) pid gs
                   Monad.guard (Foldable.any untapsItself (foldMap PC.activatedAbilities (Map.lookup oid pcs)))
                   Monad.guard (fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped)
                   let tapped = gs {GameState.objects = Map.adjust (\object -> object {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+                      -- The untapped board's projections and rows, asked of
+                      -- the tapped one: only Pili-Pala in `data/cards/` untaps
+                      -- itself for mana (2026-12-30), and none turns on it.
+                      turned = Snapshot.withState tapped board
                       -- CR 614.6: not where something else would happen, as with
                       -- a stun counter on it (CR 122.1d).
                       untapped = fmap (\((), after) -> fmap Object.tapped (Game.lookupObject oid after)) (foreseen (Event.untap oid) tapped) == Just (Just TapState.Untapped)
-                      untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn readings {Production.readAsked = Production.askedOn tapped} tapped 0 oid)
+                      untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn readings {Production.readAsked = Production.askedOn tapped} turned 0 oid)
                       restricted = Foldable.any (not . Set.null . ManaUnit.restrictions) (Production.unitsOf (Game.poolOf pid gs) <> Foldable.concatMap (Foldable.concatMap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield))) unturned)
                       affords = admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) (ManaCost.MkManaCost []) pid gs
                   pure (oid, if Foldable.null untapping || not untapped then [] else turnsOf affords restricted (removableBy unturned) oid (Foldable.concat (zipWith (fmap . (,)) swept unturned)) untapping)
@@ -3906,18 +3898,12 @@ sweepGiven capacity effects grants pcs off pid gs =
       -- One tapped only for another source's ability is no source by itself.
       others = Map.withoutKeys turning (Set.fromList swept)
       without gone =
-        let left = Foldable.foldl' (\board oid -> Entry.endLapsed (Leave.leaveTheGame board board oid)) gs gone
-            (pcs', off') = Projection.projectBoard left
-            regathered = capacity (ForSupplyOn pid left)
-            afresh measure = case measure of
-              ForOffer -> capacity ForOffer
-              ForSupply -> regathered
-              ForSupplyOn _ _ -> capacity measure
-         in sweepGiven afresh (PlayerEffect.applying pid left) (Projection.controlGrants left) pcs' off' pid left
+        let left = Foldable.foldl' (\state oid -> Entry.endLapsed (Leave.leaveTheGame state state oid)) gs gone
+         in sweepGiven capacity (Snapshot.whole left) pid
    in MkSweep
         { sweepIds = swept <> Map.keys others,
           sweepMeasured = zipWith (\oid routes -> routes <> Map.findWithDefault [] oid turning) swept unturned <> Map.elems others,
-          sweepRoutes = \limit oid -> suppliesOn readings gs limit oid <> Map.findWithDefault [] oid turning,
+          sweepRoutes = \limit oid -> suppliesOn readings board limit oid <> Map.findWithDefault [] oid turning,
           sweepWatch = watch,
           sweepCheapened = \oid -> not (Foldable.null (PlayerEffect.manaActivationChangers cheapens effects pid oid gs)),
           sweepShown = pcs,
@@ -4011,12 +3997,12 @@ countingOn sweep gs =
                 counting (needed, route) = let (activations, yield, manaCost, own) = if Set.null begun then route else grouped route in (activations, yield, manaCost, own {Activations.needs = neededWhen needed})
              in others <> fmap (\(needed, route, _) -> counting (needed, route)) standing
 
--- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
--- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
-supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sources
-supplySourcesGiven capacity grants pcs off pid gs =
-  let effects = PlayerEffect.applying pid gs
-      sweep = sweepGiven capacity effects grants pcs off pid gs
+-- The supply sweep of `board` for `pid` under `capacity`, and what Sources
+-- measures of it.
+supplySourcesGiven :: Capacity -> Snapshot.Snapshot -> PlayerId.PlayerId -> Sources
+supplySourcesGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let effects = Snapshot.playerRowsOf board pid
+      sweep = sweepGiven capacity board pid
       ids = sweepIds sweep
       counting = countingOn sweep gs
       suppliesAt limit oid = counting limit oid (sweepRoutes sweep limit oid)
@@ -4038,8 +4024,8 @@ supplySourcesGiven capacity grants pcs off pid gs =
           then traverse (\routes -> if Foldable.any pickable routes then fmap (\manaType -> fmap (pickedAs manaType) routes) (Foldable.toList Production.colors) else [routes]) supplies
           else []
       -- Only what `pid` could activate.
-      controlled = Set.fromList (Projection.controlsGiven grants pid gs)
-      holding admits = Map.keysSet (Map.filterWithKey (\oid -> Foldable.any (\ability -> admits ability && (Set.member oid controlled || namesAnother (Just ability) || not (Foldable.null (borrowed oid)))) . PC.activatedAbilities) pcs)
+      controlled = Set.fromList (Projection.controlsGiven (Snapshot.grants board) pid gs)
+      holding admits = Map.keysSet (Map.filterWithKey (\oid -> Foldable.any (\ability -> admits ability && (Set.member oid controlled || namesAnother (Just ability) || not (Foldable.null (borrowed oid)))) . PC.activatedAbilities) (Snapshot.projected board))
       reading = holding readsBoard
       gaining = holding (\ability -> ManaAbility.isManaAbility ability && Foldable.any (Foldable.any ManaAbility.gainsLife . Mode.allEffects) (Modal.Type.modes (ActivatedAbility.modal ability)))
       payingLife = not (Set.null (holding (\ability -> ManaAbility.isManaAbility ability && Foldable.any isLife (Cost.components (ActivatedAbility.cost ability)))))
@@ -4049,7 +4035,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
         _ -> False
       spoiled =
         let eating = Foldable.any (not . Foldable.null . ManaCost.unwrap) . Cost.mana . ManaOption.cost
-            offeredOn board oid = fmap (\option -> (noActivations, plainYield (Mana.MkMana (Production.yieldUnits option)), ManaCost.MkManaCost [], noActivations)) (filter eating (Production.manaOptionsOf (Just pid) oid board))
+            offeredOn asked oid = fmap (\option -> (noActivations, plainYield (Mana.MkMana (Production.yieldUnits option)), ManaCost.MkManaCost [], noActivations)) (filter eating (Production.manaOptionsOf (Just pid) oid asked))
             taken = removableBy measured
          in Map.fromList
               ( do
@@ -5682,15 +5668,12 @@ spendsLife spending cost = Foldable.any (\(_, _, life) -> life > 0) (resolutions
 -- (Parun.Engine.Cost.canPay): this runs DURING the payment, where the cost's
 -- components may already have been paid.
 lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
-lifeNeeded subject capacity spending pid cost gs =
-  let (pcs, off) = Projection.projectBoard gs
-   in lifeNeededGiven subject capacity spending (Projection.controlGrants gs) pcs off pid cost gs
+lifeNeeded subject capacity spending pid cost gs = lifeNeededGiven subject capacity spending (Snapshot.whole gs) pid cost
 
--- `lifeNeeded` over the grant list, board and off-battlefield map the caller
--- already took of this same `gs`.
-lifeNeededGiven :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
-lifeNeededGiven subject capacity spending grants pcs off pid cost gs =
-  let sources = supplySourcesGiven capacity grants pcs off pid gs
+-- `lifeNeeded` on a board the caller already walked.
+lifeNeededGiven :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> Snapshot.Snapshot -> PlayerId.PlayerId -> ManaCost.ManaCost -> Maybe Natural.Type.Natural
+lifeNeededGiven subject capacity spending board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid cost =
+  let sources = supplySourcesGiven capacity board pid
    in case payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pid mempty cost gs of
         (_, _, life) : _ -> Just life
         [] -> Nothing

@@ -770,7 +770,7 @@ prohibitsCasting pid oid variable gs =
 --
 -- A row's criteria are asked of the facts by Filter.abilityMeets. The caller
 -- states the CR 605.1a kind, as ActivationProhibition.prohibitedGiven is told,
--- and gathers the rows, so Parun.Engine.Cost.manaActivationsGiven can ask it
+-- and gathers the rows, so Parun.Engine.Cost.manaActivations can ask it
 -- inside its own hoisted sweep (#1073).
 --
 -- A row's source Filter narrows by the ability's SOURCE, read as the zone shows
@@ -2694,7 +2694,7 @@ keywordRiderGrants :: Maybe Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectI
 keywordRiderGrants stamp pid srcId gs = keywordRiderGrantsGiven (applying pid gs) stamp srcId gs
 
 -- The same grants given `applying pid gs`'s own answer, which CR 605.3a's mana
--- window (Parun.Engine.Cost.manaActivationsOn) has already gathered.
+-- window (Parun.Engine.Cost.manaActivations) has already gathered.
 keywordRiderGrantsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> [RiderClause.RiderClause]
 keywordRiderGrantsGiven effects stamp srcId gs =
   do

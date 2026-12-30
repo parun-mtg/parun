@@ -11,6 +11,7 @@ import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.KeywordCostRestriction as KeywordCostRestriction
@@ -18,6 +19,7 @@ import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Types.ActivationProhibition as ActivationProhibition.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.ObjectId as ObjectId
@@ -25,6 +27,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.RowSource as RowSource
+import qualified Parun.Types.TextWord as TextWord
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
 -- asks no projection question pays for no projection. Built by `given`,
@@ -50,6 +53,9 @@ data Snapshot = MkSnapshot
     -- in force says can't pay it (KeywordCostRestriction.prohibited of the
     -- whole battlefield), each set gathered when first read.
     cantPayKeywordCost :: Map.Map KeywordCostPart.KeywordCostPart (Set.Set ObjectId.ObjectId),
+    -- CR 602.5: the activation prohibitions in force
+    -- (ActivationProhibition.gathered).
+    activationProhibitions :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)],
     -- CR 613.10: PlayerEffect.printedRows, walked once for every player's rows
     -- below and for the readers of the raw rows.
     printedPlayerRows :: [PlayerEffect.PrintedRow],
@@ -78,6 +84,7 @@ given pcs offBoard_ grants_ gs =
           views = \oid -> Maybe.fromMaybe (fresh oid) (Map.lookup oid viewed),
           unsacrificeable = ObjectRestriction.unsacrificeable battlefield gs,
           cantPayKeywordCost = Map.Lazy.fromSet (\part -> KeywordCostRestriction.prohibited part battlefield gs) (Set.fromList [minBound .. maxBound]),
+          activationProhibitions = ActivationProhibition.gathered gs,
           printedPlayerRows = printed,
           playerRows = Map.Lazy.fromList (fmap (\pid -> (pid, PlayerEffect.applyingGiven printed pid gs)) (Game.stillPlaying gs))
         }

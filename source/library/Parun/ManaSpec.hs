@@ -41,6 +41,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Registry as Registry
@@ -1311,8 +1312,7 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
     star <- S.printingOf s registry "Chromatic Star"
     let (elfId, g1) = S.addPermanent elves S.alice (Setup.emptyGame S.bothPlayers)
         gs = Foldable.foldl' (\board printing -> snd (S.addPermanent printing S.alice board)) g1 ([ogre, ogre, drum, altar, star] <> replicate 3 elves)
-        pcs = Projection.projectAll gs
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice
         clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
@@ -1344,7 +1344,7 @@ activationCommitmentSpec s registry = Spec.describe s "an activation's commitmen
     let committed printing =
           let (oid, g1) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
               gs = snd (S.addPermanent celebrant S.alice g1)
-              sources = Mana.sourceDrained (Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs)
+              sources = Mana.sourceDrained (Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice)
            in Foldable.foldMap (Foldable.foldMap (\(activations, _, _, _) -> Mana.activationCommitment activations) . take 1 . snd) (filter ((==) oid . fst) (zip (Mana.sourceIds sources) (Mana.sourceSupplies sources)))
         summary commitment = (Commitment.life commitment, Foldable.length (Commitment.claims commitment))
     Spec.assertEqWith s "Ancient Tomb deals 2 and taps itself" (summary (committed tomb)) (2, 1)
@@ -1374,8 +1374,7 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         (elfId, g5) = S.addPermanent elves S.alice g4
         (drumId, g6) = S.addPermanent drum S.alice g5
         (ogreId, gs) = S.addPermanent ogre S.alice g6
-        pcs = Projection.projectAll gs
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice
         clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
@@ -1417,7 +1416,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     cube <- S.printingOf s registry "Doubling Cube"
     let place printings gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs printings
         board extra = place ([mountain, birds, drum, ogre, altar, piker] <> extra) (Setup.emptyGame S.bothPlayers)
-        sweep gs = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
+        sweep gs = Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice
         gs0 = board []
         ask = askCeiling gs0
         blue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
@@ -1468,7 +1467,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     mountain <- S.printingOf s registry "Mountain"
     rockets <- S.printingOf s registry "Wizard's Rockets"
     let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) [rockets, mountain, mountain]
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice
         ask = askCeiling gs
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         black = ManaSymbol.OfType (ManaType.Colored Color.Black)
@@ -1505,8 +1504,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
 -- a cost of these symbols on this board.
 askCeiling :: GameState.GameState -> [ManaSymbol.ManaSymbol] -> (Bool, Bool)
 askCeiling gs symbols =
-  let pcs = Projection.projectAll gs
-      sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+  let sources = Mana.supplySourcesGiven Cost.manaActivations (Snapshot.whole gs) S.alice
       clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits True ManaSpending.AsProduced clauses sources S.alice cost gs,
@@ -1919,7 +1917,7 @@ manaFlareSpec s registry = Spec.describe s "Mana Flare" $ do
     let (flareId, g1) = S.addPermanent flare S.alice (Setup.emptyGame S.bothPlayers)
         (_, g2) = S.addPermanent pyromancer S.alice g1
         (_, board) = S.addPermanent forest S.alice g2
-    Spec.assertEqWith s "the holders" (Mana.watchHolders (Mana.watchOf Map.empty (Projection.controlGrants board) board)) (Set.singleton flareId)
+    Spec.assertEqWith s "the holders" (Mana.watchHolders (Mana.watchOf (Snapshot.given Map.empty Map.empty (Projection.controlGrants board) board))) (Set.singleton flareId)
 
 -- What is floating, as types in pool order -- poolSize's discriminating twin,
 -- for a case where the SIZE is the same under either answer.

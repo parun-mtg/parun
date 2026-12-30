@@ -16,6 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
+import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
@@ -568,9 +569,9 @@ chosenBy chooser face = case Face.modeChooser face of
 -- this gate's readers (#9713, #10847); so do gateXs, readsAnnouncedX and the
 -- payableCostAt family below.
 payableCost :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCost among modes window extra spending narrowing boardReads@(MkProposalReads _ _ effects) pid oid gs =
+payableCost among modes window extra spending narrowing boardReads pid oid gs =
   let board = castSnapshot pid oid gs
-   in payableCostGiven among modes window board (castSources board effects pid oid) extra spending narrowing boardReads pid oid
+   in payableCostGiven among modes window board (castSources board pid oid) extra spending narrowing boardReads pid oid
 
 -- `payableCost` with the board's snapshot and CR 601.2g supply sweep handed
 -- in, so an enumeration over a hand builds the projection once (#435), and
@@ -590,14 +591,18 @@ castSnapshot pid oid gs
   | otherwise = Snapshot.whole gs
 
 -- CR 601.2g: the mana `pid` could activate for as `oid` is cast, swept off
--- `board`, a castSnapshot. `effects` is `pid`'s PlayerEffect.applying on its
--- state. The spell is on the stack by then (CR 601.2a, Game.asSpell), so no yield
--- counts its card: the scenarios cr-601-2a-deathbloom-ritualist-* and
--- cr-601-2a-corrupted-grafstone-* prove it.
-castSources :: Snapshot.Snapshot -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Mana.Sources
-castSources board effects pid oid =
-  let onStack = Snapshot.withState (Game.asSpell pid oid (Snapshot.state board)) board
-   in Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven effects) (Snapshot.grants onStack) (Snapshot.projected onStack) (Snapshot.offBoard onStack) pid (Snapshot.state onStack)
+-- `board`, a castSnapshot. The spell is on the stack by then (CR 601.2a,
+-- Game.asSpell), so no yield counts its card: the scenarios
+-- cr-601-2a-deathbloom-ritualist-* and cr-601-2a-corrupted-grafstone-* prove it.
+--
+-- The player rows stay `board`'s, from before the spell is stacked: no row
+-- reaching a mana ability in `data/cards/` turns on that move (2026-12-30). The
+-- prohibitions are gathered with the spell on the stack.
+castSources :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> Mana.Sources
+castSources board pid oid =
+  let onStack = Game.asSpell pid oid (Snapshot.state board)
+      stacked = (Snapshot.withState onStack board) {Snapshot.activationProhibitions = ActivationProhibition.gathered onStack}
+   in Cost.supplyManaSourcesGiven stacked pid
 
 -- A board a cast's cost is priced on, with the reads every price asked of it
 -- shares, each a thunk until read: its proposalReads, its castSnapshot, the
@@ -608,14 +613,14 @@ data PricedBoard = MkPricedBoard ProposalReads Snapshot.Snapshot Mana.Sources Ta
 pricedBoard :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PricedBoard
 pricedBoard pid oid board =
   let snapshot = castSnapshot pid oid board
-      boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid board
-   in MkPricedBoard boardReads snapshot (castSources snapshot effects pid oid) (Target.poolsOf snapshot)
+      boardReads = proposalReads pid oid board
+   in MkPricedBoard boardReads snapshot (castSources snapshot pid oid) (Target.poolsOf snapshot)
 
 -- CR 118.3c: the same board with no mana ability activated, only the mana
 -- already in the pool paying.
 unaided :: PlayerId.PlayerId -> PricedBoard -> PricedBoard
 unaided pid (MkPricedBoard boardReads snapshot _ pools) =
-  MkPricedBoard boardReads snapshot (Mana.supplySourcesGiven (\_ _ _ _ _ _ _ _ -> Mana.noActivations) (Snapshot.grants snapshot) (Snapshot.projected snapshot) (Snapshot.offBoard snapshot) pid (Snapshot.state snapshot)) pools
+  MkPricedBoard boardReads snapshot (Mana.supplySourcesGiven (\_ _ _ _ _ _ _ -> Mana.noActivations) snapshot pid) pools
 
 -- `payableCost (const id)` on a board pricedBoard took.
 payableOn :: PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
@@ -1014,9 +1019,9 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- greatest payable X among `gateXs`.
 affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX modes mCeiling extra spending narrowing pid oid gs cost =
-  let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
+  let boardReads@(MkProposalReads _ spell _) = proposalReads pid oid gs
       board = castSnapshot pid oid gs
-      sources = castSources board effects pid oid
+      sources = castSources board pid oid
       greatestOf = Maybe.fromMaybe 0 . Foldable.find (payableAt cost) . reverse
       payableAt asked x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid asked
    in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost || Cost.growthFeeds Binding.variableX (Cost.Type.components cost)
@@ -1032,9 +1037,9 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
 -- proves it.
 affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableAmount modes extra spending narrowing pid oid gs slot cost =
-  let boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid gs
+  let boardReads = proposalReads pid oid gs
       board = castSnapshot pid oid gs
-      sources = castSources board effects pid oid
+      sources = castSources board pid oid
       payableWith symbols x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid (Cost.withManaBeside symbols (Cost.substituteCounts (Map.singleton slot n) cost))
       payableAt = payableWith []
       climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
@@ -2442,10 +2447,10 @@ castableUnderHeld shared given pid oid name facing gs =
           && facing == Facing.FaceUp
           && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
           && maybe False (\card -> Foldable.length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
-      payable castAs among modes window extra spending narrowing boardReads@(MkProposalReads _ _ effects) board cost = case shared of
+      payable castAs among modes window extra spending narrowing boardReads board cost = case shared of
         Just (MkSharedBoard grants pcs swept) ->
           let snapshot = Snapshot.given pcs (Projection.projectOffBoard board) grants board
-              own = castSources snapshot effects pid oid
+              own = castSources snapshot pid oid
            in payableCostGiven among modes window snapshot (if sharesSweep castAs then Maybe.fromMaybe own swept else own) extra spending narrowing boardReads pid oid cost
         Nothing -> payableCost among modes window extra spending narrowing boardReads pid oid board cost
       -- The board one candidate's own choice produces (proposedFor) and its

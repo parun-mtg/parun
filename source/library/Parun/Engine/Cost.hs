@@ -108,7 +108,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
-import qualified Parun.Types.ActivationProhibition as ActivationProhibition.Type
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction.Type
 import qualified Parun.Types.Activations as Activations
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AlternativeCost as AlternativeCost
@@ -319,7 +319,6 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetSlot as TargetSlot
-import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Trait as Trait
@@ -2973,7 +2972,7 @@ announce subject spending pid oid total_ printed = do
           acting = actionClaimsOf subject gs
           paying state = fmap ((,) (counterClaimsUnder state Map.empty pid oid (Cost.components cost))) (payableUnder acting board Map.empty pid oid (Cost.components cost) state)
           (counters, claims) = Maybe.fromMaybe (counterClaimsOf Map.empty pid oid (Cost.components cost) gs, acting <> paymentClaimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components cost)) (Maybe.listToMaybe (Maybe.mapMaybe paying supposed))
-      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs (Cost.components cost), Commitment.energy = energyOwedBy (Cost.components cost), Commitment.counters = counters, Commitment.claims = claims}) (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
+      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment manaActivations) spending pid oid total_ (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs (Cost.components cost), Commitment.energy = energyOwedBy (Cost.components cost), Commitment.counters = counters, Commitment.claims = claims}) (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
@@ -4634,7 +4633,7 @@ takesByStatus component = not (leavesTaps component) && Foldable.any Filter.read
 -- that can do it twice in a payment, whose counters are put here together.
 withCounters :: Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> GameState.GameState
 withCounters sources pid gs state =
-  let (pcs, _) = Projection.projectBoard gs
+  let measured = Mana.sourceCapacity sources (Snapshot.whole gs) pid Mana.ForSupply
       placements = do
         source <- ListUtils.nubOrd (Mana.sourceIds sources)
         route <- ListUtils.nubOrdOn (\option -> (ManaOption.cost option, ManaOption.ability option)) (Production.manaOptionsOf (Just pid) source gs)
@@ -4648,7 +4647,7 @@ withCounters sources pid gs state =
               Effect.PutCounters placed -> fmap (\part -> (CounterCause.ByEffect pid, PutCountersPart.kind part, amountOf (PutCountersPart.quantity part))) (filter ((== ObjectRef.InSlot Binding.triggerSource) . PutCountersPart.ref) (Foldable.toList (PutCounters.parts placed)))
               _ -> []
             puts = Foldable.concatMap asCost (Cost.components (ManaOption.cost route)) <> Foldable.concatMap (Foldable.concatMap asEffect . Clause.effects) (filter happens (fmap fst (ManaOption.steps route)))
-            times = Activations.times (Mana.sourceCapacity sources Mana.ForSupply pcs pid source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route) gs)
+            times = Activations.times (measured source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route))
         (cause, kind, n) <- puts
         Monad.guard (times * n > 0)
         pure (cause, source, kind, times * n)
@@ -4672,9 +4671,7 @@ costFedByMana component = costReadsGraveyard component || costRemovesCounters co
 
 -- The mana sources of a payment made on this board (CR 605.3a).
 midPaymentSources :: PlayerId.PlayerId -> GameState.GameState -> Mana.Sources
-midPaymentSources pid gs =
-  let (pcs, off) = Projection.projectBoard gs
-   in Mana.supplySourcesGiven (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) (Projection.controlGrants gs) pcs off pid gs
+midPaymentSources pid gs = Mana.supplySourcesGiven (midPayment manaActivations) (Snapshot.whole gs) pid
 
 -- CR 118.3: whether this player can pay any cost of mana alone on both boards or
 -- on neither, for a caller asking what one more tapped creature takes away. A
@@ -4962,7 +4959,9 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
       -- Each board one activation on from this one, and whether a sacrifice or
       -- discard there made some other ability add more.
       stepsFrom ahead (board, from) =
-        let (pcs, _) = Projection.projectBoard board
+        let whole = Snapshot.whole board
+            pcs = Snapshot.projected whole
+            measure = Mana.sourceCapacity from whole pid Mana.ForSupply
             standing = outputs from
             shackling = shacklesOf (board, from)
             -- The sources making a type or an amount here that one could no
@@ -5036,7 +5035,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                     _ -> Event.sacrifice Settle.none pid candidate
               Monad.guard (Maybe.isJust (Cost.mana (ManaOption.cost route)) && Maybe.isNothing (ManaOption.chooser route) && Foldable.notElem ManaSymbol.Variable printed)
               Monad.guard (if eating then Map.member source eaters else gaining || spending_ || freeing || hungry source && components == [CostComponent.TapThis])
-              let measured = Mana.sourceCapacity from Mana.ForSupply pcs pid source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route) board
+              let measured = measure source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route)
               Monad.guard (Activations.times measured > 0)
               ways <- Maybe.maybeToList (traverse spends components)
               way <- sequenceA ways
@@ -5572,164 +5571,128 @@ afterDraws board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid paysM
 -- CR 601.2f's TOTAL and not the printed route (CR 602.2b): under Heartstone,
 -- Coal Golem's {3} is {2}. `manaActivationAdjustments` is the gather, and
 -- Cost.tapForManaWith charges off the same one.
+--
+-- What a board says once for every route is read off `asked` ahead of the
+-- route, so a sweep that applies this to one board and player shares it. No
+-- test asserts it stays hoisted, by choice; see #578. The supply sweep under
+-- this very capacity, which CR 118.3's read of a route's own mana part pays
+-- from, is among it (#9296). The knot holds because that sweep asks ForSupply
+-- alone (Mana.supplyCapacity), which never reads it.
 manaActivations :: Mana.Capacity
-manaActivations = regathering (\measure pcs pid oid cost restrictions ability gs -> manaActivationsGiven (PlayerEffect.applying pid gs) measure pcs pid oid cost restrictions ability gs)
-
--- This capacity, which answers Mana.ForSupplyOn out of what that board holds.
-regathering :: Mana.Capacity -> Mana.Capacity
-regathering capacity measure = case measure of
-  Mana.ForSupplyOn pid board ->
-    let (pcs, off) = Projection.projectBoard board
-     in manaActivationsFor (Projection.controlGrants board) (ActivationProhibition.gathered board) (PlayerEffect.applying pid board) pcs off pid board Mana.ForSupply
-  Mana.ForOffer -> capacity measure
-  Mana.ForSupply -> capacity measure
-
--- The same capacity given the player effects the CALLER has already gathered:
--- they do not depend on the route measured, so a sweep shares one walk of them
--- (#1073). PARTIALLY APPLIED for that reason. No test asserts it stays hoisted,
--- by choice; see #578.
---
--- IT MUST BE `PlayerEffect.applying pid gs`'s OWN ANSWER for the pid and the
--- board this is then called with, exactly as `pcs` must be that board's
--- projection; the wrapper above is what a caller with no list of its own uses.
---
--- Each row carries the SOURCE that printed it, which the gather under this needs
--- and no reader here reads: see Parun.Engine.PlayerEffect.matchesObjectFrom.
-manaActivationsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Capacity
-manaActivationsGiven effects = regathering $ \measure pcs pid oid cost restrictions ability gs ->
-  manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects pcs (Projection.projectOffBoard gs) pid gs measure pcs pid oid cost restrictions ability gs
-
--- The same capacity given the board walks a mana-source sweep would otherwise
--- take per route: `grants` MUST be `Projection.controlGrants gs`'s answer and
--- `rows` `ActivationProhibition.gathered gs`'s, for the board this is called
--- with, as `effects`, `pcs` and `off` (Mana.candidatesGiven's) must be.
--- Partially applied, so a sweep over every permanent shares one walk of each
--- (#6432).
---
--- The supply sweep under this very capacity, which CR 118.3's read of a route's
--- own mana part pays from, is likewise taken once and not once per mana-eating
--- source (#9296). The knot holds because the sweep asks ForSupply alone
--- (Mana.supplyCapacity), which never reads it.
-manaActivationsFor :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Capacity
-manaActivationsFor grants rows effects pcs off pid gs =
-  let capacity = regathering (manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs))
-   in capacity
-
--- The same capacity given that sweep, `sources`, which MUST be
--- manaActivationsFor's for the pid and the board this is called with.
-manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
-manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
-  let -- A supply is charged no reduction reaching only the nth activation of a
-      -- turn (Tezzeret, Betrayer of Flesh): each route asked alone would take
-      -- it, and one activation can. `chargedNext` is what that one is charged.
+manaActivations asked@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let effects = Snapshot.playerRowsOf asked pid
       (nth, always) = List.partition (PlayerEffect.reducesNthActivation . snd) effects
-      counted = case measure of
-        Mana.ForOffer -> effects
-        Mana.ForSupply -> always
-        Mana.ForSupplyOn _ _ -> always
-      adjustments = manaActivationAdjustmentsGiven counted pid ability oid gs
-      riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
-      -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
-      -- measures the components an effect added too. The MANA half is
-      -- `charged`, every total it could come to, CR 118.7e and CR 601.2f
-      -- leaving choices nobody has made yet.
-      --
-      -- CR 107.3a: an X in a COMPONENT is announced only as the ability is
-      -- activated (tapForManaWith's Prompt.ChooseX), so the gate measures it at
-      -- X = 0, which no larger X charges less than: Springjack Pasture's
-      -- "Sacrifice X Goats" is offered beside no Goat
-      -- (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
-      --
-      -- CR 101.2 / 602.2b: and without what an effect forbids paying toward a
-      -- mana ability (Yasharn, Implacable Earth), CR 118.6's unpayable Nothing
-      -- where none of it is payable, so both readers refuse the route alike.
-      adjusted = plusComponents adjustments (CostAmount.Engine.substituteAnnounced Binding.variableX 0 printedCost)
-      cost = Maybe.fromMaybe adjusted {Cost.mana = Nothing} (withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ability) Nothing ManaNarrowing.none) pid oid gs adjusted)
-      -- CR 118.3 asked of the route's OWN mana part, which is the one conjunct
-      -- the two readers differ on. Mana.ForSupply models that mana as a DEMAND
-      -- instead (Mana.payableResolutionsGiven), so asking it here would both
-      -- double-charge the route and recurse forever -- an Altar asking whether
-      -- its own {B} is payable by a walk that asks the same of the Altar. CR
-      -- 118.6's Nothing is still unpayable under both.
-      charged = chargedUnder adjustments
-      chargedUnder adjusting = foldMap (ListUtils.nubOrd . totalManas adjusting . Mana.substituteX 0) (Cost.mana cost)
-      chargedNext = case measure of
-        Mana.ForOffer -> []
-        Mana.ForSupply
-          | Foldable.null nth || reduced == charged -> []
-          | otherwise -> reduced
-        Mana.ForSupplyOn _ _ -> []
-      reduced = chargedUnder (manaActivationAdjustmentsGiven effects pid ability oid gs)
-      payable = case measure of
-        Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
-        Mana.ForSupply -> supplied
-        Mana.ForSupplyOn _ _ -> supplied
-      supplied = Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const board))
-      board = Snapshot.each gs
-      under = payableUnder [] board Map.empty pid oid (Cost.components cost)
-      -- The claims of the components on each board they can be paid on: this one,
-      -- else those the mana paying the route could leave (`afterMana`), as
-      -- Pili-Pala tapped for the {2} of its own "{2}, {Q}" is there to untap.
-      -- Mana.ForSupply asks the board at hand alone, a tap and an untap in turn
-      -- being Mana.turnsOf's.
-      claiming supposed = fmap ((,) (counterClaimsUnder supposed Map.empty pid oid (Cost.components cost))) (under supposed)
-      ways mana = case (claiming (const board), mana) of
-        (Just claims, _) -> [claims]
-        (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe claiming (afterMana Map.empty oid sources board pid)
-        _ -> []
-      leftOf = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs)
-   in if payable
-        && sicknessOkGiven grants pcs pid oid cost gs
-        -- CR 701.35a's "its activated abilities can't be activated", which reaches a
-        -- mana ability too. Here rather than in Mana.manaSourcesGiven, because this
-        -- is what BOTH of CR 605.3a's windows consult -- sickness's position above.
-        && not (Detain.detained oid gs)
-        -- CR 101.2 over CR 605.3a's permission: an effect saying this
-        -- permanent's activated abilities can't be activated, printed (Arrest)
-        -- or stored by a resolution (Deadlock Trap). Here for detain's reason,
-        -- BOTH of CR 605.3a's windows consulting this. Asked as ManaAbility, so
-        -- a row naming NonManaAbility is no answer here.
-        && not (ActivationProhibition.prohibitedGiven pcs grants rows (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs)
-        -- CR 602.5's player-axis prohibition (Sen Triplets), read here for
-        -- detain's reason; CR 702.61b by contrast carves mana abilities out.
-        -- Reading the facts a row's criteria compare (Kang the Conqueror's
-        -- power-up) is a regression fence here. Asked as ManaAbility, so a row
-        -- naming NonManaAbility is no answer.
-        && not (PlayerEffect.prohibitsActivatingGiven (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs effects)
-        -- CR 602.5's printed "activate only ..." rider (CR 605.1), here for
-        -- sickness's and detain's reason: Parun.Engine.Activate refuses a mana
-        -- ability one conjunct before it reads the rider, so a rider read only
-        -- there is a rider nothing reads.
-        --
-        -- CR 109.4a and CR 113.8 make `pid` the rider's "you", which Mana
-        -- Cache's "during their turn" reads
-        -- (data/scenarios/mana/cr-605-3a-bob-pays-for-his-spell-from-alice-s-cache-and-not-from-her-workhorse.json).
-        -- CR 602.1b's other instruction, who may activate at all, is
-        -- Mana.routeAccess.
-        --
-        -- Relaxed by the grants reaching it as Parun.Engine.Activatable's is
-        -- (Elvish Refueler), which data/scenarios' elvish-refueler cases prove.
-        && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
-        then
-          Activations.MkActivations
-            { -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
-              -- Stalker's once each turn, whatever its life cost allows).
-              Activations.times = leftOf (repeatsOf pid oid cost gs),
-              Activations.claims = claimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components cost),
-              Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
-              Activations.harms = harmOf pid oid ability gs,
-              Activations.energy = energyOwedBy (Cost.components cost),
-              Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
-              Activations.charges = charged,
-              Activations.chargesNext = chargedNext,
-              Activations.counters = 0,
-              Activations.carried = 0,
-              Activations.rooted = rootedIn (Cost.components cost),
-              Activations.untaps = Foldable.elem CostComponent.UntapThis (Cost.components cost),
-              Activations.turned = leftOf (repeatsOf pid oid cost {Cost.components = filter (not . turnsOnly) (Cost.components cost)} gs),
-              Activations.needs = Set.empty
-            }
-        else Mana.noActivations
+      sources = Mana.supplySourcesGiven manaActivations asked pid
+      measured measure oid printedCost restrictions ability =
+        let -- A supply is charged no reduction reaching only the nth activation of a
+            -- turn (Tezzeret, Betrayer of Flesh): each route asked alone would take
+            -- it, and one activation can. `chargedNext` is what that one is charged.
+            counted = case measure of
+              Mana.ForOffer -> effects
+              Mana.ForSupply -> always
+            adjustments = manaActivationAdjustments counted pid ability oid gs
+            riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
+            -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
+            -- measures the components an effect added too. The MANA half is
+            -- `charged`, every total it could come to, CR 118.7e and CR 601.2f
+            -- leaving choices nobody has made yet.
+            --
+            -- CR 107.3a: an X in a COMPONENT is announced only as the ability is
+            -- activated (tapForManaWith's Prompt.ChooseX), so the gate measures it at
+            -- X = 0, which no larger X charges less than: Springjack Pasture's
+            -- "Sacrifice X Goats" is offered beside no Goat
+            -- (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
+            --
+            -- CR 101.2 / 602.2b: and without what an effect forbids paying toward a
+            -- mana ability (Yasharn, Implacable Earth), CR 118.6's unpayable Nothing
+            -- where none of it is payable, so both readers refuse the route alike.
+            adjusted = plusComponents adjustments (CostAmount.Engine.substituteAnnounced Binding.variableX 0 printedCost)
+            cost = Maybe.fromMaybe adjusted {Cost.mana = Nothing} (withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ability) Nothing ManaNarrowing.none) pid oid gs adjusted)
+            -- CR 118.3 asked of the route's OWN mana part, which is the one conjunct
+            -- the two readers differ on. Mana.ForSupply models that mana as a DEMAND
+            -- instead (Mana.payableResolutionsGiven), so asking it here would both
+            -- double-charge the route and recurse forever -- an Altar asking whether
+            -- its own {B} is payable by a walk that asks the same of the Altar. CR
+            -- 118.6's Nothing is still unpayable under both.
+            charged = chargedUnder adjustments
+            chargedUnder adjusting = foldMap (ListUtils.nubOrd . totalManas adjusting . Mana.substituteX 0) (Cost.mana cost)
+            chargedNext = case measure of
+              Mana.ForOffer -> []
+              Mana.ForSupply
+                | Foldable.null nth || reduced == charged -> []
+                | otherwise -> reduced
+            reduced = chargedUnder (manaActivationAdjustments effects pid ability oid gs)
+            payable = case measure of
+              Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
+              Mana.ForSupply -> Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const board))
+            -- Taken afresh: `asked` can hold what another state answers
+            -- (Snapshot.withState), and a component's claims read a tap.
+            board = Snapshot.each gs
+            under = payableUnder [] board Map.empty pid oid (Cost.components cost)
+            -- The claims of the components on each board they can be paid on: this one,
+            -- else those the mana paying the route could leave (`afterMana`), as
+            -- Pili-Pala tapped for the {2} of its own "{2}, {Q}" is there to untap.
+            -- Mana.ForSupply asks the board at hand alone, a tap and an untap in turn
+            -- being Mana.turnsOf's.
+            claiming supposed = fmap ((,) (counterClaimsUnder supposed Map.empty pid oid (Cost.components cost))) (under supposed)
+            ways mana = case (claiming (const board), mana) of
+              (Just claims, _) -> [claims]
+              (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe claiming (afterMana Map.empty oid sources board pid)
+              _ -> []
+            leftOf = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs)
+         in if payable
+              && sicknessOkGiven (Snapshot.grants asked) (Snapshot.projected asked) pid oid cost gs
+              -- CR 701.35a's "its activated abilities can't be activated", which reaches a
+              -- mana ability too. Here rather than in Mana.manaSourcesGiven, because this
+              -- is what BOTH of CR 605.3a's windows consult -- sickness's position above.
+              && not (Detain.detained oid gs)
+              -- CR 101.2 over CR 605.3a's permission: an effect saying this
+              -- permanent's activated abilities can't be activated, printed (Arrest)
+              -- or stored by a resolution (Deadlock Trap). Here for detain's reason,
+              -- BOTH of CR 605.3a's windows consulting this. Asked as ManaAbility, so
+              -- a row naming NonManaAbility is no answer here.
+              && not (ActivationProhibition.prohibitedGiven (Snapshot.projected asked) (Snapshot.grants asked) (Snapshot.activationProhibitions asked) (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs)
+              -- CR 602.5's player-axis prohibition (Sen Triplets), read here for
+              -- detain's reason; CR 702.61b by contrast carves mana abilities out.
+              -- Reading the facts a row's criteria compare (Kang the Conqueror's
+              -- power-up) is a regression fence here. Asked as ManaAbility, so a row
+              -- naming NonManaAbility is no answer.
+              && not (PlayerEffect.prohibitsActivatingGiven (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs effects)
+              -- CR 602.5's printed "activate only ..." rider (CR 605.1), here for
+              -- sickness's and detain's reason: Parun.Engine.Activate refuses a mana
+              -- ability one conjunct before it reads the rider, so a rider read only
+              -- there is a rider nothing reads.
+              --
+              -- CR 109.4a and CR 113.8 make `pid` the rider's "you", which Mana
+              -- Cache's "during their turn" reads
+              -- (data/scenarios/mana/cr-605-3a-bob-pays-for-his-spell-from-alice-s-cache-and-not-from-her-workhorse.json).
+              -- CR 602.1b's other instruction, who may activate at all, is
+              -- Mana.routeAccess.
+              --
+              -- Relaxed by the grants reaching it as Parun.Engine.Activatable's is
+              -- (Elvish Refueler), which data/scenarios' elvish-refueler cases prove.
+              && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
+              then
+                Activations.MkActivations
+                  { -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
+                    -- Stalker's once each turn, whatever its life cost allows).
+                    Activations.times = leftOf (repeatsOf pid oid cost gs),
+                    Activations.claims = claimsOf board Map.empty pid oid (Cost.components cost),
+                    Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
+                    Activations.harms = harmOf pid oid ability gs,
+                    Activations.energy = energyOwedBy (Cost.components cost),
+                    Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
+                    Activations.charges = charged,
+                    Activations.chargesNext = chargedNext,
+                    Activations.counters = 0,
+                    Activations.carried = 0,
+                    Activations.rooted = rootedIn (Cost.components cost),
+                    Activations.untaps = Foldable.elem CostComponent.UntapThis (Cost.components cost),
+                    Activations.turned = leftOf (repeatsOf pid oid cost {Cost.components = filter (not . turnsOnly) (Cost.components cost)} gs),
+                    Activations.needs = Set.empty
+                  }
+              else Mana.noActivations
+   in measured
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
@@ -5745,12 +5708,11 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
 -- AbilityKind.ManaAbility is exact by CR 605.1a, which also rules out a loyalty
 -- ability: Carth the Lion, Suppression Field and Zirda, the Dawnwaker spare
 -- every activation gathered here.
-manaActivationAdjustments :: Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-manaActivationAdjustments ability pid oid gs = manaActivationAdjustmentsGiven (PlayerEffect.applying pid gs) pid ability oid gs
-
--- The same gather off a hoisted effect list; see manaActivationsGiven.
-manaActivationAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-manaActivationAdjustmentsGiven effects pid ability = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty (Game.abilityFacts AbilityKind.ManaAbility ability)
+--
+-- `effects` is `pid`'s PlayerEffect.applying list on `gs`, or the part of it a
+-- supply is charged (manaActivations).
+manaActivationAdjustments :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+manaActivationAdjustments effects pid ability = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty (Game.abilityFacts AbilityKind.ManaAbility ability)
 
 -- CR 107.3 / 602.2b: a mana ability's payment, with its printed {X} kept
 -- (`announcing`) for Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T},
@@ -5767,7 +5729,7 @@ manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (Activat
 -- across the two halves of one cost. The narrowing keeps the ability's printed
 -- {X} (`manaAbilityNarrowing`), which the cost here no longer has.
 --
--- ANY total CR 601.2f could reach (`charged`, manaActivationsOn's): the
+-- ANY total CR 601.2f could reach (`charged`, manaActivations'): the
 -- reduction's hybrid halves (CR 118.7e) and the order of several reductions are
 -- the payer's, so a cost this refuses has to be one NO resolution could have
 -- paid.
@@ -6111,10 +6073,9 @@ lifeTotalOf pid gs = case Map.lookup pid (GameState.players gs) of
 -- `statedSubstitutions`.
 canPaySomeCompletion :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
-  let (pcs, offBoard) = Projection.projectBoard gs
-      grants = Projection.controlGrants gs
-      sources = supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs
-   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost
+  let board = Snapshot.whole gs
+      sources = supplyManaSourcesGiven board pid
+   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources board pid oid total_ substitute cost
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
@@ -6149,7 +6110,7 @@ payLifeForMana perform pid life manaType = do
         )
 
 -- CR 601.2a: does the move that puts a cast on the stack leave `pid`'s supply
--- sweep on `gs` as it is? A cast's gate takes that sweep one step ahead of the
+-- sweep on `board` as it is? A cast's gate takes that sweep one step ahead of the
 -- move (Game.beingCast), and the move reaches it only through a rider read
 -- after it (ActivationRestriction.readsCastMove), a cost drawing on the card
 -- being cast (drawsOnCards), a yield priced on cards revealed from the hand
@@ -6158,13 +6119,12 @@ payLifeForMana perform pid life manaType = do
 -- the cards in a zone (Production.producesByCards). True where no route of any
 -- of Mana.candidatesGiven's carries any, the components effects add included.
 -- The projection is taken as given: Projection.projectsByCards says whether the
--- move changes it. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
--- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
-castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
-castMoveQuiet effects grants pcs off pid gs =
-  let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs off pid gs
+-- move changes it.
+castMoveQuiet :: Snapshot.Snapshot -> PlayerId.PlayerId -> Bool
+castMoveQuiet board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven board pid
       quiet oid (cost, restrictions, ability, steps) =
-        let adjustments = manaActivationAdjustmentsGiven effects pid ability oid gs
+        let adjustments = manaActivationAdjustments (Snapshot.playerRowsOf board pid) pid ability oid gs
          in not
               ( Foldable.any ActivationRestriction.readsCastMove restrictions
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
@@ -6245,9 +6205,9 @@ drawsOnCards component = case component of
 -- player could activate right now, whatever that activation itself costs.
 -- Exactly Action.legalActions' ActivateManaAbility offers, and NOT the list a
 -- payability GATE is judged against: that is supplyManaSourcesGiven below, and
--- NEITHER contains the other. `capacity` as there.
-activationManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty
+-- NEITHER contains the other.
+activationManaSourcesGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty manaActivations
 
 -- The mana sources a payability GATE is judged against, the same sweep under
 -- Mana.supplyCapacity. NEITHER list contains the other:
@@ -6262,13 +6222,10 @@ activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty
 -- CR 601.2a or CR 602.2a puts on the stack BEFORE its cost is paid, which
 -- closes CR 307.5's window. Grinning Ignus in that window is an offer that is
 -- no supply.
---
--- `capacity` is the board's CR 605.3a capacity, `manaActivationsGiven` or the
--- hoisted `manaActivationsOn`, which this narrows.
-supplyManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Sources
-supplyManaSourcesGiven capacity = Mana.supplySourcesGiven (stackedManaActivations capacity)
+supplyManaSourcesGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> Mana.Sources
+supplyManaSourcesGiven = Mana.supplySourcesGiven (stackedManaActivations manaActivations)
 
--- `manaActivationsGiven` narrowed to the routes a payment made AFTER its object
+-- `manaActivations` narrowed to the routes a payment made AFTER its object
 -- reached the stack may take: every cast (CR 601.2a) and every activation (CR
 -- 602.2a).
 --
@@ -6283,14 +6240,7 @@ supplyManaSourcesGiven capacity = Mana.supplySourcesGiven (stackedManaActivation
 -- object is already on the stack there, and
 -- ActivationRestriction.restrictionsOk reads the real one.
 stackedManaActivations :: Mana.Capacity -> Mana.Capacity
-stackedManaActivations capacity =
-  let stackedAt measure =
-        let measured = capacity measure
-         in \pcs pid oid cost restrictions ability gs ->
-              if Foldable.any ActivationRestriction.needsEmptyStack restrictions
-                then Mana.noActivations
-                else measured pcs pid oid cost restrictions ability gs
-   in midPayment stackedAt
+stackedManaActivations = midPayment . narrowedBy ActivationRestriction.needsEmptyStack
 
 -- CR 602.5e inside CR 605.3a's payment windows: a route whose rider keeps it to
 -- the priority window (ActivationRestriction.refusedMidPayment) is no route
@@ -6299,15 +6249,19 @@ stackedManaActivations capacity =
 -- its "unless any player pays {1}" from leaving a payment short: the mana a
 -- paid gate withholds was never counted as supply and never offered mid-payment.
 midPayment :: Mana.Capacity -> Mana.Capacity
-midPayment capacity measure =
-  let measured = capacity measure
-   in \pcs pid oid cost restrictions ability gs ->
-        if Foldable.any ActivationRestriction.refusedMidPayment restrictions
+midPayment = narrowedBy ActivationRestriction.refusedMidPayment
+
+-- This capacity less every route with such a rider.
+narrowedBy :: (ActivationRestriction.Type.ActivationRestriction -> Bool) -> Mana.Capacity -> Mana.Capacity
+narrowedBy refuses capacity board pid =
+  let measured = capacity board pid
+   in \measure oid cost restrictions ability ->
+        if Foldable.any refuses restrictions
           then Mana.noActivations
-          else measured pcs pid oid cost restrictions ability gs
+          else measured measure oid cost restrictions ability
 
 -- The same question given a board the CALLER has already walked. Build
--- `sources` with supplyManaSourcesGiven, under `stackedManaActivations`. The
+-- `sources` with supplyManaSourcesGiven. The
 -- components are asked over `board` after withoutForbiddenPayments has taken
 -- out what `subject` can't pay. `costClauses` is Mana.costClausesFor's answer
 -- for `subject` on `gs`.
@@ -6320,7 +6274,7 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board@(Snap
       totals = Foldable.concatMap fst completed
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
       -- Swept with the spell on the stack, as Parun.Engine.Cast.castSources is.
-      sweeping state = let onStack = Game.asSpell pid oid state; (pcs, off) = Projection.projectBoard onStack in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid onStack))) (Projection.controlGrants onStack) pcs off pid onStack
+      sweeping state = supplyManaSourcesGiven (Snapshot.whole (Game.asSpell pid oid state)) pid
       -- Delve reads the graveyard a sacrifice for mana would first fill, with a
       -- card and no token (CR 111.7). What exiles the card now may be sacrificed
       -- before it (`diverters`).
@@ -7460,12 +7414,12 @@ aimingSignature sentences pid oid gs cost =
               claimed r = Foldable.concatMap (\c -> [ofObject r (toInteger . fromEnum . (\x -> Set.member x (Claim.Type.pool c))), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
               evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (evidenceValue viewOf)] else []
               axes = Set.fromList (fmap Claim.Type.axis claims)
-              effects = PlayerEffect.applying pid gs
+              board = Snapshot.whole gs
+              effects = Snapshot.playerRowsOf board pid
               questions = PlayerEffect.targetQuestions effects (Just . viewOf) pid gs
-              capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
+              capacity = Mana.supplyCapacity (midPayment manaActivations)
               borrowed = PlayerEffect.tapForManaGrants effects gs
-              (pcs, off) = Projection.projectBoard gs
-              watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
+              watch = Mana.watchOf board
               readings = Production.readingsOf gs (Just pid)
               -- A route announcing an X is read at X = 0 alone: what it claims is
               -- the same at every X.
@@ -7473,8 +7427,8 @@ aimingSignature sentences pid oid gs cost =
                 if Set.null axes
                   then []
                   else do
-                    source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs
-                    supply <- Mana.manaSuppliesGiven 0 capacity watch readings pcs pid (borrowed source) source gs
+                    source <- Mana.manaSourcesGiven Set.empty capacity board pid
+                    supply <- Mana.manaSuppliesGiven 0 capacity watch readings board pid (borrowed source) source
                     pure (source, supply)
               -- The yield's OWN claims, narrowed per sacrifice candidate where the
               -- supply prices one (Mana.manaSuppliesGiven's fourth element).
@@ -8471,7 +8425,7 @@ announceToll pid charges = do
             (settled, _, life, _) <-
               Mana.announce
                 (PaymentSubject.ForNeither Nothing ManaNarrowing.none)
-                (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs)))
+                (midPayment manaActivations)
                 ManaSpending.AsProduced
                 pid
                 tag
@@ -9350,12 +9304,10 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
           Nothing -> sourcesPass refused activated
       sourcesPass refused activated = do
         gs <- State.get
-        let covered = Maybe.isJust (settlement (Mana.lifeNeededGiven subject windowCapacity spending grants pcs off pid cost gs) gs)
-            -- One projection per pass, shared by the settlement, the enumeration
-            -- and the interchangeability test rather than computed again:
-            -- Mana.manaSources is this same call.
-            (pcs, off) = Projection.projectBoard gs
-            grants = Projection.controlGrants gs
+        let covered = Maybe.isJust (settlement (Mana.lifeNeededGiven subject windowCapacity spending board pid cost) gs)
+            -- One snapshot per pass, shared by the settlement, the enumeration
+            -- and the interchangeability test rather than taken again.
+            board = Snapshot.whole gs
             -- CR 605.3a offers every source, and this window narrows it by CR
             -- 605.3c alone: the ABILITY mid-activation is off this window and
             -- every window nested inside it, while the permanent's other mana
@@ -9367,12 +9319,11 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
             -- for the payment, a tap changing the board. The payer controls
             -- every mana ability activated here (CR 113.8), so the capacity's
             -- own `pid` is this one.
-            effects = PlayerEffect.applying pid gs
-            windowCapacity = midPayment (manaActivationsGiven effects)
+            windowCapacity = midPayment manaActivations
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
             -- open, and `refused` is not handed down to a nested window.
-            offered = Mana.manaSourcesGiven (Set.union inFlight refused) (midPayment (manaActivationsFor grants (ActivationProhibition.gathered gs) effects pcs off pid gs)) grants pcs off effects pid gs
+            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity board pid
         case offered of
           [] -> shut activated
           -- CR 724.7: no more mana could be spent on the play. The scenario
@@ -9380,7 +9331,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
           -- it.
           _ | covered && Decide.landManaOnly pid gs -> shut activated
           candidate : rest -> do
-            answer <- chooseSource covered cost pid (Interchangeable.representatives picked pcs gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
+            answer <- chooseSource covered cost pid (Interchangeable.representatives picked (Snapshot.projected board) gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
             case answer of
               Nothing -> shut activated
               Just oid -> do
@@ -9426,7 +9377,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
         (residual, residualSpending, chosenLife) <- case paidFor of
           Just (oid, _) | not (Set.null colors) -> Mana.chooseLifeForSymbols colors clauses spending budget pid oid (Mana.Type.MkMana available) unsubstituted
           _ -> pure (unsubstituted, spending, 0)
-        case Mana.plan clauses residualSpending (if Mana.spendsLife residualSpending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) residualSpending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
+        case Mana.plan clauses residualSpending (if Mana.spendsLife residualSpending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment manaActivations) residualSpending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
           Nothing -> pure (False, extra, 0, shutWindow)
           Just (steps, life) -> do
             (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending residualSpending clauses) steps (Mana.Type.MkMana available)
@@ -9820,17 +9771,17 @@ tapForManaWith perform window singled inFlight refused activator oid = do
       -- {B}{R}{G}" fills the whole table's.
       let controller = activator
           -- ONE gather of the player's effects for the grants and for every option
-          -- this permanent offers, rather than one per option: `manaActivations`
-          -- would take its own, and that walk is the shape #1073 was about.
-          effects = PlayerEffect.applying controller gs
+          -- this permanent offers, rather than one per option, off the snapshot
+          -- (#1073).
+          board = Snapshot.each gs
+          effects = Snapshot.playerRowsOf board controller
           borrowed = PlayerEffect.tapForManaGrants effects gs oid
           access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
           -- And one supply sweep, off which each option costing mana is judged:
           -- a source of any combination of colors has one per combination.
-          (pcs, off) = Projection.projectEach gs
-          capacity = window (manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects pcs off controller gs)
-      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer pcs controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Production.manaOptionsOf (Just activator) oid gs) of
+          measured = window manaActivations board controller Mana.ForOffer
+      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (measured oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option)) > 0) (Production.manaOptionsOf (Just activator) oid gs) of
         [] -> pure (False, noActivations, [], everyRoute)
         first : rest -> do
           -- CR 106.3 / 608.2d: the activator picks the route and the mana for
@@ -9845,13 +9796,13 @@ tapForManaWith perform window singled inFlight refused activator oid = do
           chosen <- chooseManaYield controller oid (distinctOn ownPart (fmap Production.undecided (first :| rest))) gs
           let alike = filter (\option -> ownPart (Production.undecided option) == ownPart chosen) (first : rest)
           -- CR 601.2f, reached by CR 602.2b: what is paid is the TOTAL the gate
-          -- above measured through `capacity`. Off ONE gather
+          -- took as `measured`. Off ONE gather
           -- (`manaActivationAdjustments`), so the offer and the payment cannot
           -- read different reducers. `gs` is still current: chooseManaYield
           -- only prompts.
-          let gathered = manaActivationAdjustments (ManaOption.ability chosen) controller oid gs
+          let gathered = manaActivationAdjustments effects controller (ManaOption.ability chosen) oid gs
               printedX = hasVariable (ManaOption.cost chosen)
-              payableOf cost x = Activations.times (capacity Mana.ForOffer pcs controller oid (substituteX x cost) (ManaOption.restrictions chosen) (ManaOption.ability chosen) gs) > 0
+              payableOf cost x = Activations.times (measured oid (substituteX x cost) (ManaOption.restrictions chosen) (ManaOption.ability chosen)) > 0
           -- CR 601.2b through CR 602.2b: the activation cost's {X} is announced
           -- first, bounded by what the gate above measures (Prompt.ChooseX),
           -- and bound under Binding.variableX for the yield's price below
@@ -10211,7 +10162,7 @@ payActivation perform picked inFlight pid oid named narrowing lent cost = do
   --
   -- withoutForbiddenPayments on the board the window left, as
   -- paySubstitutingReadingThen reads it: Yasharn, Implacable Earth's reach past
-  -- manaActivationsOn's gate, which a Dryad Arbor beside Ashnod's Altar passes.
+  -- manaActivations' gate, which a Dryad Arbor beside Ashnod's Altar passes.
   -- Its scenario under data/scenarios/yasharn-implacable-earth proves it.
   allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
   (outcome, kept) <- case allowed of

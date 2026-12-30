@@ -17,10 +17,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Mana as Engine.Mana
-import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
 import qualified Parun.Engine.Production as Production
-import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -200,11 +197,10 @@ paymentSource pid owed candidates gs =
 -- (Mana.canPayCommittingGiven).
 payability :: PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], ManaCost.ManaCost -> [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool)
 payability pid gs =
-  let (pcs, off) = Projection.projectBoard gs
-      grants = Projection.View.controlGrants gs
-      swept = Engine.Mana.supplySourcesGiven Engine.Cost.manaActivations grants pcs off pid gs
+  let board = Snapshot.whole gs
+      swept = Engine.Mana.supplySourcesGiven Engine.Cost.manaActivations board pid
       clauses = Engine.Mana.costClausesFor ManaSpending.AsProduced (Engine.Mana.sourceClauses swept) pid (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
-      sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations grants pcs off (Engine.PlayerEffect.applying pid gs) pid gs
+      sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations board pid
       tapped oid = Claim.MkClaim {Claim.axis = ClaimAxis.Tapping, Claim.pool = Set.singleton oid, Claim.count = 1, Claim.selection = Nothing}
       pays cost aside pool = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pid mempty {Commitment.claims = fmap tapped aside} cost (Engine.Mana.setPool pid (Mana.MkMana pool) gs)
    in (sources, pays)
