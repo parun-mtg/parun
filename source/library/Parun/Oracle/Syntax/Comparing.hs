@@ -23,7 +23,6 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 
@@ -42,10 +41,8 @@ difference :: Condition.Condition -> Maybe Quantity.Quantity
 difference c =
   let minus a b = Just (Count.sum_ (a, Quantity.Arithmetic (Arithmetic.Negate b)))
    in case c of
-        Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)) -> minus (Quantity.Literal (k + 1)) q
         Condition.Compares (Compares.MkCompares q Comparison.LessThan k) -> minus k q
         Condition.Compares (Compares.MkCompares q Comparison.GreaterThan k) -> minus q k
-        Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus k (Quantity.Literal 1))))) -> minus q k
         _ -> Nothing
 
 -- | A condition after which "the difference" is that of its numbers.
