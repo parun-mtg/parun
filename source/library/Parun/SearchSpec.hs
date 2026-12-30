@@ -27,6 +27,7 @@ import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
@@ -60,6 +61,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DataRoot as DataRoot
@@ -68,6 +70,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -585,7 +588,7 @@ spec s registry =
 
         Spec.it s "CR 107.3a the search bot with two Swamps, having activated Crypt Rats for X = 0, searches it again for X = 1 and 2 alone, and not at all with no Swamp" $ do
           let valued asked action = Set.fromList $ do
-                (_, line) <- NonEmpty.toList (Search.aimed S.alice (Asked.game asked) action)
+                (_, line) <- Search.aimed S.alice (Asked.game asked) action
                 Search.Valued _ value <- foldMap NonEmpty.toList line
                 pure value
               offered asked = case Asked.prompt asked of
@@ -617,6 +620,94 @@ spec s registry =
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+
+        Spec.it s "the search bot keeps Moment of Triumph rather than cast it for 2 life alone, and casts it on its Grizzly Bears blocking a Hill Giant, flat or by an information-set tree" $ do
+          let bears = ["Grizzly Bears"]
+              main hers = pumping s registry "Moment of Triumph" S.alice S.precombatMain hers bears (\_ _ gs -> gs)
+          resting <- main bears
+          alone <- main []
+          blocking <- pumping s registry "Moment of Triumph" S.bob (Phase.Combat CombatStep.DeclareBlockers) bears ["Hill Giant"] (flip (fighting S.alice))
+          Foldable.for_ ((,) <$> [SearchMethod.Flat, SearchMethod.InformationSet] <*> [2, 8]) $ \(method, samples) -> do
+            let deciding asked = traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method, SearchBudget.samples = samples} Weights.neutral asked) [1 .. 8]
+            kept <- traverse deciding [alone, resting]
+            Spec.assertEqWith s ("a pass in every seed, without a creature and with, " <> show (method, samples)) kept (fmap (Action.Pass <$) kept)
+            used <- deciding blocking
+            Spec.assertBool s (Foldable.all isCast used) ("cast in every seed, " <> show (method, samples))
+
+        Spec.it s "a pump spell squanders its card where it helps no creature of its caster's" $ do
+          let moment = "Moment of Triumph"
+              combat = Phase.Combat
+              still _ _ gs = gs
+              attacking = fighting S.bob
+              attacked mine his = fighting S.alice his mine
+              unblocked life _ his = withLife life . fighting S.alice his []
+              again gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.remaining = Seq.singleton (combat CombatStep.CombatDamage)}}
+              -- What is cast in which phase, how the board stands, and
+              -- whether the card is squandered whatever the target, on
+              -- Alice's Grizzly Bears and on Bob's.
+              table =
+                [ ("no creature fighting", moment, S.precombatMain, still, (True, True, True)),
+                  ("at 5 life, nothing coming", moment, S.precombatMain, \_ _ -> withLife 5, (True, True, True)),
+                  ("hers attacking", moment, combat CombatStep.DeclareAttackers, \mine _ -> attacking mine [], (False, False, True)),
+                  ("hers blocking", moment, combat CombatStep.DeclareBlockers, attacked, (False, False, True)),
+                  ("CR 510.3 damage dealt", moment, combat CombatStep.CombatDamage, attacked, (True, True, True)),
+                  ("CR 510.4 a second damage step to come", moment, combat CombatStep.CombatDamage, \mine his -> again . attacked mine his, (False, False, True)),
+                  ("his attacking her, 6 life left", moment, combat CombatStep.DeclareAttackers, unblocked 8, (True, True, True)),
+                  ("his attacking her, 5 life left", moment, combat CombatStep.DeclareAttackers, unblocked 7, (False, False, False)),
+                  ("Giant Growth, his attacking her, 5 life left", "Giant Growth", combat CombatStep.DeclareAttackers, unblocked 7, (True, True, True)),
+                  ("Giant Growth, no creature fighting", "Giant Growth", S.precombatMain, still, (True, True, True)),
+                  ("CR 307.1 Monstrous Growth, a sorcery", "Monstrous Growth", S.precombatMain, still, (False, False, True)),
+                  ("CR 307.1 Monstrous Growth after combat", "Monstrous Growth", Phase.PostcombatMain, still, (True, True, True)),
+                  ("CR 702.85a Violent Outburst, which cascades", "Violent Outburst", S.precombatMain, still, (False, False, False)),
+                  ("CR 702.27a Elvish Fury, which may be bought back", "Elvish Fury", S.precombatMain, still, (False, False, False)),
+                  ("CR 603.2 Lumaret's Favor, which triggers when cast", "Lumaret's Favor", S.precombatMain, still, (False, False, False)),
+                  ("CR 702.34a Giant Growth from a graveyard", "Giant Growth", S.precombatMain, \_ _ gs -> gs {GameState.objects = fmap (\object -> if Object.zone object == Zone.Hand then object {Object.zone = Zone.Graveyard} else object) (GameState.objects gs)}, (False, False, False)),
+                  ("CR 601.3 Warrior's Stand, castable only when attacked", "Warrior's Stand", S.precombatMain, still, (False, False, False)),
+                  ("CR 716.3d Shield's Might, Garenbrig Carver to cast later", "Garenbrig Carver", S.precombatMain, still, (False, False, False)),
+                  ("Glorious Charge, no creature fighting", "Glorious Charge", S.precombatMain, still, (True, True, True)),
+                  ("Glorious Charge, hers attacking", "Glorious Charge", combat CombatStep.DeclareAttackers, \mine _ -> attacking mine [], (False, False, False)),
+                  ("Shock, no pump", "Shock", S.precombatMain, still, (False, False, False))
+                ]
+          Foldable.for_ table $ \(what, name, phase, change, expected) -> do
+            gs <- fmap Asked.game (pumping s registry name S.alice phase ["Grizzly Bears"] ["Grizzly Bears"] change)
+            let at pid = [Search.Targeted (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList (fmap Recipient.ToCreature (creaturesOf pid gs))))]
+                judged steps = fmap (\action -> Search.squanders S.alice gs action steps) (castsInHand gs)
+            Spec.assertEqWith s what (judged [], judged (at S.alice), judged (at S.bob)) (let (whatever, hers, his) = expected in ([whatever], [hers], [his]))
+            Spec.assertEqWith s (what <> ", searched whatever the target") (Search.options S.alice gs (castsInHand gs)) (let (whatever, _, _) = expected in if whatever then [] else castsInHand gs)
+
+        Spec.it s "CR 601.2c Tandem Tactics squanders its card aimed at nothing" $ do
+          gs <- fmap Asked.game (pumping s registry "Tandem Tactics" S.alice (Phase.Combat CombatStep.DeclareAttackers) ["Grizzly Bears"] [] (\mine _ -> fighting S.bob mine []))
+          let announced = do
+                (_, line) <- foldMap (Search.aimed S.alice gs) (castsInHand gs)
+                Search.Announced counts <- foldMap NonEmpty.toList line
+                pure (Foldable.sum counts)
+          Spec.assertEqWith s "the numbers of targets of the lines searched" announced [1]
+
+        Spec.it s "CR 601.2c a pump spell's targets searched past its announcement are its caster's creatures it would help" $ do
+          gs <- fmap Asked.game (pumping s registry "Moment of Triumph" S.alice (Phase.Combat CombatStep.DeclareAttackers) ["Grizzly Bears"] ["Grizzly Bears"] (\mine _ -> fighting S.bob mine []))
+          let lines' = foldMap (\action -> Search.onward S.alice (Search.MkAiming gs action [] []) gs) (castsInHand gs)
+          Spec.assertEqWith s "the lines left" lines' [pure (Search.Targeted (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList (fmap Recipient.ToCreature (creaturesOf S.alice gs)))))]
+
+        Spec.it s "CR 117.1a a pump spell answers what may harm its caster's creature or kill its caster" $ do
+          let atBears mine = Just (Recipient.ToCreature <$> mine)
+              atHer _ = Just [Recipient.ToPlayer S.alice]
+              table :: [(String, String, [ObjectId.ObjectId] -> Maybe [Recipient.Recipient], Integer, Bool)]
+              table =
+                [ ("Shock at her Bears", "Shock", atBears, 20, False),
+                  ("Shock at her, 6 life left", "Shock", atHer, 8, True),
+                  ("Shock at her, 5 life left", "Shock", atHer, 7, False),
+                  ("CR 107.3 Blaze at her, for an X", "Blaze", atHer, 20, False),
+                  ("Pyroclasm", "Pyroclasm", const Nothing, 20, False),
+                  ("Divination", "Divination", const Nothing, 20, True),
+                  ("Hill Giant", "Hill Giant", const Nothing, 20, True)
+                ]
+          Foldable.for_ table $ \(what, name, target, life, expected) -> do
+            printing <- S.printingOf s registry name
+            gs <- fmap Asked.game . pumping s registry "Moment of Triumph" S.alice S.precombatMain ["Grizzly Bears"] [] $ \mine _ gs ->
+              let (oid, stacked) = S.spellOnStack printing S.bob gs
+                  bound = Binding.fromChoices (foldMap (Map.singleton (SlotName.MkSlotName (Text.pack "target")) . Set.fromList) (target mine)) Nothing (Seq.singleton (ModeIndex.MkModeIndex 0))
+               in withLife life stacked {GameState.objects = Map.adjust (\object -> object {Object.bindings = bound}) oid (GameState.objects stacked)}
+            Spec.assertEqWith s what (fmap (\action -> Search.squanders S.alice gs action []) (castsInHand gs)) [expected]
 
         Spec.it s "a pump is premature while what it pumps neither attacks nor blocks, unless waiting would lose it something" $ do
           let judged name others change = do
@@ -1412,6 +1503,40 @@ beginning s registry step hand permanents = do
       bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.library = library}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice (Phase.Beginning step))
   alicesPriority s gs
+
+-- Alice's priority decision in this phase of `active`'s turn, this card in her
+-- hand beside the lands to cast it, these creatures hers and these Bob's,
+-- settled, the game changed first by their ids.
+pumping :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> PlayerId.PlayerId -> Phase.Phase -> [String] -> [String] -> ([ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState) -> m (Asked.Asked GameState.GameState Action.Action)
+pumping s registry card active phase hers his change = do
+  let library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))
+      creatures side = zipWith (\i name -> S.settled (side <> show i) name) [1 :: Int ..]
+      alice = (S.battlefield S.alice (creatures "hers" hers <> fmap S.cardSetup ["Plains", "Plains", "Forest", "Mountain"])) {Seat.hand = Seq.singleton (S.cardSetup card), Seat.library = library}
+      bob = (S.battlefield S.bob (creatures "his" his)) {Seat.library = library}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) active phase)
+  alicesPriority s (change (creaturesOf S.alice gs) (creaturesOf S.bob gs) gs)
+
+-- The creatures a player controls.
+creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+creaturesOf pid gs = filter (\oid -> Projection.View.controllerOf oid gs == Just pid && Set.member CardType.Creature (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (Set.toList (GameState.battlefield gs))
+
+-- These creatures attacking that player, each blocked by these.
+fighting :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+fighting defender attackers blockers gs =
+  let turn = GameState.turn gs
+      combat = (TurnRegisters.combat turn) {Combat.attackers = Map.fromList (fmap (\oid -> (oid, AttackTarget.OfPlayer defender)) attackers), Combat.blockers = Map.fromList (fmap (\oid -> (oid, Set.fromList blockers)) attackers)}
+   in gs {GameState.turn = turn {TurnRegisters.combat = combat}}
+
+-- Alice at this life total.
+withLife :: Integer -> GameState.GameState -> GameState.GameState
+withLife life gs = gs {GameState.players = Map.adjust (\player -> player {Player.life = life}) S.alice (GameState.players gs)}
+
+-- Each card in Alice's hand cast face up, under its front face's name.
+castsInHand :: GameState.GameState -> [Action.Action]
+castsInHand gs = do
+  oid <- foldMap Foldable.toList (Map.lookup S.alice (GameState.hand gs))
+  face <- Foldable.toList (Engine.Game.faceOf oid gs)
+  pure (Action.Cast oid (Face.name face) Facing.FaceUp)
 
 -- The search bot's budget unless told otherwise, by `method`, with finals.
 convinced :: SearchMethod.SearchMethod -> SearchBudget.SearchBudget
