@@ -2152,10 +2152,10 @@ castBanContext pid source amount oid gs = amountFramed pid source amount oid gs 
 -- as the total is determined. ChangeSource reads it against the row's SOURCE
 -- (CR 113.7) with `targetPerspective`'s "you", or against the object paying
 -- where the row names no source. PaidFor reads it against the spell or
--- activation source `oid`, with the paying player `pid` as "you" (CR 109.5).
--- Still framed by the row's source, so its choices reach the count (CR 607.2d).
--- Parun.CostSpec proves both. A negative or undeterminable count applies the
--- change no times.
+-- activation source `oid`, with the paying player `pid` as "you" (CR 109.5; Hum
+-- of the Radix). Still framed by the row's source, so its choices reach the
+-- count (CR 607.2d; Seal of the Guildpact). Parun.CostSpec proves both. A
+-- negative or undeterminable count applies the change no times.
 perEachCount :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural
 perEachCount pid oid gs source countedAgainst quantity =
   let (context, against) = case countedAgainst of
@@ -4625,7 +4625,9 @@ prohibitsLosingLife cause pid gs =
 
 -- CR 121.3 / 614.17: does an effect say this player can't draw another card?
 -- Read AHEAD of the draw's proposal, since CR 614.17c lets no replacement effect
--- modify an event that can't happen. data/scenarios/cant-draw proves each.
+-- modify an event that can't happen (data/scenarios/cant-draw's
+-- "cr-121-3-a-player-who-can-t-draw-is-not-offered-a-draw" and
+-- "cr-614-17c-a-draw-that-can-t-happen-is-not-replaced").
 prohibitsDrawing :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsDrawing = prohibitsMore LimitedAct.Draw 1
 
