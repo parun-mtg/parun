@@ -142,7 +142,7 @@ plottable snapshot pid gs =
 plot :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 plot perform pid oid printed = do
   before <- State.get
-  Monad.when (canPlot (Snapshot.onDemand before) pid oid printed before) $ do
+  Monad.when (canPlot (Snapshot.each before) pid oid printed before) $ do
     let (adjustments, cost) = plotCost pid oid printed before
     exiled <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
     -- The payment names the card by `oid`, as `before` -- the board its X and
