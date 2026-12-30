@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -27,6 +28,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Chooser as Chooser
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -147,6 +149,8 @@ fromGraveyards =
         relation <- [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer]
         n <- numbers
         [taking n (relation == PlayerRelation.You) Nothing (Reference.inSlot (Reference.targetCard relation n))]
+      -- Not all from one.
+      several = [taking Oracle.Filter.Plural False Nothing (Reference.inSlot (Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " from graveyards" Oracle.Filter.Plural))]
       kindred = [taking Oracle.Filter.Plural True Nothing Reference.kindredCards]
       theirs = fmap (\n -> taking n False Nothing (Reference.inSlot (Reference.targetCardOfTheirs n))) numbers
       others = do
@@ -162,7 +166,13 @@ fromGraveyards =
       -- A source that has left is not "~" but the card it became, "it".
       named = Grammar.choice [Grammar.admitting (\s _ -> Maybe.isNothing (Scope.departed s)) Reference.source, Grammar.admitting (\s slot -> slot == Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) (Reference.pronoun "it")]
       itself = taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.after named " from your graveyard"))
-   in Grammar.choice (targets <> kindred <> theirs <> others <> every <> [itself])
+      -- "All creature cards from target player's graveyard".
+      possessed =
+        Grammar.embed
+          (\(f, slot) -> buried (ZoneScope.InSlot slot) f)
+          (\r -> case r of ObjectRef.EachCardInGraveyard e | ZoneScope.InSlot slot <- EachCardInGraveyard.graveyards e, EachCardInGraveyard.filter e /= Filter.And [] -> Just (EachCardInGraveyard.filter e, slot); _ -> Nothing)
+          (Grammar.both (Grammar.before "all " (Grammar.after (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))) " from ")) (Grammar.after (Reference.possessed (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender])) " graveyard"))
+   in Grammar.choice (targets <> several <> kindred <> theirs <> others <> every <> [taking Oracle.Filter.Plural False Nothing (Reference.forgetting possessed), itself])
 
 -- | Cards another ability of the source has exiled (CR 607.2a).
 fromExile :: Grammar Taken
@@ -184,6 +194,27 @@ fromExile =
           taking n False Nothing (Reference.forgetting (Exiled.every n))
         ]
    in Grammar.choice (foldMap from numbers)
+
+-- | Cards an instruction before moved: "a creature card put into a graveyard this
+-- way".
+thisWay :: Grammar Taken
+thisWay =
+  let one n = Grammar.choice [Doing.taken (picked n), Doing.every n]
+      -- "They" are those taken.
+      noted = Reference.noting (\t s -> s {Scope.plural = number t == Oracle.Filter.Plural || several (ref t)})
+      several r = case r of
+        ObjectRef.EachCardFromAmong _ -> True
+        _ -> False
+   in noted (Reference.forgetting (Grammar.choice ((\n mine -> taking n mine Nothing (one n)) Functor.<$> numbers <*> [False, True])))
+
+-- | The one such card there may be, which only then is taken, in the last words
+-- given.
+recovered :: String -> Grammar Taken
+recovered final =
+  Reference.noting (\_ s -> s {Scope.plural = False}) . Reference.forgetting . Grammar.choice $
+    [ taking Oracle.Filter.Singular False Nothing (Doing.recovered final),
+      taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Doing.recovered (final <> " from your graveyard"))
+    ]
 
 -- | Cards you pick from your hand.
 fromHand :: Grammar Taken
@@ -339,6 +370,11 @@ move manner =
             Grammar.before "return " (from fromExile returned),
             Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
+            Grammar.before "return " (from thisWay returned),
+            Grammar.before "put " (from thisWay laid),
+            Grammar.before "exile " (from thisWay exiled),
+            from (recovered "return it") returned,
+            from (recovered "put it") laid,
             Scope.rarely foremost,
             -- A card chosen in your graveyard, or the source where its ability
             -- functions there.
@@ -390,6 +426,7 @@ picking e = case e of
   Effect.MoveToZone m -> case MoveToZone.ref m of
     ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c)
     ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c)
+    ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c)
     _ -> Nothing
   _ -> Nothing
 
@@ -407,6 +444,7 @@ loosen e = case e of
          in case MoveToZone.ref m of
               ObjectRef.ChosenCardInGraveyard c -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.ChosenCardInGraveyard c {ChosenCardInGraveyard.count = upToOne}})
               ObjectRef.ChosenCardInHand c -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.ChosenCardInHand c {ChosenCardInHand.count = upToOne}})
+              ObjectRef.ChosenCardFromAmong c -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.ChosenCardFromAmong c {ChosenCardFromAmong.count = upToOne}})
               _ -> Nothing
   _ -> Nothing
 

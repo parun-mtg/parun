@@ -333,9 +333,14 @@ copying =
           [ one ["it"],
             Scope.rarely (one ["that card", "the exiled card"]),
             -- Each card such an ability has exiled is copied (CR 607.3).
-            linked (Grammar.exactly "the exiled card" (pile, CastRepetition.AnyNumber)),
+            linked (Grammar.admitting (\s _ -> Maybe.isNothing (Scope.outcast s)) (Grammar.exactly "the exiled card" (pile, CastRepetition.AnyNumber))),
+            granted,
             linked (Grammar.exactly ("a card exiled with " <> Reference.self) (pile, CastRepetition.Once))
           ]
+      -- The one card the words around this quotation exiled.
+      granted =
+        let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "the exiled card" (ObjectRef.AtGrant (ObjectRef.InSlot slot), CastRepetition.Once)]) (Scope.outcast s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the exiled card"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
       joints = Grammar.choice (Grammar.word ". you may" : fmap (Scope.rarely . Grammar.word) [", then you may", ", and you may", ". if you do, you may"])
       -- "Copy each card exiled with ~. You may cast any number of the copies".
       several =

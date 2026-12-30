@@ -122,7 +122,7 @@ instruction mood =
   let wordings = case mood of
         Mood.Stated -> stated <> statements mood <> commands mood
         Mood.Offered ->
-          [ Pile.instruction Pile.Offered,
+          [ Doing.housed (Pile.instruction Pile.Offered),
             Grammar.only Pile.turned
           ]
             <> commands mood
@@ -199,8 +199,8 @@ stated =
     Grammar.only Static.unlimited,
     Changing.licid,
     Control.surrendered,
-    Pile.instruction Pile.Told,
-    Pile.instruction Pile.Allowed
+    Doing.housed (Pile.instruction Pile.Told),
+    Doing.housed (Pile.instruction Pile.Allowed)
   ]
 
 -- | What is said of someone or something: "you gain 3 life", "target creature
@@ -381,6 +381,7 @@ sentence =
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only (Doing.severally together),
+          Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
           -- "It" in a sentence after is of the event, and so a part of the ability.
@@ -538,6 +539,8 @@ units place =
         (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
+        spanning 1 (Grammar.only (Conditional.repeating sentence)),
+        spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told]))),
         spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless])),
         spanning 2 (Payment.priceLast sooner unless),
         spanning 1 (Grammar.only (Payment.answered sentences)),

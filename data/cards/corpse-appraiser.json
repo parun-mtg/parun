@@ -105,11 +105,7 @@
                           },
                           "slot": "looked"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -125,11 +121,7 @@
                           },
                           "zone": "Hand"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {

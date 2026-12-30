@@ -688,16 +688,19 @@ targetCardIn graveyards together place number =
 -- | A target card exiled by another ability of the source, " exiled with ~"
 -- (CR 607.2a).
 targetCardExiled :: Oracle.Filter.Number -> Grammar SlotName.SlotName
-targetCardExiled number =
+targetCardExiled = targetCardAway (Filter.IsExiledWithSource ExiledPile.OwnAbilities) (" exiled with " <> self)
+
+-- | A target card in exile, with what else is so of it and the words for that.
+targetCardAway :: Noun.Conjunct -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardAway linked place number =
   let phrase = Noun.phrase Noun.Card number
-      linked = Filter.IsExiledWithSource ExiledPile.OwnAbilities
       with t = t {TargetSlot.filter = Just (Noun.conjunction (foldMap Noun.conjuncts (TargetSlot.filter t) <> [linked]))}
       without t = do
         fs <- fmap Noun.conjuncts (TargetSlot.filter t)
         Monad.guard (Foldable.elem linked fs)
         let rest = List.delete linked fs
         Just t {TargetSlot.filter = if Foldable.null rest then Nothing else Just (Noun.conjunction rest)}
-      described g = Grammar.embed with without (Grammar.after (single (Grammar.partials [pooled Pool.CardsInExile []] g)) (" exiled with " <> self))
+      described g = Grammar.embed with without (Grammar.after (single (Grammar.partials [pooled Pool.CardsInExile []] g)) place)
    in noting (\_ s -> s {Scope.called = [Text.pack "card"]}) . naming number . announced $ countedSlot number (described phrase) (described (other phrase))
 
 -- | The most several objects may come to together: "with total mana value 3 or
