@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
@@ -21,6 +22,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.EntryRefusal as EntryRefusal
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -160,9 +162,11 @@ conjure pid card copied dest position = do
 -- 603.6a's trigger scan read the duplicated values rather than the printed
 -- ones.
 --
--- Not written where the minted card has those values already: a stamp is one
--- set of values, and would hide the card's other half or face
--- (docs/decisions/whether-a-duplicate-of-a-two-sided-card-has-both-sides.md).
+-- Not written where the minted card has those values already, on either face of
+-- a double-faced card: a stamp is one set of values, and would hide the card's
+-- other half or face. So a duplicate of a permanent with its back face up shows
+-- its front (CR 712.6a,
+-- docs/decisions/whether-a-duplicate-of-a-two-sided-card-has-both-sides.md).
 -- What the snapshot leaves out, and what it is of a face-down or prototyped
 -- permanent:
 -- docs/decisions/whether-a-duplicate-keeps-the-originals-perpetual-changes.md,
@@ -170,9 +174,14 @@ conjure pid card copied dest position = do
 markDuplicate :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.Game ()
 markDuplicate oid snapshot =
   State.modify' $ \g ->
-    if Copy.copiedSnapshot oid g == snapshot
-      then g
-      else g {GameState.objects = Map.adjust (\o -> o {Object.duplicate = Just snapshot}) oid (GameState.objects g)}
+    let onObject f = g {GameState.objects = Map.adjust f oid (GameState.objects g)}
+        doubleFaces = case Game.cardOf oid g of
+          Just card | Card.isDoubleFaced card -> fmap (Just . Face.name) (Foldable.toList (Card.Type.faces card))
+          _ -> []
+        ownValues = fmap (\shown -> Copy.copiedSnapshot oid (onObject (\o -> o {Object.face = shown}))) (Nothing : doubleFaces)
+     in if Foldable.elem snapshot ownValues
+          then g
+          else onObject (\o -> o {Object.duplicate = Just snapshot})
 
 -- CR 114.2: a player gets an emblem with the given abilities, put into the
 -- command zone and both owned and controlled by them. CR 613.7a: its entry
