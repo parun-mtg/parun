@@ -171,6 +171,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PayGate as PayGate
@@ -188,6 +189,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.Quantity as Quantity
@@ -2710,6 +2712,13 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "no second without a first" (Foldable.length (Ability.parse permanent (Text.pack "{t}: destroy a second target creature."))) 0
     -- CR 122.5: none from the creature they move onto.
     Spec.assertEqWith s "from others" (movers "{t}: put a stun counter on target creature. then move any number of counters from among creatures you control onto that creature.") [ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not (Filter.IsBound (slot "target"))])]
+    -- Only a permanent with a counter has a kind to choose, and what has that kind
+    -- gets none where the words say so.
+    Spec.assertEqWith s "only where lacking" (Maybe.mapMaybe (\e -> case e of Effect.PutCounterOfEachKind c -> Just (PutCounterOfEachKind.onlyLacking c); _ -> Nothing) (effects "whenever ~ attacks, choose a counter on a permanent you control. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it.")) [True]
+    Spec.assertEqWith s "one with a counter" (Maybe.mapMaybe (\e -> case e of Effect.ChoosePermanents c -> Just (ChosenPermanents.filter (ChoosePermanents.permanents c)); _ -> Nothing) (effects "{2}: choose a kind of counter on a creature you control. put a counter of that kind on each other creature you control.")) [Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.HasCountersOfAnyKind]]
+    -- CR 702.62b.
+    let timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
+    Spec.assertEqWith s "a time counter on either" (modes "{t}: put two time counters on target permanent with a time counter on it or suspended card." >>= fmap TargetSlot.filter . Map.elems . Mode.targetSlots) [Just (Filter.Or [Filter.And [Filter.IsInZone Zone.Battlefield, timed], Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]])]
     Spec.assertEqWith s "without one" (conditions "{t}: untap ~. then if it doesn't have a charge counter on it, draw a card.") [Condition.Compares (Compares.MkCompares charges Comparison.Exactly (Quantity.Literal 0))]
     -- Fewer than five left over count for nothing.
     Spec.assertEqWith s "each five" (Maybe.mapMaybe (\e -> case e of Effect.TakeExtraTurn x -> Just (TakeExtraTurn.count x); _ -> Nothing) (effects "remove all +1/+1 counters from ~: for each five counters removed this way, take an extra turn after this one.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot Target.removedCountersSlot) (Quantity.Literal 5)))]
