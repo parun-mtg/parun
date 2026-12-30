@@ -1,12 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- CR 602.5: the reader of Parun.Types.ActivationRestriction, and the only
--- module that may CASE on it: a classification, not an effect's identity.
+-- CR 602.5: what each clause of Parun.Types.ActivationRestriction asks of the
+-- board: a classification, not an effect's identity.
 --
 -- ITS OWN module, below Parun.Engine.Cost, because CR 605.3a's windows are
 -- served from Cost.manaActivations, which cannot import Parun.Engine.Activate.
--- The window readers live in Parun.Engine.Turn for the same reason,
--- Parun.Engine.Combat importing Parun.Engine.Cost.
+-- The window readers live in Parun.Engine.Turn for the same reason.
 module Parun.Engine.ActivationRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -55,13 +54,9 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- player who has it, and CR 605.3a's windows are a PERMISSION to activate
 -- outside priority.
 --
--- CASTING PROHIBITIONS ARE NOT CONSULTED, by any clause (CR 307.5; CR 601.3 is
--- about beginning to CAST a spell), so this never reaches for
--- Parun.Types.CastingRestriction, whose arms are spelled the same way.
---
--- This gate makes the ability un-OFFERED, and Engine.priorityLoop makes that
--- binding by rejecting an action the interpreter was not offered (#219). On the
--- mana path it also makes the source unpayable.
+-- CASTING PROHIBITIONS ARE NOT CONSULTED, by any clause (CR 307.5), so this
+-- never reaches for Parun.Types.CastingRestriction, whose arms are spelled the
+-- same way.
 --
 -- THE ABILITY rides along because CR 602.5b's counted rider is about the
 -- ability and not only about the object, and the source may hold two. Nothing
@@ -70,62 +65,39 @@ restrictionsOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbil
 restrictionsOk pid srcId ability restrictions gs = Foldable.all (restrictionMet pid srcId ability gs) restrictions
 
 -- Does the game state satisfy this one printed clause?
---
--- The SOURCE's id rides along for the OnlyIf arm and both counted ones: CR
--- 602.5's board condition is a Parun.Types.Condition, and
--- Parun.Engine.Condition.holds evaluates every Quantity in one against an object,
--- while CR 602.5b's two counted riders are keyed to it. Every other arm reads a
--- phase, a turn or the combat record and ignores it.
 restrictionMet :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ActivationRestriction.ActivationRestriction -> Bool
 restrictionMet pid srcId ability gs restriction =
   let -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the source.
       named = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) srcId) gs
    in case restriction of
-        -- CR 307.5's three conjuncts, the window shared with CR 307.1's casting
-        -- gate.
-        --
-        -- Its empty-stack conjunct is the one window that can change under a
-        -- payer between the offer and the payment, since CR 601.2a and CR
-        -- 602.2a both put an object on the stack in between; see
-        -- `needsEmptyStack` (Grinning Ignus).
+        -- CR 307.5's three conjuncts. Its empty-stack one is the one window
+        -- that can change under a payer between the offer and the payment,
+        -- since CR 601.2a and CR 602.2a both put an object on the stack in
+        -- between (`needsEmptyStack`).
         ActivationRestriction.SorcerySpeed -> Turn.sorcerySpeedWindow pid gs
         -- CR 500.1's phases and steps. CONTAINMENT rather than equality,
         -- because a rider may name a phase that has steps: Jade Statue's "only
         -- during combat" is live in all of CR 506.1's combat steps.
         --
-        -- CR 102.1 supplies the second conjunct: Desert's rider names no turn
-        -- (@Relative AnyPlayer@), while Llanowar Augur's "only during your
-        -- upkeep" names alice's upkeep and not bob's. `pid` answers "your" (CR
-        -- 109.5; CR 109.4a and CR 113.8 for a mana ability), so a stolen
-        -- permanent's rider follows the thief.
+        -- `pid` answers "your" in the turn the rider names (CR 109.5; CR 109.4a
+        -- and CR 113.8 for a mana ability), so a stolen permanent's rider
+        -- follows the thief.
         ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase window scope) ->
           Turn.duringRunningTurn named gs (Just window) scope pid
-        -- CR 102.1 alone, with no window beside it: the rider names a turn and every
-        -- phase and step of that turn is inside it. The same second conjunct
-        -- DuringPhase reads above, standing on its own -- so this is not DuringPhase
-        -- with a wildcard window but the absence of that axis.
+        -- CR 102.1 alone, the rider naming a turn and no window in it.
         ActivationRestriction.DuringTurn scope ->
           Turn.duringRunningTurn named gs Nothing scope pid
-        -- CR 508.3b's question, asked of the ACTIVATING player, and the same reader the
-        -- casting side's clause of this name uses -- see Turn.attackedThisStep for
-        -- why it is the declaration record and not Combat.attacked.
+        -- CR 508.6's question, asked of the ACTIVATING player.
         ActivationRestriction.AttackedThisStep -> Turn.attackedThisStep pid gs
-        -- CR 506.8b through CR 506.8g, which says an "activate only" rider naming one
-        -- of CR 506.8's points is governed exactly as the same words on a cast are --
-        -- so this is Turn.afterBlockersDeclared verbatim, the reader Parun.Engine.Cast's arm
-        -- of this name uses. Trap Runner is the card.
+        -- CR 506.8b through CR 506.8g.
         ActivationRestriction.AfterBlockersDeclared -> Turn.afterBlockersDeclared gs
-        -- CR 506.8c through CR 506.8g, the same extension to abilities that governs
-        -- AfterBlockersDeclared above. Turn.duringCombatBefore says why it reads the
-        -- phase rather than the combat record. Save Point.
+        -- CR 506.8c through CR 506.8g.
         ActivationRestriction.DuringCombatBefore target -> Turn.duringCombatBefore target (TurnRegisters.phase (GameState.turn gs))
-        -- CR 506.8a, 506.8d and 506.8e through CR 506.8g; Turn.beforeStep says why it
-        -- reads the turn's log. Capricious Sorcerer and Mana Cache.
+        -- CR 506.8a, 506.8d and 506.8e through CR 506.8g.
         ActivationRestriction.BeforeStep target -> Turn.beforeStep target gs
         -- CR 602.5's prohibition over a fact about the board rather than a
-        -- window (Barbarian Ring's threshold). `pid` is CR 109.5's "your".
-        -- Parun.ManaSpec's Nimbus Maze group proves this arm gates both of CR
-        -- 605.3a's windows.
+        -- window. Parun.ManaSpec's Nimbus Maze group proves this arm gates both
+        -- of CR 605.3a's windows.
         --
         -- Read against the board AFTER CR 601.2a's move
         -- (Game.withoutBeingCast): a cast gate asks this one step ahead of it,
@@ -136,25 +108,25 @@ restrictionMet pid srcId ability gs restriction =
         ActivationRestriction.OnlyIf condition -> onlyIfHolds Map.empty pid srcId (Game.withoutBeingCast gs) condition
         -- CR 602.5b's counted rider: has THIS ability of THIS object been
         -- activated fewer than `limit` times, EVER? CR 400.7 ends the memory
-        -- with the incarnation (Object.newIncarnation):
+        -- with the incarnation (Object.newIncarnation;
         -- data/scenarios/activate's "CR 400.7 / 602.5b the permanent that
-        -- returns may activate it again" proves it.
+        -- returns may activate it again").
         --
         -- An object that is GONE answers True, Activatable.activatable having
         -- already required this one to be somewhere it offers abilities from.
+        -- Nothing is CR 305.6's intrinsic route, which prints no rider, so that
+        -- answer is unreachable.
         --
-        -- CR 605.3a's mana window asks this too, which data/scenarios/mana's
-        -- Loot boards prove. Nothing is CR 305.6's intrinsic route, which
-        -- prints no rider, so that answer is unreachable.
+        -- CR 605.3a's mana window asks this too: data/scenarios/mana's "the
+        -- exhaust mana ability pays for one spell and is withheld" proves it.
         ActivationRestriction.TimesEver limit -> case ability of
           Nothing -> False
           Just this -> case Game.lookupObject srcId gs of
             Nothing -> True
             Just object -> unspent limit srcId this (Object.activatedOnce object) gs
-        -- CR 602.5b, the same question asked of THIS TURN, off
-        -- TurnRegisters.activatedThisTurn, which Engine.beginTurnOf clears.
-        -- Nothing is as in TimesEver above. The record is keyed by the id, so a
-        -- source that has left keeps whatever it spent until the turn ends.
+        -- CR 602.5b, the same question asked of THIS TURN. The record is keyed
+        -- by the id, so a source that has left keeps whatever it spent until
+        -- the turn ends (Turn.clearTallies).
         ActivationRestriction.TimesEachTurn limit -> case ability of
           Nothing -> False
           Just this -> unspent limit srcId this (spentThisTurn srcId gs) gs
@@ -164,16 +136,15 @@ restrictionMet pid srcId ability gs restriction =
         -- rerolled at any time -- and not with nothing to reroll
         -- (docs/decisions/whether-goblin-bookie-can-be-activated-with-nothing-to-reroll.md).
         ActivationRestriction.DuringThrow -> Maybe.isJust (Scratch.throwing (GameState.scratch gs)) || not (Foldable.null (Game.diceOnBattlefield gs))
-        -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only the
-        -- mana it names (PaymentSubject.Activating's narrowing).
+        -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only
+        -- the mana it names.
         ActivationRestriction.SpendOnly _ -> True
         -- Parun.Engine.Cost.confineX's, likewise no gate.
         ActivationRestriction.SpendOnlyOnX _ -> True
-        -- CR 602.5e: the timing of an instant, which CR 304.5 reduces to holding
-        -- priority. Every road that asks this board-reading gate is one where the
-        -- activator holds it -- Engine.priorityLoop's offer, Activate.activateAbility
-        -- -- and the payment windows CR 605.3a adds for a mana ability refuse the
-        -- route before asking (`refusedMidPayment`), since no board fact tells a
+        -- CR 602.5e, which CR 304.5 reduces to holding priority. Every road
+        -- that asks this gate is one where the activator holds it, and the
+        -- payment windows CR 605.3a adds for a mana ability refuse the route
+        -- before asking (`refusedMidPayment`), since no board fact tells a
         -- payment in progress apart.
         ActivationRestriction.InstantSpeed -> True
 
@@ -185,8 +156,9 @@ restrictionMet pid srcId ability gs restriction =
 -- CR 506.2: during combat a source that is not attacking still has a defending
 -- player, and CR 508.5a has its controller choose one when several defend, so
 -- the condition holds if it holds for any one of them. An attacking source
--- keeps its own (CR 508.5). The scenarios data/scenarios/kjeldoran-guard-* and
--- arcums-sleigh-* prove it.
+-- keeps its own (CR 508.5). The scenario
+-- kjeldoran-guard-may-read-either-defending-player-when-several-defend proves
+-- it.
 --
 -- Implementation-defined: with no defending player to choose, the role names
 -- nobody.
@@ -247,7 +219,8 @@ relaxedBy clause restriction = case restriction of
 -- begun to activate" therefore reads CR 602.2's log, which
 -- Parun.Engine.Activate writes before the payment, so Loot, the Pathfinder's
 -- exhaust mana ability is no longer granted once Elvish Refueler's has begun:
--- data/scenarios' elvish-refueler case proves it.
+-- the scenario
+-- elvish-refueler-reactivates-a-spent-exhaust-ability-on-your-turn-* proves it.
 riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> [RiderClause.RiderClause] -> GameState.GameState -> Bool
 riderOk pid srcId ability printed grants gs =
   restrictionsOk pid srcId ability printed gs
@@ -306,8 +279,7 @@ activationsLeft srcId ability printed grants gs =
                     lefts -> Just (Foldable.minimum lefts)
         _ -> Nothing
 
--- `unspent`'s count rather than its answer: `limit` times the copies the source
--- bears, less those spent.
+-- `limit` times the copies the source bears, less those spent (see `unspent`).
 timesLeft :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Natural.Natural
 timesLeft limit srcId this spent gs =
   let used = Map.findWithDefault 0 (Projection.activatedAbilityKey srcId gs this) spent
@@ -325,8 +297,8 @@ spentThisTurn srcId gs = Map.findWithDefault Map.empty srcId (Turn.keyedThisTurn
 --
 -- The per-GAME store is on the source object, which CR 400.7 then forgets for
 -- free; Map.adjust is a no-op when the cost sacrificed it, and that is right.
--- The per-TURN store is TurnRegisters.activatedThisTurn, where an entry for a
--- sacrificed source is kept: object ids are not reused.
+-- In the per-TURN store an entry for a sacrificed source is kept: object ids
+-- are not reused.
 recordActivation :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> GameState.GameState
 recordActivation srcId ability gs =
   let key = Projection.activatedAbilityKey srcId gs ability
@@ -349,16 +321,12 @@ recordActivation srcId ability gs =
         ((if Foldable.any perGameLimited (Keyword.restrictionsOf ability) then perGame else id) gs)
 
 -- CR 602.2: log that `pid` began activating an ability of `srcId` aimed at
--- `targets`, for Parun.Types.CostModifier.onlyNth,
--- Parun.Types.Quantity.TimesHappened and
--- Parun.Types.Quantity.ActivationsThisTurn to count. The source and targets are
--- snapshotted off `asOf`, the board the activation began on, so a cost that
--- sacrificed the source still leaves it recorded as it was.
+-- `targets`. The source and targets are snapshotted off `asOf`, the board the
+-- activation began on, so a cost that sacrificed the source still leaves it
+-- recorded as it was.
 --
 -- Every activation, of every kind, from all three roads: the stack ability, the
--- mana ability and Parun.Engine.Resolve.Effect's mid-roll one, which is a
--- regression fence, the one first-limited reducer in data/cards/ (Professor
--- Hojo) naming a target.
+-- mana ability and Parun.Engine.Resolve.Effect's mid-roll one.
 logActivation :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> AbilityKind.AbilityKind -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 logActivation asOf pid srcId ability kind targets gs =
   let logged source =
@@ -386,8 +354,8 @@ logActivation asOf pid srcId ability kind targets gs =
 -- For a gate asked one step AHEAD of a payment. CR 601.2a and CR 602.2a put an
 -- object on the stack BEFORE CR 601.2f-h pays the cost, so no such payment ever
 -- has an empty stack, and a gate reading TurnRegisters.stack would count a
--- source the payment cannot use (#2005). `restrictionMet` above asks the board
--- at the payment itself.
+-- source the payment cannot use. `restrictionMet` above asks the board at the
+-- payment itself.
 --
 -- SorcerySpeed alone: the other window arms read a phase, a turn, the steps
 -- begun this turn or a combat record, none of which moves between the gate and
@@ -403,16 +371,12 @@ needsEmptyStack restriction = case restriction of
   ActivationRestriction.AfterBlockersDeclared -> False
   ActivationRestriction.DuringCombatBefore _ -> False
   ActivationRestriction.BeforeStep _ -> False
-  -- A board condition reads no stack, so the empty-stack question is not its
-  -- question. What CR 601.2a's move does to the zone the card leaves,
-  -- `restrictionMet` reads for itself (Game.withoutBeingCast).
+  -- A board condition reads no stack. What CR 601.2a's move does to the zone
+  -- the card leaves, `restrictionMet` reads for itself (Game.withoutBeingCast).
   ActivationRestriction.OnlyIf _ -> False
-  -- A record of past activations reads no stack either, and CR 601.2a's and CR
-  -- 602.2a's move cannot write one: nothing is spent until the payment
-  -- `restrictionsOk` gates.
+  -- A record of past activations: CR 601.2a's and CR 602.2a's move spends none
+  -- before the payment `restrictionsOk` gates, and ends no turn.
   ActivationRestriction.TimesEver _ -> False
-  -- The same record, timed per turn, and the same argument: CR 601.2a's and CR
-  -- 602.2a's move ends no turn and spends no activation.
   ActivationRestriction.TimesEachTurn _ -> False
   -- A die roll's modification step opens inside a resolution, never at a
   -- payment's gate, and CR 601.2a's move takes no die off the battlefield, so
