@@ -163,6 +163,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scope as Scope
@@ -871,7 +872,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let (land, bare) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
         (_, withBear) = S.addPermanent bears S.alice bare
         choosing count = Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False Nothing False)
-        impossible = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice Map.empty
+        impossible = Resolve.effectIsImpossible Feasibility.AsOption (Resolution.ofSource land S.alice Map.empty)
     Spec.assertEqWith
       s
       "CR 608.2d one out of none is impossible, one out of one is not, and up to one is neither"
@@ -887,7 +888,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     forest <- S.printingOf s registry "Forest"
     let (land, gs) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
         slot = SlotName.MkSlotName (Text.pack "chosen")
-        impossible legal = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice legal gs (Effect.TurnFaceUp (ObjectRef.InSlot slot))
+        impossible legal = Resolve.effectIsImpossible Feasibility.AsOption (Resolution.ofSource land S.alice legal) gs (Effect.TurnFaceUp (ObjectRef.InSlot slot))
     Spec.assertEqWith
       s
       "CR 608.2d an empty slot is not impossible, a face-up Forest is"
@@ -895,7 +896,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
       [False, True]
     let (exiled, placed) = S.addObjectIn Zone.Exile forest S.alice gs
         exiledWith down = placed {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = down}) exiled (GameState.objects placed)}
-        impossibleIn board = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice (Map.singleton slot (Set.singleton (Recipient.ToObject exiled))) board (Effect.TurnFaceUp (ObjectRef.InSlot slot))
+        impossibleIn board = Resolve.effectIsImpossible Feasibility.AsOption (Resolution.ofSource land S.alice (Map.singleton slot (Set.singleton (Recipient.ToObject exiled)))) board (Effect.TurnFaceUp (ObjectRef.InSlot slot))
     Spec.assertEqWith s "CR 406.3 a card exiled face down is not impossible, one exiled face up is" [impossibleIn (exiledWith True), impossibleIn (exiledWith False)] [False, True]
   -- The control, the same board with three cards in hand: two can go, so the
   -- option is a real one, the pinned pair is discarded and the rider draws.
