@@ -111,7 +111,10 @@ gaining pcs gs =
       owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
       owed kw mark threshold matches =
         fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && Foldable.any (\(yous, kws) -> Foldable.elem pid yous && Map.member kw kws && Foldable.sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
-   in if Map.null (Scratch.enteringSubjects (GameState.scratch gs))
+      -- Few boards have either keyword, so the control walk waits for one.
+      marking kws = Map.member Keyword.Ascend kws || Map.member Keyword.Storied kws
+      borne = Foldable.any (marking . PC.keywords) pcs || Foldable.any (marking . snd) planar
+   in if borne && Map.null (Scratch.enteringSubjects (GameState.scratch gs))
         then
           owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
             <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial

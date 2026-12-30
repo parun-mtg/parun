@@ -215,11 +215,29 @@ checkOneOf :: Context -> [Schema.Schema] -> Value.Value -> [Failure]
 checkOneOf c branches value =
   -- Counted through take 2, so a union with many arms stops at the second
   -- match instead of checking the value against every remaining arm.
-  let matched = Foldable.length . take 2 $ filter (\schema -> Foldable.null $ check c schema value) branches
+  let matched = Foldable.length . take 2 $ filter (\schema -> not (refuses schema value) && Foldable.null (check c schema value)) branches
    in case matched of
         1 -> []
         0 -> [failure c $ Text.pack "no oneOf branch matched " <> render value]
         _ -> [failure c $ Text.pack "more than one oneOf branch matched " <> render value]
+
+-- | Whether a constant the schema asks for, itself or as a property, is not the
+-- value's: what turns down all but one arm of a tagged union before 'check'
+-- walks any. A false answer settles nothing.
+refuses :: Schema.Schema -> Value.Value -> Bool
+refuses schema value = case schema of
+  Schema.Constant t -> case value of
+    Value.String x -> String.unwrap x /= t
+    _ -> True
+  Schema.Object properties _ -> case value of
+    Value.Object o -> Foldable.any (\p -> refusesProperty p $ Object.unwrap o) properties
+    _ -> True
+  _ -> False
+
+refusesProperty :: Pair.Pair Schema.Schema -> [Pair.Pair Value.Value] -> Bool
+refusesProperty property members = case Pair.value property of
+  Schema.Constant {} -> Foldable.any (\p -> Pair.name p == Pair.name property && refuses (Pair.value property) (Pair.value p)) members
+  _ -> False
 
 -- | Steps into a named property. Emptying 'seen' is what makes the reference
 -- guard a loop detector rather than a memo that would wrongly accept.
@@ -246,11 +264,11 @@ member name =
 failure :: Context -> Text.Text -> Failure
 failure c m =
   MkFailure
-    { pointer = Text.pack . Builder.toString . Pointer.encode $ location c,
+    { pointer = Builder.toText . Pointer.encode $ location c,
       message = m
     }
 
 -- | 'Parun.JsonCodec.Common.render' is the same function and is not reachable
 -- from here: the json-codec layer depends on this one rather than the reverse.
 render :: Value.Value -> Text.Text
-render = Text.pack . Builder.toString . Value.encode
+render = Builder.toText . Value.encode

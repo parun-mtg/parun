@@ -724,7 +724,7 @@ colour source =
   let (colours, land) = case source of
         MkLive o -> (foldMap (Set.toList . ProjectedCharacteristics.colors) (ObjectView.characteristics o), Wording.isA CardType.Land o)
         MkPrinted f ->
-          ( if Projection.View.definesColorless (Face.keywordSet f) then [] else Set.toList (Projection.View.printedColorsOf f),
+          ( if Projection.View.definesColorless (\keyword -> Map.member keyword (Face.keywords f)) then [] else Set.toList (Projection.View.printedColorsOf f),
             Set.member CardType.Land (TypeLine.types (Face.typeLine f))
           )
    in case colours of

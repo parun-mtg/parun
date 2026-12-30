@@ -325,7 +325,8 @@ players mood =
       whoever s es = case take 1 (foldMap Player.actor es) of
         [] -> foldMap (pure . snd) (Scope.exposed s)
         whom -> whom
-      informed g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (g s) s t, Grammar.render = \s es -> Grammar.render (g s) s es}
+      -- Only a wording asks what is known.
+      informed g = (g Scope.empty) {Grammar.render = \s es -> Grammar.render (g s) s es}
    in Grammar.choice
         ( (if mood == Mood.Stated then [Player.performed quotation Mood.Imperative Reference.you, Grammar.before "you " (Player.performed quotation Mood.Second Reference.you)] else [])
             <> [about, aboutThem, eitherWay person]
@@ -531,9 +532,22 @@ units place =
 -- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
 clauses =
-  let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False (\b -> bare b || branched b) after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
+  let from place after line = Maybe.fromMaybe (Grammar.choice []) $ do
+        next_ <- Maybe.listToMaybe (List.genericDrop place places)
+        lookup (maybe False (\b -> bare b || branched b) after, maybe False lined after, line) next_
+      -- What may stand at each place, by what 'from' asks of the unit before it.
+      -- Shared, since the tree of every unit after every other has no end.
+      places = fmap at [0 ..]
+      at place =
+        let each = fmap (\u -> (u, unit place u)) (units place)
+            bools = [False, True]
+         in do
+              joined <- bools
+              tabled <- bools
+              line <- bools
+              pure ((joined, tabled, line), Grammar.choice (fmap snd (filter (\(u, _) -> not (joined && bare u) && lined u == line && (line || not tabled)) each)))
       -- What one clause may or may not have done, no other may speak of.
-      sealed u = if bare u then grammar u else Sentence.sealing (grammar u)
+      sealed u = Reference.seeking (if bare u then grammar u else Sentence.sealing (grammar u))
       -- An "if" and its opposite are one question, which 'Conditional.otherwise_'
       -- asks.
       parted cs ds = maybe False (\(_, c) -> Foldable.any (Conditional.contradicting c) (take 1 ds)) (List.unsnoc cs)
@@ -545,7 +559,7 @@ clauses =
               Grammar.partial
                 (\(cs, ds) -> Monad.guard (not (parted cs ds)) *> Just (cs <> ds))
                 (\cs -> Monad.guard (Foldable.length cs >= size u) *> Monad.mfilter (not . uncurry parted) (Just (splitAt (size u) cs)))
-                (Grammar.both (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
+                (Grammar.sharing (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
       more place u =
         Grammar.choice
           [ Grammar.exactly "." [],

@@ -96,7 +96,6 @@ import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichTurn as WhichTurn
-import qualified Text.Read as Read
 
 -- | The game state as CR 733.3 compares it: the whole record, by its derived
 -- Show, less the fields below, with every object id and timestamp renumbered by
@@ -172,7 +171,7 @@ digest gs =
         _ -> Nothing
       unkeyed = without blankRendered (show unlinked {GameState.turn = unnoted (GameState.turn unlinked), GameState.parkedTurns = fmap unnoted (GameState.parkedTurns unlinked), GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
       unnoted registers = registers {TurnRegisters.notedThisTurn = Map.empty}
-      linked = rankedIds unkeyed
+      linked = shownIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       -- A departed card's row stays where its source counts it (CR 607.2a).
       exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (not (Set.disjoint (Binding.linkHolders link) linked) && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
@@ -186,8 +185,9 @@ digest gs =
       encodings = Map.restrictKeys (GameState.encoded unlinked) linked
       piles = Map.restrictKeys (GameState.exilePiles unlinked) linked
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
-      shown = unkeyed <> show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedCards, named, haunts, encodings, piles)
-      held = rankedIds shown
+      shown = unkeyed <> keyed
+      keyed = show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedCards, named, haunts, encodings, piles)
+      held = linked <> shownIds keyed
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
       -- history answers for it as for the one it renames. This turn's
@@ -198,7 +198,7 @@ digest gs =
       told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid, Count.wasMilled gs oid, Count.wasSurveilled gs oid)
       departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed
-      ids = ranked objectIdTag rendered
+      ids = Map.fromDistinctAscList (zip (fmap (Word64.toNatural . ObjectId.unwrap) (Set.toAscList (held <> shownIds departed))) [0 :: Int ..])
       logs registers = (TurnRegisters.events registers, TurnRegisters.activationsThisTurn registers)
    in StateDigest.MkStateDigest
         { StateDigest.cheap =
@@ -322,8 +322,8 @@ timestampTag :: String
 timestampTag = "MkTimestamp {unwrap = "
 
 -- The object ids `rendered` shows. Each was rendered from an id, so each fits.
-rankedIds :: String -> Set.Set ObjectId.ObjectId
-rankedIds = Set.fromList . fmap ObjectId.MkObjectId . Maybe.mapMaybe Natural.toWord64 . Map.keys . ranked objectIdTag
+shownIds :: String -> Set.Set ObjectId.ObjectId
+shownIds = Set.fromList . fmap ObjectId.MkObjectId . Maybe.mapMaybe Natural.toWord64 . tagged objectIdTag
 
 -- Each number `tag` precedes in `rendered`, by its rank among them.
 ranked :: String -> String -> Map.Map Natural.Natural Int
@@ -331,13 +331,19 @@ ranked tag rendered = Map.fromDistinctAscList (zip (Set.toAscList (Set.fromList 
 
 -- Every number `tag` precedes in `rendered`.
 tagged :: String -> String -> [Natural.Natural]
-tagged tag rendered = case rendered of
+tagged tag rendered = case dropWhile (/= 'M') rendered of
   [] -> []
-  _ : rest -> case List.stripPrefix tag rendered of
+  found@(_ : rest) -> case List.stripPrefix tag found of
     Just after ->
       let (digits, more) = span Char.isDigit after
-       in maybe id (:) (Read.readMaybe digits) (tagged tag more)
+       in maybe id (:) (numberOf digits) (tagged tag more)
     Nothing -> tagged tag rest
+
+-- The number `digits` writes, all of them decimal digits; Nothing for none.
+numberOf :: String -> Maybe Natural.Natural
+numberOf digits = case digits of
+  [] -> Nothing
+  _ -> Just (Foldable.foldl' (\n digit -> 10 * n + Int.toNaturalSaturating (Char.digitToInt digit)) 0 digits)
 
 -- | `rendered` with each object id and timestamp written as its rank in `ids`
 -- and `stamps`, and one neither ranks marked as raw, so it matches no rank.
@@ -345,12 +351,14 @@ renumber :: Map.Map Natural.Natural Int -> Map.Map Natural.Natural Int -> String
 renumber ids stamps rendered =
   let number ranks after =
         let (digits, more) = span Char.isDigit after
-            written = case Read.readMaybe digits >>= (\x -> Map.lookup x ranks) of
+            written = case numberOf digits >>= (\x -> Map.lookup x ranks) of
               Just rank -> show rank
               Nothing -> '?' : digits
          in written <> renumber ids stamps more
    in case rendered of
         [] -> []
+        -- What either tag starts with.
+        c : rest | c /= 'M' -> c : renumber ids stamps rest
         c : rest -> case (List.stripPrefix objectIdTag rendered, List.stripPrefix timestampTag rendered) of
           (Just after, _) -> objectIdTag <> number ids after
           (_, Just after) -> timestampTag <> number stamps after

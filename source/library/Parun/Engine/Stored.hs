@@ -80,8 +80,12 @@ foldRows answer = Const.getConst . traverseRows (\kind -> Const.Const . answer k
 
 -- One kind's list under traverseRows' edit, survivors in order.
 list :: (Applicative f) => (r -> f (Maybe r)) -> [r] -> f [r]
-list edit = fmap Maybe.catMaybes . traverse edit
+list edit rows = case rows of
+  [] -> pure []
+  _ -> fmap Maybe.catMaybes (traverse edit rows)
 
 -- One kind's queue under traverseRows' edit, survivors in order.
 queue :: (Applicative f) => (r -> f (Maybe r)) -> Seq.Seq r -> f (Seq.Seq r)
-queue edit = fmap (Seq.fromList . Maybe.catMaybes) . traverse edit . Foldable.toList
+queue edit rows
+  | Seq.null rows = pure Seq.empty
+  | otherwise = fmap (Seq.fromList . Maybe.catMaybes) (traverse edit (Foldable.toList rows))

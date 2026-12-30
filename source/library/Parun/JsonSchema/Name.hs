@@ -24,9 +24,8 @@ typeName = MkName . Text.pack . show . Typeable.typeRep
 -- is filed under that name and referenced as @#/$defs/Cost%20Keyword@.
 fragment :: Name -> Text.Text
 fragment name =
-  Text.pack
-    . ('#' :)
-    . Builder.toString
+  Text.cons '#'
+    . Builder.toText
     . Fragment.encode
     . Pointer.encode
     . Pointer.MkPointer

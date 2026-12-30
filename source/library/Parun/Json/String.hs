@@ -5,9 +5,12 @@ module Parun.Json.String where
 import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.ByteString.Builder as Builder
+import qualified Data.ByteString.Builder.Prim as Prim
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as Encoding
+import qualified Data.Word as Word
 import qualified Parun.Extra.Ord as Ord
 import qualified Parun.Extra.Semigroup as Semigroup
 import qualified Parun.Zepto as Zepto
@@ -25,12 +28,12 @@ decode = Zepto.char '"' *> decodeBody []
 decodeBody :: [Text.Text] -> Zepto.Parser Parun.Json.String.String
 decodeBody chunks = do
   chunk <- Zepto.takeWhile isUnescaped
-  Applicative.asum
-    [ Zepto.char '"' *> (pure $! MkString (assemble (chunk : chunks))),
-      do
-        c <- Zepto.char '\\' *> decodeEscapedChar
-        decodeBody (Text.singleton c : chunk : chunks)
-    ]
+  next <- Zepto.peekChar
+  if next == Just '\\'
+    then do
+      c <- Zepto.anyChar *> decodeEscapedChar
+      decodeBody (Text.singleton c : chunk : chunks)
+    else Zepto.char '"' *> (pure $! MkString (assemble (chunk : chunks)))
 
 -- | Joins the chunks, newest first. A lone chunk is a slice of the whole
 -- input, so it is copied rather than keeping the input alive.
@@ -76,23 +79,19 @@ decodeHex = do
 encode :: Parun.Json.String.String -> Builder.Builder
 encode =
   Semigroup.around (Builder.charUtf8 '"') (Builder.charUtf8 '"')
-    . Text.foldr (\c b -> encodeChar c <> b) mempty
+    . encodeBody
     . unwrap
 
-encodeChar :: Char -> Builder.Builder
-encodeChar c = case c of
-  '"' -> Builder.stringUtf8 "\\\""
-  '\\' -> Builder.stringUtf8 "\\\\"
-  '\b' -> Builder.stringUtf8 "\\b"
-  '\f' -> Builder.stringUtf8 "\\f"
-  '\n' -> Builder.stringUtf8 "\\n"
-  '\r' -> Builder.stringUtf8 "\\r"
-  '\t' -> Builder.stringUtf8 "\\t"
-  _ ->
-    if c >= ' '
-      then Builder.charUtf8 c
-      else
-        let (q, r) = quotRem (Char.ord c) 16
-         in Builder.stringUtf8 "\\u00"
-              <> Builder.charUtf8 (Char.intToDigit q)
-              <> Builder.charUtf8 (Char.intToDigit r)
+-- | The characters between the quotes, byte by byte: past ASCII, every byte of a
+-- character is 0x80 or more, and none of those needs an escape.
+encodeBody :: Text.Text -> Builder.Builder
+encodeBody =
+  Encoding.encodeUtf8BuilderEscaped $
+    Prim.condB (\w -> w >= 0x20 && w /= 0x22 && w /= 0x5c) (Prim.liftFixedToBounded Prim.word8) escape
+
+-- | A byte needing an escape: a short one if JSON has it, else by code point.
+escape :: Prim.BoundedPrim Word.Word8
+escape =
+  let short w c = Prim.condB (== w) (Prim.liftFixedToBounded (const ('\\', c) Prim.>$< (Prim.char7 Prim.>*< Prim.char7)))
+      long = Prim.liftFixedToBounded ((\w -> (('\\', 'u'), (('0', '0'), w))) Prim.>$< ((Prim.char7 Prim.>*< Prim.char7) Prim.>*< (Prim.char7 Prim.>*< Prim.char7) Prim.>*< Prim.word8HexFixed))
+   in short 0x22 '"' . short 0x5c '\\' . short 0x08 'b' . short 0x0c 'f' . short 0x0a 'n' . short 0x0d 'r' $ short 0x09 't' long

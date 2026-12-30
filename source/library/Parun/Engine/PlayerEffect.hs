@@ -1332,8 +1332,8 @@ turnOrderReversedByStatic gs =
   let sources =
         Set.fromList
           ( do
-              pid <- Game.stillPlaying gs
-              (source, PlayerEffect.TurnOrderReversed) <- applying pid gs
+              (_, rows) <- applyingEach gs
+              (source, PlayerEffect.TurnOrderReversed) <- rows
               pure source
           )
    in odd (Set.size sources)

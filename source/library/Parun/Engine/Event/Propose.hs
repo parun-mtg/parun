@@ -191,7 +191,7 @@ settleLosses settle board cause owed = do
       seated = List.sortOn (Replacement.seatOf (Game.apnapOrder board)) (Map.keys proposed)
       affecting = Projection.replacementsAffecting board
       -- The rows of `board` replacing a whole reduction, applicable or not.
-      whole gs = Replacement.collect affecting Replacement.replacesReduction board (StoredEffects.replacements (GameState.stored gs))
+      whole gs = Replacement.collect affecting False Replacement.replacesReduction board (StoredEffects.replacements (GameState.stored gs))
       contested gs pid =
         let total = Map.findWithDefault 0 pid proposed
             rows = Replacement.applicable affecting (Just board) (Game.adjustLife pid (toInteger total) gs) (ProposedEvent.WouldLoseLife cause pid total)

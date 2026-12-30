@@ -101,14 +101,15 @@ quotation costed payload =
               -- An X no words say the value of.
               Monad.guard (Maybe.isNothing (Scope.defined after))
               foldMap pure (Text.stripSuffix stop t)
-            said = do
-              text <- Foldable.toList (Scope.wanted s)
+            -- Those that are a quotation of the text.
+            quoting text = do
               each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
               let body = Maybe.fromMaybe each (Text.stripSuffix stop each)
-              filter ((== body) . Text.toLower) (ways (within s) {Scope.wanted = Just body})
-         in case said of
-              body : _ -> [body]
-              [] -> ways (within s)
+              take 1 . filter ((== body) . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
+         in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
+              (Just text, _) -> quoting text
+              (Nothing, body : _) -> [body]
+              _ -> ways (within s)
       -- What is between marks.
       quoted_ pieces = case pieces of
         _ : inside : rest -> inside : quoted_ rest
@@ -130,7 +131,7 @@ quotation costed payload =
             -- "The exiled card", where the words around it exiled one, is not
             -- implemented (#16251): only that of the source's own abilities is.
             Monad.guard (not (Maybe.isJust (Scope.exiled s) || Foldable.any (Foldable.elem (Text.pack "exiled") . Scope.participles) (Scope.deeds s)) || not (Text.isInfixOf (Text.pack "the exiled card") said))
-            a <- tried {Attempt.left = if Attempt.left tried == maxBound then maxBound else followed (Attempt.left tried)}
+            a <- Attempt.measured followed tried
             pure (a, s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do
             body <- worded s a

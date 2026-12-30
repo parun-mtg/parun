@@ -2,7 +2,6 @@
 
 module Parun.Json.Array where
 
-import qualified Control.Monad as Monad
 import qualified Data.ByteString.Builder as Builder
 import qualified Parun.Extra.Monoid as Monoid
 import qualified Parun.Extra.Semigroup as Semigroup
@@ -36,7 +35,7 @@ decodeRest close p acc = do
     else reverse (x : acc) <$ Zepto.char close
 
 decodeBlanks :: Zepto.Parser ()
-decodeBlanks = Monad.void . Zepto.takeWhile $ \c -> c == ' ' || c == '\t' || c == '\n' || c == '\r'
+decodeBlanks = Zepto.skipWhile $ \c -> c == ' ' || c == '\t' || c == '\n' || c == '\r'
 
 encode :: (a -> Builder.Builder) -> Array a -> Builder.Builder
 encode b =

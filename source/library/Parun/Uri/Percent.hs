@@ -13,18 +13,17 @@ import qualified Parun.Extra.Word8 as Word8
 
 -- | Percent-encodes every octet the predicate does not allow.
 encode :: (Word.Word8 -> Bool) -> Builder.Builder -> Builder.Builder
-encode allowed =
-  foldMap (encodeOctet allowed)
-    . LazyByteString.unpack
-    . Builder.toLazyByteString
+encode allowed = encodeOctets allowed . LazyByteString.toStrict . Builder.toLazyByteString
 
-encodeOctet :: (Word.Word8 -> Bool) -> Word.Word8 -> Builder.Builder
-encodeOctet allowed w =
-  if allowed w
-    then Builder.word8 w
-    else
-      let (hi, lo) = divMod w 16
-       in Builder.charUtf8 '%' <> Builder.word8Hex hi <> Builder.word8Hex lo
+-- | A run of allowed octets is written in one step.
+encodeOctets :: (Word.Word8 -> Bool) -> ByteString.ByteString -> Builder.Builder
+encodeOctets allowed input =
+  let (plain, rest) = ByteString.span allowed input
+   in Builder.byteString plain <> case ByteString.uncons rest of
+        Nothing -> mempty
+        Just (w, more) ->
+          let (hi, lo) = divMod w 16
+           in Builder.charUtf8 '%' <> Builder.word8Hex hi <> Builder.word8Hex lo <> encodeOctets allowed more
 
 -- | An unreserved octet (RFC 3986, section 2.3), which no component encodes.
 isUnreserved :: Word.Word8 -> Bool

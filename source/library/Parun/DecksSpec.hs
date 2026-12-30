@@ -22,6 +22,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Decks as Decks
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.RecordSpec as RecordSpec
 import qualified Parun.Registry as Registry
@@ -36,8 +37,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
-spec s dataRoot registry =
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> (Text.Text -> IO (Either Text.Text Legality.Checker)) -> n ()
+spec s dataRoot registry checkerNamed =
   let readListed path = do
         contents <- Decks.loadFile path
         either (pure . Left . Text.unpack) (fmap (Bifunctor.first Exception.displayException) . DeckList.parse registry) contents
@@ -73,7 +74,7 @@ spec s dataRoot registry =
           Foldable.for_ decks $ \path -> Spec.it s (drop (Foldable.length root + 1) path <> " is legal under the format its header names") $ do
             listed <- readListed path
             case listed of
-              Right one | Just _ <- DeckList.format one -> Command.settle dataRoot GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
+              Right one | Just _ <- DeckList.format one -> Command.settleBy checkerNamed dataRoot GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
               Right _ -> pure ()
               Left problem -> Spec.assertFailure s problem
 
@@ -84,7 +85,7 @@ spec s dataRoot registry =
             lists <- (,) <$> readListed (path "calling-all-angels") <*> readListed (path "wretched-ranks")
             case lists of
               (Right one, Right two) -> do
-                settled <- Command.settle dataRoot GameSettings.plain Nothing [(path "calling-all-angels", one), (path "wretched-ranks", two)]
+                settled <- Command.settleBy checkerNamed dataRoot GameSettings.plain Nothing [(path "calling-all-angels", one), (path "wretched-ranks", two)]
                 case settled of
                   Right format -> do
                     let matchup = (S.alice, DeckList.deck one) :| [(S.bob, DeckList.deck two)]

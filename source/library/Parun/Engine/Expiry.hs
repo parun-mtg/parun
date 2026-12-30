@@ -1005,10 +1005,12 @@ traverseExpiries edit gs =
         Just e -> fmap (fmap (\e' -> trigger {SpendTrigger.expiry = Just e'})) (edit (SpendTrigger.source trigger) e)
       unit u = maybe (pure u) (fmap (\kept -> u {ManaUnit.spendTrigger = kept}) . spend) (ManaUnit.spendTrigger u)
       pool = fmap Mana.MkMana . traverse unit . Mana.unwrap
+      -- `traverse edit`, sharing a map in which no value holds a row.
+      among holds edited rows = if Foldable.any holds rows then traverse edited rows else pure rows
    in (\stored objects manaPool -> gs {GameState.stored = stored, GameState.objects = objects, GameState.manaPool = manaPool})
         <$> Stored.traverseRows (rowExpiry edit) (GameState.stored gs)
-        <*> traverse object (GameState.objects gs)
-        <*> traverse pool (GameState.manaPool gs)
+        <*> among (not . Foldable.null . Object.playPermissions) object (GameState.objects gs)
+        <*> among (Foldable.any (Maybe.isJust . ManaUnit.spendTrigger) . Mana.unwrap) pool (GameState.manaPool gs)
 
 -- One stored row under traverseExpiries' edit: the row kept under the expiry
 -- `edit` answers, or ended.

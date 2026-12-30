@@ -290,8 +290,10 @@ asZoneChange event = case event of
 --
 -- `affecting` is Projection.replacementsAffecting of `sources`, taken by the
 -- caller so that collections against one board share its walk; see #11568.
-collect :: [Projection.AffectingRow] -> (ReplacementCandidate.ReplacementCandidate -> Bool) -> GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
-collect affecting keeps sources floating =
+-- `damages` is False where `keeps` drops every damage row, which is all segment
+-- 3 holds, and its walk is skipped.
+collect :: [Projection.AffectingRow] -> Bool -> (ReplacementCandidate.ReplacementCandidate -> Bool) -> GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
+collect affecting damages keeps sources floating =
   let fromPermanent (instance_, (src, provenance, re)) =
         ReplacementCandidate.MkReplacementCandidate
           { -- CR 614.5 / 702.136b: one identity per INSTANCE, so a permanent
@@ -502,7 +504,7 @@ collect affecting keeps sources floating =
       permanentRow (live, row) = let candidate = fromPermanent row in if keeps candidate && live then Just candidate else Nothing
    in Maybe.mapMaybe permanentRow (numberInstances affecting)
         <> filter keeps (fmap fromFloating (filter lives floating))
-        <> filter keeps (fmap fromProtectedPlayer (PlayerEffect.protectionCarriers sources))
+        <> filter keeps (fmap fromProtectedPlayer (if damages then PlayerEffect.protectionCarriers sources else []))
 
 -- CR 615.5: the additional effect a permanent's static prevention ability
 -- prints, packaged with the environment it will run in. Nothing wherever the
@@ -582,7 +584,10 @@ applicable affecting asOf gs event =
       viewOf = Projection.viewsOf sources
       grants = Projection.controlGrants sources
       matching candidate = applies viewOf grants sources event candidate && changesLoss sources gs event candidate
-   in collect affecting matching sources (StoredEffects.replacements (GameState.stored gs))
+      damages = case event of
+        ProposedEvent.WouldDealDamage _ -> True
+        _ -> False
+   in collect affecting damages matching sources (StoredEffects.replacements (GameState.stored gs))
 
 -- CR 120.4c / 120.4d: would a LifeLossR row change this loss, judged on the
 -- live board even where `asOf` freezes the candidates. A damage batch's results
@@ -627,7 +632,7 @@ manaRewrites gs =
         ReplacementEffect.ManaR {} -> True
         _ -> False
       rows = do
-        candidate <- collect (Projection.replacementsAffecting gs) isManaR gs (StoredEffects.replacements (GameState.stored gs))
+        candidate <- collect (Projection.replacementsAffecting gs) False isManaR gs (StoredEffects.replacements (GameState.stored gs))
         ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
         pure (candidate, row)
       -- CR 106.12b's event is the tapping; False Dawn's is any production by a
@@ -5179,7 +5184,7 @@ countedPools tally gs threads =
       viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
    in do
-        candidate <- collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs))
+        candidate <- collect (Projection.replacementsAffecting gs) True (const True) gs (StoredEffects.replacements (GameState.stored gs))
         Just rewrite <- [damageRewriteOf candidate]
         (left, hits) <- allocationPools tally gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
         Monad.guard (Foldable.length hits >= 2)

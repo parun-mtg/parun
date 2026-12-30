@@ -16,3 +16,7 @@ data LegalityTable = MkLegalityTable
     cards :: Map.Map Text.Text (Map.Map Text.Text Legality.Legality)
   }
   deriving (Eq, Show)
+
+-- | A table with no card, for a format with no pool, which reads none.
+empty :: LegalityTable
+empty = MkLegalityTable {date = Text.empty, cards = Map.empty}

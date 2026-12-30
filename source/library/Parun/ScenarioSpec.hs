@@ -1090,7 +1090,7 @@ corpusSpec dataRoot s registry = Spec.describe s "Scenarios" $ do
   -- body, so building the test tree reads no scenario.
   let root = Load.rootIn dataRoot
   paths <- MonadIO.liftIO (Load.listRoot root)
-  Foldable.traverse_ (scenarioCase s registry) paths
+  Foldable.traverse_ (scenarioCase s registry . Text.pack) paths
 
 -- The emitted document rooted at the scenario branch, for the reason
 -- Parun.CardsSpec roots it at the card's.
@@ -1098,12 +1098,13 @@ scenarioSchema :: Define.Document
 scenarioSchema = Schema.document {Define.root = Schema.scenario}
 {-# NOINLINE scenarioSchema #-}
 
-scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
-scenarioCase s registry path =
-  let name = reverse (takeWhile (/= '/') (reverse path))
-   in Spec.it s name $ do
+scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Text.Text -> n ()
+scenarioCase s registry packed =
+  let name = Text.takeWhileEnd (/= '/') packed
+      path = Text.unpack packed
+   in Spec.it s (Text.unpack name) $ do
         -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
-        Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
+        Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 name) <= 100) (path <> ": a file name of at most 100 bytes")
         bytes <- ByteString.readFile path
         -- Parsed once, for the schema and the codec both.
         case Encoding.Extra.decodeUtf8 bytes >>= Common.parse of

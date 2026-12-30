@@ -8,6 +8,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import qualified Data.IntSet as IntSet
 import Data.List ((\\))
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -1294,7 +1295,8 @@ data Supply = MkSupply
     -- player's pick and not the payer's (Production.undecided).
     supplyUndecided :: Bool,
     supplyTags :: Set.Set ProductionTag.ProductionTag,
-    supplyAdmits :: Set.Set PaymentSubject.PaymentSubject,
+    -- | Each payment by its number (payableResolutionsGiven's `numberOf`).
+    supplyAdmits :: IntSet.IntSet,
     -- | CR 107.4b: the mana may pay generic mana (paysGeneric).
     supplyGeneric :: Bool
   }
@@ -1481,12 +1483,12 @@ madeTypes unit = if ManaUnit.undecided unit then Set.fromList (NonEmpty.toList P
 -- singleton, and its tags are the ones production stamped on it
 -- (manaOptionsOfGiven). `admitting` is CR 106.6's answer for every payment the
 -- board holds (payableResolutionsGiven builds it).
-supplyOf :: (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ManaUnit.ManaUnit -> Supply
+supplyOf :: (ManaUnit.ManaUnit -> IntSet.IntSet) -> ManaUnit.ManaUnit -> Supply
 supplyOf admitting unit = supplyAmong (admitting unit) (paysGeneric unit) [unit]
 
 -- One mana the payer may make as any of these units, which are all undecided
 -- (ManaUnit.undecided) or none.
-supplyAmong :: Set.Set PaymentSubject.PaymentSubject -> Bool -> [ManaUnit.ManaUnit] -> Supply
+supplyAmong :: IntSet.IntSet -> Bool -> [ManaUnit.ManaUnit] -> Supply
 supplyAmong admits generic units =
   let supply =
         MkSupply
@@ -1816,7 +1818,7 @@ removals clauses wanted units =
 -- unit reached here (`spendableFor` withheld what this payment may not spend),
 -- so the admitting set is never asked and is left empty rather than invented.
 servesUnit :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Demand -> Bool
-servesUnit clauses unit = serves (rewriteSupply clauses (supplyOf (const Set.empty) unit))
+servesUnit clauses unit = serves (rewriteSupply clauses (supplyOf (const IntSet.empty) unit))
 
 -- Spend one unit per demand: every assignment that covers them all, lazily, so
 -- `spend` can go on to the next where the units one leaves cannot pay the
@@ -2401,7 +2403,7 @@ plainSupplies clauses oid routes =
             Foldable.all (Set.null . ManaUnit.restrictions) units,
             Foldable.length (ListUtils.nubOrd (fmap ManaUnit.undecided units)) <= 1 ->
               let times = Activations.times activations
-                  supply = rewriteSupply clauses . supplyAmong Set.empty True
+                  supply = rewriteSupply clauses . supplyAmong IntSet.empty True
                in if Foldable.all ((<= 1) . Foldable.length) yields
                     then
                       Just
@@ -2435,7 +2437,7 @@ plainPayable subject costClauses swept pid committed committedEnergy committedCo
       withheld = Map.restrictKeys (sourcePlain swept) (Set.unions (fmap Claim.Type.pool claimed <> fmap (Set.map fst . Map.keysSet . CounterClaim.carried) committedCounters))
       lessen total less = if total > less then Just (total - less) else Nothing
       sourced = Map.differenceWith lessen (sourcePlainTotal swept) (Map.fromListWith (+) (Foldable.concat (Map.elems withheld)))
-      pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject cost pid gs) (Production.unitsOf (Game.poolOf pid gs)))
+      pooled = fmap (rewriteSupply clauses . supplyOf (const IntSet.empty)) (filter (admitsUnder subject cost pid gs) (Production.unitsOf (Game.poolOf pid gs)))
       supplies = Map.toList (Map.unionWith (+) sourced (Map.fromListWith (+) (fmap (\supply -> (supply, 1)) pooled)))
       payable (demands, generic, life) =
         let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
@@ -2503,7 +2505,7 @@ ceilingProfile clauses contested ((activations, _, doubling, _, _), entries) =
 
 -- One unit as the ceiling counts it: a supply admitting no payment.
 ceilingSupply :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Supply
-ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) unit)
+ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const IntSet.empty) unit)
 
 -- The board's Ceiling, from every group of every source and CR 116.2c's life
 -- for mana. `atTwo` is each source announcing an X measured up to X = 2
@@ -2568,7 +2570,7 @@ ceilingAdmits jointly spending costClauses swept pid cost gs =
       servesCost
         | costClauses == clauses = serves
         | otherwise = serves . rewriteSupply costClauses
-      pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (Production.unitsOf (Game.poolOf pid gs))
+      pooled = fmap (rewriteSupply clauses . supplyOf (const IntSet.empty)) (Production.unitsOf (Game.poolOf pid gs))
       -- What the doublings make of every type the pool, a group, life for mana
       -- or another doubling could hold.
       doubledFrom ceiling_ =
@@ -2766,7 +2768,7 @@ removes claim = case Claim.Type.axis claim of
 -- some typed demand names, as spent or as actually made (`Need`), how many
 -- typed demands on the board could take it (payableResolutionsGiven's
 -- `demandBound` and `typedNeeds`).
-sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ([Claim.Type.Claim] -> Bool) -> [(Maybe GroupShape, [Claim.Type.Claim])] -> Natural.Type.Natural -> Map.Map Need Natural.Type.Natural -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Maybe ObjectId.ObjectId, [SourceOption])]
+sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit.ManaUnit -> IntSet.IntSet) -> ([Claim.Type.Claim] -> Bool) -> [(Maybe GroupShape, [Claim.Type.Claim])] -> Natural.Type.Natural -> Map.Map Need Natural.Type.Natural -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Maybe ObjectId.ObjectId, [SourceOption])]
 sourceOptions clauses admitting contends board demanded needs supplies =
   let relevant = Map.keysSet needs
       -- The needs one supply could take, by `serves` itself.
@@ -3278,7 +3280,7 @@ costsNoMana activations = Foldable.null (Activations.charges activations) || Fol
 -- Mana without an end as supplies, each paying any number of the demands it
 -- serves (`servesEndlessly`): these units, as `clauses` let them be spent.
 endlessSupplies :: [SpendManaAsThough.SpendManaAsThough] -> [ManaUnit.ManaUnit] -> [Supply]
-endlessSupplies clauses = fmap (rewriteSupply clauses . supplyOf (const Set.empty))
+endlessSupplies clauses = fmap (rewriteSupply clauses . supplyOf (const IntSet.empty))
 
 -- `serves` for such a supply, which a demand for any number of mana takes too.
 servesEndlessly :: Supply -> Demand -> Bool
@@ -3768,7 +3770,7 @@ paidFromPool oid lender swept charges pid gs =
       pay pools demand = ListUtils.nubOrd $ do
         pool <- pools
         unit <- ListUtils.nubOrd pool
-        Monad.guard (admits unit && serves (rewriteSupply clauses (supplyOf (const Set.empty) unit)) demand)
+        Monad.guard (admits unit && serves (rewriteSupply clauses (supplyOf (const IntSet.empty) unit)) demand)
         pure (List.delete unit pool)
    in do
         (demands, generic, life) <- Maybe.mapMaybe (owedPast admits clauses swept) (eatenWays charges)
@@ -3987,10 +3989,13 @@ countingOn sweep gs =
         let sparing each = each {Activations.claims = fmap (\claim -> claim {Claim.Type.pool = Set.difference (Claim.Type.pool claim) every}) (Activations.claims each)}
          in (sparing activations, yield, manaCost, sparing own)
       -- One making no more where more stays counts on only the fewer, and can
-      -- take what it could with all of them there.
-      told kept (needed, route) = case List.break (\(fewer, other) -> Set.isSubsetOf fewer needed && unmoved other == unmoved route) kept of
-        (_, []) -> (needed, route) : kept
-        (before, (fewer, _) : after) -> before <> ((fewer, route) : after)
+      -- take what it could with all of them there. Each kept with its
+      -- `unmoved`, which every later one is held against.
+      told kept (needed, route) =
+        let still = unmoved route
+         in case List.break (\(fewer, _, other) -> Set.isSubsetOf fewer needed && other == still) kept of
+              (_, []) -> (needed, route, still) : kept
+              (before, (fewer, _, _) : after) -> before <> ((fewer, route, still) : after)
    in \limit oid routes ->
         if Set.null every || Map.notMember oid eaters
           then routes
@@ -4009,7 +4014,7 @@ countingOn sweep gs =
                         (shared, _, _, _) : _ | uncharged own == uncharged activations -> (shared, yield, manaCost, own)
                         _ -> route
                 counting (needed, route) = let (activations, yield, manaCost, own) = if Set.null begun then route else grouped route in (activations, yield, manaCost, own {Activations.needs = neededWhen needed})
-             in others <> fmap counting standing
+             in others <> fmap (\(needed, route, _) -> counting (needed, route)) standing
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
@@ -4384,6 +4389,12 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- 717.2c clause names a class level bar, whose ability sets a level and
       -- so is no mana ability (CR 605.1a).
       subjects = Set.toList (Set.fromList (subject : fmap nestedSubject sources))
+      -- Each payment's place among them: a set of them is compared per supply.
+      numbers = Map.fromDistinctAscList (zip subjects [0 :: Int ..])
+      numberOf each = Map.findWithDefault (-1) each numbers
+      subjectNumber = numberOf subject
+      nestedNumbers = Map.fromList (fmap (\oid -> (oid, numberOf (nestedSubject oid))) sources)
+      nestedNumber oid = Map.findWithDefault (numberOf (nestedSubject oid)) oid nestedNumbers
       -- A nested source's payment keeps the {X} its route prints, which its
       -- supply at X = 0 still carries (`announcing` in manaSuppliesGiven), for
       -- Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T}, Sacrifice this
@@ -4402,18 +4413,18 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- Unprinted: a mana ability whose cost contains {C}. Parun.CardSpec's "CR
       -- 106.6 no card writes a mana ability whose cost contains {C}" keeps it
       -- out of card data.
-      admittedBy = fmap (\each -> (each, admitsUnder each (if each == subject then cost else ManaCost.MkManaCost []) pid gs)) subjects
+      admittedBy = fmap (\each -> (numberOf each, admitsUnder each (if each == subject then cost else ManaCost.MkManaCost []) pid gs)) subjects
       -- A unit carrying no CR 106.6 restriction is admitted by every payment
       -- whose ability does not narrow its mana (subjectAllows), and those are
       -- one shared set rather than one walk of every payment per unit: the
       -- sources' own subjects narrow nothing, so the walk was one per unit per
       -- source (#6432).
       (narrowed, unnarrowedList) = List.partition (not . narrowsNothing . narrowingOf) subjects
-      unnarrowed = Set.fromList unnarrowedList
+      unnarrowed = IntSet.fromList (fmap numberOf unnarrowedList)
       admitting unit =
         if Set.null (ManaUnit.restrictions unit)
-          then Foldable.foldr Set.insert unnarrowed (filter (\y -> subjectAllows y unit) narrowed)
-          else Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
+          then Foldable.foldr (IntSet.insert . numberOf) unnarrowed (filter (\y -> subjectAllows y unit) narrowed)
+          else IntSet.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
       -- CR 609.4b, resolved ONCE for this whole question and applied to both
       -- halves of the board: a rewrite reaching the pool but not the untapped
       -- sources (or the other way round) would make this disagree with `spend`
@@ -4447,7 +4458,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
               )
           )
       servesAt subjectAt position = case Map.lookup position subjectAt of
-        Just (PaymentSubject.Activating oid _ _ _ _, lender) -> servesFor (oid, lender)
+        Just (_, Just key) -> servesFor key
         _ -> serves
       servesFor key = maybe serves (\extra -> serves . rewriteSupply (clauses <> extra)) (Map.lookup key activatingAt)
       -- Each conversion once per way to pay it and mana it makes: the source
@@ -4466,7 +4477,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       numbered = Map.fromList (zip [0 :: Int ..] conversions)
       -- The conversions one mana could go into: CR 106.6 asks each of its own
       -- activation, as the walk does of a position's.
-      into supply = Map.keysSet (Map.filter (\(key@(oid, _), demand, _) -> Set.member (nestedSubject oid) (supplyAdmits supply) && servesFor key supply demand) numbered)
+      into supply = Map.keysSet (Map.filter (\(key@(oid, _), demand, _) -> IntSet.member (nestedNumber oid) (supplyAdmits supply) && servesFor key supply demand) numbered)
       onward = fmap (\(_, _, supply) -> into supply) numbered
       -- One mana as itself and as everything a chain of conversions could make
       -- of it. Each activation resolves before the next (CR 605.3c), so a chain
@@ -4723,9 +4734,9 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- What a position reads of the option holding it: its supplies, demands
       -- and doublings, and of its payment (`subjectAt`) only CR 609.4b's
       -- clauses about it (`servesAt`) and which supplies admit it (`admits`).
-      subjectOf = nestedSubject
+      subjectOf = nestedNumber
       admitSets = Set.toList (Set.fromList (fmap supplyAdmits (everySupply <> fmap (\(_, _, supply) -> supply) conversions)))
-      standing (oid, lender) = (Map.lookup (oid, lender) activatingAt, fmap (Set.member (subjectOf oid)) admitSets)
+      standing (oid, lender) = (Map.lookup (oid, lender) activatingAt, fmap (IntSet.member (subjectOf oid)) admitSets)
       placed (key, option) = (standing key, optionSupplies option, optionDemands option, optionDoublings option)
       -- Groups INTERCHANGEABLE to every board, so a board need take only the
       -- multiset of options a class of them takes, not every assignment: n
@@ -5169,7 +5180,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                 <> Foldable.concatMap (\(k, (_, option)) -> fmap ((,) k) (optionSupplies option)) ranked,
               Foldable.concatMap (\(k, (_, option)) -> fmap ((,) k) (optionDemands option)) ranked,
               costPosition,
-              Map.fromList ((costPosition, (subject, Nothing)) : fmap (\(k, ((oid, lender), _)) -> (k, (nestedSubject oid, lender))) ranked),
+              Map.fromList ((costPosition, (subjectNumber, Nothing)) : fmap (\(k, (key@(oid, _), _)) -> (k, (nestedNumber oid, Just key))) ranked),
               paid,
               -- What has left once a position resolves.
               goneBy
@@ -5251,7 +5262,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
           ( do
               (key@(oid, _), option) <- Foldable.concat options
               demand <- ListUtils.nubOrd (optionDemands option)
-              pure ((Just (standing key), demand), \supply -> Set.member (nestedSubject oid) (supplyAdmits supply) && servesFor key supply demand)
+              pure ((Just (standing key), demand), \supply -> IntSet.member (nestedNumber oid) (supplyAdmits supply) && servesFor key supply demand)
           )
       -- The supplies serving each demand a mana ability makes.
       (servingPlainly, servingDoubled) = (servingOf spentPlainly, servingOf spentDoubled)
@@ -5417,7 +5428,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                   -- Hawker siblings prove both directions.
                   admits (from, forms) (wantedAt, demand) =
                     precedes from wantedAt
-                      && Foldable.any (\supply -> (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand && maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)) forms
+                      && Foldable.any (\supply -> (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand && maybe False ((\y -> IntSet.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)) forms
                   held = zip [0 :: Int ..] (fmap (\(from, supply) -> (from, formsOf (goneBy from) supply)) supplies)
                   -- Hall's condition, asked as the matching it is equivalent to
                   -- (Claim.fillable): every eating option's demands sit at a
@@ -5530,7 +5541,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
             setsPlainly = setsOf spentPlainly
             setsDoubled = setsOf spentDoubled
             costKinds :: Map.Map (Whose, Demand) (Supply -> Bool)
-            costKinds = Map.fromList (fmap (\demand -> ((Nothing, demand), \supply -> Set.member subject (supplyAdmits supply) && servesCost supply demand)) (ListUtils.nubOrd wanted_))
+            costKinds = Map.fromList (fmap (\demand -> ((Nothing, demand), \supply -> IntSet.member subjectNumber (supplyAdmits supply) && servesCost supply demand)) (ListUtils.nubOrd wanted_))
             setsOf spent = demandSets (Map.keysSet costKinds) (fmap (\takes -> Map.keysSet (Map.filter (Foldable.any takes) spent)) (Map.union costKinds eatenKinds))
             wantedTally :: Map.Map (Whose, Demand) Integer
             wantedTally = tally (fmap ((,) Nothing) wanted_)
@@ -5580,7 +5591,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                     Set.fromList
                       ( do
                           pool <- Set.toList before
-                          held <- leastOf (filter (Foldable.any (\form -> Set.member (nestedSubject oid) (supplyAdmits form) && servesFor key form demand) . formsIn) (ListUtils.nubOrd pool))
+                          held <- leastOf (filter (Foldable.any (\form -> IntSet.member (nestedNumber oid) (supplyAdmits form) && servesFor key form demand) . formsIn) (ListUtils.nubOrd pool))
                           pure (List.delete held pool)
                       )
                   settle becoming supply =
@@ -5633,7 +5644,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                 && Foldable.all (\copy -> supplyMade copy == Set.singleton made') copies'
                 && Foldable.and (zipWith worse copies copies')
             leaves pool =
-              let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) . formsIn) pool)
+              let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> IntSet.member subjectNumber (supplyAdmits form) && Foldable.any (servesCost form) subset) . formsIn) pool)
                in Foldable.all hallHolds (List.subsequences (Set.toList (Set.fromList wanted_)))
             wanted_ = demands <> List.genericReplicate generic anyTypeDemand
             -- The boards the relaxation leaves, those doubling nothing first.

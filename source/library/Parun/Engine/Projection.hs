@@ -1819,7 +1819,8 @@ viewsOf :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
 viewsOf gs =
   let cands = gather gs
       grants = View.controlGrants gs
-      viewOf oid = View.viewOfCharacteristics (Just . viewOf) oid (projectFrom cands oid gs) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
+      forObject = projectSharing grants cands
+      viewOf oid = View.viewOfCharacteristics (Just . viewOf) oid (forObject oid gs) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
    in viewOf
 
 -- The view of a phased-out permanent for an effect naming phased-out permanents
@@ -2467,9 +2468,10 @@ copiableMintsType oid gs =
 -- the choice is the commander's alone (Commander.chosenColorOf), so a copy is
 -- no colour by it (CR 607.5a).
 applyColorDefining :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-applyColorDefining gs oid pc
-  | View.definesColorless (Map.keysSet (PC.keywords pc)) = pc {PC.colors = Set.empty}
-  | otherwise = pc {PC.colors = View.definedColorsOr (Commander.chosenColorOf oid gs) (PC.underlyingColors pc) (PC.characteristicColors pc)}
+applyColorDefining gs oid pc =
+  let colorless = View.definesColorless (\keyword -> Map.member keyword (PC.keywords pc))
+      defined = if colorless then Set.empty else View.definedColorsOr (Commander.chosenColorOf oid gs) (PC.underlyingColors pc) (PC.characteristicColors pc)
+   in if defined == PC.colors pc then pc else pc {PC.colors = defined}
 
 -- CR 613.3 / 613.1d: the object's own subtype-defining ability, CR 702.73a's
 -- changeling, at the start of layer 4, as applyColorDefining is at layer 5's,
@@ -2479,9 +2481,17 @@ applyColorDefining gs oid pc
 -- effect of its own (CR 613.3).
 applySubtypeDefining :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applySubtypeDefining pc =
-  if View.definesEveryCreatureType (Map.keysSet (PC.keywords pc))
+  if View.definesEveryCreatureType (\keyword -> Map.member keyword (PC.keywords pc))
     then pc {PC.subtypes = Set.union (gainableSubtypes (PC.cardTypes pc) Subtype.everyCreatureType) (PC.subtypes pc)}
     else pc
+
+-- CR 613.3: the object's own characteristic-defining abilities at layers 4 and
+-- 5, the two that read no other object.
+applyDefining :: Layer.Layer -> GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyDefining lyr gs oid = case lyr of
+  Layer.Type -> applySubtypeDefining
+  Layer.Color -> applyColorDefining gs oid
+  _ -> id
 
 -- The ViewOf that reads every object at its BASE characteristics, for a caller
 -- feeding the projection rather than reading it. fullView and viewUpTo are the
@@ -3839,7 +3849,7 @@ withStaticGrants typesSettled stripped waited functioning gs base =
         (Modification.GainAbility (GrantedAbility.Static _), _) -> True
         _ -> False
       receivedGiven cands =
-        let forObject = projectWith (<= Layer.Ability) cands
+        let forObject = projectDecidingFrom (const grants) noncreaturePT View.copiableCharacteristics (<= Layer.Ability) cands
             -- CR 113.6: a permanent's static ability functions only on the
             -- battlefield unless it states otherwise, and every such grant in
             -- data/cards/ reaches permanents, so the battlefield bounds the
@@ -3852,7 +3862,8 @@ withStaticGrants typesSettled stripped waited functioning gs base =
               ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
                 PC.grantedStaticAbilities pc
               )
-         in Map.filter (\(text, granted) -> not (Foldable.null text && Foldable.null granted)) (Map.fromSet (\oid -> record (forObject oid gs)) reachable)
+         in Map.filter (\(text, granted) -> not (Foldable.null text && Foldable.null granted)) (Map.fromSet (\oid -> record (fst (forObject oid gs))) reachable)
+      grants = View.controlGrants gs
       partsOf received = Foldable.concatMap (uncurry partsFor) (Map.toList received)
       -- Indexed after the printed and the stored-grant lists permanentParts
       -- indexes, so CR 613.6's decision memo key names one ability.
@@ -4690,8 +4701,7 @@ stickerGathered gs =
         -- CR 123.9.
         Just StickerContent.Art -> []
         Nothing -> []
-      -- A fold rather than Map.toList, so an object with no sticker -- nearly
-      -- every one, walked on every projection -- allocates nothing (#4698).
+      -- Asked first, as almost no board has a sticker and every projection asks.
       stickered oid obj rest =
         if Seq.null (Object.stickers obj)
           then rest
@@ -4701,7 +4711,9 @@ stickerGathered gs =
                 parts oid placement
             )
               <> rest
-   in Map.foldrWithKey stickered [] (GameState.objects gs)
+   in if Foldable.all (Seq.null . Object.stickers) (GameState.objects gs)
+        then []
+        else Map.foldrWithKey stickered [] (GameState.objects gs)
 
 -- CR 123.7 / 613.1f: an ability sticker's abilities as layer-6 grants, one per
 -- keyword instance and one per other ability, none of them read.
@@ -4731,6 +4743,7 @@ counterGathered :: GameState.GameState -> [Gathered]
 counterGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
         Nothing -> []
+        Just obj | Map.null (Object.counters obj) -> []
         Just obj ->
           let cs = Object.counters obj
               at kind lyr m =
@@ -4817,8 +4830,11 @@ counterGathered gs =
                 CounterKind.Named _ -> []
            in pt <> honed <> Foldable.concatMap grantOf (Map.toList cs)
    in -- CR 122.1a / 122.1b: on a card in any zone a counter can stay in (CR 122.2).
-      Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
-        <> foldZoneCards GameState.graveyard fromObject gs
+      if Foldable.any (not . Map.null . Object.counters) (GameState.objects gs)
+        then
+          Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
+            <> foldZoneCards GameState.graveyard fromObject gs
+        else []
 
 -- CR 702.103b: a BESTOWED object -- a spell cast bestowed, or the permanent it
 -- became. The modifications are Parun.Engine.Keyword.bestowModifications; this
@@ -4909,7 +4925,9 @@ designationGathered gs =
                   }
               ]
           | otherwise -> []
-   in Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs))
+   in if Foldable.any (not . Set.null . Object.designations) (GameState.objects gs)
+        then Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs))
+        else []
 
 -- CR 400.7g / 613.1f: the ability an effect granted a card that allowed it to
 -- be cast, emitted as a layer-6 grant on the spell itself; and CR 611.2f's
@@ -4933,7 +4951,9 @@ castGrantGathered gs =
   let fromObject oid obj =
         fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = False, gRulesText = False, gOrder = Nothing, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
-   in Map.foldrWithKey onStack [] (GameState.objects gs)
+   in if Foldable.any (not . Foldable.null . Object.castGrants) (GameState.objects gs)
+        then Map.foldrWithKey onStack [] (GameState.objects gs)
+        else []
 
 -- CR 702.99a's static ability: the trigger Keyword.cipherTrigger builds,
 -- emitted as a layer-6 grant from the card in exile with the card's timestamp
@@ -6461,13 +6481,21 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
               pure (gLayer c, Map.singleton o (Map.singleton i c))
           )
       reaching lyr o = Map.elems (Map.union (Map.findWithDefault Map.empty lyr openAt) (Map.findWithDefault Map.empty o (Map.findWithDefault Map.empty lyr namedAt)))
+      unreached lyr o = Map.notMember lyr openAt && maybe True (Map.notMember o) (Map.lookup lyr namedAt)
       forObject oid gs =
         let -- One grant walk per projected object, shared by every affected-set
             -- decision and every peer view and snapshot the fold takes for it,
             -- and none where the caller holds one already. A thunk, so an
             -- object no effect is asked about pays nothing.
             grants = grantsOf gs
-            applyLayer (partial, (decided, walked)) lyr =
+            -- A layer nothing reaches this object in, on almost every board
+            -- almost every one, leaves it what it defines itself.
+            applyLayer (partial, settled) lyr
+              | Set.notMember lyr movableLayers && unreached lyr oid && (lyr /= Layer.CharacteristicPT || Maybe.isNothing (PC.characteristicPT partial)) =
+                  let seeded = noValueAt lyr (applyDefining lyr gs oid partial)
+                   in seq seeded (seeded, settled)
+              | otherwise = applyReached (partial, settled) lyr
+            applyReached (partial, (decided, walked)) lyr =
               let -- This layer's candidates, shared by the three readers below that
                   -- ask for them.
                   here = filter (\c -> gLayer c == lyr) cands
@@ -6482,10 +6510,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- applies the CDAs as ordinary units instead when
                   -- definingMovable says one can.
                   seedFor o p = case lyr of
-                    Layer.Type -> applySubtypeDefining p
-                    Layer.Color -> applyColorDefining gs o p
                     Layer.CharacteristicPT | not definingMovable -> applyCharacteristicPT bounded gs o p
-                    _ -> p
+                    _ -> applyDefining lyr gs o p
                   -- CR 208.5 on the projected object's own running partial, at
                   -- the same sublayer gate viewOfBoard and viewUpTo read it
                   -- through: a creature whose only source of a P/T value CR
@@ -7105,6 +7131,12 @@ projectFrom cands =
   let forObject = projectWith (const True) cands
    in \oid gs -> noValuePT (forObject oid gs)
 
+-- projectFrom for a sweep over ONE state, sharing its control grants too.
+projectSharing :: [View.ControlGrant] -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+projectSharing grants cands =
+  let forObject = projectDecidingFrom (const grants) noncreaturePT View.copiableCharacteristics (const True) cands
+   in \oid gs -> noValuePT (fst (forObject oid gs))
+
 -- projectFrom beside CR 613.6's decisions from the same fold: by gEffect, whether
 -- each static ability's effect applied to `oid`, one never asked having no key.
 projectFromDeciding :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
@@ -7145,9 +7177,9 @@ projectBoard gs =
 projectEach :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
 projectEach gs =
   let cands = gather gs
-      -- Bound separately, NOT inlined: projectWith does its candidate-only work
-      -- when applied to `cands`, so this sharing spans every object on the board.
-      forObject = projectFrom cands
+      -- Bound separately, NOT inlined: projectSharing does its candidate-only
+      -- work when applied to `cands`, so this sharing spans every object.
+      forObject = projectSharing (View.controlGrants gs) cands
    in ( Map.Lazy.fromSet (\oid -> forObject oid gs) (GameState.battlefield gs),
         Map.Lazy.fromSet (\oid -> forObject oid gs) (offBattlefield gs)
       )

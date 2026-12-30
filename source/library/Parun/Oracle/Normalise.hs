@@ -89,8 +89,10 @@ referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
-      unquoted = written "~" (nouns <> names)
-      quoted = written "^" names . written "~" (Text.pack "this token" : Text.pack "this emblem" : nouns)
+      -- Each of the nouns looked for only where any of them may be.
+      calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t
+      unquoted = written "~" names . calling nouns
+      quoted = written "^" names . calling (Text.pack "this token" : Text.pack "this emblem" : nouns)
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
@@ -117,7 +119,7 @@ replaceWord needle replacement haystack =
 -- | The text with every parenthesised span removed, nested ones included, and
 -- the spaces before each: "you get {E} (an energy counter)." is "you get {E}.".
 withoutReminders :: Text.Text -> Text.Text
-withoutReminders = foldMap snd . filter (not . fst) . reminders
+withoutReminders t = if Text.isInfixOf (Text.pack "(") t then foldMap snd (filter (not . fst) (reminders t)) else t
 
 -- | The text cut where reminder text (CR 207.2a) starts and stops, each piece
 -- with whether it is reminder text: a parenthesised span, nested ones

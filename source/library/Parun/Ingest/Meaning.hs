@@ -63,12 +63,13 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Zone as Zone
 
--- | Static abilities and rules, each change of each apart.
-partsOf :: Static.Statics -> [String]
+-- | Static abilities and rules, each change of each apart; a rule beside the
+-- name of its family.
+partsOf :: Static.Statics -> [(String, Value.Value)]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . resident . slotted . amounted . operated . wrought . seized . targeted)
+        ((,) "" . canonical . resident . slotted . amounted . operated . wrought . seized . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -77,15 +78,12 @@ partsOf statics =
         <> ( do
                (family, rows) <- Foldable.concat (fields (Codec.encode Codec.RuleAbilities.codec (Static.rules statics)))
                row <- elements rows
-               pure (family <> written (canonical (resident row)))
+               pure (family, canonical (resident row))
            )
 
-written :: Value.Value -> String
-written = show
-
 -- | One keyword, whatever order its payload's filters are written in.
-keyword :: Keyword.Keyword -> String
-keyword = written . canonical . Codec.encode Codec.Keyword.codec
+keyword :: Keyword.Keyword -> Value.Value
+keyword = canonical . Codec.encode Codec.Keyword.codec
 
 -- | An ability as JSON, with what card data may write in more than one way
 -- written in one.
@@ -95,7 +93,7 @@ said a =
       -- The name another ability calls it by is no part of what it says.
       replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
    in canonical . slotted . amounted . operated . wrought . seized . targeted $ case a of
-        Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
+        Ability.Keywords ks -> Value.array (List.sort (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
         Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x {ActivatedAbility.name = fmap (const Ability.itself) (ActivatedAbility.name x)}
@@ -108,12 +106,12 @@ said a =
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
         -- The options of a choice are in no order that means anything.
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
-        Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
+        Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sort (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
         -- The slot is the spell's, which this ability does not hold.
         Ability.Costing r -> renamed (foldMap (\slot -> [(Text.unpack (SlotName.unwrap slot), "target")]) (Pricing.counted r)) (Codec.encode Codec.CostReduction.codec r)
         Ability.Alternative c -> Codec.encode Codec.AlternativeCost.codec c
-        Ability.Restricted rs -> Value.array (List.sortOn written (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
+        Ability.Restricted rs -> Value.array (List.sort (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
         Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h
@@ -201,7 +199,7 @@ seized whole =
             Foldable.length choice == 2 + Foldable.length (lookup "act" choice),
             -- What the instruction could not be done to is not offered for it
             -- either way (CR 608.2d).
-            fmap written (lookup "act" choice) == fmap written (act done),
+            lookup "act" choice == act done,
             once slot,
             Just folded <- doneTo done slot (tagged "ChosenPermanents" picks) ->
               folded : taking rest
@@ -278,8 +276,8 @@ wrought whole =
         Monad.guard (Foldable.elem (tagOf scope) [Just "OverBound", Just "OverBoundBeforeMove"])
         slot <- fields scope >>= lookup "value"
         f <- lookup "filter" fs
-        let told = fmap (written . canonical) (tagged "IsBound" slot : Foldable.concat (Maybe.maybeToList (lookup slot already)))
-            asked = filter (\c -> Foldable.notElem (written (canonical c)) told) (conjuncts f)
+        let told = fmap canonical (tagged "IsBound" slot : Foldable.concat (Maybe.maybeToList (lookup slot already)))
+            asked = filter (\c -> Foldable.notElem (canonical c) told) (conjuncts f)
         Just (object (("filter", tagged "And" (Value.array asked)) : filter ((/= "filter") . fst) fs))
       -- The number's own slot is then no one's.
       rid t v = case t of
@@ -332,7 +330,7 @@ slotted value =
       bound = Maybe.mapMaybe slotOf every <> Maybe.mapMaybe asideOf every
       -- A look has a slot whether or not anything reads it.
       idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == Foldable.length (filter ((== slot) . snd) bound)
-      names = zip (ListUtils.nubOrdOn written (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
+      names = zip (ListUtils.nubOrd (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
       ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
         Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
@@ -349,7 +347,7 @@ amounted value =
         Value.Array (Array.MkArray vs) -> foldMap boundIn vs
         Value.Object (Object.MkObject ps) -> (Monad.guard (tagOf v == Just "BindAmount") *> foldMap pure (fields v >>= lookup "value" >>= fields >>= \fs -> fmap (flip (,) (maybe False natural (lookup "quantity" fs))) (lookup "slot" fs))) <> foldMap (\(Pair.MkPair _ x) -> boundIn x) ps
         _ -> []
-      names = zipWith (\(slot, tally) n -> (slot, Value.string ((if tally then "tally " else "amount ") <> show n))) (ListUtils.nubOrdOn (written . fst) (boundIn value)) [1 :: Integer ..]
+      names = zipWith (\(slot, tally) n -> (slot, Value.string ((if tally then "tally " else "amount ") <> show n))) (ListUtils.nubOrdOn fst (boundIn value)) [1 :: Integer ..]
       named v = case v of
         Value.Array (Array.MkArray vs) -> Value.array (fmap named vs)
         Value.Object (Object.MkObject ps) -> case fields v of
@@ -416,7 +414,7 @@ layerOf name
 -- activating, each of which must hold.
 ordered :: Text.Text -> Value.Value -> Value.Value
 ordered key v = case v of
-  Value.Array (Array.MkArray vs) | Foldable.elem key (fmap Text.pack ["subtypes", "restrictions"]) -> Value.array (List.sortOn written vs)
+  Value.Array (Array.MkArray vs) | Foldable.elem key (fmap Text.pack ["subtypes", "restrictions"]) -> Value.array (List.sort vs)
   _ -> v
 
 -- | "Add {G}{G}" as one mana twice, whatever the count beside it.
@@ -448,11 +446,10 @@ settled ps =
       yours k v = k == "under" && Foldable.elem v (fmap (\t -> tagged t (tagged "InSlot" (Value.string "you"))) ["Instructed", "Under"]) || k == "riders" && v == object []
       -- A card targeted in a graveyard comes out of it.
       graveyard k v = k == "origin" && v == Value.string "Graveyard" && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
-      sortedOf = List.sortOn written
       fighting v = Foldable.elem v [tag "IsAttacking", tag "IsBlocking"] || Foldable.elem (tagOf v) (fmap Just ["HasBlockStatus", "IsBlockPartnerOf", "IsAttackingPlayer", "IsAttackingPlaneswalker"]) || Foldable.any (\vs -> not (Foldable.null vs) && Foldable.all fighting vs) (members "Or" v)
    in case (lookup "type" ps >>= textOf, lookup "value" ps) of
         (Just "And", Just (Value.Array (Array.MkArray vs))) ->
-          let flat = ListUtils.nubOrdOn written (Foldable.concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
+          let flat = ListUtils.nubOrd (Foldable.concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
               -- A filter over permanents looks at the battlefield anyway (CR 109.2).
               placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
@@ -462,10 +459,10 @@ settled ps =
               -- "~ or another": what else is asked is so of the source.
               (mixed, rest) = List.partition ((== Just True) . fmap (Foldable.elem source) . members "Or") asked
               over = if Foldable.elem hosted asked then hosted : List.delete planeswalker (List.delete creature (List.delete hosted asked)) else asked
-           in case (mixed, sortedOf over) of
+           in case (mixed, List.sort over) of
                 ([one], _) ->
                   let others = Foldable.concatMap (filter (/= source)) (members "Or" one)
-                   in tagged "Or" (Value.array (sortedOf [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
+                   in tagged "Or" (Value.array (List.sort [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
                 (_, [v]) -> v
                 (_, sorted) -> tagged "And" (Value.array sorted)
         -- What is so of each of several is so of any.
@@ -479,7 +476,7 @@ settled ps =
           let another v = case members "And" v of
                 Just fs | Foldable.elem source vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete (tagged "Not" source) fs))]
                 _ -> v
-           in tagged "Or" (Value.array (sortedOf (fmap another vs)))
+           in tagged "Or" (Value.array (List.sort (fmap another vs)))
         (Just "IsHostOfSource", Nothing) -> hosted
         (Just "IsBound", Just v) | v == Value.string "self" -> source
         -- Every number is whole (CR 107.1).

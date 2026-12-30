@@ -190,17 +190,19 @@ against first second =
 undone :: Grammar a -> Grammar b -> Grammar (a, b)
 undone first second =
   let before_ s after = after {Scope.pile = Scope.pile s, Scope.exiled = Scope.exiled s, Scope.adrift = Scope.adrift s, Scope.risen = Scope.risen s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens first,
-          Grammar.parse = \s t -> do
-            (a, s1, t1) <- Grammar.parse first s t
-            (b, s2, t2) <- Grammar.parse second (before_ s s1) t1
-            pure ((a, b), s2, t2),
-          Grammar.render = \s (a, b) -> do
-            (t1, s1) <- Grammar.render first s a
-            (t2, s2) <- Grammar.render second (before_ s s1) b
-            pure (t1 <> t2, s2)
-        }
+   in Grammar.expecting
+        (Grammar.opens second)
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens first,
+            Grammar.parse = \s t -> do
+              (a, s1, t1) <- Grammar.parse first s t
+              (b, s2, t2) <- Grammar.parse second (before_ s s1) t1
+              pure ((a, b), s2, t2),
+            Grammar.render = \s (a, b) -> do
+              (t1, s1) <- Grammar.render first s a
+              (t2, s2) <- Grammar.render second (before_ s s1) b
+              pure (t1 <> t2, s2)
+          }
 
 -- | An instruction said again in another amount alone: "it deals 4 damage",
 -- "create five of those tokens".
