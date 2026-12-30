@@ -887,13 +887,19 @@ spendArmedAbilities :: (CardSpec.Surveyable a) => a -> Set.Set AbilityName.Abili
 spendArmedAbilities = Set.fromList . fmap WhenSpent.ability . spendTriggers
 
 -- The delayed abilities a face's own casting permissions create as it is cast
--- under them (CR 603.7g, Spider Climb).
+-- under them (CR 603.7g, Spider Climb), and its optional additional costs as a
+-- spell is cast paying them (Jace's Bloomburrow).
 castArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
 castArmedAbilities card =
   Set.fromList
-    ( do
-        CastingPermission.CastAsThoughItHadFlash permission <- Face.castingPermissions card
-        Maybe.maybeToList (FlashPermission.outsideSorceryTiming permission)
+    ( ( do
+          CastingPermission.CastAsThoughItHadFlash permission <- Face.castingPermissions card
+          Maybe.maybeToList (FlashPermission.outsideSorceryTiming permission)
+      )
+        <> do
+          PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities card)
+          CostChange.Add addition <- [CostModifier.change modifier]
+          Maybe.maybeToList (CostAddition.arms addition)
     )
 
 -- The sixth half: the reserved slot Parun.Engine.Cast.armCastUnder binds the
@@ -1018,8 +1024,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- Over cardAuthoredEffects, every effect the card authors and not its spell
   -- modes alone: Meandering Towershell arms from a TRIGGERED ability, and a CR
-  -- 103.6 opening-hand action can arm one. A casting permission names one too
-  -- (castArmedAbilities).
+  -- 103.6 opening-hand action can arm one. A casting permission names one too,
+  -- and an optional additional cost (castArmedAbilities).
   Spec.it s "every armed delayed ability is declared, and every declared one is armed" $ do
     let cardOffends card =
           Set.union (castArmedAbilities (CardSpec.ownFace card)) (Resolve.armedAbilities (CardSpec.cardAuthoredEffects card)) /= Map.keysSet (Face.delayedAbilities (CardSpec.ownFace card))
@@ -2923,7 +2929,7 @@ playerEffectStrays effect =
         PlayerEffect.ModifyCost modifier
           | CostChange.Add addition <- CostModifier.change modifier,
             Just _ <- CostAddition.entersWith addition ->
-              let payoff = PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.And [], CostModifier.change = CostChange.Add (CostAddition.MkCostAddition [] CostScale.Once Nothing (CostAddition.entersWith addition))}
+              let payoff = PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.And [], CostModifier.change = CostChange.Add (CostAddition.MkCostAddition [] CostScale.Once Nothing (CostAddition.entersWith addition) Nothing)}
                   announced = Set.fromList (Cost.announcedCounts (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) (CostAddition.components addition)))
                in Set.difference (Set.union (playerEffectStrays (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Add addition {CostAddition.entersWith = Nothing}})) (playerEffectReads payoff)) announced
         PlayerEffect.ModifyCost modifier -> seededAt Binding.announcedTargets (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Increase (ManaCost.MkManaCost [])})

@@ -11,6 +11,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -70,26 +71,37 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) Set.empty)] CostScale.Once Nothing Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) Set.empty)] CostScale.Once Nothing Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}]}} "
   Spec.it s "Add, Drought's scale" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [] (CostScale.PerColoredSymbol Color.Black) Nothing Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [] (CostScale.PerColoredSymbol Color.Black) Nothing Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[],\"scale\":{\"type\":\"PerColoredSymbol\",\"value\":\"Black\"}}} "
   Spec.it s "Add, Defiler of Dreams' optional life with its reduction" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))))) Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))))) Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"optional\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"reducesOnly\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}}}} "
   Spec.it s "Add, Chorus of the Conclave's optional mana with its entry counters" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid)))))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid))) Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"Amount\",\"value\":{\"type\":\"Announced\",\"value\":\"manaPaid\"}}}],\"optional\":{\"amount\":[]},\"entersWith\":[{\"count\":{\"type\":\"InSlot\",\"value\":\"manaPaid\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}}]}} "
+  Spec.it s "Add, Jace's Bloomburrow's optional mana with its delayed ability" $
+    CommonSpec.assertCodec
+      s
+      CostChange.codec
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed 3))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) Nothing (Just (AbilityName.MkAbilityName (Text.pack "bite")))))
+      " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"Amount\",\"value\":{\"type\":\"Fixed\",\"value\":3}}}],\"optional\":{\"amount\":[]},\"arms\":\"bite\"}} "
+  Spec.it s "rejects a delayed ability on an owed addition" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostChange.codec =<< Common.parse (Text.pack "{\"type\":\"Add\",\"value\":{\"components\":[],\"arms\":\"bite\"}}")))
+      "expected a decode failure"
   Spec.it s "rejects entry counters on an owed addition" $
     Spec.assertBool
       s

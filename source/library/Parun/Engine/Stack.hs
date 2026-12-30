@@ -720,9 +720,8 @@ armBecame oid obj gs1 arrivals = do
       -- CR 603.7g: a delayed ability the cast itself created
       -- (Parun.Engine.Cast.armCastUnder) names the spell under that slot until
       -- now. Ahead of the arming below, whose entries already name a permanent.
-      follow permanent entry
-        | DelayedTrigger.source entry == oid = entry {DelayedTrigger.bindings = Map.adjust (Binding.renameObject oid permanent) Keyword.becameSlot (DelayedTrigger.bindings entry)}
-        | otherwise = entry
+      -- Whatever its source: a paid optional addition's is not the spell.
+      follow permanent entry = entry {DelayedTrigger.bindings = Map.adjust (Binding.renameObject oid permanent) Keyword.becameSlot (DelayedTrigger.bindings entry)}
   Foldable.for_ permanents (\permanent -> State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = fmap (follow permanent) (StoredEffects.delayedTriggers (GameState.stored g))}}))
   Foldable.for_ ability (\delayed -> State.modify' (\g -> Foldable.foldl' (flip (arm delayed)) g permanents))
   -- CR 702.62a's last sentence: a spell cast through suspend gains haste, which

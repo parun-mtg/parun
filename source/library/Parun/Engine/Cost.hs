@@ -635,7 +635,7 @@ emergeVictim candidate = case CandidateCost.keyword candidate of
 -- | CR 118.8a / 601.2b: each optional additional cost an effect offers
 -- (Parun.Engine.PlayerEffect.spellOptionalAdditions) doubles the candidates:
 -- one without it, one with its components added at their scale
--- (`plusComponents`) and its reduction and entry payoff brought along, so that
+-- (`plusComponents`) and its reduction and payoffs brought along, so that
 -- CR 601.2f takes the reduction only from a cast that pays. An alternative cost
 -- takes it too (CR 118.9d).
 --
@@ -651,11 +651,12 @@ withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
         Just (Keyword.Type.Bestow _) -> Game.stampBestowed oid gs
         _ -> gs
-      paying sofar (addition, reduction) =
+      paying sofar (source, addition, reduction) =
         sofar
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
-            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
+            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition),
+            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition)
           }
       variants candidates offer = Foldable.concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -1093,6 +1094,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         Nothing
                         []
+                        []
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1331,6 +1333,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 []
                                 Nothing
                                 Nothing
+                                []
                                 []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
