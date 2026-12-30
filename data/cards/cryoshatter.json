@@ -44,77 +44,40 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "BecomesTapState",
-            "value": {
-              "actor": {
-                "type": "Matching",
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "BecomesTapState",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
+                  "actor": {
+                    "type": "Matching",
+                    "value": {
                       "type": "HasAttached",
                       "value": {
                         "type": "IsSource"
                       }
                     }
-                  ]
+                  },
+                  "status": "Tapped"
                 }
               },
-              "status": "Tapped"
-            }
-          },
-          "modal": {
-            "modes": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "Destroy",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "thatTappedPermanent"
-                          },
-                          "regenerability": "Regenerable"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "IsDealtDamage",
-            "value": {
-              "dealt": {
-                "recipient": {
-                  "type": "Matching",
-                  "value": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
+                "type": "IsDealtDamage",
+                "value": {
+                  "dealt": {
+                    "recipient": {
+                      "type": "Matching",
+                      "value": {
                         "type": "HasAttached",
                         "value": {
                           "type": "IsSource"
                         }
                       }
-                    ]
+                    }
                   }
                 }
               }
-            }
+            ]
           },
           "modal": {
             "modes": [
@@ -126,8 +89,17 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "became"
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatTappedPermanent"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "became"
+                              }
+                            ]
                           },
                           "regenerability": "Regenerable"
                         }

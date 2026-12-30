@@ -11,6 +11,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Traversable as Traversable
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -40,6 +42,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -55,6 +59,7 @@ import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
@@ -76,6 +81,7 @@ harming =
       bound f = Foldable.elem (Filter.IsBound Replacement.damagedSlot) (Noun.conjuncts f)
       mentions e = case e of
         Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> bound (ZoneChangePattern.whatObject (ZoneChangeR.matching z))
+        Effect.ArmDelayedTrigger _ | Just ((_, TriggerCondition.Leaves t), _) <- Reflexive.delayed e, LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> bound f
         _ -> Foldable.any (\(r, _) -> case r of ObjectRef.EachMatching f -> bound f; _ -> False) (affecting e)
       asked c = case c of
         Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> bound (Count.Type.filter n) || c == playerHarmed
@@ -260,6 +266,8 @@ dealt dealer =
       overlapping refs = Foldable.length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
       part = Grammar.both (Grammar.after Number.measured " damage to ") damaged
       twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
+      -- Whichever of the two the event says was dealt damage.
+      either_ = Grammar.admitting (\s _ -> Foldable.null (Scope.targeted s) && Scope.person s == Just Trigger.thatPlayer && Scope.befallen s == [Trigger.combatDamager]) (Grammar.exactly "that permanent or player" (fmap ObjectRef.InSlot [Target.becameSlot, Trigger.thatPlayer]))
       -- "Its power" is the dealer's.
       equal = Grammar.before "equal to " (Reference.speakingOf dealer Count.amount)
       computed :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
@@ -286,6 +294,7 @@ dealt dealer =
           shared (Grammar.both (Grammar.after Number.measured " damage to each of ") (Grammar.admitting (const ((> 2) . Foldable.length)) (Grammar.listed "and/or" damaged))),
           shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . Foldable.length)) recipients))),
           twofold,
+          shared (Grammar.both (Grammar.after Number.measured " damage to ") either_),
           one (computed (flipped (Grammar.both (Grammar.before "damage to " (Grammar.after damaged " ")) equal))),
           one (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) damaged)),
           one (Count.perEach part),
