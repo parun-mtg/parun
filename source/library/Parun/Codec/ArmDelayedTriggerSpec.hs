@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -86,7 +87,22 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
             ArmDelayedTrigger.onset = Onset.Immediately,
             ArmDelayedTrigger.duration = Nothing,
             ArmDelayedTrigger.ability = Nothing,
-            ArmDelayedTrigger.boon = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))
+            ArmDelayedTrigger.boon = Just (Boon.MkBoon (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) 1)
           }
       )
-      " {\"name\":\"boon\",\"boon\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      " {\"name\":\"boon\",\"boon\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
+
+  -- A boon that triggers twice.
+  Spec.it s "MkArmDelayedTrigger, boon of two uses" $
+    CommonSpec.assertCodec
+      s
+      (ArmDelayedTrigger.codec Common.text)
+      ( ArmDelayedTrigger.MkArmDelayedTrigger
+          { ArmDelayedTrigger.name = AbilityName.MkAbilityName (Text.pack "boon"),
+            ArmDelayedTrigger.onset = Onset.Immediately,
+            ArmDelayedTrigger.duration = Nothing,
+            ArmDelayedTrigger.ability = Nothing,
+            ArmDelayedTrigger.boon = Just (Boon.MkBoon (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) 2)
+          }
+      )
+      " {\"name\":\"boon\",\"boon\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"uses\":2}} "

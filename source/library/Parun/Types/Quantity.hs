@@ -120,7 +120,7 @@ data Quantity
     Speed PlayerRef.PlayerRef
   | -- | CR 726.1 / 727.1: 1 if that player holds, or began the turn with, the designation, else 0.
     IsMonarch CrownHeld.CrownHeld
-  | -- | How many unfired one-time boons that player has (DelayedKind.OneTimeBoon).
+  | -- | How many boons with a use left that player has (DelayedKind.Boon).
     Boons PlayerRef.PlayerRef
   | -- | CR 732.1: 1 if the game has that designation, else 0; neither reads 0.
     HasDaytime Daytime.Daytime

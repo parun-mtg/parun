@@ -103,6 +103,7 @@ import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
+import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardSubject as DiscardSubject
@@ -2812,9 +2813,10 @@ delayedMatches grouped gs =
    in (occurrences, pend)
 
 -- CR 603.7: delayed abilities whose trigger event is among these events, and
--- the surviving store. An entry that TRIGGERS is removed (CR 603.7b) unless it
--- carries a stated duration (Expiry.firesOnce). The controller travels with the
--- entry (CR 603.7d-f).
+-- the surviving store. An entry that TRIGGERS its last time is removed (CR
+-- 603.7b), which its first is unless it carries a stated duration or is a boon
+-- of more uses (Expiry.usesLeft). The controller travels with the entry (CR
+-- 603.7d-f).
 --
 -- A stored entry whose condition is StateIs would never fire. No card in this
 -- pool arms one.
@@ -2829,35 +2831,45 @@ delayedPending grouped gs =
       -- ordering below. A controller who has left is not asked (CR 800.4d).
       asks entry =
         not (isReflexive entry)
-          && once entry
-          && case eventGroups (occurrences entry) of
-            block : _ -> not (Foldable.null (NonEmpty.tail block)) && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
-            [] -> False
+          && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
+          && Foldable.any (\uses -> Foldable.any (\(quota, block) -> quota < Natural.length block) (allotted uses entry)) (Expiry.usesLeft gs entry)
+      -- The groups `uses` triggers reach, each beside how many are left for it.
+      allotted uses entry =
+        let spend left blocks = case blocks of
+              block : later | left > 0 -> (left, block) : spend (Natural.minusSaturating left (Natural.length block)) later
+              _ -> []
+         in spend uses (eventGroups (occurrences entry))
       -- CR 603.7b: a stated duration lifts the one shot, and every occurrence in
       -- the batch fires the entry once (CR 603.2c). (data/scenarios/life-trigger's
       -- "CR 603.2c three seats gain in one batch, so the entry fires three
       -- times")
       --
-      -- A one-shot entry commits to the EARLIEST group holding an occurrence, CR
-      -- 603.7b's "next time". Occurrences sharing that group are simultaneous (CR
-      -- 608.2f), and the controller chooses among them
-      -- (data/scenarios/life-trigger's cr-603-7b-* cases). A batch-scoped
+      -- A limited entry commits to the EARLIEST groups holding an occurrence, CR
+      -- 603.7b's "next time", as many as its uses reach: one, but for a boon of
+      -- more. Occurrences sharing a group are simultaneous (CR 608.2f), and the
+      -- controller chooses among them where they outnumber the uses left
+      -- (data/scenarios/life-trigger's cr-603-7b-* cases, and
+      -- mangled-soulrager-s-boon-with-two-uses-left-*). A batch-scoped
       -- condition gets there only when one group holds two `batchPartition` keys.
-      firedBy entry
-        | not (once entry) = pure (occurrences entry)
-        | otherwise = case eventGroups (occurrences entry) of
-            [] -> pure []
-            block : _ ->
-              let candidates = fmap LoggedEvent.event block
-               in if not (asks entry)
-                    then pure [NonEmpty.head block]
-                    else do
-                      let controller = DelayedTrigger.controller entry
-                      -- An answer off the end falls back to the earliest.
-                      answer <- Game.choose (Prompt.ChooseDelayedTriggerEvent (Decide.deciderFor controller gs) controller (DelayedTrigger.source entry) candidates)
-                      pure [Replacement.at (NonEmpty.toList block) answer (NonEmpty.head block)]
+      firedBy entry = case Expiry.usesLeft gs entry of
+        Nothing -> pure (occurrences entry)
+        Just uses -> fmap Foldable.concat (traverse (\(quota, block) -> pick entry quota (NonEmpty.toList block)) (allotted uses entry))
+      -- `quota` of a group's occurrences, chosen one at a time where they are
+      -- too many.
+      pick entry quota block = case block of
+        first : rest
+          | quota == 0 -> pure []
+          | quota >= Natural.length block -> pure block
+          | not (asks entry) -> pure (List.genericTake quota block)
+          | otherwise -> do
+              let controller = DelayedTrigger.controller entry
+              answer <- Game.choose (Prompt.ChooseDelayedTriggerEvent (Decide.deciderFor controller gs) controller (DelayedTrigger.source entry) (fmap LoggedEvent.event (first :| rest)))
+              -- An answer off the end falls back to the earliest.
+              let (before, after) = List.genericSplitAt (if answer < Natural.length block then answer else 0) block
+              fmap (take 1 after <>) (pick entry (Natural.minusSaturating quota 1) (before <> drop 1 after))
+        [] -> pure []
       store = StoredEffects.delayedTriggers (GameState.stored gs)
-      -- CR 603.4 AFTER firedBy: a one-shot entry commits to the occurrence CR
+      -- CR 603.4 AFTER firedBy: a limited entry commits to the occurrences CR
       -- 603.7b's chooser named, then triggers or does not, never skipping to a
       -- later one. The choice is not narrowed to those whose "if" holds.
       triggered entry
@@ -2866,11 +2878,21 @@ delayedPending grouped gs =
       -- A reflexive entry's one shot is spent by the check itself, its "if" false
       -- or not (CR 603.12).
       -- (earthbender-ascension-triggers-nothing-at-its-third-quest-counter-and-once-at-its-fourth)
-      spent (entry, fired) = (checked entry || not (Foldable.null fired)) && once entry
+      --
+      -- Every other entry is left with the uses it did not spend.
+      remaining (entry, fired) = case Expiry.usesLeft gs entry of
+        Nothing -> Just entry
+        Just uses
+          | checked entry || Natural.length fired >= uses -> Nothing
+          | otherwise ->
+              Just
+                ( case DelayedTrigger.kind entry of
+                    DelayedKind.Ordinary -> entry
+                    DelayedKind.Boon _ -> entry {DelayedTrigger.kind = DelayedKind.Boon (Natural.minusSaturating uses (Natural.length fired))}
+                )
       checked entry = isReflexive entry && delayedArmed gs entry
-      once entry = Expiry.firesOnce gs (DelayedTrigger.source entry) (DelayedTrigger.expiry entry)
    in do
-        -- One pass, because `triggered` can ASK: once per entry, `spent` reading
+        -- One pass, because `triggered` can ASK: once per entry, `remaining` reading
         -- the answer.
         --
         -- CR 101.4: entries with different controllers are asked in APNAP order,
@@ -2898,7 +2920,7 @@ delayedPending grouped gs =
             asked (index, entry) = fmap (\fired -> (index, (entry, fired))) (triggered entry)
         answered <- fmap Foldable.concat (traverse (ordering >=> traverse asked) controllers)
         let outcomes = Seq.fromList (fmap snd (List.sortOn fst answered))
-        pure (Foldable.concatMap snd outcomes, fmap fst (Seq.filter (\outcome -> not (spent outcome || hasLapsed (fst outcome))) outcomes))
+        pure (Foldable.concatMap snd outcomes, Seq.filter (not . hasLapsed) (foldMap (foldMap Seq.singleton . remaining) outcomes))
 
 -- CR 603.4: the ability doesn't trigger at all when its intervening "if" is
 -- false as the trigger event occurs. Decided at the gather, because "doesn't

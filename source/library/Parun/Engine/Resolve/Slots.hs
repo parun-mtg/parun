@@ -77,6 +77,7 @@ import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -1059,7 +1060,7 @@ effectPlayerRefs effect = case effect of
   Effect.GainControl (GainControl.MkGainControl _ _ _ to) -> [to]
   Effect.ExchangeControl {} -> []
   Effect.ArmDelayedTrigger arm ->
-    foldMap durationPlayerRefs (ArmDelayedTrigger.duration arm) <> Maybe.maybeToList (ArmDelayedTrigger.boon arm) <> case ArmDelayedTrigger.onset arm of
+    foldMap durationPlayerRefs (ArmDelayedTrigger.duration arm) <> fmap Boon.player (Maybe.maybeToList (ArmDelayedTrigger.boon arm)) <> case ArmDelayedTrigger.onset arm of
       Onset.FromNextTurnOf ref -> Maybe.maybeToList ref
       Onset.Immediately -> []
       Onset.FromThatExtraTurn -> []

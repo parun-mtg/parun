@@ -86,6 +86,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -1238,7 +1239,7 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
     Just ability ->
       -- CR 603.7d-f: the controller is the player who controlled the spell or
       -- ability AS IT RESOLVED, baked in now. A boon's holder replaces it, CR
-      -- 114.2's "gets an emblem" reading of "gets a one-time boon"; one naming
+      -- 114.2's "gets an emblem" reading of "gets a boon"; one naming
       -- no single seat arms nothing. The entry is marked a boon for
       -- Quantity.Boons. Its source stays CR 603.7d's
       -- (docs/decisions/which-object-a-one-time-boons-damage-comes-from.md).
@@ -1279,7 +1280,7 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
           -- 611.2b).
           let (kind, holders) = case boon of
                 Nothing -> (DelayedKind.Ordinary, Just (Resolution.controller resolution))
-                Just ref -> (DelayedKind.OneTimeBoon, Common.oneSeat resolution gs ref)
+                Just (Boon.MkBoon ref uses) -> (DelayedKind.Boon uses, Common.oneSeat resolution gs ref)
               -- CR 113.2c / 707.9a: "this ability" is the one resolving, in what
               -- the entry can arm by name too, a regression fence.
               settling = Common.settlingThisAbility (Resolution.resolving resolution) gs

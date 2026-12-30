@@ -539,13 +539,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   CrownMoment.Now -> Turn.holderOf designation gs
                   CrownMoment.AsTurnBegan -> Turn.holderAsTurnBegan designation gs
              in Just (if Foldable.any (\pid -> holder == Just pid) pids then 1 else 0)
-        -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
-        -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
-        -- entry still stored is unfired. Summed over the named seats.
+        -- Tenacious Pup's ruling: a boon is a delayed trigger that goes away as it
+        -- fires for the last time (DelayedTrigger.expiry Nothing), so every
+        -- marked entry still stored is one boon, whatever uses it has left.
+        -- Summed over the named seats.
         Quantity.Boons ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids ->
-            let held entry = DelayedTrigger.kind entry == DelayedKind.OneTimeBoon && Foldable.elem (DelayedTrigger.controller entry) pids
+            let isBoon entry = case DelayedTrigger.kind entry of
+                  DelayedKind.Boon _ -> True
+                  DelayedKind.Ordinary -> False
+                held entry = isBoon entry && Foldable.elem (DelayedTrigger.controller entry) pids
              in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the game's designation, IsMonarch's posture -- the neither-state
         -- (Nothing) answers 0.

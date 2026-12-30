@@ -5071,7 +5071,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Return target creature to its owner's hand. It perpetually gets +1/+1.",
         "Cards you own named ~ intensify.",
         "Draw a card. You get a one-time boon with \"When you cast a creature spell, it perpetually gets +1/+0.\"",
-        "Target opponent gets a one-time boon with \"When you cast a noncreature spell, draw a card.\""
+        "Target opponent gets a one-time boon with \"When you cast a noncreature spell, draw a card.\"",
+        "You get a two-time boon with \"Whenever you cast a creature spell, draw a card.\"",
+        "You get a twelve-time boon with \"Whenever you cast a creature spell, draw a card.\""
       ]
       ( \text -> do
           -- A quoted ability's own object is called what it is.

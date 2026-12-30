@@ -757,13 +757,14 @@ triggeredYields watch gone pid chosen oid option share gs =
       board = Foldable.foldl' (flip (Event.recordEventOver (watchSample watch))) gs events
       recorded = Foldable.toList (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn board)) - Foldable.length events) (TurnRegisters.events (GameState.turn board)))
       (occurrences, pend) = Trigger.delayedMatches recorded board
-      -- CR 603.7's store, under applyManaTriggers' gate. A one-shot entry fires
-      -- once, on the occurrence delayedPending takes when nothing is asked.
+      -- CR 603.7's store, under applyManaTriggers' gate. An entry fires no
+      -- more than its uses, on the occurrences delayedPending takes when nothing
+      -- is asked.
       delayed =
         do
           entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored board))
           Monad.guard (ManaAbility.mayBeTriggeredManaAbility (DelayedTrigger.ability entry))
-          logged <- (if Expiry.firesOnce board (DelayedTrigger.source entry) (DelayedTrigger.expiry entry) then take 1 else id) (occurrences entry)
+          logged <- maybe id List.genericTake (Expiry.usesLeft board entry) (occurrences entry)
           pure (pend entry logged)
       fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (Set.difference (watchHolders watch) gone)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
       -- Each trigger's choices beside the ones before, a multiset once: three
