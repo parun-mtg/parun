@@ -506,9 +506,9 @@ The log likelihood ratio was -3.43, past "not better" at -2.94, after 20
 batches. 15 deals that count can't say the change is worse. It was not kept.
 
 It does pick what the playouts score best more often. A throwaway patch played
-every option of 482 searched decisions, from 10 precon games, some cut short, 48 times. Each
-rule then chose from 16 of those rounds, twice, and the other 32 scored its
-choice. A clear mistake is a choice they put at least 1 point and three standard
+every option of 482 searched decisions, from 10 precon games, some cut short, 48
+times. Each rule then chose from 16 of those rounds, twice, and the other 32
+scored its choice. A clear mistake is a choice they put at least 1 point and three standard
 errors below the best:
 
 | Rule | Clear mistakes of 964 | Playouts a decision |
