@@ -3879,6 +3879,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ -- Spells of two kinds, and those after a turn's first.
         "you cast a Faerie or Wizard permanent spell",
         "you cast a Beast or Bird creature spell",
+        "you cast a Pegasus, Unicorn, or Horse creature spell",
         "you cast an Adventure instant or sorcery spell",
         "you cast a Phyrexian creature or artifact creature spell",
         "you cast a Doctor spell or creature spell with doctor's companion",
@@ -3961,9 +3962,11 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         (permanent, "Whenever ~ attacks, sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, draw that many cards."),
         (permanent, "When ~ enters, it connives. When it connives this way, return up to one target nonland permanent to its owner's hand.")
       ]
-    -- Nothing here was discarded, and no creature of the source's own mentors.
+    -- Nothing here was discarded, no creature of the source's own mentors, and
+    -- none fights itself.
     unread "{1}: Draw a card. When you discard a card this way, draw a card."
     unread "Whenever ~ mentors a creature, draw a card."
+    unread "When ~ enters, choose target creature an opponent controls. Target creature you control fights that creature."
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
