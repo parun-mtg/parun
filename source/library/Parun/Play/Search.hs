@@ -549,7 +549,8 @@ owe pid cost = MkDebt {debtor = pid, price = cost, activating = Nothing, unitsSp
 -- | The payments under way once `prompt` is asked in `gs`, those under way
 -- before it given, the innermost first: a mana ability's own cost is paid
 -- inside the payment it is activated for (CR 602.2b), until its source is
--- tapped or gone. None is under way as a player receives priority.
+-- tapped or gone. None is under way as a player receives priority, and a cost
+-- other than theirs is a payment of its own.
 debtsAt :: Prompt.Prompt r -> GameState.GameState -> [Debt] -> [Debt]
 debtsAt prompt gs before =
   let closing owed = case owed of
@@ -562,12 +563,9 @@ debtsAt prompt gs before =
         [] -> []
    in case prompt of
         Prompt.ChooseAction {} -> []
-        Prompt.ChooseManaSource _ pid cost candidates _ -> case (dropWhile (\debt -> debtor debt /= pid || price debt /= cost) open, open) of
-          (debt : outer, _) -> resting (debt {unitsSpent = []} : outer)
-          -- A cost its source's list of ways states otherwise (CR 601.2f).
-          (_, debt : outer@(_ : _)) | debtor debt == pid, Maybe.isNothing (activating debt) -> debt {price = cost} : outer
-          (_, debt : _) | debtor debt == pid, Just (source, _) <- activating debt, untapped source gs && Foldable.notElem source candidates -> owe pid cost : open
-          _ -> [owe pid cost]
+        Prompt.ChooseManaSource _ pid cost _ _ -> case dropWhile (\debt -> debtor debt /= pid || price debt /= cost) open of
+          debt : outer -> resting (debt {unitsSpent = []} : outer)
+          [] -> [owe pid cost]
         _ -> resting open
 
 -- | The payments under way once `prompt`, asked in `gs`, is answered: the cost
@@ -1687,10 +1685,10 @@ restartable asked decider pid =
 -- | One playout for `pid` from a world at a decision, `restart` asking it
 -- again and the `picked` answering the prompts they fit ('answering'), every
 -- seat paying mana as the search bot does and answered by the budget's
--- 'Playout.Playout' otherwise, scored 'won' a
--- win, minus it a loss, 0 a draw; a playout cut off once it begins `SearchBudget.turns` turns after the
--- decision's, or after `SearchBudget.prompts` prompts, is scored by
--- 'cut' at the prompt it stopped at.
+-- 'Playout.Playout' otherwise, scored 'won' a win, minus it a loss, 0 a draw; a
+-- playout cut off once it begins `SearchBudget.turns` turns after the
+-- decision's, or after `SearchBudget.prompts` prompts, is scored by 'cut' at
+-- the prompt it stopped at.
 rollout :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> [Pick] -> GameState.GameState -> Game.Play m Integer
 rollout registry budget weights breathe restart pid picked world =
   let seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, policyOf registry budget)) (Map.keys (GameState.players world))))
