@@ -298,6 +298,7 @@ add f ability =
         -- The face holds the delayed ability a permission names.
         Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Limited n -> Right f {Face.deckLimit = Just n}
         Ability.Intense n -> Right f {Face.startingIntensity = Just n}
         Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})
         Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)

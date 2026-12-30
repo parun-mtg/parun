@@ -19,15 +19,16 @@
               {
                 "effects": [
                   {
-                    "type": "ChooseQuality",
+                    "type": "BindAmount",
                     "value": {
-                      "quality": {
-                        "type": "Colors",
+                      "quantity": {
+                        "type": "LifeTotal",
                         "value": {
-                          "least": 1,
-                          "most": 1
+                          "type": "Relative",
+                          "value": "You"
                         }
-                      }
+                      },
+                      "slot": "asked"
                     }
                   }
                 ]
@@ -38,11 +39,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "LifeTotal",
-                      "value": {
-                        "type": "Relative",
-                        "value": "You"
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -51,6 +49,18 @@
                   }
                 },
                 "effects": [
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "quality": {
+                        "type": "Colors",
+                        "value": {
+                          "least": 1,
+                          "most": 1
+                        }
+                      }
+                    }
+                  },
                   {
                     "type": "ModifyTarget",
                     "value": {
@@ -83,11 +93,8 @@
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "LifeTotal",
-                      "value": {
-                        "type": "Relative",
-                        "value": "You"
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -96,6 +103,18 @@
                   }
                 },
                 "effects": [
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "quality": {
+                        "type": "Colors",
+                        "value": {
+                          "least": 1,
+                          "most": 1
+                        }
+                      }
+                    }
+                  },
                   {
                     "type": "AffectPlayers",
                     "value": {

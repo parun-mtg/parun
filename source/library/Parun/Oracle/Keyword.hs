@@ -59,6 +59,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MorphVariant as MorphVariant
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Operand as Operand
@@ -544,6 +545,7 @@ quality self f =
         Filter.Type.HasChosenColor Nothing -> [Text.pack "the chosen color"]
         Filter.Type.HasChosenCardType ChoiceOrdinal.First -> [Text.pack "the chosen card type"]
         Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
+        Filter.Type.HasChosenName NameChooser.AnyChooser -> [Text.pack "the chosen card name"]
         -- CR 702.16i, CR 702.16k.
         Filter.Type.OfRelatedPlayer PlayerRelation.Opponent -> [Text.pack "each of your opponents"]
         Filter.Type.Shares Trait.Color Anchor.Evaluated -> [Text.pack "each of its colors"]
