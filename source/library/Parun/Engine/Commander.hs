@@ -337,8 +337,9 @@ forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.command
 -- | CR 903.11 / 903.12a: is this a Commander game? Brawl is one, and otherwise
 -- a designated commander stands in for the variant, `Parun.Engine.Setup.startingLife`'s
 -- reason, one promoted during the game too
--- (docs/decisions/whether-promoting-a-commander-makes-a-commander-game.md). A subgame keeps the designations, so a subgame of a Commander game is
--- one: docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
+-- (docs/decisions/whether-promoting-a-commander-makes-a-commander-game.md). A
+-- subgame keeps the designations, so a subgame of a Commander game is one:
+-- docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
 isCommanderGame :: GameState.GameState -> Bool
 isCommanderGame gs =
   GameSettings.brawl (MatchScope.settings (GameState.match gs))
