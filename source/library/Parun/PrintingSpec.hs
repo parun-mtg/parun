@@ -30,7 +30,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Legality as Legality
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.PrintedTexts as PrintedTexts
 import qualified Parun.Registry as Registry
@@ -181,8 +181,8 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let burn = Deck.fromCards (Map.fromList [(old, 4), (bears, 1)])
         plain = Deck.fromCards (Map.singleton bears 5)
-    Spec.assertEqWith s "the weights" (fmap fst (Search.posterior ((1, burn) :| [(1, plain)]) (Map.singleton new 1))) (1 :| [0])
-    Spec.assertEqWith s "what is left of it" (Search.remainder (Deck.cards burn) (Map.singleton new 1)) (Map.fromList [(old, 3), (bears, 1)])
+    Spec.assertEqWith s "the weights" (fmap fst (Sample.posterior ((1, burn) :| [(1, plain)]) (Map.singleton new 1))) (1 :| [0])
+    Spec.assertEqWith s "what is left of it" (Sample.remainder (Deck.cards burn) (Map.singleton new 1)) (Map.fromList [(old, 3), (bears, 1)])
 
   Spec.it s "CR 400.2 / 708.5 a face-down permanent's printing reaches its controller alone, and a hand card's its owner alone" $ do
     tracker <- printingAt "Ainok Tracker" (at "KTK" "96")

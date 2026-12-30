@@ -5,13 +5,16 @@ module Parun.Oracle.Syntax.Counters where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -24,9 +27,11 @@ import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -34,14 +39,23 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaRider as ManaRider
+import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -365,3 +379,105 @@ monstrosity =
           { Clause.condition = Just (Comparing.compares (Quantity.HasDesignation Designation.Monstrous) Comparison.Exactly 0)
           }
    in Grammar.embed monstrous (\c -> case Sentence.effects c of Effect.PutCounters p : _ -> Just (PutCounters.quantity p); _ -> Nothing) (Grammar.before "monstrosity " Number.amount)
+
+-- | Instructions, and a sentence after them that says more of one of them, which
+-- @put@ adds to it and @part@ takes out of it again.
+amended :: (a -> Effect -> Maybe Effect) -> (Effect -> Maybe (Effect, a)) -> Grammar a -> Grammar [Effect] -> Grammar [Effect]
+amended put part said g =
+  let changed change (before_, rest) = do
+        (e, after_) <- List.uncons rest
+        more <- change e
+        Just (before_ <> (more : after_))
+      alone change es = case Maybe.mapMaybe (changed change . flip splitAt es) [0 .. Foldable.length es] of
+        [one] -> Just one
+        _ -> Nothing
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            now@(es, after, rest) <- Grammar.parse g s t
+            pure now <> do
+              (a, final, end) <- Grammar.parse said after rest
+              more <- foldMap pure (alone (put a) es)
+              pure (more, final, end),
+          Grammar.render = \s es -> case Maybe.mapMaybe part es of
+            [(_, a)] | Just plain <- alone (fmap fst . part) es -> do
+              (t1, s1) <- Grammar.render g s plain
+              (t2, s2) <- Grammar.render said s1 a
+              pure (t1 <> t2, s2)
+            _ -> Grammar.render g s es
+        }
+
+-- | "Return target creature card from your graveyard to the battlefield. If a
+-- Hero enters this way, it enters with two additional +1/+1 counters on it" (CR
+-- 122.6, CR 614.12).
+fitting :: Grammar [Effect] -> Grammar [Effect]
+fitting =
+  let -- What is put onto the battlefield, now or by a delayed ability.
+      within :: (Applicative f) => (EntryRiders.EntryRiders Quantity.Quantity Ability -> f (EntryRiders.EntryRiders Quantity.Quantity Ability)) -> Effect -> Maybe (f Effect)
+      within change e = case e of
+        Effect.MoveToZone m | MoveToZone.zone m == Zone.Battlefield -> Just (fmap (\r -> Effect.MoveToZone m {MoveToZone.riders = r}) (change (MoveToZone.riders m)))
+        _ -> do
+          (when_, gate, m) <- Reflexive.deferred e
+          [mode] <- Just (Foldable.toList (Modal.modes m))
+          [c] <- Just (Foldable.toList (Mode.clauses mode))
+          [inner] <- Just (Foldable.toList (Clause.effects c))
+          fmap (fmap (\x -> Reflexive.delay when_ gate m {Modal.modes = Seq.singleton mode {Mode.clauses = Seq.singleton c {Clause.effects = Seq.singleton x}}})) (within change inner)
+      gates = Map.partitionWithKey (\k _ -> Maybe.isJust (EntryCounter.onlyIf k))
+      put (tapped, held) e =
+        let change r = do
+              Monad.guard (Maybe.isNothing (EntryRiders.tappedIf r) && Map.null (fst (gates (EntryRiders.counters r))))
+              Just r {EntryRiders.tappedIf = tapped, EntryRiders.counters = Map.union held (EntryRiders.counters r)}
+         in Monad.join (within change e)
+      part e = do
+        (said, plain) <- within (\r -> let (gated, others) = gates (EntryRiders.counters r) in ([(EntryRiders.tappedIf r, gated)], r {EntryRiders.tappedIf = Nothing, EntryRiders.counters = others})) e
+        a <- Maybe.listToMaybe said
+        Monad.guard (a /= (Nothing, Map.empty)) *> Just (plain, a)
+      kind = Syntax.Cost.articled Noun.Permanent
+      keyed ks =
+        let held = Map.fromList (fmap (\((n, k), f) -> (EntryCounter.MkEntryCounter {EntryCounter.kind = k, EntryCounter.onlyIf = Just f}, n)) ks)
+         in Monad.guard (Map.size held == Foldable.length ks) *> Just (Nothing, held)
+      listed (tapped, held) = Monad.guard (Maybe.isNothing tapped) *> traverse (\(k, n) -> fmap ((,) (n, EntryCounter.kind k)) (EntryCounter.onlyIf k)) (Map.toList held)
+      -- One description, of all of them.
+      shared a =
+        listed a >>= \ks -> case ks of
+          (_, f) : _ | Foldable.all ((== f) . snd) ks -> Just (f, fmap fst ks)
+          _ -> Nothing
+      with = Grammar.before "it enters with " (Grammar.after (Grammar.listed "and" Syntax.Cost.further) " on it")
+      each = Grammar.partial keyed listed (Grammar.before ". It enters with " (Grammar.listed "and" (Grammar.both (Grammar.after Syntax.Cost.further " on it if it's ") kind)))
+      such opening closing = Grammar.partial (\(f, ks) -> keyed (fmap (\k -> (k, f)) ks)) shared (Grammar.both (Grammar.before opening (Grammar.after kind closing)) with)
+   in amended put part . Count.defining (const id) (const Nothing) $
+        Grammar.choice
+          [ such ". If " " enters this way, ",
+            Grammar.partial (\f -> Just (Just f, Map.empty)) (\(tapped, held) -> Monad.guard (Map.null held) *> tapped) (Grammar.before ". If " (Grammar.after kind " enters this way, it enters tapped")),
+            each,
+            Scope.rarely (such ". If it enters as " ", ")
+          ]
+
+-- | "Add one mana of any color. If that mana is spent to cast a creature spell,
+-- that creature enters with an additional +1/+1 counter on it" (CR 106.6).
+lacing :: Grammar [Effect] -> Grammar [Effect]
+lacing =
+  let put (f, c) e = case e of
+        Effect.AddMana a | Maybe.isNothing (ManaAddition.rider a) -> Just (Effect.AddMana a {ManaAddition.rider = Just ManaRider.MkManaRider {ManaRider.condition = f, ManaRider.effect = ManaRiderEffect.EntersWithCounters c}})
+        _ -> Nothing
+      part e = case e of
+        Effect.AddMana a | Just (ManaRider.MkManaRider f (ManaRiderEffect.EntersWithCounters c)) <- ManaAddition.rider a -> Just (Effect.AddMana a {ManaAddition.rider = Nothing}, (f, c))
+        _ -> Nothing
+      spell = Grammar.admitting (const (Foldable.elem (Filter.HasCardType CardType.Creature) . Noun.conjuncts)) (Syntax.Cost.articled Noun.Spell)
+      spent = Grammar.choice (Grammar.before "that mana is spent to cast " spell : fmap (\w -> Scope.rarely (Grammar.before w spell)) ["this mana is spent to cast ", "that mana is spent on "])
+      counted = Grammar.partial (\r -> case r of EntryRewrite.WithCounters c -> Just c; _ -> Nothing) (Just . EntryRewrite.WithCounters) (Static.ladenWith " on it" Syntax.Cost.further)
+   in amended put part (Grammar.before ". If " (Grammar.both (Grammar.after spent ", that creature enters with ") counted))
+
+-- | "Create a token that's a copy of target creature you control, except it
+-- enters with an additional +1/+1 counter on it" (CR 122.6).
+begetting :: Grammar [Effect] -> Grammar [Effect]
+begetting =
+  let put ks e = case e of
+        Effect.CreateCopy c | Map.null (EntryRiders.counters (CreateCopy.riders c)) -> Just (Effect.CreateCopy c {CreateCopy.riders = (CreateCopy.riders c) {EntryRiders.counters = Map.fromList (fmap (\(n, k) -> (EntryCounter.unconditional k, n)) ks)}})
+        _ -> Nothing
+      part e = case e of
+        Effect.CreateCopy c
+          | held@(_ : _) <- Map.toList (EntryRiders.counters (CreateCopy.riders c)) ->
+              Just (Effect.CreateCopy c {CreateCopy.riders = (CreateCopy.riders c) {EntryRiders.counters = Map.empty}}, fmap (\(k, n) -> (n, EntryCounter.kind k)) held)
+        _ -> Nothing
+   in amended put part (Grammar.before ", except it enters with " (Grammar.after (Grammar.listed "and" Syntax.Cost.further) " on it"))

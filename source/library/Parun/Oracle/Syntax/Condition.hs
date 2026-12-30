@@ -100,8 +100,10 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -326,6 +328,8 @@ stated ofSource sourceStatus =
       commanding = Comparing.compares (Quantity.Count (permanents (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), held PlayerRelation.You]))) Comparison.AtLeast 1
    in Grammar.choice
         [ Grammar.exactly "it's your turn" yourTurn,
+          -- CR 500.7.
+          Grammar.exactly "it's your first, second, or third turn of the game" (Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn Reference.you) Comparison.AtMost 3]),
           wasCast "" Nothing,
           wasCast " from your hand" (Just Zone.Hand),
           Grammar.exactly "you control your commander" commanding,
@@ -896,6 +900,19 @@ paid =
           (\((kind, k), ()) -> Comparing.least k (spentOf ColorWording.Unwritten kind))
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType kind _ _)) _ (Quantity.Literal k)) -> Just ((kind, k), ()); _ -> Nothing)
           (Grammar.both (Grammar.after symbols " was spent to cast ") source)
+      -- Of whichever color.
+      alike =
+        let ofOne k = Condition.Any (fmap (Comparing.least k . spentOf ColorWording.Unwritten . ManaType.Colored) [minBound .. maxBound])
+         in Grammar.embed
+              (\(k, ()) -> ofOne k)
+              (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _) -> Just (k, ()); _ -> Nothing)
+              (Grammar.both (Grammar.before "at least " (Grammar.after Number.several " mana of the same color was spent to cast ")) source)
+      hues = Comparing.reached (Quantity.ManaSpent ManaSpent.Colors) (Grammar.partial (Just . fst) (\k -> Just (k, ())) (Grammar.both (Grammar.after Number.several " or more colors of mana were spent to cast ") source))
+      -- CR 107.4h.
+      snowy =
+        Grammar.admitting
+          (\s _ -> Foldable.elem Trigger.castSpell (Syntax.Scope.befallen s))
+          (Grammar.exactly "{S} of any of that spell's colors was spent to cast it" (Comparing.least 1 (Count.against Trigger.castSpell (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow)))))
       treasure = Comparing.least 1 (Quantity.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))
       -- What paid for the spell the event cast.
       ofCast =
@@ -915,7 +932,7 @@ paid =
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (offering s) s t, Grammar.render = \s c -> Grammar.render (offering s) s c}
       announced =
         Grammar.admitting (\s _ -> Syntax.Scope.announced s) $
-          Comparing.reached (Quantity.InSlot Target.xSlot) (Grammar.before "X is " (Grammar.after Grammar.digits " or more"))
+          Grammar.before "X is " (Comparing.compared (Quantity.InSlot Target.xSlot) (Grammar.partial (\(k, c) -> Just (c, k)) (\(c, k) -> Just (k, c)) (Grammar.both Grammar.digits (Grammar.choice [Grammar.exactly " or more" Comparison.AtLeast, Grammar.exactly " or less" Comparison.AtMost]))))
       extra =
         let asking s = Grammar.choice (foldMap (\slot -> [asked (Comparing.least 1 (Quantity.WasBound slot)) (Grammar.choice [Grammar.word (Reference.self <> "'s additional cost was paid"), Grammar.partial (\who -> Monad.guard (who == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.after (Reference.pronoun "its") " additional cost was paid")])]) (Syntax.Scope.extra s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (asking s) s t, Grammar.render = \s c -> Grammar.render (asking s) s c}
@@ -953,6 +970,9 @@ paid =
           extra,
           Grammar.exactly "tribute wasn't paid" (Comparing.compares Quantity.TributeWasPaid Comparison.AtMost 0),
           adamant,
+          alike,
+          hues,
+          snowy,
           spentSymbol,
           asked treasure (Grammar.before "mana from a Treasure was spent to cast " source),
           ofCast,

@@ -384,7 +384,7 @@ sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
       -- What is known as the ability is created 'Conditional.foregone' asks then.
       contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
-   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Choosing.demanded . Grammar.choice $
+   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Sentence.defining together,
               Changing.retaining (Sentence.defining together),
@@ -444,7 +444,7 @@ optional :: Grammar (Clause.Clause Card.Card Ability)
 optional =
   let offered = Sentence.defining . Grammar.chunkedAt (reverse . Sentence.cuts) (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       offering =
-        Grammar.embed (Sentence.clause Sentence.may Nothing) (Just . Sentence.effects) . Grammar.choice $
+        Grammar.embed (Sentence.clause Sentence.may Nothing) (Just . Sentence.effects) . Counters.fitting . Grammar.choice $
           [ Grammar.before "you may " (offered (instruction Mood.Offered)),
             Grammar.before "you may have " (offered (instruction Mood.Had))
           ]

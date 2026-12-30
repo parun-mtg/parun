@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- | Which way an effect bears on what a target slot holds: the
--- classification the polar playout policy (Parun.Play.Search.polar) chooses
--- targets by. A heuristic, not a rule: nothing in the rules core reads it.
+-- | Which way an effect bears on what a target slot holds: the classification
+-- the polar playout policy (Parun.Play.Search.Policy.polar) chooses targets by.
+-- A heuristic, not a rule: nothing in the rules core reads it.
 module Parun.Play.Polarity where
 
 import qualified Control.Monad as Monad
@@ -121,11 +121,12 @@ arranges effect = case effect of
 
 -- | Whether `effect` harms or helps the objects or players it acts on where
 -- `names` or `player` holds of the reference to them, Nothing where it refers
--- to them otherwise or not at all. It reads the effect's kind and its
--- direction (a sign, a counter kind, a destination); every effect left out is
+-- to them otherwise or not at all. It reads the effect's kind and its direction
+-- (a sign, a counter kind, a destination); every effect left out is
 -- unclassified, which leaves its targets to the random pick. A move to a hand
 -- reads as a bounce: a return from a graveyard targets its caster's own cards
--- alone (Raise Dead). Parun.SearchSpec's table names the card behind each arm.
+-- alone (Raise Dead). Parun.SearchPolicySpec's table names the card behind each
+-- arm.
 polarity :: (ObjectRef.ObjectRef -> Bool) -> (PlayerRef.PlayerRef -> Bool) -> Effect.Effect card ability -> Maybe Polarity.Polarity
 polarity names player effect =
   let harms named = if named then Just Polarity.Harms else Nothing
