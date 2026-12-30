@@ -81,7 +81,7 @@ harming =
       bound f = Foldable.elem (Filter.IsBound Replacement.damagedSlot) (Noun.conjuncts f)
       mentions e = case e of
         Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> bound (ZoneChangePattern.whatObject (ZoneChangeR.matching z))
-        Effect.ArmDelayedTrigger _ | Just ((_, TriggerCondition.Leaves t), _) <- Reflexive.delayed e, LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> bound f
+        Effect.ArmDelayedTrigger _ | Just ((_, TriggerCondition.Leaves t), _, _) <- Reflexive.deferred e, LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> bound f
         _ -> Foldable.any (\(r, _) -> case r of ObjectRef.EachMatching f -> bound f; _ -> False) (affecting e)
       asked c = case c of
         Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> bound (Count.Type.filter n) || c == playerHarmed
@@ -113,8 +113,8 @@ shielding =
         Effect.PreventNextDamage _ -> True
         Effect.NextDamageInstance _ -> True
         _ -> False
-      watches e = case fmap (snd . fst) (Reflexive.delayed e) of
-        Just (TriggerCondition.SelfPreventsDamage _) -> True
+      watches e = case Reflexive.deferred e of
+        Just ((_, TriggerCondition.SelfPreventsDamage _), _, _) -> True
         _ -> False
       sheltered es = not (Foldable.any watches (takeWhile (not . prevents) es))
    in Grammar.admitting (const (sheltered . Foldable.concatMap (Foldable.toList . Clause.effects)))

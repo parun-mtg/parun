@@ -129,13 +129,23 @@ shielding =
           (\(k, r) -> Just [shield k (Just (To r)) Nothing, shield k Nothing (Just (By r))])
           (\es -> case es of [Effect.PreventAllDamage p, _] | Just r <- PreventAllDamage.ref p, es == [shield (PreventAllDamage.kind p) (Just (To r)) Nothing, shield (PreventAllDamage.kind p) Nothing (Just (By r))] -> Just (PreventAllDamage.kind p, r); _ -> Nothing)
           (Grammar.both (Grammar.after Damage.kinded " that would be dealt to and dealt by ") (Grammar.after (Reference.inSlot permanents) " this turn"))
+      -- "Dealt this combat by it and each creature it's blocking".
+      allied =
+        Grammar.partial
+          (\(k, (t, rs)) -> Just (together k t rs))
+          (\es -> case es of [Effect.PreventAllDamage p, Effect.PreventAllDamage q] | Just a <- PreventAllDamage.ref p, Just b <- PreventAllDamage.ref q, es == together (PreventAllDamage.kind p) (PreventAllDamage.duration p) (a, b) -> Just (PreventAllDamage.kind p, (PreventAllDamage.duration p, (a, b))); _ -> Nothing)
+          (Grammar.mentioning " and each " (Grammar.both (Grammar.after Damage.kinded " that would be dealt") (Grammar.both (Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " this combat" Duration.UntilEndOfCombat]) (Grammar.before " by " (Grammar.both (Grammar.after (Reference.inSlot permanents) " and ") (Reference.every "each " Oracle.Filter.Singular))))))
+      together k t (a, b) = fmap (lasting t . installed k Nothing . Just . By) [a, b]
+      lasting t e = case e of
+        Effect.PreventAllDamage p -> Effect.PreventAllDamage p {PreventAllDamage.duration = t}
+        _ -> e
       arm make =
         Grammar.partial
           (\(k, (r, d)) -> make k r d)
           (\es -> shielded es >>= \(k, r, d) -> Monad.guard (make k r d == Just es) *> Just (k, (r, d)))
           (Grammar.choice [passively, actively])
       one = Grammar.choice (arm (\k r d -> Just [shield k r d]) : fmap (Reference.laxly . arm) [opcode, floating, yours])
-   in Grammar.before "prevent all " (Grammar.choice [one, mutual])
+   in Grammar.before "prevent all " (Grammar.choice [one, mutual, allied])
 
 -- | The shield over those ends. One naming neither is Fog's (CR 615.1), and one
 -- describing only what deals the damage is likewise a pattern.

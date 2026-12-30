@@ -72,6 +72,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -143,19 +144,40 @@ quotation costed payload =
                 -- How far it was followed, as of the text around it.
                 followed n = Text.length quoted - min (Text.length body) (Text.length said + 1 - n)
             Monad.guard (not (Text.null end))
-            -- "The exiled card", where the words around it exiled one, is not
-            -- implemented (#16251): only that of the source's own abilities is, and
-            -- that of a token a copy is created as ('Parun.Oracle.Syntax.Copying.linking').
-            Monad.guard (Set.member Filter.IsToken (Scope.bearer s) || not (Maybe.isJust (Scope.exiled s) || Foldable.any (Foldable.elem (Text.pack "exiled") . Scope.participles) (Scope.deeds s)) || not (Text.isInfixOf (Text.pack "the exiled card") said))
+            -- "The exiled card", where the words around it exiled something, is
+            -- that and not one of the source's own abilities' (CR 607.2a). A
+            -- token's is seen to where it is created
+            -- ('Parun.Oracle.Syntax.Copying.linking').
+            let mentioned = Text.isInfixOf (Text.pack "the exiled card") said
+            Monad.guard (not mentioned || Set.member Filter.IsToken (Scope.bearer s) || not (exiling s) || Maybe.isJust (outcast s))
             a <- Attempt.measured followed tried
-            pure (a, s, punctuation <> Text.drop 1 end),
+            pure (a, if mentioned then spoken s else s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do
             body <- worded s a
             let mark = markIn s
             -- A third quotation has no marks left.
             Monad.guard (not (Text.isInfixOf mark body) || Scope.quoted s && not (Text.isInfixOf (Text.pack " '") body))
-            pure (mark <> Text.replace (Text.pack Reference.self) (if Foldable.any casts a then Text.pack "this spell" else holder s) body <> mark, s)
+            pure (mark <> Text.replace (Text.pack Reference.self) (if Foldable.any casts a then Text.pack "this spell" else holder s) body <> mark, if Text.isInfixOf (Text.pack "the exiled card") (Text.toLower body) then spoken s else s)
         }
+
+-- | Whether the words so far exiled anything.
+exiling :: Scope.Scope -> Bool
+exiling s = Maybe.isJust (Scope.exiled s) || Foldable.any isExile (Scope.deeds s)
+
+isExile :: Scope.Deed -> Bool
+isExile = Foldable.elem (Text.pack "exiled") . Scope.participles
+
+-- | The one card they exiled, in the slot holding it since. A token's or an
+-- emblem's is what its creator exiled (CR 607.1d).
+outcast :: Scope.Scope -> Maybe SlotName.SlotName
+outcast s =
+  Monad.guard (Set.disjoint (Set.fromList [Filter.IsToken, Filter.IsEmblem]) (Scope.bearer s)) *> case Scope.exiled s of
+    Just (slot, several) -> Monad.guard (not several) *> Just slot
+    Nothing -> fmap Scope.done (Foldable.find (\d -> isExile d && Scope.carded d) (Scope.deeds s))
+
+-- | The scope once that card has been spoken of.
+spoken :: Scope.Scope -> Scope.Scope
+spoken s = maybe s (\slot -> Reference.reading slot s) (outcast s)
 
 -- | The scope of a quoted ability, whose source is what the words around it said it
 -- is an ability of.
@@ -165,6 +187,7 @@ within s =
       attached subtype = Set.member (Filter.HasSubtype subtype) kinds
    in Scope.empty
         { Scope.amounts = Scope.amounts s,
+          Scope.outcast = outcast s,
           Scope.lax = Scope.lax s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
@@ -319,6 +342,8 @@ restrictions =
       step phase relation = ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
       upkeep = Phase.Beginning BeginningStep.Upkeep
       before = ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)
+      -- CR 506.8g.
+      sooner = ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareBlockers)
       times literal n = Grammar.exactly literal [ActivationRestriction.TimesEachTurn n]
       one =
         Grammar.choice
@@ -330,6 +355,8 @@ restrictions =
             Grammar.exactly "during an opponent's turn" [turn PlayerRelation.Opponent],
             Grammar.exactly "during your upkeep" [step upkeep PlayerRelation.You],
             Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before],
+            Grammar.exactly "before attackers are declared" [before],
+            Grammar.exactly "before blockers are declared" [sooner],
             Grammar.embed (pure . ActivationRestriction.OnlyIf) (\rs -> case rs of [ActivationRestriction.OnlyIf c] -> Just c; _ -> Nothing) (Grammar.before "if " (Reference.sourceAlone (Grammar.choice [Condition.condition, Reference.laxly Condition.bare])))
           ]
    in Grammar.choice

@@ -50,6 +50,7 @@ isPast f = case f of
   Filter.ActedOnThisTurn _ -> True
   Filter.TappedToPaySourceThisTurn _ -> True
   Filter.ActivatedThisTurn -> True
+  Filter.ControlledSinceTurnBegan -> True
   Filter.CountersMovedThisTurn _ _ -> True
   _ -> False
 
@@ -60,6 +61,7 @@ clause number =
    in Grammar.choice
         [ Grammar.before " that " (did number),
           -- CR 122.6a.
+          Grammar.exactly " that they controlled since the beginning of the turn" Filter.ControlledSinceTurnBegan,
           Grammar.exactly " that you've put a counter on this turn" (counters Nothing),
           Grammar.exactly " that you've put one or more +1/+1 counters on this turn" (counters (Just CounterKind.PlusOnePlusOne)),
           Grammar.exactly " dealt damage this turn" (damaged Nothing Nothing False),

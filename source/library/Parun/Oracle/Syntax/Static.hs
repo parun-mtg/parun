@@ -103,6 +103,7 @@ import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryPrice as EntryPrice
@@ -135,6 +136,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -171,6 +173,7 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.Uses as Uses
@@ -231,8 +234,8 @@ without s face =
 data Rule
   = CantAttack
   | CantBlock
-  | -- | It can't attack you, nor what of yours these are (CR 508.1b).
-    CantAttackYou (Set.Set AttackTargetKind.AttackTargetKind)
+  | -- | It can't attack those players, nor what of theirs these are (CR 508.1b).
+    CantAttackPlayers PlayerScope.PlayerScope (Set.Set AttackTargetKind.AttackTargetKind)
   | -- | CR 506.5.
     CantAttackAlone
   | -- | CR 506.5.
@@ -319,7 +322,7 @@ ruling who gate rule =
    in case rule of
         CantAttack -> forbidding (CombatRestriction.CantAttack . gated)
         CantBlock -> forbidding (CombatRestriction.CantBlock . gated)
-        CantAttackYou kinds -> forbidding (\c -> CombatRestriction.CantAttackPlayer CantAttackPlayer.MkCantAttackPlayer {CantAttackPlayer.affected = who, CantAttackPlayer.defenders = yourself, CantAttackPlayer.kinds = kinds, CantAttackPlayer.unless = c, CantAttackPlayer.name = Nothing})
+        CantAttackPlayers whom kinds -> forbidding (\c -> CombatRestriction.CantAttackPlayer CantAttackPlayer.MkCantAttackPlayer {CantAttackPlayer.affected = who, CantAttackPlayer.defenders = whom, CantAttackPlayer.kinds = kinds, CantAttackPlayer.unless = c, CantAttackPlayer.name = Nothing})
         CantAttackAlone -> forbidding (CombatRestriction.CantAttackAlone . accompanied)
         CantBlockAlone -> forbidding (CombatRestriction.CantBlockAlone . accompanied)
         CantBeBlocked frame f -> forbidding (\c -> CombatRestriction.CantBeBlockedBy CantBeBlockedBy.MkCantBeBlockedBy {CantBeBlockedBy.affected = who, CantBeBlockedBy.blockers = f, CantBeBlockedBy.frame = frame, CantBeBlockedBy.unless = c, CantBeBlockedBy.name = Nothing, CantBeBlockedBy.amount = Nothing})
@@ -422,7 +425,7 @@ ruled :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, Maybe 
 ruled r = case r of
   CombatRestriction.CantAttack a -> Just (AffectedUnless.affected a, fmap Unless (AffectedUnless.unless a), CantAttack)
   CombatRestriction.CantBlock a -> Just (AffectedUnless.affected a, fmap Unless (AffectedUnless.unless a), CantBlock)
-  CombatRestriction.CantAttackPlayer a -> Just (CantAttackPlayer.affected a, fmap Unless (CantAttackPlayer.unless a), CantAttackYou (CantAttackPlayer.kinds a))
+  CombatRestriction.CantAttackPlayer a -> Just (CantAttackPlayer.affected a, fmap Unless (CantAttackPlayer.unless a), CantAttackPlayers (CantAttackPlayer.defenders a) (CantAttackPlayer.kinds a))
   CombatRestriction.CantAttackAlone a -> Just (AloneUnless.affected a, fmap Unless (AloneUnless.unless a), CantAttackAlone)
   CombatRestriction.CantBlockAlone a -> Just (AloneUnless.affected a, fmap Unless (AloneUnless.unless a), CantBlockAlone)
   CombatRestriction.CantBeBlockedBy b -> Just (CantBeBlockedBy.affected b, fmap Unless (CantBeBlockedBy.unless b), CantBeBlocked (CantBeBlockedBy.frame b) (CantBeBlockedBy.blockers b))
@@ -552,7 +555,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -1008,6 +1011,45 @@ capped =
           said blocking " can block each combat"
         ]
 
+-- | "Creatures with flying can't attack you or block creatures you control": a
+-- rule on them and one on what they would block.
+shunning :: Grammar Statics
+shunning =
+  let make (f, g) = foldMap Foldable.fold (sequenceA [ruling (Affected.Matching f) Nothing (CantAttackPlayers yourself (Set.singleton AttackTargetKind.OfPlayer)), ruling (Affected.Matching g) Nothing (CantBeBlocked PairwiseFrame.Counterpart f)])
+      match s = case RuleAbilities.combatRestrictions (rules s) of
+        [CombatRestriction.CantAttackPlayer a, CombatRestriction.CantBeBlockedBy b] | Affected.Matching f <- CantAttackPlayer.affected a, Affected.Matching g <- CantBeBlockedBy.affected b -> Just (f, g)
+        _ -> Nothing
+      creatures = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+   in Grammar.embed make match (Grammar.both (Grammar.after creatures " can't attack you or block ") creatures)
+
+-- | "If a creature you control attacks, ~ also attacks if able", "if ~ attacks,
+-- all creatures you control attack if able" (CR 508.1d).
+following :: Grammar Statics
+following =
+  let theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      held f = f == Filter.IsSource || Foldable.any Noun.isHeld (Noun.conjuncts f)
+      -- Whose creatures they are is said of both, or of neither.
+      make (f, who) = mempty {rules = mempty {RuleAbilities.attackRequirements = [AttackRequirement.MkAttackRequirement {AttackRequirement.subject = who, AttackRequirement.object = Nothing, AttackRequirement.while = Nothing, AttackRequirement.ifAttacking = Just (Affected.Matching f), AttackRequirement.ifAttackingAmong = if held f then CandidateScope.SameController else CandidateScope.EveryCandidate, AttackRequirement.arity = RequirementArity.EachSubject}]}}
+      match s = case RuleAbilities.attackRequirements (rules s) of
+        [q] | Just (Affected.Matching f) <- AttackRequirement.ifAttacking q -> Just (f, AttackRequirement.subject q)
+        _ -> Nothing
+      itself = Affected.Matching Filter.IsSource
+      every = Affected.Matching
+      described = Grammar.embed every (\who -> case who of Affected.Matching f -> Just f; _ -> Nothing)
+      creatures = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      first g = Grammar.before "If " (Grammar.after g " attacks, ")
+      other = Syntax.Cost.articled Noun.Permanent
+      -- "All creatures that opponent controls".
+      same = Grammar.partial (\f -> Just (every (Noun.conjunction (Noun.conjuncts f <> [theirs])))) (\who -> case who of Affected.Matching f | Foldable.elem theirs (Noun.conjuncts f) -> Just (Noun.conjunction (List.delete theirs (Noun.conjuncts f))); _ -> Nothing)
+      opposed f = Foldable.elem theirs (Noun.conjuncts f)
+   in Grammar.embed make match $
+        Grammar.choice
+          [ Grammar.both (first (Grammar.admitting (const (not . opposed)) other)) (Grammar.exactly (Reference.self <> " also attacks if able") itself),
+            Grammar.both (first (Grammar.admitting (const (not . held)) other)) (Grammar.before "all " (Grammar.after (described (Grammar.admitting (const (not . held)) creatures)) " attack if able")),
+            Grammar.both (first (Grammar.exactly Reference.self Filter.IsSource)) (Grammar.before "all " (Grammar.after (described creatures) " attack if able")),
+            Grammar.both (first (Grammar.admitting (const opposed) other)) (Grammar.before "all " (Grammar.after (same creatures) " that opponent controls attack if able"))
+          ]
+
 -- | "Creatures can't attack you unless their controller pays {2} for each creature
 -- they control that's attacking you" (CR 508.1h).
 taxed :: Grammar Statics
@@ -1347,8 +1389,9 @@ part quotation number =
             Grammar.only (rule (Grammar.before (case number of Oracle.Filter.Singular -> "can't be the target of "; Oracle.Filter.Plural -> "can't be the targets of ") aiming)),
             stated "can't attack" CantAttack,
             stated "can't block" CantBlock,
-            stated "can't attack you" (CantAttackYou (Set.singleton AttackTargetKind.OfPlayer)),
-            stated "can't attack you or planeswalkers you control" (CantAttackYou (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
+            stated "can't attack you" (CantAttackPlayers yourself (Set.singleton AttackTargetKind.OfPlayer)),
+            Grammar.exactly "can't attack a player it has already attacked this turn" [Right (CantAttackPlayers (PlayerScope.NamedBySource SourcePlayer.AttackedThisTurn) (Set.singleton AttackTargetKind.OfPlayer))],
+            stated "can't attack you or planeswalkers you control" (CantAttackPlayers yourself (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
             stated "can't attack alone" CantAttackAlone,
             stated "can't block alone" CantBlockAlone,
             Grammar.only (rule (Grammar.embed (CantBeBlocked PairwiseFrame.Counterpart) (\r -> case r of CantBeBlocked _ f -> Just f; _ -> Nothing) (Grammar.before "can't be blocked" blockers))),
@@ -2156,6 +2199,8 @@ forbidden =
   let related = Grammar.embed (uncurry binding) (\a -> case PlayerStaticAbility.scope a of PlayerScope.Related relation -> Just (relation, PlayerStaticAbility.effect a); _ -> Nothing)
       spells = Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural))
       anyone = Grammar.partial (\f -> Just (PlayerRelation.AnyPlayer, PlayerEffect.CantCastMatching f Nothing)) (\(relation, e) -> case e of PlayerEffect.CantCastMatching f Nothing -> Monad.guard (relation == PlayerRelation.AnyPlayer) *> Just f; _ -> Nothing)
-      yourTurn g = Grammar.partial (\a -> Just a {PlayerStaticAbility.condition = Just Condition.yourTurn}) (\a -> Monad.guard (PlayerStaticAbility.condition a == Just Condition.yourTurn) *> Just a {PlayerStaticAbility.condition = Nothing}) (Grammar.choice [Grammar.closed g " during your turn", Grammar.before "during your turn, " g])
+      during (words_, c) g = Grammar.partial (\a -> Just a {PlayerStaticAbility.condition = Just c}) (\a -> Monad.guard (PlayerStaticAbility.condition a == Just c) *> Just a {PlayerStaticAbility.condition = Nothing}) (Grammar.choice [Grammar.closed g (" during " <> words_), Grammar.before ("during " <> words_ <> ", ") g])
+      -- CR 506.1.
+      combat = Condition.Type.During (DuringPhase.MkDuringPhase PhaseSelector.CombatPhase (TurnScope.PlayersTurn Count.anyone))
       said = related (Grammar.choice [anyone (Grammar.after spells " can't be cast"), Grammar.both (Grammar.after Forbidding.whoever " ") Forbidding.act])
-   in Grammar.choice [said, related Forbidding.kept, yourTurn said]
+   in Grammar.choice [said, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", combat) said]

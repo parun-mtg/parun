@@ -321,21 +321,20 @@ slotted value =
       -- What else names a slot: the cards discarded, and those a search found in a
       -- hand.
       asideOf v = do
-        t <- tagOf v
-        key <- lookup t [("These", "discarded"), ("Counted", "discarded"), ("Search", "handSlot"), ("Destroy", "permanents"), ("PlayerSacrifices", "permanents"), ("Draw", "counted"), ("Tap", "tapped")]
-        held <- fields v >>= lookup "value" >>= fields >>= lookup key
-        slot <- inner held
-        Just (t, slot)
+        t <- foldMap pure (tagOf v)
+        (_, key) <- filter ((== t) . fst) [("These", "discarded"), ("Counted", "discarded"), ("Search", "handSlot"), ("Destroy", "permanents"), ("Destroy", "buried"), ("PlayerSacrifices", "permanents"), ("PlayerSacrifices", "buried"), ("Draw", "counted"), ("Tap", "tapped")]
+        slot <- foldMap pure (fields v >>= lookup "value" >>= fields >>= lookup key >>= inner)
+        [(t, slot)]
       -- What was destroyed is held by the way it went.
       inner x = if Maybe.isJust (textOf x) then Just x else fields x >>= lookup "value"
-      bound = Maybe.mapMaybe slotOf every <> Maybe.mapMaybe asideOf every
+      bound = Maybe.mapMaybe slotOf every <> Foldable.concatMap asideOf every
       -- A look has a slot whether or not anything reads it.
       idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == Foldable.length (filter ((== slot) . snd) bound)
       names = zip (ListUtils.nubOrd (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
       ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
         Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
-        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot", "permanents", "counted", "tapped"]) && Foldable.any (\slot -> idle slot && Foldable.elem slot (fmap snd bound)) (inner x))) ps)))
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot", "permanents", "buried", "counted", "tapped"]) && Foldable.any (\slot -> idle slot && Foldable.elem slot (fmap snd bound)) (inner x))) ps)))
         _ -> v
    in ordering value
 

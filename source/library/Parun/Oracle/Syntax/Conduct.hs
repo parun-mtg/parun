@@ -242,6 +242,22 @@ activating =
           Subject.nothing (fixed [("you cast an instant or sorcery spell that targets only " <> Reference.self <> " or activate an ability that targets only " <> Reference.self, TriggerCondition.AnyOf [TriggerCondition.SpellCast (SpellCast.matching (Filter.And [Subject.yours, instantOrSorcery, Filter.TargetsOnlyOne Filter.IsSource])), activated [Subject.yours, Filter.TargetsOnlyOne Filter.IsSource]])])
         ]
 
+-- | "You next activate an exhaust ability that isn't a mana ability", of the one
+-- time a delayed ability triggers (CR 603.7b).
+soonest :: Grammar TriggerCondition.TriggerCondition
+soonest =
+  let activated = TriggerCondition.AbilityActivated . Noun.conjunction . (Subject.yours :)
+      exhausting = Filter.IsActivatedAbility ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust), ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+      variable = Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol
+   in Grammar.choice
+        [ Befalling.noting (\s -> s {Scope.called = [Text.pack "ability"]}) (Befalling.about [Trigger.thatAbility] (Grammar.exactly "you next activate an exhaust ability that isn't a mana ability" (activated [exhausting]))),
+          -- "That spell or ability", whichever it was.
+          Befalling.noting (\s -> s {Scope.joint = [Trigger.castSpell, Trigger.thatAbility]}) . Subject.nothing $
+            Grammar.exactly
+              "you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost"
+              (TriggerCondition.AnyOf [TriggerCondition.SpellCast (SpellCast.matching (Noun.conjunction [Subject.yours, variable])), activated [variable]])
+        ]
+
 instantOrSorcery :: Noun.Conjunct
 instantOrSorcery = Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]
 

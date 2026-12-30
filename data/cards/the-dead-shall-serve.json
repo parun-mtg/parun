@@ -18,64 +18,52 @@
                   {
                     "effects": [
                       {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "slot": "returned",
+                          "zone": "Battlefield"
+                        }
+                      },
+                      {
                         "type": "ForEach",
                         "value": {
                           "body": [
                             {
-                              "type": "MoveToZone",
+                              "type": "RequireAttack",
                               "value": {
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "card"
+                                "attacker": {
+                                  "type": "Named",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "creature"
+                                  }
                                 },
-                                "slot": "returned",
-                                "zone": "Battlefield"
-                              }
-                            },
-                            {
-                              "type": "ForEach",
-                              "value": {
-                                "body": [
-                                  {
-                                    "type": "RequireAttack",
+                                "defender": {
+                                  "type": "Players",
+                                  "value": {
+                                    "type": "HolderOfBound",
                                     "value": {
-                                      "attacker": {
-                                        "type": "Named",
-                                        "value": {
-                                          "type": "InSlot",
-                                          "value": "creature"
-                                        }
-                                      },
-                                      "defender": {
-                                        "type": "Players",
-                                        "value": {
-                                          "type": "HolderOfBound",
-                                          "value": {
-                                            "holder": "Owner",
-                                            "hop": "Itself",
-                                            "slot": "creature"
-                                          }
-                                        }
-                                      },
-                                      "duration": {
-                                        "type": "Indefinite"
-                                      }
+                                      "holder": "Owner",
+                                      "hop": "Itself",
+                                      "slot": "creature"
                                     }
                                   }
-                                ],
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "returned"
                                 },
-                                "slot": "creature"
+                                "duration": {
+                                  "type": "Indefinite"
+                                }
                               }
                             }
                           ],
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "returned"
                           },
-                          "slot": "card"
+                          "slot": "creature"
                         }
                       }
                     ]

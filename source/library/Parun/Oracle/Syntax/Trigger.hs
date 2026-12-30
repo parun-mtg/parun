@@ -990,7 +990,10 @@ damaging =
             -- named before is known.
             matching = [Befalling.permanent Trigger.combatDamager verb (event . ActingPermanent.Matching) (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just f; _ -> Nothing)]
             -- "The amount of damage it dealt to that player".
-            harm = Monad.guard (whom == [players PlayerRelation.AnyPlayer]) *> fmap ((,) Scope.Whole) ["damage it dealt to that player", "damage " <> Reference.self <> " dealt to that player", "damage"]
+            harm
+              | whom == [players PlayerRelation.AnyPlayer] = fmap ((,) Scope.Whole) ["damage it dealt to that player", "damage " <> Reference.self <> " dealt to that player", "damage"]
+              | Foldable.null whom = [(Scope.Whole, "damage")]
+              | otherwise = []
          in Befalling.bringing harm (noted (Grammar.choice (Befalling.own verb (event ActingPermanent.Self) : Befalling.about [Trigger.combatDamager] (Befalling.attached verb event) : fmap (Grammar.admitting (const known)) matching)))
    in Grammar.choice (each <$> recipients <*> [("combat damage", Just DamageKind.Combat), ("damage", Nothing)])
 
@@ -1572,8 +1575,10 @@ grouped =
                     Just (Noun.conjunction (Noun.conjuncts f List.\\ extra whose from))
               _ -> Nothing
             places = (,) <$> [("your graveyard", Just PlayerRelation.You), ("an opponent's graveyard", Just PlayerRelation.Opponent), ("a graveyard", Nothing)] <*> [("anywhere", Set.empty), ("your library", Set.singleton Zone.Library)]
+            -- "That player" is whose graveyard it is.
+            owner p = Befalling.noting (\s -> if snd (fst p) == Just PlayerRelation.Opponent then s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself Target.becameSlot)} else s)
             tail_ (whose, from) = fst whose <> " from " <> fst from
-            placed_ batching verb cards = Grammar.choice (fmap (\p -> Grammar.embed (uncurry (put batching) p) (uncurry found p) (Grammar.after cards (verb <> tail_ p))) places)
+            placed_ batching verb cards = Grammar.choice (fmap (\p -> (if batching == Batching.EachOccurrence then owner p else id) $ Grammar.embed (uncurry (put batching) p) (uncurry found p) (Grammar.after cards (verb <> tail_ p))) places)
          in Grammar.choice
               [ numbering (placed_ Batching.OneOrMore " are put into " (Grammar.before "one or more " (Noun.filtered (phrase Noun.Card)))),
                 Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) (Befalling.about [Target.becameSlot] (placed_ Batching.EachOccurrence " is put into " (Cost.articled Noun.Card)))
@@ -1728,17 +1733,26 @@ nextCast = castingAs True
 next_ :: Grammar Time.Moment
 next_ =
   let next = (Onset.Immediately, Just (Duration.UntilUsed Nothing))
-   in Grammar.embed ((,) next) (\(when_, c) -> Monad.guard (when_ == next) *> Just c) (Grammar.before "when " (Grammar.after nextCast " this turn, "))
+   in Grammar.embed ((,) next) (\(when_, c) -> Monad.guard (when_ == next) *> Just c) (Grammar.before "when " (Grammar.after (Grammar.choice [nextCast, Conduct.soonest]) " this turn, "))
 
 -- | "Whenever a creature dies this turn", "until your next turn, whenever a
 -- creature attacks you": an event watched for so long (CR 603.7b).
 watching :: Grammar Time.Moment
 watching =
-  let event = Grammar.choice [Befalling.opening "whenever " "when " recurring, Befalling.opening "when " "whenever " once]
+  let event = Grammar.choice [Befalling.opening "whenever " "when " (Grammar.choice [recurring, Fighting.foretold]), Befalling.opening "when " "whenever " (Grammar.choice [once, Event.foretold])]
+      -- The first such spell of the turn, whenever it began to be watched for.
+      foremost c = case c of
+        TriggerCondition.SpellCast t | Maybe.isNothing (SpellCast.ordinal t) -> Just (TriggerCondition.SpellCast t {SpellCast.ordinal = Just 1})
+        _ -> Nothing
+      whichever c = case c of
+        TriggerCondition.SpellCast t | SpellCast.ordinal t == Just 1 -> Just (TriggerCondition.SpellCast t {SpellCast.ordinal = Nothing})
+        _ -> Nothing
       lasting duration = Grammar.embed ((,) (Onset.Immediately, Just duration)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Just duration)) *> Just c)
    in Grammar.choice
         [ lasting Duration.UntilEndOfTurn (Grammar.after event " this turn, "),
           lasting Duration.UntilEndOfTurn (Grammar.before "until end of turn, " (Grammar.after event ", ")),
+          Scope.rarely (lasting Duration.UntilEndOfTurn (Grammar.before "this turn, " (Grammar.after event ", "))),
+          lasting Duration.UntilEndOfTurn (Grammar.partial foremost whichever (Grammar.after event " for the first time this turn, ")),
           lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
           lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", ")),
           Grammar.embed ((,) (Onset.Immediately, Nothing)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Nothing)) *> Just c) (Grammar.before "when " (Grammar.after playedSo ", ")),
@@ -1791,6 +1805,8 @@ castingAs soonest =
       off f = Monad.guard (Foldable.elem battlefield (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete battlefield (Noun.conjuncts f)))
       asking literal f = Grammar.exactly literal ([f], (everyTurn, Nothing))
       -- "It" is then the source, or no one thing, and "that spell" the spell.
+      -- "Those creatures", the ones the spell targets.
+      onThose f s = s {Scope.gathered = Just (Noun.conjunction (Filter.IsBound (SlotName.MkSlotName (Text.pack "thatSpellsTargets")) : Noun.conjuncts f))}
       aimed it = Befalling.noting (\s -> s {Scope.antecedent = it, Scope.befallen = [Trigger.castSpell]})
       during literal relation = Grammar.exactly literal ([], (TurnScope.PlayersTurn (PlayerRef.Relative relation), Nothing))
       from literal extra zone = Grammar.exactly literal (extra, (everyTurn, Just zone))
@@ -1822,7 +1838,7 @@ castingAs soonest =
               Grammar.partial
                 (\f -> Just ([Filter.TargetsMatching (onto f)], (everyTurn, Nothing)))
                 (\(fs, rest) -> case fs of [Filter.TargetsMatching f] | rest == (everyTurn, Nothing) -> off f; _ -> Nothing)
-                (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Scope.rarely (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
+                (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Reference.noting onThose (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
             aimed [] $
               Grammar.partial
                 (\f -> Just ([f], (everyTurn, Nothing)))

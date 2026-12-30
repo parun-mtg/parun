@@ -95,7 +95,8 @@ change quotation mood =
         _ -> Nothing
       verbs number =
         let (gets, gains) = case number of
-              Oracle.Filter.Singular | mood /= Mood.Had -> ((" gets ", [" gets an additional ", " also gets "]), (" gains ", [" also gains "]))
+              -- "The Neutrinos get": a name may be plural.
+              Oracle.Filter.Singular | mood /= Mood.Had -> ((" gets ", [" gets an additional ", " also gets ", " get "]), (" gains ", [" also gains "]))
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
             opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Scope.rarely (Grammar.before other g)) others)
             grown = opened gets (Grammar.choice [resizing, increased])

@@ -124,7 +124,7 @@ instruction mood =
   let wordings = case mood of
         Mood.Stated -> stated <> statements mood <> commands mood
         Mood.Offered ->
-          [ Pile.instruction Pile.Offered,
+          [ Doing.housed (Pile.instruction Pile.Offered),
             Grammar.only Pile.turned
           ]
             <> commands mood
@@ -177,6 +177,8 @@ stated =
     Combat.required,
     Combat.elided,
     Grammar.only Combat.obstructed,
+    Grammar.only (Combat.dispatched quotation),
+    Grammar.only Combat.homing,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     Grammar.only Voting.vote,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
@@ -205,8 +207,8 @@ stated =
     Grammar.only Static.unlimited,
     Changing.licid,
     Control.surrendered,
-    Pile.instruction Pile.Told,
-    Pile.instruction Pile.Allowed
+    Doing.housed (Pile.instruction Pile.Told),
+    Doing.housed (Pile.instruction Pile.Allowed)
   ]
 
 -- | What is said of someone or something: "you gain 3 life", "target creature
@@ -223,6 +225,8 @@ statements mood =
          Perpetual.change quotation mood,
          Grammar.only Perpetual.intensifies,
          Changing.crowned quotation mood,
+         -- "It assigns no combat damage this turn and you put a cube counter on ~".
+         Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.ahead "put " (Picking.picked Counters.counters)) else Grammar.choice []),
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
          players mood
@@ -248,6 +252,7 @@ commands mood =
     Grammar.only KeywordAction.special,
     Grammar.only KeywordAction.again,
     Grammar.only (Copying.spell quotation Reference.you),
+    Copying.whichever,
     Grammar.only Offer.copying,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
@@ -265,6 +270,7 @@ commands mood =
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
     Grammar.only Library.returned,
+    Library.joined,
     Grammar.only Return.divided,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
     Grammar.only Hand.plucked,
@@ -386,6 +392,8 @@ spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, b
 sentence :: Grammar [Effect]
 sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
+      -- What is known as the ability is created 'Conditional.foregone' asks then.
+      contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
    in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Sentence.defining together,
@@ -395,10 +403,11 @@ sentence =
             ],
           Grammar.only Sentence.rebounding,
           Grammar.only (Doing.severally together),
+          Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
           -- "It" in a sentence after is of the event, and so a part of the ability.
-          Grammar.only (Reference.forgetting (Sentence.awaiting Trigger.watching waiting))
+          Grammar.only (Reference.forgetting (Sentence.contingent Trigger.watching contingency (Grammar.choice [Sentence.alone (Sentence.enduring sentence waiting), Grammar.mentioning ". if you do, " (Sentence.two optional (Conditional.following 0 branching))])))
         ]
 
 -- | Instructions said in one breath, each in a wording of its own.
@@ -506,6 +515,7 @@ units place =
         spanning 4 (settled (Status.elected place 4)),
         spanning 5 (settled (Status.elected place 5)),
         (spanning 2 (accepted place)) {branched = True},
+        (spanning 2 (settled (Sentence.two optional (Conditional.offering place optional)))) {branched = True},
         spanning 2 . settled . Grammar.choice $
           [ Conditional.instead False sentence,
             Conditional.otherwise_ False place sentence
@@ -552,7 +562,10 @@ units place =
         (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.connived sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         (spanning 1 (Grammar.only (Conditional.prompting modal))) {closing = True},
+        spanning 1 (Grammar.only (Grammar.mentioning ", if " (Conditional.foregone Trigger.watching told))),
         spanning 2 (Conditional.exhumed sentence),
+        spanning 1 (Grammar.only (Conditional.repeating sentence)),
+        spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told]))),
         spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless])),
         spanning 2 (Payment.priceLast sooner unless),
         spanning 1 (Grammar.only (Payment.answered sentences)),
@@ -622,7 +635,7 @@ mode =
       -- 607.2a), so not where this one exiles something.
       linked e = case e of
         Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
-        Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap snd (Reflexive.delayed e))
+        Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap (\(_, _, m) -> m) (Reflexive.deferred e))
         _ -> False
       exiles e = case e of
         Effect.MoveToZone m -> MoveToZone.zone m == Zone.Exile

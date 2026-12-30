@@ -94,7 +94,7 @@
                                 "type": "Measure",
                                 "value": "Power"
                               },
-                              "slot": "thatAttackingCreature"
+                              "slot": "target"
                             }
                           }
                         }
@@ -118,7 +118,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "thatAttackingCreature"
+                            "value": "target"
                           }
                         }
                       }

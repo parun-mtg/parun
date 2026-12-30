@@ -453,7 +453,18 @@ wrought number =
             noun = Noun.filtered (Noun.phrase (if Scope.carded d then Noun.Card else Noun.Permanent) number)
             unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) noun
             held literal whose = Grammar.partial (Just . past whose) (present whose) (Grammar.after unheld (literal <> were <> verb <> " this way"))
-        Grammar.after unheld said : if verb == "died" then [] else [held " you controlled" yours, held " they controlled" theirs]
+            did literal whose = (if Foldable.null whose then Scope.rarely else id) (Grammar.partial (Just . (if Foldable.null whose then id else past (Noun.conjunction whose))) (if Foldable.null whose then Just else present (Noun.conjunction whose)) (Grammar.after unheld (literal <> said)))
+            whosever who = Filter.HeldBy who (ControllerRelation.Related PlayerRelation.You)
+            role = if Scope.carded d then Holder.Owner else Holder.Controller
+            -- Who did it, and whose of what several did.
+            doers = case Scope.by d of
+              Just who
+                | who == Reference.you -> [did " you" []]
+                | who == PlayerRef.Relative PlayerRelation.AnyPlayer -> [did " you" [whosever role], did " they" [Filter.HeldByRecipient role]]
+                | PlayerRef.Relative _ <- who -> [did " they" [Filter.HeldByRecipient role]]
+                | otherwise -> [did " they" []]
+              Nothing -> []
+        Grammar.after unheld said : if verb == "died" then [] else [held " you controlled" yours, held " they controlled" theirs] <> doers
       of_ d g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = Grammar.parse (Grammar.partial (Just . done d) (const Nothing) g), Grammar.render = \s n -> foldMap (Grammar.render g s) (undone d n)}
       named s = Grammar.choice (Foldable.concatMap (\d -> fmap (of_ d) (ways d)) (Scope.wrought s))
       heeded n = Scope.heeding (Quantity.Count n)
@@ -726,13 +737,14 @@ term =
           intensity,
           excess,
           discovered,
-          aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
-          aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
+          lasting $ aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) (Grammar.choice [many, Scope.rarely (Grammar.before "the " (wrought Oracle.Filter.Plural))])),
           foremost,
           crowded,
           extreme,
           Grammar.before "the amount of " (brought Scope.Whole),
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
+          Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
           Grammar.before "the total number of " owning,
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
@@ -825,6 +837,9 @@ characteristic =
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
       whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell])
+      gone =
+        let worded s = Grammar.choice (foldMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.gone s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s slot -> Grammar.render (worded s) s slot}
       -- A card targeted in a graveyard and exiled from it.
       interred =
         let card s = foldMap (\(slot, _) -> Monad.guard (Scope.adrift s == Just slot) *> [slot]) (Scope.interred s)
@@ -833,21 +848,54 @@ characteristic =
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
-   in Grammar.partial
-        (\(slot, m) -> Just (if banished_ slot m then lately slot m else measured slot m))
-        ( \q -> case q of
-            Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c, banished_ slot m, lately slot m == q -> Just (slot, m)
-            Quantity.Measure m -> Just (Target.selfSlot, m)
-            Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) -> Just (slot, m)
-            _ -> Nothing
-        )
-        ( Grammar.choice
-            [ Grammar.both (Grammar.after whose " ") measures,
-              Grammar.both (Grammar.after atop " ") measures,
-              Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
-              Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell, Scope.rarely Reference.victim]))
-            ]
-        )
+   in Grammar.choice . (: [lasting (sifted measures)]) $
+        Grammar.partial
+          (\(slot, m) -> Just (if banished_ slot m then lately slot m else measured slot m))
+          ( \q -> case q of
+              Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c, banished_ slot m, lately slot m == q -> Just (slot, m)
+              Quantity.Measure m -> Just (Target.selfSlot, m)
+              Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) -> Just (slot, m)
+              _ -> Nothing
+          )
+          ( Grammar.choice
+              [ Grammar.both (Grammar.after whose " ") measures,
+                Grammar.both (Grammar.after atop " ") measures,
+                Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
+                Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell, Scope.rarely Reference.victim, gone]))
+              ]
+          )
+
+-- | A power among cards exiled from a graveyard, which is what it last was there,
+-- as Corpse Explosion's ruling has it of a cost.
+lasting :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+lasting g =
+  let read_ from to s q = case q of
+        Quantity.Count c
+          | Scope.Type.OverBound how slot <- Count.scope c,
+            how == from,
+            Foldable.any (\d -> Scope.exhumed d && Scope.done d == slot) (Scope.wrought s),
+            measuring (Count.aggregation c) ->
+              Quantity.Count c {Count.scope = Scope.Type.OverBound to slot}
+        _ -> q
+      measuring a = case a of
+        Aggregation.Total (Quantity.Measure m) -> signed m
+        Aggregation.Greatest (Quantity.Measure m) -> signed m
+        _ -> False
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(q, after, rest) -> (read_ BoundReading.AsBound BoundReading.BeforeMove s q, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s q -> Grammar.render g s (read_ BoundReading.BeforeMove BoundReading.AsBound s q)
+        }
+
+-- | "That card's mana value", of the one an "if" just asked for among what an
+-- instruction did.
+sifted :: Grammar Measure.Measure -> Grammar Quantity.Quantity
+sifted measures =
+  let total c m = Quantity.Count c {Count.aggregation = Aggregation.Total (Quantity.Measure m)}
+      unnamed s = Foldable.null (Scope.antecedent s)
+      worded s = Grammar.choice ((Monad.guard (unnamed s) *> [Grammar.word "its "]) <> fmap Grammar.word ["that card's ", "that creature's "])
+      named s = Grammar.choice (foldMap (\c -> [Grammar.partial (\((), m) -> Just (total c m)) (\q -> case q of Quantity.Count x | Aggregation.Total (Quantity.Measure m) <- Count.aggregation x, total c m == q -> Just ((), m); _ -> Nothing) (Grammar.both (worded s) measures)]) (Scope.sifted s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["its ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
 
 -- | Whether what is asked of a card a cost exiled is as it was before that:
 -- power, by Corpse Explosion's ruling.

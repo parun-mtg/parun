@@ -399,6 +399,17 @@ stated ofSource sourceStatus =
           lacking unnamed
         ]
 
+-- | How often this ability has resolved this turn (CR 608.2i).
+resolved :: Quantity.Quantity
+resolved = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "thisAbility")) (Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)))
+
+nth :: Grammar Integer
+nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10])
+
+-- | "This ability resolves for the third time this turn", as it does.
+recurring :: Grammar Condition.Condition
+recurring = Comparing.threshold (Comparing.compares resolved Comparison.Exactly) (Grammar.before "this ability resolves for the " (Grammar.closed nth " time this turn"))
+
 -- | What happened this turn (CR 608.2i), or in the game.
 happened :: Grammar Condition.Condition
 happened =
@@ -415,8 +426,6 @@ happened =
       lost = changed LifeDirection.Lost Reference.you WhichTurn.ThisTurn
       -- CR 702.185c.
       void = Condition.Any [Comparing.least 1 (Quantity.Count (Record.inHistory (leftFrom Zone.Battlefield) (Filter.Not (Filter.HasCardType CardType.Land)))), Comparing.least 1 (Quantity.SpellsCastUsingThisTurn KeywordFamily.Warp)]
-      resolved = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "thisAbility")) (Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)))
-      nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10])
       -- What was done at all, or never.
       ever :: Quantity.Quantity -> Condition.Condition
       ever = Comparing.least 1
@@ -467,6 +476,7 @@ happened =
           -- CR 508.1a.
           attacked " this turn",
           Grammar.exactly "you didn't attack with a creature this turn" (never attackers),
+          Grammar.exactly "no creatures attacked this turn" (never (Quantity.Count (Record.attacked (Filter.And [])))),
           Comparing.tallying Record.sacrificed [yours] (Grammar.before "you sacrificed " (Grammar.closed (Comparing.anySome Noun.Permanent) " this turn")),
           Grammar.exactly "you created a token this turn" (ever (Quantity.Count Record.created)),
           Grammar.exactly "you've surveilled this turn" (ever (acted [PlayerAction.Surveil])),
@@ -566,6 +576,11 @@ standing ofSource sourceStatus =
       manaValues = Quantity.Count ((Count.members Zone.Graveyard Reference.you (Filter.And [])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.ManaValues})
       singly :: Grammar Noun.Conjunct -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       singly = Grammar.partial (\f -> Just ((Comparison.Exactly, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.Exactly, 1)) *> Just f)
+      -- What the source is attached to, blocking one of those or blocked by one.
+      contending f =
+        let some = Comparing.least 1 . Quantity.Count . permanents . Filter.And
+            host = Filter.HasAttached Filter.IsSource
+         in Condition.Any [some [host, Filter.IsBlocking (Just f)], some [f, Filter.IsBlocking (Just host)]]
       facing = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.HasDaytime Daytime.Day) (Quantity.HasDaytime Daytime.Night)))
    in Grammar.choice
         [ -- CR 702.179e.
@@ -615,6 +630,9 @@ standing ofSource sourceStatus =
           Grammar.partial (const (Just there)) (\c -> Monad.guard (c == there) *> Just ()) (itself "it's on the battlefield"),
           Grammar.exactly (Reference.self <> " is in the command zone or on the battlefield") eminent,
           Grammar.exactly "it's neither day nor night" (Comparing.compares facing Comparison.AtMost 0),
+          -- CR 509.1h.
+          Grammar.partial (Just . fst) (\c -> Just (c, ())) (Grammar.both (Comparing.tallying permanents [Filter.IsBlocking (Just Filter.IsSource)] (Grammar.closed (Comparing.anySome Noun.Permanent) " are blocking ")) (itself "it")),
+          Grammar.embed contending (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) : _) | Filter.And [_, Filter.IsBlocking (Just f)] <- Count.Type.filter n -> Just f; _ -> Nothing) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Reference.lodged (<> " is") ["it's"] ()) (Grammar.before " blocking or blocked by " (Cost.articled Noun.Permanent)))),
           bearing False
         ]
 

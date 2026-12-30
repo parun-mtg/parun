@@ -7,26 +7,39 @@ module Parun.Oracle.Syntax.Combat where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Restricting as Restricting
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Selecting as Selecting
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -34,12 +47,14 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Unblocking as Unblocking
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -55,7 +70,7 @@ type Restricted = Restricting.Restricted
 required :: Grammar [Effect]
 required =
   let singly = Grammar.choice [Restricting.one, matching (Restricting.each "each ")]
-      jointly = Grammar.choice [Restricting.many, matching (Restricting.described "")]
+      jointly = Grammar.choice [Restricting.many, matching (Restricting.described ""), Scope.rarely (matching (Restricting.described "all "))]
       matching :: Grammar (Filter.Filter Keyword.Keyword) -> Grammar Restricted
       matching = Grammar.embed RestrictedCreatures.Matching (\r -> case r of RestrictedCreatures.Matching f -> Just f; _ -> Nothing)
    in Grammar.choice
@@ -151,7 +166,7 @@ sought who literal =
   Grammar.partial
     (\(r, t) -> Just (blocking creatures (Just r) t RequirementArity.AnySubject))
     (\e -> case e of Effect.RequireBlock b | RequireBlock.arity b == RequirementArity.AnySubject, RequireBlock.blocker b == creatures -> fmap (\r -> (r, RequireBlock.duration b)) (RequireBlock.attacker b); _ -> Nothing)
-    (Grammar.after (Grammar.both (Grammar.after who literal) bounded) " if able")
+    (Grammar.after (Grammar.both (Grammar.after who literal) (Grammar.choice [bounded, Scope.rarely (Grammar.exactly " each combat this turn" Duration.UntilEndOfTurn)])) " if able")
 
 -- | "All creatures able to block it this turn do so": a requirement on each.
 lured :: Grammar Effect
@@ -182,6 +197,41 @@ incited =
         _ -> Nothing
       said who attack = Grammar.both who (Grammar.choice [Grammar.exactly (attack <> " each combat if able") False, Grammar.exactly (attack <> " each combat if able and" <> attack <> " a player other than you if able") True])
    in Grammar.embed make match (Grammar.both Time.leading (Grammar.choice [said (Restricting.described "") " attack", said (Restricting.each "each ") " attacks"]))
+
+-- | "For each opponent, create a 2/2 black Zombie creature token that attacks that
+-- player each combat if able" (CR 508.1d).
+dispatched :: Grammar [Static.Modification] -> Grammar Effect
+dispatched quotation =
+  let holder = SlotName.MkSlotName (Text.pack "opponent")
+      made = SlotName.MkSlotName (Text.pack "tokens")
+      create (n, (tapped, c)) = (Minting.creating Reference.you EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c) {Create.slot = Just made}
+      sent = attacking (RestrictedCreatures.Named (ObjectRef.InSlot made)) (Just (RecipientRef.Players (PlayerRef.InSlot holder)))
+      make (tokens, t) = Selecting.looping PlayerRelation.Opponent holder [Effect.Create (create tokens), sent t]
+      match e = case e of
+        Effect.ForEach f | [Effect.Create c, Effect.RequireAttack a] <- Foldable.toList (ForEach.body f) -> Just ((Create.quantity c, (EntryRiders.tapped (Create.riders c), Create.card c)), RequireAttack.duration a)
+        _ -> Nothing
+      one (n, _) = n == Quantity.Literal 1
+      person = Grammar.choice [Grammar.word "that opponent", Grammar.word "that player"]
+      lasting = Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " each combat" Duration.Indefinite]
+      said is that = Grammar.both (Grammar.after (Grammar.admitting (const (is . one)) (Token.tokens quotation)) that) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both person (Grammar.after lasting " if able")))
+      -- One or more for each opponent.
+      named s = s {Scope.antecedent = [made], Scope.befallen = [], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
+   in Reference.noting (const named)
+        . Grammar.mentioning " if able"
+        . Grammar.embed make match
+        $ Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Grammar.choice [Grammar.word "for each opponent, create ", Scope.rarely (Grammar.word "for each opponent, you create ")]) (Grammar.choice [said id " that attacks ", said not " that attack "]))
+
+-- | "Each of those creatures attacks its owner each combat if able".
+homing :: Grammar Effect
+homing =
+  let each = SlotName.MkSlotName (Text.pack "creature")
+      home = RecipientRef.Players (PlayerRef.HolderOfBound Holder.Owner Hop.Itself each)
+      make (slot, t) = Effect.ForEach ForEach.MkForEach {ForEach.ref = ObjectRef.InSlot slot, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (attacking (RestrictedCreatures.Named (ObjectRef.InSlot each)) (Just home) t), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+      match e = case e of
+        Effect.ForEach f | ObjectRef.InSlot slot <- ForEach.ref f, [Effect.RequireAttack a] <- Foldable.toList (ForEach.body f) -> Just (slot, RequireAttack.duration a)
+        _ -> Nothing
+      several = Grammar.choice [Reference.pronouns "those creatures", Reference.pronouns "them"]
+   in Grammar.embed make match (Grammar.both (Grammar.before "each of " (Grammar.after several " attacks its owner")) (Grammar.after (Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " each combat" Duration.Indefinite]) " if able"))
 
 -- | "You choose which creatures block this turn and how those creatures block"
 -- (CR 508.1a, CR 509.1a).

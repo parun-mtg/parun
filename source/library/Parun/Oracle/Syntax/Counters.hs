@@ -417,11 +417,11 @@ fitting =
       within change e = case e of
         Effect.MoveToZone m | MoveToZone.zone m == Zone.Battlefield -> Just (fmap (\r -> Effect.MoveToZone m {MoveToZone.riders = r}) (change (MoveToZone.riders m)))
         _ -> do
-          ((onset, condition), m) <- Reflexive.delayed e
+          (when_, gate, m) <- Reflexive.deferred e
           [mode] <- Just (Foldable.toList (Modal.modes m))
           [c] <- Just (Foldable.toList (Mode.clauses mode))
           [inner] <- Just (Foldable.toList (Clause.effects c))
-          fmap (fmap (\x -> Reflexive.delay onset condition m {Modal.modes = Seq.singleton mode {Mode.clauses = Seq.singleton c {Clause.effects = Seq.singleton x}}})) (within change inner)
+          fmap (fmap (\x -> Reflexive.delay when_ gate m {Modal.modes = Seq.singleton mode {Mode.clauses = Seq.singleton c {Clause.effects = Seq.singleton x}}})) (within change inner)
       gates = Map.partitionWithKey (\k _ -> Maybe.isJust (EntryCounter.onlyIf k))
       put (tapped, held) e =
         let change r = do

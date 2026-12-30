@@ -245,8 +245,20 @@
                             "value": 3
                           },
                           "quantity": {
-                            "type": "BoundCount",
-                            "value": "taken"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBoundBeforeMove",
+                                "value": "taken"
+                              }
+                            }
                           }
                         }
                       }

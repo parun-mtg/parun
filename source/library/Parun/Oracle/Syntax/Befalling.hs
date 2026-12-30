@@ -109,7 +109,7 @@ another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun
 already :: Grammar Noun.Conjunct
 already =
   Reference.noting (\f s -> Foldable.foldr Reference.reading s (boundIn f)) $
-    Grammar.embed Filter.IsBound boundIn (Grammar.choice [Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
+    Grammar.embed Filter.IsBound boundIn (Grammar.choice [Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.theTargeted])
 
 boundIn :: Noun.Conjunct -> Maybe SlotName.SlotName
 boundIn f = case f of
@@ -126,6 +126,10 @@ renamed :: [SlotName.SlotName] -> SlotName.SlotName -> Scope.Scope -> Scope.Scop
 renamed held slot s =
   let gone = held == [Target.becameSlot]
    in s {Scope.antecedent = if gone then held else [slot], Scope.befallen = Monad.guard gone *> held, Scope.whom = Nothing}
+
+-- | 'already', which an event has befallen, and these slots then hold.
+afresh :: [SlotName.SlotName] -> Grammar Noun.Conjunct
+afresh held = Reference.noting (maybe id (renamed held) . boundIn) already
 
 -- | "~ or equipped creature", the source or what it is attached to.
 hosting :: Grammar Noun.Conjunct
