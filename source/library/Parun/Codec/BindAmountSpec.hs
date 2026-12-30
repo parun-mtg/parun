@@ -13,7 +13,7 @@ import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BindAmount" $ do
   Spec.it s "round-trips" $
     CommonSpec.assertCodec
@@ -21,4 +21,3 @@ spec s = Spec.describe s "Parun.Codec.BindAmount" $ do
       BindAmount.codec
       (BindAmount.MkBindAmount (Quantity.ObjectCounters (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge")))) (SlotName.MkSlotName (Text.pack "charges")))
       " {\"quantity\":{\"type\":\"ObjectCounters\",\"value\":{\"type\":\"Named\",\"value\":\"charge\"}},\"slot\":\"charges\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BindAmount.codec

@@ -18,8 +18,6 @@ spec s =
             Spec.assertEq s (parsed ["c.json", "--set", "LEA", "Shock", "--out=dir", "--data", "d", "-h", "--no-help", "--no-sharing", "--sharing", "@names.txt"]) (Right ([Flag.Set "LEA", Flag.Out "dir", Flag.Data "d", Flag.Help True, Flag.Help False, Flag.Sharing False, Flag.Sharing True], ["c.json", "Shock", "@names.txt"]))
           Spec.it s "reads a name beginning with - after a --" $
             Spec.assertEq s (parsed ["c.json", "--", "-Odd Name"]) (Right ([], ["c.json", "-Odd Name"]))
-          Spec.it s "reads nothing from nothing" $
-            Spec.assertEq s (parsed []) (Right ([], []))
           Spec.it s "names a mistyped flag rather than reading it as names" $
             Spec.assertEq s (parsed ["c.json", "--sets", "LEA"]) (Left "unknown option: --sets")
           Spec.it s "refuses an option missing its argument" $

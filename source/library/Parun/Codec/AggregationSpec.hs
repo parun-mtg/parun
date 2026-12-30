@@ -52,4 +52,3 @@ spec s = Spec.describe s "Parun.Codec.Aggregation" $ do
       (Aggregation.codec Common.integer)
       (Aggregation.Total 3)
       " {\"type\":\"Total\",\"value\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Aggregation.codec Common.integer)

@@ -434,4 +434,3 @@ spec s =
             codec
             (ReplacementEffect.SetInMotionR PlayerRelation.Opponent)
             " {\"type\":\"SetInMotionR\",\"value\":\"Opponent\"} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

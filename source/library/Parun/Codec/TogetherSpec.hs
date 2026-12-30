@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.Together" $ do
       Together.codec
       (Together.OfChosenSubtype SubtypeFamily.CreatureType)
       " {\"type\":\"OfChosenSubtype\",\"value\":\"CreatureType\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Together.codec

@@ -13,7 +13,7 @@ import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DraftNoteTally" $ do
   Spec.it s "MkDraftNoteTally" $
     CommonSpec.assertCodec
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.DraftNoteTally" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"card\":\"Lurking Automaton\",\"fold\":\"Highest\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DraftNoteTally.codec

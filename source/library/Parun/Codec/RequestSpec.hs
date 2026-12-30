@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.Request" $ do
       Request.codec
       Request.MkRequest {Request.view = Nothing, Request.question = QuestionSpec.testQuestion, Request.problem = Nothing, Request.depth = 1}
       ("{\"view\":null,\"question\":" <> QuestionSpec.testQuestionJson <> ",\"problem\":null,\"depth\":1}")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Request.codec

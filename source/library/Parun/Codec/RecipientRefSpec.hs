@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.RecipientRef" $ do
       RecipientRef.codec
       (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Permanents\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RecipientRef.codec

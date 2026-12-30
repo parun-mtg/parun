@@ -104,7 +104,6 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":0}]},\"quality\":null,\"timesEachTurn\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
   -- Arm.enum derives the target's arms from the type, so this is what would
   -- catch two constructors that encode alike.
   Spec.it s "round trips every target" $ CommonSpec.assertEnumCodec s EquipTarget.codec

@@ -96,8 +96,6 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
       (ModeSelection.ChoosePawprintsWithRepeats (ChoosePawprints.MkChoosePawprints 5 (Seq.fromList [1, 2, 3])))
       " {\"type\":\"ChoosePawprintsWithRepeats\",\"value\":{\"most\":5,\"pawprints\":[1,2,3]}} "
 
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ModeSelection.codec
-
   -- The one invariant Parun.Types.ModeSelection states, enforced by
   -- Parun.Codec.ChooseBetween and reached through this tag.
   Spec.it s "rejects a minimum above the maximum" $

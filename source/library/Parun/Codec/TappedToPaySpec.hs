@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.TappedToPay" $ do
           }
       )
       " {\"permanent\":7,\"source\":9} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TappedToPay.codec

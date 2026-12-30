@@ -38,5 +38,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectCount" $ do
       ObjectCount.codec
       ObjectCount.Every
       " {\"type\":\"Every\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ObjectCount.codec

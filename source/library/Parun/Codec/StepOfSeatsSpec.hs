@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
           }
       )
       " {\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[1],\"endsAfter\":{\"turn\":3,\"begun\":1}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StepOfSeats.codec

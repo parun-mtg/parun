@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.AffectedBy" $ do
       AffectedBy.codec
       (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) Nothing Set.empty Set.empty (Set.singleton Nothing) Nothing)
       "{\"source\":3,\"triggers\":[null]}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectedBy.codec

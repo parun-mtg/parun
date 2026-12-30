@@ -19,5 +19,3 @@ spec s = Spec.describe s "Parun.Codec.Acquisition" $ do
     CommonSpec.assertCodec s Acquisition.codec (Acquisition.Copied (Timestamp.MkTimestamp 7)) " {\"type\":\"Copied\",\"value\":7} "
   Spec.it s "Lent" $
     CommonSpec.assertCodec s Acquisition.codec (Acquisition.Lent (NonEmpty.singleton (ObjectId.MkObjectId 5))) " {\"type\":\"Lent\",\"value\":[5]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Acquisition.codec

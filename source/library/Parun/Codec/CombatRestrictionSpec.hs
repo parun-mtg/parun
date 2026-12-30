@@ -157,7 +157,6 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
       "preserved"
       (Codec.decode CombatRestriction.codec (Codec.encode CombatRestriction.codec (CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless Affected.Attached (Just anotherGiant) Nothing Nothing))))
       (Right (CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless Affected.Attached (Just anotherGiant) Nothing Nothing)))
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CombatRestriction.codec
 
 -- "you control a Giant", without the `Not IsSource` conjunct that would make it
 -- "another Giant" -- dropped only to keep the expected string readable, since

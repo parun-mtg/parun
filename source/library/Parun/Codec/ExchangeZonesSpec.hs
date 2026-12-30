@@ -11,7 +11,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ZonePair as ZonePair
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExchangeZones" $ do
   Spec.it s "MkExchangeZones" $
     CommonSpec.assertCodec
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.ExchangeZones" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"zones\":\"GraveyardAndLibrary\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExchangeZones.codec

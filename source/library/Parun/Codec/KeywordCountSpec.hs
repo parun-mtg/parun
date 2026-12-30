@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
       codec
       (KeywordCount.ObjectCounters CounterKind.PlusOnePlusOne)
       " {\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

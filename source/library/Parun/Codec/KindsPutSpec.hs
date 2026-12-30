@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.KindsPut" $ do
     CommonSpec.assertCodec s KindsPut.codec (KindsPut.MayEach [CounterKind.PlusOnePlusOne]) " {\"type\":\"MayEach\",\"value\":[{\"type\":\"PlusOnePlusOne\"}]} "
   Spec.it s "OneChosen" $
     CommonSpec.assertCodec s KindsPut.codec KindsPut.OneChosen " {\"type\":\"OneChosen\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s KindsPut.codec

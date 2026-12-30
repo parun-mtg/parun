@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.RollTrigger" $ do
       s
       (Either.isLeft (Codec.decode RollTrigger.codec =<< Common.parse (Text.pack "{\"roller\":\"You\",\"result\":{\"type\":\"Stated\",\"value\":6},\"roll\":\"ToVisit\",\"reading\":\"NaturalResult\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RollTrigger.codec

@@ -43,5 +43,3 @@ spec s = Spec.describe s "Parun.Codec.EntryOption" $ do
       EntryOption.codec
       (EntryOption.MkEntryOption {EntryOption.power = 7, EntryOption.toughness = 7, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.singleton Subtype.Dinosaur, EntryOption.cardTypes = Set.singleton CardType.Creature})
       " {\"power\":7,\"toughness\":7,\"subtypes\":[\"Dinosaur\"],\"cardTypes\":[\"Creature\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s EntryOption.codec

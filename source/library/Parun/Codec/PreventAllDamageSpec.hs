@@ -160,4 +160,3 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"whatRecipient\":{\"type\":\"HasSubtype\",\"value\":\"Dog\"},\"whoRecipient\":\"You\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

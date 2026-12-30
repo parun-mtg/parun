@@ -20,4 +20,3 @@ spec s = Spec.describe s "Parun.Codec.AttackCompany" $ do
     CommonSpec.assertCodec s AttackCompany.codec (AttackCompany.Alone AloneAmong.AttackersOfItsPlayer) " {\"type\":\"Alone\",\"value\":\"AttackersOfItsPlayer\"} "
   Spec.it s "WithAnother" $
     CommonSpec.assertCodec s AttackCompany.codec (AttackCompany.WithAnother Filter.IsToken) " {\"type\":\"WithAnother\",\"value\":{\"type\":\"IsToken\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackCompany.codec

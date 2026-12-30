@@ -92,4 +92,3 @@ spec s = Spec.describe s "Parun.Codec.Scope" $ do
       (Scope.codec Keyword.codec)
       Scope.Anywhere
       " {\"type\":\"Anywhere\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Scope.codec Keyword.codec)

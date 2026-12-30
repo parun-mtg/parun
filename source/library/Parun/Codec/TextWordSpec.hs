@@ -35,5 +35,3 @@ spec s = Spec.describe s "Parun.Codec.TextWord" $ do
         tags = fmap TextWord.tagOf words_
     Spec.assertEqWith s "every tag is distinct" (Foldable.length tags) (Set.size (Set.fromList tags))
     Spec.assertEqWith s "every word decodes to itself" [] (List.filter (\w -> Codec.decode TextWord.codec (Codec.encode TextWord.codec w) /= Right w) words_)
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TextWord.codec

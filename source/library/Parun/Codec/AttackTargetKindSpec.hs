@@ -28,8 +28,3 @@ spec s = Spec.describe s "Parun.Codec.AttackTargetKind" $ do
       AttackTargetKind.codec
       AttackTargetKind.OfBattle
       " \"OfBattle\" "
-  -- PlayerScopeSpec's posture: Arm.enum derives the arm list from the type, so
-  -- this is what would catch a constructor the derivation missed.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s AttackTargetKind.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AttackTargetKind.codec

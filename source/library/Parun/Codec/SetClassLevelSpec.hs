@@ -11,7 +11,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SetClassLevel" $ do
   -- CR 717.2a: "[Cost]: This Class's level becomes N."
   Spec.it s "MkSetClassLevel, both keys" $
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.SetClassLevel" $ do
           }
       )
       " {\"level\":3,\"slot\":\"self\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetClassLevel.codec

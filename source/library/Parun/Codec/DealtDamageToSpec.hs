@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.DealtDamageTo" $ do
       DealtDamageTo.codec
       DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Another CardType.Creature, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate}
       " {\"party\":{\"type\":\"Another\",\"value\":\"Creature\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DealtDamageTo.codec

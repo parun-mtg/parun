@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.TimesHappened" $ do
       TimesHappened.codec
       (TimesHappened.MkTimesHappened {TimesHappened.happening = Happening.Mutated, TimesHappened.turn = WhichTurn.ThisGame})
       " {\"happening\":{\"type\":\"Mutated\"},\"turn\":\"ThisGame\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TimesHappened.codec

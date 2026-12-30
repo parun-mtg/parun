@@ -19,7 +19,7 @@ import qualified Parun.Types.LifePerCounter as LifePerCounter
 codec :: Codec.Codec (LifePerCounter.LifePerCounter Keyword.Keyword)
 codec = LifePerCounter.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifePerCounter" $ do
   -- Tornado's 3 life for each velocity counter.
   Spec.it s "MkLifePerCounter" $
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.LifePerCounter" $ do
       codec
       LifePerCounter.MkLifePerCounter {LifePerCounter.life = 3, LifePerCounter.kind = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "velocity"))}
       " {\"kind\":{\"type\":\"Named\",\"value\":\"velocity\"},\"life\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

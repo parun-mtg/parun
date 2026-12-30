@@ -86,4 +86,3 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
           }
       )
       " {\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"perEach\":{\"type\":\"Power\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

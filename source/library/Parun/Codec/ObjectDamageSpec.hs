@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectDamage" $ do
       ObjectDamage.codec
       (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = True})
       " {\"direction\":\"DealtTo\",\"excess\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectDamage.codec

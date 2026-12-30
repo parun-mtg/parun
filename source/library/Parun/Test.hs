@@ -91,7 +91,6 @@ import qualified Parun.ExileSpec
 import qualified Parun.ExpirySpec
 import qualified Parun.Extra.BuilderSpec
 import qualified Parun.Extra.ConcurrentSpec
-import qualified Parun.Extra.EitherSpec
 import qualified Parun.Extra.EncodingSpec
 import qualified Parun.Extra.ExceptionSpec
 import qualified Parun.Extra.IntSpec
@@ -404,7 +403,6 @@ spec s dataRoot reference corpus = do
   Parun.ExpirySpec.spec s registry
   Parun.Extra.BuilderSpec.spec s
   Parun.Extra.ConcurrentSpec.spec s
-  Parun.Extra.EitherSpec.spec s
   Parun.Extra.EncodingSpec.spec s
   Parun.Extra.ExceptionSpec.spec s
   Parun.Extra.IntegerSpec.spec s

@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.CharacteristicColors" $ do
       CharacteristicColors.codec
       (CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = False, CharacteristicColors.outsideIdentity = True})
       " {\"colors\":[\"White\"],\"outsideIdentity\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CharacteristicColors.codec

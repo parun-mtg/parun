@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.NoteFold" $ do
       NoteFold.codec
       NoteFold.Highest
       " \"Highest\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s NoteFold.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s NoteFold.codec

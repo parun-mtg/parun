@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordInstance" $ do
       KeywordInstance.codec
       (KeywordInstance.Granted (ObjectId.MkObjectId 7) (Timestamp.MkTimestamp 3) 1)
       " {\"type\":\"Granted\",\"value\":[[7,3],1]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s KeywordInstance.codec

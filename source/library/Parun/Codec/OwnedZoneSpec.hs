@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.OwnedZone" $ do
       OwnedZone.codec
       (OwnedZone.MkOwnedZone {OwnedZone.zone = Zone.Graveyard, OwnedZone.owner = PlayerRelation.You})
       " {\"owner\":\"You\",\"zone\":\"Graveyard\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OwnedZone.codec

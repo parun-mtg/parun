@@ -83,4 +83,3 @@ spec s = Spec.describe s "Parun.Codec.MovedKinds" $ do
   -- unarmed one encodes as {}, so this case is what forces one.
   Spec.it s "UpToOneChosen" $
     CommonSpec.assertCodec s MovedKinds.codec MovedKinds.UpToOneChosen " {\"type\":\"UpToOneChosen\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MovedKinds.codec

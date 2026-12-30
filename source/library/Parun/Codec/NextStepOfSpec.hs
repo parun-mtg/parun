@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.NextStepOf" $ do
       NextStepOf.codec
       (NextStepOf.Type.MkNextStepOf (Phase.Beginning BeginningStep.Upkeep) (PlayerRef.Relative PlayerRelation.You) StepEdge.Ends)
       " {\"edge\":\"Ends\",\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NextStepOf.codec

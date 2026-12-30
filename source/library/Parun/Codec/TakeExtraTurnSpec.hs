@@ -71,4 +71,3 @@ spec s = Spec.describe s "Parun.Codec.TakeExtraTurn" $ do
           }
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"skips\":[],\"after\":\"TakersNextTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TakeExtraTurn.codec

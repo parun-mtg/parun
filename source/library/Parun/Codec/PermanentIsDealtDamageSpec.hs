@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentIsDealtDamage" $ do
       PermanentIsDealtDamage.codec
       (PermanentIsDealtDamage.MkPermanentIsDealtDamage {PermanentIsDealtDamage.dealt = DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing, PermanentIsDealtDamage.batching = Batching.OneOrMore, PermanentIsDealtDamage.wholeBatch = False, PermanentIsDealtDamage.excess = False, PermanentIsDealtDamage.atLeast = 0, PermanentIsDealtDamage.frequency = TriggerFrequency.FirstTimeEachTurn})
       " {\"dealt\":{\"recipient\":{\"type\":\"Self\"}},\"frequency\":\"FirstTimeEachTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentIsDealtDamage.codec

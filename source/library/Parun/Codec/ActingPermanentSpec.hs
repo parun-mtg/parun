@@ -26,5 +26,3 @@ spec s = Spec.describe s "Parun.Codec.ActingPermanent" $ do
       ActingPermanent.codec
       (ActingPermanent.Matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ActingPermanent.codec

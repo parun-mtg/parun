@@ -52,5 +52,3 @@ spec s = Spec.describe s "Parun.Codec.GrantLookAtExiled" $ do
           GrantLookAtExiled.followsExiler = False
         }
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"thatDamager\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s GrantLookAtExiled.codec

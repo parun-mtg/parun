@@ -12,7 +12,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.RiderClause as RiderClause
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordRiderGrant" $ do
   -- Birgi, God of Storytelling's, its filter cut down.
   Spec.it s "a TimesEachTurn grant" $
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordRiderGrant" $ do
           }
       )
       " {\"abilities\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Boast\"}},\"relaxes\":{\"type\":\"TimesEachTurn\",\"value\":2},\"permanents\":{\"type\":\"IsSource\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s KeywordRiderGrant.codec

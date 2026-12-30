@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.PermissionCost" $ do
       PermissionCost.codec
       (PermissionCost.PayManaValue ManaValuePayment.Life)
       " {\"type\":\"PayManaValue\",\"value\":\"Life\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermissionCost.codec

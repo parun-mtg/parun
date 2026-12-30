@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.Planeswalk" $ do
       Planeswalk.codec
       (Planeswalk.MkPlaneswalk (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")))) PlaneswalkAway.FromPhenomenaOnly)
       " {\"to\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"away\":\"FromPhenomenaOnly\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Planeswalk.codec

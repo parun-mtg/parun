@@ -20,4 +20,3 @@ spec s = Spec.describe s "Parun.Codec.EntryBlock" $ do
       EntryBlock.codec
       (EntryBlock.Specified (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Specified\",\"value\":\"target\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryBlock.codec

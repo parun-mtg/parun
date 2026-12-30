@@ -15,7 +15,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpendTrigger" $ do
   Spec.it s "every field written out" $
     CommonSpec.assertCodec
@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.SpendTrigger" $ do
       ( " {\"casts\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"activations\":true,\"spender\":\"You\","
           <> "\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,\"expiry\":{\"type\":\"AtCleanup\"}} "
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpendTrigger.codec

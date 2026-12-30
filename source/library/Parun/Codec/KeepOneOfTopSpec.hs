@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.KeepOneOfTop" $ do
       (KeepOneOfTop.codec Common.natural)
       KeepOneOfTop.Type.GraveyardOther
       " {\"type\":\"GraveyardOther\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (KeepOneOfTop.codec Common.natural)

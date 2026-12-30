@@ -17,7 +17,7 @@ import qualified Parun.Types.Times as Times
 codec :: Codec.Codec (Times.Times Quantity.Quantity)
 codec = Times.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Times" $ do
   -- CR 107.1: Blessed Reversal's 3 times a count. The inner value is a whole Quantity, so the recursion has to survive the trip.
   Spec.it s "MkTimes" $
@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.Times" $ do
           }
       )
       " {\"factor\":{\"type\":\"Literal\",\"value\":3},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

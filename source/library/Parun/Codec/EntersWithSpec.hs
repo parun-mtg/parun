@@ -72,4 +72,3 @@ spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
       s
       (Either.isLeft (Codec.decode (EntersWith.codec Common.text) =<< Common.parse (Text.pack "{\"creatureTypes\":[\"Forest\"]}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EntersWith.codec Common.text)

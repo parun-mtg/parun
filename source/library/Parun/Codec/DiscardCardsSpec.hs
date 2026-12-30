@@ -137,4 +137,3 @@ spec s = Spec.describe s "Parun.Codec.DiscardCards" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":3},\"differentIn\":[\"Names\"],\"sharing\":{\"type\":\"Name\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
       "expected a decode failure beside sharing"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

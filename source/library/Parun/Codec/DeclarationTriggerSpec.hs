@@ -56,4 +56,3 @@ spec s = Spec.describe s "Parun.Codec.DeclarationTrigger" $ do
       DeclarationTrigger.codec
       (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer Nothing TriggerFrequency.EveryTime Nothing Batching.OneOrMore)
       " {\"player\":\"AnyPlayer\",\"batching\":\"OneOrMore\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DeclarationTrigger.codec

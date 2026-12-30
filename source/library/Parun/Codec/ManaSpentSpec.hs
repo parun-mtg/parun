@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.ManaSpent" $ do
     CommonSpec.assertCodec s ManaSpent.codec ManaSpent.Colors " {\"type\":\"Colors\"} "
   Spec.it s "Tagged" $
     CommonSpec.assertCodec s ManaSpent.codec (ManaSpent.Tagged (ProductionTag.Subtype Subtype.Cave)) " {\"type\":\"Tagged\",\"value\":{\"Subtype\":\"Cave\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaSpent.codec

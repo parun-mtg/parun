@@ -48,4 +48,3 @@ spec s = Spec.describe s "Parun.Codec.ComputedLife" $ do
       codec
       (ComputedLife.PerCounterOnThis LifePerCounter.MkLifePerCounter {LifePerCounter.life = 3, LifePerCounter.kind = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "velocity"))})
       " {\"type\":\"PerCounterOnThis\",\"value\":{\"kind\":{\"type\":\"Named\",\"value\":\"velocity\"},\"life\":3}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

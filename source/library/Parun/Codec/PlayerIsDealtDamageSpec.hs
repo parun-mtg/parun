@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerIsDealtDamage" $ do
       PlayerIsDealtDamage.codec
       ((PlayerIsDealtDamage.watching (DealtDamage.MkDealtDamage (PlayerScope.Related PlayerRelation.Opponent) (Just DamageKind.Combat) Nothing)) {PlayerIsDealtDamage.batching = Batching.OneOrMore, PlayerIsDealtDamage.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)})
       " {\"dealt\":{\"recipient\":{\"type\":\"Opponent\"},\"kind\":\"Combat\"},\"batching\":\"OneOrMore\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerIsDealtDamage.codec

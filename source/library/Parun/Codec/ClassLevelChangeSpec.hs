@@ -10,7 +10,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ClassLevelChange" $ do
   -- CR 717.2a's crossing: a level set from 1 straight to 3 crosses "becomes level
   -- 2" and "becomes level 3" at once, which neither level alone can say. BEFORE
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ClassLevelChange" $ do
           }
       )
       " {\"object\":1,\"before\":1,\"after\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ClassLevelChange.codec

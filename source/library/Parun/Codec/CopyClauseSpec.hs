@@ -53,4 +53,3 @@ spec s = Spec.describe s "Parun.Codec.CopyClause" $ do
       (CopyClause.codec Common.text)
       (CopyClause.MkCopyClause Nothing [] Nothing True)
       " {\"copiedCounters\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CopyClause.codec Common.text)

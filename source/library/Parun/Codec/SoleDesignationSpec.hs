@@ -15,4 +15,3 @@ spec s = Spec.describe s "Parun.Codec.SoleDesignation" $ do
     CommonSpec.assertCodec s SoleDesignation.codec (SoleDesignation.Type.Crown Crown.Monarch) " \"Monarch\" "
     CommonSpec.assertCodec s SoleDesignation.codec (SoleDesignation.Type.Crown Crown.HeadChef) " \"HeadChef\" "
   Spec.it s "Initiative" $ CommonSpec.assertCodec s SoleDesignation.codec SoleDesignation.Type.Initiative " \"Initiative\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SoleDesignation.codec

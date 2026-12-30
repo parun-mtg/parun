@@ -72,6 +72,14 @@ spec s = Spec.describe s "Parun.JsonCodec.Fields" $ do
   Spec.it s "reads an explicit null as the default" $
     CommonSpec.assertFromJson s (Codec.decode codec) " {\"size\":1,\"label\":null} " MkExample {size = 1, label = Nothing}
 
+  -- Absence alone is the default: a file saying @"keywords": null@ is malformed
+  -- rather than empty.
+  Spec.it s "rejects an explicit null for a defaulted field that is no Maybe" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode (Fields.object (Fields.defaulted "k" [] (Common.list Common.integer) id)) =<< Common.parse (Text.pack " {\"k\":null} ")))
+      "expected a decode failure"
+
   Spec.it s "has a schema" $
     CommonSpec.assertHasSchema s codec
 

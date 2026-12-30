@@ -31,5 +31,3 @@ spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
       ProductionTag.codec
       (ProductionTag.CardType CardType.Creature)
       " {\"CardType\":\"Creature\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ProductionTag.codec

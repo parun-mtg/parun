@@ -48,4 +48,3 @@ spec s = Spec.describe s "Parun.Codec.FaceDownCharacteristics" $ do
       (FaceDownCharacteristics.codec Common.text)
       FaceDownCharacteristics.disguisedValue
       " {\"keywords\":[{\"type\":\"Ward\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (FaceDownCharacteristics.codec Common.text)

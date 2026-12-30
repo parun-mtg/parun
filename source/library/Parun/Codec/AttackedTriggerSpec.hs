@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
       AttackedTrigger.codec
       (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 (Filter.HasSubtype Subtype.Merfolk))))
       " {\"attacker\":\"You\",\"attacked\":{\"type\":\"Related\",\"value\":{\"relation\":\"AnyPlayer\"}},\"attackers\":{\"floor\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Merfolk\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackedTrigger.codec

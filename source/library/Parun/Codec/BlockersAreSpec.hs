@@ -24,8 +24,6 @@ spec s = Spec.describe s "Parun.Codec.BlockersAre" $ do
     CommonSpec.assertCodec s BlockersAre.codec (BlockersAre.Type.MkBlockersAre (labelled "bear") (Just Set.empty)) " {\"attacker\":\"$bear\",\"blockers\":[]} "
   Spec.it s "unblocked is null" $
     CommonSpec.assertCodec s BlockersAre.codec (BlockersAre.Type.MkBlockersAre (labelled "bear") Nothing) " {\"attacker\":\"$bear\",\"blockers\":null} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s BlockersAre.codec
 
 labelled :: String -> Reference.Type.Reference
 labelled = Reference.Type.Labelled . Label.Type.MkLabel . Text.pack

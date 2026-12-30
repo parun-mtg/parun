@@ -9,7 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Enlisted" $ do
   -- CR 702.154c. Distinct ids: only an asymmetric case catches a codec that
   -- crossed the enlister and the creature it tapped.
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.Enlisted" $ do
           }
       )
       " {\"enlister\":1,\"enlisted\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Enlisted.codec

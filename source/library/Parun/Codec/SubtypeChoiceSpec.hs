@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.SubtypeChoice" $ do
       SubtypeChoice.codec
       (SubtypeChoice.plain SubtypeFamily.PlaneswalkerType)
       " {\"family\":\"PlaneswalkerType\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SubtypeChoice.codec

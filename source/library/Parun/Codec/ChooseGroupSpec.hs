@@ -44,4 +44,3 @@ spec s =
             ChooseGroup.codec
             (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "first") :| [SlotName.MkSlotName (Text.pack "second"), SlotName.MkSlotName (Text.pack "third")])) (SlotName.MkSlotName (Text.pack "doomed")) Nothing you CardSelection.AtRandom)
             " {\"among\":{\"type\":\"Piles\",\"value\":[\"first\",\"second\",\"third\"]},\"slot\":\"doomed\",\"selection\":\"AtRandom\"} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseGroup.codec

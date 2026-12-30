@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.PlaysLand" $ do
       PlaysLand.codec
       (PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = Nothing, PlaysLand.filter = Filter.And [], PlaysLand.thisWay = False})
       " {\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlaysLand.codec

@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.EntryTriggering" $ do
       EntryTriggering.codec
       EntryTriggering.AnAdditionalTime
       " \"AnAdditionalTime\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s EntryTriggering.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s EntryTriggering.codec

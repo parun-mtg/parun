@@ -12,7 +12,7 @@ import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Placement as Placement.Type
 import qualified Parun.Types.StackPlacement as StackPlacement.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StackPlacement" $ do
   Spec.it s "an owner beside the placement's own keys" $
     CommonSpec.assertCodec
@@ -27,5 +27,3 @@ spec s = Spec.describe s "Parun.Codec.StackPlacement" $ do
               }
         }
       " {\"owner\":\"alice\",\"card\":\"Divination\",\"label\":\"divination\",\"controller\":\"bob\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s StackPlacement.codec

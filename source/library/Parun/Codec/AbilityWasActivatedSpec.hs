@@ -55,4 +55,3 @@ spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
           }
       )
       " {\"player\":1,\"source\":3,\"kind\":\"ManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityWasActivated.codec

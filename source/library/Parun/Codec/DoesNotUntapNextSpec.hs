@@ -29,4 +29,3 @@ spec s =
             DoesNotUntapNext.codec
             (DoesNotUntapNext.MkDoesNotUntapNext target 1)
             " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DoesNotUntapNext.codec

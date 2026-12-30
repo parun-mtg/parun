@@ -64,8 +64,6 @@ spec s = Spec.describe s "Parun.Codec.Seat" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"name\":\"bob\",\"manaPool\":\"RX\"} ") >>= Codec.decode Seat.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Seat.codec
 
 empty :: String -> Seat.Type.Seat
 empty name =

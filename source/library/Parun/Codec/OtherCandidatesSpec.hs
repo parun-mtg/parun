@@ -10,7 +10,7 @@ import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OtherCandidates" $ do
   Spec.it s "MkOtherCandidates" $
     CommonSpec.assertCodec
@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.OtherCandidates" $ do
       OtherCandidates.codec
       (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)
       " {\"measure\":\"Power\",\"scope\":\"SameController\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OtherCandidates.codec

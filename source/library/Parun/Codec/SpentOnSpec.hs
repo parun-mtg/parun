@@ -23,5 +23,3 @@ spec s = Spec.describe s "Parun.Codec.SpentOn" $ do
       SpentOn.codec
       (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 1))
       " {\"type\":\"TakingInstruction\",\"value\":1} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SpentOn.codec

@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ColorAmong" $ do
       ColorAmong.codec
       (ColorAmong.MkColorAmong (Filter.HasCardType CardType.Land) (Just ColorSpread.OneColor))
       " {\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"spread\":\"OneColor\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ColorAmong.codec

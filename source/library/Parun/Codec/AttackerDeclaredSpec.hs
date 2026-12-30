@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerDeclared" $ do
   -- CR 508.1, carrying CR 508.1b's announcement and CR 702.83b's declaration
   -- size. The battle attacked is not the defending player's own id, which is CR
@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.AttackerDeclared" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":1,\"zone\":\"Battlefield\"}} "
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackerDeclared.codec

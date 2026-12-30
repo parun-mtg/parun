@@ -65,6 +65,3 @@ spec s = Spec.describe s "Parun.Codec.ExileLink" $ do
       ExileLink.codec
       (ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 7, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.singleton (ObjectId.MkObjectId 8)})
       " {\"source\":7,\"copies\":[8]} "
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ExileLink.codec

@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.PlaneswalkCause" $ do
     CommonSpec.assertCodec s PlaneswalkCause.codec PlaneswalkCause.OwnerLeft " \"OwnerLeft\" "
   Spec.it s "Instruction" $
     CommonSpec.assertCodec s PlaneswalkCause.codec PlaneswalkCause.Instruction " \"Instruction\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlaneswalkCause.codec

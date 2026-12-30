@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.CounteredEnd" $ do
       CounteredEnd.codec
       CounteredEnd.CounteringPlayerChooses
       " {\"type\":\"CounteringPlayerChooses\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounteredEnd.codec

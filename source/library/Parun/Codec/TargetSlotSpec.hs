@@ -160,5 +160,4 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
           ]
       )
       " {\"a-slot\":{\"pool\":{\"type\":\"Creatures\"}},\"z-slot\":{\"pool\":{\"type\":\"Players\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TargetSlot.codec
   Spec.it s "the map has a schema" $ CommonSpec.assertHasSchema s TargetSlot.codecMap

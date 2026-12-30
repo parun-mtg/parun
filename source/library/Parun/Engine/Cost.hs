@@ -10339,9 +10339,10 @@ nextPromise oid printed gs =
 -- ONE guard ahead of every arm, so the gate and the payment ask one question.
 -- The scenarios cost/cr-107-5-tapping-the-source-for-mana-loses-its-own-t,
 -- cost/cr-118-3-the-altar-eats-the-replica-before-its-own-sacrifice-is-paid and
--- cost/cr-601-2h-the-payer-orders-the-tap-against-the-exile, Parun.CostSpec's
--- "Trumpeting Carnosaur" group and Parun.ActivateSpec's "CR 601.2h energy an
--- Aether Hub spends mid-payment is not there for Pay X {E}" are the proofs.
+-- cost/cr-406-2-paying-the-cost-exiles-the-effigy-before-the-ability-resolves,
+-- Parun.CostSpec's "Trumpeting Carnosaur" group and Parun.ActivateSpec's "CR
+-- 601.2h energy an Aether Hub spends mid-payment is not there for Pay X {E}" are
+-- the proofs.
 --
 -- `paidFor` is the stack object the cost is paid for, `pay`'s `announced`,
 -- which a cost's reveal is kept for (`revealPaying`).

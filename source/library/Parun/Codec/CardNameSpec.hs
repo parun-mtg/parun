@@ -21,9 +21,6 @@ spec s = Spec.describe s "Parun.Codec.CardName" $ do
       (CardName.MkCardName (Text.pack "a"))
       " \"a\" "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CardName.codec
-
   Spec.it s "rejects a non-string" $
     Spec.assertBool
       s

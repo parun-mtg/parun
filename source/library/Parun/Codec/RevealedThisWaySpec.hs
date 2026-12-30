@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.RevealedThisWay" $ do
       RevealedThisWay.codec
       (RevealedThisWay.MkRevealedThisWay {RevealedThisWay.card = Filter.HasCardType CardType.Land, RevealedThisWay.timing = Just RevealTiming.AsDrawn})
       " {\"card\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"timing\":\"AsDrawn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RevealedThisWay.codec

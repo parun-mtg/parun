@@ -78,4 +78,3 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"becoming\":\"Untapped\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -35,5 +35,3 @@ spec s = Spec.describe s "Parun.Codec.AnnouncedChoice" $ do
   Spec.it s "Player" $ codec (AnnouncedChoice.MkPlayer (PlayerId.MkPlayerId 1)) " {\"type\":\"Player\",\"value\":1} "
   Spec.it s "Guess" $ codec (AnnouncedChoice.MkGuess GuessAnswer.DoesNotHold) " {\"type\":\"Guess\",\"value\":\"DoesNotHold\"} "
   Spec.it s "NumberGuess" $ codec (AnnouncedChoice.MkNumberGuess 3) " {\"type\":\"NumberGuess\",\"value\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AnnouncedChoice.codec

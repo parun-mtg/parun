@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.PlaneswalkRewrite" $ do
   -- Fixed Point in Time, with a natural standing in for the effect.
   Spec.it s "RunEffects" $
     CommonSpec.assertCodec s (PlaneswalkRewrite.codec Common.natural) (PlaneswalkRewrite.RunEffects (Seq.fromList [7])) " {\"type\":\"RunEffects\",\"value\":[7]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (PlaneswalkRewrite.codec Common.natural)

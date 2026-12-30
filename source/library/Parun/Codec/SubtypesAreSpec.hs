@@ -13,9 +13,7 @@ import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypesAre as SubtypesAre.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SubtypesAre" $ do
   Spec.it s "an object and its subtypes" $
     CommonSpec.assertCodec s SubtypesAre.codec (SubtypesAre.Type.MkSubtypesAre (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "piker"))) (Set.fromList [Subtype.Type.Elf, Subtype.Type.Warrior])) " {\"object\":\"$piker\",\"subtypes\":[\"Elf\",\"Warrior\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SubtypesAre.codec

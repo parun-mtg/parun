@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.CompanionCondition" $ do
       codec
       (CompanionCondition.SharedCardType (Filter.Not (Filter.HasCardType CardType.Land)))
       " {\"type\":\"SharedCardType\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

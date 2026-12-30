@@ -12,7 +12,7 @@ import qualified Parun.Types.Choices as Choices.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Reference as Reference.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Activation" $ do
   Spec.it s "an ability index beside its choices" $
     CommonSpec.assertCodec
@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Activation" $ do
           Activation.Type.choices = Choices.Type.none {Choices.Type.x = Just 2}
         }
       " {\"object\":\"$stone\",\"ability\":1,\"x\":2} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Activation.codec

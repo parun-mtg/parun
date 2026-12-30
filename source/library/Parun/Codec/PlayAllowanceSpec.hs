@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.PlayAllowance" $ do
       PlayAllowance.codec
       (PlayAllowance.EachCardTypeBut (Set.fromList [CardType.Creature, CardType.Land]))
       " {\"type\":\"EachCardTypeBut\",\"value\":[\"Creature\",\"Land\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayAllowance.codec

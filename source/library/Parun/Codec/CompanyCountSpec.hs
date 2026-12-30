@@ -14,4 +14,3 @@ spec s = Spec.describe s "Parun.Codec.CompanyCount" $ do
     CommonSpec.assertCodec s CompanyCount.codec (CompanyCount.AtLeastOthers 2) " {\"type\":\"AtLeastOthers\",\"value\":2} "
   Spec.it s "NoOthers" $
     CommonSpec.assertCodec s CompanyCount.codec CompanyCount.NoOthers " {\"type\":\"NoOthers\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CompanyCount.codec

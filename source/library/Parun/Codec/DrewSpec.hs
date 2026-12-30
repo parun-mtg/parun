@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.Drew" $ do
       Drew.codec
       (Drew.MkDrew {Drew.player = PlayerId.MkPlayerId 0, Drew.nth = 1, Drew.turnBased = True})
       " {\"player\":0,\"nth\":1,\"turnBased\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Drew.codec

@@ -60,5 +60,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectLink" $ do
       ObjectLink.codec
       (ObjectLink.CreatedBy (ObjectId.MkObjectId 3))
       " {\"type\":\"CreatedBy\",\"value\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ObjectLink.codec

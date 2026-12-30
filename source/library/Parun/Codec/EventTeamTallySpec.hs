@@ -11,7 +11,7 @@ import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventTeamTally" $ do
   Spec.it s "MkEventTeamTally" $
     CommonSpec.assertCodec
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.EventTeamTally" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"team\":\"SpeedDemons\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EventTeamTally.codec

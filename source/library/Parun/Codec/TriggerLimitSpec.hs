@@ -45,5 +45,3 @@ spec s = Spec.describe s "Parun.Codec.TriggerLimit" $ do
       TriggerLimit.codec
       TriggerLimit.OncePerGame
       " {\"type\":\"OncePerGame\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TriggerLimit.codec

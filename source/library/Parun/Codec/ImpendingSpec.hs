@@ -21,7 +21,7 @@ import qualified Parun.Types.ManaType as ManaType
 codec :: Codec.Codec (Impending.Impending Keyword.Keyword)
 codec = Impending.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Impending" $ do
   -- CR 702.176a: Overlord of the Mistmoors' "Impending 4--{2}{W}{W}".
   Spec.it s "MkImpending" $
@@ -34,7 +34,6 @@ spec s = Spec.describe s "Parun.Codec.Impending" $ do
           }
       )
       " {\"counters\":4,\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
 
 white :: ManaSymbol.ManaSymbol
 white = ManaSymbol.OfType (ManaType.Colored Color.White)

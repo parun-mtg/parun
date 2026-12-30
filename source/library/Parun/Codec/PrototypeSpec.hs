@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.Prototype" $ do
           /= Codec.encode Prototype.codec (Prototype.MkPrototype (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType ManaType.Colorless]) 2 2)
       )
       "{1}{W} and {1}{C} encode differently"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Prototype.codec

@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.GainControl" $ do
           }
       )
       " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"slot\":\"taken\",\"to\":{\"type\":\"InSlot\",\"value\":\"teammate\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s GainControl.codec

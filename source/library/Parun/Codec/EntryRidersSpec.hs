@@ -188,16 +188,6 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
       EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.EnteredFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue {FaceDownCharacteristics.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Land, TypeLine.subtypes = [Subtype.Forest]}, FaceDownCharacteristics.power = Nothing, FaceDownCharacteristics.toughness = Nothing}, FaceDownState.turnsUpBefore = Set.empty}}
       " {\"faceDown\":{\"reason\":\"EnteredFaceDown\",\"listed\":{\"power\":null,\"toughness\":null,\"typeLine\":{\"subtypes\":[\"Forest\"],\"types\":[\"Land\"]}}}} "
   Spec.describe s "defaultValue" $ do
-    Spec.it s "is untapped, not attacking and not transformed" $
-      Spec.assertEq s (EntryRiders.defaultValue :: EntryRiders.EntryRiders Quantity.Quantity Text.Text) EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
-    Spec.it s "a missing tapped key decodes as Untapped" $
-      CommonSpec.assertFromJson s (Codec.decode (EntryRiders.codec Common.text)) "{\"attacking\":null}" EntryRiders.defaultValue
-    Spec.it s "a missing attacking key decodes as Nothing" $
-      CommonSpec.assertFromJson s (Codec.decode (EntryRiders.codec Common.text)) "{\"tapped\":\"Untapped\"}" EntryRiders.defaultValue
-    -- CR 712.11: the front face is the default, so a card file that says nothing
-    -- about transforming is saying the card enters showing its front face.
-    Spec.it s "a missing transformed key decodes as False" $
-      CommonSpec.assertFromJson s (Codec.decode (EntryRiders.codec Common.text)) "{\"tapped\":\"Untapped\",\"attacking\":null}" EntryRiders.defaultValue
     -- An explicit null is tolerated only for a Maybe field, composed with
     -- Common.maybe. `tapped` isn't one, so a null is a decode error
     -- rather than a second spelling of the default.

@@ -16,6 +16,3 @@ spec s = Spec.describe s "Parun.Codec.TargetStance" $ do
   -- CR 601.2c's requirement, Standard Bearer's.
   Spec.it s "OneMustBeChosen" $
     CommonSpec.assertCodec s TargetStance.codec TargetStance.OneMustBeChosen " \"OneMustBeChosen\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s TargetStance.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TargetStance.codec

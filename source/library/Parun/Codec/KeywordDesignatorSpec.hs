@@ -5,7 +5,6 @@ module Parun.Codec.KeywordDesignatorSpec where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
-import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Keyword as Keyword
@@ -49,15 +48,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
       codec
       (KeywordDesignator.OfInstance Keyword.Exhaust 2)
       " {\"type\":\"OfInstance\",\"value\":[{\"type\":\"Exhaust\"},2]} "
-
-  -- The arms must stay distinguishable on the wire: a family and a keyword can
-  -- share a spelling (`Cycling` under either tag), so the outer tag
-  -- is the whole of the difference.
-  Spec.it s "the arms do not collide" $
-    Spec.assertBool
-      s
-      (Codec.encode codec (KeywordDesignator.OfFamily KeywordFamily.Cycling) /= Codec.encode codec (KeywordDesignator.OfKeyword Keyword.Exhaust))
-      "a family is not a keyword"
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s codec

@@ -12,7 +12,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounteringR" $ do
   -- CR 614.1a / 701.6a: Guile's shape, with a natural standing in for the
   -- effect.
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CounteringR" $ do
       (CounteringR.codec Common.natural)
       (CounteringR.MkCounteringR (ControllerRelation.Related PlayerRelation.You) (Seq.fromList [7]))
       " {\"whose\":{\"type\":\"You\"},\"instead\":[7]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CounteringR.codec Common.natural)

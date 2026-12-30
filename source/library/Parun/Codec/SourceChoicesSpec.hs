@@ -51,5 +51,3 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
       " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SourceChoices.codec

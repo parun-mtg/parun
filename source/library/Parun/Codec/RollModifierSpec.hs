@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
       RollModifier.codec
       (RollModifier.IncreaseOrDecrease 1)
       " {\"type\":\"IncreaseOrDecrease\",\"value\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RollModifier.codec

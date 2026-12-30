@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.NameSource" $ do
     CommonSpec.assertCodec s NameSource.codec (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))) " {\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"} "
   Spec.it s "Chosen (Psychic Paper)" $
     CommonSpec.assertCodec s NameSource.codec NameSource.Chosen " {\"type\":\"Chosen\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NameSource.codec

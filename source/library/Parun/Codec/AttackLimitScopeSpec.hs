@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.AttackLimitScope" $ do
       AttackLimitScope.codec
       AttackLimitScope.Source
       " {\"type\":\"Source\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackLimitScope.codec

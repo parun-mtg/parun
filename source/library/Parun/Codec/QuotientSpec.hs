@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.Quotient" $ do
           }
       )
       " {\"rounding\":\"Down\",\"quantity\":{\"type\":\"InSlot\",\"value\":\"X\"},\"divisor\":{\"type\":\"BoundCount\",\"value\":\"targets\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

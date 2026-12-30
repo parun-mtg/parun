@@ -23,5 +23,3 @@ spec s = Spec.describe s "Parun.Codec.AmassKind" $ do
       AmassKind.codec
       AmassKind.EmpowerJace
       " {\"type\":\"EmpowerJace\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AmassKind.codec

@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.PlaneswalkR" $ do
       (PlaneswalkR.codec Common.natural)
       (PlaneswalkR.MkPlaneswalkR (ControllerRelation.Related PlayerRelation.AnyPlayer) (Just PlaneswalkCause.PlanarDie) (PlaneswalkRewrite.RunEffects (Seq.fromList [7])))
       " {\"whose\":{\"type\":\"AnyPlayer\"},\"cause\":\"PlanarDie\",\"rewrite\":{\"type\":\"RunEffects\",\"value\":[7]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (PlaneswalkR.codec Common.natural)

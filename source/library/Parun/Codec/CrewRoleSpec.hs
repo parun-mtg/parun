@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.CrewRole" $ do
     CommonSpec.assertCodec s CrewRole.codec (CrewRole.Crewer KeywordFamily.Crew) " {\"type\":\"Crewer\",\"value\":\"Crew\"} "
   Spec.it s "Enlister" $
     CommonSpec.assertCodec s CrewRole.codec CrewRole.Enlister " {\"type\":\"Enlister\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CrewRole.codec

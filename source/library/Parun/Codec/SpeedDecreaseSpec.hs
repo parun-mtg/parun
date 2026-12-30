@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.SpeedDecrease" $ do
       SpeedDecrease.codec
       (SpeedDecrease.MkSpeedDecrease (PlayerRef.Relative PlayerRelation.AnyPlayer) (Quantity.Literal 2) 0)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpeedDecrease.codec

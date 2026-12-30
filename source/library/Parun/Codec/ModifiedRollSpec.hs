@@ -90,4 +90,3 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
           ModifiedRoll.limit = PermissionLimit.OnceEachTurn
         }
       " {\"modifier\":{\"type\":\"IncreaseOrDecrease\",\"value\":1},\"cost\":{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":1}}]},\"limit\":\"OnceEachTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ModifiedRoll.codec

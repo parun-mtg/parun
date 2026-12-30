@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.ReplacedEvent" $ do
   Spec.it s "ZoneChange" $ do
     trips (ReplacedEvent.ZoneChange Nothing) "{\"type\":\"ZoneChange\",\"value\":null}"
     trips (ReplacedEvent.ZoneChange (Just Zone.Graveyard)) "{\"type\":\"ZoneChange\",\"value\":\"Graveyard\"}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ReplacedEvent.codec

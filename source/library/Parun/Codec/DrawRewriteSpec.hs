@@ -124,4 +124,3 @@ spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
       (DrawRewrite.codec Common.natural)
       (DrawRewrite.RunEffects False (Seq.fromList [7]))
       " {\"type\":\"RunEffects\",\"value\":{\"optional\":false,\"effects\":[7]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DrawRewrite.codec Common.natural)

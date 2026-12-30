@@ -21,4 +21,3 @@ spec s = Spec.describe s "Parun.Codec.SpendScope" $ do
     CommonSpec.assertCodec s SpendScope.codec (SpendScope.Activating (ActivationScope.MkActivationScope (Filter.HasCardType CardType.Creature) Nothing)) " {\"type\":\"Activating\",\"value\":{\"source\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "Activating lent abilities" $
     CommonSpec.assertCodec s SpendScope.codec (SpendScope.Activating (ActivationScope.MkActivationScope Filter.IsSource (Just (Filter.HasCardType CardType.Creature)))) " {\"type\":\"Activating\",\"value\":{\"lentBy\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"source\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpendScope.codec

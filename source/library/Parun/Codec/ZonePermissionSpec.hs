@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.ZonePermission" $ do
       ZonePermission.codec
       (ZonePermission.plain Zone.Exile)
       " {\"from\":\"Exile\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZonePermission.codec

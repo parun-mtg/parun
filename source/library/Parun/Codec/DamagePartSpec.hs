@@ -12,7 +12,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamagePart" $ do
   -- One recipient description and the amount each of its recipients gets.
   Spec.it s "MkDamagePart" $
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.DamagePart" $ do
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePart.codec

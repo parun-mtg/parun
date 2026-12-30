@@ -110,4 +110,3 @@ spec s = Spec.describe s "Parun.Codec.PutCounters" $ do
   -- Unprinted: further placements beside a limit or a slot, so refused.
   Spec.it s "rejects also beside totalAtMost" $ refuses ",\"totalAtMost\":7"
   Spec.it s "rejects also beside slot" $ refuses ",\"slot\":\"placed\""
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounters.codec

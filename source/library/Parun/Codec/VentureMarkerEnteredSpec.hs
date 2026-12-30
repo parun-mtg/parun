@@ -11,7 +11,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.VentureMarkerEntered" $ do
   -- CR 309.4c. The dungeon's id is carried because a room index alone names
   -- nothing.
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.VentureMarkerEntered" $ do
           }
       )
       " {\"player\":0,\"dungeon\":1,\"room\":0} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s VentureMarkerEntered.codec

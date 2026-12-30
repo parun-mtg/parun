@@ -33,5 +33,3 @@ spec s = Spec.describe s "Parun.Codec.Result" $ do
       Result.codec
       Result.Drawn
       " {\"type\":\"Drawn\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Result.codec

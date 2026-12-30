@@ -60,5 +60,3 @@ spec s = Spec.describe s "Parun.Codec.Mana" $ do
           <> plainJson "{\"type\":\"Colored\",\"value\":\"Red\"}"
           <> ",{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}] "
       )
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Mana.codec

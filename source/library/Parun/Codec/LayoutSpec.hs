@@ -100,5 +100,3 @@ spec s = Spec.describe s "Parun.Codec.Layout" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " \"Planar\" ") >>= Codec.decode Layout.codec))
       "expected an unknown layout tag to fail to decode"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Layout.codec

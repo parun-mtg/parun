@@ -320,4 +320,3 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"otherArrivals\":[],\"whileActivating\":[{\"player\":1,\"ability\":7,\"source\":3,\"kind\":\"NonManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]}]}"
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Moved.codec

@@ -19,7 +19,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (AgainstSlot.AgainstSlot Quantity.Quantity)
 codec = AgainstSlot.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstSlot" $ do
   -- Which object to aim at, then what to read off it.
   Spec.it s "MkAgainstSlot" $
@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.AgainstSlot" $ do
           }
       )
       " {\"slot\":\"target\",\"quantity\":{\"type\":\"Measure\",\"value\":\"Toughness\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

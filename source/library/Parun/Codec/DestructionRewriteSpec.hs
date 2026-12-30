@@ -72,5 +72,3 @@ spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionRewrite.RunEffects (Seq.fromList [Effect.Type.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Sacrificer.EffectController Nothing Nothing)]))
       " {\"type\":\"RunEffects\",\"value\":[{\"type\":\"Sacrifice\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}}]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

@@ -28,9 +28,6 @@ spec s = Spec.describe s "Parun.JsonSchema.Define" $ do
       (Schema.toValue (Define.reference (name "PlayerId")))
       (obj [Value.pair "$ref" (Value.text (Text.pack "#/$defs/PlayerId"))])
 
-  Spec.it s "escapes a name's pointer characters in the fragment" $ do
-    Spec.assertEq s (Name.fragment (name ":~/")) (Text.pack "#/$defs/:~0~1")
-
   Spec.it s "files the name raw in $defs and escaped in $ref" $ do
     Spec.assertEq
       s

@@ -16,5 +16,3 @@ spec s = Spec.describe s "Parun.Codec.EventGroup" $ do
   -- log's "non-decreasing along the log" invariant checkable.
   Spec.it s "the group after it" $
     CommonSpec.assertCodec s EventGroup.codec (EventGroup.next EventGroup.first) " 1 "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s EventGroup.codec

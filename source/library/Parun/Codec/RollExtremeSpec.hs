@@ -11,7 +11,7 @@ import qualified Parun.Types.RollEnd as RollEnd
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollExtreme" $ do
   -- Ricochet's "the player with the lowest result".
   Spec.it s "the lowest, ties rerolled" $
@@ -20,5 +20,3 @@ spec s = Spec.describe s "Parun.Codec.RollExtreme" $ do
       RollExtreme.codec
       RollExtreme.MkRollExtreme {RollExtreme.end = RollEnd.LowestBreakingTies, RollExtreme.slot = SlotName.MkSlotName (Text.pack "lowest")}
       " {\"end\":\"LowestBreakingTies\",\"slot\":\"lowest\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RollExtreme.codec

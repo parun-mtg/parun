@@ -29,5 +29,3 @@ spec s = Spec.describe s "Parun.Codec.Counterability" $ do
       Counterability.codec
       (Counterability.CantBeCountered (Just (Condition.Any [])))
       " {\"type\":\"CantBeCountered\",\"value\":{\"type\":\"Any\",\"value\":[]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Counterability.codec

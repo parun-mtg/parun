@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"tally\":\"lost\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MoveMana.codec

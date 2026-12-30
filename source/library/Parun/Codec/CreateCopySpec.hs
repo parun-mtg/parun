@@ -76,4 +76,3 @@ spec s = Spec.describe s "Parun.Codec.CreateCopy" $ do
       (CreateCopy.codec Common.text Common.text)
       (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) False Nothing)
       " {\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"creator\":{\"type\":\"InSlot\",\"value\":\"player\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CreateCopy.codec Common.text Common.text)

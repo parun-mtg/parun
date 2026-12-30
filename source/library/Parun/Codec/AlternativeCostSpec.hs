@@ -79,4 +79,3 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
           AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))
         }
       " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":[{\"Subtype\":\"Treasure\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AlternativeCost.codec

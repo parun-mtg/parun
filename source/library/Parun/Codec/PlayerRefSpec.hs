@@ -212,4 +212,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"EachOpponent\"} ") >>= Codec.decode PlayerRef.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerRef.codec

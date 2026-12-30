@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.Echo" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]},\"definedX\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

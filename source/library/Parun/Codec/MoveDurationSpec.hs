@@ -36,5 +36,3 @@ spec s = Spec.describe s "Parun.Codec.MoveDuration" $ do
       MoveDuration.codec
       MoveDuration.UntilAPlayerPlaneswalks
       " {\"type\":\"UntilAPlayerPlaneswalks\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s MoveDuration.codec

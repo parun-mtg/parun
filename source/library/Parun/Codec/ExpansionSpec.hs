@@ -23,9 +23,6 @@ spec s = Spec.describe s "Parun.Codec.Expansion" $ do
       (Expansion.Type.UnsafeMkExpansion (Text.pack "ARN"))
       " \"ARN\" "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Expansion.codec
-
   Spec.it s "rejects a non-string" $
     Spec.assertBool
       s

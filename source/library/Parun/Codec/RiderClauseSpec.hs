@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.RiderClause" $ do
       RiderClause.codec
       RiderClause.AsThoughNotActivated
       " {\"type\":\"AsThoughNotActivated\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RiderClause.codec

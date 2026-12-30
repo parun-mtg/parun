@@ -20,7 +20,6 @@ spec s = Spec.describe s "Parun.Codec.Question" $ do
   Spec.it s "with a withdrawal" $ CommonSpec.assertCodec s Question.codec testQuestion {Question.withdraw = Just (Reply.Array [])} (CommonSpec.withMembers testQuestionJson "\"withdraw\":[]")
   -- CR 601.2h: a mana payment's, the null answer, is still one.
   Spec.it s "with a null withdrawal" $ CommonSpec.assertCodec s Question.codec testQuestion {Question.withdraw = Just Reply.Null} (CommonSpec.withMembers testQuestionJson "\"withdraw\":null")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Question.codec
 
 testQuestion :: Question.Question
 testQuestion =

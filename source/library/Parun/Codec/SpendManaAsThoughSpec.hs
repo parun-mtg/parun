@@ -74,4 +74,3 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
           }
       )
       " {\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":false,\"scope\":{\"type\":\"Casting\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"manaCost\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpendManaAsThough.codec

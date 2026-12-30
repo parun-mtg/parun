@@ -13,7 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivateManaAbilities" $ do
   -- CR 605.3: the player the reference names activates a mana ability of each
   -- permanent they control that the filter matches -- Drain Power's "each land".
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ActivateManaAbilities" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivateManaAbilities.codec

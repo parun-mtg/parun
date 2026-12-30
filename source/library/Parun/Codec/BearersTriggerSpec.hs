@@ -39,5 +39,3 @@ spec s = Spec.describe s "Parun.Codec.BearersTrigger" $ do
           }
       )
       " {\"abilities\":{\"type\":\"OfFamily\",\"value\":\"Ward\"},\"bearers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"triggering\":\"NoTrigger\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s BearersTrigger.codec

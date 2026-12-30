@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.AnyNumberMatching" $ do
       AnyNumberMatching.codec
       (AnyNumberMatching.MkAnyNumberMatching (Filter.HasCardType CardType.Land) (Just (Quantity.Literal 2)))
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"atMost\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AnyNumberMatching.codec

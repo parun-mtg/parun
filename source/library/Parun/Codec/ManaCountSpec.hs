@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.ManaCount" $ do
       ManaCount.codec
       (ManaCount.MkManaCount (PlayerRef.Relative PlayerRelation.AnyPlayer) ManaFilter.Any)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"filter\":{\"type\":\"Any\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaCount.codec

@@ -14,5 +14,3 @@ spec s = Spec.describe s "Parun.Codec.Goal" $ do
     CommonSpec.assertCodec s Goal.codec (Goal.Type.WinBy 1) " {\"WinBy\":1} "
   Spec.it s "a survival to a turn" $
     CommonSpec.assertCodec s Goal.codec (Goal.Type.SurviveTo 3) " {\"SurviveTo\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Goal.codec

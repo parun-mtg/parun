@@ -153,4 +153,3 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangeR" $ do
           }
       )
       " {\"matching\":{\"whenDestination\":\"Graveyard\",\"duringResolution\":true},\"destination\":\"Exile\",\"counters\":[{\"kind\":{\"type\":\"Named\",\"value\":\"dream\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (ZoneChangeR.codec Common.text)

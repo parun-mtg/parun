@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.Emerge" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":5}]},\"quality\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

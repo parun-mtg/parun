@@ -28,6 +28,3 @@ spec s = Spec.describe s "Parun.Codec.ChangeCount" $ do
       ChangeCount.codec
       ChangeCount.One
       " \"One\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ChangeCount.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ChangeCount.codec

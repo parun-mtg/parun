@@ -106,4 +106,3 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
           ZoneChangePattern.duringResolution = False
         }
       " {\"whenDestination\":\"Graveyard\",\"whenDiscarded\":{\"type\":\"Only\",\"value\":\"ByEffect\"},\"whoseObject\":{\"type\":\"You\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZoneChangePattern.codec

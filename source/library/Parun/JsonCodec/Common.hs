@@ -8,11 +8,6 @@
 -- decoding themselves live in 'Parun.Json.Value'; this module adapts them to
 -- the codec's @Either Text@ error channel.
 --
--- 'Parun.JsonCodec.Fields.defaulted' and 'defaultedField' carry one invariant
--- between them: the default a per-type module passes to each for a given field
--- must be the same binding, or encoding a default value and decoding it back
--- stops being the identity.
---
 -- 'Value.object' and 'asObject' trade in 'Pair.Pair' lists so fields can be
 -- written in a readable order rather than an alphabetical one. That order is
 -- incidental, and @Parun.JsonCodec.CommonSpec.sortKeys@ exists to compare two
@@ -159,20 +154,6 @@ withValue :: Maybe Value.Value -> (Value.Value -> Either Text.Text a) -> Either 
 withValue mv f = case mv of
   Just v -> f v
   Nothing -> Left $ Text.pack "missing tagged value"
-
--- | Reads a field that may be absent, supplying the default the writer
--- omits. A key that is present but null goes to the decoder rather than
--- short-circuiting, so composing with 'maybe' accepts an absent key, an
--- explicit null, and a value alike.
-defaultedField ::
-  String ->
-  a ->
-  (Value.Value -> Either Text.Text a) ->
-  [Pair.Pair Value.Value] ->
-  Either Text.Text a
-defaultedField k d f ps = case lookupPair k ps of
-  Nothing -> Right d
-  Just v -> f v
 
 -- Bundles --------------------------------------------------------------------
 --

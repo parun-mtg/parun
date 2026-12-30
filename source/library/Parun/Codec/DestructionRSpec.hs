@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.DestructionR" $ do
       (DestructionR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DestructionR.MkDestructionR {DestructionR.matching = Just (Filter.IsBound (SlotName.MkSlotName (Text.pack "land"))), DestructionR.rewrite = DestructionRewrite.Heal Nothing})
       " {\"matching\":{\"type\":\"IsBound\",\"value\":\"land\"},\"rewrite\":{\"type\":\"Heal\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DestructionR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

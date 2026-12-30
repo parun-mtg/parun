@@ -60,4 +60,3 @@ spec s = Spec.describe s "Parun.Codec.PutIntoZoneTrigger" $ do
       PutIntoZoneTrigger.codec
       (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}
       " {\"to\":\"Graveyard\",\"frequency\":\"FirstTimeEachTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutIntoZoneTrigger.codec

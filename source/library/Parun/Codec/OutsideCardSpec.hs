@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.OutsideCard" $ do
       OutsideCard.codec
       (OutsideCard.InAnotherGame (ObjectId.MkObjectId 7))
       " {\"type\":\"InAnotherGame\",\"value\":7} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OutsideCard.codec

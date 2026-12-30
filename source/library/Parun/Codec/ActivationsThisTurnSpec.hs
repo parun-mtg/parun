@@ -13,7 +13,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivationsThisTurn" $ do
   Spec.it s "empty criteria encode as an empty object" $
     CommonSpec.assertCodec
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.ActivationsThisTurn" $ do
           }
       )
       " {\"activator\":{\"type\":\"Relative\",\"value\":\"You\"},\"source\":{\"type\":\"And\",\"value\":[]},\"criteria\":{}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationsThisTurn.codec

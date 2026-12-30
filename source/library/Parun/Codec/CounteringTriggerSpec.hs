@@ -21,4 +21,3 @@ spec s = Spec.describe s "Parun.Codec.CounteringTrigger" $ do
       CounteringTrigger.codec
       (CounteringTrigger.MkCounteringTrigger CounteredKind.Ability PlayerRelation.You PlayerRelation.Opponent)
       " {\"countered\":\"Ability\",\"counterer\":\"You\",\"caster\":\"Opponent\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounteringTrigger.codec

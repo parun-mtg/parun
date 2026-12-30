@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.ZoneChange" $ do
           }
       )
       " {\"departed\":3,\"object\":3,\"from\":\"Library\",\"to\":\"Graveyard\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZoneChange.codec

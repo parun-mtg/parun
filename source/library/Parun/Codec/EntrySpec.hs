@@ -30,5 +30,3 @@ spec s = Spec.describe s "Parun.Codec.Entry" $ do
       s
       (Foldable.all (\t -> Either.isLeft (Common.parse (Text.pack t) >>= Codec.decode Entry.codec)) ["{}", "{\"do\":\"Pass\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":18}}}", "{\"do\":\"Pass\",\"refuse\":\"Pass\"}"])
       "expected each to fail"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Entry.codec

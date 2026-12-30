@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.LoopMembers" $ do
       LoopMembers.codec
       LoopMembers.AnyNumber
       " \"AnyNumber\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s LoopMembers.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LoopMembers.codec

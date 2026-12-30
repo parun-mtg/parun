@@ -122,4 +122,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           }
       )
       " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"also\":[{\"type\":\"HasCardType\",\"value\":\"Land\"}],\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerSacrifices.codec

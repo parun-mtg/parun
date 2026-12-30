@@ -50,5 +50,3 @@ spec s = Spec.describe s "Parun.Codec.Casting" $ do
           Casting.Type.face = Just (CardName.Type.MkCardName (Text.pack "Consume"))
         }
       " {\"object\":\"$consume\",\"face\":\"Consume\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Casting.codec

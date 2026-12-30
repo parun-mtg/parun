@@ -118,4 +118,3 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       (EventShape.Destroyed PlayerRelation.Opponent)
       " {\"type\":\"Destroyed\",\"value\":\"Opponent\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EventShape.codec Keyword.codec)

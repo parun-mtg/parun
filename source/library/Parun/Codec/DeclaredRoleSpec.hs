@@ -78,7 +78,6 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
       codec
       DeclaredRole.Enlisted
       " {\"type\":\"Enlisted\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
 
 codec :: Codec.Codec (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter.Filter Keyword.Keyword))
 codec = DeclaredRole.codec (Filter.codec Keyword.codec)

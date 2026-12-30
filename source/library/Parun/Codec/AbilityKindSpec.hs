@@ -24,7 +24,6 @@ spec s = Spec.describe s "Parun.Codec.AbilityKind" $ do
       AbilityKind.NonManaAbility
       " \"NonManaAbility\" "
 
-  -- Exhaustive where the two above are literal, Parun.Codec.KeywordFamilySpec's
-  -- posture: Arm.enum derives its arms from the type.
+  -- Exhaustive where the two above are literal: Arm.enum derives its arms from
+  -- the type.
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s AbilityKind.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityKind.codec

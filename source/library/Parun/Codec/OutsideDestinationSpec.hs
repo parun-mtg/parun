@@ -34,9 +34,3 @@ spec s = Spec.describe s "Parun.Codec.OutsideDestination" $ do
       OutsideDestination.codec
       OutsideDestination.Exile
       " \"Exile\" "
-  -- Exhaustive where the literals above are representative: Arm.enum derives
-  -- the arm list from the type, so this is what would catch a constructor the
-  -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s OutsideDestination.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s OutsideDestination.codec

@@ -21,5 +21,3 @@ spec s = Spec.describe s "Parun.Codec.Facing" $ do
       Facing.codec
       (Facing.faceDown FaceDownReason.Manifested)
       " {\"type\":\"FaceDown\",\"value\":{\"reason\":\"Manifested\",\"listed\":{}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Facing.codec

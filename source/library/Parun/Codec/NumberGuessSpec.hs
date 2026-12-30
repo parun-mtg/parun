@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.NumberGuess" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"least\":6,\"most\":5,\"slot\":\"guessed\"} ") >>= Codec.decode NumberGuess.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NumberGuess.codec

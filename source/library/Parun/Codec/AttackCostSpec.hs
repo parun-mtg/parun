@@ -139,6 +139,5 @@ spec s =
                 )
             )
             " {\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}},\"scope\":{\"type\":\"Protecting\",\"value\":[\"OfPlayer\",\"OfPlaneswalker\"]},\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"IsSource\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"scope\":{\"type\":\"InZone\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"zone\":\"Battlefield\"}}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackCost.codec
         Spec.it s "the scope has a schema" $ CommonSpec.assertHasSchema s AttackCostScope.codec
         Spec.it s "the share has a schema" $ CommonSpec.assertHasSchema s PerCreature.codec

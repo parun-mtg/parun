@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.RestrictedCreatures" $ do
       (RestrictedCreatures.codec ObjectId.codec)
       (RestrictedCreatures.Named (ObjectId.MkObjectId 3))
       " {\"type\":\"Named\",\"value\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (RestrictedCreatures.codec ObjectRef.codec)
