@@ -845,6 +845,12 @@ spec s registry =
               paid <- traverse (castPaid s seated gs) [1 .. 16]
               Spec.assertEqWith s (card <> " on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
 
+        Spec.it s "CR 118.3 paying for Shivan Gorge's {2}{R}, {T} ability, the search bot and a playout tap its three Mountains and not the Gorge for mana" $ do
+          gs <- castingAtLife s registry [] ["Shivan Gorge", "Mountain", "Mountain", "Mountain"] [] 20
+          Foldable.for_ [True, False] $ \seated -> do
+            paid <- traverse (castPaid s seated gs) [1 .. 16]
+            Spec.assertEqWith s ("the ability on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
+
         Spec.it s "CR 702.107a the search bot keeps its Salt Road Patrol untapped rather than outlast it before Bob's Summit Prowler and Glacial Stalker attack, and outlasts it before no creature, flat or by an information-set tree" $ do
           let budget method = PlayOptions.budget {SearchBudget.method = method}
           facing <- outlasting s registry ["Summit Prowler", "Glacial Stalker"]
@@ -1770,7 +1776,7 @@ alicesTurn s card budget gs seed =
         _ -> pure Nothing
    in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (400 :: Int) 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Search.nothingKept
 
--- Whether Alice's first cast offered is on the stack once she has paid for it,
+-- Whether Alice's first cast or activation offered is on the stack once paid for,
 -- as the search bot's seat pays or, else, as a playout does.
 castPaid :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Bool -> GameState.GameState -> Word.Word32 -> m Bool
 castPaid s seated gs seed =
@@ -1784,7 +1790,7 @@ castPaid s seated gs seed =
           Prompt.Concede _ -> go acted script (k Concession.Continues)
           Prompt.ChooseAction _ _ menu
             | acted -> pure (not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))))
-            | action : _ <- filter isCast menu -> go True script (k action)
+            | action : _ <- filter (\action -> isCast action || isActivation action) menu -> go True script (k action)
           _
             | seated -> Answerer.unwrap seat asked >>= go acted script . k
             | otherwise -> Search.answering policy script asked >>= \(answer, rest) -> go acted rest (k answer)

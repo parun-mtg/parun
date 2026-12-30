@@ -544,13 +544,16 @@ data Debt = MkDebt
     -- mana it is to add, where known (CR 605.3b).
     activating :: Maybe (ObjectId.ObjectId, [ManaUnit.ManaUnit]),
     -- | The mana already chosen to pay it (CR 601.2h).
-    unitsSpent :: [ManaUnit.ManaUnit]
+    unitsSpent :: [ManaUnit.ManaUnit],
+    -- | What the rest of the cost taps, and so no source for it (CR 118.3).
+    spokenFor :: [ObjectId.ObjectId]
   }
   deriving (Eq, Show)
 
--- | A payment of `cost` by `pid`, just begun.
-owe :: PlayerId.PlayerId -> ManaCost.ManaCost -> Debt
-owe pid cost = MkDebt {debtor = pid, price = cost, activating = Nothing, unitsSpent = []}
+-- | A payment of `cost` by `pid`, just begun, the rest of the cost tapping
+-- `taps`.
+owe :: PlayerId.PlayerId -> ManaCost.ManaCost -> [ObjectId.ObjectId] -> Debt
+owe pid cost taps = MkDebt {debtor = pid, price = cost, activating = Nothing, unitsSpent = [], spokenFor = taps}
 
 -- | The payments under way once `prompt` is asked in `gs`, those under way
 -- before it given, the innermost first: a mana ability's own cost is paid
@@ -569,9 +572,9 @@ debtsAt prompt gs before =
         [] -> []
    in case prompt of
         Prompt.ChooseAction {} -> []
-        Prompt.ChooseManaSource _ pid cost _ _ -> case dropWhile (\debt -> debtor debt /= pid || price debt /= cost) open of
+        Prompt.ChooseManaSource _ pid cost _ unpaid -> case dropWhile (\debt -> debtor debt /= pid || price debt /= cost) open of
           debt : outer -> resting (debt {unitsSpent = []} : outer)
-          [] -> [owe pid cost]
+          [] -> [owe pid cost (foldMap (\oid -> tappedToActivate pid oid gs) unpaid)]
         _ -> resting open
 
 -- | The payments under way once `prompt`, asked in `gs`, is answered: the cost
@@ -582,7 +585,7 @@ answeredTo prompt answer gs owed =
         debt : outer -> debt {activating = Just (source, units)} : outer
         [] -> []
       tapped pid source option =
-        fmap (owe pid) (filter (\cost -> untapped source gs && not (Foldable.null (ManaCost.unwrap cost))) (Foldable.toList (Cost.mana (ManaOption.cost option))))
+        fmap (\cost -> owe pid cost []) (filter (\cost -> untapped source gs && not (Foldable.null (ManaCost.unwrap cost))) (Foldable.toList (Cost.mana (ManaOption.cost option))))
           <> activated source (Production.yieldUnits option)
       chose pid chosen = case chosen of
         Nothing -> owed
@@ -595,6 +598,18 @@ answeredTo prompt answer gs owed =
         Prompt.ChooseManaYield _ pid source _ -> tapped pid source answer
         Prompt.ChooseManaToSpend {} | debt : outer <- owed -> debt {unitsSpent = answer : unitsSpent debt} : outer
         _ -> owed
+
+-- | The permanents the cost of the ability `oid` on the stack taps, `pid`
+-- having no choice of them: the one the ability is of, for a {T}.
+tappedToActivate :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
+tappedToActivate pid oid gs = case fmap Object.source (Engine.Game.lookupObject oid gs) of
+  Just (Source.OfAbility src) -> foldMap Set.toList (filter ((== 1) . Set.size) (tapPools pid (ActivatedAbilitySource.source src) (ActivatedAbilitySource.ability src) gs))
+  _ -> []
+
+-- | What each part of the cost of `oid`'s ability that taps permanents may tap
+-- (CR 602.2b).
+tapPools :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Set.Set ObjectId.ObjectId]
+tapPools pid oid ability gs = fmap Claim.pool (filter ((== ClaimAxis.Tapping) . Claim.axis) (Engine.Cost.claimsOf Map.empty pid oid (Cost.components (ActivatedAbility.cost ability)) gs))
 
 -- | Whether `oid` is a permanent still untapped.
 untapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -645,12 +660,13 @@ poolsAfter cost pool = case Engine.Mana.plan [] ManaSpending.AsProduced 0 cost (
   Nothing -> []
 
 -- | Whether this pool pays for every payment under way beside `pays`'s sources
--- ('payability') less these and those being activated: each payment with those
+-- ('payability') less these, those being activated and those the rest of a
+-- cost taps: each payment with those
 -- inside it, out of the pool and what is activated for any of them, since a
 -- mana ability's mana comes after its cost.
 covers :: (ManaCost.ManaCost -> [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool) -> [Debt] -> [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool
 covers pays owed without pool =
-  let busy = fmap fst (Maybe.mapMaybe activating owed)
+  let busy = fmap fst (Maybe.mapMaybe activating owed) <> foldMap spokenFor owed
       together inner = ManaCost.MkManaCost (foldMap (ManaCost.unwrap . price) inner)
       promised inner = foldMap snd (Maybe.mapMaybe activating inner)
    in Foldable.all (\inner -> pays (together inner) (ListUtils.nubOrd (busy <> without)) (pool <> promised inner)) (drop 1 (List.inits owed))
@@ -1441,7 +1457,7 @@ farther budget = budget {SearchBudget.turns = max 1 (SearchBudget.turns budget),
 exposes :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
 exposes pid gs action = case action of
   Action.Activate oid ability ->
-    let tapping = foldMap Claim.pool (filter ((== ClaimAxis.Tapping) . Claim.axis) (Engine.Cost.claimsOf Map.empty pid oid (Cost.components (ActivatedAbility.cost ability)) gs))
+    let tapping = Foldable.fold (tapPools pid oid ability gs)
         isCreature = Set.member CardType.Creature . ProjectedCharacteristics.cardTypes . flip Projection.project gs
         opposing x = maybe False (/= pid) (Projection.View.controllerOf x gs)
      in TurnRegisters.activePlayer (GameState.turn gs) == pid
