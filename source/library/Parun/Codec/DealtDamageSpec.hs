@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.DealtDamage" $ do
       (DealtDamage.codec PlayerRef.codec)
       (DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.Type.Relative PlayerRelation.Type.You, DealtDamage.kind = Nothing, DealtDamage.by = Just CardType.Artifact})
       " {\"recipient\":{\"type\":\"Relative\",\"value\":\"You\"},\"by\":\"Artifact\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DealtDamage.codec PlayerRef.codec)

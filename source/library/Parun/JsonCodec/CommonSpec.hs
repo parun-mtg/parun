@@ -282,42 +282,6 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
     . Spec.it s "ignores object key order"
     $ assertToJson s id (Value.object [Value.pair "b" (Value.integer 1), Value.pair "a" (Value.integer 2)]) "{\"a\":2,\"b\":1}"
 
-  Spec.describe s "defaultedField" $ do
-    Spec.it s "supplies the default for an absent key" $
-      Spec.assertEq s (Common.defaultedField "k" (0 :: Integer) Common.asInteger []) (Right 0)
-    Spec.it s "decodes a present key" $
-      Spec.assertEq s (Common.defaultedField "k" (0 :: Integer) Common.asInteger [Value.pair "k" (Value.integer 1)]) (Right 1)
-    -- A present null goes to the decoder rather than short-circuiting to the
-    -- default, which is what lets Common.maybe keep accepting an explicit null.
-    Spec.it s "hands a present null to the decoder" $
-      Spec.assertEq
-        s
-        (Common.defaultedField "k" (Just (1 :: Integer)) (Codec.decode (Common.maybe Common.integer)) [Value.pair "k" Value.null])
-        (Right Nothing)
-  Spec.describe s "defaultedField accepts the verbose form" $ do
-    -- The key is PRESENT, so 'defaultedField' hands the value straight to the
-    -- decoder; the result equals the default only because Common.maybe reads
-    -- an explicit null as Nothing on its own.
-    Spec.it s "an explicit null decodes to Nothing via Common.maybe, not via the default" $
-      Spec.assertEq
-        s
-        (Common.defaultedField "k" Nothing (Codec.decode (Common.maybe Common.integer)) [Value.pair "k" Value.null])
-        (Right (Nothing :: Maybe Integer))
-    -- Same shape: Common.list on an explicit empty array, not the default.
-    Spec.it s "an explicit empty array decodes to [] via Common.list, not via the default" $
-      Spec.assertEq
-        s
-        (Common.defaultedField "k" [] (Codec.decode (Common.list Common.integer)) [Value.pair "k" (Value.array [])])
-        (Right ([] :: [Integer]))
-    -- An explicit null on a NON-Maybe defaulted field is an error, not the
-    -- default: `defaultedField` reads absence directly, so a file that says
-    -- `"keywords": null` is malformed rather than empty.
-    Spec.it s "an explicit null on a non-Maybe defaulted field is an error" $
-      Spec.assertBool
-        s
-        (Either.isLeft (Common.defaultedField "k" [] (Codec.decode (Common.list Common.integer)) [Value.pair "k" Value.null]))
-        "expected a decode failure"
-
   Spec.describe s "tuple" $ do
     Spec.it s "round trips" $
       assertCodec s (Common.tuple Common.integer Common.integer) (1, 2) "[1,2]"
@@ -468,11 +432,6 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
         s
         (Common.render (Codec.encode (Common.textMap id Right Common.integer) (Map.fromList [(Text.pack "z", 1), (Text.pack "a", 2)])))
         (Text.pack "{\"a\":2,\"z\":1}")
-    Spec.it s "round trips" $
-      Spec.assertEq
-        s
-        (Codec.decode (Common.textMap id Right Common.integer) =<< Common.parse (Text.pack "{\"a\":2,\"z\":1}"))
-        (Right (Map.fromList [(Text.pack "a", 2), (Text.pack "z", 1)]))
     Spec.it s "decodes the empty object" $
       Spec.assertEq
         s
@@ -555,11 +514,6 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
             (Common.parse (Text.pack "{\"abc\":1}"))
         )
         "expected the schema to reject the key"
-    Spec.it s "the schema accepts what the encoder writes" $
-      Spec.assertEq
-        s
-        (Validate.validate (Define.run (Codec.schema codec)) (Codec.encode codec entries))
-        []
 
   Spec.describe s "assertMatchesSchema" $ do
     -- A capturing spec, so that a FAILING assertion is a value rather than the

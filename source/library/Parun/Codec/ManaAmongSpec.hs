@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.ManaAmong" $ do
       ManaAmong.codec
       (ManaAmong.MkManaAmong (Set.fromList [ManaType.Colored Color.Blue, ManaType.Colored Color.Red]) ColorSpread.AnyCombination)
       " {\"spread\":\"AnyCombination\",\"types\":[{\"type\":\"Colored\",\"value\":\"Blue\"},{\"type\":\"Colored\",\"value\":\"Red\"}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaAmong.codec

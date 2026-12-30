@@ -11,7 +11,7 @@ import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Milled" $ do
   -- Two cards in one event, milled "all at once" (Contaminated Drink's ruling),
   -- the reason the payload holds a sequence rather than one card.
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.Milled" $ do
           }
       )
       " {\"player\":0,\"cards\":[7,8]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Milled.codec

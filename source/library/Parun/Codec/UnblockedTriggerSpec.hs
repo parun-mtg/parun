@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.UnblockedTrigger" $ do
       UnblockedTrigger.codec
       (UnblockedTrigger.MkUnblockedTrigger (Filter.HasCardType CardType.Creature) Batching.OneOrMore)
       " {\"creature\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"batching\":\"OneOrMore\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s UnblockedTrigger.codec

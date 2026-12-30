@@ -16,7 +16,7 @@ import qualified Parun.Types.Quantity as Quantity
 codec :: Codec.Codec (Plus.Plus Quantity.Quantity)
 codec = Plus.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Plus" $ do
   -- CR 208.2: a printed 1+*. Asymmetric on purpose -- both halves are a Quantity, so a swapped codec would round-trip an equal pair.
   Spec.it s "MkPlus" $
@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.Plus" $ do
           }
       )
       " {\"left\":{\"type\":\"Literal\",\"value\":1},\"right\":{\"type\":\"Star\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

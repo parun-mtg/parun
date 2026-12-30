@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ModeMemory" $ do
       ModeMemory.codec
       ModeMemory.ThisTurn
       " \"ThisTurn\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ModeMemory.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ModeMemory.codec

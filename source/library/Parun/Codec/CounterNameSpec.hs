@@ -34,9 +34,6 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
       (CounterName.UnsafeMkCounterName (Text.pack "Conqueror"))
       " \"Conqueror\" "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CounterName.codec
-
   Spec.it s "rejects a non-string" $
     Spec.assertBool
       s

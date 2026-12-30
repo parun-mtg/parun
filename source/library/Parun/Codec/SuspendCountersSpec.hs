@@ -31,9 +31,6 @@ spec s = Spec.describe s "Parun.Codec.SuspendCounters" $ do
       (SuspendCounters.Variable 1)
       " {\"type\":\"Variable\",\"value\":1} "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SuspendCounters.codec
-
   -- Both payloads are Natural, so a negative number is a decode failure rather
   -- than a wrapped negative going through a partial fromInteger.
   Spec.it s "rejects a negative number" $

@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.CopyTargets" $ do
       CopyTargets.codec
       (CopyTargets.Stated (ObjectRef.EachMatching Filter.IsSource))
       " {\"type\":\"Stated\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CopyTargets.codec

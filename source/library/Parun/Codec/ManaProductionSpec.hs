@@ -115,5 +115,3 @@ spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
       ManaProduction.codec
       ManaProduction.Circled
       " {\"type\":\"Circled\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaProduction.codec

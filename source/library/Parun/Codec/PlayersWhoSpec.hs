@@ -48,5 +48,3 @@ spec s = Spec.describe s "Parun.Codec.PlayersWho" $ do
           PlayersWho.whose = Just (Condition.Compares (Compares.MkCompares (Quantity.Speed PlayerRef.Candidate) Comparison.AtMost (Quantity.Literal 3)))
         }
       " {\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"whose\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtMost\",\"measured\":{\"type\":\"Speed\",\"value\":{\"type\":\"Candidate\"}},\"threshold\":{\"type\":\"Literal\",\"value\":3}}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayersWho.codec

@@ -90,7 +90,6 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
           }
       )
       (" {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"ByEffect\",\"value\":[4]},\"attackerWasBlocked\":true,\"blockersBefore\":[3],\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecameBlocking.codec
 
 -- CR 509.3f: each creature as it stood at the block.
 snapshot :: Word.Word64 -> ObjectSnapshot.ObjectSnapshot

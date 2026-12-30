@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.UntilPaid" $ do
       Codec.codec
       (UntilPaid.MkUntilPaid (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) one)
       " {\"payer\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Codec.codec

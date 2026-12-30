@@ -999,7 +999,8 @@ batchPartition cond bindings =
 -- different players of one occurrence; every other slot and field keeps
 -- Binding.mergeBinding's left bias.
 --
--- Parun.LeavesTriggerSpec's Rakshasa Vizier group proves the sum.
+-- data/scenarios/cost/cr-601-2h-delving-three-cards-fires-rakshasa-vizier-once-for-three-counters.json
+-- proves the sum.
 batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
 batchBindings (first :| rest) =
   let join slot a b =

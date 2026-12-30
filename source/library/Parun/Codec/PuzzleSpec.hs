@@ -40,5 +40,3 @@ spec s = Spec.describe s "Parun.Codec.Puzzle" $ do
     Spec.assertBool s (Either.isLeft (parsed Puzzle.codec ("{" <> keys <> ",\"brief\":\"\"}"))) "no goal"
   Spec.it s "a puzzle's file decodes as its scenario" $
     Spec.assertEqWith s "the scenario" (parsed Scenario.codec ("{" <> keys <> ",\"goal\":{\"WinBy\":1},\"brief\":\"a hint\"}")) (Right scenario)
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Puzzle.codec

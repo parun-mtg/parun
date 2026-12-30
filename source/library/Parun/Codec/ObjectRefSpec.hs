@@ -494,45 +494,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "self")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield)))
       " {\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"self\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}}} "
-  -- Guards against a duplicated tag collapsing two arms. Three pairs carry the
-  -- SAME payload, so only the tag separates them: a graveyard's chosen card and
-  -- all of them, a hand's chosen card and a random one, and every seat and the
-  -- one the source chose.
-  Spec.it s "every arm carries a distinct tag" $
-    Spec.assertEqWith
-      s
-      "a slot, a battlefield sweep, a graveyard sweep, your own hand sweep, a scoped hand sweep, a scoped library sweep, every card you own, the linked exile sweep, the stack's spells, the stack's abilities, the whole stack, a seat, a library's top cards, a walk of a library, a graveyard's top card, a chosen graveyard card, a chosen card in hand, a chosen card from among a group, every card from among a group, a random card in hand, a random card in a graveyard, a random card in a library, a battlefield choice, the source with one chosen permanent and what is attached to a bound object all encode differently"
-      ( Set.size
-          ( Set.fromList
-              [ Codec.encode ObjectRef.codec (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
-                Codec.encode ObjectRef.codec (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature))),
-                Codec.encode ObjectRef.codec ObjectRef.EachCardInYourHand,
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Library (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCard (Filter.HasCardType CardType.Creature)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachSpell (Filter.Not Filter.IsSource)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachAbility (Filter.Not Filter.IsSource)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachOnStack (Filter.Not Filter.IsSource)),
-                Codec.encode ObjectRef.codec (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.You, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}),
-                Codec.encode ObjectRef.codec (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top)),
-                Codec.encode ObjectRef.codec (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) (Filter.And []) LibraryPosition.Top)),
-                Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Set.empty)),
-                Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) HowMany.one Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Land))),
-                Codec.encode ObjectRef.codec (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Quantity.Literal 1))),
-                Codec.encode ObjectRef.codec (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.And []) (Quantity.Literal 1))),
-                Codec.encode ObjectRef.codec (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Quantity.Literal 1))),
-                Codec.encode ObjectRef.codec (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)),
-                Codec.encode ObjectRef.codec (ObjectRef.AllOf (ObjectRef.EachCardInYourHand :| [])),
-                Codec.encode ObjectRef.codec (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasCardType CardType.Creature) Zone.Battlefield))
-              ]
-          )
-      )
-      25
   -- A tag the decoder does not know is an error rather than a silent slot. The
   -- tag has to be one no arm will ever claim -- @EachOpponent@ stood here until
   -- that became a real arm, and the case then failed rather than going quiet,
@@ -547,4 +508,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " \"target\" ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectRef.codec

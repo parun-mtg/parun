@@ -40,5 +40,3 @@ spec s = Spec.describe s "Parun.Codec.ExileTopFromGraveyard" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":0,\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s codec

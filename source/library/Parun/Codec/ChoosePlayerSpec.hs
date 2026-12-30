@@ -181,4 +181,3 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
           }
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\",\"who\":{\"type\":\"Controls\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"margin\":{\"type\":\"MoreThanYou\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePlayer.codec

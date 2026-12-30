@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.LeavingPermanent" $ do
       " {\"type\":\"Bound\",\"value\":\"target\"} "
   Spec.it s "Chosen" $
     CommonSpec.assertCodec s LeavingPermanent.codec LeavingPermanent.Chosen " {\"type\":\"Chosen\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LeavingPermanent.codec

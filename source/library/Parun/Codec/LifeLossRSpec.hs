@@ -13,7 +13,7 @@ import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeLossR" $ do
   -- CR 614.1a / 120.4c: Worship.
   Spec.it s "MkLifeLossR" $
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.LifeLossR" $ do
           (LifeLossRewrite.LeaveAtLeast 1)
       )
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whichCause\":\"ByDamage\"},\"rewrite\":{\"type\":\"LeaveAtLeast\",\"value\":1}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeLossR.codec

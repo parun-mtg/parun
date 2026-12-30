@@ -50,4 +50,3 @@ spec s = Spec.describe s "Parun.Codec.OrTapped" $ do
           }
       )
       " {\"price\":{\"type\":\"Reveal\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"}},\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OrTapped.codec

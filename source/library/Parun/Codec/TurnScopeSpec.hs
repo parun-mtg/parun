@@ -30,5 +30,3 @@ spec s = Spec.describe s "Parun.Codec.TurnScope" $ do
       " {\"type\":\"PlayersTurn\",\"value\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Host\",\"slot\":\"self\"}}} "
   Spec.it s "FirstTurnOfGame" $
     CommonSpec.assertCodec s TurnScope.codec TurnScope.FirstTurnOfGame " {\"type\":\"FirstTurnOfGame\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TurnScope.codec

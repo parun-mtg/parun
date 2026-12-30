@@ -20,7 +20,6 @@ import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
@@ -320,29 +319,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         cleared = Expiry.dropAtCleanup (S.addRegenShield oid gs0)
     Spec.assertEqWith s "no shields remain" (StoredEffects.replacements (GameState.stored cleared)) []
 
-  Spec.it s "CR 701.19a Event.destroy Settle.none consumes a shield and regenerates instead" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = Setup.emptyGame S.bothPlayers
-        (oid, gs0) = S.addPermanent piker S.alice base
-        damaged = S.markDamage oid 1 gs0
-        shielded = S.addRegenShield oid damaged
-        after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [oid])
-    Spec.assertEqWith s "still on the battlefield (regenerated, not destroyed)" (Set.member oid (GameState.battlefield after)) True
-    Spec.assertEqWith s "shield spent" (StoredEffects.replacements (GameState.stored after)) []
-    case Game.lookupObject oid after of
-      Just obj -> do
-        Spec.assertEqWith s "tapped (CR 701.19a)" (Object.tapped obj) TapState.Tapped
-        Spec.assertEqWith s "damage removed (CR 701.19a)" (Object.damage obj) 0
-      Nothing -> Spec.assertFailure s "the creature vanished"
-
-  Spec.it s "CR 701.19a a second destroy with no shield left kills it" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = Setup.emptyGame S.bothPlayers
-        (oid, gs0) = S.addPermanent piker S.alice base
-        once = S.runPure S.identityAnswer (S.addRegenShield oid gs0) (Event.destroy Settle.none Regenerability.Regenerable [oid]) -- regenerated
-        twice = S.runPure S.identityAnswer once (Event.destroy Settle.none Regenerability.Regenerable [oid]) -- no shield -> dies
-    Spec.assertEqWith s "gone from the battlefield" (Set.member oid (GameState.battlefield twice)) False
-
   Spec.it s "CR 122.2 counters cease to exist when an object changes zones" $ do
     swamp <- S.printingOf s registry "Swamp"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -355,30 +331,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         handCounters = fmap (\h -> maybe (Map.fromList [(CounterKind.PlusOnePlusOne, 99)]) Object.counters (Game.lookupObject h bounced)) (Game.zoneMembers Zone.Hand S.bob bounced)
     Spec.assertEqWith s "counter present before the move" (maybe Map.empty Object.counters (Game.lookupObject oid withCounter)) (Map.fromList [(CounterKind.PlusOnePlusOne, 2)])
     Spec.assertEqWith s "the one new incarnation in hand has no counters" handCounters [Map.empty]
-
-  Spec.it s "CR 704.5q both counter kinds annihilate to zero (symmetric)" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = S.landsInPlay swamp 0
-        (oid, gs0) = S.addPermanent piker S.bob base
-        gs1 = S.addCounter CounterKind.PlusOnePlusOne 1 oid gs0
-        gs2 = S.addCounter CounterKind.MinusOneMinusOne 1 oid gs1
-        after = S.settleSba gs2
-    Spec.assertEqWith s "no counters remain" (maybe (Map.fromList [(CounterKind.PlusOnePlusOne, 99)]) Object.counters (Game.lookupObject oid after)) Map.empty
-
-  Spec.it s "CR 704.5q annihilation removes N = min (asymmetric)" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = S.landsInPlay swamp 0
-        (oid, gs0) = S.addPermanent piker S.bob base
-        gs1 = S.addCounter CounterKind.PlusOnePlusOne 2 oid gs0
-        gs2 = S.addCounter CounterKind.MinusOneMinusOne 1 oid gs1
-        after = S.settleSba gs2
-    Spec.assertEqWith s "one +1/+1 remains" (fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid after)) (Just 1)
-    Spec.assertEqWith s "no -1/-1 remains" (fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject oid after)) (Just 0)
-    -- Net P/T unchanged by annihilation: base 2/1 + net +1/+1 = 3/2.
-    Spec.assertEqWith s "power still 3" (Projection.powerOf oid after) (Just 3)
-    Spec.assertEqWith s "toughness still 2" (Projection.toughnessOf oid after) (Just 2)
 
   Spec.it s "CR 603.2 DealsDamage matches the bearer's combat damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1

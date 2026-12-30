@@ -11,7 +11,7 @@ import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackingPlayers" $ do
   Spec.it s "MkAttackingPlayers, every key" $
     CommonSpec.assertCodec
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.AttackingPlayers" $ do
           }
       )
       " {\"relation\":\"Opponent\",\"attacked\":\"attackedPlayer\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackingPlayers.codec

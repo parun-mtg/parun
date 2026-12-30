@@ -495,4 +495,3 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       s
       (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"pool\":{\"type\":\"TopCard\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CastFromZone.codec

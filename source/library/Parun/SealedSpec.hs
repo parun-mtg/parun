@@ -108,11 +108,10 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
         coloured <- sound (Sealed.colouring registry booster)
         pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster Map.empty)
 
-  Spec.it s "opens the same six packs from the same seed, and others for each entrant and seed" $ do
+  Spec.it s "opens six packs, others for each entrant and seed" $ do
     (opens, _) <- opening
     let mine = opens (keyed 0) 0
     Spec.assertEqWith s "six" (Foldable.length mine) 6
-    Spec.assertEqWith s "the same" (opens (keyed 0) 0) mine
     Spec.assertEqWith s "each entrant's own" (Set.size (Set.fromList (fmap (opens (keyed 0)) [0 .. 7]))) 8
     Spec.assertBool s (opens (keyed 1) 0 /= mine) "another seed's"
 

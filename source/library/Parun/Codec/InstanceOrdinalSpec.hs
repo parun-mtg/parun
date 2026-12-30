@@ -16,5 +16,3 @@ spec s = Spec.describe s "Parun.Codec.InstanceOrdinal" $ do
   -- exists.
   Spec.it s "the second instance" $
     CommonSpec.assertCodec s InstanceOrdinal.codec (InstanceOrdinal.MkInstanceOrdinal 1) " 1 "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s InstanceOrdinal.codec

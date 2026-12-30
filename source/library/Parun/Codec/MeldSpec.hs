@@ -50,5 +50,3 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
           Meld.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen}
         }
       " {\"objects\":{\"type\":\"InSlot\",\"value\":\"melding\"},\"result\":\"Mishra, Lost to Phyrexia\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (Meld.codec cardCodec Common.text)

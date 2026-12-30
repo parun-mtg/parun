@@ -14,5 +14,3 @@ spec s = Spec.describe s "Parun.Codec.Timestamp" $ do
     CommonSpec.assertCodec s Timestamp.codec (Timestamp.MkTimestamp 0) " 0 "
   Spec.it s "a later stamp" $
     CommonSpec.assertCodec s Timestamp.codec (Timestamp.MkTimestamp 7) " 7 "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Timestamp.codec

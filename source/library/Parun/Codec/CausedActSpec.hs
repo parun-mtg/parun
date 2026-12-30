@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.CausedAct" $ do
   Spec.it s "Designate" $
     CommonSpec.assertCodec s CausedAct.codec (CausedAct.Type.Designate Designation.Suspected) " \"Suspected\" "
   Spec.it s "round trips every act" $ CommonSpec.assertValuesCodec s CausedAct.codec CausedAct.values
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CausedAct.codec

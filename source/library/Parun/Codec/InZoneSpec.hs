@@ -69,4 +69,3 @@ spec s = Spec.describe s "Parun.Codec.InZone" $ do
       s
       (decodes " {\"zone\":{\"type\":\"Hand\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} ")
       "and so is a hand"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s InZone.codec

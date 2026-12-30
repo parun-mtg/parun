@@ -14,7 +14,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StepBegan as StepBegan
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LoggedEvent" $ do
   -- The group is NOT the first one, so an encoder that wrote a constant could
   -- not pass: CR 608.2f's groups are what tell one "single event" from the next,
@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.LoggedEvent" $ do
           LoggedEvent.event = GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) (PlayerId.MkPlayerId 0))
         }
       " {\"group\":1,\"event\":{\"type\":\"StepBegan\",\"value\":{\"phase\":{\"type\":\"Ending\",\"value\":\"EndStep\"},\"player\":0}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LoggedEvent.codec

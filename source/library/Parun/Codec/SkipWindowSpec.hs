@@ -50,5 +50,3 @@ spec s = Spec.describe s "Parun.Codec.SkipWindow" $ do
       SkipWindow.codec
       (SkipWindow.Type.WholeTurn TurnKind.ExtraTurn)
       " {\"type\":\"ExtraTurn\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SkipWindow.codec

@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.LifeGainCause" $ do
   -- CR 609.1: Rain of Gore.
   Spec.it s "ByOwnSpellOrAbility" $
     CommonSpec.assertCodec s LifeGainCause.codec LifeGainCause.ByOwnSpellOrAbility " \"ByOwnSpellOrAbility\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeGainCause.codec

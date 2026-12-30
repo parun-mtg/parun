@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"families\":[\"BasicLandType\",\"Color\"],\"newWord\":{\"type\":\"Another\",\"value\":[]},\"slot\":\"target\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChangeText.codec

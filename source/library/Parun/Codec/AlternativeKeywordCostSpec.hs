@@ -55,5 +55,3 @@ spec s = Spec.describe s "Parun.Codec.AlternativeKeywordCost" $ do
           AlternativeKeywordCost.cost = Cost.MkCost (Just (ManaCost.MkManaCost [])) []
         }
       " {\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Crew\"},\"criterion\":{\"type\":\"IsSource\"},\"cost\":{\"mana\":[]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AlternativeKeywordCost.codec

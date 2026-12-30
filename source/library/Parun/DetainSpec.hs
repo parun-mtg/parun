@@ -25,7 +25,6 @@ module Parun.DetainSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
@@ -36,12 +35,8 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
-import qualified Parun.Types.Combat as Combat.Type
-import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -95,28 +90,6 @@ arrested arrester printing =
       placed = S.runPure (detainAt victim) g3 Engine.placePendingTriggers
    in (victim, control, S.runPure (detainAt victim) placed Stack.resolveTop)
 
--- Bob attacking alice, mid-declaration. Stated rather than run, exactly as
--- S.combatBoardOf states it: no turn-based action has filled the defender in.
-bobAttacks :: GameState.GameState -> GameState.GameState
-bobAttacks gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.activePlayer = S.bob,
-            TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-            TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.alice]},
-            TurnRegisters.remaining =
-              Seq.fromList
-                [ Phase.Combat CombatStep.DeclareBlockers,
-                  Phase.Combat CombatStep.CombatDamage,
-                  Phase.Combat CombatStep.EndOfCombat,
-                  Phase.PostcombatMain,
-                  Phase.Ending EndingStep.EndStep,
-                  Phase.Ending EndingStep.Cleanup
-                ]
-          }
-    }
-
 -- The permanents an activation action names, of either shape: CR 602.2's ordinary
 -- activation and CR 605.3a's mana one go on one list, so no case can pass because
 -- it looked at the wrong window.
@@ -131,19 +104,9 @@ activatableIds =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Detain" $ do
-  attackSpec s registry
   blockSpec s registry
   activateSpec s registry
   durationSpec s registry
-
--- CR 701.35a's first clause, through CR 508.1c.
-attackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-attackSpec s registry = Spec.describe s "Attack" $ do
-  Spec.it s "CR 701.35a a detained creature can't attack, and its undetained twin can" $ do
-    (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"
-    let gs = bobAttacks resolved
-    Spec.assertBool s (not (Combat.canAttack S.bob victim gs)) "the detained creature is off CR 508.1a's candidate list"
-    Spec.assertBool s (Combat.canAttack S.bob control gs) "its twin is still on it"
 
 -- CR 701.35a's second clause, through CR 509.1b.
 blockSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()

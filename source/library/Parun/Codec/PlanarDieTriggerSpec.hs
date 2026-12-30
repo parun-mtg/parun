@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.PlanarDieTrigger" $ do
       PlanarDieTrigger.codec
       (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)
       " {\"player\":\"You\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlanarDieTrigger.codec

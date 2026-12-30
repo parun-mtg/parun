@@ -56,4 +56,3 @@ spec s = Spec.describe s "Parun.Codec.EachCardInHiddenZone" $ do
           }
       )
       " {\"zone\":\"Library\",\"scope\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardInHiddenZone.codec

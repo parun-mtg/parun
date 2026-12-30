@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.CounterHolder" $ do
       CounterHolder.codec
       (CounterHolder.Permanent (Filter.And []) (Just PlayerRelation.AnyPlayer))
       " {\"type\":\"PermanentOrPlayer\",\"value\":{\"permanent\":{\"type\":\"And\",\"value\":[]},\"player\":\"AnyPlayer\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterHolder.codec

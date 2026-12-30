@@ -12,7 +12,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
   -- Mulch's "all land cards revealed this way": the slot names the group an
   -- earlier clause bound, and the Filter says which of its members are taken --
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardFromAmong.codec

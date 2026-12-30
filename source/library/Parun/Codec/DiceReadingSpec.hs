@@ -42,5 +42,3 @@ spec s = Spec.describe s "Parun.Codec.DiceReading" $ do
       DiceReading.codec
       (DiceReading.Matching (NumberClass.OfParity Parity.Even) (Just (NumberClass.Exactly 6)))
       " {\"type\":\"Matching\",\"value\":{\"other\":{\"type\":\"Exactly\",\"value\":6},\"slot\":{\"type\":\"OfParity\",\"value\":\"Even\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s DiceReading.codec

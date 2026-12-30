@@ -20,5 +20,3 @@ spec s = Spec.describe s "Parun.Codec.Again" $ do
   -- Another Round's "X more times".
   Spec.it s "MoreTimes" $
     CommonSpec.assertCodec s Again.codec (Again.MoreTimes (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")))) " {\"type\":\"MoreTimes\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Again.codec

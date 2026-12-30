@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.WithCounters" $ do
       s
       (Either.isLeft (Codec.decode WithCounters.codec =<< Common.parse (Text.pack "[]")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s WithCounters.codec

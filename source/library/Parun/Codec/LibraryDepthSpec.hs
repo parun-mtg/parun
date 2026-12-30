@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.LibraryDepth" $ do
       LibraryDepth.codec
       (LibraryDepth.AtRandomInTop 8)
       " {\"type\":\"AtRandomInTop\",\"value\":8} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LibraryDepth.codec

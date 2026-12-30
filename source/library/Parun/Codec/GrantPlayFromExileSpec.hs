@@ -373,4 +373,3 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"landEnters\":\"Tapped\",\"spellEnters\":\"Tapped\",\"zone\":\"Graveyard\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s GrantPlayFromExile.codec

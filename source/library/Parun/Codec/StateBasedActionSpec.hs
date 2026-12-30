@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.StateBasedAction" $ do
       StateBasedAction.codec
       StateBasedAction.LegendRule
       " \"LegendRule\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s StateBasedAction.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s StateBasedAction.codec

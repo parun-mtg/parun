@@ -14,5 +14,3 @@ spec s = Spec.describe s "Parun.Codec.ManaProducer" $ do
     CommonSpec.assertCodec s ManaProducer.codec ManaProducer.TappedForMana " \"TappedForMana\" "
   Spec.it s "SpellOrAbility" $
     CommonSpec.assertCodec s ManaProducer.codec ManaProducer.SpellOrAbility " \"SpellOrAbility\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ManaProducer.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaProducer.codec

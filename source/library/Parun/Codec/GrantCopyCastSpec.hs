@@ -29,5 +29,3 @@ spec s = Spec.describe s "Parun.Codec.GrantCopyCast" $ do
       GrantCopyCast.codec
       (GrantCopyCast.MkGrantCopyCast Duration.Indefinite (PlayerRef.Relative PlayerRelation.AnyPlayer) ManaSpending.AnyType (Just (Condition.All [])))
       " {\"duration\":{\"type\":\"Indefinite\"},\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"spending\":\"AnyType\",\"recopy\":{\"type\":\"All\",\"value\":[]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s GrantCopyCast.codec

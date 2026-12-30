@@ -52,4 +52,3 @@ spec s = Spec.describe s "Parun.Codec.ManaSpecification" $ do
       ManaSpecification.codec
       ManaSpecification.NoMana
       " {\"type\":\"NoMana\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaSpecification.codec

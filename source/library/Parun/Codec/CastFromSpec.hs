@@ -98,4 +98,3 @@ spec s = Spec.describe s "Parun.Codec.CastFrom" $ do
       s
       (not (decodes " {\"from\":{\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"zone\":{\"type\":\"Exile\"}}} "))
       "a shared zone paired with a relative reference is rejected"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CastFrom.codec

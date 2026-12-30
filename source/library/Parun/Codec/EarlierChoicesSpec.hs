@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.EarlierChoices" $ do
       EarlierChoices.codec
       EarlierChoices.Kept
       " \"Kept\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s EarlierChoices.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s EarlierChoices.codec

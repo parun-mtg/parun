@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.GuessSubject" $ do
       GuessSubject.codec
       (GuessSubject.SecretNumber (NumberGuess.MkNumberGuess 1 5 (SlotName.MkSlotName (Text.pack "guessed"))))
       " {\"type\":\"SecretNumber\",\"value\":{\"least\":1,\"most\":5,\"slot\":\"guessed\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s GuessSubject.codec

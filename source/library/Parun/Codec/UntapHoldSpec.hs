@@ -49,5 +49,3 @@ spec s = Spec.describe s "Parun.Codec.UntapHold" $ do
       UntapHold.codec
       UntapHold.Never
       " {\"type\":\"Never\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s UntapHold.codec

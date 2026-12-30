@@ -140,7 +140,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.faceDownPile = Just 2} (CommonSpec.withMembers hiddenJson "\"faceDownPile\":2")
   Spec.it s "the physical cards, omitted when none" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.printed = Seq.singleton (PrintedCard.MkPrintedCard (CardName.MkCardName (Text.pack "Clone")) (PrintingIdentity.MkPrintingIdentity (Text.pack "10E") (Text.pack "73")))} (CommonSpec.withMembers hiddenJson "\"printed\":[{\"name\":\"Clone\",\"identity\":{\"set\":\"10E\",\"number\":\"73\"}}]")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectView.codec
 
 -- Tapped and damaged, so neither status key encodes a default.
 hidden :: ObjectView.ObjectView

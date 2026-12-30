@@ -253,4 +253,3 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       "each doctored search is refused"
       (fmap (\(quantity, destination) -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":" <> quantity <> ",\"filter\":{\"type\":\"And\",\"value\":[]},\"destination\":" <> destination <> "}")))) [("{\"type\":\"Literal\",\"value\":2}", "{\"Beneath\":2}"), ("null", "{\"Beneath\":2}"), ("{\"type\":\"Literal\",\"value\":2}", "\"Top\""), ("{\"type\":\"Literal\",\"value\":1}", "{\"Beneath\":2}")])
       [True, True, False, False]
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Search.codec

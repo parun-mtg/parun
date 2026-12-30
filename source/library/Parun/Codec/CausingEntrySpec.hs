@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.CausingEntry" $ do
       CausingEntry.codec
       (CausingEntry.MkCausingEntry (Filter.HasCardType CardType.Creature) EntryBearer.TheEntrant)
       " {\"entrant\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"bearer\":\"TheEntrant\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CausingEntry.codec

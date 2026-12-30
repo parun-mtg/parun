@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.EachCardInGraveyard" $ do
           }
       )
       " {\"graveyards\":{\"type\":\"InSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardInGraveyard.codec

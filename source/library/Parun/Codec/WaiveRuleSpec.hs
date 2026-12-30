@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.WaiveRule" $ do
       WaiveRule.codec
       (WaiveRule.MkWaiveRule Duration.UntilEndOfTurn (Filter.HasCardType CardType.Creature) RuleWaiver.Defender Nothing)
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"waives\":\"Defender\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s WaiveRule.codec

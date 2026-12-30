@@ -13,4 +13,3 @@ spec s = Spec.describe s "Parun.Codec.NumberFloor" $ do
   Spec.it s "HighBid" $
     CommonSpec.assertCodec s NumberFloor.codec NumberFloor.Type.HighBid " \"HighBid\" "
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s NumberFloor.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NumberFloor.codec

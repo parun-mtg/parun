@@ -43,4 +43,3 @@ spec s = Spec.describe s "Parun.Codec.HalfUnlocked" $ do
           }
       )
       " {\"object\":1,\"actor\":2,\"name\":\"Trapped Entryway\",\"fully\":false} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s HalfUnlocked.codec

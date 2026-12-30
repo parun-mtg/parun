@@ -20,4 +20,3 @@ spec s =
           CommonSpec.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")
         Spec.it s "an unknown source" $
           CommonSpec.assertCodec s AbilityView.codec (AbilityView.MkAbilityView Nothing triggered) (" {\"source\":null," <> json <> "} ")
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityView.codec

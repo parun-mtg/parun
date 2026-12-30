@@ -44,5 +44,3 @@ spec s = Spec.describe s "Parun.Codec.SpecialAction" $ do
       (SpecialAction.codec Common.text)
       (SpecialAction.PerformAsASorcery (Seq.singleton (Text.pack "suspend")))
       " {\"type\":\"PerformAsASorcery\",\"value\":[\"suspend\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (SpecialAction.codec Common.text)

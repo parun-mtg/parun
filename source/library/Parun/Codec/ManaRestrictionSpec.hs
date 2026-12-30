@@ -132,4 +132,3 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
           ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol
         }
       " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaRestriction.codec

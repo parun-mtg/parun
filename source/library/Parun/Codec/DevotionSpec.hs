@@ -13,7 +13,7 @@ import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Devotion" $ do
   -- CR 700.5: whose devotion and to which colours -- a LEAF, so nothing here is
   -- a Quantity.
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.Devotion" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"colors\":{\"type\":\"Listed\",\"value\":[\"White\",\"Black\"]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Devotion.codec

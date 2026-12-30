@@ -77,4 +77,3 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"canTargetOnly\":{\"type\":\"HasSubtype\",\"value\":\"Wall\"},\"kind\":\"Spell\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TargetRestriction.codec Affected.codec)

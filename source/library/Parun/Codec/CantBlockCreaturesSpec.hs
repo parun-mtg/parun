@@ -15,7 +15,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CantBlockCreatures" $ do
   -- The two creature-naming keys differ on purpose, so a codec swapping them
   -- fails.
@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.CantBlockCreatures" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"attackers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"GreaterThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantBlockCreatures.codec

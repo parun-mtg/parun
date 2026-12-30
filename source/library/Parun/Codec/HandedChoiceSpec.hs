@@ -15,4 +15,3 @@ spec s = Spec.describe s "Parun.Codec.HandedChoice" $ do
     CommonSpec.assertCodec s HandedChoice.codec (HandedChoice.Declaration CombatDeclaration.Blockers) " {\"type\":\"Declaration\",\"value\":\"Blockers\"} "
   Spec.it s "Votes" $
     CommonSpec.assertCodec s HandedChoice.codec HandedChoice.Votes " {\"type\":\"Votes\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s HandedChoice.codec

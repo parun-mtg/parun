@@ -51,5 +51,3 @@ spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
       CostKeyword.codec
       (CostKeyword.Escape 3)
       " {\"Escape\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CostKeyword.codec

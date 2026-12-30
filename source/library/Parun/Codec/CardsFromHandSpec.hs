@@ -73,4 +73,3 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

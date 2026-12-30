@@ -22,9 +22,6 @@ spec s = Spec.describe s "Parun.Codec.ClassLevel" $ do
       (ClassLevel.MkClassLevel 2)
       " 2 "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ClassLevel.codec
-
   -- The wrapped type is Natural, so a negative number is a decode failure rather
   -- than a wrapped negative going through a partial fromInteger.
   Spec.it s "rejects a negative number" $

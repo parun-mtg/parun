@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.EntryBearer" $ do
       EntryBearer.codec
       EntryBearer.TheEntrant
       " \"TheEntrant\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryBearer.codec

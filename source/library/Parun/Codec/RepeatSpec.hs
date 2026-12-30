@@ -170,4 +170,3 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"discard\"],\"ifDone\":[\"deal damage\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

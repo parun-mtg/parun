@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.LifeLoss" $ do
           LifeLoss.tally = Just (SlotName.MkSlotName (Text.pack "extorted"))
         }
       " {\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"tally\":\"extorted\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeLoss.codec

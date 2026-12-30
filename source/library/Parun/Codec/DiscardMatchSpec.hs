@@ -23,5 +23,3 @@ spec s = Spec.describe s "Parun.Codec.DiscardMatch" $ do
       DiscardMatch.codec
       (DiscardMatch.Except DiscardCause.ToPayCyclingCost)
       " {\"type\":\"Except\",\"value\":\"ToPayCyclingCost\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s DiscardMatch.codec

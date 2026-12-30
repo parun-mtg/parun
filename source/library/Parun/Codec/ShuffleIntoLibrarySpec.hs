@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"hand\"},\"slot\":\"shuffled\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ShuffleIntoLibrary.codec

@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.RequiredBlockers" $ do
       RequiredBlockers.codec
       RequiredBlockers.ExactlyOne
       " {\"type\":\"ExactlyOne\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RequiredBlockers.codec

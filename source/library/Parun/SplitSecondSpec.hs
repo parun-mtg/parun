@@ -157,11 +157,10 @@ data ShadowBoard = MkShadowBoard
     shadowState :: GameState.GameState
   }
 
--- `withShadow` decides only whether Shadow the Hedgehog is on the battlefield,
--- which is the second pair the group needs: artifact mana alone must not grant
--- anything.
-shadowBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ShadowBoard
-shadowBoard s registry withShadow = do
+-- That artifact mana alone grants nothing is
+-- data/scenarios/split-second/cr-702-61a-artifact-mana-alone-grants-nothing.json.
+shadowBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m ShadowBoard
+shadowBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   islandPrinting <- S.printingOf s registry "Island"
   seatPrinting <- S.printingOf s registry "Seat of the Synod"
@@ -171,7 +170,7 @@ shadowBoard s registry withShadow = do
   let base = S.landsFor mountain S.bob 4 (Setup.emptyGame S.bothPlayers)
       (seatId, gs1) = S.addPermanent seatPrinting S.alice base
       (islandId, gs2) = S.addPermanent islandPrinting S.alice gs1
-      gs3 = if withShadow then snd (S.addPermanent shadow S.alice gs2) else gs2
+      gs3 = snd (S.addPermanent shadow S.alice gs2)
       (recallId, gs4) = S.addHandCard recallPrinting S.alice gs3
       (boltId, gs5) = S.addHandCard boltPrinting S.bob gs4
   pure
@@ -217,7 +216,7 @@ grantedFromOutsideSpec s registry =
     -- which of alice's two untapped blue sources paid the {U}, and CR 106.3 makes
     -- that the whole of what Shadow's clause reads.
     Spec.it s "CR 702.61a artifact mana grants the spell split second and land mana does not" $ do
-      b <- shadowBoard s registry True
+      b <- shadowBoard s registry
       boltPrinting <- S.printingOf s registry "Lightning Bolt"
       let byIsland = castRecall (island b) b
           bySeat = castRecall (seat b) b

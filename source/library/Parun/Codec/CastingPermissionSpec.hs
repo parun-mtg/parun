@@ -145,5 +145,3 @@ spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
       CastingPermission.codec
       (CastingPermission.CastAsThoughItHadFlash FlashPermission.plain {FlashPermission.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))})
       " {\"type\":\"CastAsThoughItHadFlash\",\"value\":{\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CastingPermission.codec

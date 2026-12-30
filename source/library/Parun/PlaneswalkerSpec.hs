@@ -5,8 +5,8 @@
 
 -- Covers CR 306, the planeswalker card type, and the CR 606 loyalty abilities.
 --
--- CR 306.6's attacking is Parun.CombatEffectSpec's AttackingAPlaneswalker
--- group. More is in data/scenarios/planeswalker.
+-- More is in data/scenarios/planeswalker, and CR 306.6's attacking in
+-- data/scenarios/planeswalker-combat.
 --
 -- Jace Beleren (loyalty 3; +2, -1, -10) is the main subject: its -10 makes CR
 -- 606.6 observable at 3 loyalty, and three -1s across three of alice's turns
@@ -136,15 +136,6 @@ alicesNextTurn gs =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
   wanderingEmperorSpec s registry
-
-  Spec.it s "CR 606.4 the +2 adds two loyalty counters and each player draws" $ do
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (jaceId, board) = jaceOnBattlefield island jace
-        after = useAbility plusTwo jace jaceId board
-    Spec.assertEqWith s "loyalty 3 + 2" (S.counterOf CounterKind.Loyalty jaceId after) 5
-    Spec.assertEqWith s "alice drew" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "bob drew too" (S.handSize S.bob after) 1
 
   Spec.it s "CR 606.4 the -1 removes a loyalty counter and the targeted player draws" $ do
     island <- S.printingOf s registry "Island"

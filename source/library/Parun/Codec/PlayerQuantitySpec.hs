@@ -11,7 +11,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerQuantity" $ do
   -- Both keys are required: this payload has no optional part, which is what
   -- makes it shareable at all. An arm needing anything else spins out its own
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerQuantity" $ do
       PlayerQuantity.codec
       (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2))
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerQuantity.codec

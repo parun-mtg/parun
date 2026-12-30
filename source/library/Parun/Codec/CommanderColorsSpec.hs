@@ -12,7 +12,7 @@ import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CommanderColors" $ do
   Spec.it s "MkCommanderColors" $
     CommonSpec.assertCodec
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.CommanderColors" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"colors\":[\"Red\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CommanderColors.codec

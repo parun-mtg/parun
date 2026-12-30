@@ -10,7 +10,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecameDesignated" $ do
   -- CR 701's designations.
   Spec.it s "MkBecameDesignated, both keys" $
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.BecameDesignated" $ do
           }
       )
       " {\"designation\":\"Renowned\",\"object\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecameDesignated.codec

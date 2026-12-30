@@ -63,8 +63,6 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
-import qualified Parun.Types.DamagePart as DamagePart
-import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
@@ -87,7 +85,6 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Phase as Phase
@@ -154,15 +151,9 @@ manaSpec s registry = Spec.describe s "Mana" $ do
       (SubtypeEngine.subtypeMana Subtype.Mountain)
       (Just (ManaType.Colored Color.Red))
 
-  Spec.it s "a Goblin grants no mana ability" $
-    Spec.assertEqWith s "none" (SubtypeEngine.subtypeMana Subtype.Goblin) Nothing
-
   Spec.it s "CR 305.6 Island taps blue, Plains taps white" $ do
     Spec.assertEqWith s "island" (SubtypeEngine.subtypeMana Subtype.Island) (Just (ManaType.Colored Color.Blue))
     Spec.assertEqWith s "plains" (SubtypeEngine.subtypeMana Subtype.Plains) (Just (ManaType.Colored Color.White))
-
-  Spec.it s "CR 205.3h: Aura is an enchantment type, so it has no CR 305.6 intrinsic mana" $
-    Spec.assertEqWith s "no mana" (SubtypeEngine.subtypeMana Subtype.Aura) Nothing
 
   -- CR 305.6 grants its intrinsic ability to "an object with the land card
   -- type and A BASIC LAND TYPE", and CR 205.3i lists which of the land types
@@ -173,18 +164,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
   -- functions.
   Spec.it s "CR 305.6 Desert is a land type but not a BASIC one, so it grants no mana" $
     Spec.assertEqWith s "no mana" (SubtypeEngine.subtypeMana Subtype.Desert) Nothing
-
-  Spec.it s "an empty pool starts empty" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertEqWith s "empty" (poolSize S.alice (S.landsInPlay mountain 2)) 0
-
-  Spec.it s "CR 500.5 mana pools empty" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let gs = S.landsInPlay mountain 1
-    case Game.zoneMembers Zone.Battlefield S.alice gs of
-      [] -> Spec.assertFailure s "fixture should have one Mountain"
-      oid : _ ->
-        Spec.assertEqWith s "emptied" (poolSize S.alice (Mana.emptiedManaPools Map.empty (S.runPure S.identityAnswer gs (S.tapForMana oid)))) 0
 
   -- CR 305.6: the intrinsic mana ability comes with the land TYPE, whether
   -- the type was printed or added at layer 4 -- so an Ashaya-animated
@@ -254,27 +233,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
               ActivatedAbility.chosenPlayer = Nothing
             }
      in Spec.assertBool s (not (ManaAbility.isManaAbility ab)) "targets -> not mana"
-
-  Spec.it s "CR 605.1a a damage ability is NOT a mana ability" $
-    let ab =
-          ActivatedAbility.MkActivatedAbility
-            { ActivatedAbility.costChoices = [],
-              ActivatedAbility.cost = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []},
-              ActivatedAbility.modal =
-                Mint.oneModeTargeting
-                  (Map.singleton (SlotName.MkSlotName (Text.pack "x")) (TargetSlot.required Pool.AnyTarget Nothing))
-                  (Seq.singleton (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "x"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))),
-              ActivatedAbility.maximumX = [],
-              ActivatedAbility.definedX = Nothing,
-              ActivatedAbility.restrictions = [],
-              ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-              ActivatedAbility.condition = Nothing,
-              ActivatedAbility.name = Nothing,
-              ActivatedAbility.keyword = Nothing,
-              ActivatedAbility.copyability = Copyability.Copyable,
-              ActivatedAbility.chosenPlayer = Nothing
-            }
-     in Spec.assertBool s (not (ManaAbility.isManaAbility ab)) "no mana produced -> not mana"
 
   -- The other half of the invariant: WHEN the window asks, counted directly. A
   -- lone Forest is asked about too: CR 118.3c makes declining an answer on

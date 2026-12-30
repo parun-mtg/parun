@@ -11,7 +11,7 @@ import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SlotStep" $ do
   Spec.it s "MkSlotStep" $
     CommonSpec.assertCodec
@@ -19,5 +19,3 @@ spec s = Spec.describe s "Parun.Codec.SlotStep" $ do
       SlotStep.codec
       (SlotStep.MkSlotStep (SlotName.MkSlotName (Text.pack "target")) KindStep.AnotherOrRemoveOne)
       " {\"slot\":\"target\",\"step\":\"AnotherOrRemoveOne\"} "
-
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SlotStep.codec

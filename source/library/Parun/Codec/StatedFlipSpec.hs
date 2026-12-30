@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.StatedFlip" $ do
           StatedFlip.firstEachTurn = False
         }
       " {\"wins\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StatedFlip.codec

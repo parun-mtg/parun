@@ -25,6 +25,8 @@ spec s =
         Spec.describe s "options" $ do
           Spec.it s "reads each option, in order, and the positional arguments among them" $
             Spec.assertEq s (parsed ["a", "-x", "1", "b", "--why=2", "--", "-c"]) (Right (["1", "2"], ["a", "b", "-c"]))
+          Spec.it s "reads nothing from nothing" $
+            Spec.assertEq s (parsed []) (Right ([], []))
           Spec.it s "names an unknown option" $
             Spec.assertEq s (parsed ["--zed"]) (Left "unknown option: --zed")
           Spec.it s "refuses an option missing its argument" $

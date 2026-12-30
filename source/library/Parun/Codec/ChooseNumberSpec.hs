@@ -47,4 +47,3 @@ spec s = Spec.describe s "Parun.Codec.ChooseNumber" $ do
       ChooseNumber.codec
       (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "damage")) 0 (Just (Quantity.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
       " {\"slot\":\"damage\",\"upTo\":{\"type\":\"Literal\",\"value\":4},\"selection\":\"AtRandom\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseNumber.codec

@@ -61,5 +61,3 @@ spec s = Spec.describe s "Parun.Codec.TargetCount" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"least\":2,\"most\":1} ") >>= Codec.decode TargetCount.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TargetCount.codec

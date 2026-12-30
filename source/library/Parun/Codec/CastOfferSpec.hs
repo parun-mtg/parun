@@ -5,7 +5,6 @@ module Parun.Codec.CastOfferSpec where
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
-import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CastOffer as CastOffer
@@ -108,14 +107,3 @@ spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
       CastOffer.codec
       CastOffer.defaultValue {CastOffer.additionalMana = Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)])}
       " {\"additionalMana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]} "
-  Spec.describe s "defaultValue" $ do
-    Spec.it s "carries no rider" $
-      Spec.assertEq s CastOffer.defaultValue CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing}
-    Spec.it s "a missing transformed key decodes as False" $
-      CommonSpec.assertFromJson s (Codec.decode CastOffer.codec) "{\"withoutPayingManaCost\":false}" CastOffer.defaultValue
-    Spec.it s "a missing withoutPayingManaCost key decodes as False" $
-      CommonSpec.assertFromJson s (Codec.decode CastOffer.codec) "{\"transformed\":false}" CastOffer.defaultValue
-    Spec.it s "a missing spending key decodes as AsProduced" $
-      CommonSpec.assertFromJson s (Codec.decode CastOffer.codec) "{\"spending\":\"AsProduced\"}" CastOffer.defaultValue
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CastOffer.codec

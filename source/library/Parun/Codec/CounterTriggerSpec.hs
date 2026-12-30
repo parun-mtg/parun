@@ -74,4 +74,3 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
       CounterTrigger.codec
       (CounterTrigger.MkCounterTrigger (Left PlayerCounterKind.Energy) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Or []) (Just PlayerRelation.You)) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))
       " {\"kind\":{\"type\":\"OfPlayerKind\",\"value\":\"Energy\"},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"holder\":{\"type\":\"PermanentOrPlayer\",\"value\":{\"permanent\":{\"type\":\"Or\",\"value\":[]},\"player\":\"You\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterTrigger.codec

@@ -44,4 +44,3 @@ spec s = Spec.describe s "Parun.Codec.Reinforce" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

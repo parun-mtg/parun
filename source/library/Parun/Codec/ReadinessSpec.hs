@@ -14,5 +14,3 @@ spec s = Spec.describe s "Parun.Codec.Readiness" $ do
     CommonSpec.assertCodec s Readiness.codec Readiness.Type.Ready " true "
   Spec.it s "sick is false" $
     CommonSpec.assertCodec s Readiness.codec Readiness.Type.Sick " false "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Readiness.codec

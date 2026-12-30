@@ -154,8 +154,8 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- codec that dropped it would round-trip one of them unchanged. The
 -- Moved/Revealed/SpellCast cases carry a
 -- stand-in snapshot: this layer sits above Parun.Registry and Parun.Engine,
--- so it cannot build a real one. The registry-backed round-trips over real
--- snapshots stay in Parun.CodecIntegrationSpec.
+-- so it cannot build a real one. The registry-backed round-trip over a real
+-- snapshot is in Parun.CodecIntegrationSpec.
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
   Spec.it s "Moved" $

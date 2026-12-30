@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayerAtRandom" $ do
           }
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\",\"excluding\":{\"type\":\"AttackedLastCombatByBound\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePlayerAtRandom.codec

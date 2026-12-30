@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.Cloak" $ do
       Cloak.codec
       (Cloak.MkCloak (PlayerRef.Relative PlayerRelation.You) (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile")))) True TapState.Tapped Nothing)
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"pile\"},\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"shuffled\":true,\"tapped\":\"Tapped\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Cloak.codec

@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
           (PlayerRef.Relative PlayerRelation.Opponent)
       )
       " {\"looker\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":1},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"slot\":\"looked\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LookAt.codec

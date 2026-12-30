@@ -12,7 +12,7 @@ import qualified Parun.Types.CompletedDungeon as CompletedDungeon
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CompletedDungeon" $ do
   -- CR 309.7 asked of one dungeon by name -- a LEAF, so nothing here is a
   -- Quantity.
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.CompletedDungeon" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"dungeon\":\"Tomb of Annihilation\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CompletedDungeon.codec

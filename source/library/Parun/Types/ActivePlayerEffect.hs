@@ -31,8 +31,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 --
 -- `timestamp` (CR 613.7b) is READ: Parun.Engine.PlayerEffect.applying merges
 -- these rows with the printed carrier's by it, so CR 613.10's and 613.11's
--- order holds across the two (Parun.PlayerEffectSpec's Sea Gate Restoration
--- against The Ten Rings is the proof).
+-- order holds across the two (Sea Gate Restoration against The Ten Rings, the
+-- cr-613-11-* scenarios under data/scenarios/player-effect, is the proof).
 --
 -- Runtime-only: card data writes Parun.Types.PlayerStaticAbility, never one of
 -- these.

@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ControlSubject" $ do
       ControlSubject.codec
       (ControlSubject.Matching (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.And [])))
       " {\"type\":\"Matching\",\"value\":{\"player\":\"Opponent\",\"filter\":{\"type\":\"And\",\"value\":[]}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlSubject.codec

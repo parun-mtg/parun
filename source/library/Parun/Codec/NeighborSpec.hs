@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.Neighbor" $ do
       Neighbor.codec
       (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})
       " {\"side\":\"Leftward\",\"relation\":\"Opponent\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Neighbor.codec

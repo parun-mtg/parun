@@ -122,4 +122,3 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"},\"differentIn\":[\"Names\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChosenCardInGraveyard.codec

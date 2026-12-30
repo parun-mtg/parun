@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.ManaAbilityResolved" $ do
       ManaAbilityResolved.codec
       (ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = ObjectId.MkObjectId 4, ManaAbilityResolved.amount = 2})
       " {\"amount\":2,\"permanent\":4} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaAbilityResolved.codec

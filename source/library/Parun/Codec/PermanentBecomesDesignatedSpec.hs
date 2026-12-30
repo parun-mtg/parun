@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentBecomesDesignated" $ do
           }
       )
       " {\"designation\":\"Monstrous\",\"filter\":{\"type\":\"IsSource\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentBecomesDesignated.codec

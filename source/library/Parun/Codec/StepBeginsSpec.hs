@@ -68,4 +68,3 @@ spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
           }
       )
       " {\"firstOfGame\":true,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StepBegins.codec

@@ -36,6 +36,3 @@ spec s = Spec.describe s "Parun.Codec.InsteadCost" $ do
       InsteadCost.codec
       InsteadCost.SuspendCost
       " {\"type\":\"SuspendCost\"} "
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s InsteadCost.codec

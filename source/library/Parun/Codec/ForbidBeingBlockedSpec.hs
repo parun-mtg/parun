@@ -13,7 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.Trait as Trait
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbidBeingBlocked" $ do
   -- CR 509.1b. Three keys.
   Spec.it s "MkForbidBeingBlocked, every key" $
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.ForbidBeingBlocked" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"Not\",\"value\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}}},\"allowed\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ForbidBeingBlocked.codec

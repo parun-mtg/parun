@@ -44,4 +44,3 @@ spec s = Spec.describe s "Parun.Codec.ModifyTarget" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"each\":\"creature\",\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (ModifyTarget.codec Common.text)

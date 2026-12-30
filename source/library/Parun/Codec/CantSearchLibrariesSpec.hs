@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.CantSearchLibraries" $ do
           CantSearchLibraries.cause = PlayerScope.Related PlayerRelation.Opponent
         }
       " {\"library\":{\"type\":\"You\"},\"cause\":{\"type\":\"Opponent\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantSearchLibraries.codec

@@ -205,4 +205,3 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       (Either.isLeft (Codec.decode OfferCast.codec =<< Common.parse (Text.pack "{\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"verb\":\"PlayLand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OfferCast.codec

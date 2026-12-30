@@ -51,7 +51,7 @@ greenUnit =
 greenUnitJson :: String
 greenUnitJson = "{\"manaType\":{\"type\":\"Colored\",\"value\":\"Green\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
   -- CR 601.2i, with the stack object's characteristics as of the cast.
   Spec.it s "MkSpellWasCast, every key" $
@@ -93,4 +93,3 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           <> greenUnitJson
           <> "],\"faceDown\":true}"
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCast.codec

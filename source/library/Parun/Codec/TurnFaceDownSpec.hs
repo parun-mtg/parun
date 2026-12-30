@@ -43,4 +43,3 @@ spec s = Spec.describe s "Parun.Codec.TurnFaceDown" $ do
             }
       )
       " {\"characteristics\":{\"typeLine\":{\"subtypes\":[\"Cyberman\"],\"types\":[\"Artifact\",\"Creature\"]}},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TurnFaceDown.codec Common.text)

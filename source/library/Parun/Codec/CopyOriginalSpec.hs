@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.CopyOriginal" $ do
       (CopyOriginal.codec Common.text)
       (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing))
       " {\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CopyOriginal.codec Common.text)

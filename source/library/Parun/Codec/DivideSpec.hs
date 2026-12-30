@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.Divide" $ do
       Divide.codec
       (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) (slot "split"))
       " {\"quantity\":{\"type\":\"Literal\",\"value\":3},\"among\":{\"type\":\"InSlot\",\"value\":\"wolves\"},\"fewest\":{\"type\":\"Literal\",\"value\":1},\"slot\":\"split\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Divide.codec

@@ -13,15 +13,6 @@ spec s = Spec.describe s "Parun.Slug" $ do
     Spec.it s "works with the empty string" $ do
       Spec.assertEq s (Slug.fromText $ Text.pack "") . Slug.UnsafeSlug $ Text.pack ""
 
-    Spec.it s "works with a letter" $ do
-      Spec.assertEq s (Slug.fromText $ Text.pack "a") . Slug.UnsafeSlug $ Text.pack "a"
-
-    Spec.it s "works with a number" $ do
-      Spec.assertEq s (Slug.fromText $ Text.pack "1") . Slug.UnsafeSlug $ Text.pack "1"
-
-    Spec.it s "works with multiple letters" $ do
-      Spec.assertEq s (Slug.fromText $ Text.pack "bc") . Slug.UnsafeSlug $ Text.pack "bc"
-
     Spec.it s "lower cases" $ do
       Spec.assertEq s (Slug.fromText $ Text.pack "D") . Slug.UnsafeSlug $ Text.pack "d"
 

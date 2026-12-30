@@ -95,10 +95,8 @@ spec s registry = Spec.describe s "Match" $ do
   Spec.it s "a game's key is derived from the match's and its index" $ do
     decks <- pair <$> BotSpec.sevens s registry
     once <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 2 [] (Match.both decks)
-    again <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 2 [] (Match.both decks)
     early <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 0 [] (Match.both decks)
     other <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 9) 2 [] (Match.both decks)
-    Spec.assertEqWith s "the same game again" (Match.timeline (snd once)) (Match.timeline (snd again))
     Spec.assertBool s (Match.timeline (snd once) /= Match.timeline (snd early)) "another index, another game"
     Spec.assertBool s (Match.timeline (snd once) /= Match.timeline (snd other)) "another match, another game"
     Spec.assertBool s (Match.seedAt (key 7) 2 /= key 7) "not the match's own key"

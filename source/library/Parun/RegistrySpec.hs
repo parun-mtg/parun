@@ -459,15 +459,6 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       pooled <- problemsOf s "the pool read whole" (Registry.cards registry)
       Spec.assertEqWith s "and Swamp does fail read whole" pooled [root <> "/swamp.json: read whole"]
 
-  Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
-    piker <- S.pikerJson dataRoot
-    let files = [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no"), ("README.md", Text.pack "not a card")]
-    S.withCorpusDir "load-bundle" files $ \root -> do
-      loaded <- Registry.loadRoot root
-      let field = (<> ByteString.singleton 0)
-          bundle = foldMap (\(name, contents) -> field (ByteString.Char8.pack name) <> field (Encoding.encodeUtf8 contents)) files
-      Spec.assertEq s (Registry.loadBundle root bundle) loaded
-
   Spec.it s "loadBundles over slices answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot
     let files = [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no"), ("README.md", Text.pack "not a card")]

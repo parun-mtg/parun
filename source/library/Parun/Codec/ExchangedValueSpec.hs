@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.ExchangedValue" $ do
       ExchangedValue.codec
       (ExchangedValue.Toughness (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       " {\"type\":\"Toughness\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExchangedValue.codec

@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.FlashPermission" $ do
       FlashPermission.codec
       FlashPermission.plain
       " {} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FlashPermission.codec

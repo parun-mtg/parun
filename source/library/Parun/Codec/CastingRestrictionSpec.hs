@@ -167,5 +167,3 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
       CastingRestriction.codec
       (CastingRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.CardType CardType.Creature))))
       " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ProducedBy\",\"value\":[{\"CardType\":\"Creature\"}]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CastingRestriction.codec

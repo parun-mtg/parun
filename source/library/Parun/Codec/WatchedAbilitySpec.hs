@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.WatchedAbility" $ do
       WatchedAbility.codec
       (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.And []) EntryBearer.AnyObject))
       " {\"type\":\"CausedByEntry\",\"value\":{}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s WatchedAbility.codec

@@ -49,5 +49,3 @@ spec s = Spec.describe s "Parun.Codec.Gift" $ do
       Gift.codec
       Gift.ExtraTurn
       " {\"type\":\"ExtraTurn\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Gift.codec

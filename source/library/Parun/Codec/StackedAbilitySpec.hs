@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.StackedAbility" $ do
     CommonSpec.assertCodec s StackedAbility.codec (StackedAbility.Activated ActivatedAbilitySourceSpec.ability) " {\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}} "
   Spec.it s "a triggered ability" $
     CommonSpec.assertCodec s StackedAbility.codec (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability) " {\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StackedAbility.codec

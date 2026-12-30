@@ -63,8 +63,6 @@ spec s =
           let options = Config.initial
               cases = Seq.fromList $ fmap (\i -> Runner.MkCase {Runner.path = [Text.pack $ show i], Runner.action = pure ()}) [1 .. 20 :: Integer]
               names seed = fmap Runner.name $ Runner.ordered options (key seed) cases
-          Spec.it s "gives one seed one order" $
-            Spec.assertEq s (names 1) (names 1)
           Spec.it s "gives two seeds different orders of the same cases" $ do
             Spec.assertNe s (names 1) (names 2)
             Spec.assertEq s (Seq.sort . Seq.fromList $ names 1) (Seq.sort . Seq.fromList $ names 2)

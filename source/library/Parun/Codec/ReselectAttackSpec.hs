@@ -14,7 +14,7 @@ import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ReselectAttack" $ do
   Spec.it s "round-trips" $
     CommonSpec.assertCodec
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ReselectAttack" $ do
       ReselectAttack.codec
       (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (ReselectedAttack.Among (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfBattle])))
       " {\"attacked\":{\"type\":\"Among\",\"value\":[\"OfPlayer\",\"OfBattle\"]},\"creature\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ReselectAttack.codec

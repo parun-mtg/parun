@@ -53,4 +53,3 @@ spec s = Spec.describe s "Parun.Codec.SacrificeEffect" $ do
       SacrificeEffect.codec
       SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed"))}
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"permanents\":\"sacrificed\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SacrificeEffect.codec

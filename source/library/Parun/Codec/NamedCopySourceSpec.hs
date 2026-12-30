@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
       NamedCopySource.codec
       (NamedCopySource.SameManaCostAs (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (FromReference.MkFromReference (Filter.And []) Nothing))
       " {\"type\":\"SameManaCostAs\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"self\"},\"from\":{\"filter\":{\"type\":\"And\",\"value\":[]}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NamedCopySource.codec

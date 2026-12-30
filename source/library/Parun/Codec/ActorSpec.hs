@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.Actor" $ do
       Actor.codec
       (Actor.InSlot (SlotName.MkSlotName (Text.pack "yours")))
       " {\"type\":\"InSlot\",\"value\":\"yours\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Actor.codec

@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.BindObjects" $ do
       BindObjects.codec
       (BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")), BindObjects.slot = SlotName.MkSlotName (Text.pack "chosenPile"), BindObjects.act = Just PickedAct.PutOntoBattlefield})
       " {\"objects\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"slot\":\"chosenPile\",\"act\":\"PutOntoBattlefield\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BindObjects.codec

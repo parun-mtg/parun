@@ -74,4 +74,3 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
           (Just (SlotName.MkSlotName (Text.pack "drawn")))
       )
       " {\"among\":\"drawn\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Draw.codec

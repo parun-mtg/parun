@@ -21,7 +21,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CardGuess" $ do
   -- Master of Predicaments' "choose a card in your hand. That player guesses
   -- whether the card's mana value is greater than 4".
@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.CardGuess" $ do
           CardGuess.proposition = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.Literal 4))
         }
       " {\"cards\":{\"type\":\"ChosenCardInHand\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"over\":\"TheCard\",\"slot\":\"chosen\",\"proposition\":{\"type\":\"Measures\",\"value\":{\"comparison\":\"GreaterThan\",\"measure\":\"ManaValue\",\"operand\":{\"type\":\"Literal\",\"value\":4}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CardGuess.codec

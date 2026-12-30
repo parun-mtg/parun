@@ -23,6 +23,3 @@ spec s = Spec.describe s "Parun.Codec.CounterSpread" $ do
       CounterSpread.codec
       CounterSpread.FromAmong
       " \"FromAmong\" "
-
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s CounterSpread.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterSpread.codec

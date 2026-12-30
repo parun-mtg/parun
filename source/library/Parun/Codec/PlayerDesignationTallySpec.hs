@@ -11,7 +11,7 @@ import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerDesignationTally" $ do
   -- CR 702.131c / 702.195b: whether a player has one of the two rest-of-game
   -- marks -- a LEAF, so nothing here is a Quantity.
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerDesignationTally" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"designation\":\"CitysBlessing\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerDesignationTally.codec

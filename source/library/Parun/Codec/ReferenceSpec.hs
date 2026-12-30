@@ -42,5 +42,3 @@ spec s = Spec.describe s "Parun.Codec.Reference" $ do
       s
       (Foldable.all (Either.isLeft . Reference.fromText . Text.pack) ["$", "", "Grizzly Bears#", "Grizzly Bears#two", "stack ", "stack two", "departed ", "departed Grizzly Bears#"])
       "expected every one to fail"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Reference.codec

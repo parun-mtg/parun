@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.FromAnywhere" $ do
       FromAnywhere.codec
       (FromAnywhere.MkFromAnywhere {FromAnywhere.slot = SlotName.MkSlotName (Text.pack "self"), FromAnywhere.among = Just (SlotName.MkSlotName (Text.pack "exiled")), FromAnywhere.reach = Reach.AnyZone})
       " {\"slot\":\"self\",\"among\":\"exiled\",\"reach\":\"AnyZone\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FromAnywhere.codec

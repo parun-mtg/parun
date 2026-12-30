@@ -188,7 +188,6 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
               && Either.isLeft (decodeKeyword "Buyback" ",\"perTarget\":{\"matching\":{\"type\":\"IsSource\"}}" reduce)
           )
           "expected a decode failure only off generic mana, unfloored and unconfined, for every object, reading no target"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostModifier.codec
 
 -- An activation reduction limited to the nth each turn, its criteria as given.
 decodeActivation :: String -> Int -> Either Text.Text CostModifier.Type.CostModifier

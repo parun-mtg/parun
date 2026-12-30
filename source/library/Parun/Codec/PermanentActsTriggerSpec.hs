@@ -67,4 +67,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
       s
       (Either.isLeft (Codec.decode PermanentActsTrigger.codec =<< Common.parse (Text.pack "{\"action\":\"TurnFaceUp\",\"permanent\":{\"type\":\"Self\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentActsTrigger.codec

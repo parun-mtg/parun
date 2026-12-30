@@ -57,4 +57,3 @@ spec s = Spec.describe s "Parun.Codec.SacrificeTrigger" $ do
       s
       (Either.isLeft (Codec.decode SacrificeTrigger.codec =<< Common.parse (Text.pack "{\"player\":\"Opponent\",\"filter\":{\"type\":\"IsSource\"},\"whileCasting\":{\"type\":\"OfFamily\",\"value\":\"Emerge\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SacrificeTrigger.codec

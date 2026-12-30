@@ -9,7 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Power" $ do
   Spec.it s "MkPower delegates to Quantity" $
     CommonSpec.assertCodec
@@ -17,4 +17,3 @@ spec s = Spec.describe s "Parun.Codec.Power" $ do
       Power.codec
       (Power.MkPower (Quantity.Literal 2))
       " {\"type\":\"Literal\",\"value\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Power.codec

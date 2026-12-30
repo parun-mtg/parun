@@ -13,7 +13,7 @@ import qualified Parun.Types.EntryRestriction as EntryRestriction
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
   -- Grafdigger's Cage's first sentence (CR 400.4a / CR 101.2), spelled exactly as
   -- data/cards/grafdiggers-cage.json spells it: the two origin zones are what
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
           (Set.fromList [Zone.Library, Zone.Graveyard])
       )
       " {\"affected\":{\"type\":\"MatchingOffBattlefield\",\"value\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}},\"origins\":[\"Library\",\"Graveyard\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryRestriction.codec

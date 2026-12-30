@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.CardAbilities" $ do
       CardAbilities.codec
       CardAbilities.MkCardAbilities {CardAbilities.from = LentCards.OnTheBattlefield, CardAbilities.cards = Filter.And [], CardAbilities.triggered = False, CardAbilities.only = Just AbilityKind.NonManaAbility, CardAbilities.loyalty = Nothing, CardAbilities.restrictions = []}
       " {\"from\":\"OnTheBattlefield\",\"cards\":{\"type\":\"And\",\"value\":[]},\"only\":\"NonManaAbility\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CardAbilities.codec

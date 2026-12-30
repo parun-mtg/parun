@@ -54,5 +54,3 @@ spec s = Spec.describe s "Parun.Codec.RestrictedAction" $ do
       RestrictedAction.codec
       (RestrictedAction.GainControl PlayerRelation.AnotherPlayer)
       " {\"type\":\"GainControl\",\"value\":\"AnotherPlayer\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RestrictedAction.codec

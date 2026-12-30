@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.AttackerTarget" $ do
       AttackerTarget.codec
       (AttackerTarget.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) PlayerRef.Candidate CrownMoment.Now)) Comparison.AtLeast (Quantity.Literal 1))))
       " {\"type\":\"PlayerWho\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Candidate\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackerTarget.codec

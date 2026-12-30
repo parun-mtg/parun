@@ -57,4 +57,3 @@ spec s = Spec.describe s "Parun.Codec.LeavesTrigger" $ do
       s
       (Either.isLeft (Codec.decode LeavesTrigger.codec =<< Common.parse (Text.pack "{\"whileActivating\":{\"type\":\"OfFamily\",\"value\":\"Craft\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LeavesTrigger.codec

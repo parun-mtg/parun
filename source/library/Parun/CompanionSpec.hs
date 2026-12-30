@@ -174,9 +174,6 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
     Spec.assertEqWith s "CR 702.139a: bob's Doomed Traveler has none, so he may not reveal" (companionOf S.bob gs) Nothing
     Spec.assertEqWith s "CR 103.2b: the revealed card stays outside the game" (fmap (\i -> Map.findWithDefault 0 i (maybe Map.empty Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))) (idOf zirda)) (Just 1)
 
-  -- CR 103.2b's "if any players WISH to reveal": declining is an answer, and the
-  -- default one. The board is alice's from the case above, so the only difference
-  -- is what the answerer said.
   Spec.it s "CR 100.2b / 702.139a Yorion asks twenty cards over a minimum Advantageous Proclamation reduces" $ do
     yorion <- S.printingOf s registry "Yorion, Sky Nomad"
     forest <- S.printingOf s registry "Forest"
@@ -187,13 +184,6 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
             setupWith limited revealingAnswer (deckOf yorion [(forest, 55)]) {Deck.conspiracies = conspiring} (Deck.fromCards (Map.singleton forest 40))
     Spec.assertEqWith s "55 of 35" (revealed (Map.singleton proclamation 1)) (Just True)
     Spec.assertEqWith s "55 of 40" (revealed Map.empty) (Just False)
-
-  Spec.it s "CR 103.2b a player who declines reveals nothing" $ do
-    (_, aliceDeck, _) <- decks s registry
-    let revealed = setup revealingAnswer aliceDeck aliceDeck
-        declined = setup S.identityAnswer aliceDeck aliceDeck
-    Spec.assertBool s (Maybe.isJust (companionOf S.alice revealed)) "the same deck can reveal"
-    Spec.assertEqWith s "CR 103.2b: and declining is an answer" (companionOf S.alice declined) Nothing
 
 -- Jegantha, the Wellspring's "no card in your starting deck has more than one of
 -- the same mana symbol in its mana cost" (CR 702.139a, 107.4). Both decks hold

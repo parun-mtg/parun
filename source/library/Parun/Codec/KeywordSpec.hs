@@ -1868,8 +1868,6 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       (Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []) (Just (Filter.IsObject (ObjectId.MkObjectId 7)))))
       " {\"type\":\"BeamMeUp\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}],\"unreturnable\":{\"type\":\"IsObject\",\"value\":7}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Keyword.codec
 
 -- CR 719.1: Autonomous Assembler's inset frame, "Prototype {1}{W} -- 2/2".
 assemblerFrame :: Prototype.Prototype

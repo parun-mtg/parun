@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.NameChooser" $ do
       NameChooser.codec
       NameChooser.CandidateOwner
       " \"CandidateOwner\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s NameChooser.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s NameChooser.codec

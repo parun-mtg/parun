@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.ManaRider" $ do
           ManaRider.effect = ManaRiderEffect.CantBeCountered
         }
       " {\"effect\":{\"type\":\"CantBeCountered\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaRider.codec

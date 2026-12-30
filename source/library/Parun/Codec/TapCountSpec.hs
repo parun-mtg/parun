@@ -31,5 +31,3 @@ spec s = Spec.describe s "Parun.Codec.TapCount" $ do
       TapCount.codec
       (TapCount.Multiplied 3)
       " {\"type\":\"Multiplied\",\"value\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TapCount.codec

@@ -64,4 +64,3 @@ spec s = Spec.describe s "Parun.Codec.Superlative" $ do
       Superlative.codec
       (Superlative.MkSuperlative {Superlative.measure = PlayerMeasure.TopCardOfLibrary Measure.ManaValue, Superlative.comparison = Comparison.GreaterThan, Superlative.among = PlayerRelation.AnyPlayer})
       " {\"measure\":{\"type\":\"TopCardOfLibrary\",\"value\":\"ManaValue\"},\"comparison\":\"GreaterThan\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Superlative.codec

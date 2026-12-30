@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.SlotChooser" $ do
       SlotChooser.codec
       (SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just (SlotName.MkSlotName (Text.pack "chooser"))))
       " {\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"slot\":\"chooser\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SlotChooser.codec

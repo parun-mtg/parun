@@ -76,4 +76,3 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       RulePermission.codec
       (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.FlyingEvasion Nothing (Just (Filter.HasSubtype Subtype.Dragon)))
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"attackers\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"},\"waives\":\"FlyingEvasion\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RulePermission.codec

@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.RemoveFromCombat" $ do
       RemoveFromCombat.codec
       (RemoveFromCombat.MkRemoveFromCombat (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Unblocking.SoleBlockedUnblocked)
       " {\"removed\":{\"type\":\"InSlot\",\"value\":\"target\"},\"unblocking\":\"SoleBlockedUnblocked\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RemoveFromCombat.codec

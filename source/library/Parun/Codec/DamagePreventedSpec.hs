@@ -15,7 +15,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamagePrevented" $ do
   -- CR 615.1 / 615.13: TWO sources, and TWO recipients under one of them.
   -- Ascending by source, and each source's map a 'Common.multiset' ascending by
@@ -48,4 +48,3 @@ spec s = Spec.describe s "Parun.Codec.DamagePrevented" $ do
           <> ",{\"key\":13,\"value\":[{\"key\":{\"type\":\"ToCreature\",\"value\":5},\"value\":1}"
           <> ",{\"key\":{\"type\":\"ToPlayer\",\"value\":0},\"value\":3}]}]} "
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePrevented.codec

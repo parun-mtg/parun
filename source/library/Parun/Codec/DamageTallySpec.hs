@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.DamageTally" $ do
       DamageTally.codec
       (DamageTally.MkDamageTally {DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.Relative PlayerRelation.Opponent, DealtDamage.kind = Just DamageKind.Noncombat, DealtDamage.by = Nothing}, DamageTally.turn = WhichTurn.LastTurn})
       " {\"kind\":\"Noncombat\",\"recipient\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"turn\":\"LastTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamageTally.codec

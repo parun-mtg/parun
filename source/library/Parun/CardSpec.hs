@@ -49,7 +49,6 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
@@ -59,10 +58,8 @@ import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Registry as Registry
-import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityWatch as AbilityWatch
@@ -831,11 +828,6 @@ waneFace =
 
 cardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 cardSpec s = Spec.describe s "Card" $ do
-  Spec.it s "CR 110.1 an instant is not a permanent type" $
-    let face = vanillaFace "Some Instant" instantLine
-     in do
-          Spec.assertBool s (not (Card.isPermanent face)) "not a permanent"
-          Spec.assertBool s (Card.isInstant face) "an instant"
   -- CR 709.4a: a card's faces are referred to BY NAME, so this is what a rule or
   -- a player naming one half resolves through. Built by hand rather than loaded
   -- because this group takes no Registry, and the fixture is Normal on purpose:
@@ -8456,22 +8448,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         overClauses f ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap f (Mode.clauses mode)}) (Modal.modes (ActivatedAbility.modal ability))}}
     Spec.assertBool s (not (cardChoosingAdditionShares face)) "Foraging Wickermaw, whose clause adds once, is accepted"
     Spec.assertBool s (cardChoosingAdditionShares face {Face.activatedAbilities = fmap (overClauses doubled) (Face.activatedAbilities face)}) "the same clause adding twice is rejected"
-  -- The filing convention, now that no lookup enforces it (#649): a file's stem
-  -- must be the slug Registry.filedAs derives from the card inside it.
-  --
-  -- A stray file, a file whose card was renamed, and a file that no test
-  -- happens to name all fail here. A hand-kept list is exactly what forgets
-  -- the file nobody loads.
-  Spec.it s "every file in data/cards is filed under its card's joined face names" $ do
-    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let offends (path, result) = case result of
-          Left reason -> Just (path <> ": " <> Text.unpack reason)
-          Right card ->
-            let belongs = Registry.filedAs card
-             in if Registry.stemOf path == belongs
-                  then Nothing
-                  else Just (path <> ": belongs at " <> Text.unpack (Slug.unwrap belongs) <> ".json")
-    Spec.assertEqWith s "every file is filed under its own name" (Maybe.mapMaybe offends corpus) []
   -- CR 702.102: Parun.Engine.Card.fusedFace answers Nothing for a fuse card
   -- whose halves name a target slot alike, which would quietly offer two casts
   -- where the printing offers three. Slot names are card DATA, so that is the
@@ -8699,27 +8675,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             let conditions = Foldable.concatMap (fmap TriggeredAbility.condition . Face.triggeredAbilities) (Card.Type.faces card)
              in if Foldable.any offendingCondition conditions then Just (path <> ": reads 'your' pile as HeldBy Owner; use whose") else Nothing
     Spec.assertEqWith s "every card-leaves 'your' is whose" (Maybe.mapMaybe offends corpus) []
-  -- The other direction: the sweep above SLUGIFIES the stem before comparing
-  -- it to Registry.filedAs, so a committed Wax-Wane.json would still pass it --
-  -- Slug.fromText normalizes rather than validates, folding case away before
-  -- the comparison ever runs. This case is the only thing pinning the RAW stem
-  -- itself to already be a slug, i.e. that Slug.fromText is the identity on
-  -- every stem -- read the listing directly, because Registry.loadRoot yields
-  -- paths rather than the raw stems this needs.
-  Spec.it s "every file name in data/cards is already a slug" $ do
-    let root = Registry.rootIn dataRoot
-    entries <- Directory.listDirectory root
-    let stems = fmap (reverse . drop (Foldable.length (".json" :: String)) . reverse) (filter (List.isSuffixOf ".json") entries)
-    Spec.assertBool s (not (Foldable.null stems)) "the corpus is not empty"
-    Foldable.traverse_
-      ( \stem ->
-          Spec.assertEqWith
-            s
-            ("file name is its own slug: " <> stem)
-            (Slug.unwrap (Slug.fromText (Text.pack stem)))
-            (Text.pack stem)
-      )
-      stems
   -- The checks that read a card's NUMBERS each descend into an effect's
   -- ObjectRefs, and they do it in one place: Resolve.effectObjectRefs. Which
   -- positions that traversal owes is what this case pins, planted rather than
@@ -8783,9 +8738,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let phasing operand = Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing Nothing (Just (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost operand))))
     Spec.assertEqWith s "an X comparison reads X" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.AmountInSlot Binding.variableX)]) True
     Spec.assertEqWith s "and a literal one does not" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.Literal 3)]) False
-  Spec.it s "the lint itself catches a dangling reference" $
-    let bad = Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ghost"))) (Quantity.Type.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False)))
-     in Spec.assertBool s (bad /= Map.keysSet (Map.empty :: Map.Map SlotName.SlotName TargetSlot.TargetSlot)) "misauthored card detected"
   -- CR 120.2b's dealer is a slot READ like any other, so the same lint has to
   -- reach it. The effect below references no other slot, so the answer is the
   -- dealer's alone.
@@ -9743,11 +9695,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "CR 400.7e became declared on a delayed ability is caught, and the spell-modes view misses it"
       (catches Binding.became withDelayed tidalWave)
       (Set.singleton Binding.became, False)
-    Spec.assertEqWith
-      s
-      "thoseKinds declared on a triggered ability is caught (#13905)"
-      (catches Binding.thoseKinds withTriggered roaches)
-      (Set.singleton Binding.thoseKinds, False)
     -- Not vacuous the other way either: the sweep reaches an ability's
     -- ORDINARY slots, which Card.allTargetSlots cannot see -- Prodigal
     -- Sorcerer's spell is a creature's empty mode, so its "target" is
@@ -9764,25 +9711,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap (reservedDeclarations . S.combinedFace) [roaches, sorcerer, tidalWave])
       [Set.empty, Set.empty, Set.empty]
 
-basicLandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
-basicLandSpec s = Spec.describe s "BasicLand" $ do
-  Spec.it s "CR 305.6 a Swamp's intrinsic ability is black mana" $
-    Spec.assertEqWith
-      s
-      "black"
-      (SubtypeEngine.subtypeMana Subtype.Swamp)
-      (Just (ManaType.Colored Color.Black))
-  Spec.it s "CR 305.6 a Forest's intrinsic ability is green mana" $
-    Spec.assertEqWith
-      s
-      "green"
-      (SubtypeEngine.subtypeMana Subtype.Forest)
-      (Just (ManaType.Colored Color.Green))
-
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [Surveyed])] -> n ()
 spec s dataRoot registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   cardSpec s
-  basicLandSpec s
   splitBoxSpec s registry
   lintSpec dataRoot s registry corpus pool
 

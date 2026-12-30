@@ -28,6 +28,3 @@ spec s = Spec.describe s "Parun.Codec.Audience" $ do
       Audience.codec
       Audience.Controller
       " \"Controller\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Audience.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Audience.codec

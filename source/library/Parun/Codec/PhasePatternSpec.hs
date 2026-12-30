@@ -56,5 +56,3 @@ spec s = Spec.describe s "Parun.Codec.PhasePattern" $ do
       PhasePattern.codec
       PhasePattern.MkPhasePattern {PhasePattern.whichPhase = SkipWindow.WholeTurn TurnKind.AnyTurn, PhasePattern.whosePhase = ControllerRelation.Among (Set.singleton (PlayerId.MkPlayerId 1))}
       " {\"whichPhase\":{\"type\":\"Turn\"},\"whosePhase\":{\"type\":\"Among\",\"value\":[1]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PhasePattern.codec

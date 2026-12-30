@@ -52,4 +52,3 @@ spec s = Spec.describe s "Parun.Codec.CounterRestriction" $ do
           (Just CounterKind.Stun)
       )
       " {\"act\":\"Remove\",\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}},\"kind\":{\"type\":\"Stun\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterRestriction.codec

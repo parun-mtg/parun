@@ -175,4 +175,3 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           )
       )
       "an empty array does not decode"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

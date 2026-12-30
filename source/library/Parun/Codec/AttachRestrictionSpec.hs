@@ -47,4 +47,3 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"spares\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachRestriction.codec

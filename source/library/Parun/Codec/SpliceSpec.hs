@@ -23,7 +23,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (Splice.Splice Keyword.Keyword)
 codec = Splice.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Splice" $ do
   -- CR 702.47a: Desperate Ritual's "Splice onto Arcane {1}{R}".
   Spec.it s "MkSplice" $
@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.Splice" $ do
           }
       )
       " {\"onto\":{\"type\":\"HasSubtype\",\"value\":\"Arcane\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

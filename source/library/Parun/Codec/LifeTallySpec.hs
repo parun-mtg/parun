@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.LifeTally" $ do
       LifeTally.codec
       (LifeTally.MkLifeTally {LifeTally.player = PlayerRef.Candidate, LifeTally.direction = LifeDirection.Lost, LifeTally.turn = WhichTurn.LastTurn})
       " {\"player\":{\"type\":\"Candidate\"},\"direction\":\"Lost\",\"turn\":\"LastTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeTally.codec

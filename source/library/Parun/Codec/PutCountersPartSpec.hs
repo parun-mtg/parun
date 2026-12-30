@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.PutCountersPart" $ do
           }
       )
       " {\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Lifelink\"}},\"alternatives\":[{\"type\":\"Keyword\",\"value\":{\"type\":\"Vigilance\"}}],\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCountersPart.codec

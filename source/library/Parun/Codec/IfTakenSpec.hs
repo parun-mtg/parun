@@ -34,5 +34,3 @@ spec s = Spec.describe s "Parun.Codec.IfTaken" $ do
       IfTaken.codec
       (IfTaken.Couldnt (NonEmpty.singleton (ClauseIndex.MkClauseIndex 0)))
       " {\"type\":\"Couldnt\",\"value\":[0]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s IfTaken.codec

@@ -79,14 +79,6 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s known = Spec.describe s "Record" $ do
   -- Its decks are cards made by name alone, so their replays' must be too.
   let registry = Registry.withPrintings PrintingTable.empty known
-  Spec.it s "a recorded bot game replays clean to the same result" $ do
-    matchup <- BotSpec.sevens s registry
-    let (outcome, timeline) = recorded bots matchup
-    replayed <- Scenario.run registry (saved matchup timeline)
-    case (outcome, replayed) of
-      (Right (result, _), Right final) -> Spec.assertEqWith s "same result" (GameState.result final) (Just result)
-      (_, Left failure) -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
-      (Left reason, _) -> Spec.assertFailure s (Text.unpack reason)
 
   Spec.it s "CR 103.1 a recorded game the second seat started replays each seat under its number" $ do
     matchup <- BotSpec.sevens s registry

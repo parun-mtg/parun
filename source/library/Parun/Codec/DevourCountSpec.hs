@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.DevourCount" $ do
   -- CR 702.82b: Thromok the Insatiable's devour X.
   Spec.it s "Devoured carries none" $
     CommonSpec.assertCodec s DevourCount.codec DevourCount.Devoured " {\"type\":\"Devoured\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DevourCount.codec

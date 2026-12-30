@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.ExchangeValues" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfCombat\"},\"one\":{\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}},\"other\":{\"type\":\"Power\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExchangeValues.codec

@@ -20,7 +20,7 @@ import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 codec :: Codec.Codec (Ninjutsu.Ninjutsu Keyword.Keyword)
 codec = Ninjutsu.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Ninjutsu" $ do
   -- CR 702.49d: "Commander ninjutsu {1}".
   Spec.it s "MkNinjutsu" $
@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.Ninjutsu" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"variant\":\"Commander\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

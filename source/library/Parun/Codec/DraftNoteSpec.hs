@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.DraftNote" $ do
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.Player (PlayerId.MkPlayerId 1)) " {\"type\":\"Player\",\"value\":1} "
   Spec.it s "Removed" $
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.Removed (CardName.MkCardName (Text.pack "Storm Crow")) (Set.singleton Keyword.Flying)) " {\"type\":\"Removed\",\"value\":{\"card\":\"Storm Crow\",\"keywords\":[{\"type\":\"Flying\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DraftNote.codec

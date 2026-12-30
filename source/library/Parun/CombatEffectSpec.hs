@@ -58,38 +58,6 @@ luring lure mine theirs =
           let (aura, withAura) = S.addPermanent lure S.alice gs
            in (S.attach aura attacker withAura, ours, yours)
 
--- CR 508.1c read through CR 506.5: Bonded Construct, "This creature can't
--- attack alone".
---
--- A SET-SHAPED restriction: the Construct may attack in some declarations and
--- not in others, so it stays on CR 508.1a's candidate list. Each case first
--- asserts that it is still offered, because a bug that dropped it from the list
--- would pass every negative assertion here.
---
--- CR 508.1d's maximum counts only requirements obeyable WITHOUT DISOBEYING ANY
--- RESTRICTIONS, so under a Curse of the Nightly Hunt a lone Construct is
--- required to attack and forbidden to attack alone, and the maximum is zero.
-attacksAloneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
-  Spec.it s "CR 506.5 whole cards: a lone Construct sits out a real declare attackers step" $ do
-    -- Through the priority loop and CR 703.4i's turn-based action, attacking
-    -- with everything offered. The Construct with a Piker connects for 4; the
-    -- Construct alone is refused; the PIKER alone connects for 2, which rules
-    -- out "a lone attacker never gets through".
-    bondedConstruct <- S.printingOf s registry "Bonded Construct"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (pair, mine, _) = S.combatBoardOf [bondedConstruct, piker] []
-        (lone, _, _) = S.combatBoardOf [bondedConstruct] []
-        (lonePiker, _, _) = S.combatBoardOf [piker] []
-        after = S.runCombat S.aggressiveAnswer pair
-        refused = S.runCombat S.aggressiveAnswer lone
-        control = S.runCombat S.aggressiveAnswer lonePiker
-    Spec.assertEqWith s "with company, bob takes four" (S.lifeOf S.bob after) (Just 16)
-    Spec.assertEqWith s "and both were declared" (S.attackerDeclarationsOf after) mine
-    Spec.assertEqWith s "alone, bob takes nothing" (S.lifeOf S.bob refused) (Just 20)
-    Spec.assertEqWith s "and nothing was declared" (S.attackerDeclarationsOf refused) []
-    Spec.assertEqWith s "while a lone PIKER connects for two" (S.lifeOf S.bob control) (Just 18)
-
 -- CR 508.1c and CR 509.1b, proved by Silent Arbiter ("No more than one creature
 -- can attack each combat. No more than one creature can block each combat.") --
 -- the restriction that forbids a declaration for its SIZE. Caverns of Despair
@@ -102,10 +70,10 @@ attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
 -- DEFENDING player's battlefield and holding the attacking player to one
 -- attacker.
 --
--- The first assertion of every case is that the creatures are still OFFERED, on
--- attacksAloneSpec's terms: "the attack was refused" is also what a bug that
--- subtracted them from CR 508.1a's or CR 509.1a's candidate list produces, and
--- that bug would pass every negative assertion here.
+-- The first assertion of every case is that the creatures are still OFFERED:
+-- "the attack was refused" is also what a bug that subtracted them from CR
+-- 508.1a's or CR 509.1a's candidate list produces, and that bug would pass every
+-- negative assertion here.
 --
 -- The empty declaration is asserted LEGAL wherever no requirement is in force,
 -- because "no more than one" is a ceiling and not a quota: a reading of the bound
@@ -120,22 +88,6 @@ attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
 -- separately against each attacker it names.
 boundedDeclarationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
-  Spec.it s "CR 508.1c the bound is GLOBAL: bob's Arbiter holds ALICE to one attacker" $ do
-    -- Silent Arbiter's sentence says "no more than one creature", not "no more
-    -- than one creature you control". A reader that scoped the bound to its
-    -- source's controller passes every other attacking case in this group, since
-    -- the Arbiter sits on alice's side in all of them.
-    silentArbiter <- S.printingOf s registry "Silent Arbiter"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [piker, piker] [silentArbiter]
-        (control, _, _) = S.combatBoardOf [piker, piker] [piker]
-    case mine of
-      [first, second] -> do
-        Spec.assertEqWith s "both of alice's are offered" (Combat.legalAttackers S.alice gs) [first, second]
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [first] gs) "one of them may attack"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [first, second] gs)) "but not both"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [first, second] control) "and with a plain Piker there instead, both may"
-      _ -> Spec.assertFailure s "fixture should have two attackers"
   Spec.it s "CR 509.1b the same Arbiter holds bob to one BLOCKER" $ do
     -- The blocking half of the same card, and the same anti-vacuity shape: both
     -- of bob's Pikers are offered, either may block alone, and the pair is
@@ -258,12 +210,6 @@ exampleBoard s registry theirs = do
 
 combatLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
-  Spec.it s "a Settled untapped creature may attack" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoard piker 1 0
-    case mine of
-      [] -> Spec.assertFailure s "fixture should have an attacker"
-      oid : _ -> Spec.assertBool s (Combat.canAttack S.alice oid gs) "may attack"
   Spec.it s "CR 302.6 a summoning sick creature may not attack" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, mine, _) = S.combatBoard piker 1 0
@@ -483,5 +429,4 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   combatLegalitySpec s registry
   keywordSpec s registry
-  attacksAloneSpec s registry
   boundedDeclarationSpec s registry

@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.LentKeyword" $ do
       LentKeyword.codec
       LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flanking, LentKeyword.instances = 1, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = False, LentKeyword.restrictions = []}
       " {\"keyword\":{\"type\":\"Flanking\"},\"lender\":\"acquiredFrom7\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LentKeyword.codec

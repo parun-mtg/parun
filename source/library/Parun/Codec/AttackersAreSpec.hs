@@ -30,8 +30,6 @@ spec s = Spec.describe s "Parun.Codec.AttackersAre" $ do
       " {\"attackers\":{\"$bear\":\"$bob\",\"Goblin Piker#2\":\"Jace Beleren\"}} "
   Spec.it s "nothing attacking" $
     CommonSpec.assertCodec s AttackersAre.codec (AttackersAre.Type.MkAttackersAre Map.empty) " {\"attackers\":{}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AttackersAre.codec
 
 labelled :: String -> Reference.Type.Reference
 labelled = Reference.Type.Labelled . Label.Type.MkLabel . Text.pack

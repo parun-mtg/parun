@@ -27,5 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ManaCost" $ do
       ManaCost.codec
       (ManaCost.MkManaCost [])
       " [] "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaCost.codec

@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.BecameAttacked" $ do
           }
       )
       " {\"attacker\":3,\"target\":{\"type\":\"OfPlaneswalker\",\"value\":6}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecameAttacked.codec

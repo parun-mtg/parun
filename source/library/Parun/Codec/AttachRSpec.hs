@@ -17,7 +17,7 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachR" $ do
   -- Dinosaur Headdress's "as this Equipment becomes attached to a creature,
   -- choose an exiled creature card used to craft this Equipment".
@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.AttachR" $ do
           }
       )
       " {\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"among\":{\"type\":\"InPile\",\"value\":{\"type\":\"CraftMaterials\"}},\"recipient\":\"ItsHost\",\"optional\":false}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (AttachR.codec Common.text Common.text)

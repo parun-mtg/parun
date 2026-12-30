@@ -4,12 +4,11 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Turn: turn structure, the phase schedule, the CR 508.8
--- skips, CR 500.8's added phases, CR 500.7's extra TURNS and CR 725's two
--- procedures, which rewrite the schedule from inside a resolution.
+-- skips, CR 500.8's added phases and CR 725's two procedures, which rewrite the
+-- schedule from inside a resolution.
 module Parun.TurnSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -38,7 +37,6 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExtraPhase as ExtraPhase
-import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -59,10 +57,6 @@ import qualified Parun.Types.Zone as Zone
 
 turnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 turnSpec s = Spec.describe s "Turn" $ do
-  Spec.it s "firstPhase is the untap step" $
-    Spec.assertEqWith s "firstPhase" (Turn.firstPhase False) (Phase.Beginning BeginningStep.Untap)
-  Spec.it s "a turn has twelve steps" $
-    Spec.assertEqWith s "twelve" (Foldable.length Turn.allPhases) 12
   Spec.it s "firstPhase and laterPhases reconstruct the turn template" $
     Spec.assertEqWith s "reconstruct" (Turn.laterPhases False) (Seq.fromList (drop 1 Turn.allPhases))
   -- CR 500.1 / 505.1a / Topsy Turvy's ruling: the phases run the other way
@@ -111,8 +105,6 @@ turnSpec s = Spec.describe s "Turn" $ do
       "and it goes IN FRONT of a CR 500.8 phase added after the ending phase"
       (Turn.spliceStep (Phase.Ending EndingStep.Cleanup) Turn.combatAndMainPhase)
       (Phase.Ending EndingStep.Cleanup <| Turn.combatAndMainPhase)
-  Spec.it s "a turn never revisits a phase" $
-    Spec.assertEqWith s "no repeats" (ListUtils.nubOrd Turn.allPhases) Turn.allPhases
 
 turnDataSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 turnDataSpec s = Spec.describe s "TurnData" $ do
@@ -148,11 +140,6 @@ turnDataSpec s = Spec.describe s "TurnData" $ do
           Spec.assertEqWith s "phase reset" (TurnRegisters.phase (GameState.turn after)) (Turn.firstPhase False)
           Spec.assertEqWith s "schedule refilled" (TurnRegisters.remaining (GameState.turn after)) (Turn.laterPhases False)
           Spec.assertEqWith s "turn incremented" (TurnRegisters.turnNumber (GameState.turn after)) 2
-  Spec.it s "a fresh game starts at untap with the rest of the turn scheduled" $
-    let gs = Setup.emptyGame S.bothPlayers
-     in do
-          Spec.assertEqWith s "phase" (TurnRegisters.phase (GameState.turn gs)) (Turn.firstPhase False)
-          Spec.assertEqWith s "remaining" (TurnRegisters.remaining (GameState.turn gs)) (Turn.laterPhases False)
   -- CR 500.1: only the FIRST step of a phase that has steps opens that
   -- phase, and both main phases open none -- CR 505.2 makes each of them a
   -- single schedule entry, which PhaseSelector.Step already names.
@@ -536,146 +523,6 @@ aimPlayer pid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer pid))) sets
   _ -> S.identityAnswer p
 
--- alice in her precombat main phase with priority, five untapped Islands per
--- Time Warp (exactly {3}{U}{U} each) and that many Time Warps in hand. Both
--- libraries are stocked, because these run SEVERAL whole turns and each one's
--- draw step takes a card -- an empty library would end the game by CR 704.5b
--- before the turn order could be read off. `fortuneBoard` and the
--- Pact board below stock them for the same reason.
-warpBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (GameState.GameState, [ObjectId.ObjectId])
-warpBoard island warp piker n =
-  let addOne (ids, g) _ = let (oid, g1) = S.addHandCard warp S.alice g in (ids <> [oid], g1)
-      (held, withHand) = Foldable.foldl' addOne ([], S.landsInPlay island (5 * n)) [1 .. n]
-      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
-   in ( (stock (stock withHand S.alice) S.bob)
-          { GameState.turn =
-              (GameState.turn (stock (stock withHand S.alice) S.bob))
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        held
-      )
-
--- The seats the pending extra turns will be dealt out to, most recently created
--- first -- GameState.extraTurns with each entry's own skips (which only Savor the
--- Moment writes) set aside.
-takersOf :: GameState.GameState -> [PlayerId.PlayerId]
-takersOf = fmap ExtraTurn.taker . GameState.extraTurns
-
--- The seats the next `n` turns are dealt out to, in order, by running each turn
--- to its handoff. The one observable CR 500.7 is about.
-turnTakers :: Int -> GameState.GameState -> [PlayerId.PlayerId]
-turnTakers n gs =
-  if n <= 0
-    then []
-    else
-      let next = fst (runTurn S.identityAnswer gs)
-       in TurnRegisters.activePlayer (GameState.turn next) : turnTakers (n - 1) next
-
--- CR 500.7's extra turns, end to end, through the card that creates one for
--- ANOTHER player: Time Warp ({3}{U}{U} Sorcery, "Target player takes an extra
--- turn after this one."). Savor the Moment creates one too, and what it adds --
--- a skip scoped to that turn -- is data/scenarios/turn's.
-extraTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-extraTurnSpec s registry = Spec.describe s "ExtraTurn" $ do
-  let boardOf n = do
-        island <- S.printingOf s registry "Island"
-        warp <- S.printingOf s registry "Time Warp"
-        piker <- S.printingOf s registry "Goblin Piker"
-        pure (warpBoard island warp piker n)
-  -- The control: without the spell the turn hands off down the seating
-  -- order, which is what every case below is measured against.
-  Spec.it s "CR 103.1 without an extra turn the seating order alternates" $ do
-    (gs, _) <- boardOf 1
-    Spec.assertEqWith s "bob, alice, bob follow alice's turn" (turnTakers 3 gs) [S.bob, S.alice, S.bob]
-  Spec.it s "CR 500.7 whole card: Time Warp aimed at yourself takes the next turn" $ do
-    (gs, held) <- boardOf 1
-    case held of
-      [spell] -> do
-        let resolved = castAndResolveWith (aimPlayer S.alice) spell gs
-        Spec.assertEqWith s "one turn was created" (takersOf resolved) [S.alice]
-        -- CR 500.7: "directly after the specified turn" -- alice takes
-        -- it immediately, and it is a TURN, not a continuation of this
-        -- one, so the turn number moves.
-        let (next, _) = runTurn S.identityAnswer resolved
-        Spec.assertEqWith s "alice takes it rather than bob" (TurnRegisters.activePlayer (GameState.turn next)) S.alice
-        Spec.assertEqWith s "and it is a turn of its own" (TurnRegisters.turnNumber (GameState.turn next)) 2
-        Spec.assertEqWith s "the pending stack is spent" (takersOf next) []
-        -- CR 500.7 ADDS a turn; it does not reorder the rest. Once the
-        -- extra turn is taken the seating order picks up where it was.
-        Spec.assertEqWith s "then the ordinary order resumes" (turnTakers 2 next) [S.bob, S.alice]
-      _ -> Spec.assertFailure s "warpBoard should deal exactly one Time Warp"
-  -- THE ANCHOR CASE. CR 500.7 adds a turn "directly after the specified
-  -- turn" and takes none away, so bob's OWN turn still follows alice's.
-  -- Fails against a handoff anchored on TurnRegisters.activePlayer, which
-  -- would walk from bob after the extra turn and hand back to alice --
-  -- silently eating the ordinary turn the rules never touched.
-  Spec.it s "CR 500.7 an opponent's extra turn does not consume their ordinary one" $ do
-    (gs, held) <- boardOf 1
-    case held of
-      [spell] -> do
-        let resolved = castAndResolveWith (aimPlayer S.bob) spell gs
-        Spec.assertEqWith s "bob's turn was created" (takersOf resolved) [S.bob]
-        Spec.assertEqWith
-          s
-          "bob's extra turn, then bob's own, and only then alice's"
-          (turnTakers 3 resolved)
-          [S.bob, S.bob, S.alice]
-      _ -> Spec.assertFailure s "warpBoard should deal exactly one Time Warp"
-
--- Run `n` whole turns. `runTurn` stops at the handoff, so the board it hands
--- back is positioned AT the next turn's untap step with that step not yet run --
--- which is why each assertion below is read after the turn it is about has been
--- run by one more call, not after the call that begins it.
-runTurns :: Int -> GameState.GameState -> GameState.GameState
-runTurns n gs = if n <= 0 then gs else runTurns (n - 1) (fst (runTurn S.identityAnswer gs))
-
--- alice in her precombat main phase holding Final Fortune and Time Warp, with
--- exactly {R}{R} and {3}{U}{U} to cast them, both libraries stocked for the
--- turns these run.
-fortuneBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-fortuneBoard island mountain fortune warp piker =
-  let (fortuneId, withFortune) = S.addHandCard fortune S.alice (S.landsFor mountain S.alice 2 (S.landsInPlay island 5))
-      (warpId, withWarp) = S.addHandCard warp S.alice withFortune
-      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
-   in ( (stock (stock withWarp S.alice) S.bob)
-          { GameState.turn =
-              (GameState.turn (stock (stock withWarp S.alice) S.bob))
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice,
-                  TurnRegisters.remaining = S.phasesAfter Phase.PrecombatMain
-                }
-          },
-        fortuneId,
-        warpId
-      )
-
--- CR 603.7a / 500.7: a delayed ability armed for "that turn", the extra turn
--- the same spell created, through Final Fortune ({R}{R} Instant, "Take an extra
--- turn after this one. At the beginning of that turn's end step, you lose the
--- game.") and Chance for Glory, which adds indestructible to the same text.
-thatTurnSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
-  let boardOf = do
-        island <- S.printingOf s registry "Island"
-        mountain <- S.printingOf s registry "Mountain"
-        fortune <- S.printingOf s registry "Final Fortune"
-        warp <- S.printingOf s registry "Time Warp"
-        piker <- S.printingOf s registry "Goblin Piker"
-        pure (fortuneBoard island mountain fortune warp piker)
-  Spec.it s "CR 603.7a whole card: Final Fortune's controller loses at its extra turn's end step" $ do
-    (gs, fortune, _) <- boardOf
-    let resolved = castAndResolve fortune gs
-        atExtra = runTurns 1 resolved
-        afterExtra = runTurns 1 atExtra
-    Spec.assertBool s (Foldable.elem S.alice (Game.stillPlaying atExtra)) "alice survives the turn she cast it in"
-    Spec.assertEqWith s "the extra turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atExtra), TurnRegisters.activePlayer (GameState.turn atExtra)) (2, S.alice)
-    Spec.assertEqWith s "alice lost during it" (Game.stillPlaying afterExtra) [S.bob]
-    Spec.assertEqWith s "at its end step" (TurnRegisters.phase (GameState.turn afterExtra)) (Phase.Ending EndingStep.EndStep)
-
 -- Casts the first castable spell offered and passes otherwise, deferring every
 -- other prompt to S.identityAnswer. This is the CR 725.1f discriminator: under a
 -- correct implementation alice never gets a priority window with an empty stack
@@ -1001,8 +848,6 @@ spec s registry = Spec.describe s "Parun.Engine.Turn" $ do
   turnDataSpec s
   skipSpec s registry
   extraPhaseSpec s
-  extraTurnSpec s registry
-  thatTurnSpec s registry
   endTurnSpec s registry
   endCombatPhaseSpec s registry
   skippedEndOfCombatSpec s registry

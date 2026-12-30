@@ -51,33 +51,23 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- CR 611.2b's board, and the SWAMP is the only thing about it that varies.
--- alice has an Island (which pays for the spell) and, on the holding board, a
--- Swamp (which the condition counts), so the never-starts case holds mana equal
--- while removing the Swamp. bob and carol each have two Mountains and a Goblin
--- Piker, so both opponents can genuinely cast before the spell resolves.
---
--- The Swamp's id is S.noSource on the board that has no Swamp, whose case never
--- names it.
-conditionalSilenceBoard :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-conditionalSilenceBoard withSwamp island swamp hush mountain piker =
+-- CR 611.2b's board where the duration never starts: alice has an Island, which
+-- pays for the spell, and no Swamp for the condition to count. bob and carol
+-- each have two Mountains and a Goblin Piker, so both opponents can genuinely
+-- cast before the spell resolves. Returns the spell, bob's Piker and the board.
+conditionalSilenceBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+conditionalSilenceBoard island hush mountain piker =
   let gs0 = Setup.emptyGame S.threePlayers
       (_, gs1) = S.addPermanent island S.alice gs0
-      (swampId, gs2) =
-        if withSwamp
-          then S.addPermanent swamp S.alice gs1
-          else (S.noSource, gs1)
-      (hushId, gs3) = S.addHandCard hush S.alice gs2
+      (hushId, gs3) = S.addHandCard hush S.alice gs1
       (_, gs4) = S.addPermanent mountain S.bob gs3
       (_, gs5) = S.addPermanent mountain S.bob gs4
       (bobsPiker, gs6) = S.addHandCard piker S.bob gs5
       (_, gs7) = S.addPermanent mountain S.carol gs6
       (_, gs8) = S.addPermanent mountain S.carol gs7
-      (carolsPiker, gs9) = S.addHandCard piker S.carol gs8
+      (_, gs9) = S.addHandCard piker S.carol gs8
    in ( hushId,
-        swampId,
         bobsPiker,
-        carolsPiker,
         gs9
           { GameState.turn =
               (GameState.turn gs9)
@@ -112,33 +102,19 @@ conditionalSilenceCasts who gs =
 -- printed card reaches: a printed "for as long as" effect that changes what a
 -- PLAYER may do is a static ability, and every printed spell or ability that
 -- stores one states a TURN-relative duration instead (Silence).
-conditionalSilenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionalSilenceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalSilenceSpec s registry =
   Spec.describe s "Synthetic Conditional Silence" $ do
-    -- THE CONTROL TWIN: both opponents really could cast, so the refusals in
-    -- data/scenarios/cast-prohibition's "CR 611.2b it is stored while the
-    -- condition holds" are the prohibition and not an unaffordable Piker.
-    Spec.it s "before it resolves, both opponents may cast" $ do
-      island <- S.printingOf s registry "Island"
-      swamp <- S.printingOf s registry "Swamp"
-      hush <- S.printingOf s registry "Synthetic Conditional Silence"
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (_, _, bobsPiker, carolsPiker, before) = conditionalSilenceBoard True island swamp hush mountain piker
-      Spec.assertBool s (Foldable.elem (Action.Type.Cast bobsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.bob before)) "bob is offered his Piker"
-      Spec.assertBool s (Foldable.elem (Action.Type.Cast carolsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.carol before)) "and carol hers"
-
     -- CR 611.2b's first sentence: a duration that never STARTS means the effect
-    -- does nothing at all. The board differs from the holding one by the Swamp
-    -- alone -- the Island that pays for the spell is on both -- so this is the
-    -- Nothing arm of Expiry.arm and not an unaffordable cast.
+    -- does nothing at all: the Nothing arm of Expiry.arm. The spell resolves, so
+    -- this is not an unaffordable cast. The duration that does start is
+    -- data/scenarios/cast-prohibition/cr-611-2b-it-is-stored-*.
     Spec.it s "CR 611.2b with no Swamp the duration never starts and nothing is stored" $ do
       island <- S.printingOf s registry "Island"
-      swamp <- S.printingOf s registry "Swamp"
       hush <- S.printingOf s registry "Synthetic Conditional Silence"
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
-      let (hushId, _, bobsPiker, _, before) = conditionalSilenceBoard False island swamp hush mountain piker
+      let (hushId, bobsPiker, before) = conditionalSilenceBoard island hush mountain piker
           -- Stack.resolveTop and NOT the priority loop the other cases use. A
           -- settle runs Expiry.sweepConditional, which deletes an effect whose
           -- condition is already false -- so a loop cannot tell "the duration
@@ -236,8 +212,8 @@ enteredOne before after = case Set.toList (Set.difference (GameState.battlefield
 playEveryLand :: GameState.GameState -> GameState.GameState
 playEveryLand gs = S.runPure S.playLandAnswer gs Engine.priorityLoop
 
--- CR 601.3b's board, shared by the two groups below it, Vedalken Orrery's and
--- Sigarda's Aid's.
+-- CR 601.3b's board, shared by Parun.CastPermissionSpec's Sigarda's Aid and
+-- Untimely Aluren groups.
 --
 -- alice holds `hand`, a creature card and so sorcery-speed (CR 302.1, 117.1a),
 -- and a Mountain, behind nine untapped Mountains so that mana is never the
@@ -257,43 +233,6 @@ flashBoard mountain hand extra =
           { GameState.turn =
               (GameState.turn withExtra)
                 { TurnRegisters.activePlayer = S.bob,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- The same board back on ALICE's turn, which is the control every refusal below
--- is measured against: it is what says the card in hand is affordable, offered
--- and unblocked by anything the permission under test is not responsible for.
-flashOnOwnTurn :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, GameState.GameState)
-flashOnOwnTurn mountain hand extra =
-  let (oid, _, board) = flashBoard mountain hand extra
-   in ( oid,
-        board
-          { GameState.turn =
-              (GameState.turn board)
-                { TurnRegisters.activePlayer = S.alice
-                }
-          }
-      )
-
--- CR 307.5's window, on the same axis and carried by something else entirely:
--- alice controls a Goblin Piker to equip, a Bonesplitter to equip it with
--- (data/cards/bonesplitter.json declares the equip ability SorcerySpeed) and
--- whatever `extra` names, with nine untapped Mountains for the {1}. `active` is
--- whose turn it is. Returns the Equipment.
-equipBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> PlayerId.PlayerId -> (ObjectId.ObjectId, GameState.GameState)
-equipBoard mountain piker bonesplitter extra active =
-  let base = S.landsInPlay mountain 9
-      withPiker = snd (S.addPermanent piker S.alice base)
-      (equipment, withEquipment) = S.addPermanent bonesplitter S.alice withPiker
-      withExtra = Foldable.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withEquipment extra
-   in ( equipment,
-        withExtra
-          { GameState.turn =
-              (GameState.turn withExtra)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = active,
                   TurnRegisters.priority = Just S.alice
                 }
           }

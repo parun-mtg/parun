@@ -76,4 +76,3 @@ spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
           Nothing
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"additional\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Equipment\"},{\"type\":\"IsAttachedTo\",\"value\":{\"type\":\"Source\"}}]},\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockPermission.codec

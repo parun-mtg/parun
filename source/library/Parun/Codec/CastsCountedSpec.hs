@@ -17,5 +17,3 @@ spec s = Spec.describe s "Parun.Codec.CastsCounted" $ do
     CommonSpec.assertCodec s CastsCounted.codec CastsCounted.FromNow " {\"type\":\"FromNow\"} "
   Spec.it s "Since" $
     CommonSpec.assertCodec s CastsCounted.codec (CastsCounted.Since (EventGroup.MkEventGroup 3)) " {\"type\":\"Since\",\"value\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CastsCounted.codec

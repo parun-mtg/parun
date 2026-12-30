@@ -43,4 +43,3 @@ spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
           }
       )
       " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"kinds\":{\"type\":\"OneChosen\"},\"onlyLacking\":true,\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"tally\":\"put\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounterOfEachKind.codec

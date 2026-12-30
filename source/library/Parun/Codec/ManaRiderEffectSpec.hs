@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.ManaRiderEffect" $ do
       ManaRiderEffect.codec
       (ManaRiderEffect.EntersWithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1)))
       " { \"type\": \"EntersWithCounters\", \"value\": [{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}] } "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaRiderEffect.codec

@@ -11,7 +11,7 @@ import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManifestedDread" $ do
   Spec.it s "MkManifestedDread" $
     CommonSpec.assertCodec
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.ManifestedDread" $ do
           }
       )
       " {\"player\":0,\"cards\":[7]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManifestedDread.codec

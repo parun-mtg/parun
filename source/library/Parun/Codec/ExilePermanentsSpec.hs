@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.ExilePermanents" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":1,\"whichPermanents\":{\"type\":\"IsSource\"},\"zone\":\"Hand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

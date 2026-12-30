@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.BlockCount" $ do
       BlockCount.codec
       (BlockCount.AtLeast 1 (Filter.HasColor Color.Black))
       " {\"type\":\"AtLeast\",\"value\":{\"floor\":1,\"others\":{\"type\":\"HasColor\",\"value\":\"Black\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockCount.codec

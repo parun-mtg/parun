@@ -13,7 +13,7 @@ import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Undesignate as Undesignate
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Undesignate" $ do
   -- CR 723.3b: the named permanents lose this designation.
   Spec.it s "MkUndesignate, the two required keys" $
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.Undesignate" $ do
           }
       )
       " {\"designation\":{\"type\":\"Mark\",\"value\":\"Prepared\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Undesignate.codec

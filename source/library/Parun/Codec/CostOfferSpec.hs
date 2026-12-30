@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CostOffer" $ do
     CommonSpec.assertCodec s CostOffer.codec CostOffer.Type.ByNoKeyword " {\"type\":\"ByNoKeyword\"} "
   Spec.it s "Arming" $
     CommonSpec.assertCodec s CostOffer.codec CostOffer.Type.Arming " {\"type\":\"Arming\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CostOffer.codec

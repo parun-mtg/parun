@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.CreateEmblem" $ do
       codec
       (CreateEmblem.MkCreateEmblem (Text.pack "Emblem") (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"card\":\"Emblem\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

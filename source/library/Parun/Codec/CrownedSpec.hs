@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.Crowned" $ do
     CommonSpec.assertCodec s (Crowned.codec Crown.Type.Monarch Crown.codec PlayerId.codec) (Crowned.Type.MkCrowned Crown.Type.HeadChef (PlayerId.Type.MkPlayerId 1)) " {\"crown\":\"HeadChef\",\"player\":1} "
   Spec.it s "the initiative, for a question" $
     CommonSpec.assertCodec s (Crowned.codec (SoleDesignation.Type.Crown Crown.Type.Monarch) SoleDesignation.codec PlayerId.codec) (Crowned.Type.MkCrowned SoleDesignation.Type.Initiative (PlayerId.Type.MkPlayerId 1)) " {\"crown\":\"Initiative\",\"player\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Crowned.codec Crown.Type.Monarch Crown.codec PlayerId.codec)
