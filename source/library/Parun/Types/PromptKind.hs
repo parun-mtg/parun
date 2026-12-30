@@ -147,6 +147,7 @@ data PromptKind
   | ChooseLandOrNonland
   | ChooseRedirect
   | ChooseCombatDamageOption
+  | ChooseCombatDamageMeasure
   | ChooseSubstitute
   | ChoosePayLifeOnEntry
   | ChoosePutExiledOnEntry

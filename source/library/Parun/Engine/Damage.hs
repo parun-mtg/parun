@@ -8,6 +8,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -56,6 +57,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -324,13 +326,16 @@ combatRecipient gs attacker target =
 -- announced. The thresholds are empty wherever the assignment was FORCED and no
 -- gate can bite.
 --
+-- `amount` is what it assigns, its power unless an effect says otherwise
+-- (Projection.combatDamageAmountOf).
+--
 -- `contested` is whether another creature assigning damage this step can reach
 -- one of the recipients a threshold is stated over (contestedAssignment). The
 -- two forced arms below are sound only without one: a division this creature
 -- could not clear alone may be one the step clears between them, so then the
 -- question is asked.
-attackerAssignment :: GameState.GameState -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Game.Type.Game Assignment
-attackerAssignment gs announced contested (attacker, target) = case Projection.combatDamageAmountOf attacker gs of
+attackerAssignment :: GameState.GameState -> Maybe Integer -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Game.Type.Game Assignment
+attackerAssignment gs amount announced contested (attacker, target) = case amount of
   Nothing -> pure (Nothing, Right [], Map.empty)
   Just p ->
     if p <= 0
@@ -468,7 +473,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             dividedAmongDefender normal = case (Projection.controllerOf attacker gs, defending) of
               (Just pid, Just them)
                 | Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender attacker gs,
-                  wouldAssign gs (Left (attacker, target)),
+                  wouldAssign gs amount (Left (attacker, target)),
                   not (Foldable.null defendingCreatures && Foldable.null live && attacked == Just (Recipient.ToPlayer them)) ->
                     let chooser = if banded live then them else assignerFor pid
                         entries :: [(Recipient.Recipient, Natural.Type.Natural)]
@@ -560,8 +565,8 @@ blockerChooser gs attackers controller =
 -- Keyed by the BLOCKER: one blocking two attackers divides its damage among
 -- them. With one attacker blocked the rule forces the whole assignment and asks
 -- nothing.
-blockerAssignment :: GameState.GameState -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
-blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf blocker gs of
+blockerAssignment :: GameState.GameState -> Maybe Integer -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
+blockerAssignment gs amount (blocker, attackers) = case amount of
   Nothing -> pure (Nothing, Right [], Map.empty)
   Just p
     | p <= 0 -> pure (Nothing, Right [], Map.empty)
@@ -676,12 +681,22 @@ gatherCombatDamage assigns = do
       -- `others` is every other announcement standing as it is asked: an
       -- attacking creature's division is offered with what theirs pay
       -- (divideAssignment).
+      --
+      -- A measure chosen while it was face down stands once it turns up
+      -- (docs/decisions/whether-a-combat-damage-measure-chosen-face-down-stands-once-turned-up.md). An
+      -- assignment its controller was asked for is that player's, so CR
+      -- 510.1e's return asks it again.
       assignOne others entry = do
-        turnUpToAssign entry
+        let creature = either fst fst entry
+        facing <- chooseMeasure entry
+        turnUpToAssign facing entry
+        chosen <- maybe (chooseMeasure entry) (pure . Just) facing
         now <- State.get
-        case entry of
-          Left x -> attackerAssignment now (announcedBy others) (contestedAssignment now attackers x) x
-          Right y -> blockerAssignment now y
+        let amount = Projection.combatDamageAmountOf chosen creature now
+        (who, division, thresholds) <- case entry of
+          Left x -> attackerAssignment now amount (announcedBy others) (contestedAssignment now attackers x) x
+          Right y -> blockerAssignment now amount y
+        pure (Monad.mplus who (chosen *> Projection.controllerOf creature now), division, thresholds)
       announcedBy others =
         Foldable.concat
           ( do
@@ -763,35 +778,53 @@ gatherCombatDamage assigns = do
 --
 -- No ProposedEvent carries CR 510.1's assignment, because no other replacement
 -- effect reaches it, so applying it here is CR 616.1's loop with one candidate.
-turnUpToAssign :: Assigning -> Game.Type.Game ()
-turnUpToAssign entry = do
+turnUpToAssign :: Maybe Measure.Measure -> Assigning -> Game.Type.Game ()
+turnUpToAssign chosen entry = do
   gs <- State.get
   let creature = either fst fst entry
   Monad.when
-    (Event.turnsUpBefore TurnUpEvent.AssignsCombatDamage creature gs && wouldAssign gs entry)
+    (Event.turnsUpBefore TurnUpEvent.AssignsCombatDamage creature gs && wouldAssign gs (Projection.combatDamageAmountOf chosen creature gs) entry)
     (Event.turnFaceUpByStatus creature)
 
--- Would this creature assign any combat damage on this board? CR 510.1a's power
--- above 0, and a recipient, read the way attackerAssignment and
--- blockerAssignment read it (CR 510.1c-d). An attacker that may or must assign
+-- Which measure this creature assigns combat damage equal to, its controller's
+-- choice where several effects contend (Projection.combatDamageMeasures).
+-- Nothing where the choice changes no damage: the numbers agree, or it has
+-- nothing to assign to.
+chooseMeasure :: Assigning -> Game.Type.Game (Maybe Measure.Measure)
+chooseMeasure entry = do
+  gs <- State.get
+  let creature = either fst fst entry
+      -- CR 510.1a: 0 or less is no damage.
+      offered = Map.toList (fmap Integer.toNaturalSaturating (Projection.combatDamageMeasures creature gs))
+      differ = Set.size (Set.fromList (fmap snd offered)) > 1
+  case (Projection.controllerOf creature gs, NonEmpty.nonEmpty offered) of
+    (Just pid, Just some)
+      | differ, hasRecipient gs entry -> fmap Just (Game.choose (Prompt.ChooseCombatDamageMeasure (Decide.deciderFor pid gs) pid creature some))
+    _ -> pure Nothing
+
+-- Would this creature, assigning this amount, assign any combat damage on this
+-- board? CR 510.1a's amount above 0, and a recipient.
+wouldAssign :: GameState.GameState -> Maybe Integer -> Assigning -> Bool
+wouldAssign gs amount entry = maybe False (> 0) amount && hasRecipient gs entry
+
+-- Has this creature anything to assign combat damage to, read the way
+-- attackerAssignment and blockerAssignment read it (CR 510.1c-d)? An attacker that may or must assign
 -- as though unblocked counts as one that would (Siege Behemoth grants a
 -- face-down creature that). Cunning Giant's option counts too, a regression
 -- fence: a face-down creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's
--- needs no clause: attackerAssignment offers it only where this answers yes.
-wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
-wouldAssign gs entry =
-  let creature = either fst fst entry
-   in maybe False (> 0) (Projection.combatDamageAmountOf creature gs) && case entry of
-        Left (attacker, target) ->
-          let attacked = Maybe.isJust (combatRecipient gs attacker target)
-              trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
-              blocking = Foldable.any (\x -> onBattlefield x gs) (Combat.blockersOf attacker gs)
-              asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
-              toCreature =
-                Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
-                  && Foldable.any (\pid -> Foldable.any (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
-           in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
-        Right (_, blocked) -> Foldable.any (\x -> onBattlefield x gs) blocked
+-- needs no clause: attackerAssignment offers it only where wouldAssign.
+hasRecipient :: GameState.GameState -> Assigning -> Bool
+hasRecipient gs entry = case entry of
+  Left (attacker, target) ->
+    let attacked = Maybe.isJust (combatRecipient gs attacker target)
+        trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
+        blocking = Foldable.any (\x -> onBattlefield x gs) (Combat.blockersOf attacker gs)
+        asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
+        toCreature =
+          Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
+            && Foldable.any (\pid -> Foldable.any (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
+     in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
+  Right (_, blocked) -> Foldable.any (\x -> onBattlefield x gs) blocked
 
 -- Can any OTHER attacking creature assigning damage this step pay part of a bar
 -- this one is gated by (CR 702.19b, 702.19c)? The ways it can:
@@ -811,7 +844,8 @@ wouldAssign gs entry =
 --   creature its defending player controls (Cunning Giant), or for any creature
 --   that may divide among them (Butcher Orgg).
 --
--- Power 0 or less is nobody's contribution (CR 510.1a).
+-- An amount of 0 or less is nobody's contribution (CR 510.1a); one still to be
+-- chosen counts where any it may choose is more.
 --
 -- Deliberately an over-approximation: the creature it names may announce
 -- nothing toward the shared bar after all. That is the safe direction, since it
@@ -828,7 +862,7 @@ contestedAssignment gs attackers (attacker, target) =
         AttackTarget.OfPlaneswalker oid -> Set.member oid blockers
         AttackTarget.OfBattle oid -> Set.member oid blockers
         AttackTarget.OfPlayer _ -> False
-      assigning oid = maybe False (> 0) (Projection.combatDamageAmountOf oid gs)
+      assigning oid = Foldable.any (> 0) (Projection.combatDamageAmountOf Nothing oid gs) || Foldable.any (> 0) (Projection.combatDamageMeasures oid gs)
       redirects other =
         (not (Combat.isBlocked other gs) && Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature other gs)
           || Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender other gs

@@ -1013,11 +1013,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 613.4d.
         Modification.SwitchPowerToughness ->
           pc {PC.power = PC.toughness pc, PC.toughness = PC.power pc}
-        -- CR 510.1a: a marker read only while assigning combat damage; the
-        -- greater amount holds whatever the timestamps
-        -- (docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md).
+        -- CR 510.1a: a marker read only while assigning combat damage, where
+        -- combatDamageAmountOf says which of several holds.
         Modification.AssignCombatDamage amount ->
-          pc {PC.combatDamageAmount = max (PC.combatDamageAmount pc) (Just amount)}
+          pc {PC.combatDamageAmounts = Set.insert amount (PC.combatDamageAmounts pc)}
         -- CR 510.1b-c: a marker read only while assigning combat damage; a
         -- second grant of the same option adds nothing, except that a forced
         -- one leaves no "may" to decline.
@@ -7244,17 +7243,40 @@ loyaltyOf pc obj
 loyaltyOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 loyaltyOn oid gs = maybe 0 (loyaltyOf (project oid gs)) (Game.lookupObject oid gs)
 
--- CR 510.1a: the amount this creature assigns as combat damage. A card can
--- substitute toughness, nothing, or a negative power read as positive (CR
--- 107.1b); power remains the rules default.
-combatDamageAmountOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Integer
-combatDamageAmountOf oid gs =
+-- CR 510.1a: the measures effects have this creature assign combat damage equal
+-- to rather than its power, each with its number. Of several, its controller
+-- chooses which applies as it assigns: Narod, the Beige Flower's ruling of
+-- 2024-11-08, on itself and Doran, the Siege Tower. None beside an effect that
+-- has it assign no combat damage
+-- (docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md).
+combatDamageMeasures :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Measure.Measure Integer
+combatDamageMeasures oid gs =
+  let amounts = PC.combatDamageAmounts (project oid gs)
+      measures = Set.fromList $ do
+        CombatDamageAmount.EqualTo measure <- Set.toList amounts
+        pure measure
+   in if Set.member CombatDamageAmount.NoCombatDamage amounts
+        then Map.empty
+        else Map.mapMaybe id (Map.fromSet (\measure -> Filter.measureOf measure (viewOfObject oid gs)) measures)
+
+-- CR 510.1a: the amount this creature assigns as combat damage, under the
+-- measure its controller chose where several contend. A card can substitute a
+-- measure, nothing, or a negative power read as positive (CR 107.1b), which
+-- yields to a measure (Loot, the Anomaly's ruling of 2026-08-21); power remains
+-- the rules default.
+combatDamageAmountOf :: Maybe Measure.Measure -> ObjectId.ObjectId -> GameState.GameState -> Maybe Integer
+combatDamageAmountOf chosen oid gs =
   let pc = project oid gs
-   in case PC.combatDamageAmount pc of
-        Nothing -> PC.power pc
-        Just CombatDamageAmount.PowerAsPositive -> fmap abs (PC.power pc)
-        Just CombatDamageAmount.EqualToToughness -> PC.toughness pc
-        Just CombatDamageAmount.NoCombatDamage -> Just 0
+      amounts = PC.combatDamageAmounts pc
+      measures = combatDamageMeasures oid gs
+      substituted = Monad.mplus (chosen >>= \measure -> Map.lookup measure measures) (fmap fst (Map.minView measures))
+   in if Set.member CombatDamageAmount.NoCombatDamage amounts
+        then Just 0
+        else case substituted of
+          Just n -> Just n
+          Nothing
+            | Set.member CombatDamageAmount.PowerAsPositive amounts -> fmap abs (PC.power pc)
+            | otherwise -> PC.power pc
 
 -- CR 510.1b-c: whether this creature assigns all its combat damage as the
 -- option says, at its controller's choice or regardless.

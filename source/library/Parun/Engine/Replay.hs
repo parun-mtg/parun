@@ -222,6 +222,7 @@ encode p answer = case p of
   Prompt.ChooseLandOrNonland {} -> Response.ChoseLandOrNonland answer
   Prompt.ChooseRedirect {} -> Response.ChoseRedirect answer
   Prompt.ChooseCombatDamageOption {} -> Response.ChoseCombatDamageOption answer
+  Prompt.ChooseCombatDamageMeasure {} -> Response.ChoseCombatDamageMeasure answer
   Prompt.ChooseSubstitute {} -> Response.ChoseSubstitute answer
   Prompt.ChoosePayLifeOnEntry {} -> Response.ChosePayLifeOnEntry answer
   Prompt.ChoosePutExiledOnEntry {} -> Response.ChosePutExiledOnEntry answer
@@ -625,6 +626,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseCombatDamageOption {} -> case response of
     Response.ChoseCombatDamageOption d -> Just d
+    _ -> Nothing
+  Prompt.ChooseCombatDamageMeasure {} -> case response of
+    Response.ChoseCombatDamageMeasure measure -> Just measure
     _ -> Nothing
   Prompt.ChooseSubstitute {} -> case response of
     Response.ChoseSubstitute d -> Just d
@@ -1267,6 +1271,7 @@ defaultAnswer p = case p of
   -- CR 510.1b-c: declining, for ChooseRiot's reason -- the creature assigns
   -- its damage as those rules say.
   Prompt.ChooseCombatDamageOption {} -> OptionalDecision.Declines
+  Prompt.ChooseCombatDamageMeasure _ _ _ measures -> fst (NonEmpty.head measures)
   -- CR 614.1a: declining, for ChooseRiot's reason -- the flip or roll the
   -- instruction named stands.
   Prompt.ChooseSubstitute {} -> OptionalDecision.Declines

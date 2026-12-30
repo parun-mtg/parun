@@ -96,6 +96,7 @@ subjectOf prompt = case prompt of
   Prompt.DividePiles _ pid _ _ -> Just pid
   Prompt.AssignCombatDamage _ pid _ _ _ _ _ -> Just pid
   Prompt.ChooseCombatDamageOption _ pid _ _ -> Just pid
+  Prompt.ChooseCombatDamageMeasure _ pid _ _ -> Just pid
   Prompt.ChooseTargets _ pid _ _ -> Just pid
   Prompt.AnnounceTargets _ pid _ _ -> Just pid
   Prompt.ChooseWordSwap _ pid _ _ _ _ -> Just pid
@@ -337,6 +338,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseLandOrNonland decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRedirect decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCombatDamageOption decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseCombatDamageMeasure decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSubstitute decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePayLifeOnEntry decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePutExiledOnEntry decider _ _ _ -> Just (Decider.unwrap decider)

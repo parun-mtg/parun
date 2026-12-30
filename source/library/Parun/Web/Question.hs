@@ -2175,6 +2175,7 @@ headingOf naming shown request =
    in case Text.unpack (Question.kind question) of
         "ChooseLegend" -> Just (Text.pack "Legend rule: choose the legend to keep. The rest go to the graveyard.")
         "ChooseRingBearer" -> Just (Text.pack "The Ring tempts you: choose your Ring-bearer.")
+        "ChooseCombatDamageMeasure" -> Just (self <> Text.pack ": choose what its combat damage is equal to.")
         "ChooseRoom" -> Just (Text.pack "Venture into " <> self <> Text.pack ": choose the next room.")
         "ChooseDungeon" -> Just (Text.pack "Choose a dungeon to venture into.")
         "ChooseAttackTarget" -> Just (Text.pack "Choose what " <> self <> Text.pack " attacks.")

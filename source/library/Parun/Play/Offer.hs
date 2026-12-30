@@ -29,6 +29,7 @@ import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
+import qualified Parun.Codec.Measure as Codec.Measure
 import qualified Parun.Codec.PlanarDieFace as Codec.PlanarDieFace
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
@@ -44,6 +45,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Oracle.Target as Oracle.Target
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Scenario.PromptOffer as PromptOffer
@@ -664,6 +666,8 @@ entryName naming view entry
   | Just way <- Protocol.field "adjustment" entry >>= textOf,
     Just result <- Protocol.field "result" entry =
       way <> Text.pack " the die showing " <> landedName result <> foldMap (\amount -> Text.pack (" by " <> show amount)) (Protocol.field "amount" entry >>= Protocol.naturalOf)
+  | Just measure <- Protocol.field "measure" entry >>= decoded Codec.Measure.codec =
+      Text.concat (take 1 (Oracle.Target.measure measure)) <> foldMap (\amount -> Text.pack (" (" <> show amount <> ")")) (Protocol.field "amount" entry >>= Protocol.naturalOf)
   | Just shape <- decoded Codec.EntryOption.codec entry =
       Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =

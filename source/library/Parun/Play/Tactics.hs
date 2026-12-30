@@ -91,6 +91,7 @@ judged asked =
           Prompt.DeclareBlockers _ pid candidates _ -> Just (blockers pid candidates gs)
           Prompt.DeclareBands {} -> Just []
           Prompt.AssignCombatDamage _ _ _ thresholds paid lethal power -> assignment thresholds paid lethal power gs
+          Prompt.ChooseCombatDamageMeasure _ _ _ measures -> Just (fst (Foldable.maximumBy (Ord.comparing snd) measures))
           Prompt.ChooseDiscard _ pid cards count _ -> Just (List.genericTake count (leastWanted pid cards gs))
           Prompt.Bottom _ pid cards count -> Just (List.genericTake count (leastWanted pid cards gs))
           Prompt.ChooseScry _ pid cards -> Just (sifted pid cards gs)
