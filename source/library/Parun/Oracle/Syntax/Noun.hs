@@ -28,10 +28,12 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -39,6 +41,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Designation as Designation
@@ -62,6 +65,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -807,7 +811,8 @@ putThere number =
           Grammar.exactly (verb <> "the battlefield this turn") (entered (Set.singleton Zone.Battlefield)),
           Grammar.exactly (verb <> "anywhere this turn") (entered Set.empty),
           Grammar.exactly (put <> "this turn") (entered Set.empty),
-          Grammar.exactly (verb <> "your library this turn") (entered (Set.singleton Zone.Library))
+          Grammar.exactly (verb <> "your library this turn") (entered (Set.singleton Zone.Library)),
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " that wasn't put there this combat"; Oracle.Filter.Plural -> " that weren't put there this combat") (Just (Filter.Not (Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisCombat, EnteredZone.under = Nothing, EnteredZone.discarded = False})))
         ]
 
 -- | Conjuncts with 'putThere' as the last, and apart from it.
@@ -818,6 +823,7 @@ arrived :: [Conjunct] -> Maybe ([Conjunct], Maybe Conjunct)
 arrived fs =
   let isArrival f = case f of
         Filter.EnteredThisTurn _ -> True
+        Filter.Not (Filter.EnteredThisTurn _) -> True
         _ -> False
    in case List.partition isArrival fs of
         ([], _) -> Just (fs, Nothing)
@@ -1058,9 +1064,19 @@ variable =
 -- 603.10a), or than the source.
 lesser :: Grammar.Grammar Scope.Scope Conjunct
 lesser =
-  let against s m = case Scope.departed s of
+  let -- What left was either of two events' (CR 603.10a), so its slot's number is
+      -- worked out as the target is chosen.
+      whichever m = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove Target.becameSlot, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure m)}
+      either_ s = Scope.departed s == Just Target.becameSlot
+      -- The number the target's slot is to hold.
+      holding s m after = if either_ s then after {Scope.limit = Just (Just (whichever m))} else after
+      against s m = case Scope.departed s of
+        Just _ | either_ s -> Just Operand.EnclosingAmount
         Just slot -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure slot m))
         Nothing -> Monad.guard (Scope.antecedent s == [Target.selfSlot]) *> Just (Operand.OfSource m)
+      gauged f = case f of
+        Filter.Measures (Measures.MkMeasures m _ _) -> Just m
+        _ -> Nothing
       measuring s =
         Grammar.partial
           (\m -> Monad.guard (Maybe.isJust (Scope.limit s)) *> fmap (Filter.Measures . Measures.MkMeasures m Comparison.LessThan) (against s m))
@@ -1068,8 +1084,9 @@ lesser =
           characteristic
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens characteristic,
-          Grammar.parse = \s t -> Grammar.parse (measuring s) s t,
+          Grammar.parse = \s t -> fmap (\(f, after, rest) -> (f, Foldable.foldr (holding s) after (gauged f), rest)) (Grammar.parse (measuring s) s t),
           Grammar.render = \s f -> do
+            Monad.guard (not (either_ s) || Foldable.all (\m -> Scope.limit s == Just (Just (whichever m))) (gauged f))
             Monad.guard (Foldable.any (\m -> (against s m >>= \o -> Just (Filter.Measures (Measures.MkMeasures m Comparison.LessThan o))) == Just f) [Measure.Power, Measure.Toughness, Measure.ManaValue])
             Grammar.render (measuring s) s f
         }

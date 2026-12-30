@@ -3517,8 +3517,69 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- What another player may own goes to its owner's hand (CR 400.3).
     unread permanent "return target creature you control to your hand."
     unread permanent "return target creature card from a graveyard to its owner's hand. if you gained life this turn, put that card into your hand instead."
-    -- What a token's creator exiled, which another pile holds.
+    -- What the granter of an ability exiled, which another pile holds.
     unread permanent {Scope.quoted = True} "when ~ leaves the battlefield, return the exiled card to its owner's graveyard."
+
+  Spec.it s "reads the rest of what returns cards to a hand or the battlefield" $ do
+    let creature = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        unread scope text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse scope (Text.pack text))) 0
+        announcing scope = scope {Scope.known = Scope.Announced}
+    Foldable.traverse_
+      (inWording creature)
+      [ "When ~ attacks, exile it at end of combat, then return it to the battlefield transformed under your control.",
+        "When you sacrifice ~, return it to the battlefield transformed under its owner's control at the beginning of the next end step.",
+        "When ~ enters, you may exile up to three other target creatures from the battlefield and/or creature cards from graveyards.",
+        "When ~ attacks, exile up to one other target creature from the battlefield or creature card from a graveyard.",
+        "Activated abilities of creature cards in your graveyard cost {1} less to activate.",
+        "~'s power and toughness are each equal to the number of other creature cards in your graveyard."
+      ]
+    inWording (announcing creature) "When ~ is turned face up, exile up to X other target creatures from the battlefield and/or creature cards from graveyards."
+    Foldable.traverse_
+      (rare creature)
+      [ "When you discard ~, return it to your hand.",
+        "When a spell or ability an opponent controls causes you to discard ~, return it to your hand.",
+        "When ~ is put into your graveyard from your library, you may put it onto the battlefield.",
+        "When ~ is put into your graveyard from the battlefield, put it into your library third from the top.",
+        "Whenever ~ deals combat damage to a player, you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn.",
+        "Whenever ~ deals combat damage to a player, return to your hand target creature or planeswalker card in your graveyard that wasn't put there this combat.",
+        "When ~ exploits a creature, return to their owners' hands all creatures your opponents control with toughness less than the exploited creature's toughness.",
+        "Whenever ~ dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.",
+        "Activated abilities of cards in your graveyard cost {2} less to activate. This effect can't reduce the mana in that ability's activation cost to less than one mana."
+      ]
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Return to your hand all cards in your graveyard that you cycled or discarded this turn.",
+        "Return up to three target creature cards of the creature type of your choice from your graveyard to your hand.",
+        "Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. Then shuffle.",
+        "Search your library for an artifact card and reveal it. Put it onto the battlefield if its mana value is 2 or less. Otherwise, put it into your hand. If you search your library this way, shuffle.",
+        "Choose three target creature cards in your graveyard. Return two of them at random to the battlefield and put the other on the bottom of your library.",
+        "Choose up to two target creature cards in your graveyard. An opponent chooses one of them. Return that card to your hand. Return the other to the battlefield under your control. It gains haste.",
+        "Choose up to four target cards in your graveyard. An opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into your hand."
+      ]
+    -- What is said to be done then speaks of what came before it.
+    rare Scope.empty "You may put a nonwhite creature card from your hand onto the battlefield. At the beginning of the next end step, return that creature to your hand."
+    rare (announcing Scope.empty) "Return X target creatures of the creature type of your choice to their owner's hand."
+    -- CR 607.1d: the card is the one the instruction before exiled, so there is none
+    -- without one.
+    let copied before = "whenever another nontoken creature you control dies, " <> before <> "create a token that's a copy of that creature, except it has \"when ~ leaves the battlefield, return the exiled card to its owner's graveyard.\""
+        links = do
+          Ability.Triggered t <- Ability.parse creature (Text.pack (copied "exile it. if you do, "))
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          e <- Foldable.toList (Clause.effects clause)
+          case e of
+            Effect.MoveToZone m -> [MoveToZone.slot m]
+            Effect.CreateCopy c -> [CreateCopy.linkExiled c]
+            _ -> []
+    Spec.assertEqWith s "linked" links (replicate 2 (Just (SlotName.MkSlotName (Text.pack "exiled"))))
+    unread creature (copied "")
+    -- A graveyard that is not yours has no "your hand" for its cards.
+    unread Scope.empty "choose up to two target creature cards in an opponent's graveyard. an opponent chooses one of them. return that card to your hand."
+    -- "With a memory counter on it" says how it is exiled, not which card it is.
+    unread creature "at the beginning of your end step, exile up to one target legendary creature card from a graveyard with a memory counter on it."
+    -- A spell has no "other".
+    unread Scope.empty "exile up to three other target creatures from the battlefield and/or creature cards from graveyards."
 
   -- CR 601.3, CR 608.2g, CR 611.2a.
   Spec.it s "reads what may be cast, whence, how long and for what" $ do

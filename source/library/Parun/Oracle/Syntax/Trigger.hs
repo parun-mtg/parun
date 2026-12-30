@@ -255,7 +255,11 @@ conjoined g =
                 Scope.much = same Scope.much,
                 Scope.called = filter (\noun -> Foldable.elem noun (Scope.called b)) (Scope.called a),
                 Scope.worded = filter (\w -> Foldable.elem w (Scope.worded b)) (Scope.worded a),
-                Scope.joint = whichever
+                Scope.joint = whichever,
+                -- What left, the source or another, is known by what it became.
+                Scope.departed = case (Scope.departed a, Scope.departed b) of
+                  (Just x, Just y) | x /= y && antecedent == [Target.becameSlot] -> Just Target.becameSlot
+                  _ -> Scope.departed s
               }
       lowered t = Text.toLower (Text.take 1 t) <> Text.drop 1 t
       -- "~ or another creature enters" says both, one verb being of each.
@@ -694,6 +698,8 @@ once :: Grammar TriggerCondition.TriggerCondition
 once =
   let left verb = Befalling.departing Target.selfSlot . Befalling.about [Target.becameSlot, Target.selfSlot] . Grammar.exactly (Reference.self <> " " <> verb) . TriggerCondition.Leaves
       dying = LeavesTrigger.dies LeavingPermanent.Self
+      -- The source is a card in your graveyard by then.
+      lying = Befalling.noting (\s -> s {Scope.interred = Just (Target.selfSlot, True)})
       turnedUp verb rest = Grammar.exactly ("you " <> verb <> Reference.self <> rest) (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self)
       -- Any permanent "dies" (CR 700.4), but of a source's own death Oracle
       -- text says so only for a creature or a Vehicle.
@@ -716,11 +722,11 @@ once =
           Befalling.own "enters untapped" (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.IsSource, Filter.Not Filter.IsTapped]))),
           Befalling.own "becomes plotted" TriggerCondition.SelfBecomesPlotted,
           Befalling.own "is put into a graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
-          Befalling.own "is put into your graveyard from your library" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.singleton Zone.Library}),
-          Befalling.about [Target.selfSlot] (Grammar.exactly ("you sacrifice " <> Reference.self) (TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You Filter.IsSource))),
+          lying $ Befalling.own "is put into your graveyard from your library" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.singleton Zone.Library}),
+          Befalling.departing Target.selfSlot $ Befalling.about [Target.becameSlot, Target.selfSlot] (Grammar.exactly ("you sacrifice " <> Reference.self) (TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You Filter.IsSource))),
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you lose control of " <> Reference.self) (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses ControlSubject.Self))),
-          Befalling.about [Target.selfSlot] (Grammar.exactly ("you discard " <> Reference.self) (Befalling.discarding DiscardSubject.Self)),
-          Befalling.about [Target.selfSlot] (Grammar.exactly ("a spell or ability an opponent controls causes you to discard " <> Reference.self) (TriggerCondition.CausedBy (CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = Befalling.discarding DiscardSubject.Self}))),
+          lying $ Befalling.about [Target.selfSlot] (Grammar.exactly ("you discard " <> Reference.self) (Befalling.discarding DiscardSubject.Self)),
+          lying $ Befalling.about [Target.selfSlot] (Grammar.exactly ("a spell or ability an opponent controls causes you to discard " <> Reference.self) (TriggerCondition.CausedBy (CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = Befalling.discarding DiscardSubject.Self}))),
           -- CR 702.55b.
           Grammar.exactly ("the creature " <> Reference.self <> " haunts dies") (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Haunted)),
           Grammar.exactly (Reference.self <> " enters or the creature it haunts dies") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Haunted)]),
@@ -1422,7 +1428,7 @@ acting =
           { Verb.said = " exploits a creature",
             Verb.of_ = every,
             Verb.slots = [],
-            Verb.noted = id,
+            Verb.noted = \s -> s {Scope.worded = [([Text.pack "the exploited creature"], SlotName.MkSlotName (Text.pack "thatExploitedCreature"))]},
             Verb.make = \a -> TriggerCondition.Exploits ExploitTrigger.defaultValue {ExploitTrigger.exploiter = a},
             Verb.match = \c -> case c of TriggerCondition.Exploits t -> Just (ExploitTrigger.exploiter t); _ -> Nothing
           }

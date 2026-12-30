@@ -136,7 +136,7 @@ objects number =
         let (whose, fs) = List.partition whoseLast (Noun.conjuncts (Count.filter c))
             (qs, ks) = List.partition Noun.isQualifier fs
          in Monad.guard (not (Foldable.null qs)) *> Just (c {Count.filter = Noun.conjunction (ks <> whose)}, qs)
-      buried = Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
+      buried = Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : Grammar.before "other " (Reference.other (Noun.phrase Noun.Card number)) : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar

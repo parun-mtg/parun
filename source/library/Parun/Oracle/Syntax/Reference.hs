@@ -37,6 +37,7 @@ import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -57,6 +58,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
@@ -653,7 +655,38 @@ targetCard relation number =
         (_, Oracle.Filter.Plural) -> (Just Together.InOneZone, " from a single graveyard")
       -- CR 201.2b.
       distinct = Monad.guard (relation == PlayerRelation.You && number == Oracle.Filter.Plural) *> [targetCardFrom relation (Just (Together.Differing DifferentIn.Names)) (" with different names" <> place) number]
-   in Grammar.choice (targetCardFrom relation together place number : distinct)
+      -- Of a type the caster chooses with the targets (CR 601.2c).
+      akin = Monad.guard (relation == PlayerRelation.You && number == Oracle.Filter.Plural) *> [targetCardFrom relation (Just ofChosenType) (typeOfChoice <> place) number]
+   in Grammar.choice (targetCardFrom relation together place number : distinct <> akin)
+
+-- | Targets all of one creature type, and the words for it.
+ofChosenType :: Together.Together
+ofChosenType = Together.OfChosenSubtype SubtypeFamily.CreatureType
+
+typeOfChoice :: String
+typeOfChoice = " of the creature type of your choice"
+
+-- | "X target creatures of the creature type of your choice" (CR 601.2c).
+targetsAkin :: Grammar SlotName.SlotName
+targetsAkin =
+  let plain = targeting [Filter.HasCardType CardType.Creature] (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+   in naming Oracle.Filter.Plural . announced $
+        Grammar.partial
+          (\t -> Just t {TargetSlot.together = Just ofChosenType})
+          (\t -> Monad.guard (TargetSlot.together t == Just ofChosenType) *> Just t {TargetSlot.together = Nothing})
+          (Grammar.after (countedSlot Oracle.Filter.Plural (single plain) (Grammar.choice [])) typeOfChoice)
+
+-- | "Up to three other target creatures from the battlefield and/or creature cards
+-- from graveyards", one slot holding either (CR 115.2).
+targetStrewn :: Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetStrewn number =
+  let creatures = Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsSource]
+      pool = Pool.CardsInGraveyardAnd GraveyardPartner.BattlefieldCreatures (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer))
+      words_ = case number of
+        Oracle.Filter.Singular -> "creature from the battlefield or creature card from a graveyard"
+        Oracle.Filter.Plural -> "creatures from the battlefield and/or creature cards from graveyards"
+   in Grammar.mentioning " from the battlefield " . Grammar.admitting (\s _ -> Scope.permanent s) . naming number . announced $
+        countedSlot number (Grammar.choice []) (single (Grammar.exactly words_ (pool, Just creatures)))
 
 -- | "Target creature you own", which goes to your hand.
 owned :: Oracle.Filter.Number -> Grammar SlotName.SlotName
@@ -682,7 +715,10 @@ targetCardIn graveyards together place number =
       grouped t = if TargetSlot.together t == together then Just t {TargetSlot.together = Nothing} else Nothing
       capped g = Grammar.embed (\(t, cap) -> t {TargetSlot.total = cap}) (\t -> Just (t {TargetSlot.total = Nothing}, TargetSlot.total t)) (Grammar.both g (if number == Oracle.Filter.Plural then totalled else Grammar.exactly "" Nothing))
       arrived = Grammar.embed (\(t, f) -> t {TargetSlot.filter = fmap Noun.conjunction (Noun.arriving (foldMap Noun.conjuncts (TargetSlot.filter t)) f)}) (\t -> fmap (\(fs, f) -> (t {TargetSlot.filter = if Foldable.null fs then Nothing else Just (Noun.conjunction fs)}, f)) (Noun.arrived (foldMap Noun.conjuncts (TargetSlot.filter t))))
-      described g = arrived (Grammar.both (Grammar.after (capped (single (Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []] g))) place) (Noun.putThere number))
+      pooling = single . Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []]
+      -- "Target artifact card in your graveyard with lesser mana value".
+      later g = Grammar.partial (\(fs, qs) -> if Foldable.null qs then Nothing else Just (fs <> qs)) (Just . List.partition (not . Noun.isQualifier)) (Grammar.both (Grammar.after g place) (Noun.qualifiers Noun.Card number))
+      described g = Grammar.choice [arrived (Grammar.both (Grammar.after (capped (pooling g)) place) (Noun.putThere number)), Grammar.admitting (const (const (place == " in your graveyard"))) (Scope.rarely (pooling (later g)))]
    in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just (slot, graveyards == ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (otherwise_ True phrase))
 
 -- | A target card exiled by another ability of the source, " exiled with ~"
