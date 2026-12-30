@@ -89,6 +89,7 @@ import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MatchScope as MatchScope
@@ -266,10 +267,10 @@ setupSpec s registry = Spec.describe s "Setup" $ do
         built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice deck)
         exiled = Set.toAscList (GameState.exile built)
     Spec.assertEqWith s "each alice's, and in exile" (fmap (\oid -> fmap (\obj -> (Object.owner obj, Object.zone obj)) (Game.lookupObject oid built)) exiled) [Just (S.alice, Zone.Exile), Just (S.alice, Zone.Exile)]
-    Spec.assertEqWith s "each linked by the name" (fmap (\oid -> Map.lookup oid (GameState.exiledBeforeGame built)) exiled) [Just savant, Just savant]
+    Spec.assertEqWith s "each linked by the name" (fmap (\oid -> Map.lookup oid (Links.exiledBeforeGame (GameState.links built))) exiled) [Just savant, Just savant]
     Spec.assertEqWith s "two cards in exile" (Foldable.length exiled) 2
     Spec.assertEqWith s "and not in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice built)) 3
-    Spec.assertEqWith s "a subgame starts with none" (GameState.exiledBeforeGame (Setup.subgameStateFrom S.alice built)) Map.empty
+    Spec.assertEqWith s "a subgame starts with none" (Links.exiledBeforeGame (GameState.links (Setup.subgameStateFrom S.alice built))) Map.empty
 
   -- CR 903.12f against CR 903.7, on ONE deck built four ways. The Brawl option
   -- and the seat count are varied independently, so neither can be mistaken for
@@ -1342,13 +1343,13 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
     one <- restarting =<< exileBoard s registry (Just RuleFamily.Limited) "Arcane Savant" 1 [("Lightning Bolt", 1), ("Shock", 1), ("Mountain", 1)]
     let ((_, taken), asked) = runExiling (const True) karnAnswer before
         ((_, declined), _) = runExiling (const False) karnAnswer before
-    Spec.assertEqWith s "setup: nothing is exiled before the restart" (GameState.exiledBeforeGame before) Map.empty
+    Spec.assertEqWith s "setup: nothing is exiled before the restart" (Links.exiledBeforeGame (GameState.links before)) Map.empty
     Spec.assertEqWith s "alice is offered her two instants, up to two" (offersOf asked) [OfferedExile 0 S.alice ["Lightning Bolt", "Shock"] 0 2]
     Spec.assertEqWith s "taken, both are in exile, linked by the name" (linkedAt 0 asked) (Just [("Lightning Bolt", "Arcane Savant"), ("Shock", "Arcane Savant")])
     Spec.assertEqWith s "CR 406.3 in the exile zone, hers" (List.sort (cardNames (Set.toAscList (GameState.exile taken)) taken)) ["Lightning Bolt", "Shock"]
     Spec.assertEqWith s "CR 103.8 put there before the first turn, so in no turn's log" (filter ((== Zone.Exile) . ZoneChange.to) (S.zoneChangesOf taken)) []
     Spec.assertEqWith s "CR 400.11b and her sideboard holds only the Mountain" (poolNames S.alice taken) [("Mountain", 1)]
-    Spec.assertEqWith s "declined, nothing is exiled" (GameState.exiledBeforeGame declined) Map.empty
+    Spec.assertEqWith s "declined, nothing is exiled" (Links.exiledBeforeGame (GameState.links declined)) Map.empty
     Spec.assertEqWith s "and her sideboard is whole" (poolNames S.alice declined) [("Lightning Bolt", 1), ("Mountain", 1), ("Shock", 1)]
     Spec.assertEqWith s "one Savant exiles at most one" (offersOf (snd (runExiling (const True) karnAnswer one))) [OfferedExile 0 S.alice ["Lightning Bolt", "Shock"] 0 1]
 
@@ -1371,7 +1372,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
     Spec.assertEqWith s "alice is offered her creature cards, every one" (offersOf asked) [OfferedExile 0 S.alice ["Goblin Piker", "Grizzly Bears"] 0 3]
     Spec.assertEqWith s "taken, the three are exiled, linked by the name" (linkedAt 0 asked) (Just [("Goblin Piker", "Volatile Chimera"), ("Grizzly Bears", "Volatile Chimera"), ("Grizzly Bears", "Volatile Chimera")])
     Spec.assertEqWith s "and only the Shock is left in her sideboard" (poolNames S.alice taken) [("Shock", 1)]
-    Spec.assertEqWith s "two named is none exiled" (GameState.exiledBeforeGame two) Map.empty
+    Spec.assertEqWith s "two named is none exiled" (Links.exiledBeforeGame (GameState.links two)) Map.empty
     Spec.assertEqWith s "and her sideboard is whole" (poolNames S.alice two) [("Goblin Piker", 1), ("Grizzly Bears", 2), ("Shock", 1)]
     Spec.assertEqWith s "two creature cards are not enough to ask about" (offersOf (snd (runExiling (const True) karnAnswer short))) []
 
@@ -1391,7 +1392,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
     Spec.assertEqWith s "CR 730.5 after the subgame, both are in her main-game library" (filter (\x -> Foldable.elem x ["Lightning Bolt", "Shock"]) (List.sort libraryNames)) ["Lightning Bolt", "Shock"]
     Spec.assertEqWith s "CR 730.4a the Shock left her main-game hand" (filter (== "Shock") handNames) []
     Spec.assertEqWith s "CR 400.11b the Bolt stays out of her sideboard" (poolNames S.alice after) [("Mountain", 1)]
-    Spec.assertEqWith s "and the main game has nothing exiled before it" (GameState.exiledBeforeGame after) Map.empty
+    Spec.assertEqWith s "and the main game has nothing exiled before it" (Links.exiledBeforeGame (GameState.links after)) Map.empty
 
 -- supplementaryBoard under this rule family, alice's deck with this many of the
 -- named card beside its Forests and her sideboard these.
@@ -1442,7 +1443,7 @@ exiling pick answer asked =
                     depth
                     ( List.sort
                         ( do
-                            (oid, link) <- Map.toList (GameState.exiledBeforeGame gs)
+                            (oid, link) <- Map.toList (Links.exiledBeforeGame (GameState.links gs))
                             name <- cardNames [oid] gs
                             pure (name, Text.unpack (CardName.unwrap link))
                         )

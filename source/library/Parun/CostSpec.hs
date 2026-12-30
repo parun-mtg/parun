@@ -92,6 +92,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaActivation as ManaActivation
@@ -1666,13 +1667,16 @@ pileDrawSpec s registry =
         -- One pile, both cards filed under the first one's stamp (CR 406.4).
         faceDown =
           (Foldable.foldl' turnDown faceUp [giantA, giantB])
-            { GameState.exilePiles =
-                Map.fromList
-                  ( do
-                      Just obj <- [Game.lookupObject giantA faceUp]
-                      oid <- [giantA, giantB]
-                      pure (oid, Object.timestamp obj)
-                  )
+            { GameState.links =
+                (GameState.links faceUp)
+                  { Links.exilePiles =
+                      Map.fromList
+                        ( do
+                            Just obj <- [Game.lookupObject giantA faceUp]
+                            oid <- [giantA, giantB]
+                            pure (oid, Object.timestamp obj)
+                        )
+                  }
             }
         discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing Set.empty)
         exiled = CostComponent.PutExiledIntoGraveyard (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))
@@ -1693,13 +1697,16 @@ pileDrawSpec s registry =
         (theirs, h2) = S.addExiledCard giant S.bob h1
         mixed =
           (Foldable.foldl' turnDown h2 [mine, theirs])
-            { GameState.exilePiles =
-                Map.fromList
-                  ( do
-                      Just obj <- [Game.lookupObject mine h2]
-                      oid <- [mine, theirs]
-                      pure (oid, Object.timestamp obj)
-                  )
+            { GameState.links =
+                (GameState.links h2)
+                  { Links.exilePiles =
+                      Map.fromList
+                        ( do
+                            Just obj <- [Game.lookupObject mine h2]
+                            oid <- [mine, theirs]
+                            pure (oid, Object.timestamp obj)
+                        )
+                  }
             }
         ((outcome, afterMixed), _) = State.runState (Engine.runGame recordingDiscards mixed (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [exiled])) []
     Spec.assertEqWith s "CR 406.4 a drawn card the criterion refuses leaves the cost unpaid" outcome Payment.Unpaid

@@ -23,6 +23,7 @@ import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Pile as Pile
@@ -53,7 +54,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- ExileLooker.TheExiler is CR 702.75a's, and it is the one grant that is NOT
 -- stored as a seat: hideaway's granted ability names "the player who controls
 -- the permanent that exiled this card", so control is read afresh here. Which
--- permanent that is comes off CR 607.2's link (GameState.exiledWith), written by
+-- permanent that is comes off CR 607.2's link (Links.exiledWith), written by
 -- the same instruction's exile. The exile scenario "CR 702.75a the look follows
 -- control of the land that exiled the card, and CR 406.3's does not" is what
 -- proves the read is live. Live and STICKY are not in tension: `accrueLookers`
@@ -102,7 +103,7 @@ exilerController oid gs = exiledWith oid gs >>= (\x -> View.controllerOf x gs)
 -- nothing" proves the battlefield test.
 exiledWith :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 exiledWith oid gs = do
-  exiler <- fmap ExileLink.source (Map.lookup oid (GameState.exiledWith gs))
+  exiler <- fmap ExileLink.source (Map.lookup oid (Links.exiledWith (GameState.links gs)))
   Monad.guard (Set.member exiler (GameState.battlefield gs))
   pure exiler
 
@@ -125,7 +126,7 @@ accrueLookers gs =
   let printed = PlayerEffect.printedRows gs
       -- No link, no pile a grant could show (CR 607.2a), so the rows go untaken.
       shown oid obj =
-        if Object.exiledFaceDown obj && Map.member oid (GameState.exiledWith gs)
+        if Object.exiledFaceDown obj && Map.member oid (Links.exiledWith (GameState.links gs))
           then filter (\pid -> Set.notMember (ExileLooker.ThePlayer pid) (Object.exileLookers obj) && Shown.shownTo printed (Just pid) oid gs) (Game.stillPlaying gs)
           else []
       following oid obj =
@@ -171,7 +172,7 @@ pileOf oid gs = do
   Monad.guard (Set.member oid (GameState.exile gs) && Object.exiledFaceDown obj)
   pure $ case Object.foretold obj of
     Just _ -> Pile.OfForetold (Object.timestamp obj)
-    Nothing -> Pile.OfFaceDown (Map.findWithDefault (Object.timestamp obj) oid (GameState.exilePiles gs))
+    Nothing -> Pile.OfFaceDown (Map.findWithDefault (Object.timestamp obj) oid (Links.exilePiles (GameState.links gs)))
 
 -- CR 406.4: every pile in exile now by its number, oldest first from 1, for a
 -- seat to tell them apart by: the piles are public though their cards are not.

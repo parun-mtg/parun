@@ -63,6 +63,7 @@ import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.MatchScope as MatchScope
@@ -262,6 +263,16 @@ inheritedBookkeeping from =
       Bookkeeping.fellShort = Bookkeeping.fellShort from
     }
 
+-- CR 728.1 / 730.2: what a restarted game and a subgame carry of `from`'s
+-- links: the names and printings recorded of an object, whose id and printing
+-- the inherited supplies keep good. Every other map starts blank.
+inheritedLinks :: Links.Links -> Links.Links
+inheritedLinks from =
+  Game.blankLinks
+    { Links.namedCopyChoices = Links.namedCopyChoices from,
+      Links.notedCards = Links.notedCards from
+    }
+
 -- CR 100.6a / 800.2: the match a game built from nothing is the first game of,
 -- parun modelling no match around it: no subgame has begun in it yet.
 newMatch :: GameSettings.GameSettings -> MatchScope.MatchScope
@@ -368,13 +379,9 @@ blankGame match order active =
       GameState.outsideCopies = Set.empty,
       GameState.outsideFinds = Map.empty,
       GameState.copyStandIns = Map.empty,
-      GameState.namedCopyChoices = Map.empty,
-      GameState.notedCards = Map.empty,
-      GameState.notes = Map.empty,
       GameState.loopInvolvement = Map.empty,
       GameState.drewFromEmpty = mempty,
       GameState.landsPlayed = mempty,
-      GameState.cardsPlayed = mempty,
       GameState.revealedTops = mempty,
       GameState.departedThisTurn = mempty,
       GameState.pendingControl = Map.empty,
@@ -384,15 +391,7 @@ blankGame match order active =
       -- CR 732.1: "the game starts with neither designation".
       GameState.daytime = Nothing,
       GameState.history = Game.blankHistory,
-      GameState.damagePreventedBy = mempty,
-      GameState.movedUntil = Map.empty,
-      GameState.haunting = Map.empty,
-      GameState.encoded = Map.empty,
-      GameState.exiledWith = Map.empty,
-      GameState.enteredWith = Map.empty,
-      GameState.counteredWith = Map.empty,
-      GameState.exilePiles = Map.empty,
-      GameState.exiledBeforeGame = Map.empty,
+      GameState.links = Game.blankLinks,
       GameState.extraTurns = [],
       GameState.awaitingExtraTurns = [],
       GameState.turnMarkers = [],
@@ -458,7 +457,7 @@ createDeck pid deck = do
     Foldable.for_ exiledIds $ \(printingId, n) ->
       Monad.replicateM_ (Natural.toIntSaturating n) $ do
         oid <- State.state (placeCard Zone.Exile pid printingId)
-        State.modify' (\gs -> gs {GameState.exiledBeforeGame = Map.insert oid name (GameState.exiledBeforeGame gs)})
+        State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.exiledBeforeGame = Map.insert oid name (Links.exiledBeforeGame (GameState.links gs))}})
   -- CR 903.7 / CR 103.4 / CR 103.4d / CR 902.4 / CR 810.4: the starting life
   -- total, which is the deck's business -- and the settings' and the seat
   -- count's and the vanguard's -- and so cannot be settled by emptyGame above.
@@ -660,7 +659,7 @@ notePools gs =
   let basics = Set.fromList (fmap (CardName.MkCardName . Subtype.subtypeWord) (filter (Maybe.isJust . Subtype.Engine.subtypeMana) [minBound .. maxBound]))
       drafted printingId = maybe False (Set.disjoint basics . Game.namesFor Nothing) (Game.cardOfPrinting printingId gs)
       sideboard = Foldable.any drafted . Map.keys . Map.filter (> 0) . Player.outsideTheGame
-      exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (GameState.exiledBeforeGame gs))
+      exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (Links.exiledBeforeGame (GameState.links gs)))
       heldOut pid = Foldable.any (\entry -> OutsideObject.owner entry == pid && drafted (OutsideObject.printing entry)) (Map.elems (GameState.outsideObjects gs))
       note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || heldOut pid}
    in gs {GameState.players = Map.mapWithKey note (GameState.players gs)}
@@ -958,7 +957,7 @@ exileBeforeShuffling pid = do
         let chosen = Event.settleOutside id available 0 atMost answer
         Monad.when (PregameExile.Engine.admits exile copies (List.genericLength chosen)) $ do
           exiled <- Event.bringUnlogged (Zone.Exile, LibraryPosition.defaultValue) False pid chosen
-          State.modify' (\g -> g {GameState.exiledBeforeGame = Foldable.foldl' (\linked oid -> Map.insert oid name linked) (GameState.exiledBeforeGame g) exiled})
+          State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.exiledBeforeGame = Foldable.foldl' (\linked oid -> Map.insert oid name linked) (Links.exiledBeforeGame (GameState.links g)) exiled}})
 
 -- CR 407.2: when playing for ante, each player in turn order puts one random
 -- card from their library into the ante, through the zone-change funnel. Run
@@ -1253,8 +1252,6 @@ restartGame perform exempt starter = do
             -- unique ids, and what is keyed by them.
             GameState.bookkeeping = inheritedBookkeeping (GameState.bookkeeping gs),
             GameState.outsideCopies = GameState.outsideCopies gs,
-            GameState.namedCopyChoices = GameState.namedCopyChoices gs,
-            GameState.notedCards = GameState.notedCards gs,
             GameState.loopInvolvement = GameState.loopInvolvement gs,
             -- CR 902.4: the modifier is read off `gs`, the board the restart
             -- starts from, where CR 313.2 has kept every vanguard card since the
@@ -1264,17 +1261,21 @@ restartGame perform exempt starter = do
             -- Engine.priorityLoop and Engine.runStep read this and unwind to
             -- the rebuilt turn 1 rather than granting priority.
             GameState.restartSignal = RestartSignal.Restarted,
-            -- Kept for the CR 728.5 exemptions alone, and cleared for every
+            -- `exiledWith` and `exilePiles` are named beside what inheritedLinks
+            -- keeps for the CR 728.5 exemptions alone, and cleared for every
             -- other card: an exempted card never left exile, so what put it
             -- there is still true of it, and CR 728.4's additional instructions
             -- -- Karn's "then put THOSE CARDS onto the battlefield" -- are read
             -- after the rebuild and have nothing else left to read them off.
             -- Every other entry names a card the rebuild shuffled into a
             -- library, where CR 400.7 has already made it a different object.
-            GameState.exiledWith = Map.restrictKeys (GameState.exiledWith gs) exempt,
-            -- CR 406.4's pile, kept for exactly the cards the line above keeps
-            -- and cleared with the rest: a pile is about a card still in exile.
-            GameState.exilePiles = Map.restrictKeys (GameState.exilePiles gs) exempt
+            GameState.links =
+              (inheritedLinks (GameState.links gs))
+                { Links.exiledWith = Map.restrictKeys (Links.exiledWith (GameState.links gs)) exempt,
+                  -- CR 406.4's pile, kept for exactly the cards the line above keeps
+                  -- and cleared with the rest: a pile is about a card still in exile.
+                  Links.exilePiles = Map.restrictKeys (Links.exilePiles (GameState.links gs)) exempt
+                }
           }
   -- Karn Liberated's ruling, "No actions taken in the game that was restarted
   -- apply to the new game": every sticker comes off, a commander's included. A
@@ -1402,8 +1403,7 @@ subgameStateFrom starter parent =
           -- keyed by them.
           GameState.bookkeeping = inheritedBookkeeping (GameState.bookkeeping parent),
           GameState.outsideCopies = GameState.outsideCopies parent,
-          GameState.namedCopyChoices = GameState.namedCopyChoices parent,
-          GameState.notedCards = GameState.notedCards parent,
+          GameState.links = inheritedLinks (GameState.links parent),
           GameState.objects = movedObjects,
           -- CR 902.4 / CR 730.2b: read off the PARENT, whose command zone still
           -- holds every vanguard card at this point -- `cmdIds` below is what

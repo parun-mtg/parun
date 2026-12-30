@@ -1,6 +1,6 @@
 {
   "description": "CR 607.2e: a Sigarda's Splendor is a mana source of its own by the life total it noted",
-  "note": "Opalescence, Cryptolith Rite and Fires of Yavimaya make each Splendor a hasty creature that taps for mana; Show and Tell puts one in at 20 life and, after a Lightning Bolt, another at 17. Only GameState.notes tells them apart, so paying Sol Ring's {1} offers both rather than one standing for the other.",
+  "note": "Opalescence, Cryptolith Rite and Fires of Yavimaya make each Splendor a hasty creature that taps for mana; Show and Tell puts one in at 20 life and, after a Lightning Bolt, another at 17. Only Links.notes tells them apart, so paying Sol Ring's {1} offers both rather than one standing for the other.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

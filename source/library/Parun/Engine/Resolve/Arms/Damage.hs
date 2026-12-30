@@ -122,6 +122,7 @@ import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.Mana as Mana.Type
@@ -1352,7 +1353,7 @@ noteFor resolving source controller legal kind = do
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs resolving source pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers legal resolving source controller gs ref))
       pure (if Map.null numbers then Nothing else Just (Noted.NotedTally (Map.unionWith (+) earlier numbers)))
-  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insertWith Map.union source (Map.singleton acquisition value) (GameState.notes gs)})
+  Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union source (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player; the rebuild lives in Setup. CR 728.4: this resolves several

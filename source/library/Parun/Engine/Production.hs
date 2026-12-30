@@ -140,7 +140,7 @@ import qualified Parun.Types.Zone as Zone
 -- having sacrificed itself to pay for it.
 --
 -- CR 607.2e's noted mana is a settled production of more than one unit: Ice
--- Cauldron adds the run its linked ability noted for it (GameState.notes),
+-- Cauldron adds the run its linked ability noted for it (Links.notes),
 -- types mixed, and none where nothing is noted.
 --
 -- CR 106.7's "could produce" asks manaTypesOf of every permanent the filter

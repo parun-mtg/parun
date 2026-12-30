@@ -86,6 +86,7 @@ import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Mode as Mode
@@ -687,7 +688,7 @@ applyCipher settle oid controller = do
       -- replacement that sent it elsewhere leaves nothing encoded.
       State.modify' $ \g ->
         let arrived = filter (\x -> Set.member x (GameState.exile g)) (Foldable.toList landed)
-         in g {GameState.encoded = Foldable.foldr (\x -> Map.insert x chosen) (GameState.encoded g) arrived}
+         in g {GameState.links = (GameState.links g) {Links.encoded = Foldable.foldr (\x -> Map.insert x chosen) (Links.encoded (GameState.links g)) arrived}}
       pure (not (Foldable.null landed))
 
 -- CR 608.2n / 702.27a / 702.88a / 716.3d / 721.3d: where the spell goes as the

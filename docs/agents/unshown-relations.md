@@ -3,13 +3,13 @@
 An object's relation to another that a player tracks is a
 `Parun.Types.ObjectLink` constructor, and what affects a permanent is a
 `Parun.Types.AffectedBy` entry. The relations below are recorded in the game
-and deliberately in neither. Add a line for each new one, saying why.
+and deliberately in neither. Add a line for each new one, saying why. A
+`GameState.links` map's reason is at its match, in
+`Parun.Engine.PlayerView.objectLinks`.
 
 - Which permanent made an ordinary token: not recorded, read by no rule, and
   recording it could make identical tokens distinguishable. A token whose text
   names its creator shows it.
-- `GameState.enteredWith`, `GameState.counteredWith`: bookkeeping rules text
-  reads (Lagrella, counter-linked filters).
 - `Snapshots.boardAsCast`: pairs a permanent with the spell it was (CR 400.7d)
   so its own text can read the board that spell was cast on (CR 601.2i; Orator
   of Ojutai).

@@ -147,6 +147,7 @@ import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
@@ -675,7 +676,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
   Foldable.for_ linkExiled $ \exiledSlot -> do
     exiled <- Common.fromAmongMembers legal resolving chosen exiledSlot
     let join link = link {ExileLink.tokens = ExileLink.tokens link <> Set.fromList minted}
-    State.modify' (\g -> g {GameState.exiledWith = Foldable.foldr (Map.adjust join) (GameState.exiledWith g) exiled})
+    State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.exiledWith = Foldable.foldr (Map.adjust join) (Links.exiledWith (GameState.links g)) exiled}})
   Common.bindObjects resolving mSlot minted
 
 -- | CR 108.1: the card a copy's original names outside the game, interned --
@@ -2443,5 +2444,5 @@ exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
         -- what LeavingPermanent.Haunted compares against.
         arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Maybe.fromMaybe [] cards))
         Foldable.for_ (Foldable.concatMap Foldable.toList arrived) $ \newId ->
-          State.modify' (\g -> g {GameState.haunting = Map.insert newId haunted (GameState.haunting g)})
+          State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.haunting = Map.insert newId haunted (Links.haunting (GameState.links g))}})
     _ -> pure ()

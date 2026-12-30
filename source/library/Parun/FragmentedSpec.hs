@@ -78,6 +78,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HistoryRead as HistoryRead
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaType as ManaType
@@ -344,7 +345,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         (islandId, gs3) = S.addPermanent island S.alice gs2
         dead = S.runPure S.identityAnswer gs3 (Event.changeZone Settle.none tombId Zone.Graveyard)
         link source = CounterLink.MkCounterLink {CounterLink.source = source, CounterLink.acquisition = Acquisition.Own, CounterLink.moved = CounterLinked.PutWith CounterKind.PlusOnePlusOne}
-        recurs source gs = Fragmented.digest gs {GameState.counteredWith = Map.singleton islandId (Set.singleton (link source))} == Fragmented.digest gs
+        recurs source gs = Fragmented.digest gs {GameState.links = (GameState.links gs) {Links.counteredWith = Map.singleton islandId (Set.singleton (link source))}} == Fragmented.digest gs
     Spec.assertEqWith s "CR 733.3 a Grim Poppet's link is no new state" (recurs poppetId gs3) True
     Spec.assertEqWith s "CR 733.3 a Cyclopean Tomb's link is a new state" (recurs tombId gs3) False
     Spec.assertEqWith s "CR 733.3 a dead Cyclopean Tomb's link is a new state" (recurs tombId dead) False
@@ -361,10 +362,10 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         gone = S.runPure S.identityAnswer here (Event.changeZone Settle.none islandId Zone.Graveyard)
         counterLink = CounterLink.MkCounterLink {CounterLink.source = tombId, CounterLink.acquisition = Acquisition.Own, CounterLink.moved = CounterLinked.PutWith CounterKind.PlusOnePlusOne}
         exileLink = ExileLink.MkExileLink {ExileLink.source = tombId, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
-        countered gs = Fragmented.digest gs {GameState.counteredWith = Map.singleton islandId (Set.singleton counterLink)} == Fragmented.digest gs
-        exiled gs = Fragmented.digest gs {GameState.exiledWith = Map.singleton islandId exileLink} == Fragmented.digest gs
+        countered gs = Fragmented.digest gs {GameState.links = (GameState.links gs) {Links.counteredWith = Map.singleton islandId (Set.singleton counterLink)}} == Fragmented.digest gs
+        exiled gs = Fragmented.digest gs {GameState.links = (GameState.links gs) {Links.exiledWith = Map.singleton islandId exileLink}} == Fragmented.digest gs
         watch = ReturnWatch.MkReturnWatch {ReturnWatch.ending = ReturnEnding.Leaves tombId, ReturnWatch.zone = Zone.Battlefield, ReturnWatch.link = EntryLink.MkEntryLink {EntryLink.source = tombId, EntryLink.acquisition = Acquisition.Own, EntryLink.resolution = tombId}, ReturnWatch.putter = S.alice}
-        watched gs = Fragmented.digest gs {GameState.movedUntil = Map.singleton islandId watch} == Fragmented.digest gs
+        watched gs = Fragmented.digest gs {GameState.links = (GameState.links gs) {Links.movedUntil = Map.singleton islandId watch}} == Fragmented.digest gs
     Spec.assertEqWith s "CR 733.3 a counter link on the Island is a new state" (countered here) False
     Spec.assertEqWith s "CR 733.3 a counter link on the departed Island is no new state" (countered gone) True
     Spec.assertEqWith s "CR 733.3 an exile link on the Island is a new state" (exiled here) False
@@ -381,7 +382,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         (islandId, here) = S.addPermanent island S.alice gs2
         gone = S.runPure S.identityAnswer here (Event.changeZone Settle.none islandId Zone.Graveyard)
         link source = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
-        recurs source = Fragmented.digest gone {GameState.exiledWith = Map.singleton islandId (link source)} == Fragmented.digest gone
+        recurs source = Fragmented.digest gone {GameState.links = (GameState.links gone) {Links.exiledWith = Map.singleton islandId (link source)}} == Fragmented.digest gone
     Spec.assertEqWith s "CR 733.3 one more card exiled with Colfenor's Urn is a new state" (recurs urnId) False
     Spec.assertEqWith s "CR 733.3 one more exiled with a Cyclopean Tomb is not" (recurs tombId) True
 
@@ -399,13 +400,13 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         adds what with = do
           Spec.assertEqWith s ("CR 733.3 " <> what <> " on the Island is a new state") (Fragmented.digest (with here) == Fragmented.digest here) False
           Spec.assertEqWith s ("CR 733.3 " <> what <> " on the departed Island is no new state") (Fragmented.digest (with gone) == Fragmented.digest gone) True
-    adds "a mana note" (\gs -> gs {GameState.notes = Map.singleton islandId (Map.singleton Acquisition.Own (Noted.NotedMana (Seq.singleton ManaType.Colorless)))})
+    adds "a mana note" (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.singleton islandId (Map.singleton Acquisition.Own (Noted.NotedMana (Seq.singleton ManaType.Colorless)))}})
     adds "a number noted this turn" (\gs -> gs {GameState.turn = (GameState.turn gs) {TurnRegisters.notedThisTurn = Map.singleton islandId (Set.singleton (Acquisition.Own, 4))}})
-    adds "a noted card" (\gs -> gs {GameState.notedCards = Map.singleton islandId (PrintingId.MkPrintingId 0)})
-    adds "a chosen name" (\gs -> gs {GameState.namedCopyChoices = Map.singleton islandId (Map.singleton Acquisition.Own (Set.singleton (CardName.MkCardName (Text.pack "Terror"))))})
-    adds "a haunt" (\gs -> gs {GameState.haunting = Map.singleton islandId tombId})
-    adds "an encoding" (\gs -> gs {GameState.encoded = Map.singleton islandId tombId})
-    adds "an exile pile" (\gs -> gs {GameState.exilePiles = Map.singleton islandId (Timestamp.MkTimestamp 0)})
+    adds "a noted card" (\gs -> gs {GameState.links = (GameState.links gs) {Links.notedCards = Map.singleton islandId (PrintingId.MkPrintingId 0)}})
+    adds "a chosen name" (\gs -> gs {GameState.links = (GameState.links gs) {Links.namedCopyChoices = Map.singleton islandId (Map.singleton Acquisition.Own (Set.singleton (CardName.MkCardName (Text.pack "Terror"))))}})
+    adds "a haunt" (\gs -> gs {GameState.links = (GameState.links gs) {Links.haunting = Map.singleton islandId tombId}})
+    adds "an encoding" (\gs -> gs {GameState.links = (GameState.links gs) {Links.encoded = Map.singleton islandId tombId}})
+    adds "an exile pile" (\gs -> gs {GameState.links = (GameState.links gs) {Links.exilePiles = Map.singleton islandId (Timestamp.MkTimestamp 0)}})
 
   Spec.it s "a player effect re-created in a later event group is no new state" $ do
     let here = Setup.emptyGame S.bothPlayers

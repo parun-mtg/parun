@@ -77,6 +77,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -1631,9 +1632,9 @@ hauntSpec s registry =
       fromExileToGraveyard gs = case Set.toList (GameState.exile gs) of
         [oid] ->
           let (mNew, moved) = S.runPureWith S.identityAnswer gs (Event.changeZoneReturning Settle.none oid Zone.Graveyard)
-              link = Map.lookup oid (GameState.haunting gs)
+              link = Map.lookup oid (Links.haunting (GameState.links gs))
            in case (Foldable.toList mNew, link) of
-                (newId : _, Just hauntedId) -> moved {GameState.haunting = Map.insert newId hauntedId (Map.delete oid (GameState.haunting moved))}
+                (newId : _, Just hauntedId) -> moved {GameState.links = (GameState.links moved) {Links.haunting = Map.insert newId hauntedId (Map.delete oid (Links.haunting (GameState.links moved)))}}
                 _ -> moved
         _ -> gs
       lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
@@ -1650,7 +1651,7 @@ hauntSpec s registry =
               killed = boltAt victimId secondBolt moved
               (placed, after) = settleAndResolve (aimAt (Recipient.ToPlayer S.carol)) killed
           Spec.assertEqWith s "the card is out of exile" (Set.size (GameState.exile moved)) 0
-          Spec.assertEqWith s "and still haunts the Piker" (Map.size (GameState.haunting moved)) 1
+          Spec.assertEqWith s "and still haunts the Piker" (Map.size (Links.haunting (GameState.links moved))) 1
           Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertEqWith s "and no life total moved" (lives after) (Just 20, Just 20, Just 20)
 

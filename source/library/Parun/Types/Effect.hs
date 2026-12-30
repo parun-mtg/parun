@@ -454,7 +454,7 @@ data Effect card ability
     Guess Guess.Guess
   | -- | CR 103.5b: exile the controller's hand, then draw as many as it held before the exile.
     ExileHandThenDraw
-  | -- | CR 607.1 / 607.2e: record this for the source's linked ability to read (GameState.notes).
+  | -- | CR 607.1 / 607.2e: record this for the source's linked ability to read (Links.notes).
     Note NoteKind.NoteKind
   | -- | CR 122.1: one more counter of a kind each already has; Nothing is CR 701.34a's proliferate.
     --
@@ -546,7 +546,7 @@ data Effect card ability
     OfferCast OfferCast.OfferCast
   | -- | CR 707.13: copy cards defined by name, offering the cast, or a token copy, of one.
     OfferNamedCopy OfferNamedCopy.OfferNamedCopy
-  | -- | CR 707.14: copy the card noted for the source (GameState.notedCards) and offer its cast.
+  | -- | CR 707.14: copy the card noted for the source (Links.notedCards) and offer its cast.
     OfferNotedCopy CastOffer.CastOffer
   | -- | CR 601.3: grant permission to play the objects named, for a duration.
     GrantPlayFromExile GrantPlayFromExile.GrantPlayFromExile

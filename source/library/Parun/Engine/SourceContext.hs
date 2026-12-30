@@ -34,6 +34,7 @@ import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -93,12 +94,12 @@ framedWith viewOf choices source gs context =
       -- CR 607.5: only those the abilities doing the reading put there, and
       -- for a delayed ability only those the resolution that created it put
       -- there (CR 603.7, 608.2c: "this way").
-      Filter.sourceEntrants = Map.keysSet (Map.filter (Foldable.any (readsEntrant choices source)) (GameState.enteredWith gs)),
+      Filter.sourceEntrants = Map.keysSet (Map.filter (Foldable.any (readsEntrant choices source)) (Links.enteredWith (GameState.links gs))),
       -- CR 607.5: the same acquisition's counter links.
-      Filter.sourceCountered = Map.filter (not . Set.null) (fmap (Set.map CounterLink.moved . Set.filter (\link -> CounterLink.source link == source && CounterLink.acquisition link == SourceChoices.acquisition choices)) (GameState.counteredWith gs)),
+      Filter.sourceCountered = Map.filter (not . Set.null) (fmap (Set.map CounterLink.moved . Set.filter (\link -> CounterLink.source link == source && CounterLink.acquisition link == SourceChoices.acquisition choices)) (Links.counteredWith (GameState.links gs))),
       -- CR 607.2a / 607.1d: the cards in exile now (CR 400.7) linked to the
       -- source.
-      Filter.sourceExiled = Map.mapMaybe (Game.linkSeenBy source gs) (Map.restrictKeys (GameState.exiledWith gs) (GameState.exile gs)),
+      Filter.sourceExiled = Map.mapMaybe (Game.linkSeenBy source gs) (Map.restrictKeys (Links.exiledWith (GameState.links gs)) (GameState.exile gs)),
       -- CR 406.1: every card in exile, for a group anchor over that pool,
       -- whose nest reads sourceExiled above.
       Filter.exiledViews = Seq.fromList (Maybe.mapMaybe viewOf (Foldable.toList (GameState.exile gs))),

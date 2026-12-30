@@ -24,6 +24,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Phase as Phase
@@ -108,7 +109,7 @@ crown crown_ pid gs =
             (GameEvent.BecameMonarch (Crowned.MkCrowned crown_ pid))
             gs
               { GameState.crowns = Map.insert crown_ pid (GameState.crowns gs),
-                GameState.movedUntil = fmap mark (GameState.movedUntil gs)
+                GameState.links = (GameState.links gs) {Links.movedUntil = fmap mark (Links.movedUntil (GameState.links gs))}
               }
 
 -- CR 726.4: reassign the crown when the monarch leaves the game. Who takes it

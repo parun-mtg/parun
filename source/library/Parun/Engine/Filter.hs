@@ -89,6 +89,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
@@ -1693,7 +1694,7 @@ data Context = MkContext
     commanderCreatureTypes :: Set.Set Subtype.Subtype,
     -- CR 400.7 / 607.5: the objects an effect of the SOURCE's reading abilities
     -- put onto the battlefield, as those objects, for EnteredWithSource (Animate
-    -- Dead's enchant ability). Filled from GameState.enteredWith by
+    -- Dead's enchant ability). Filled from Links.enteredWith by
     -- Parun.Engine.SourceContext; empty in contextFor
     -- below, and the atom then matches nothing. LAZY: filling it scans the
     -- relation.
@@ -1701,7 +1702,7 @@ data Context = MkContext
     -- CR 607.1 / 607.5: which way an effect of the SOURCE's reading abilities
     -- moved counters on each object, as that object, for CounterLinkedToSource
     -- (Cyclopean Tomb). sourceEntrants' twin, filled from
-    -- GameState.counteredWith; empty in contextFor below. LAZY.
+    -- Links.counteredWith; empty in contextFor below. LAZY.
     sourceCountered :: Map.Map ObjectId.ObjectId (Set.Set (CounterLinked.CounterLinked Keyword.Type.Keyword)),
     -- CR 108.3: the OWNER of the SOURCE, for Shares Owner Source (CR 702.140a's
     -- "with the same owner as this spell"). Off Object.owner rather than off
@@ -1790,7 +1791,7 @@ data Context = MkContext
     -- for Noted, which asks the perspective player's. Filled by contextIn;
     -- empty in contextFor, so the atom is vacuously False off a game.
     draftNotes :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)),
-    -- CR 607.2n: GameState.exiledBeforeGame, for IsExiledWithSource's
+    -- CR 607.2n: Links.exiledBeforeGame, for IsExiledWithSource's
     -- WithCardsNamed pile. Filled by contextIn; empty in contextFor.
     exiledBeforeGame :: Map.Map ObjectId.ObjectId CardName.CardName,
     -- CR 109.5: each player (GameState.players), for the Measures atom's Yours
@@ -1947,7 +1948,7 @@ contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, sou
 -- who is still seated (CR 800.5) filled from the state, the facts about the
 -- table a match may ask.
 contextIn :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerRecords = GameState.players gs}
+contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = Links.exiledBeforeGame (GameState.links gs), playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate earlier this turn, a put's putter or

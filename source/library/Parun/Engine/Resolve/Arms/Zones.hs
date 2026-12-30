@@ -147,6 +147,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
@@ -289,7 +290,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                       ReturnWatch.putter = controller
                     }
           Foldable.for_ watched $ \watch ->
-            State.modify' (\g -> g {GameState.movedUntil = Map.insert newId watch (GameState.movedUntil g)})
+            State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.movedUntil = Map.insert newId watch (Links.movedUntil (GameState.links g))}})
           -- CR 400.7 / 607.5: which object's effect put this permanent onto
           -- the battlefield, and with which of its abilities, for
           -- Filter.EnteredWithSource, and which keyword minted that ability, for
@@ -834,7 +835,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
 -- outside the game, and offer their controller the cast of one.
 --
 -- Garth One-Eye's names are chosen among those not yet chosen for this source
--- (Common.chooseNameAmong). The memory is GameState.namedCopyChoices under the
+-- (Common.chooseNameAmong). The memory is Links.namedCopyChoices under the
 -- SOURCE's id and the acquisition the ability came with (CR 607.5,
 -- docs/decisions/a-permanent-copying-garth-one-eye-again-starts-his-list-over.md),
 -- so it holds across a change of control and after the source has left (CR
@@ -856,12 +857,12 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
         | otherwise = do
             gs <- State.get
             let acquisition = Game.readingAcquisition resolving source gs source
-                spent = foldMap (Map.findWithDefault Set.empty acquisition) (Map.lookup source (GameState.namedCopyChoices gs))
+                spent = foldMap (Map.findWithDefault Set.empty acquisition) (Map.lookup source (Links.namedCopyChoices (GameState.links gs)))
             picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (\x -> Set.notMember x spent) listed)
             case picked of
               Nothing -> pure []
               Just name -> do
-                State.modify' $ \g -> g {GameState.namedCopyChoices = Map.insertWith (Map.unionWith Set.union) source (Map.singleton acquisition (Set.singleton name)) (GameState.namedCopyChoices g)}
+                State.modify' $ \g -> g {GameState.links = (GameState.links g) {Links.namedCopyChoices = Map.insertWith (Map.unionWith Set.union) source (Map.singleton acquisition (Set.singleton name)) (Links.namedCopyChoices (GameState.links g))}}
                 found <- Game.lookUpCard name
                 (Maybe.maybeToList found <>) <$> unchosen listed (n - 1)
    in do
@@ -887,7 +888,7 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
 offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CastOffer.CastOffer -> Game.Type.Game ()
 offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
   gs <- State.get
-  Foldable.for_ (Map.lookup source (GameState.notedCards gs)) $ \printingId ->
+  Foldable.for_ (Map.lookup source (Links.notedCards (GameState.links gs))) $ \printingId ->
     offerOutsideCopy (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) controller [printingId] offer CopyChoice.CastOne
 
 -- CR 601.3: write the standing permission onto every object the ObjectRef names

@@ -82,6 +82,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.Mana as Mana
@@ -345,13 +346,13 @@ alike pcs stamps gs x y =
       sameSample :: (Eq v) => Map.Map ObjectId.ObjectId v -> Bool
       sameSample m = Map.lookup a m == Map.lookup b m
       namesOne candidate = Set.member a (BattlefieldCandidate.attached candidate) == Set.member b (BattlefieldCandidate.attached candidate)
-      -- CR 305.1's GameState.cardsPlayed is never cleared, so it keys every
+      -- CR 305.1's Links.cardsPlayed is never cleared, so it keys every
       -- permanent a play made; its one reader (Quantity.PlayedBy) asks only
       -- WHO played the object, so it is compared rather than searched too.
       sameSamples =
         sameSample (Snapshots.controlSample (GameState.snapshots gs))
           && sameSample (Snapshots.controlBarred (GameState.snapshots gs))
-          && sameSample (GameState.cardsPlayed gs)
+          && sameSample (Links.cardsPlayed (GameState.links gs))
           && Foldable.all (\m -> sameSample m && Foldable.all namesOne m) (Map.elems (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)))
    in loneProjected x == loneProjected y
         && sameObject
@@ -422,8 +423,9 @@ representatives picked pcs gs candidates =
 -- not search.
 --
 -- The lists here, in namedByRelation and in namedByStored are HAND-KEPT, and
--- nothing forces a new GameState field into any of them. The fields NOT read
--- anywhere in this module, and why each is safe to leave unread:
+-- nothing forces a new GameState field into any of them, but for a link map
+-- (namedByLink). The fields NOT read anywhere in this module, and why each is
+-- safe to leave unread:
 --
 -- - The zones and GameState.objects hold every object symmetrically, and what
 --   one object says about another is namedByAnother's question.
@@ -449,7 +451,7 @@ representatives picked pcs gs candidates =
 -- - Snapshots.handSights is bookkeeping, as Object.exposed is: who has seen a
 --   card changes no rule's answer
 --   (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
--- - GameState.damagePreventedBy is read only for the source of the ability
+-- - Links.damagePreventedBy is read only for the source of the ability
 --   resolving, a spell already gone from the stack.
 -- - TurnRegisters.drawsThisTurn names cards, and is read here through the two
 --   views (Filter.LeftLibraryThisTurn).
@@ -461,7 +463,7 @@ representatives picked pcs gs candidates =
 --   TurnRegisters.activatedThisTurn and Object.activatedOnce.
 --   TurnRegisters.couldAttackThisTurn is read through the same two views.
 -- - Snapshots.controlSample (CR 603.2), Snapshots.controlBarred,
---   Snapshots.battlefieldWhenTriggered (CR 603.10) and GameState.cardsPlayed
+--   Snapshots.battlefieldWhenTriggered (CR 603.10) and Links.cardsPlayed
 --   (CR 305.1) are keyed by permanents alike, so objects COMPARES the two
 --   entries in each, and searches only a sample's attachers.
 -- - GameState.parkedTurns holds each parked Grand Melee turn's copy of the turn
@@ -811,14 +813,14 @@ affectedNames oid source gs affected = case affected of
 --
 -- - GameState.phasedOut (CR 702.26b): the value may hold a CR 610.4 row's event
 --   that phases it in.
--- - GameState.movedUntil (CR 610.3), keyed by the object a move with a duration
+-- - Links.movedUntil (CR 610.3), keyed by the object a move with a duration
 --   put in another zone: the value holds the event that brings it back. A
 --   source it names IS on the battlefield while the watch stands, so a
 --   permanent that owes an exiled card its return is not interchangeable with
 --   one that owes nothing.
--- - GameState.enteredWith (CR 400.7): the values name the sources whose effects
+-- - Links.enteredWith (CR 400.7): the values name the sources whose effects
 --   put the permanent onto the battlefield or assimilated it.
--- - GameState.counteredWith (CR 607.1): the values name the sources whose
+-- - Links.counteredWith (CR 607.1): the values name the sources whose
 --   effects moved counters on the object.
 -- - The per-object budgets and notes, keyed by the object each is about, and
 --   the logs, including each player's own last turn's attacks
@@ -832,25 +834,16 @@ affectedNames oid source gs affected = case affected of
 -- The haunting arm's VALUE side is proved by the scenario "an Elf a haunting
 -- card in exile haunts is a candidate of its own"
 -- (data/scenarios/mana-source/), the last turn's attacks by halls-of-mist's
--- ...-a-distinct-mana-source, and GameState.notes' by
+-- ...-a-distinct-mana-source, and Links.notes' by
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
 -- The rest are regression fences: do not read a green suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
-  let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
-      relates names = Foldable.any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
-      keyed :: Map.Map ObjectId.ObjectId v -> Bool
+  let keyed :: Map.Map ObjectId.ObjectId v -> Bool
       keyed = Map.member oid
       parked = Map.elems (GameState.parkedTurns gs)
-   in relates phasedOutNames (GameState.phasedOut gs)
-        || relates returnWatchNames (GameState.movedUntil gs)
-        || relates Set.singleton (GameState.haunting gs)
-        || relates Set.singleton (GameState.encoded gs)
-        || relates (\link -> Binding.linkHolders link <> ExileLink.tokens link) (GameState.exiledWith gs)
-        || relates pileNames (GameState.exilePiles gs)
-        || keyed (GameState.exiledBeforeGame gs)
-        || relates (Set.map EntryLink.source) (GameState.enteredWith gs)
-        || relates (Set.map CounterLink.source) (GameState.counteredWith gs)
+   in relates oid phasedOutNames (GameState.phasedOut gs)
+        || namedByLink oid (GameState.links gs)
         || keyed (TurnRegisters.activatedThisTurn (GameState.turn gs))
         -- CR 610.3a: keyed by a stack object, which is never a candidate.
         || keyed (TurnRegisters.stackedIn (GameState.turn gs))
@@ -858,9 +851,6 @@ namedByRelation oid gs =
         || keyed (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.notedThisTurn (GameState.turn gs))
-        || keyed (GameState.namedCopyChoices gs)
-        || keyed (GameState.notedCards gs)
-        || keyed (GameState.notes gs)
         || maybe False keyed (Scratch.keptFaceDown (GameState.scratch gs))
         || maybe False (Foldable.elem oid) (Scratch.announcedTops (GameState.scratch gs))
         || maybe False (Foldable.elem oid) (Scratch.actionTops (GameState.scratch gs))
@@ -912,6 +902,30 @@ namedByRelation oid gs =
         || Foldable.any (producedBy oid) (Map.elems (GameState.manaPool gs))
         || Foldable.any (producedBy oid . Object.manaSpent) (Map.elems (GameState.objects gs))
 
+-- namedByRelation's question of the link maps, matched by position so that a new
+-- one is an arity error here.
+namedByLink :: ObjectId.ObjectId -> Links.Links -> Bool
+namedByLink oid links = case links of
+  -- `alike` compares cardsPlayed, and `quiet` says why damagePreventedBy goes
+  -- unread.
+  Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices _cardsPlayed _damagePreventedBy ->
+    relates oid returnWatchNames movedUntil
+      || relates oid Set.singleton haunting
+      || relates oid Set.singleton encoded
+      || relates oid (\link -> Binding.linkHolders link <> ExileLink.tokens link) exiledWith
+      || relates oid (Set.map EntryLink.source) enteredWith
+      || relates oid (Set.map CounterLink.source) counteredWith
+      || relates oid pileNames exilePiles
+      || Map.member oid exiledBeforeGame
+      || Map.member oid notes
+      || Map.member oid notedCards
+      || Map.member oid namedCopyChoices
+
+-- Whether a relation's row names the object: by its key, or by an id `names`
+-- finds in its value.
+relates :: ObjectId.ObjectId -> (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
+relates oid names = Foldable.any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
+
 -- Does some unit of this mana name the object as its producer?
 producedBy :: ObjectId.ObjectId -> Mana.Mana -> Bool
 producedBy oid = Foldable.any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
@@ -930,7 +944,7 @@ phasedOutNames row = case row of
   PhasedOut.Orphaned _under -> Set.empty
   PhasedOut.Until _under ending _phasesIn -> foldMap endingNames ending
 
--- The objects a GameState.movedUntil row names beyond its key: CR 610.3's
+-- The objects a Links.movedUntil row names beyond its key: CR 610.3's
 -- source, whose leaving the battlefield ends the move, and CR 607.5's, whose
 -- effect made it (a CR 726 crowning watch's ending names none). Positional for
 -- phasedOutNames' reason.
@@ -947,7 +961,7 @@ endingNames ending = case ending of
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
   ReturnEnding.Planeswalked left _due -> foldMap Set.singleton left
 
--- The objects a GameState.exilePiles row names beyond its key: none. Its value is
+-- The objects a Links.exilePiles row names beyond its key: none. Its value is
 -- CR 406.4's pile stamp, which names a pile rather than an object. Positional for
 -- phasedOutNames' reason.
 pileNames :: Timestamp.Timestamp -> Set.Set ObjectId.ObjectId
@@ -1028,7 +1042,7 @@ declaredBeforeThisTurn gs pid =
 -- this object, as the attacker, the planeswalker or battle attacked, the
 -- blocker, or the creature blocked. The last is read apart from the
 -- attacker's declaration: a creature attacking without being declared (CR
--- 508.4) and then blocked has no other row here, and GameState.enteredWith
+-- 508.4) and then blocked has no other row here, and Links.enteredWith
 -- cannot tell two such put by one source apart. A fence: no board in the
 -- suite reaches it.
 declaredEarlierNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool

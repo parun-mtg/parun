@@ -452,7 +452,7 @@ exiledCard = SlotName.MkSlotName (Text.pack "thatExiledCard")
 -- CR 702.167c: the reserved slot for a CostComponent.ExileMaterials payment's
 -- EXILE incarnations, exiledCard's reason. Parun.Engine.Resolve.Arms.Zones's
 -- MoveToZone arm links each card still in exile to the permanent the craft
--- ability returns (GameState.exiledWith).
+-- ability returns (Links.exiledWith).
 craftMaterials :: SlotName.SlotName
 craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 
@@ -560,7 +560,7 @@ delayedAsRead reader declared = case pairOf reader of
 -- | CR 607.2a / 607.5: whether `link`, as `src` sees it (linkAsSeenBy), files
 -- its card against `src` in `pile`, as a reader named `reader` that came with
 -- `acquisition` means it. THE one membership test every reader of
--- GameState.exiledWith goes through (Parun.Engine.Game.linkedPile).
+-- Links.exiledWith goes through (Parun.Engine.Game.linkedPile).
 --
 -- Only a link filed under the reader's own acquisition: a pair a copy effect
 -- brought is linked to no ability the object had before (CR 607.5).
@@ -591,7 +591,7 @@ isLinkedExile reader acquisition pile src link =
     ExiledPile.CraftMaterials -> ExileLink.ability link == Just craftLink
     ExiledPile.OfCreator -> ExileLink.ability link == Just creatorLink && Maybe.isNothing (pairOf reader)
     -- CR 607.2n links by name, not by object: Game.linkedPile reads that pile
-    -- off GameState.exiledBeforeGame, and no ExileLink is filed for it.
+    -- off Links.exiledBeforeGame, and no ExileLink is filed for it.
     ExiledPile.WithCardsNamed _ -> False
 
 -- | CR 607.2a / 607.1d: `link` as the abilities of `src` read it, `creator`

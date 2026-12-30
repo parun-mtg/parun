@@ -28,6 +28,7 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -138,7 +139,7 @@ referTo :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Game
 referTo oldId newId gs =
   gs
     { GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap (reanchor oldId (Set.singleton newId)) (StoredEffects.continuousEffects (GameState.stored gs)), StoredEffects.replacements = fmap (rewatch oldId newId) (StoredEffects.replacements (GameState.stored gs))},
-      GameState.exiledWith = fmap (relink oldId newId) (GameState.exiledWith gs)
+      GameState.links = (GameState.links gs) {Links.exiledWith = fmap (relink oldId newId) (Links.exiledWith (GameState.links gs))}
     }
 
 -- carryOver's CR 607.2q half: a card exiled to pay the cost of a permanent spell
@@ -303,7 +304,7 @@ unenter unentered oid newId gs =
                 Snapshots.stackArchive = restore (Snapshots.stackArchive . GameState.snapshots) (Snapshots.stackArchive (GameState.snapshots placed))
               },
           GameState.stored = (GameState.stored placed) {StoredEffects.continuousEffects = Maybe.mapMaybe unanchor (StoredEffects.continuousEffects (GameState.stored placed)), StoredEffects.replacements = fmap (rewatch newId oid . reenter newId oid) (StoredEffects.replacements (GameState.stored placed))},
-          GameState.exiledWith = fmap (relink newId oid) (GameState.exiledWith placed)
+          GameState.links = (GameState.links placed) {Links.exiledWith = fmap (relink newId oid) (Links.exiledWith (GameState.links placed))}
         }
 
 -- CR 122.2: `arriving`, what the object `oid` becomes as it moves, with the

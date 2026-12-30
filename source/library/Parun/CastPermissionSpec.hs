@@ -56,6 +56,7 @@ import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Moved as Moved
@@ -947,7 +948,7 @@ dawnhandBoard s registry giantPlusOne active = do
       pikerId,
       giantId,
       counted
-        { GameState.exiledWith = Map.fromList [(linked, link), (bobs, link)],
+        { GameState.links = (GameState.links counted) {Links.exiledWith = Map.fromList [(linked, link), (bobs, link)]},
           GameState.turn =
             (GameState.turn counted)
               { TurnRegisters.phase = Phase.PrecombatMain,
@@ -1105,7 +1106,7 @@ uriangerBoard s registry caster = do
       link = ExileLink.MkExileLink {ExileLink.source = uriangerId, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
       ready =
         g4
-          { GameState.exiledWith = Map.singleton shown link,
+          { GameState.links = (GameState.links g4) {Links.exiledWith = Map.singleton shown link},
             GameState.turn =
               (GameState.turn g4)
                 { TurnRegisters.phase = Phase.PrecombatMain,

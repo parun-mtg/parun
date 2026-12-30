@@ -50,6 +50,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
@@ -432,7 +433,7 @@ restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.Letter -> Game.restoreChoice Chosen.Number acquisition oid before
   -- Every card `oid` exiled under the acquisition, whichever pile was offered.
   ChosenQuality.ExiledCard _ _ -> \gs ->
-    let mine = Map.keysSet (Map.filter (\link -> ExileLink.source link == oid && ExileLink.acquisition link == acquisition) (GameState.exiledWith gs))
-        marked = Map.keysSet (Map.filter ExileLink.chosen (Map.restrictKeys (GameState.exiledWith before) mine))
+    let mine = Map.keysSet (Map.filter (\link -> ExileLink.source link == oid && ExileLink.acquisition link == acquisition) (Links.exiledWith (GameState.links gs)))
+        marked = Map.keysSet (Map.filter ExileLink.chosen (Map.restrictKeys (Links.exiledWith (GameState.links before)) mine))
      in Game.markChosenExile mine (Set.lookupMin marked) gs
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before

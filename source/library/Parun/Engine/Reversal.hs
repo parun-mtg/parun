@@ -35,6 +35,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.History as History
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
@@ -290,9 +291,9 @@ withoutAnnouncement before entry between closed =
         outsideCopies <- setOf GameState.outsideCopies
         outsideFinds <- mapOf GameState.outsideFinds
         copyStandIns <- mapOf GameState.copyStandIns
-        namedCopyChoices <- mapOf GameState.namedCopyChoices
-        notedCards <- mapOf GameState.notedCards
-        notes <- mapOf GameState.notes
+        namedCopyChoices <- mapOf (Links.namedCopyChoices . GameState.links)
+        notedCards <- mapOf (Links.notedCards . GameState.links)
+        notes <- mapOf (Links.notes . GameState.links)
         nextPrintingId <- newest (Bookkeeping.nextPrintingId . GameState.bookkeeping)
         nextTimestamp <- newest (Bookkeeping.nextTimestamp . GameState.bookkeeping)
         sinceQuestion <- newest (Bookkeeping.sinceQuestion . GameState.bookkeeping)
@@ -306,7 +307,7 @@ withoutAnnouncement before entry between closed =
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
         turnOrderReversedByStatic <- one (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
         landsPlayed <- mapOf GameState.landsPlayed
-        cardsPlayed <- mapOf GameState.cardsPlayed
+        cardsPlayed <- mapOf (Links.cardsPlayed . GameState.links)
         drawsThisTurn <- mapOf (TurnRegisters.drawsThisTurn . GameState.turn)
         keptFaceDown <- one (Scratch.keptFaceDown . GameState.scratch)
         announcedTops <- one (Scratch.announcedTops . GameState.scratch)
@@ -341,19 +342,19 @@ withoutAnnouncement before entry between closed =
         -- Written only at the turn handoff, which no announcement spans, so the
         -- three agree; taken rather than compared, which would walk the game.
         pastTurns <- newest (History.pastTurns . GameState.history)
-        damagePreventedBy <- mapOf GameState.damagePreventedBy
+        damagePreventedBy <- mapOf (Links.damagePreventedBy . GameState.links)
         expiredLastTurns <- setOf (History.expiredLastTurns . GameState.history)
         resolvedNames <- mapOf (History.resolvedNames . GameState.history)
         -- Written only as another game ends, which no announcement spans.
         endedGames <- newest (History.endedGames . GameState.history)
-        movedUntil <- mapOf GameState.movedUntil
-        haunting <- mapOf GameState.haunting
-        encoded <- mapOf GameState.encoded
-        exiledWith <- mapOf GameState.exiledWith
-        enteredWith <- mapOfSets GameState.enteredWith
-        counteredWith <- mapOfSets GameState.counteredWith
-        exilePiles <- mapOf GameState.exilePiles
-        exiledBeforeGame <- mapOf GameState.exiledBeforeGame
+        movedUntil <- mapOf (Links.movedUntil . GameState.links)
+        haunting <- mapOf (Links.haunting . GameState.links)
+        encoded <- mapOf (Links.encoded . GameState.links)
+        exiledWith <- mapOf (Links.exiledWith . GameState.links)
+        enteredWith <- mapOfSets (Links.enteredWith . GameState.links)
+        counteredWith <- mapOfSets (Links.counteredWith . GameState.links)
+        exilePiles <- mapOf (Links.exilePiles . GameState.links)
+        exiledBeforeGame <- mapOf (Links.exiledBeforeGame . GameState.links)
         extraTurns <- listOf GameState.extraTurns
         awaitingExtraTurns <- listOf GameState.awaitingExtraTurns
         -- Written at the turn handoff and by a departure, neither of which an
@@ -564,13 +565,9 @@ withoutAnnouncement before entry between closed =
               GameState.outsideCopies = outsideCopies,
               GameState.outsideFinds = outsideFinds,
               GameState.copyStandIns = copyStandIns,
-              GameState.namedCopyChoices = namedCopyChoices,
-              GameState.notedCards = notedCards,
-              GameState.notes = notes,
               GameState.loopInvolvement = loopInvolvement,
               GameState.drewFromEmpty = drewFromEmpty,
               GameState.landsPlayed = landsPlayed,
-              GameState.cardsPlayed = cardsPlayed,
               GameState.revealedTops = revealedTops,
               GameState.departedThisTurn = departedThisTurn,
               GameState.history =
@@ -586,15 +583,22 @@ withoutAnnouncement before entry between closed =
               GameState.crowns = crowns,
               GameState.initiative = initiative,
               GameState.daytime = daytime,
-              GameState.damagePreventedBy = damagePreventedBy,
-              GameState.movedUntil = movedUntil,
-              GameState.haunting = haunting,
-              GameState.encoded = encoded,
-              GameState.exiledWith = exiledWith,
-              GameState.enteredWith = enteredWith,
-              GameState.counteredWith = counteredWith,
-              GameState.exilePiles = exilePiles,
-              GameState.exiledBeforeGame = exiledBeforeGame,
+              GameState.links =
+                Links.MkLinks
+                  { Links.movedUntil = movedUntil,
+                    Links.haunting = haunting,
+                    Links.encoded = encoded,
+                    Links.exiledWith = exiledWith,
+                    Links.enteredWith = enteredWith,
+                    Links.counteredWith = counteredWith,
+                    Links.exilePiles = exilePiles,
+                    Links.exiledBeforeGame = exiledBeforeGame,
+                    Links.notes = notes,
+                    Links.notedCards = notedCards,
+                    Links.namedCopyChoices = namedCopyChoices,
+                    Links.cardsPlayed = cardsPlayed,
+                    Links.damagePreventedBy = damagePreventedBy
+                  },
               GameState.extraTurns = extraTurns,
               GameState.awaitingExtraTurns = awaitingExtraTurns,
               GameState.turnMarkers = turnMarkers,
