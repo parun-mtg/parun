@@ -142,13 +142,6 @@
                           "ref": {
                             "type": "ChosenCardFromAmong",
                             "value": {
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              },
                               "filter": {
                                 "type": "HasKeywordFamily",
                                 "value": "Kicker"
@@ -156,7 +149,7 @@
                               "slot": "looked"
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "taken"
                         }
                       },
                       {
@@ -164,12 +157,15 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "taken"
                           },
                           "zone": "Hand"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   },
                   {
                     "effects": [

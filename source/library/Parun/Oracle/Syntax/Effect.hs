@@ -281,6 +281,7 @@ commands mood =
     Counters.kindred,
     Lending.lending,
     Grammar.only Control.exchanged,
+    Control.restored,
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
     Grammar.only Library.returned,

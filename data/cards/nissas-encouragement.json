@@ -41,21 +41,8 @@
                       ],
                       "destination": "RevealThenHand",
                       "filter": {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "HasName",
-                            "value": "Forest"
-                          },
-                          {
-                            "type": "HasName",
-                            "value": "Brambleweft Behemoth"
-                          },
-                          {
-                            "type": "HasName",
-                            "value": "Nissa, Genesis Mage"
-                          }
-                        ]
+                        "type": "And",
+                        "value": []
                       },
                       "owner": {
                         "type": "Relative",
