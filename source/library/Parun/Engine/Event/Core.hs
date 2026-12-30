@@ -91,7 +91,6 @@ import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
@@ -142,7 +141,6 @@ import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryAct as EntryAct
-import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryExtent as EntryExtent
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOption as EntryOption
@@ -157,12 +155,10 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InstructionR as InstructionR
@@ -217,6 +213,7 @@ import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -804,7 +801,7 @@ apply settle batch applied batchPrevented candidate event =
           -- mints on arrival. Here because that is where the loop already has it in
           -- hand, and because Nexus of Fate's "reveal Nexus of Fate and shuffle it
           -- into its owner's library instead" reads in that order -- not because
-          -- nowhere else could: changeZoneAttaching still holds `oid` before
+          -- nowhere else could: changeZoneWithCause still holds `oid` before
           -- placeObject, and with no reveal trigger and no row that cancels a zone
           -- change in the pool, the two placements are observationally identical
           -- today. The shuffle half genuinely cannot be here; see resolveZoneChange.
@@ -1538,7 +1535,7 @@ apply settle batch applied batchPrevented candidate event =
       -- you control it could be attached to. If you do, it enters attached to
       -- that creature" (Grifter's Blade).
       --
-      -- Not CR 303.4f's branch in changeZoneAttaching: this is the card's own
+      -- Not CR 303.4f's branch in changeZoneWithCause: this is the card's own
       -- static ability, ordered against the entry's other replacements and
       -- copied with the card (CR 707.5). With no candidate the Equipment enters
       -- unattached (CR 301.5e).
@@ -2073,7 +2070,7 @@ apply settle batch applied batchPrevented candidate event =
       -- finishes before the Moved event is recorded, so no trigger scan or
       -- state-based action sees the interim front face.
       --
-      -- Unguarded against an instant or sorcery back face: changeZoneAttaching
+      -- Unguarded against an instant or sorcery back face: changeZoneWithCause
       -- reads the face this writes and unmakes the entry (CR 701.27j, 304.4,
       -- 307.4; showsInstantBackFace).
       EntryRewrite.EntersTransformed -> do
@@ -2886,7 +2883,7 @@ apply settle batch applied batchPrevented candidate event =
               (_ : _ : _, CardSelection.AtRandom) -> Game.honourShuffle passed <$> Game.ask (Prompt.Shuffle passed)
               _ -> pure passed
             Foldable.for_ (reverse ordered) $ \oid ->
-              changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+              changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Library) {Relocation.position = LibraryPosition.Bottom}
             pure Nothing
       -- CR 614.1a: Alhammarret's Archive's "draw two cards instead". The draw is
       -- cancelled (CR 614.6) and an instruction to draw N made by the player the
@@ -2942,7 +2939,7 @@ apply settle batch applied batchPrevented candidate event =
               KeepOneOfTop.GraveyardOther -> 2
             looked = List.genericTake count (Game.cardsIn Zone.Library pid gs)
             bottom oid =
-              changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+              changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Library) {Relocation.position = LibraryPosition.Bottom}
         Foldable.traverse_ (Reveal.look pid) looked
         chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source) pid looked
         let rest = filter ((/= chosen) . Just) looked
@@ -3706,7 +3703,7 @@ runEntry door seat diverting origin given oid = do
         State.modify' Game.endEntryEvent
       -- CR 614.17d: which entry prohibitions apply is read off the permanent as
       -- it would exist on the battlefield, not off the card in its previous
-      -- zone as changeZoneAttaching's gate does. Asked before the loop too,
+      -- zone as changeZoneWithCause's gate does. Asked before the loop too,
       -- since CR 614.17c lets no other replacement modify an entry that can't
       -- happen, and again after it, since what the loop applied (Clone's copy,
       -- CR 707.5) counts. Proved by data/scenarios/entry-restriction's Worms of
@@ -4126,7 +4123,7 @@ changeZoneInBatch settle asOf oid requestedDest = Monad.void (changeZoneInBatchR
 -- search's and a surveil's batches (Resolve.Effect.putFound, applySurveil) for
 -- the cards they moved.
 changeZoneInBatchReturning :: Settle.Settle -> GameState.GameState -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneInBatchReturning settle asOf oid requestedDest = changeZoneAttaching settle (Just asOf) Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+changeZoneInBatchReturning settle asOf oid requestedDest = changeZoneWithCause settle Nothing (Relocation.plain oid requestedDest) {Relocation.asOf = Just asOf}
 
 -- CR 608.2f / 610.3d: move every member of `moves` under the rules' defaults as
 -- one event, answering each member's CR 400.7 ids in order: one
@@ -4160,7 +4157,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
       -- (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md).
       step (sofar, acc) (oid, dest) = do
         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
-        new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
+        new <- puttingBy (Map.lookup oid putters) (changeZoneWithCause settle Nothing (Relocation.plain oid dest) {Relocation.asOf = Just before, Relocation.batch = sofar})
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar new, (oid, new) : acc)
   ordered <- Record.orderEntries (const Nothing) (Set.fromList entering) entering
@@ -4235,46 +4232,7 @@ revealedLeaving lkiPrinted gs lki logged oid =
 -- leaving the battlefield (CR 713.8); empty when the id is unknown or the CR
 -- 616.1 loop cancelled the move.
 changeZoneReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
-
--- changeZoneReturning with an attachment seed: CR 303.4 makes attachment part
--- of entering, and the CR 614.1c entry loop and the Moved event both run before
--- this returns. The CR 701.3a attachment event is read off the seed
--- (data/scenarios/card-trigger's "CR 608.3c whole card: casting Pacifism on the
--- Elemental creates two Saprolings" proves it). An Aura with no seed is CR
--- 303.4f's, asked in the body.
---
--- `asOf` and `batch` are applyReplacementsIn's. `tapped`, `facing` and
--- `flipped` are CR 110.5b's statuses; `entering` CR 122.6a's counters; `under`
--- the default controller (CR 110.2a, 405.4), Nothing for the owner; `shown` CR
--- 709.3's chosen half or CR 712.10's carried face; `position` CR 401.2's end of
--- a library; `concealed` CR 406.3's "exiled face down".
---
--- `carrying` is CR 400.7a's exception (Carry.carryOver), gated on a battlefield
--- destination rather than on `dest == requestedDest`: only there does the spell
--- become a permanent.
---
--- `resolving` is CR 608.2n's own move: it rides the proposed event for a
--- redirect watching "as it resolves" (ZoneChangePattern.duringResolution) and
--- is stamped on the Moved event, whatever the destination.
---
--- `position` needs no `dest == requestedDest` gate, unlike `face` and `facing`
--- below: it is inert everywhere but a library, so a CR 616.1 redirect AWAY from
--- one drops it for free, and a redirect INTO one from a move that named no
--- position carries the default -- which is the right answer, since nothing said
--- top. A redirect that DOES state an end (Library of Leng's "on top of your
--- library") restates it on the proposed event, and the settled end is placed.
---
--- `discarded` is CR 701.9a's cause, Nothing for every door but
--- discardReturning; it rides the proposed event so a redirect watching a
--- discard (ZoneChangePattern.whenDiscarded) sees it.
---
--- `defining` is CR 611.2e's effects, each with its source: empty for every
--- door but changeZoneEntering, and stored only on a battlefield arrival.
---
--- `settle` is runEntry's, which every door carries.
-changeZoneAttaching :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing Nothing
+changeZoneReturning settle oid requestedDest = changeZoneWithCause settle Nothing (Relocation.plain oid requestedDest)
 
 -- CR 704.8 / 608.2f: the board `oid`'s move in a batch is judged on: the one
 -- the batch began on where it holds the object, else the live one.
@@ -4283,11 +4241,35 @@ batchBoard oid asOf gs = case asOf of
   Just before | Maybe.isJust (Game.lookupObject oid before) -> before
   _ -> gs
 
--- changeZoneAttaching with what only one door each states: `discarded`, and
--- changeZoneEnteringIn's `tappedIf`, EntryRiders.tappedIf's condition, and
--- `seat`, Entry.seatEnteringAura's.
-changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
+-- The funnel under every changeZone door: the CR 614.1c entry loop and the Moved
+-- event both run before this returns. The CR 701.3a attachment event is read off
+-- Relocation.host (data/scenarios/card-trigger's "CR 608.3c whole card: casting
+-- Pacifism on the Elemental creates two Saprolings" proves it).
+--
+-- `settle` is runEntry's. `seat` is Entry.seatEnteringAura's, given by
+-- changeZoneEnteringIn alone, and no field: a function has no Eq or Show.
+changeZoneWithCause :: Settle.Settle -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Relocation.Relocation -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+changeZoneWithCause settle seat relocation = do
+  let Relocation.MkRelocation
+        { Relocation.object = oid,
+          Relocation.to = requestedDest,
+          Relocation.position = requestedPosition,
+          Relocation.asOf = asOf,
+          Relocation.batch = batch,
+          Relocation.host = seed,
+          Relocation.tapped = tapped,
+          Relocation.tappedIf = tappedIf,
+          Relocation.counters = entering,
+          Relocation.under = under,
+          Relocation.shown = shown,
+          Relocation.facing = facing,
+          Relocation.flipped = flipped,
+          Relocation.exiledFaceDown = concealed,
+          Relocation.carrying = carrying,
+          Relocation.resolving = resolving,
+          Relocation.discarded = discarded,
+          Relocation.characteristics = defining
+        } = relocation
   yielded <- Set.member oid <$> Entry.contestedKept [oid]
   -- CR 110.2a: the door's putter, read before runEntry consumes it.
   putting <- State.gets (Scratch.putting . GameState.scratch)
@@ -5137,7 +5119,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       -- (dont-blink-shuffles-the-library-a-blinked-creature-goes-into).
                       Just (EntryRefusal.Diverted zone end shuffles) -> do
                         State.modify' (Carry.unenter unentered oid newId)
-                        landed <- changeZoneWithCause settle discarded Nothing Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        landed <- changeZoneWithCause settle Nothing (Relocation.plain oid zone) {Relocation.position = end, Relocation.asOf = asOf, Relocation.batch = batch, Relocation.resolving = resolving, Relocation.discarded = discarded}
                         Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Library.shuffleForEntry pid))
                         pure landed
                     -- CR 614.6 / 608.2f: a card an entry sent elsewhere was where
@@ -5275,7 +5257,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         -- One object left, `oid`: only a meld's entry departs more.
                         Moved.otherDepartures = Seq.empty,
                         -- A spell's own resolution move: CR 608.2n's, where `resolving`
-                        -- is True only at changeZoneResolvingReturning's door, and CR
+                        -- is True only at Parun.Engine.Resolve's own move, and CR
                         -- 608.3's onto the battlefield, Parun.Engine.Stack's Carried.
                         Moved.duringResolution = resolving || (carrying == CarryOver.Carried && dest == Zone.Battlefield),
                         Moved.sightLeaving = sightLeaving,
@@ -5693,7 +5675,7 @@ discardPermitted settle cause announcedX pid oid before = do
   -- READ BEFORE THE MOVE: CR 400.7 deletes this incarnation, so the hand card's
   -- own keywords are unreadable by the time the funnel returns.
   let madness = Keyword.madnessCosts (Projection.handMintingKeywordsOf oid before)
-  moved <- changeZoneWithCause settle (Just cause) Nothing Nothing Nothing Set.empty oid Zone.Graveyard LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+  moved <- changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Graveyard) {Relocation.discarded = Just cause}
   after <- State.get
   -- CR 702.35a's "exiled this way": which redirect the CR 616.1 loop applied,
   -- not where the card wound up. GameState.exiledWith records the object whose

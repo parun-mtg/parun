@@ -42,7 +42,7 @@ data Snapshots state = MkSnapshots
     -- files the object as that effect copies it (Parun.Engine.Resolve.applyEpic
     -- files the spell without its own ability, CR 702.50a); the zone-change
     -- funnel files whatever is left unfiled as it leaves the stack
-    -- (Parun.Engine.Event.Core.changeZoneAttaching); and
+    -- (Parun.Engine.Event.Core.changeZoneWithCause); and
     -- Parun.Engine.Game.cease files an ability as it ceases. Grows for the
     -- whole game, as `lastKnown` does.
     stackArchive :: !(Map.Map ObjectId.ObjectId Object.Object),

@@ -124,7 +124,7 @@ unlinkEntryExiles oid gs =
 
 -- CR 303.4f for an object that is an Aura only once its entry loop has run
 -- (Copy Enchantment, CR 707.5, 614.12a) or only once it is placed, under CR
--- 611.2e's entry rider (Bronzehide Lion). changeZoneAttaching's gate asks the
+-- 611.2e's entry rider (Bronzehide Lion). changeZoneWithCause's gate asks the
 -- same question BEFORE the move, of an object already an Aura; this asks it of
 -- whatever entered unattached, through the projection, where the copy the loop
 -- stamped lives.
@@ -154,7 +154,7 @@ seatEnteringAura seat batch oid = do
       chosen <- case seat of
         Nothing -> Attach.chooseEntryHost controller oid hosts
         Just choose -> choose oid board hosts
-      -- THE TAG the enchant slot produced, for changeZoneAttaching's reason:
+      -- THE TAG the enchant slot produced, for changeZoneWithCause's reason:
       -- Sba.stillLegalEnchant compares the (pool, tag) pair.
       case chosen >>= \h -> Attach.entryAttachmentFor controller oid h board of
         Nothing -> pure False

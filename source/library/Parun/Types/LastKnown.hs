@@ -38,7 +38,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- | CR 608.2h: what an object WAS, filed under the id it had while it existed.
 -- Written by the one zone-change funnel
--- (Parun.Engine.Event.Core.changeZoneAttaching) as the object ceases, from the
+-- (Parun.Engine.Event.Core.changeZoneWithCause) as the object ceases, from the
 -- same pre-move state the GameEvent.Moved snapshot is taken against.
 --
 -- More than the projected characteristics, because control, counters,

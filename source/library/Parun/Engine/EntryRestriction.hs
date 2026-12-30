@@ -6,7 +6,7 @@
 --
 -- Parun.Engine.Event.Core.runEntry asks of the permanent as it would exist on
 -- the battlefield (CR 614.17d), before and after CR 616.1's entry loop.
--- Parun.Engine.Event.Core.changeZoneAttaching, the funnel every battlefield
+-- Parun.Engine.Event.Core.changeZoneWithCause, the funnel every battlefield
 -- MOVE reaches, asks of the card in the zone it is leaving (Grafdigger's Cage's
 -- ruling). CR 111.5's token takes no move, so Event.createTokens asks
 -- separately, passing Zone.Battlefield as the origin.
@@ -35,7 +35,7 @@ import qualified Parun.Types.Zone as Zone
 -- why the affected set is read against the FULL projection.
 --
 -- `origin` is passed in rather than read off the object:
--- Parun.Engine.Event.Core.changeZoneAttaching asks after CR 616.1's replacement
+-- Parun.Engine.Event.Core.changeZoneWithCause asks after CR 616.1's replacement
 -- loop has settled the event (CR 614.6), where the object is still in the zone
 -- it is leaving, Event.runEntry about an object materialized on the battlefield
 -- but still entering, and Event.createTokens about a token already there.

@@ -6,7 +6,7 @@
 -- Covers CR 709.5's Room cards end to end: the Parun.Engine.Card functions that
 -- read the layout (CR 709.4's combined view, CR 709.3's castable halves, CR
 -- 709.5's roomFace subtraction, CR 709.5d's entering designation),
--- Parun.Engine.Event.Core.changeZoneAttaching's entering designation and CR
+-- Parun.Engine.Event.Core.changeZoneWithCause's entering designation and CR
 -- 709.5h event, Parun.Engine.Room's CR 116.2m / 709.5e special action,
 -- Parun.Engine.Resolve's SetHalfLocked arm (CR 709.5f/g),
 -- Parun.Engine.Projection's namesOf (one name per UNLOCKED door, CR 709.4a),
@@ -346,7 +346,7 @@ spec s registry = Spec.describe s "Room" $ do
   -- again.
   --
   -- Asserted on Object.newIncarnation directly rather than through a bounce,
-  -- because Parun.Engine.Event.Core.changeZoneAttaching writes the field on
+  -- because Parun.Engine.Event.Core.changeZoneWithCause writes the field on
   -- every move as well (CR 709.5d) and would mask the forgetting. The
   -- hand-written movers that skip the funnel are what this covers: Setup's CR
   -- 728.2 restart and CR 730.5 funnel-back, and Departure's CR 800.4a exile.

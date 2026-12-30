@@ -3423,7 +3423,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 406.3's rider is a rule about the EXILE ZONE, so on any other destination
   -- it is inert card data, and on a Create it is inert outright -- a token is
   -- created onto the battlefield, and CR 111.7 makes one anywhere else cease to
-  -- exist, so no Create ever reaches exile. Event.changeZoneAttaching
+  -- exist, so no Create ever reaches exile. Event.changeZoneWithCause
   -- gates on the destination, so this lints an authoring mistake rather than
   -- guarding the engine.
   Spec.it s "no effect exiles face down anywhere but exile" $ do

@@ -241,7 +241,7 @@ createTokens settle controller shapes die tapped entering attached marks = do
           -- scenarios entry-restriction/cr-111-5-*-instant-card*.
           copiesSpellCard lot = Foldable.any (Keyword.isSpellCard . PC.cardTypes . TokenCopy.values) (TokenLot.copy lot)
       -- CR 111.5: a token a prohibition would keep off the battlefield is not
-      -- created. changeZoneAttaching's gate cannot see one, a token being
+      -- created. changeZoneWithCause's gate cannot see one, a token being
       -- minted straight onto the battlefield.
       --
       -- Each ORIGINAL lot is judged BEFORE resolveTokens: a creation that can't

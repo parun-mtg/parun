@@ -125,7 +125,6 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
@@ -283,6 +282,7 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReturnEnding as ReturnEnding
@@ -10888,7 +10888,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
             State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
           CostDestination.LibraryTop -> do
-            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
+            Foldable.for_ chosen (\c -> Event.changeZoneWithCause (ManaAbilityPerformer.settle perform) Nothing (Relocation.plain c Zone.Library) {Relocation.position = LibraryPosition.Top})
             pure bindsNothing
           CostDestination.LibraryBottom -> do
             Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
@@ -11300,7 +11300,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       _ <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Library
       pure bindsNothing
     CostDestination.LibraryTop -> do
-      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+      _ <- Event.changeZoneWithCause (ManaAbilityPerformer.settle perform) Nothing (Relocation.plain oid Zone.Library) {Relocation.position = LibraryPosition.Top}
       pure bindsNothing
     -- Refused by Parun.Codec.MoveThisFrom.
     CostDestination.Hand -> pure Payment.Unpaid

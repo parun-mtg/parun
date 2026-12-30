@@ -5,7 +5,7 @@
 -- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION --
 -- Parun.Types.EntryRestriction, where Event.createTokens asks
 -- Parun.Engine.EntryRestriction, gated apart from
--- Parun.Engine.Event.Core.changeZoneAttaching because a token takes no move (CR
+-- Parun.Engine.Event.Core.changeZoneWithCause because a token takes no move (CR
 -- 111.5). The moves, CR 608.3e's refused permanent spell and CR 701.40f's
 -- refused manifest are scenarios under data/scenarios/entry-restriction.
 module Parun.EntryRestrictionSpec where

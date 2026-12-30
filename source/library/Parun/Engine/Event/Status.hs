@@ -267,7 +267,7 @@ writeUntappedIn = Map.adjust (\o -> o {Object.tapped = TapState.Untapped})
 -- CR 709.5f / 709.5c: give this permanent the unlocked designations for the
 -- halves named -- the single door every unlock goes through, and the only
 -- writer of Object.unlockedHalves after the entry designation the move itself
--- writes (CR 709.5d, changeZoneAttaching's mkObj).
+-- writes (CR 709.5d, changeZoneWithCause's mkObj).
 --
 -- A SET and not one half: CR 709.5i's second branch, "when it has neither
 -- designation and gains both", needs a write that gives both at once. Every
@@ -327,7 +327,7 @@ lockHalf oid half =
 -- designation and gains both."
 --
 -- Takes the designation set rather than the object, so both writers of
--- Object.unlockedHalves -- unlockHalves above and changeZoneAttaching's mkObj
+-- Object.unlockedHalves -- unlockHalves above and changeZoneWithCause's mkObj
 -- (CR 709.5d) -- hand over the set they are about to store. An entry gives at
 -- most one designation, so only unlockHalves reaches CR 709.5i's second branch,
 -- which data/scenarios/room's "CR 709.5i a Room that gains both designations at

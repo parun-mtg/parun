@@ -7,7 +7,7 @@
 --
 -- The rest of rule 709.5 lives elsewhere: its subtraction at
 -- Parun.Engine.Game.resolveFaceFor, CR 709.5d's entering designation at
--- Parun.Engine.Event.Core.changeZoneAttaching, and CR 709.5h's trigger as an
+-- Parun.Engine.Event.Core.changeZoneWithCause, and CR 709.5h's trigger as an
 -- ordinary Parun.Types.TriggerCondition.
 --
 -- THE INVARIANT: rule 709 is part of the rulebook, so reading

@@ -21,7 +21,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -33,9 +32,9 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -97,7 +96,7 @@ changeZoneEntering settle oid zone position riders under = changeZoneEnteringIn 
 -- are applyReplacementsIn's. `source` is the instructing effect's, the source
 -- of the CR 611.2e effects the riders' `characteristics` create; the lone
 -- doors' riders carry none, so they pass the moving object. `seed` is
--- changeZoneAttaching's, the host an Aura enters attached to where the
+-- Relocation.host, the host an Aura enters attached to where the
 -- MoveToZone arm already made CR 303.4f's choice (EntryHost.Chosen), and
 -- `seat` is Entry.seatEnteringAura's, that choice for what is an Aura only as
 -- it enters. `under` is whose control it enters under (Nothing for its
@@ -152,35 +151,26 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
       Monad.when (Foldable.any (staysAsDoubleFaced riders) mCard && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
       pure Seq.empty
     else do
-      entered <- Core.puttingBy putter (Core.changeZoneWithCause settle Nothing (EntryRiders.tappedIf riders) seat asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
+      entered <-
+        Core.puttingBy putter . Core.changeZoneWithCause settle seat $
+          (Relocation.plain oid requestedDest)
+            { Relocation.position = position,
+              Relocation.asOf = asOf,
+              Relocation.batch = batch,
+              Relocation.host = seed,
+              Relocation.tapped = EntryRiders.tapped riders,
+              Relocation.tappedIf = EntryRiders.tappedIf riders,
+              Relocation.counters = EntryRiders.counters riders,
+              Relocation.under = under,
+              Relocation.shown = shown,
+              Relocation.facing = facing,
+              Relocation.flipped = flipped,
+              Relocation.exiledFaceDown = EntryRiders.exiledFaceDown riders,
+              Relocation.characteristics = fmap ((,) source) (EntryRiders.characteristics riders)
+            }
       Foldable.for_ noted $ \printingId ->
         State.modify' $ \g -> g {GameState.notedCards = Foldable.foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered
-
--- changeZoneReturning for a move that carries ONE NAMED HALF of the card into
--- its destination: CR 709.3's choice of which half of a split card is being
--- cast, and CR 712.8b's and 712.8c's for a modal double-faced card.
---
--- A Room permanent shows both halves at once (CR 709.5d), so
--- changeZoneAttaching spends the name on an unlocked designation (CR 709.5c)
--- and leaves Object.face empty. Every other caller's half IS the face the
--- object arrives showing.
---
--- The name is a MAYBE for CR 712.10, which carries a resolving double-faced
--- spell's face onto the battlefield: Parun.Engine.Stack asks that of every
--- permanent spell it resolves, most of which show nothing.
---
--- Handed to the funnel rather than written afterwards, so the CR 400.7
--- incarnation never exists without it (CR 709.3a) and a CR 616.1 redirect to
--- another zone drops the face. See `entryFace` in changeZoneAttaching.
---
--- CR 110.2's entry controller rides along: a land's player is not always its
--- owner (Sen Triplets, CR 305.1).
---
--- CarryOver.Played follows the entry row a permission's rider installed for
--- this play onto the arriving land (Parun.Engine.Cast.installLandEntry).
-changeZoneShowing :: Settle.Settle -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Zone.Zone -> Maybe CardName.CardName -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty under shown Facing.FaceUp False False CarryOver.Played False Seq.empty
 
 -- CR 601.2a's move: the card goes onto the stack and "that player becomes its
 -- controller". The caster is carried BY THE MOVE, or a reader inside the move
@@ -200,7 +190,7 @@ changeZoneCasting settle caster oid requestedDest shown facing = do
   gs <- State.get
   if Set.member oid (GameState.outsideCopies gs)
     then castFromOutside caster oid requestedDest shown facing
-    else Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty (Just caster) shown facing False False CarryOver.NotCarried False Seq.empty
+    else Core.changeZoneWithCause settle Nothing (Relocation.plain oid requestedDest) {Relocation.under = Just caster, Relocation.shown = shown, Relocation.facing = facing}
 
 -- CR 601.2a from outside the game (CR 400.11): "moves that copy of a card from
 -- where it is to the stack". The CR 614 loop runs, since a replacement keyed on
@@ -242,12 +232,6 @@ castFromOutside caster oid requestedDest shown facing = do
                 GameState.copyStandIns = Map.delete oid (GameState.copyStandIns g)
               }
           fmap Seq.singleton (Mint.placeObject (Object.owner obj) mkObj dest LibraryPosition.defaultValue)
-
--- changeZoneReturning for CR 608.2n's own move. The ONE door that stamps
--- Moved.duringResolution, the only thing telling that move apart from a
--- countered spell's (CR 701.6a) or a fizzled one's (CR 608.2b).
-changeZoneResolvingReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneResolvingReturning settle oid requestedDest = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried True Seq.empty
 
 -- CR 702.6e: `attach` with Attach.attachmentAsThoughCreature's legality test,
 -- Effect.AttachAsThoughCreature's funnel.

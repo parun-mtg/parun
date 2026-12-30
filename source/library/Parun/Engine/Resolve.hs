@@ -27,7 +27,6 @@ import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Delayed as Event
-import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
@@ -116,6 +115,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Settle as Settle
@@ -745,7 +745,7 @@ finishSpell settle oid face controller =
         rebounds <- State.gets reboundApplies
         reboundRow <- rowWhen rebounds Replacement.installReboundExile
         adventureRow <- rowWhen (Card.isAdventure face) Replacement.installAdventureExile
-        landed <- Event.changeZoneResolvingReturning settle oid Zone.Graveyard
+        landed <- Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Graveyard) {Relocation.resolving = True}
         moved <- State.get
         let took = maybe False (\ts -> Replacement.rowApplied oid ts moved)
         Foldable.for_ landed $ \newId -> do

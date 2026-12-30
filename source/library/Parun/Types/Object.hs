@@ -368,7 +368,7 @@ data Object = MkObject
     -- proves it.
     --
     -- Per-incarnation, save for CR 400.7d's exception, across which
-    -- Parun.Engine.Event.Core.changeZoneAttaching carries it;
+    -- Parun.Engine.Event.Core.changeZoneWithCause carries it;
     -- Parun.Types.LastKnown keeps it for CR 608.2h.
     paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
     -- | CR 702.104b: was tribute paid? A Bool and not a count off `counters`:
@@ -384,7 +384,7 @@ data Object = MkObject
     -- own timestamp (CR 613.7a, 702.103a).
     --
     -- Carried across the stack-to-battlefield move by
-    -- Parun.Engine.Event.Core.changeZoneAttaching: rule 702.103b's effects last
+    -- Parun.Engine.Event.Core.changeZoneWithCause: rule 702.103b's effects last
     -- until the permanent ceases to be bestowed. Cleared by CR 702.103f's
     -- unattachment (Parun.Engine.Event.Caused.detachIn), CR 702.103g's phasing
     -- in unattached (Parun.Engine.Phasing.phaseIn) and CR 702.103e's illegal
@@ -408,7 +408,7 @@ data Object = MkObject
     -- happens in the base characteristics, so a copy carries it (CR 719.2a).
     --
     -- CR 719.4 clears it everywhere but the stack and the battlefield, so it
-    -- survives exactly that move (Parun.Engine.Event.Core.changeZoneAttaching).
+    -- survives exactly that move (Parun.Engine.Event.Core.changeZoneWithCause).
     -- Filter.IsPrototyped reads it, beside the copiable PC.prototyped that
     -- answers for a copy (CR 719.3c / 719.3d).
     prototyped :: Bool,
@@ -470,7 +470,7 @@ data Object = MkObject
     -- Parun.Engine.Condition.interveningAmounts (Jacked Rabbit).
     --
     -- A SNAPSHOT copied across the move by
-    -- Parun.Engine.Event.Core.changeZoneAttaching off the departing spell's own
+    -- Parun.Engine.Event.Core.changeZoneWithCause off the departing spell's own
     -- `bindings`. NOT the permanent's own X, which rule 107.3m puts at 0, so
     -- nothing writes it into the permanent's text.
     announcedX :: Maybe Natural.Natural,
@@ -504,7 +504,7 @@ data Object = MkObject
     castBy :: Maybe PlayerId.PlayerId,
     -- | CR 116.2a / 305.1: who played this permanent as a land. Stamped as the
     -- land play's move materializes it (Parun.Engine.Event.Core's
-    -- changeZoneAttaching under CarryOver.Played, and
+    -- changeZoneWithCause under CarryOver.Played, and
     -- Parun.Engine.Event.Create.playFromOutside), so a CR 614.1d entry
     -- replacement sees it. Nothing for every other object; per-incarnation
     -- and NOT a copiable value (CR 707.2). Read by Holder.PlayedBy.
@@ -709,7 +709,7 @@ new o s z t =
       -- the incarnation the answer was stamped on.
       tributePaid = False,
       -- CR 702.103b's record is written back by
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move that
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj for the one move that
       -- keeps it, `paidCosts` above's route.
       bestowed = False,
       -- CR 702.140a's record is written back by nothing: rule 702.140a's ability
@@ -717,7 +717,7 @@ new o s z t =
       -- no permanent for it to be true of.
       mutating = False,
       -- CR 719.3's record is written back by
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move CR 719.4
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj for the one move CR 719.4
       -- keeps it across, `bestowed` above's route.
       prototyped = False,
       castPrepared = False,
@@ -732,13 +732,13 @@ new o s z t =
       -- stack for any reason", and nothing writes it back.
       spliced = Seq.empty,
       -- CR 601.2b's record is written back by
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj.
       phyrexianLifePaid = 0,
       -- CR 400.7d's exception is written back by
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj.
       manaSpent = Mana.MkMana [],
       -- CR 107.3m's exception is written back by the move that carries it, in
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj.
       announcedX = Nothing,
       -- An ability object never changes zones, so nothing writes it back.
       manaSpentOnX = Nothing,
@@ -749,7 +749,7 @@ new o s z t =
       -- The land play's move writes it back (Parun.Engine.Event.Core's mkObj).
       landPlayedBy = Nothing,
       -- CR 400.7d's exception is written back by
-      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj.
       castUsing = Nothing,
       castInstance = Nothing,
       enteredUsing = Nothing,

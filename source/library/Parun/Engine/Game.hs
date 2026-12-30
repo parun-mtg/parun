@@ -276,7 +276,7 @@ markChosenExile pile card gs =
 -- with the latest timestamp -- Duplicant's "the last creature card exiled with
 -- it", Ice Cauldron's "the last card exiled with this artifact". CR 713.8b and
 -- 731.3b let the exiler order two cards exiled at once, and
--- Parun.Engine.Event.Core.changeZoneAttaching asks for that order and stamps the
+-- Parun.Engine.Event.Core.changeZoneWithCause asks for that order and stamps the
 -- cards by it, so the latest stamp is "last" there too. Nothing for none.
 lastExiled :: [ObjectId.ObjectId] -> GameState.GameState -> Maybe ObjectId.ObjectId
 lastExiled cards gs =
@@ -1126,7 +1126,7 @@ removeFromCombat oid gs =
         }
 
 -- CR 506.4's first clause for an object that CEASES: a permanent that leaves
--- the battlefield, whose id Parun.Engine.Event.Core.changeZoneAttaching deletes
+-- the battlefield, whose id Parun.Engine.Event.Core.changeZoneWithCause deletes
 -- from GameState.objects in the same write. CR 704.5x's "currently attacking"
 -- and CR 509.3e's count of blockers both stop seeing it
 -- (data/scenarios/card-trigger/cr-509-3e-godsend-exiles-a-saproling-put-onto-the-battlefield-blocking-its-host.json).

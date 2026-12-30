@@ -1086,7 +1086,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom from ->
       if ZoneChange.from zc == from && Game.leftOrigin zc then Just (departedView viewOf gs zc snapshot) else Nothing
     -- CR 713.8e's second half, whose unit is the card: this event announces the
-    -- move's leading arrival (Parun.Engine.Event.Core.changeZoneAttaching), and
+    -- move's leading arrival (Parun.Engine.Event.Core.changeZoneWithCause), and
     -- each arrival after it is counted by the CardArrived arm below.
     --
     -- CR 608.2i: the arrival as it entered, off Moved.arrived (the scenario

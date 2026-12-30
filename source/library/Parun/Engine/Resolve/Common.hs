@@ -130,7 +130,6 @@ import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
@@ -316,6 +315,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -5796,7 +5796,16 @@ attachFound settle asOf siblings searcher host counters cardId = do
       | otherwise -> putOntoBattlefield settle asOf siblings searcher TapState.Untapped counters cardId
     Just seed ->
       Foldable.toList
-        <$> Event.changeZoneAttaching settle (Just asOf) siblings cardId Zone.Battlefield LibraryPosition.defaultValue (Just seed) TapState.Untapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+        <$> Event.changeZoneWithCause
+          settle
+          Nothing
+          (Relocation.plain cardId Zone.Battlefield)
+            { Relocation.asOf = Just asOf,
+              Relocation.batch = siblings,
+              Relocation.host = Just seed,
+              Relocation.counters = Map.mapKeys EntryCounter.unconditional counters,
+              Relocation.under = Just searcher
+            }
 
 -- Put a found card onto the battlefield under `controller`: the SEARCHER unless
 -- Search.under names another (CR 110.2a). Parun.CastSpec's Eternal Dominion
@@ -5805,7 +5814,16 @@ attachFound settle asOf siblings searcher host counters cardId = do
 putOntoBattlefield :: Settle.Settle -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> TapState.TapState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 putOntoBattlefield settle asOf siblings controller tapped counters cardId =
   Foldable.toList
-    <$> Event.changeZoneAttaching settle (Just asOf) siblings cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just controller) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+    <$> Event.changeZoneWithCause
+      settle
+      Nothing
+      (Relocation.plain cardId Zone.Battlefield)
+        { Relocation.asOf = Just asOf,
+          Relocation.batch = siblings,
+          Relocation.tapped = tapped,
+          Relocation.counters = Map.mapKeys EntryCounter.unconditional counters,
+          Relocation.under = Just controller
+        }
 
 -- `arranger` puts the cards `cards` names back into a pile -- `holder`'s
 -- library, or their side deck of a kind -- in an order they state: at the
