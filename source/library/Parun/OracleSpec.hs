@@ -819,7 +819,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let rest = [(target, (graveyard PlayerRelation.You Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2)), TargetSlot.together = Just (Together.Differing DifferentIn.ManaValues)})]
     Spec.assertEq s [Text.pack "Return two target cards with different mana values from your graveyard to your hand."] (to Zone.Hand rest)
     let beam = [(target, (TargetSlot.required Pool.Creatures (Just Filter.IsTapped)) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 (Just 2)), TargetSlot.together = Just (Together.Differing DifferentIn.Controllers)})]
-    Spec.assertEq s [Text.pack "Exile up to two target tapped creatures with different controllers."] (to Zone.Exile beam)
+    Spec.assertEq s [Text.pack "Exile up to two target tapped creatures with different controllers.", Text.pack "Exile up to two target tapped creatures controlled by different players."] (to Zone.Exile beam)
 
   -- Several objects go to "their owners' hands" (Evacuation) or "their
   -- owner's hand" (Retract), and a description of them reads "all" or, in the

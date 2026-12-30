@@ -16,23 +16,22 @@ import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 -- CR 508.1d / 509.1c's requirements in force, instantiated against the atoms a
 -- declaration is made of (Parun.Types.RequirementArity).
 --
--- `pairs` is one requirement per atom, weighted by how many name it: Lure over
--- three able creatures is three requirements.
+-- `pairs` is one requirement per atom, weighted by how many name it.
 --
 -- `groups` is one requirement over a SET of atoms, obeyed by a declaration
--- containing ANY of them (Gaea's Protector). Keyed by the set, which keeps the
--- attacking maximization's cost in the number of DISTINCT groups rather than of
+-- containing ANY of them. Keyed by the set, which keeps the attacking
+-- maximization's cost in the number of DISTINCT groups rather than of
 -- permanents.
 --
 -- `counted` is a group obeyed by a declaration containing as many of its atoms
--- as its Parun.Types.RequiredBlockers asks: exactly one (Nacatl War-Pride), or
--- two or more (Gorm the Great). A larger declaration can obey an exactly-one
--- group less, and one atom can leave an at-least group unobeyed. Only the
--- blocking side states one, so the attacking maximization never reads it.
+-- as its Parun.Types.RequiredBlockers asks: exactly one, or two or more. A
+-- larger declaration can obey an exactly-one group less, and one atom can leave
+-- an at-least group unobeyed. Only the blocking side states one, so the
+-- attacking maximization never reads it.
 --
 -- `conditional` is CR 508.1d's "attacks if some condition is met" where the
--- condition is the declaration itself (War's Toll). Keyed by the TRIGGER atoms:
--- a declaration holding none of them obeys its count, and one holding any obeys
+-- condition is the declaration itself. Keyed by the TRIGGER atoms: a
+-- declaration holding none of them obeys its count, and one holding any obeys
 -- those its pairs name, read as `pairs` is. Gathered as every requirement the
 -- entry states; 'settled' lowers it to what a declaration can obey. Not
 -- monotone, so the attacking maximization branches on each key
@@ -45,8 +44,6 @@ data Instances key = MkInstances
   }
   deriving (Eq, Ord, Show)
 
--- The multisets built at once, from one gathering walk's outputs.
---
 -- An EMPTY group, a counted one with fewer atoms than it asks for, or a
 -- conditional entry with no trigger atom, is dropped, since it tells no
 -- declaration from another. That changes no answer but keeps 'vacuous' honest,
@@ -80,14 +77,13 @@ boosted atoms required =
   let heavier = 1 + Foldable.sum (pairs required) + Foldable.sum (groups required) + Foldable.sum (counted required) + Foldable.sum (fmap (\(count, these) -> max count (Foldable.sum these)) (conditional required))
    in (heavier, required {pairs = Map.unionWith (+) (Map.fromList (fmap (\atom -> (atom, heavier)) atoms)) (pairs required)})
 
--- Is nothing in force at all? The board almost every game is played on, and what
--- lets both maximizations skip their search entirely.
+-- What lets both maximizations skip their search entirely.
 vacuous :: Instances key -> Bool
 vacuous instances = Map.null (pairs instances) && Map.null (groups instances) && Map.null (counted instances) && Map.null (conditional instances)
 
--- CR 508.1d / 509.1c: how many requirements this declaration obeys. Summing
--- multiplicities rather than counting keys, because both rules count
--- REQUIREMENTS: two naming one atom are both obeyed by declaring it.
+-- CR 508.1d / 509.1c. Summing multiplicities rather than counting keys, because
+-- both rules count REQUIREMENTS: two naming one atom are both obeyed by
+-- declaring it.
 met :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 met instances declaration =
   Foldable.sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) (pairs instances))
@@ -95,8 +91,6 @@ met instances declaration =
     + countedMet instances declaration
     + conditionalMet instances declaration
 
--- The `conditional` half of 'met': an entry none of whose trigger atoms is
--- declared counts whole, any other only the pairs it names that are declared.
 conditionalMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 conditionalMet instances declaration =
   Foldable.sum
@@ -125,13 +119,10 @@ settled :: (Map.Map key Natural.Natural -> Natural.Natural) -> Instances key -> 
 settled achievable instances =
   instances {conditional = fmap (\(_, these) -> (achievable these, these)) (conditional instances)}
 
--- The group half of 'met' alone, which is what a search that tracks the two
--- halves separately adds as it pins a witness.
 groupsMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 groupsMet instances declaration =
   Foldable.sum (Map.filterWithKey (\set _ -> not (Set.disjoint set declaration)) (groups instances))
 
--- The fewest atoms that obey a `counted` group.
 fewest :: RequiredBlockers.RequiredBlockers -> Natural.Natural
 fewest asked = case asked of
   RequiredBlockers.AtLeast n -> n
@@ -145,8 +136,6 @@ withinMost asked held = case asked of
   RequiredBlockers.AtLeast _ -> True
   RequiredBlockers.ExactlyOne -> held <= 1
 
--- The `counted` half of 'met': the groups holding as many declared atoms as
--- they ask for.
 countedMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 countedMet = countedWhere (\asked held -> held >= fewest asked && withinMost asked held)
 
@@ -155,7 +144,6 @@ countedMet = countedWhere (\asked held -> held >= fewest asked && withinMost ask
 countedLive :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 countedLive = countedWhere withinMost
 
--- The weight of the `counted` groups whose count of declared atoms passes.
 countedWhere :: (Ord key) => (RequiredBlockers.RequiredBlockers -> Natural.Natural -> Bool) -> Instances key -> Set.Set key -> Natural.Natural
 countedWhere passes instances declaration =
   Foldable.sum (Map.filterWithKey (\(asked, set) _ -> passes asked (Natural.length (Set.intersection set declaration))) (counted instances))

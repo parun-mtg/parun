@@ -23,35 +23,27 @@ import qualified Parun.Types.Prompt as Prompt
 
 -- CR 514.1 cleanup discard, answered from the end of the hand.
 --
--- Not interchangeable with taking the front (#66). The hand is oldest-first,
--- and a player may play only one land per turn (CR 305.2), so surplus lands
--- pile up as the oldest cards held. Discarding from the front pitches precisely
--- the lands a script needs, and the board never develops even with 'casting'
--- driving it.
+-- Not interchangeable with taking the front. The hand is oldest-first, and a
+-- player may play only one land per turn (CR 305.2), so surplus lands pile up as
+-- the oldest cards held. Discarding from the front pitches precisely the lands a
+-- script needs, and the board never develops.
 discardNewest :: [a] -> Natural.Natural -> [a]
 discardNewest ids n = List.genericTake n (reverse ids)
 
--- 'Replay.defaultAnswer', but sacrificing nothing.
---
--- The base every scripted answerer wants, including the test suite's fixtures:
--- the minimal subset, so a default answer never throws a permanent away.
--- 'Replay.defaultAnswer' takes the maximal one, which is right for a replay
--- degrading gracefully and wrong for anything meant to develop a board.
+-- 'Replay.defaultAnswer', but sacrificing nothing: that one takes the maximal
+-- subset, which is right for a replay degrading gracefully and wrong for
+-- anything meant to develop a board.
 declining :: Prompt.Prompt r -> r
 declining p = case p of
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice _ _ _ -> Set.empty
   _ -> Replay.defaultAnswer p
 
--- What the whole-game scripts below share: 'declining', plus the discard a long
--- unattended game needs to keep developing.
+-- What the whole-game scripts below share.
 scripted :: Prompt.Prompt r -> r
 scripted p = case p of
   Prompt.ChooseDiscard _ _ ids n _ -> discardNewest ids n
   _ -> declining p
 
--- Cast if anything is castable, else play a land, else pass. Shared with the
--- test suite's Parun.Support.castAnswer, whose base differs (it keeps
--- 'Replay.defaultAnswer''s front-of-hand discard).
 castElsePlay :: [Action.Action] -> Action.Action
 castElsePlay actions =
   let isCast a = case a of
@@ -66,27 +58,20 @@ castElsePlay actions =
           h : _ -> h
           [] -> Action.Pass
 
--- Never takes an action: the goldfish game, where nothing is ever cast and the
--- turn structure alone is exercised. Overrides 'Replay.defaultAnswer', which
--- takes the FIRST legal action rather than passing.
+-- Never takes an action. Overrides 'Replay.defaultAnswer', which takes the FIRST
+-- legal action rather than passing.
 passing :: Prompt.Prompt r -> r
 passing p = case p of
   Prompt.ChooseAction {} -> Action.Pass
   _ -> scripted p
 
--- Casts if anything is castable, else plays a land, else passes.
---
 -- The land fallback is load-bearing: without it no land ever reaches the
--- battlefield, so no mana ever exists, so 'Action.legalActions' never offers a
--- Cast and the filter is always empty -- which is how three benchmarks came to
--- execute the same goldfish game (#66).
+-- battlefield, so 'Action.legalActions' never offers a Cast.
 casting :: Prompt.Prompt r -> r
 casting p = case p of
   Prompt.ChooseAction _ _ actions -> castElsePlay actions
   _ -> scripted p
 
--- 'casting', plus attacking with everything and blocking everything onto the
--- first attacker: the script that exercises combat.
 fighting :: Prompt.Prompt r -> r
 fighting p = case p of
   Prompt.DeclareAttackers _ _ ids -> ids

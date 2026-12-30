@@ -1,13 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 729: the inherent triggered ability rule 729.1 writes out, which has no
--- source, so the rules core mints it. The counters are PlayerCounterKind.Rad on
--- Player.counters.
---
--- Composed of ordinary opcodes, but for CR 729.1a's "life loss from radiation":
--- the loss carries LifeLossCause.ByRadiation, which Strong, the Brutish
--- Thespian's replacement narrows by. data/scenarios/rad's
--- cr-729-1a-the-loss-from-radiation-becomes-a-gain-and-damage-on proves it.
+-- source, so the rules core mints it.
 module Parun.Engine.Rad where
 
 import qualified Data.Sequence as Seq
@@ -43,24 +37,21 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | The slot rule 729.1's mill binds its count into, for the two clauses after
--- it to read back as Quantity.InSlot -- "for each nonland card milled this way".
---
--- An ordinary slot name, not a reserved one: it is written mid-resolution by
--- Resolve's Mill arm onto the effect's own source, which is exactly where Bane
--- of Progress' "destroyed this way" is written. No card can collide with it,
--- this ability being the only thing that ever reads it.
+-- it to read back as Quantity.InSlot. An ordinary slot name, written
+-- mid-resolution onto the effect's own source; no card can collide with it, this
+-- ability being its only reader.
 milledSlot :: SlotName.SlotName
 milledSlot = SlotName.MkSlotName (Text.pack "milledThisWay")
 
--- | CR 729.1's "nonland card". A card type question, judged against each milled
--- card's own CR 613 projection (Resolve's Mill arm): rule 613.1 names no zone, so
--- a layer-4 effect that makes a library card a land is one this rule sees.
+-- | CR 729.1, judged against each milled card's own CR 613 projection: rule
+-- 613.1 names no zone, so a layer-4 effect that makes a library card a land is
+-- one this rule sees
+-- (data/scenarios/rad/cr-613-1d-a-milled-card-a-continuous-effect-made-a-land.json).
 nonland :: Filter.Filter Keyword.Keyword
 nonland = Filter.Not (Filter.HasCardType CardType.Land)
 
--- | CR 729.1's intervening "if": "if that player has one or more rad counters".
--- "That player" is the one whose precombat main phase began, who is this
--- ability's controller, so PlayerRelation.You resolves it.
+-- | CR 729.1's intervening "if". "That player" is this ability's controller, so
+-- PlayerRelation.You resolves it.
 hasRadCounters :: Condition.Condition
 hasRadCounters =
   Condition.Compares
@@ -79,10 +70,8 @@ hasRadCounters =
 ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ability =
   Mint.triggerIf
-    -- CR 500.1 / 505.1a: a turn has exactly one precombat main phase and it is
-    -- the active player's, so @Relative You@ plus the active player as this
-    -- ability's controller IS rule 729.1's "each player's precombat main
-    -- phase" -- the rule quantifies over turns, not over the players of one.
+    -- CR 500.1 / 505.1a: the one precombat main phase of a turn is the active
+    -- player's, this ability's controller, so "you" covers "each player's".
     (TriggerCondition.StepBegins (StepBegins.MkStepBegins Phase.PrecombatMain Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
     hasRadCounters
     ( Seq.fromList
@@ -94,18 +83,11 @@ ability =
                 (PlayerRef.Relative PlayerRelation.You)
                 (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just PlayerCounterKind.Rad)))
                 (Just (MillTally.MkMillTally {MillTally.slot = milledSlot, MillTally.filter = nonland}))
-                -- CR 701.17c's slot: rule 729.1 looks back at how MANY
-                -- cards were milled, never at which.
+                -- CR 701.17c's slot: rule 729.1 never asks which were milled.
                 Nothing
             ),
-          -- "for each nonland card milled this way, that player
-          -- loses 1 life" -- one life per card, which is the count
-          -- itself.
-          --
-          -- CR 729.1a's cause, the one field of this ability that no card could
-          -- have written: rule 729.1a makes "life loss from radiation" mean a
-          -- loss this very ability caused, so the loss says so and
-          -- Parun.Engine.Replacement.applies narrows by it.
+          -- CR 729.1a's cause, which Parun.Engine.Replacement.applies narrows by
+          -- (data/scenarios/rad/cr-729-1a-the-loss-from-radiation-becomes-a-gain-and-damage-on.json).
           Effect.LoseLife
             ( LifeLoss.MkLifeLoss
                 (PlayerRef.Relative PlayerRelation.You)
@@ -113,14 +95,10 @@ ability =
                 LifeLossCause.ByRadiation
                 Nothing
             ),
-          -- "and removes one rad counter from themselves",
-          -- likewise once per card.
           Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters (PlayerRef.Relative PlayerRelation.You) PlayerCounterKind.Rad (Quantity.InSlot milledSlot) Nothing)
         ]
     )
 
--- | CR 729.1: the ability, paired with each active player, for
--- Parun.Engine.Event.Trigger.inherentTriggers. Under the shared team turns
--- option each member of the active team has one (CR 805.4d).
+-- | CR 729.1, paired with each active player (CR 805.4d).
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = fmap (\pid -> (pid, ability)) (Turn.activePlayers gs)

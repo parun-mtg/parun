@@ -16,6 +16,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionCost as PermissionCost
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.WithCounters as WithCounters
 
@@ -42,7 +43,7 @@ data CandidateCost = MkCandidateCost
     reductions :: [AppliedReduction.AppliedReduction],
     -- | CR 702.48a / 601.3c / 601.3d: announceable whenever its caster could cast an instant.
     instantSpeed :: Bool,
-    -- | CR 603.7g: the delayed ability a cast for this creates as it becomes cast, if any.
+    -- | CR 603.7g / 307.5a: the delayed ability the card's own permission creates, if any.
     arms :: Maybe AbilityName.AbilityName,
     -- | CR 118.9 / 601.2b: the PRINTED alternative cost it is, by index into the face's, if any.
     printedAlternative :: Maybe Natural.Natural,
@@ -73,13 +74,17 @@ data CandidateCost = MkCandidateCost
     -- for.
     permittedBy :: Maybe Keyword.Keyword,
     -- | CR 118.9 / 607.2i: the alternative cost's components, where the offering effect states it.
-    stated :: [CostComponent.CostComponent Keyword.Keyword]
+    stated :: [CostComponent.CostComponent Keyword.Keyword],
+    -- | CR 603.7g: per optional addition paid, the source, its controller and the delayed ability.
+    --
+    -- Apart from `arms`, which offers the candidate only outside sorcery timing.
+    additionArms :: [(ObjectId.ObjectId, PlayerId.PlayerId, AbilityName.AbilityName)]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing nothing but its keyword and its cost.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing []
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing [] []
 
 -- | CR 601.2b: what announcing this candidate makes of the spell.
 castAs :: CandidateCost -> CastAs.CastAs

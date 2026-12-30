@@ -1,9 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 314, scheme cards: which objects are schemes, and which are ongoing.
---
--- A card type and not a format, Parun.Engine.Vanguard's posture: the archenemy
--- is whoever brought a scheme deck (Parun.Engine.Archenemy).
+-- | CR 314, scheme cards. A card type and not a format: the archenemy is whoever
+-- brought a scheme deck (Parun.Engine.Archenemy).
 module Parun.Engine.Scheme where
 
 import qualified Data.Set as Set
@@ -20,9 +18,8 @@ import qualified Parun.Types.TypeLine as TypeLine
 isSchemeFace :: Face.Face Card.Card -> Bool
 isSchemeFace face = Set.member CardType.Scheme (TypeLine.types (Face.typeLine face))
 
--- | CR 314.2: is this object a scheme card? Read off the printed face, for
--- Parun.Engine.Vanguard.isVanguard's reason: the card never leaves the command
--- zone, where nothing can copy it or change its type.
+-- | CR 314.2. Read off the printed face: the card never leaves the command zone,
+-- where nothing can copy it or change its type.
 isScheme :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isScheme oid gs = maybe False isSchemeFace (Game.faceOf oid gs)
 

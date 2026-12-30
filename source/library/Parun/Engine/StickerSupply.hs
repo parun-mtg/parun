@@ -35,12 +35,10 @@ refsOn pid slot sheet =
     i <- takeWhile (Maybe.isJust . Game.sheetContent sheet kind) [0 ..]
     pure (StickerRef.MkStickerRef {StickerRef.owner = pid, StickerRef.sheet = slot, StickerRef.kind = kind, StickerRef.index = i})
 
--- | CR 123.3 / 123.2c: the stickers of these kinds on the player's chosen
--- sheets that are on no object they own, in any zone. CR 123.3 reads current
--- ownership, so a stickered card that changed owners frees its sticker, and CR
+-- | CR 123.3 / 123.2c. CR 123.3 reads current ownership, so a stickered card
+-- that changed owners frees its sticker (Parun.StickerSpec's "CR 123.3 a
+-- stickered card changing owners frees its sticker for its first owner"), and CR
 -- 730.4 puts main-game objects outside a subgame, so they use none up there.
--- Parun.StickerSpec's "CR 123.3 a stickered card changing owners" and "CR 730.4"
--- prove them.
 available :: PlayerId.PlayerId -> Set.Set StickerKind.StickerKind -> GameState.GameState -> [StickerRef.StickerRef]
 available pid kinds gs = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
@@ -62,8 +60,7 @@ available pid kinds gs = case Map.lookup pid (GameState.players gs) of
             pure ref
      in filter (\ref -> Set.notMember ref used) printed
 
--- | CR 123.3c / 107.17a: a sticker's ticket cost, printed on its sheet; a name
--- or art sticker has none.
+-- | CR 123.3c / 107.17a. A name or art sticker has none.
 ticketCost :: StickerRef.StickerRef -> GameState.GameState -> Natural.Natural
 ticketCost ref gs = case Game.stickerContent ref gs of
   Just (StickerContent.Ability sticker) -> AbilitySticker.tickets sticker

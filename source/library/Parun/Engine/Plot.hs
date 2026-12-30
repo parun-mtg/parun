@@ -1,13 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 702.170 / 116.2k: the special action that pays a card's plot cost to exile
--- it, and the stamp that makes the exiled card a PLOTTED one. CR 702.170c's
--- Effect.MakePlotted (Parun.Engine.Resolve.Arms.Zones) calls becomePlotted here;
--- CR 702.170d's permission is read off the stamp by Parun.Engine.Cast and
--- Parun.Engine.Cost.
---
--- Reading Keyword.Plot here is a closed-half act, CR 702 being rulebook; this
--- module never asks which CARD is being plotted.
+-- it, and the stamp that makes the exiled card a PLOTTED one. CR 702.170d's
+-- permission is read off the stamp by Parun.Engine.Cast and Parun.Engine.Cost.
 module Parun.Engine.Plot where
 
 import qualified Control.Monad as Monad
@@ -45,20 +40,19 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 -- CR 702.170a / 702.170f: every plot cost `pid` may plot this object for from
--- where it is, or none.
+-- where it is.
 --
 -- From `pid`'s HAND, the card's own plot ability. From a pile a PlayerEffect
--- PlotFrom grant opens (Fblthp, Lost on the Range), that ability AND the one
--- the grant gives, whose cost is the card's mana cost, unpayable where it has
--- none (CR 118.6). Two equal costs are one.
+-- PlotFrom grant opens, that ability AND the one the grant gives, whose cost is
+-- the card's mana cost, unpayable where it has none (CR 118.6). Two equal costs
+-- are one.
 --
--- The card's own plot ability is read through the projection (CR 613.1f), since
--- an effect may take it away in a hand or library (Patriar's Humiliation).
--- data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-*.json proves
--- it.
+-- Read through the projection (CR 613.1f), since an effect may take the ability
+-- away in a hand or library
+-- (data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-that-perpetually-lost-all-abilities-cannot-be-plotted.json).
 --
--- The snapshot's off-battlefield map projects the card (#9709), and its player
--- rows give the PlotFrom piles.
+-- The snapshot's off-battlefield map projects the card, and its player rows give
+-- the PlotFrom piles.
 plotCostsOf :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Cost.Type.Cost Keyword.Type.Keyword]
 plotCostsOf snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid = case Game.cardOfHandMember oid gs of
   Nothing -> []
@@ -71,15 +65,13 @@ plotCostsOf snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid = case 
           Foldable.any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> Foldable.elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid) pid gs))
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
--- CR 702.170a / 116.2k: may this player plot this card for this cost right now?
---
--- The window is CR 307.5's sorcery-speed one. CR 116.2k's wording drops "main
--- phase" and rule 702.170a keeps it; the keyword is what a card grants, so the
--- narrower one governs.
+-- CR 702.170a / 116.2k. The window is CR 307.5's sorcery-speed one. CR 116.2k's
+-- wording drops "main phase" and rule 702.170a keeps it; the keyword is what a
+-- card grants, so the narrower one governs.
 --
 -- The cost must be payable at X = 0 (CR 107.3d's X is named later, in `plot`).
 -- The check is Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a
--- special action being neither a cast nor an activation (#90). What an effect
+-- special action being neither a cast nor an activation. What an effect
 -- changes about plotting (CR 118.7) is `plotCost`'s adjustments, any total they
 -- reach sufficing.
 --
@@ -95,23 +87,19 @@ canPlot snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid printed =
              Nothing -> payableWith Nothing
              Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
--- CR 118.7 / 702.170e: what an effect changes about plotting this card (Doc
--- Aurlock, Grizzled Genius), and the cost with their added components. Asked of
--- the card where it stands BEFORE the exile, so "from your hand" reads the
--- hand. The mana part is left unadjusted: the reductions hold CR 118.7e's
--- choice, which the payer makes (Cost.announceReductions).
---
--- data/scenarios/doc-aurlock-takes-two-off-plotting-from-hand-and-casting-from-the-graveyard
--- proves it.
+-- CR 118.7 / 702.170e: what an effect changes about plotting this card, and the
+-- cost with its added components. Asked of the card where it stands BEFORE the
+-- exile, so "from your hand" reads the hand. The mana part is left unadjusted:
+-- the reductions hold CR 118.7e's choice, which the payer makes
+-- (Cost.announceReductions;
+-- data/scenarios/doc-aurlock-takes-two-off-plotting-from-hand-and-casting-from-the-graveyard.json).
 plotCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 plotCost pid oid printed gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Plot pid oid gs
    in (adjustments, Cost.plusComponents adjustments printed)
 
--- Every (card, cost) this player may plot right now -- what Action.Plot is built
--- from, and the shape Room.unlockable and FaceDown.turnableFaceUp have. The
--- candidates are the player's hand and the cards Cast.pileCandidates offers of
--- each pile a PlotFrom grant opens.
+-- The candidates are the player's hand and the cards Cast.pileCandidates offers
+-- of each pile a PlotFrom grant opens.
 plottable :: Snapshot.Snapshot -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
 plottable snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let candidates =
@@ -126,15 +114,13 @@ plottable snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
         pure (oid, cost)
 
 -- CR 702.170a, in the rule's own order: exile the card, then pay. That order is
--- observable: a mana ability can shuffle a library mid-payment (CR 605.1a;
--- Ashnod's Altar sacrificing Progenitus), which makes a revealed card in it a new
--- object (CR 701.20d).
--- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-*.json is
--- the proof.
+-- observable: a mana ability can shuffle a library mid-payment (CR 605.1a), which
+-- makes a revealed card in it a new object (CR 701.20d;
+-- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-is-exiled-before-a-payment-that-shuffles-the-library.json).
 --
 -- REJECT-NOT-REPAIR: inside Cost.payAction a payment that fails puts back the
 -- state from before the action, exile included, but for the mana abilities the
--- payer keeps (CR 734.1). CR 107.3d's X is named there too.
+-- payer keeps (CR 734.1).
 --
 -- The stamp and the GameEvent.Plotted entry go onto the id the move RETURNS,
 -- never `oid` (CR 400.7); a cancelled move plots nothing. FACE UP, unlike CR
@@ -154,15 +140,13 @@ plot perform pid oid printed = do
     -- action exiles a card from a hand or a library.
     Foldable.for_ paid $ \_ -> Foldable.for_ exiled (State.modify' . becomePlotted)
 
--- "It becomes a plotted card": the stamp and the event together, for CR
--- 702.170a's special action above and CR 702.170c's Effect.MakePlotted. A route
--- that stamped without recording would leave a "when this card becomes plotted"
--- trigger (Aloe Alchemist) silent.
+-- CR 702.170a / 702.170c: the stamp and the event together. A route that stamped
+-- without recording would leave a "when this card becomes plotted" trigger
+-- silent.
 becomePlotted :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomePlotted newId = Event.recordEvent (GameEvent.Plotted newId) . stamp newId
 
--- CR 702.170a's stamp: the turn the action was taken on, which CR 702.170d
--- compares against.
+-- CR 702.170d compares the turn stamped here.
 stamp :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stamp newId gs =
   gs

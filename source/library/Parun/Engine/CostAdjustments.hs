@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 601.2f / 118.7: a cost's mana part with increases and reductions applied,
--- pure and board-free. Split out of Parun.Engine.Cost so
--- Parun.Engine.Keyword.keywordCostFor can price a keyword's cost stated as a mana
--- cost reduced by an amount, Cost being unreachable from there.
+-- pure and board-free. Apart from Parun.Engine.Cost, which
+-- Parun.Engine.Keyword.keywordCostFor cannot reach.
 module Parun.Engine.CostAdjustments where
 
 import qualified Data.Foldable as Foldable
@@ -19,19 +18,12 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 
--- CR 118.7: one object's mana cost with an amount taken off it ("its mana cost
--- reduced by {2}"). CR 118.7a-g's spill is `applyAdjustments`'; an empty amount
--- takes nothing off.
---
--- Shared by a keyword's cost (Parun.Engine.Keyword.keywordCostFor) and CR
--- 118.6's resolution cost (Parun.Types.CostBasis). Both stay costs rather than
--- becoming CR 601.2f reductions; see grantedForetellCost's haddock.
+-- CR 118.7: one object's mana cost with an amount taken off it. An empty amount
+-- takes nothing off. The result stays a cost rather than becoming a CR 601.2f
+-- reduction; see grantedForetellCost's haddock.
 reducedManaCost :: ManaCost.ManaCost -> ManaCost.ManaCost -> ManaCost.ManaCost
 reducedManaCost amount = applyAdjustments (plusReductions [AppliedReduction.MkAppliedReduction amount 0 Nothing] noAdjustments)
 
--- CR 601.2f with nothing in it: the board's own increases and reductions are the
--- caster's business in Parun.Engine.Cost, and reducedManaCost's amount is the
--- only thing its callers apply.
 noAdjustments :: CostAdjustments.CostAdjustments
 noAdjustments =
   CostAdjustments.MkCostAdjustments
@@ -44,19 +36,16 @@ noAdjustments =
 
 -- CR 601.2f: the reductions a CANDIDATE COST brings with it
 -- (Parun.Types.CandidateCost's @reductions@) folded into the adjustments the board
--- states -- rule 702.119a's, rule 702.180a's and rule 702.48a's, each unfloored
--- and unconfined since none states a restriction, and a paid optional addition's
--- (Defiler of Dreams), confined as its card says.
+-- states.
 plusReductions :: [AppliedReduction.AppliedReduction] -> CostAdjustments.CostAdjustments -> CostAdjustments.CostAdjustments
 plusReductions extra adjustments =
   adjustments {CostAdjustments.reductions = CostAdjustments.reductions adjustments <> extra}
 
--- CR 107.4b: how much GENERIC mana a cost states.
 genericIn :: ManaCost.ManaCost -> Natural.Type.Natural
 genericIn = Foldable.sum . fmap costGenericOf . ManaCost.unwrap
 
--- genericIn's per-symbol half, enumerated rather than defaulted so that a new
--- CR 107.4 symbol has to say whether it is generic.
+-- Enumerated rather than defaulted so that a new CR 107.4 symbol has to say
+-- whether it is generic.
 costGenericOf :: ManaSymbol.ManaSymbol -> Natural.Type.Natural
 costGenericOf symbol = case symbol of
   ManaSymbol.Generic n -> n
@@ -66,27 +55,21 @@ costGenericOf symbol = case symbol of
   ManaSymbol.Hybrid {} -> 0
   -- A monocolored hybrid's {2} half IS generic mana once CR 601.2b's
   -- nonhybrid equivalent names it, and a symbol still spelled {2/R} is one
-  -- CR 601.2b has NOT named -- Flame Javelin's own ruling. Every road into
-  -- this function now totals a cost CR 601.2b has already completed, so the
-  -- arm is a total function's and not a live case.
+  -- CR 601.2b has NOT named -- Flame Javelin's own ruling.
   ManaSymbol.MonocoloredHybrid _ -> 0
   -- CR 107.4f makes this a COLOURED symbol whose other half is life.
   ManaSymbol.Phyrexian _ -> 0
-  -- CR 107.4f's hybrid Phyrexian symbol is coloured twice over and generic
-  -- not at all: neither of its three ways is generic mana.
   ManaSymbol.HybridPhyrexian _ -> 0
-  -- CR 107.4h: generic reductions don't affect {S} costs, which is why it
-  -- is not spelled Generic 1. The one arm where this function and
-  -- reducingGenericOf part company; the Adjustments case "CR 107.4h a
-  -- generic reduction does not affect an {S} in the cost" proves this side.
+  -- CR 107.4h, which is why it is not spelled Generic 1. The one arm where
+  -- this function and reducingGenericOf part company (Parun.PlayerEffectSpec's
+  -- "CR 107.4h a generic reduction does not affect an {S} in the cost").
   ManaSymbol.Snow -> 0
   -- {X} is no part of the generic component: CR 107.3 makes it a value a
-  -- player announces, and CR 601.2b's announcement precedes rule 601.2f, so
-  -- a cost being TOTALLED never carries one. LIVE rather than unreachable
-  -- all the same -- grantedForetellCost applies rule 702.143d's reduction
-  -- to a PRINTED mana cost ahead of any announcement, so an {X} card an
-  -- effect foretold (Blaze) carries its symbol through here untouched and
-  -- announces it at the cast.
+  -- player announces, and CR 601.2b's announcement precedes rule 601.2f. LIVE
+  -- all the same: grantedForetellCost applies rule 702.143d's reduction to a
+  -- PRINTED mana cost ahead of any announcement, so an {X} card an effect
+  -- foretold carries its symbol through here untouched and announces it at the
+  -- cast.
   ManaSymbol.Variable -> 0
   -- A confined X is laid on after every reduction (Cost.confineX), so
   -- none reaches it; here and below it is left untouched. CR 702.132a's
@@ -122,7 +105,7 @@ costGenericOf symbol = case symbol of
 --    floor.
 -- 6. Last, CR 601.2f's "effects that directly affect the total cost": a mana
 --    component of fewer mana than the highest of the `floors` gains the
---    shortfall as generic mana (Trinisphere).
+--    shortfall as generic mana.
 --
 -- Reductions are folded one at a time, in the list's own order, which the payer
 -- chose (CR 601.2f, Parun.Engine.Cost.announceReductions); nothing here sorts.
@@ -137,14 +120,11 @@ applyAdjustments adjustments cost =
   let increases = CostAdjustments.increases adjustments
       reductions = CostAdjustments.reductions adjustments
       -- The REDUCTION's generic amount, two functions rather than one because CR
-      -- 118.7g makes the two sides read an {S} differently. Every other arm
-      -- agrees with costGenericOf's, and agreeing is not sharing.
+      -- 118.7g makes the two sides read an {S} differently.
       reducingGenericOf symbol = case symbol of
-        -- CR 118.7a's amount of generic mana, which is what this side is.
         ManaSymbol.Generic n -> n
         -- The typed side reads an OfType, and CR 118.7b-d spill what it strands
-        -- back here -- point 3 above, counted after the cancellation and not by
-        -- this function, which cannot see the cost.
+        -- back here (point 3 above), counted after the cancellation.
         ManaSymbol.OfType _ -> 0
         -- CR 107.4e's colour/colour hybrid has no generic half at all, and a
         -- symbol still spelled {2/R} is one CR 118.7e's choice has not been made
@@ -156,16 +136,12 @@ applyAdjustments adjustments cost =
         ManaSymbol.Phyrexian _ -> 0
         -- Neither of its halves is generic mana (Production.hybridHalvesOf).
         ManaSymbol.HybridPhyrexian _ -> 0
-        -- CR 118.7g: a snow-symbol reduction is that much GENERIC mana. THE arm
-        -- this side exists for; CR 107.4h is about the other side.
+        -- CR 118.7g; CR 107.4h is about the other side.
         ManaSymbol.Snow -> 1
-        -- {X} again, costGenericOf's Variable arm and for its reason.
         ManaSymbol.Variable -> 0
         ManaSymbol.ConfinedX _ -> 0
         ManaSymbol.Endless _ -> 0
-      -- "Typed" here means "not generic": everything but Generic survives and
-      -- keeps its printed position, which is the only way an unreducible symbol
-      -- reaches Mana.spend intact.
+      -- "Typed" here means "not generic".
       isTyped symbol = case symbol of
         ManaSymbol.Generic _ -> False
         ManaSymbol.OfType _ -> True
@@ -178,37 +154,27 @@ applyAdjustments adjustments cost =
         ManaSymbol.ConfinedX _ -> True
         ManaSymbol.Endless _ -> True
       -- The two SIDES of the cancellation, two functions because CR 118.7f makes
-      -- them disagree: which one mana type a printed COST symbol offers up, and
-      -- which one a REDUCTION's symbol takes away. Nothing can be shared -- {G/P}
-      -- names green when a reduction says it and nothing when a cost does, and
-      -- Parun.PlayerEffectSpec's SyntheticPhyrexianDiscount group proves both
-      -- halves against cards.
+      -- them disagree: {G/P} names green when a reduction says it and nothing
+      -- when a cost does (Parun.PlayerEffectSpec's SyntheticPhyrexianDiscount).
       costManaTypeOf symbol = case symbol of
         ManaSymbol.Generic _ -> Nothing
         ManaSymbol.OfType manaType -> Just manaType
         -- CR 107.4e names TWO types, and a symbol still spelled {G/U} here is one
         -- CR 601.2b has not named -- Mana.announce leaves an OfType behind when
-        -- it does. Every road into this function now totals a cost CR 601.2b has
-        -- already completed, so the arm is a total function's and not a live case.
+        -- it does.
         ManaSymbol.Hybrid {} -> Nothing
         ManaSymbol.MonocoloredHybrid _ -> Nothing
         -- EXACT rather than an elision: the symbol is necessarily UNANNOUNCED, CR
         -- 601.2b's announcement leaving behind either an OfType or a payment of
-        -- life, so no caller reaching this arm has established that there is a
-        -- green mana here to cancel. Edgewalker's ruling says so outright.
+        -- life. Edgewalker's ruling says so outright.
         ManaSymbol.Phyrexian _ -> Nothing
-        -- Nothing, the arm above's reason twice over: unannounced, and naming
-        -- two colours rather than one even once it is.
         ManaSymbol.HybridPhyrexian _ -> Nothing
-        -- CR 107.4h: {S} is paid with one mana of ANY type, so it names none, and
-        -- a reduction of one white mana cannot single it out.
+        -- CR 107.4h: {S} is paid with one mana of ANY type, so it names none.
         ManaSymbol.Snow -> Nothing
-        -- {X} again, costGenericOf's Variable arm; {X} names no mana type.
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
         ManaSymbol.Endless _ -> Nothing
       reducingManaTypeOf symbol = case symbol of
-        -- CR 118.7a's half, which reducingGenericOf above already counted.
         ManaSymbol.Generic _ -> Nothing
         ManaSymbol.OfType manaType -> Just manaType
         -- CR 118.7e: the choice of half belongs to the PLAYER PAYING, so
@@ -217,26 +183,20 @@ applyAdjustments adjustments cost =
         -- leaves the chosen half's symbol behind when they have.
         ManaSymbol.Hybrid {} -> Nothing
         ManaSymbol.MonocoloredHybrid _ -> Nothing
-        -- CR 118.7f: reduced by one mana of that symbol's colour. The one arm
-        -- where the two sides part company -- unlike CR 118.7e's hybrid this asks
-        -- the player nothing, the symbol naming exactly one colour.
+        -- CR 118.7f. The one arm where the two sides part company: unlike CR
+        -- 118.7e's hybrid this asks the player nothing.
         ManaSymbol.Phyrexian color -> Just (ManaType.Colored color)
         -- The hybrid arms' reason: its two colours are halves the payer chooses
         -- between (Production.hybridHalvesOf), so one still spelled {G/U/P} is unasked.
         ManaSymbol.HybridPhyrexian _ -> Nothing
-        -- CR 118.7g makes an {S} reduction GENERIC mana, so reducingGenericOf's
-        -- Snow arm is where it lands.
+        -- CR 118.7g: reducingGenericOf's Snow arm counts it.
         ManaSymbol.Snow -> Nothing
-        -- {X} again, costGenericOf's Variable arm and for its reason.
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
         ManaSymbol.Endless _ -> Nothing
-      -- The canonical form point 5's header describes: the generic component as
-      -- one leading symbol, then the typed symbols left.
+      -- The canonical form the header describes.
       canonical generic typed = ManaCost.MkManaCost ((if generic == 0 then [] else [ManaSymbol.Generic generic]) <> typed)
-      -- Point 1: every increase, before any reduction -- Derelor's {B} as a
-      -- typed symbol beside the printed ones, Thalia's {1} onto the generic
-      -- component.
+      -- Point 1: every increase, before any reduction.
       raise (ManaCost.MkManaCost printed) =
         let symbols = printed <> Foldable.concatMap ManaCost.unwrap increases
          in canonical (Foldable.sum (fmap costGenericOf symbols)) (filter isTyped symbols)
@@ -254,22 +214,16 @@ applyAdjustments adjustments cost =
             floor_ = AppliedReduction.atLeast reduction
             generic = Foldable.sum (fmap costGenericOf symbols)
             typed = filter isTyped symbols
-            -- A confinement admits only the typed reduction of mana it names:
-            -- Defiler of Dreams with "blue" rewritten to "red" takes {U} off
-            -- nothing (CR 612.2).
+            -- A confinement admits only the typed reduction of mana it names
+            -- (CR 612.2).
             --
             -- Unprinted: a generic reduction beside a confinement, which comes
             -- off the generic component as ever.
             admitted manaType = maybe True (\x -> ManaFilter.matchesType x manaType) (AppliedReduction.reducesOnly reduction)
             (survivors, unspent) = cancel (filter admitted (Maybe.mapMaybe reducingManaTypeOf reducingSymbols)) typed
-            -- Point 3: the typed reduction the cost had nothing to give to comes
-            -- off the GENERIC component instead, one generic mana per stranded
-            -- symbol (CR 118.7b-d), unless this effect's own text confines it to
-            -- the mana it names (Edgewalker, CR 101.1).
+            -- Point 3.
             spilled = if Maybe.isJust (AppliedReduction.reducesOnly reduction) then 0 else Natural.length unspent
             taken = Foldable.sum (fmap reducingGenericOf reducingSymbols) + spilled
-            -- Natural subtraction is PARTIAL, so CR 601.2f's floor is also what
-            -- keeps this total.
             lowered = if generic >= taken then generic - taken else 0
             -- Point 5 above. Every typed symbol is at least one mana (CR
             -- 107.4e/107.4f/107.4h), so the mana left in the cost is `lowered`
@@ -279,9 +233,8 @@ applyAdjustments adjustments cost =
             floored = if lowered + typedCount >= required then lowered else required - typedCount
          in canonical floored survivors
       -- Each reducing symbol cancels ONE matching symbol in the cost, walking the
-      -- printed order so the survivors keep it. `unspent` is the bag of reducing
-      -- types that have not found a match yet; the survivors come back beside
-      -- whatever is left of it when the walk ends, which is point 3's excess.
+      -- printed order so the survivors keep it. What is left of `unspent` is
+      -- point 3's excess.
       cancel unspent remaining = case remaining of
         [] -> ([], unspent)
         symbol : rest -> case costManaTypeOf symbol of

@@ -221,23 +221,19 @@ clearTallies registers =
       TurnRegisters.wouldDraw = Set.empty,
       -- CR 602.5b's "Activate only once each turn", cleared for every
       -- object rather than the active player's: the rider is about the
-      -- object, and a permanent whose controller is not the active player
-      -- gets its activation back here just the same.
+      -- object.
       TurnRegisters.activatedThisTurn = Map.empty,
       -- CR 602.2's activation history, which "the first activated ability
       -- you activate each turn" reads: a turn's, for every player.
       TurnRegisters.activationsThisTurn = Seq.empty,
-      -- CR 601.3's "Once each turn, you may cast ..." (Johann, Apprentice
-      -- Sorcerer), cleared for every object beside the activation-side
-      -- rider above and for its reason: the budget is the permission's
-      -- rather than a player's, so a permanent whose controller is not the
-      -- active player gets its use back here just the same.
+      -- CR 601.3's "Once each turn, you may cast ...", cleared for every
+      -- object: the budget is the permission's rather than a player's.
       TurnRegisters.castPermissionsUsedThisTurn = Map.empty,
-      -- Night Shift of the Living Dead's "Do this only once each turn", the
-      -- budget on a CR 706.2 modifier, cleared for every object for its reason.
+      -- "Do this only once each turn", the budget on a CR 706.2 modifier,
+      -- cleared for every object likewise.
       TurnRegisters.rollModifiersUsedThisTurn = Map.empty,
-      -- Warped Space's "Once each turn", the budget on a CR 118.9
-      -- grant, cleared for every object for its reason.
+      -- "Once each turn", the budget on a CR 118.9 grant, cleared for every
+      -- object likewise.
       TurnRegisters.freeCastsUsedThisTurn = Map.empty,
       -- CR 603.2h's "that turn": a taken instruction frees its ability at
       -- the next turn, for every object.
@@ -369,9 +365,9 @@ isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
 -- | CR 103.8 / 500.7 / 807.4: whether the turn has that trait. FirstOfGame is
 -- an anchor read (isFirstTurnOfGame); Extra a relation read, holding while any
 -- running turn is an extra turn
--- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md).
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md;
 -- Parun.GrandMeleeSpec's "CR 807.4 Medomai can't attack while another marker's
--- extra turn runs" proves it.
+-- extra turn runs").
 hasTrait :: TurnTrait.TurnTrait -> GameState.GameState -> Bool
 hasTrait trait gs = case trait of
   TurnTrait.FirstOfGame -> isFirstTurnOfGame gs
@@ -445,7 +441,7 @@ holderAmong crowns initiative designation record = case designation of
 
 -- | CR 102.1 / 805.4a / 802.2 / 726.3: the players holding a role --
 -- every defending player, CR 811.4's barred ones included (Parun.Types.Combat's
--- barred), as Yare's controller chooses among them. Not in APNAP order.
+-- barred). Not in APNAP order.
 roleHolders :: PlayerRole.PlayerRole -> GameState.GameState -> [PlayerId.PlayerId]
 roleHolders role gs = case role of
   PlayerRole.Active -> activePlayers gs
@@ -473,8 +469,6 @@ turnRank reversed phase =
 turnPhases :: Bool -> [Phase.Phase]
 turnPhases reversed = List.sortOn (turnRank reversed) allPhases
 
--- | The first step of a fresh turn, its phases reversed or not: the untap step,
--- or the end step of a reversed turn.
 firstPhase :: Bool -> Phase.Phase
 firstPhase reversed = if reversed then Phase.Ending EndingStep.EndStep else Phase.Beginning BeginningStep.Untap
 
@@ -527,10 +521,8 @@ declareBlockersWindow pid gs =
   TurnRegisters.phase (GameState.turn gs) == Phase.Combat CombatStep.DeclareBlockers
     && isActive gs pid
 
--- CR 500: the final step of the phase this one belongs to -- the step whose end
--- ends the phase. CR 511.3 names combat's; CR 501.1 and CR 512.1 list the
--- beginning and ending phases' steps. A main phase has no steps at all (CR
--- 505.2), so there is no step whose end ends it, which is what Nothing says.
+-- CR 500: the step whose end ends the phase this one belongs to (CR 501.1,
+-- 511.3, 512.1). Nothing for a main phase, which has no steps (CR 505.2).
 lastStepOf :: Phase.Phase -> Maybe Phase.Phase
 lastStepOf phase = case phase of
   Phase.Beginning _ -> Just (Phase.Beginning BeginningStep.DrawStep)
@@ -545,7 +537,7 @@ lastStepOf phase = case phase of
 --
 -- The bound is that final step rather than "the leading run of steps of the
 -- same kind", because CR 500.8 permits a combat phase directly after a combat
--- phase (Aurelia, the Warleader) and the run would swallow both.
+-- phase and the run would swallow both.
 --
 -- A final step found BEHIND the first step of a phase is that later phase's:
 -- this phase is in its own last step (an added combat phase follows the end of
@@ -560,12 +552,8 @@ thisPhase phase remaining = case lastStepOf phase >>= \step -> Seq.elemIndexL st
   Just i | not (Foldable.or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase <| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
   _ -> (Seq.empty, remaining)
 
--- CR 500.11 / CR 725.2d: everything left of the turn AFTER this phase. The other
--- half of `thisPhase`'s split, and the shape both a SKIPPED phase
--- (Engine.skipWholePhase) and one an effect ENDED (Resolve's
--- Effect.EndCombatPhase arm) want. Positional for the same CR 500.8 reason:
--- dropping THIS combat phase says nothing about a second one added later in the
--- turn.
+-- CR 500.11 / CR 725.2d: everything left of the turn AFTER this phase, one
+-- SKIPPED or one an effect ENDED. Positional for the same CR 500.8 reason.
 dropRestOfPhase :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 dropRestOfPhase phase = snd . thisPhase phase
 
@@ -573,15 +561,14 @@ dropRestOfPhase phase = snd . thisPhase phase
 -- Nothing for every other step, and for both main phases, which
 -- PhaseSelector.Step already names (CR 505.2).
 --
--- This is what pins CR 614.10 for a phase rather than a step: Engine.runStep
+-- This is what pins CR 614.10 for a phase rather than a step: Engine.enterStep
 -- asks the phase question only where this answers Just, so a skip that arrives
 -- during a phase cannot take the rest of it.
 --
 -- The step before it in the turn, if any, is the other argument: a first step
 -- directly after a step of the same phase no later in CR 500.1's order is a CR
--- 500.9 step added to the phase under way (Y'shtola Rhul's second end step), not
--- a new phase. A CR 500.8 phase starts over at its first step, behind that
--- phase's later steps.
+-- 500.9 step added to the phase under way, not a new phase. A CR 500.8 phase
+-- starts over at its first step, behind that phase's later steps.
 --
 -- Unprinted: a card naming the whole beginning phase as one that begins or ends
 -- -- a skip, an extra turn's skips, a count of beginnings -- would need a CR
@@ -607,8 +594,8 @@ firstStepOf phase = case phase of
   Phase.Ending _ -> Nothing
 
 -- CR 500.1: the STEPPED phase this schedule entry belongs to, named as a whole.
--- Nothing for both main phases, because CR 505.2 gives them no steps -- so
--- PhaseSelector.Step already names the phase and there is no coarser window.
+-- Nothing for both main phases, which PhaseSelector.Step already names (CR
+-- 505.2).
 wholePhaseOf :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 wholePhaseOf phase = case phase of
   Phase.Beginning _ -> Just PhaseSelector.BeginningPhase
@@ -629,19 +616,14 @@ inWindow selector phase = selector == PhaseSelector.Step phase || wholePhaseOf p
 -- last. Nothing for every other step, and for both main phases, which
 -- PhaseSelector.Step already names (CR 505.2).
 --
--- CR 500.5a is why the engine needs both grains: "until end of combat" expires
--- at the end of the combat phase.
---
 -- Answers from the step alone, so Parun.Engine.Resolve.Arms.Counters' CR 725.1
 -- and CR 725.2 arms sweep the phase they end themselves, having no last step to
--- ask; Engine.skipStep asks this of a step a CR 614.1b skip removed, since CR
--- 725.2e ends the phase even though its last step did not happen; and a phase
--- skipped whole never asks (CR 500.11, Engine.skipWholePhase).
+-- ask; and Engine.skipStep asks this of a step a CR 614.1b skip removed, since
+-- CR 725.2e ends the phase even though its last step did not happen.
 phaseEndingAt :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 phaseEndingAt phase = if lastStepOf phase == Just phase then wholePhaseOf phase else Nothing
 
--- CR 508.8 / 500.11: drop the declare blockers and combat damage steps of the
--- combat phase NOW UNDER WAY from what is left of the turn. Positional, not a
+-- CR 508.8 / 500.11, for the combat phase NOW UNDER WAY. Positional, not a
 -- filter over the whole schedule: CR 500.8 lets an effect add a second combat
 -- phase, and skipping this one says nothing about that one.
 dropSkippedCombatSteps :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
@@ -658,9 +640,7 @@ dropSkippedCombatSteps phase remaining =
 spliceStep :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 spliceStep = (<|)
 
--- CR 725.1d: what is left of the turn once an effect ends it -- the cleanup
--- step and everything scheduled after it, with every phase and step between
--- here and that cleanup step skipped.
+-- CR 725.1d: what is left of the turn once an effect ends it.
 --
 -- Positional, and NOT a truncation to a lone cleanup step: a phase CR 500.8
 -- added after the ending phase sits BEHIND the cleanup step in `remaining`, and
@@ -669,14 +649,13 @@ spliceStep = (<|)
 -- A schedule holding no cleanup step gets one: Engine.skipWholePhase may have
 -- dropped the ending phase.
 --
--- The caller handles CR 725.1d's own exception -- ending the turn DURING the
--- cleanup step, where spliceStep's new cleanup step is what the rule asks for.
+-- The caller handles CR 725.1d's own exception, ending the turn DURING the
+-- cleanup step.
 --
 -- A turn whose phases are reversed ends at the cleanup step it jumps to, the
 -- phases after it in its schedule dropped: CR 725.1 calls the process ending
--- the turn, and CR 725.1f ends it after its cleanup steps. Proved by the
--- scenario
--- topsy-turvy-turn-ended-by-sundial-of-the-infinite-ends-at-its-cleanup-step.
+-- the turn, and CR 725.1f ends it after its cleanup steps
+-- (data/scenarios/topsy-turvy/topsy-turvy-turn-ended-by-sundial-of-the-infinite-ends-at-its-cleanup-step.json).
 jumpToCleanup :: Bool -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 jumpToCleanup reversed remaining
   | reversed = Seq.singleton (Phase.Ending EndingStep.Cleanup)
@@ -684,9 +663,7 @@ jumpToCleanup reversed remaining
       Nothing -> spliceStep (Phase.Ending EndingStep.Cleanup) remaining
       Just i -> Seq.drop i remaining
 
--- The steps one added phase expands to. CR 501.1 fixes the beginning phase's
--- three and CR 506.1 the combat phase's five, each in order; CR 505.2 ("The main
--- phase has no steps") is why a main phase is one element.
+-- CR 501.1, 505.2, 506.1: the steps one added phase expands to, in order.
 expandExtraPhase :: ExtraPhase.ExtraPhase -> Seq.Seq Phase.Phase
 expandExtraPhase extra = case extra of
   ExtraPhase.ExtraBeginning ->
@@ -728,8 +705,7 @@ addedCombatPhase anchor gs =
 
 -- | CR 500.8: an addedCombatPhase count, kept naming the same combat phase as
 -- these phases are added to `remaining`, afterAnchor's arguments as they stand
--- before the addition. A phase ahead of the added ones (Moraug, Fury of Akoum's,
--- when World at War adds after the second main phase) has that many more
+-- before the addition. A phase ahead of the added ones has that many more
 -- combat phases behind it; one after them has as many as it had.
 recountCombatPhase :: AddPhases.AddPhases -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Natural.Type.Natural -> Natural.Type.Natural
 recountCombatPhase added begun phase remaining named = case afterAnchor (AddPhases.after added) begun phase remaining of
@@ -780,8 +756,6 @@ splicePhases added begun phase remaining =
   let extras = foldMap expandExtraPhase (AddPhases.phases added)
    in fmap (\(upTo, later) -> upTo <> extras <> later) (afterAnchor (AddPhases.after added) begun phase remaining)
 
--- One whole combat phase followed by one whole main phase -- what Aggravated
--- Assault and Relentless Assault add.
 combatAndMainPhase :: Seq.Seq Phase.Phase
 combatAndMainPhase = foldMap expandExtraPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain]
 
@@ -792,10 +766,9 @@ combatAndMainPhase = foldMap expandExtraPhase [ExtraPhase.ExtraCombat, ExtraPhas
 -- battlefield attacking never "attacked" (CR 508.4, 508.3b). A HISTORICAL set,
 -- since CR 506.4's removal does not un-attack anybody.
 --
--- "THIS STEP" is Combat.declaredAttackedThisStep and not its phase-scoped twin
--- Combat.declaredAttacked. Parun.CastRestrictionSpec's "CR 508.6 / 500.1 the
--- record is empty in the declare blockers step" case is the proof the two are
--- told apart.
+-- "THIS STEP" is Combat.declaredAttackedThisStep and NOT its phase-scoped twin
+-- Combat.declaredAttacked (Parun.CastRestrictionSpec's "CR 508.6 / 500.1 the
+-- record is empty in the declare blockers step").
 attackedThisStep :: PlayerId.PlayerId -> GameState.GameState -> Bool
 attackedThisStep pid gs =
   Set.member (AttackTarget.OfPlayer pid) (Combat.declaredAttackedThisStep (TurnRegisters.combat (GameState.turn gs)))
@@ -873,9 +846,8 @@ stepsBegun gs = do
 -- CR 500.1: how many times the step or phase this selector names has begun
 -- this turn. A stepped phase begins as its first step does (phaseBeginningAt),
 -- which is what tells a CR 500.8 combat phase directly after another from more
--- steps of one phase.
---
--- data/scenarios' raph-and-leo pair is what proves the combat phase's count.
+-- steps of one phase
+-- (data/scenarios/raph-and-leo-do-not-trigger-on-a-first-attack-in-a-second-combat-phase.json).
 phasesBegun :: PhaseSelector.PhaseSelector -> GameState.GameState -> Natural.Type.Natural
 phasesBegun selector gs =
   let steps = stepsBegun gs

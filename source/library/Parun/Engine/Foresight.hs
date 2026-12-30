@@ -118,7 +118,7 @@ begin gs = MkForeseen {board = gs, settling = Nothing, stickers = Map.empty, uns
 --
 -- All that could be named are named together, since every "if" and type in the
 -- pool asks whether one of them is such. A count of what the tapped permanent
--- is asks of each alone (Sasaya's Essence).
+-- is asks of each alone.
 --
 -- Unprinted: a type or an "if" reading what any other cost component, or a
 -- target in any other pool, names.
@@ -161,14 +161,13 @@ beginnings cost targets event you oid gs clauses =
         candidates@(_ : _) | alone -> fmap (\one -> start {named = Map.insert Binding.manaSource (Set.singleton (Recipient.ToObject one)) (named start)}) candidates
         _ -> [start]
 
--- Does this player's library hold a card, less one being cast (CR 601.2a)?
+-- Less a card being cast (CR 601.2a).
 libraryHolds :: GameState.GameState -> PlayerId.PlayerId -> Bool
 libraryHolds gs pid = Foldable.any (not . Game.beingCast gs) (Game.cardsIn Zone.Library pid gs)
 
 -- The context a count of an ability of `oid` that `you` controls reads there,
--- with the source at the slot its ability on the stack binds (CR 113.7): Jadzia
--- Dax, Living Legacy counts the counters on her there. `bound` is what else is
--- named.
+-- with the source at the slot its ability on the stack binds (CR 113.7). `bound`
+-- is what else is named.
 frame :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Foreseen -> Filter.Context
 frame bound you oid foreseen =
   let gs = board foreseen
@@ -242,7 +241,7 @@ instruction asCost you acquisition oid foreseen effect =
       amountOf :: Quantity.Type.Quantity -> Natural.Type.Natural
       amountOf = maybe 0 Integer.toNaturalSaturating . Quantity.evaluate viewOf context gs oid
       isSource ref = ref == ObjectRef.InSlot Binding.triggerSource
-      -- One the event names is anybody: Cheering Crowd's "that player".
+      -- One the event names is anybody.
       playersOf :: PlayerRef.PlayerRef -> [PlayerId.PlayerId]
       playersOf = maybe (Turn.turnOrder gs) (\pids -> if Foldable.null pids then Turn.turnOrder gs else pids) . Count.playersFor viewOf context gs
       unjudged = [(foreseen, Unjudged)]
@@ -308,8 +307,7 @@ overCounters :: (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Type.
 overCounters change oid gs = gs {GameState.objects = Map.adjust (\object -> object {Object.counters = change (Object.counters object)}) oid (GameState.objects gs)}
 
 -- CR 616.1: how many of these counters could land on `oid`, one answer per order
--- its replacements could apply in: Vorinclex, Monstrous Raider halves an
--- opponent's one counter to none. Which board forbids them is the caller's to
+-- its replacements could apply in. Which board forbids them is the caller's to
 -- ask (CR 614.17c).
 countersLanding :: ObjectId.ObjectId -> CounterCause.CounterCause -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Type.Natural -> GameState.GameState -> [Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Type.Natural]
 countersLanding oid cause kinds gs =
@@ -342,8 +340,8 @@ readsUnseen foreseen production =
         ManaProduction.ManaCostOf payload | hides (ManaCostOf.among payload) -> Just ColorSpread.AnyCombination
         _ -> Nothing
 
--- "Any type that land produced" (Vorinclex, Voice of Hunger), asked before any
--- tap, as what the permanents it could be could produce.
+-- "Any type that land produced", asked before any tap, as what the permanents it
+-- could be could produce.
 beforeTapped :: ManaProduction.ManaProduction -> ManaProduction.ManaProduction
 beforeTapped production = case production of
   ManaProduction.ProducedByTapped -> ManaProduction.CouldProduce (CouldProduce.MkCouldProduce {CouldProduce.among = Filter.Type.IsBound Binding.manaSource, CouldProduce.types = ManaFilter.Any})

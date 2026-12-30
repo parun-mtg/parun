@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.158b's vocabulary: which of Parun.Types.Designation's marks are the
--- sectors, and the Unstable FAQ's: which are the sprockets. Apart from Parun.Engine.SpaceSculptor, which holds the rules, so that
--- Parun.Engine.Filter can read it without importing the projection.
+-- CR 702.158b's sectors, and the Unstable FAQ's sprockets. Apart from
+-- Parun.Engine.SpaceSculptor so that Parun.Engine.Filter can read it without
+-- importing the projection.
 module Parun.Engine.Sector where
 
 import qualified Data.Foldable as Foldable
@@ -11,11 +11,10 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Parun.Types.Designation as Designation
 
--- | CR 702.158b: the three sector designations, in the order the rule names them.
+-- | CR 702.158b.
 sectors :: NonEmpty.NonEmpty Designation.Designation
 sectors = Designation.AlphaSector :| [Designation.BetaSector, Designation.GammaSector]
 
--- | CR 702.158b: is this designation a sector?
 isSector :: Designation.Designation -> Bool
 isSector designation = Foldable.elem designation sectors
 
@@ -24,7 +23,6 @@ isSector designation = Foldable.elem designation sectors
 sprockets :: NonEmpty.NonEmpty Designation.Designation
 sprockets = Designation.Sprocket1 :| [Designation.Sprocket2, Designation.Sprocket3]
 
--- | Is this designation one of the sprockets?
 isSprocket :: Designation.Designation -> Bool
 isSprocket designation = Foldable.elem designation sprockets
 

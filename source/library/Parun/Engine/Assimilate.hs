@@ -1,12 +1,9 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.72, "assimilate". A keyword action's procedure is rulebook, so it
--- lives here, written as Effects that Parun.Engine.Resolve.Arms.Counters's
--- Effect.Assimilate arm runs through the same executor.
---
--- Two instruction lists over two reserved slots, for rules 701.72a and 701.72b:
--- which applies depends on each object's ZONE as the action is performed, which
--- the arm answers before any instruction runs.
+-- | CR 701.72, "assimilate": two instruction lists over two reserved slots, for
+-- rules 701.72a and 701.72b. Which applies depends on each object's ZONE as the
+-- action is performed, which Parun.Engine.Resolve.Arms.Counters's
+-- Effect.Assimilate arm answers before any instruction runs.
 module Parun.Engine.Assimilate where
 
 import qualified Data.Map.Strict as Map

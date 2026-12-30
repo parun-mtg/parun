@@ -1,9 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 702.26, phasing, and the CR 502.1 / 703.4a turn-based action that is its
--- whole engine: immediately after the untap step begins, every phased-in
--- permanent with phasing the active player controls phases out, and every
--- phased-out permanent that player controlled when it phased out phases in.
+-- | CR 702.26, phasing, and its CR 502.1 / 703.4a turn-based action.
 --
 -- GameState.phasedOut holds what CR 702.26b treats as though it doesn't exist.
 -- Phasing MOVES the object there out of GameState.battlefield rather than
@@ -11,52 +8,35 @@
 -- 702.26b's answer without knowing phasing exists; only code on the far side of
 -- the rule's "except" names the field.
 --
--- A "can't phase in" is the other effect on that far side, stored
--- (Prohibition.Phase In, Teferi, Timeless Voyager) or printed
--- (RestrictedAction.PhaseIn, read through Affected.MatchingAnywhere, whose
--- set has no battlefield gate): `held` asks both. CR 702.26b's "except"
--- leaves it standing, as an effect naming the permanent as phased out. A
--- "can't phase out" (Prohibition.Phase Out, Ertai's Familiar) is asked by
--- `stuck`, on the near side.
---
 -- Phasing is no zone change (CR 702.26d): Object.zone stays Zone.Battlefield,
 -- so nothing triggers on a move, and counters, tokens and marked damage ride
 -- along. Object.attachedTo survives too (CR 702.26i): the CR 704.5n/704.5p
 -- sweep classifies only battlefield permanents, and `hostRemains` settles it on
--- the way back. A PhasedOut row says which of rule 702.26's schedules its
--- permanent is on (CR 702.26g).
---
--- `phaseOutSet` performs every phase-out: CR 502.1's turn-based action and
--- Effect.PhaseOut. It records one GameEvent.PermanentActed per permanent and
--- files the board before (CR 603.10b).
+-- the way back.
 --
 -- CR 702.26n: `orphanSchedule` moves a departed player's rows onto the next
--- untap step. The exiles of its first sentence are Parun.Engine.Departure's;
--- data/scenarios/phasing's "CR 702.26n a phased-out permanent its departed
--- controller doesn't own is exiled at once" and its CR 800.4c sibling prove
--- them.
+-- untap step. The exiles of its first sentence are Parun.Engine.Departure's
+-- (data/scenarios/phasing's
+-- "cr-702-26n-a-phased-out-permanent-its-departed-controller-doesn-t-own-is-exiled-at-once").
 --
--- CR 702.26f, one of the two continuous-effect consequences of being gone, needs
--- nothing here. A "for as long as" duration (CR 611.2b) requiring its permanent
--- to be counted on the battlefield ends by phaseOut's Set.delete below. An upper
--- bound alone doesn't, since a total over nothing is 0, so Old Man of the Sea's
--- card data counts the stolen creature too
+-- CR 702.26f needs nothing here. A "for as long as" duration (CR 611.2b)
+-- requiring its permanent to be counted on the battlefield ends by phaseOut's
+-- Set.delete below
+-- (data/scenarios/phasing/cr-702-26f-a-for-as-long-as-duration-ends-when-its-permanent-phases-out.json).
+-- An upper bound alone doesn't, since a total over nothing is 0, so Old Man of
+-- the Sea's card data counts the stolen creature too
 -- (cr-702-26f-old-man-of-the-sea-loses-the-stolen-creature-as-it-phases-out.json).
--- One reading a baked object's
--- controller or owner (PlayerRef.HolderOfObject) ends
--- because Parun.Engine.Count.playersFor answers nothing for a phased-out object,
--- which puts that reader on the far side of the "except" too.
--- Parun.Engine.Expiry.sweepConditional DELETES rather than suspends, which is
--- rule 702.26f's second sentence. The scenarios
--- data/scenarios/phasing/cr-702-26f-a-for-as-long-as-duration-ends-when-its-permanent-phases-out.json
--- and cr-702-26f-a-duration-reading-its-permanent-s-controller-ends-when-it-phases-out.json
--- beside it are the proof.
+-- One reading a baked object's controller or owner (PlayerRef.HolderOfObject)
+-- ends because Parun.Engine.Count.playersFor answers nothing for a phased-out
+-- object, which puts that reader on the far side of the "except" too
+-- (cr-702-26f-a-duration-reading-its-permanent-s-controller-ends-when-it-phases-out.json).
+-- Parun.Engine.Expiry.sweepConditional DELETES rather than suspends.
 --
--- CR 702.26e, the other: a resolving effect's frozen set (CR 611.2c) names an
--- object by id, which a group slot like `self` reaches whether or not it is
--- phased out, so Parun.Engine.Resolve.Common.frozenAffected drops it there. A
--- static ability's set needs nothing: it is re-derived every projection (CR
--- 611.3a), which walks only GameState.battlefield.
+-- CR 702.26e: a resolving effect's frozen set (CR 611.2c) names an object by id,
+-- which a group slot like `self` reaches whether or not it is phased out, so
+-- Parun.Engine.Resolve.Common.frozenAffected drops it there. A static ability's
+-- set needs nothing: it is re-derived every projection (CR 611.3a), which walks
+-- only GameState.battlefield.
 module Parun.Engine.Phasing where
 
 import qualified Data.Foldable as Foldable
@@ -92,25 +72,23 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 
--- | CR 502.1 / 703.4a / 702.26a: the untap step's first turn-based action, for
--- the player whose untap step it is.
+-- | CR 502.1 / 703.4a / 702.26a, for the player whose untap step it is.
 --
 -- Both halves are read off the SAME state before either is written, or a
 -- permanent phased out here would phase straight back in. One event group; its
 -- triggers wait for the upkeep, no player having priority (CR 502.4), which is
 -- what lets this be pure.
---
--- CR 723.3c: copies for permanents that phase in prepared are minted after
--- every return is written, since the mint reads the permanent's controller. A
--- fence: no card in the pool both prepares and phases.
 phasingEvent :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 phasingEvent pid gs = phaseTogether pid Nothing Nothing (Set.fromList (phasingOut pid gs)) (phasingIn pid gs) gs
 
 -- | One phasing event: `leaving` phases out (phaseOutSet) and `returning`
 -- phases in, simultaneously. The caller reads both off the state BEFORE
 -- either is written, which keeps a permanent phasing in from phasing straight
--- back out. Shared by CR 702.26a's turn-based action and Effect.PhaseOut's
--- `phasingIn` (Time and Tide). `returning` is `returningOf`'s answer.
+-- back out. `returning` is `returningOf`'s answer.
+--
+-- CR 723.3c: copies for permanents that phase in prepared are minted after
+-- every return is written, since the mint reads the permanent's controller. A
+-- fence: no card in the pool both prepares and phases.
 phaseTogether :: PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding -> Maybe TapState.TapState -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 phaseTogether fallback ending phasesIn leaving returning gs
   | Foldable.null returning = phaseOutSet fallback ending phasesIn leaving gs
@@ -119,16 +97,14 @@ phaseTogether fallback ending phasesIn leaving returning gs
        in Foldable.foldr Prepare.mintOnPhasedIn phased returning
 
 -- | CR 702.26b: `hosts` phase out, and everything attached to them (CR
--- 702.26g). Shared by the turn-based action and Effect.PhaseOut.
+-- 702.26g). Takes the SET in one call, and must: rules 702.26g and 702.26h ask
+-- whether a permanent's host is leaving in this same event.
 --
 -- `fallback` is the player a row names should heldBy place no controller;
 -- unreachable, since everything in `leaving` is on the battlefield.
 --
--- Takes the SET in one call, and must: rules 702.26g and 702.26h ask whether a
--- permanent's host is leaving in this same event.
---
--- Records a PermanentAction.PhaseOut for everything in `leaving` as one event
--- group, and files the board before it (CR 603.10b).
+-- Every phase-out comes through here, so the board before one is always filed
+-- (CR 603.10b).
 --
 -- `ending` is CR 610.4's "until": Nothing puts the direct rows on CR 702.26a's
 -- untap-step schedule, Just an ending on PhasedOut.Until's. The indirect rows
@@ -142,34 +118,27 @@ phaseOutSet fallback ending phasesIn hosts gs =
       -- can't is left behind by its host, for CR 704.5m/704.5n to settle.
       leaving = draggedAlong (stuck (draggedAlong Set.empty hosts gs) gs) hosts gs
       -- CR 702.26h / 702.26g: an object whose host is leaving too phases out
-      -- indirectly, even if the effect named it, so the host test comes FIRST.
-      -- Parun.PhasingSpec's "CR 702.26h an object named AND dragged phases out
-      -- indirectly" proves it.
+      -- indirectly, even if the effect named it, so the host test comes FIRST
+      -- (Parun.PhasingSpec's "CR 702.26h an object named AND dragged phases out
+      -- indirectly").
       status oid
         | maybe False (\x -> Set.member x leaving) (Game.hostOf oid gs) = PhasedOut.Indirectly (heldBy fallback oid gs)
         -- CR 702.26a schedules the return by who controlled the permanent when it
-        -- phased out, which is not necessarily who asked: Reality Ripple aimed at
-        -- an opponent's creature phases it back in at THAT player's untap step.
-        -- For the turn-based action the two coincide, phasingOut having filtered
-        -- on control.
+        -- phased out, which is not necessarily who asked.
         | otherwise = maybe PhasedOut.Directly (\e under -> PhasedOut.Until under (Just e) phasesIn) ending (heldBy fallback oid gs)
       gone = Foldable.foldr (\oid -> phaseOut (status oid) oid) gs (Set.toAscList leaving)
    in if Set.null leaving
         then gs
         else Event.simultaneouslyPure (recordActs PermanentAction.PhaseOut (Set.toAscList leaving) . Event.fileBoardBefore gs) gone
 
--- CR 603.2: one GameEvent.PermanentActed per permanent, in ascending order,
--- each against the board as it stands once every write is made.
+-- CR 603.2: in ascending order, each event recorded against the board as it
+-- stands once every write is made.
 recordActs :: PermanentAction.PermanentAction -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 recordActs action oids gs = Foldable.foldl' (\g oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action oid Nothing Nothing [] Nothing)) g) gs oids
 
--- CR 702.26a's first half: the phased-in permanents with phasing this player
--- controls. The PROJECTED keywords, since an effect may grant phasing or take
--- it away. Membership and not the count: multiple instances are redundant (CR
--- 702.26p).
---
--- Ascending, so the writes are deterministic. One gather and one grant walk
--- serve every permanent asked.
+-- CR 702.26a's first half. The PROJECTED keywords, since an effect may grant
+-- phasing or take it away. Membership and not the count: multiple instances are
+-- redundant (CR 702.26p). Ascending, so the writes are deterministic.
 phasingOut :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 phasingOut pid gs =
   let projected = Projection.projectFrom (Projection.gather gs)
@@ -179,12 +148,9 @@ phasingOut pid gs =
           && Projection.controllerOfGiven grants oid gs == Just pid
    in filter mine (Set.toAscList (GameState.battlefield gs))
 
--- CR 702.26g: `hosts`, plus every Aura or Equipment attached to one of them,
--- plus every Aura or Equipment attached to one of THOSE, and so on.
---
--- Guarded on the PROJECTED subtypes, because CR 702.26g names Auras, Equipment
--- and Fortifications. Anything else attached is illegal by CR 704.5p and stays
--- behind for Parun.Engine.Sba to detach.
+-- CR 702.26g: `hosts` and what is attached to them, transitively. Guarded on the
+-- PROJECTED subtypes: anything but an Aura, Equipment or Fortification attached
+-- is illegal by CR 704.5p and stays behind for Parun.Engine.Sba to detach.
 --
 -- `staying` is what can't phase out: never a host, never a rider, and what
 -- rides on it stays with it.
@@ -193,15 +159,13 @@ draggedAlong staying hosts gs =
   let attachments = Set.filter (isAttachment gs) (GameState.battlefield gs)
    in closeOver (Set.difference attachments staying) (Set.difference hosts staying) gs
 
--- CR 101.2: which of `oids` an effect in force says can't phase out, the one
--- reader both phase-out roads ask, as `held` is for phasing in.
+-- CR 101.2: which of `oids` an effect in force says can't phase out.
 stuck :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 stuck oids = RestrictedCreatures.prohibited (Prohibition.Phase PhaseDirection.Out) (Set.toList oids)
 
 -- The transitive closure of `hosts` under "is attached to", taking riders only
--- from `candidates`. Shared by both halves of rule 702.26g -- the phase-out
--- draws its candidates from the battlefield, the phase-in from the indirect
--- rows -- so the two cannot disagree about what hangs off a permanent.
+-- from `candidates`. Shared by both halves of rule 702.26g, so the two cannot
+-- disagree about what hangs off a permanent.
 closeOver :: Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 closeOver candidates hosts gs =
   let riders =
@@ -217,31 +181,27 @@ isAttachment gs oid =
         || Set.member Subtype.Equipment subtypes
         || Set.member Subtype.Fortification subtypes
 
--- Who controls `oid` right now, for the row about to be written; phasing out
--- ends the live answer (CR 702.26e). `pid` is an unreachable fallback.
+-- CR 702.26e: phasing out ends the live answer. `pid` is an unreachable
+-- fallback.
 heldBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId
 heldBy pid oid gs = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
 
--- CR 702.26a's second half: the phased-out permanents that phased out under this
--- player's control, plus -- CR 702.26g -- the ones that phased out indirectly
--- while attached to them.
+-- CR 702.26a's second half, plus CR 702.26g's riders.
 --
 -- Reads the stored player, not the live controller: rule 702.26a asks who
 -- controlled the permanent WHEN IT PHASED OUT. No keyword test: whatever phased
 -- out phases back in.
 --
 -- Only the DIRECT rows are on this schedule; an indirect one rides back on the
--- closure (CR 702.26g), so an Aura returns at its host's controller's untap
--- step. The orphaned rows join WHOEVER'S untap step this is (CR 702.26n),
--- before the closure so their riders come too.
+-- closure (CR 702.26g). The orphaned rows join WHOEVER'S untap step this is (CR
+-- 702.26n), before the closure so their riders come too.
 --
--- A permanent an effect holds (CR 101.2, `held`) drops off `onSchedule`, and
--- what rides on it stays with it (CR 702.26g). It is only passed over: its row
+-- A permanent an effect holds (CR 101.2, `held`) is only passed over: its row
 -- stands, so the first untap step on its schedule after the hold ends takes it.
 -- Scenarios teferi-timeless-voyager-held-creatures-miss-their-untap-step and
 -- the-city-on-the-edge-of-forever-keeps-every-artifact-and-creature-phased-out-until-its-token
--- are the proofs, stored and printed, and "CR 702.26n a held orphaned row waits out the hold" in
--- Parun.PhasingSpec the orphaned half.
+-- are the proofs, stored and printed, and "CR 702.26n a held orphaned row waits
+-- out the hold" in Parun.PhasingSpec the orphaned half.
 phasingIn :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 phasingIn pid gs = returningOf (Map.keysSet (Map.filter (\row -> row == PhasedOut.Directly pid || isOrphaned row) (GameState.phasedOut gs))) gs
 
@@ -254,17 +214,15 @@ returningOf due gs =
    in Set.toAscList (closeOver indirect onSchedule gs)
 
 -- | The phased-out permanents an effect naming phased-out permanents reaches
--- (CR 702.26b's "except"), Time and Tide's "all phased-out creatures": every
--- row `matches` admits but an indirect one, which CR 702.26g says "won't phase
--- in by itself". data/scenarios/phasing/time-and-tide-leaves-an-indirectly-phased-out-equipment-out-with-its-held-creature.json
--- proves the exclusion.
+-- (CR 702.26b's "except"): every row `matches` admits but an indirect one, which
+-- CR 702.26g says "won't phase in by itself"
+-- (data/scenarios/phasing/time-and-tide-leaves-an-indirectly-phased-out-equipment-out-with-its-held-creature.json).
 phasedOutMatching :: (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set ObjectId.ObjectId
 phasedOutMatching matches gs = Set.filter matches (Map.keysSet (Map.filter (not . isIndirect) (GameState.phasedOut gs)))
 
--- CR 101.2 / 702.26c: which of `due` an effect in force says can't phase in --
--- a resolution's stored row (Prohibition.Phase In, Teferi, Timeless Voyager's
--- -8) or a printed static (RestrictedAction.PhaseIn, The City on the Edge of
--- Forever's Human token). The one reader every phase-in road asks.
+-- CR 101.2 / 702.26c: which of `due` an effect in force says can't phase in: a
+-- resolution's stored row (Prohibition.Phase In) or a printed static
+-- (RestrictedAction.PhaseIn).
 held :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 held due gs = Set.union (RestrictedCreatures.prohibited (Prohibition.Phase PhaseDirection.In) due gs) (ObjectRestriction.restricted RestrictedAction.PhaseIn due gs)
 
@@ -287,18 +245,16 @@ isOrphaned status = case status of
 
 -- | CR 610.4: the second one-shot effect, for every Until row whose stated
 -- event has happened: each permanent phases in, and CR 702.26g's indirect
--- riders with it. Not a triggered ability. Run beside
--- Parun.Engine.MoveDuration.returnDue, after every action of a resolution
--- (the scenario
--- cr-610-4-austere-command-destroys-the-creature-its-first-mode-phased-in-from-oubliette),
+-- riders with it. Run after every action of a resolution
+-- (between-instructions/cr-610-4-austere-command-destroys-the-creature-its-first-mode-phased-in-from-oubliette),
 -- after each part of a cost paid outside one and at every settle.
 --
 -- CR 610.4d: the phase-ins created after one event are one event, so they are
 -- batched by the event group their ending happened in
 -- (Parun.Engine.MoveDuration.dueIn), earlier groups first.
 --
--- CR 603.4: the board each event left is filed before its phase-ins.
--- data/scenarios/trigger's Planar Cleansing scenario proves it.
+-- CR 603.4: the board each event left is filed before its phase-ins (trigger's
+-- "cr-603-4-610-4-lifeline-ignores-the-giant-that-phases-in-as-planar-cleansing-destroys-oubliette").
 --
 -- A permanent an effect holds (CR 101.2, `held`) does not phase in, and its
 -- row's ending is spent: it stays phased out until some other effect phases it
@@ -343,27 +299,25 @@ phasesInAs oid gs = case phasedOutStatus oid gs of
   _ -> gs
 
 -- | CR 702.26n's second sentence, at the moment CR 800.4k decides `pid`'s turn
--- does not begin: every row on rule 702.26a's schedule for a player who has left
--- is moved onto rule 702.26n's, and phases in at the next untap step that runs.
+-- does not begin.
 --
--- Does not test whether `pid` has left: both callers in Parun.Engine.Engine are
--- on CR 800.4k's branch already. The INDIRECT rows are left alone, riding back
--- with their hosts (CR 702.26g).
+-- Does not test whether `pid` has left: Parun.Engine.Engine.wouldHaveBegun's
+-- callers settled that. The INDIRECT rows are left alone, riding back with their
+-- hosts (CR 702.26g).
 orphanSchedule :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 orphanSchedule pid gs =
   let reschedule row = if row == PhasedOut.Directly pid then PhasedOut.Orphaned pid else row
    in gs {GameState.phasedOut = Map.map reschedule (GameState.phasedOut gs)}
 
--- CR 702.26b: the permanent becomes phased out and is removed from combat (CR
--- 506.4).
+-- CR 702.26b, removal from combat (CR 506.4) included.
 --
 -- Object.attachedTo is NOT cleared: CR 702.26g and CR 702.26i read it on the
 -- way back.
 --
 -- Object.paired IS, since CR 702.95a's pairing lasts only while both creatures
 -- are on the battlefield (CR 702.26f). The creature left behind is
--- Soulbond.endWhenBroken's. data/scenarios/phasing's cr-702-95a-* scenarios
--- prove it.
+-- Soulbond.endWhenBroken's (data/scenarios/phasing's
+-- cr-702-95a-a-soulbond-creature-that-phases-out-alone-phases-in-unpaired).
 phaseOut :: PhasedOut.PhasedOut -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 phaseOut status oid gs =
   Game.removeFromCombat
@@ -376,26 +330,22 @@ phaseOut status oid gs =
 
 -- CR 702.26c. CR 702.26i: an attachment that phased out DIRECTLY comes back
 -- attached only if its host remains (hostRemains). No
--- GameEvent.BecameUnattached for that write (CR 702.26j); Parun.PhasingSpec
--- holds the fence.
+-- GameEvent.BecameUnattached for that write (CR 702.26j;
+-- data/scenarios/phasing's cr-702-26j-702-26i-a-phase-in-detach-is-no-unattachment).
 phaseIn :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 phaseIn oid gs =
-  let -- CR 702.26i names only the DIRECT rows, and the restriction is the rule's
-      -- and not a shortcut: an indirect row (CR 702.26g) comes back on its host's
-      -- own schedule, in the same event as that host, so asking whether the host
-      -- is still there would be asking about a board mid-write.
+  let -- CR 702.26i names only the DIRECT rows: an indirect row (CR 702.26g)
+      -- comes back in the same event as its host, so asking whether the host is
+      -- still there would be asking about a board mid-write.
       unattaching = case phasedOutStatus oid gs of
         Just (PhasedOut.Directly _) -> not (hostRemains oid gs)
         Just (PhasedOut.Indirectly _) -> False
-        -- An orphaned row IS a direct row (CR 702.26n reschedules it and
-        -- nothing more), so rule 702.26i names it and it takes the same test.
+        -- An orphaned row IS a direct row (CR 702.26n).
         Just (PhasedOut.Orphaned _) -> not (hostRemains oid gs)
-        -- CR 610.4's phase-in is a direct row's too: rule 702.26i names any
-        -- attachment that phased out directly.
+        -- CR 610.4's phase-in is a direct row's too.
         Just PhasedOut.Until {} -> not (hostRemains oid gs)
         Nothing -> False
-      -- CR 702.103g: a bestowed Aura that phases in unattached ceases to be
-      -- bestowed.
+      -- CR 702.103g.
       detach o = o {Object.attachedTo = Nothing, Object.bestowed = False}
    in gs
         { GameState.battlefield = Set.insert oid (GameState.battlefield gs),
@@ -407,23 +357,18 @@ phaseIn oid gs =
         }
 
 -- CR 702.26i: is what this permanent was attached to still there for it to
--- phase in attached to? True where it was attached to nothing. Not guarded on
--- Aura, Equipment or Fortification: CR 704.5p would detach anything else
--- anyway, and its subtypes can't be projected before it is back.
+-- phase in attached to? Not guarded on Aura, Equipment or Fortification: CR
+-- 704.5p would detach anything else anyway, and its subtypes can't be projected
+-- before it is back.
 --
 -- Read off Object.zone rather than GameState.battlefield: a host that has also
 -- phased out is still in the battlefield zone (CR 702.26d), while one that left
--- is gone from GameState.objects (CR 400.7).
---
--- The scenario
--- phasing/cr-702-26i-an-aura-attached-to-a-player-phases-in-still-attached
--- proves the player arm.
+-- is gone from GameState.objects (CR 400.7). The player arm:
+-- phasing/cr-702-26i-an-aura-attached-to-a-player-phases-in-still-attached.
 hostRemains :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hostRemains oid gs = case Game.lookupObject oid gs >>= Object.attachedTo of
   Nothing -> True
   Just recipient -> case Recipient.playerOf recipient of
-    -- "or that player is still in the game" -- the roster Game.stillPlaying
-    -- answers, which CR 800.4 empties as players leave.
     Just pid -> Foldable.elem pid (Game.stillPlaying gs)
     Nothing ->
       maybe
@@ -431,28 +376,21 @@ hostRemains oid gs = case Game.lookupObject oid gs >>= Object.attachedTo of
         ((== Zone.Battlefield) . Object.zone)
         (Recipient.objectOf recipient >>= flip Game.lookupObject gs)
 
--- | CR 702.26b's membership test, for the rules that are on the far side of its
--- "except for rules and effects that specifically mention phased-out
--- permanents". A reader that walks GameState.battlefield already has rule
--- 702.26b's answer; one holding an id it did not read off the battlefield, as
--- CR 702.26e's resolution-time freeze does, needs this.
+-- | CR 702.26b's membership test, for the rules on the far side of its "except".
+-- A reader that walks GameState.battlefield already has rule 702.26b's answer;
+-- one holding an id it did not read off the battlefield needs this.
 isPhasedOut :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isPhasedOut oid gs = Map.member oid (GameState.phasedOut gs)
 
 -- | CR 702.26b over a binding no target check re-reads (a reserved slot's): what
--- it names, less a phased-out permanent. Parun.Types.Recipient's players stay.
--- The scenarios tetravus-phased-out-in-response-makes-no-tokens and
--- fishing-pole-phased-out-in-response-keeps-its-bait prove it.
+-- it names, less a phased-out permanent
+-- (tetravus-phased-out-in-response-makes-no-tokens).
 existing :: GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient
 existing gs = Set.filter (maybe True (not . (\x -> isPhasedOut x gs)) . Recipient.objectOf)
 
--- | The whole CR 702.26b row: who controlled the permanent when it phased out,
--- and which of rule 702.26's two schedules it is on. Nothing if it is not phased
--- out. Exposed for specs.
 phasedOutStatus :: ObjectId.ObjectId -> GameState.GameState -> Maybe PhasedOut.PhasedOut
 phasedOutStatus oid gs = Map.lookup oid (GameState.phasedOut gs)
 
--- | Who controlled a phased-out permanent when it phased out, or Nothing if it
--- is not phased out. CR 702.26a's comparand, exposed for specs.
+-- | CR 702.26a's comparand, exposed for specs.
 phasedOutUnder :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 phasedOutUnder oid gs = fmap Game.storedPlayer (phasedOutStatus oid gs)

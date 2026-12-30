@@ -32,15 +32,13 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.StickerRef as StickerRef
 
--- | CR 123.3c / 107.17a: the owner of `oid` removes the sticker's ticket cost,
--- through Event.removePlayerCounters.
+-- | CR 123.3c / 107.17a.
 payTickets :: ObjectId.ObjectId -> StickerRef.StickerRef -> GameState.GameState -> GameState.GameState
 payTickets oid ref gs = case fmap Object.owner (Game.lookupObject oid gs) of
   Nothing -> gs
   Just owner -> snd (Event.removePlayerCounters PlayerCounterKind.Ticket owner (StickerSupply.ticketCost ref gs) gs)
 
--- | CR 123.3 / 613.7k: put the sticker on the object, stamped now, and record
--- the placement for "whenever you place a sticker". CR 123.6b: @position@ is a
+-- | CR 123.3 / 613.7k, with the placement recorded. CR 123.6b: @position@ is a
 -- name sticker's.
 put :: PlayerId.PlayerId -> ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe Natural.Natural -> GameState.GameState -> GameState.GameState
 put placer oid ref position gs =
@@ -54,12 +52,10 @@ stage oid ref position gs =
       placement = StickerPlacement.MkStickerPlacement {StickerPlacement.sticker = ref, StickerPlacement.timestamp = ts, StickerPlacement.position = position}
    in stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o |> placement}) oid (GameState.objects stamped)}
 
--- | CR 123.3: the placer puts one sticker of these kinds on the object, asked
--- among what `StickerSupply.offered` allows; when @optional@ the placer may decline (CR
--- 702.33h's "may"). CR 123.3b: an object the placer does not own takes
--- nothing. CR 123.6b: a name sticker's position is chosen as it goes on, and
--- CR 123.3c: the owner pays its tickets unless the placement is free. The
--- sticker placed, if any.
+-- | CR 123.3, among what `StickerSupply.offered` allows; when @optional@ the
+-- placer may decline (CR 702.33h's "may"). CR 123.3b: an object the placer does
+-- not own takes nothing. CR 123.6b, 123.3c: a name sticker's position is chosen
+-- and the tickets paid as it goes on.
 place :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Game.Type.Game (Maybe StickerRef.StickerRef)
 place optional placer oid kinds cap free = do
   gs <- State.get

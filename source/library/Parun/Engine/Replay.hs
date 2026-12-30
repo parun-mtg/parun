@@ -75,7 +75,6 @@ recording game =
 
 -- | `recording`'s inverse: run `game` answering its questions from `answers`,
 -- each answer the next question's for as long as it fits, and ask from there on.
--- A re-run of a choice already made, so no question is asked twice (CR 101.4).
 replaying :: [Response.Response] -> Game.Game a -> Game.Game a
 replaying answers = fmap fst . replayingRest answers
 
@@ -91,8 +90,7 @@ replayingRest answers game =
           _ -> Program.Then asked (go [] . k)
    in State.StateT (go answers . State.runStateT game)
 
--- Flatten an answer into the log. The GADT refines 'r' per branch, so each
--- constructor pairs with the response that carries its payload.
+-- Flatten an answer into the log.
 encode :: Prompt.Prompt r -> r -> Response.Response
 encode p answer = case p of
   Prompt.Shuffle _ -> Response.Shuffled answer
@@ -298,8 +296,7 @@ encode p answer = case p of
 -- prompt the engine is actually asking (a stale or foreign transcript).
 --
 -- The non-matching branches are a wildcard, since writing every (Prompt,
--- Response) pair is quadratic. Exhaustiveness on Prompt still protects us, and
--- a new Response constructor correctly decodes to Nothing.
+-- Response) pair is quadratic. Exhaustiveness on Prompt still protects us.
 decode :: Prompt.Prompt r -> Response.Response -> Maybe r
 decode p response = case p of
   Prompt.Shuffle _ -> case response of
@@ -901,37 +898,20 @@ decode p response = case p of
 defaultAnswer :: Prompt.Prompt r -> r
 defaultAnswer p = case p of
   Prompt.Shuffle ids -> ids
-  -- CR 730.2: the head of the turn order is always a legal starting player.
+  -- CR 730.2.
   Prompt.RandomFirstPlayer order -> NonEmpty.head order
-  -- The head of the offer is always one of the offered objects. Legal, and
-  -- FIXED -- so a spec asserting WHICH card randomness named must supply its
-  -- own answerer, or it proves nothing about an engine that reveals the first
-  -- card unasked (Parun.InvestigateSpec's "RandomReveal" group).
+  -- The head is FIXED, as every random arm here is, so a spec asserting WHICH
+  -- card randomness named must supply its own answerer
+  -- (Parun.InvestigateSpec's "RandomReveal" group).
   Prompt.RandomObject candidates -> NonEmpty.head candidates
-  -- The head of the offer is always an undrawn sheet, and FIXED for the reason
-  -- RandomObject gives above.
   Prompt.RandomStickerSheet slots -> NonEmpty.head slots
-  -- The head of the offer is always one of the offered players, and FIXED for
-  -- the reason RandomObject gives just above.
   Prompt.RandomPlayer candidates -> NonEmpty.head candidates
-  -- The head of the offer is always one of the offered targets, and FIXED for
-  -- the reason RandomObject gives above.
   Prompt.RandomTarget candidates -> NonEmpty.head candidates
-  -- The head of the offer is always one of the offered branches, and FIXED for
-  -- the reason RandomObject gives above.
   Prompt.RandomClause branches -> NonEmpty.head branches
-  -- The head of the offer is always one of the offered cards, and FIXED for the
-  -- reason RandomObject gives just above.
   Prompt.RandomCard candidates -> NonEmpty.head candidates
-  -- Every candidate is a card of the spellbook the conjuring card printed, and
-  -- the prompt is raised only when there are two or more.
   Prompt.ChooseConjuredCard _ _ candidates -> NonEmpty.head candidates
-  -- CR 706.1a's FLOOR: every die has a 1, whatever its size, so this is the one
-  -- answer that is in range for any N -- including the degenerate N of a
-  -- malformed card. FIXED for the reason RandomObject gives above.
+  -- CR 706.1a: in range for any N, even a malformed card's.
   Prompt.RollDie _ -> 1
-  -- The least, which is in range for any range, and a depth's top. FIXED for
-  -- the reason RandomObject gives above.
   Prompt.RandomNumber low _ -> low
   -- A reference holding no such card: the engine then treats the name as it
   -- did before it could ask, known only through the cards the game holds.
@@ -942,65 +922,41 @@ defaultAnswer p = case p of
   -- A reference holding no such face: the name grant then reaches only the
   -- faces the game holds (Parun.Engine.Game.referenceFaces).
   Prompt.ReferenceNames _ _ -> []
-  -- CR 706.4: the prompt is only raised where one instruction's results are not
-  -- all the same number, and every position in them is a legal choice.
-  -- Answering 0 takes the first die rolled, ChooseDelayedTriggerEvent's posture
-  -- and for its reason.
+  -- CR 706.4: the first die rolled.
   Prompt.ChooseDieResult {} -> 0
-  -- CR 706.2a's "may": declining leaves the natural result standing, which is
-  -- the answer that throws no further die -- Prompt.ChooseExplore's posture
-  -- below and for its reason.
+  -- CR 706.2a's "may".
   Prompt.Rethrow {} -> OptionalDecision.Declines
-  -- The same "may", and the same answer: no die rerolled.
   Prompt.RerollDice {} -> Set.empty
-  -- The same "may", and the same answer: declining leaves the result standing.
   Prompt.AdjustDieRoll {} -> Nothing
-  -- CR 706.2b: every candidate is one the roller may apply; the first.
+  -- CR 706.2b.
   Prompt.ChooseRollModifier {} -> 0
-  -- CR 705.1 designates the two sides, so either is a legal answer and neither
-  -- is "least eventful" -- which branch of a card's flip is quieter is the
-  -- CARD's business, not this function's. FIXED for the reason RandomObject
-  -- gives above, so a spec asserting what a flip did must supply its own
-  -- answerer.
+  -- CR 705.1: neither side is the least eventful.
   Prompt.FlipCoin -> CoinFace.Heads
-  -- CR 705.2's call, answered the same way and so always MATCHING the flip
-  -- above: a transcript that lost its coin answers replays a won flip. That is
-  -- exactly the desync 'replay' reports.
+  -- CR 705.2's call always MATCHES the flip above: a transcript that lost its
+  -- coin answers replays a won flip.
   Prompt.CallCoin {} -> CoinFace.Heads
-  -- CR 705.1 / 614.1a: the prompt is raised only where the coins did not all
-  -- agree, and every face it offers is one a coin landed on. Keeping the FIRST
-  -- coin flipped is ChooseDieResult's posture, and unlike the two answers above
-  -- it is read off the candidates rather than fixed, so it cannot name a face
-  -- nothing came up.
+  -- CR 705.1 / 614.1a: off the candidates, never a fixed face, which no coin may
+  -- have landed on.
   Prompt.ChooseCoinResult _ _ candidates _ _ -> NonEmpty.head candidates
   Prompt.ChooseAction _ _ actions -> case actions of
     h : _ -> h
     [] -> Action.Pass
-  -- CR 104.3a: not conceding is always legal. NOT "least eventful", unlike the
-  -- arms around it: this one drops a departure, and CR 104.2a then hands the
-  -- win to the other player, so a transcript whose Concede answer is lost
-  -- replays to the OTHER winner. That is why 'replay' reports the desync.
+  -- CR 104.3a. NOT "least eventful", unlike the arms around it: a transcript
+  -- whose Concede answer is lost replays to the OTHER winner (CR 104.2a).
   Prompt.Concede _ -> Concession.Continues
   -- CR 807.5b: the stack the scheduler reached, offered first.
   Prompt.ChooseTurnMarker _ _ markers -> NonEmpty.head markers
   Prompt.ProposeShortcut {} -> Nothing
   Prompt.ReviewShortcut {} -> Nothing
   Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n ids
-  -- CR 701.22a: "any number" includes none, so leaving every looked-at card on
-  -- top in the order it was already in is legal -- and it is the one answer that
-  -- leaves the library exactly as it was.
+  -- CR 701.22a: "any number" includes none.
   Prompt.ChooseScry _ _ looked -> ([], looked)
-  -- CR 701.25a's "any number" reaches none too, so putting nothing into the
-  -- graveyard and keeping the whole look on top in the order it was found leaves
-  -- the board exactly as it was -- the least eventful legal answer, and the one
-  -- that moves no card between zones.
+  -- CR 701.25a: "any number" includes none.
   Prompt.ChooseSurveil _ _ looked -> ([], looked)
-  -- ChooseScry's answer over the opponent's library, for the same reason.
   Prompt.ChooseFateseal _ _ _ looked -> ([], looked)
-  -- CR 701.44a: declining, for ChooseRiot's reason -- leaving the revealed card
-  -- on top is the half that moves nothing.
+  -- CR 701.44a: declining moves nothing.
   Prompt.ChooseExplore {} -> OptionalDecision.Declines
-  -- CR 507.1: the prompt is only asked with candidates, so the head is legal.
+  -- CR 507.1.
   Prompt.ChooseDefender _ _ candidates -> NonEmpty.head candidates
   -- The cost is still short, so CR 118.3c's refusal would fail the payment and
   -- reverse whatever proposed it: taking a source is the only answer that can
@@ -1009,53 +965,31 @@ defaultAnswer p = case p of
   -- not. A cost like {G}{U} taps every source sorted ahead of the wanted
   -- colour: legal, but wasteful. Parun.ManaSpec's nine-land case pins it.
   Prompt.ChooseManaSource _ _ _ candidates _ -> Just (NonEmpty.head candidates)
-  -- The cost is already covered, so floating more is the eventful answer and
-  -- closing the window is the quiet one.
+  -- The cost is already covered.
   Prompt.ChooseExtraManaSource {} -> Nothing
-  -- CR 734.1: reversing them, which is the half that leaves the board as the
-  -- illegal action found it -- a transcript that ran out cannot float mana into
-  -- a game that never made it.
+  -- CR 734.1: the half that leaves the board as the illegal action found it.
   Prompt.ReverseManaAbilities {} -> OptionalDecision.Exercises
-  -- The quiet answer, as for ChooseExtraManaSource: a player's life is not
-  -- spent for them.
   Prompt.PayLifeForMana {} -> OptionalDecision.Declines
-  -- Every offered yield is producible: tapForMana only offers what the source
-  -- can make.
   Prompt.ChooseManaYield _ _ _ candidates -> NonEmpty.head candidates
-  -- Every offered unit pays the symbol and leaves the rest of the cost payable
-  -- (Parun.Engine.Mana.spendable), so the head is a legal payment.
   Prompt.ChooseManaToSpend _ _ candidates -> NonEmpty.head candidates
-  -- Every offered pool is one the payment could have spent on X
-  -- (Parun.Engine.Mana.xShares).
   Prompt.ChooseManaSpentOnX _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 701.34a: any number includes none, so declining is always legal.
+  -- CR 701.34a: "any number" includes none.
   Prompt.ChooseProliferate {} -> (Set.empty, Set.empty)
-  -- Redistributing among nobody: "any number of players" includes none, and the
-  -- empty permutation is the answer that moves no life total. The identity over
-  -- every candidate would be equally legal and equally quiet, but the empty map
-  -- needs no candidates to build.
   Prompt.ChooseRedistribution {} -> Map.empty
-  -- CR 701.54a: the prompt is only raised with two or more creatures the player
-  -- controls, and every one of them is a legal Ring-bearer.
+  -- CR 701.54a.
   Prompt.ChooseRingBearer _ _ candidates -> NonEmpty.head candidates
-  -- CR 701.39a: the prompt is only raised with two or more creatures tied for the
-  -- least toughness, and every one of them is a legal choice.
+  -- CR 701.39a.
   Prompt.ChooseBolster _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 701.47a: the prompt is only raised with two or more Army creatures the
-  -- player controls, and every one of them is a legal choice.
+  -- CR 701.47a.
   Prompt.ChooseAmass _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 701.68a: the prompt is only raised with two or more creatures the player
-  -- controls, and every one of them is a legal choice.
+  -- CR 701.68a.
   Prompt.ChooseBlight _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 701.4a: the prompt is only raised with two or more objects across the
-  -- payer's hand and battlefield, and every one of them is a legal choice.
+  -- CR 701.4a.
   Prompt.ChooseBehold _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 118.1 as a cost: the prompt is only raised with two or more permanents
-  -- carrying enough counters, and every one of them is a legal choice.
+  -- CR 118.1 as a cost.
   Prompt.ChooseCounterRemoval _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 118.1 as a cost again, where no division is removing nothing: the
-  -- counters come off the candidates in ascending order, each emptied before the
-  -- next, which adds up whenever the prompt is raised.
+  -- CR 118.1 as a cost: the counters come off the candidates in ascending
+  -- order, each emptied before the next.
   Prompt.ChooseCounterRemovalAmong _ _ _ total offered -> Cost.fillInOrder total offered
   -- The same, at the floor: the fewest counters the cost allows.
   Prompt.ChooseCounterRemovalAtLeast _ _ _ least offered -> Cost.fillInOrder least offered
@@ -1072,40 +1006,25 @@ defaultAnswer p = case p of
   -- CR 701.38a: every listed choice is a legal vote, and so is none where it
   -- is offered.
   Prompt.ChooseVote _ _ _ candidates abstain -> if abstain then Nothing else Just (NonEmpty.head candidates)
-  -- CR 609.7a: the prompt is only raised with two or more sources matching the
-  -- shield's printed properties, and every one of them is a legal choice.
+  -- CR 609.7a.
   Prompt.ChooseDamageSource _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 603.7b: the prompt is only raised where one event group holds two or more
-  -- occurrences the entry's condition matched, and every one of them is a legal
-  -- choice. Answering 0 takes the earliest, which is what the engine did before
-  -- the rule's second sentence was implemented -- so an answerer that falls
-  -- through to this cannot tell the two readings apart.
+  -- CR 603.7b: the earliest, so an answerer that falls through to this cannot
+  -- show that the choice was asked.
   Prompt.ChooseDelayedTriggerEvent {} -> 0
-  -- CR 122.5: the prompt is only raised with two or more kinds actually on the
-  -- object the counter leaves, and every one of them is a legal choice.
-  -- CR 122.5 / 614.1c: every kind offered is a legal choice -- for a move, a
-  -- kind actually on the object the counter leaves.
+  -- CR 122.5 / 614.1c.
   Prompt.ChooseCounterKind _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 122.5 again: "any number" includes none, and moving nothing is the answer
-  -- a transcript running short can always give. ChooseProliferate's posture, not
-  -- the maximal one -- a default that emptied the first object would rewrite a
-  -- board rather than leave it alone.
+  -- CR 122.5: "any number" includes none.
   Prompt.ChooseMovedCounters {} -> Map.empty
   -- CR 706.8b's "any number" includes none: reroll nothing.
   Prompt.ChooseStoredRerolls {} -> Map.empty
-  -- CR 122.5 again, and the one counter-moving default that DOES move something:
-  -- "one or more" excludes none, so the least-eventful legal answer is a single
-  -- counter of the first kind offered rather than the empty map above.
+  -- CR 122.5: "one or more" excludes none, so a single counter of the first kind
+  -- offered.
   Prompt.ChooseMovedCountersAtLeastOne _ _ _ _ offered -> case Map.lookupMin offered of
     Nothing -> Map.empty
     Just (kind, _) -> Map.singleton kind 1
-  -- CR 122.5 once more, over a group destination: the least-eventful answer the
-  -- spread allows, ChooseMovedCounters' and ChooseMovedCountersAtLeastOne's
-  -- reasoning above. "Any number" allocates to nobody; "one or more" puts one
-  -- counter of the first kind on the first recipient; a batch the card settled
-  -- goes whole onto the first recipient, which the engine repairs if that one
-  -- refuses a kind; "n of one kind" puts that many of the first kind there; and
-  -- "up to one" allocates to nobody.
+  -- CR 122.5: the least-eventful answer the spread allows. A batch the card
+  -- settled goes whole onto the first recipient, which the engine repairs if
+  -- that one refuses a kind.
   Prompt.ChooseDistributedMovedCounters _ _ _ spread offered candidates -> case spread of
     MoveSpread.AnyNumber -> Map.empty
     MoveSpread.AtLeastOne -> case Map.lookupMin offered of
@@ -1116,67 +1035,47 @@ defaultAnswer p = case p of
       Nothing -> Map.empty
       Just (kind, held) -> Map.singleton (NonEmpty.head candidates) (Map.singleton kind (min n held))
     MoveSpread.UpToOne -> Map.empty
-  -- CR 122.5 once more: "up to one" includes none, and ChooseMovedCounters'
-  -- reason for declining is this prompt's too -- a default that took a counter
-  -- off the first object would rewrite a board rather than leave it alone.
+  -- CR 122.5: "up to one" includes none.
   Prompt.ChooseCounterOrNone {} -> Nothing
-  -- CR 608.2d: the prompt is only raised with two or more matching cards in the
-  -- named graveyards, and every one of them is a legal choice.
+  -- CR 608.2d.
   Prompt.ChooseCardInGraveyard _ _ _ candidates _ -> NonEmpty.head candidates
-  -- CR 608.2d again: the prompt is only raised with two or more cards in the
-  -- chooser's own hand, and every one of them is a legal choice.
   Prompt.ChooseCardInHand _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 608.2d again: the prompt is only raised with two or more cards of the
-  -- bound group matching, and every one of them is a legal choice.
   Prompt.ChooseCardFromAmong _ _ _ candidates -> NonEmpty.head candidates
   -- None for a discard: CR 107.1c admits zero, and discarding spends cards the
-  -- fallback has no reason to give up. Otherwise the first candidates up to the
-  -- ceiling, the maximal subset: every subset no larger is legal (CR 608.2d,
-  -- 614.1c, 702.38a). A deterministic fallback, not a recommendation.
+  -- fallback has no reason to give up. Otherwise the maximal subset (CR 608.2d,
+  -- 614.1c, 702.38a).
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToDiscard _ _ _ -> Set.empty
   Prompt.ChooseAnyNumber _ _ _ _ candidates atMost _ -> Set.fromList (maybe id (take . Natural.toIntSaturating) atMost candidates)
-  -- CR 309.2a: the prompt is only raised where the player owns two or more
-  -- dungeon cards, and every one of them is a dungeon they may bring in.
+  -- CR 309.2a.
   Prompt.ChooseDungeon _ _ candidates -> NonEmpty.head candidates
-  -- CR 123.3: asked only at two or more, every one available.
+  -- CR 123.3.
   Prompt.ChooseSticker _ _ _ candidates -> NonEmpty.head candidates
   Prompt.ChooseStickerOrNone {} -> Nothing
-  -- CR 123.6b: the start of the name is always a position.
+  -- CR 123.6b: the start of the name.
   Prompt.ChooseNamePosition _ _ _ positions -> NonEmpty.head positions
-  -- CR 103.2b's "if any players WISH to reveal": declining is the answer that
-  -- asks for nothing, and this default is not a choice being made for a player
-  -- but the absence of one.
+  -- CR 103.2b: revealing is optional.
   Prompt.ChooseCompanion {} -> Nothing
-  -- CR 400.11c: every offered card is one the effect allows them to bring in,
-  -- and the fewest it lets them bring is the least eventful answer; where that
-  -- asks for more copies than the distinct offers name, Event.bringInto tops the
-  -- answer up.
+  -- CR 400.11c: the fewest it lets them bring; where that asks for more copies
+  -- than the distinct offers name, Event.bringInto tops the answer up.
   Prompt.ChooseFromOutsideTheGame _ _ candidates atLeast _ -> List.genericTake atLeast (fmap fst (NonEmpty.toList candidates))
-  -- CR 309.5a: the prompt is only raised where two or more arrows leave the
-  -- room, and every one of them is a room the marker may move into.
+  -- CR 309.5a.
   Prompt.ChooseRoom _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 704.5j: every candidate is a legal thing to keep.
+  -- CR 704.5j.
   Prompt.ChooseLegend _ _ candidates _ -> NonEmpty.head candidates
-  -- Declining to ATTACK is not always legal -- a CR 508.1d requirement (Curse
-  -- of the Nightly Hunt) can make the empty declaration the one illegal answer.
-  -- Still total: Combat.declareAttackers repairs an illegal declaration to
+  -- Declining to ATTACK is not always legal (CR 508.1d). Still total:
+  -- Combat.declareAttackers repairs an illegal declaration to
   -- Combat.forcedAttackDeclaration rather than dropping it.
   Prompt.DeclareAttackers {} -> []
-  -- CR 508.1b: the head is the defending player (Combat.attackTargets orders it
-  -- first), always a legal thing to attack. The same value
-  -- Combat.announceAttackTarget degrades an out-of-list answer to, which the
-  -- two must agree on: neither path can observe the other.
+  -- CR 508.1b: the defending player (Combat.attackTargets orders it first). The
+  -- same value Combat.announceAttackTarget degrades an out-of-list answer to,
+  -- which the two must agree on: neither path can observe the other.
   Prompt.ChooseAttackTarget _ _ _ options -> NonEmpty.head options
-  -- CR 508.1g: declining, for ChooseRiot's reason -- it is the half that adds
-  -- nothing to the game state, and exerting is the half that costs the attacker
-  -- its next untap step. A transcript that ran out of answers must not spend a
-  -- resource the player never agreed to spend.
+  -- CR 508.1g: exerting costs the attacker its next untap step.
   Prompt.ChooseExert {} -> OptionalDecision.Declines
-  -- CR 508.1e: no bands, which the rule's "if any" always permits.
+  -- CR 508.1e: no bands.
   Prompt.DeclareBands {} -> []
-  -- Declining to BLOCK is not always legal either -- a CR 509.1c requirement
-  -- (Lure) can make the empty declaration illegal -- and stays total the same
-  -- way, through Combat.forcedBlockDeclaration.
+  -- Declining to BLOCK is not always legal either (CR 509.1c), and stays total
+  -- the same way, through Combat.forcedBlockDeclaration.
   Prompt.DeclareBlockers {} -> Map.empty
   -- CR 700.3d: every pile empty, so nothing blocks.
   Prompt.DividePiles {} -> []
@@ -1199,45 +1098,33 @@ defaultAnswer p = case p of
   -- deterministically (the smallest ones). A slot with too few candidates is
   -- underfilled -- casting rejects that answer.
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(n, rs) -> Set.fromList (take (Natural.toIntSaturating n) (Set.toAscList rs))) sets
-  -- CR 601.2c: announce as MANY as the board allows, matching the arm above --
-  -- announcing fewer is equally legal, and a default that declined would leave
+  -- CR 601.2c: as MANY as the board allows; a default that declined would leave
   -- every "up to N" card's effect unexercised by the specs that take this answer.
   Prompt.AnnounceTargets _ _ _ offers -> fmap (\(count, rs) -> TargetCount.ceilingOn (Natural.length rs) count) offers
   -- CR 612.2: the swap the engine itself falls back to on an unswappable
   -- answer (Parun.Engine.Resolve.Arms.Damage's ChangeText arm), so the two agree.
   Prompt.ChooseWordSwap _ _ _ _ families newWord -> swapDefault families newWord
-  -- Every zone the card named. Always legal -- "and/or" permits all of them --
-  -- and deliberately the MAXIMAL answer rather than a least-eventful one: it is
-  -- what parun did before the searcher was asked at all, so a board that does not
-  -- care about the choice plays exactly as it did. Least-eventful would be one
-  -- zone, and there is no principled way to say which.
+  -- Every zone the card named, deliberately the MAXIMAL answer: least-eventful
+  -- would be one zone, and there is no principled way to say which.
   Prompt.ChooseSearchZones _ _ offered -> offered
   -- CR 701.23b: an empty answer is legal for a hidden zone stating a quality;
   -- Parun.Engine.Resolve.Arms.Damage completes it where CR 701.23d or a public
   -- zone forces a find.
   Prompt.Search {} -> []
-  -- Declining the re-entrant cast is always legal.
   Prompt.CastWhileSearching {} -> Nothing
-  -- CR 601.2b: the least X the card permits, which the gate that offered the
-  -- action measured payable (CR 101.1).
+  -- CR 601.2b: the least X the card permits (CR 101.1).
   Prompt.ChooseX _ _ _ _ least _ -> XDecision.Announces least
-  -- CR 107.14's payment is "any amount", zero included, and paying nothing is
-  -- how a transcript that ran out declines it.
+  -- CR 107.14: "any amount" includes zero.
   Prompt.ChoosePaidEnergy {} -> 0
-  -- CR 107.1c: the floor is always a number the player may choose -- zero for
-  -- "any number", and for a bid the high bid, which lets it stand -- unless it
-  -- was chosen before, which leaves the next that was not.
+  -- CR 107.1c: the floor -- zero for "any number", and for a bid the high bid,
+  -- which lets it stand -- unless it was chosen before.
   Prompt.ChooseNumber _ _ _ least _ _ except -> until (\n -> Set.notMember n except) (+ 1) least
-  -- CR 702.155b's range opens at one, and Parun.Engine.Event.Core never raises this
-  -- prompt for a Saga whose final chapter number is 0, so the floor is always
-  -- legal. The smallest answer, for ChooseX's reason.
+  -- CR 702.155b's range opens at one, and Parun.Engine.Event.Core never raises
+  -- this prompt for a Saga whose final chapter number is 0.
   Prompt.ChooseReadAheadChapter {} -> 1
-  -- The first `count` legal modes, deterministically -- and under CR 700.2d's
-  -- "You may choose the same mode more than once" the LEAST legal mode that many
-  -- times, since there may be fewer legal modes than the count and the answer
-  -- still has to satisfy the instruction. `count` is the FEWEST the instruction
-  -- allows, so a range answers with its floor -- the smallest legal answer reaches
-  -- least of the game a transcript ran out of.
+  -- The first `count` legal modes, and under CR 700.2d's repeats the LEAST legal
+  -- mode that many times, since there may be fewer legal modes than the count.
+  -- `count` is the FEWEST the instruction allows.
   Prompt.ChooseModes _ _ _ legal selection ->
     let count = Modal.leastOf selection
      in if Modal.allowsRepeatsIn selection
@@ -1245,62 +1132,40 @@ defaultAnswer p = case p of
           else Seq.fromList (List.genericTake count (Set.toAscList legal))
   -- Asked only under a printed "you may" (AsCopy.optional), so declining is legal.
   Prompt.ChooseCopyTarget {} -> Nothing
-  -- CR 208.2b: asked only when the list has two or more shapes.
+  -- CR 208.2b.
   Prompt.ChooseEntryOption {} -> 0
-  -- CR 702.136a: riot's "may" is a real fork, so there is no answer that changes
-  -- nothing. Declining is what the rule itself treats as the default branch --
-  -- "if you don't, it gains haste" -- and it is the half that puts no counter on
-  -- the board, which keeps a short transcript from conjuring a bigger creature
-  -- than the game had.
+  -- CR 702.136a: riot's "may" is a real fork, so no answer changes nothing.
+  -- Declining is the half that puts no counter on the board.
   Prompt.ChooseRiot {} -> OptionalDecision.Declines
-  -- CR 702.98a: declining, for ChooseRiot's reason -- it is the half that puts no
-  -- counter on the board.
+  -- CR 702.98a.
   Prompt.ChooseUnleash {} -> OptionalDecision.Declines
-  -- CR 702.104a: declining, for ChooseRiot's reason -- it is the half that puts no
-  -- counter on the board.
+  -- CR 702.104a.
   Prompt.ChooseTribute {} -> OptionalDecision.Declines
-  -- CR 702.52a: declining, for ChooseRiot's reason -- it is the half that moves
-  -- nothing, so a transcript that ran out mills nobody's library.
+  -- CR 702.52a.
   Prompt.ChooseDredge {} -> OptionalDecision.Declines
-  -- CR 614.1a: declining, ChooseDredge's answer for its reason -- the draw
-  -- stands and nothing is revealed.
+  -- CR 614.1a: the draw stands and nothing is revealed.
   Prompt.ChooseLandOrNonland {} -> Nothing
-  -- CR 614.1a: declining, for ChooseRiot's reason -- the move the effect
-  -- proposed stands.
+  -- CR 614.1a: the move the effect proposed stands.
   Prompt.ChooseRedirect {} -> OptionalDecision.Declines
-  -- CR 510.1b-c: declining, for ChooseRiot's reason -- the creature assigns
-  -- its damage as those rules say.
+  -- CR 510.1b-c: the creature assigns its damage as those rules say.
   Prompt.ChooseCombatDamageOption {} -> OptionalDecision.Declines
   Prompt.ChooseCombatDamageMeasure _ _ _ measures -> fst (NonEmpty.head measures)
-  -- CR 614.1a: declining, for ChooseRiot's reason -- the flip or roll the
-  -- instruction named stands.
+  -- CR 614.1a: the flip or roll the instruction named stands.
   Prompt.ChooseSubstitute {} -> OptionalDecision.Declines
-  -- CR 614.1c: declining, for ChooseRiot's reason above and one more. Declining
-  -- is the branch the card itself states as the default -- "if you don't, it
-  -- enters tapped" -- and it is the half that spends nothing, so a transcript
-  -- that ran out cannot drain a life total a real game never spent.
+  -- CR 614.1c: the half that spends nothing.
   Prompt.ChoosePayLifeOnEntry {} -> OptionalDecision.Declines
-  -- CR 614.1c: declining, for ChoosePayLifeOnEntry's reason above -- the half
-  -- that moves no card.
   Prompt.ChoosePutExiledOnEntry {} -> OptionalDecision.Declines
-  -- CR 614.1c: declining, for ChoosePayLifeOnEntry's reason above -- it is the
-  -- branch the card states as its default, and the half that shows nobody a card.
   Prompt.ChooseRevealOnEntry {} -> Nothing
-  -- CR 508.1g: declining, which rule 702.154a's "up to one" always permits and
-  -- which taps nobody.
+  -- CR 508.1g / 702.154a.
   Prompt.ChooseEnlist {} -> Nothing
-  -- CR 702.99a: declining, which the printed "may" permits; the card goes to
-  -- its owner's graveyard as usual (CR 608.2n).
+  -- CR 702.99a.
   Prompt.ChooseEncode {} -> Nothing
   -- CR 706.2b: the die or coin under way, what the reroll reached before a
   -- Die creature could be chosen.
   Prompt.ChooseRerolledDie {} -> Nothing
-  -- CR 105.1: any of the five colours is a legal answer.
   Prompt.ChooseColor _ _ _ colors -> NonEmpty.head colors
   Prompt.ChooseDesignation _ _ _ sectors -> NonEmpty.head sectors
-  -- CR 105.4: every candidate is a type Production.produced offered, so the head
-  -- is legal -- the same filter-not-trust fallback Resolve's arm applies to a
-  -- wrong answer.
+  -- CR 105.4.
   Prompt.ChooseManaType _ _ _ candidates -> NonEmpty.head candidates
   Prompt.ChooseCardType _ _ _ candidates -> NonEmpty.head candidates
   -- THE ONE ILLEGAL ANSWER, deliberately. No card is called "", so this names
@@ -1310,19 +1175,12 @@ defaultAnswer p = case p of
   -- Parun.Interpreter.policingCardNames must not wrap this answerer: it asks
   -- again until rule 201.4 is satisfied, and this answer never satisfies it.
   Prompt.ChooseCardName {} -> CardName.MkCardName Text.empty
-  -- Either answer is a guess; Holds is the first.
   Prompt.ChooseGuess {} -> GuessAnswer.Holds
-  -- Every candidate is an opponent the card's own text offered, and the prompt
-  -- is raised only when there are two or more.
   Prompt.ChooseOpponent _ _ _ _ opponents -> NonEmpty.head opponents
-  -- CR 310.9a: the head of Battle.protectorCandidates, the same filter-not-trust
-  -- fallback Battle.designateProtector applies to a wrong answer.
+  -- CR 310.9a.
   Prompt.ChooseProtector _ _ _ candidates _ -> NonEmpty.head candidates
-  -- CR 102.1: every candidate is a player in the game, so the head is legal --
-  -- the same filter-not-trust fallback Event's arm applies to a wrong answer.
   Prompt.ChoosePlayer _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 726.4 / 727.4: every candidate is a live active player who may take it.
-  -- CR 805.6a: or one still to draw, any of whom may draw next.
+  -- CR 726.4 / 727.4 / 805.6a.
   Prompt.ChooseActivePlayer _ _ candidates -> NonEmpty.head candidates
   -- CR 305.6 / 205.3i / 205.3m / 205.3j: any member of the family is legal,
   -- so one is conjured from a list the prompt does not offer.
@@ -1332,87 +1190,60 @@ defaultAnswer p = case p of
     SubtypeFamily.NonbasicLandType -> Subtype.Desert
     SubtypeFamily.CreatureType -> Subtype.Goblin
     SubtypeFamily.PlaneswalkerType -> Subtype.Gideon
-  -- A printed list (Eclipsed Realms) admits only its own; the first is legal.
   Prompt.ChooseSubtype _ _ _ _ (Just listed) -> NonEmpty.head listed
-  -- CR 607.2d: odd and even are both legal; a short transcript takes the one
-  -- the card names first.
+  -- CR 607.2d.
   Prompt.ChooseParity {} -> Parity.Odd
-  -- CR 607.2f: every word is legal; a short transcript takes the first.
+  -- CR 607.2f.
   Prompt.ChooseWord _ _ _ offered -> NonEmpty.head offered
-  -- CR 603.3b: the canonical order is always a legal answer.
+  -- CR 603.3b: the canonical order.
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  -- CR 615.7: spending the countdown down the batch in its own order is always
-  -- a legal division -- the one parun made before the division became the
-  -- shielded side's to choose.
+  -- CR 615.7: the countdown spent down the batch in its own order.
   Prompt.AllocateDamage _ _ _ events countdown ->
     snd (Traversable.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown events)
-  -- CR 601.2h: likewise, and it is the cost's PRINTED order -- what parun paid in
-  -- before the order became the payer's to choose.
+  -- CR 601.2h: the cost's PRINTED order.
   Prompt.OrderCostComponents _ _ components -> zipWith const [0 ..] components
-  -- CR 713.8a: likewise, and it is the order the cards melded in -- what parun
-  -- put them down in before the arrangement became the owner's to choose. The
-  -- rule says "MAY arrange", so this identity is a real answer rather than a
-  -- stand-in for one.
+  -- CR 713.8a: the order the cards melded in.
   Prompt.OrderComponentCards _ _ _ components -> zipWith const [0 ..] components
-  -- CR 123.5c: the first object, the one the melded or merged permanent's split
-  -- names first.
+  -- CR 123.5c.
   Prompt.ChooseStickerKeeper {} -> 0
-  -- CR 614.1a: the first token kind the replacement names.
+  -- CR 614.1a.
   Prompt.ChooseTokenKind {} -> 0
-  -- CR 608.2f: likewise, and it is the engine's own APNAP-then-ascending sweep
-  -- order -- what parun walked in before the intra-seat key became the resolving
-  -- controller's to choose.
+  -- CR 608.2f: the engine's own APNAP-then-ascending sweep order.
   Prompt.OrderForEach _ _ _ members -> zipWith const [0 ..] members
-  -- Every candidate, ChooseAnyNumber's maximal subset: CR 608.2d
-  -- admits every subset here, so no answer can be illegal. The first where one
-  -- is chosen. A deterministic fallback, not a recommendation.
+  -- CR 608.2d admits every subset here. The first where one is chosen.
   Prompt.ChooseLoopMembers _ _ _ members candidates -> Set.fromList (case members of LoopMembers.One -> take 1 candidates; _ -> candidates)
-  -- CR 700.3: every offered pile is one the chooser may take.
+  -- CR 700.3.
   Prompt.ChoosePile _ _ _ piles _ -> NonEmpty.head piles
   -- Stopping, so a transcript that ran out cannot loop forever.
   Prompt.ChooseRepeat {} -> OptionalDecision.Declines
-  -- CR 608.2d: declining a "may" is always legal.
+  -- CR 608.2d.
   Prompt.ChoosePreventionRider {} -> OptionalDecision.Declines
-  -- CR 615.1a: likewise.
+  -- CR 615.1a.
   Prompt.ChoosePrevention {} -> OptionalDecision.Declines
-  -- CR 613.7m: likewise, and it is the engine's own APNAP-then-ascending order --
-  -- what parun stamped in before the intra-seat key became that seat's to choose.
+  -- CR 613.7m: the engine's own APNAP-then-ascending order.
   Prompt.OrderTimestamps _ _ batch -> zipWith const [0 ..] batch
-  -- CR 605.3, which fixes no order: likewise, and it is the engine's own
-  -- APNAP-then-ascending sweep order -- what parun activated in before the
-  -- intra-seat key became that seat's to choose.
+  -- CR 605.3 fixes no order: the engine's own APNAP-then-ascending sweep.
   Prompt.OrderManaActivations _ _ batch -> zipWith const [0 ..] batch
-  -- CR 616.1 / 101.4c: likewise, and it is the order the effect gathered the
-  -- members in.
+  -- CR 616.1 / 101.4c: the order the effect gathered the members in.
   Prompt.OrderEntries _ _ batch -> zipWith const [0 ..] batch
-  -- CR 616.1: the bucket is non-empty when this is asked, so index 0 is legal.
+  -- CR 616.1.
   Prompt.ChooseReplacement {} -> 0
-  -- The first `count` candidates, which the engine offers in ascending order.
   Prompt.ChooseSacrifices _ _ _ candidates count _ -> Set.fromList (List.genericTake count candidates)
-  -- CR 406.2: the first `count` candidates, the arm above's rule over the
-  -- graveyard pool the engine offers in that zone's own order.
+  -- CR 406.2.
   Prompt.ChooseExilesFromGraveyard _ _ _ candidates count -> Set.fromList (List.genericTake count candidates)
-  -- CR 702.167a: the first `count` candidates, the arm above's rule over the
-  -- battlefield-and-graveyard union `Parun.Engine.Cost.materialCandidates` offers.
-  -- The Bool is ignored because `count` is legal under both readings of it --
-  -- exactly the count, and the smallest answer a minimum admits. The prompt
-  -- does not carry ExileMaterials' oneEach or sharing, so under either this
-  -- answer may not meet them; the payment is then Unpaid and the action
-  -- reversed (CR 734.1).
+  -- CR 702.167a. The Bool is ignored because `count` is legal under both
+  -- readings of it -- exactly the count, and the smallest answer a minimum
+  -- admits. The prompt does not carry ExileMaterials' oneEach or sharing, so
+  -- under either this answer may not meet them; the payment is then Unpaid and
+  -- the action reversed (CR 734.1).
   Prompt.ChooseMaterials _ _ _ candidates count _ -> Set.fromList (List.genericTake count candidates)
-  -- CR 701.59a: every candidate where the total is a floor,
-  -- ChooseForTotalPower's maximal subset and for its reason read over mana
-  -- values -- no card has a NEGATIVE mana value (CR 202.3), so dragging every
-  -- one in can only raise the total, and the whole pool is a legal answer
-  -- whenever the cost is payable at all. Otherwise (Fabrication Foundry's exact
-  -- total) the first subset meeting it, or none. A deterministic fallback, not a
-  -- recommendation.
+  -- CR 701.59a: every candidate where the total is a floor -- no card has a
+  -- NEGATIVE mana value (CR 202.3), so the whole pool is a legal answer whenever
+  -- the cost is payable at all. Otherwise the first subset meeting it, or none.
   Prompt.ChooseExilesTotalling _ _ _ _ candidates comparison total fewest
     | Foldable.elem comparison [Comparison.AtLeast, Comparison.GreaterThan] -> Set.fromList (fmap fst candidates)
     | otherwise -> Set.fromList (Foldable.concat (take 1 (Filter.meetingSubsets comparison (toInteger total) fewest candidates)))
-  -- CR 608.2d: the head of the offer, ChooseCardInGraveyard's fallback. Every
-  -- candidate was pre-filtered by the engine, so the head is a legal answer. A
-  -- deterministic fallback, not a recommendation.
+  -- CR 608.2d.
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> NonEmpty.head candidates
   -- CR 702.122a: for a tap, every candidate. Legal whenever the cost is
   -- payable, save where a candidate with NEGATIVE power drags the total back
@@ -1422,148 +1253,96 @@ defaultAnswer p = case p of
   Prompt.ChooseForTotalPower _ _ _ act candidates _ -> case act of
     TotalPowerAct.Tap -> Set.fromList (fmap fst candidates)
     TotalPowerAct.Sacrifice -> Set.empty
-  -- The first `count` candidates, ChooseSacrifices' fallback: the count is exact
-  -- here, so the maximal subset the arm above takes would be rejected outright
-  -- wherever there are more candidates than the cost wants.
+  -- The count is exact here, so the maximal subset would be rejected.
   Prompt.ChooseTaps _ _ _ _ candidates count -> Set.fromList (List.genericTake count candidates)
-  -- The first `count` candidates, the arm above\'s fallback over a return to
-  -- hand: the count is exact here too.
   Prompt.ChooseReturns _ _ _ candidates count -> Set.fromList (List.genericTake count candidates)
   Prompt.ChooseExiles _ _ _ candidates count -> Set.fromList (List.genericTake count candidates)
-  -- CR 701.3a: every candidate is a destination the card's own text offered.
+  -- CR 701.3a.
   Prompt.ChooseAttachment _ _ _ candidates -> NonEmpty.head candidates
-  -- CR 303.4k: declining, the ChooseRiot posture -- the "may" is a real fork, so
-  -- there is no answer that changes nothing, and this is the half that moves no
-  -- permanent. It is also the half a transcript that ran out cannot get wrong in
-  -- the player's favour: CR 704.5m buries the Aura it leaves unattached.
+  -- CR 303.4k: the half that moves no permanent.
   Prompt.ChooseTurnUpAttachment {} -> OptionalDecision.Declines
-  -- The first offered candidate is the PRINTED cost for a cast from hand
-  -- (Cost.costsFor puts it first), so it sacrifices nothing. A cast from the
-  -- graveyard offers the costs Cost.costsFor lists there, which can be several
-  -- (CR 702.34a states no limit), and the head is the default.
-  -- Cost.firstOffered keeps this total for the empty list the engine never
-  -- produces.
+  -- The PRINTED cost for a cast from hand (Cost.costsFor puts it first), so it
+  -- sacrifices nothing. Cost.firstOffered keeps this total for the empty list the
+  -- engine never produces.
   Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered candidates
   -- The head is the permission that spends no budget where one admits the play
   -- (Parun.Engine.PlayerEffect.permissionOptions orders them so).
   Prompt.ChoosePlayPermission _ _ _ options -> NonEmpty.head options
   -- The oldest (Parun.Engine.Expiry.openPermissions orders them so).
   Prompt.ChooseHeldPermission _ _ _ options -> NonEmpty.head options
-  -- CR 103.5: keeping is always legal.
+  -- CR 103.5.
   Prompt.KeepHand {} -> 0
   Prompt.DeclareMulligan {} -> MulliganDecision.Keep
-  -- A legal ordered subset of the redrawn hand: deterministically the first
-  -- `count`.
   Prompt.Bottom _ _ hand count -> List.genericTake count hand
-  -- CR 103.5b: declining is always legal.
+  -- CR 103.5b.
   Prompt.MulliganAction {} -> Nothing
-  -- CR 103.6: declining is always legal.
+  -- CR 103.6.
   Prompt.OpeningHandAction {} -> Nothing
-  -- CR 603.5: declining a "may" is always legal and changes nothing.
+  -- CR 603.5.
   Prompt.ChooseOptional {} -> OptionalDecision.Declines
-  -- CR 603.5 / 118.12: where "neither" is on offer, declining it is always
-  -- legal and changes nothing, ChooseOptional's default. Otherwise an either-or
-  -- has no "decline" -- both branches are instructions -- so the default is the
-  -- FIRST branch, which is the one CR 608.2c prints first. Deliberate rather
-  -- than arbitrary: Parun.Engine.Script.declining routes every unattended game
-  -- and Parun.Support.identityAnswer most of the suite through this.
+  -- CR 603.5 / 118.12. An either-or has no "decline", so its default is the
+  -- FIRST branch.
   Prompt.ChooseClause _ _ _ _ _ branches neither _ -> if neither then Nothing else Just (NonEmpty.head branches)
-  -- CR 608.2g: declining an offered cast is always legal, and it leaves the card
-  -- exactly where the resolving effect put it.
+  -- CR 608.2g.
   Prompt.OfferedCast {} -> OptionalDecision.Declines
-  -- CR 111.1: declining an offered token copy creates nothing.
+  -- CR 111.1.
   Prompt.OfferedTokenCopy {} -> OptionalDecision.Declines
-  -- CR 601.3 / 709.3a / 712.8c: every offered cast was gated on its own before
-  -- it reached the prompt, so the first is legal. Printed order within a card, so
-  -- it is the earliest surviving half rather than the front face -- a front face
-  -- the gate dropped is not on offer at all. A deterministic fallback, not a
-  -- recommendation.
+  -- CR 601.3 / 709.3a / 712.8c: the earliest surviving half rather than the
+  -- front face, which the gate may have dropped.
   Prompt.ChooseOfferedCastSpell _ _ options -> NonEmpty.head options
-  -- CR 709.5f / 709.5g: every offered half is one the instruction admits, and
-  -- the prompt is raised only where two or more are, so the first in printed
-  -- order is a deterministic fallback rather than a recommendation.
+  -- CR 709.5f / 709.5g.
   Prompt.ChooseHalf _ _ _ halves -> NonEmpty.head halves
-  -- CR 702.94a: declining the reveal is always legal, and it leaves the drawn
-  -- card an ordinary card in hand.
+  -- CR 702.94a.
   Prompt.OfferedMiracleReveal {} -> OptionalDecision.Declines
-  -- CR 701.25b / 701.38d: either answer is legal. Exercises keeps a
-  -- transcript-less run looking at every card and casting every vote the board
-  -- allows.
+  -- CR 701.25b / 701.38d. Exercises keeps a transcript-less run looking at every
+  -- card and casting every vote the board allows.
   Prompt.OfferedExtra {} -> OptionalDecision.Exercises
-  -- CR 118.12a: the cost rides a "may", so declining is always legal, and it
-  -- spends nothing -- which keeps a short transcript from tapping a payer's board.
+  -- CR 118.12a: declining spends nothing.
   Prompt.ChooseToPay {} -> PaymentDecision.Declines
-  -- CR 118.13: every offered route is payable, and the prompt is raised only
-  -- where two are.
+  -- CR 118.13.
   Prompt.AnnouncePhyrexianPayment _ _ _ _ offers -> NonEmpty.head offers
-  -- CR 118.13 again, for CR 107.4e's monocolored hybrid: every offered route
-  -- is payable, and the prompt is raised only where two are.
+  -- CR 118.13 / 107.4e.
   Prompt.AnnounceHybridPayment _ _ _ _ offers -> NonEmpty.head offers
-  -- CR 118.13 once more, for CR 107.4e's colour/colour hybrid: every offered
-  -- half is payable, and the prompt is raised only where two are.
   Prompt.AnnounceHybridHalf _ _ _ _ offers -> NonEmpty.head offers
-  -- CR 118.7e / 106.8: both halves are legal answers, so the first offered one
-  -- is as deterministic a default as any -- and unlike the announcements above
-  -- it can never make a cost unpayable, since CR 601.2f floors a reduction at
-  -- {0} and an addition pays nothing.
+  -- CR 118.7e / 106.8: unlike the announcements above, neither half can make a
+  -- cost unpayable, since CR 601.2f floors a reduction at {0} and an addition
+  -- pays nothing.
   Prompt.ChooseHybridHalf _ _ _ _ offers -> NonEmpty.head offers
-  -- CR 601.2f: every offered order is legal, and the offer is CHEAPEST FIRST, so
-  -- the head is both deterministic and the one that can never strand a payment a
-  -- costlier order would have made unpayable.
+  -- CR 601.2f: the offer is CHEAPEST FIRST, so the head can never strand a
+  -- payment a costlier order would have made unpayable.
   Prompt.ChooseReducedCost _ _ _ offers -> NonEmpty.head offers
-  -- CR 702.140c: a two-way choice with no decline, so a short transcript takes
-  -- the side the rule names first.
+  -- CR 702.140c.
   Prompt.ChooseMutateSide {} -> MutateSide.Over
-  -- CR 701.61a: a two-way choice raised only where both halves can be carried
-  -- out, so a short transcript takes the half the rule names first.
+  -- CR 701.61a.
   Prompt.ChooseForage {} -> ForageMode.ExileCards
-  -- CR 701.48a is two "you may"s, so declining both is always legal and is what
-  -- a short transcript takes.
+  -- CR 701.48a.
   Prompt.ChooseLearn {} -> Nothing
-  -- CR 701.30a's second sentence is a "may", so leaving the revealed card on top
-  -- is always legal -- and it is the answer that moves no card.
+  -- CR 701.30a.
   Prompt.ChooseClash {} -> LibraryPosition.Top
-  -- CR 701.56a's "any number" reaches zero, so choosing nothing is always legal
-  -- and is the answer that moves no counter.
+  -- CR 701.56a: "any number" includes none.
   Prompt.ChooseTimeTravel {} -> Map.empty
-  -- CR 702.42a: entwine is a "may", so declining is always legal. It also costs
-  -- no mana, which keeps a short transcript from diverging into an unpayable
-  -- cast.
+  -- CR 702.42a: declining costs no mana.
   Prompt.ChooseEntwine {} -> EntwineDecision.Declines
-  -- CR 702.33a: kicker is a "may", so declining is always legal, and declining
-  -- costs no mana -- entwine's reason above, word for word. Zero is the decline,
-  -- and it is CR 702.33c's multikicker answer too.
+  -- CR 702.33a / 702.33c.
   Prompt.ChooseKicker {} -> KickerDecision.Pays 0
-  -- CR 702.27a: buyback is a "may" too, so declining is always legal and costs no
-  -- mana -- entwine's reason above.
+  -- CR 702.27a.
   Prompt.ChooseBuyback {} -> BuybackDecision.Declines
-  -- CR 702.47a: splice is a "may" too, so splicing nothing is always legal and
-  -- costs no mana -- entwine's reason above.
+  -- CR 702.47a.
   Prompt.ChooseSplice {} -> []
-  -- CR 702.132a: choosing a player is a "may", so choosing nobody is always
-  -- legal -- entwine's reason above -- and it is the answer that opens no second
-  -- window.
+  -- CR 702.132a.
   Prompt.ChooseAssistant {} -> Nothing
-  -- CR 702.132a's second "may", and zero is its decline: an assisting player who
-  -- pays nothing leaves the whole total cost with the caster.
   Prompt.ChooseAssistAmount {} -> 0
-  -- CR 903.9a is a "may", so leaving the commander where it is is always legal
-  -- and is the answer that changes nothing.
+  -- CR 903.9a.
   Prompt.ReturnCommander {} -> CommandZoneDecision.Leaves
-  -- CR 616.1e: declining leaves the other effects to apply first, and the owner
-  -- is still asked once they have, wherever the event is still headed for a hand
-  -- or a library.
+  -- CR 616.1e: the owner is still asked once the other effects have applied, if
+  -- the event is still headed for a hand or a library.
   Prompt.ChooseCommandZoneOfferFirst {} -> OptionalDecision.Declines
-  -- CR 608.2d: the effect offers both ends, so either is legal. The BOTTOM,
-  -- which is LibraryPosition.defaultValue and so the end every library arrival in the tree
-  -- took before an effect could name one.
+  -- CR 608.2d.
   Prompt.ChooseLibraryEnd {} -> LibraryPosition.defaultValue
-  -- CR 401.4: the canonical order is always a legal answer, as OrderTriggers'
-  -- arm above says.
+  -- CR 401.4: the canonical order.
   Prompt.ArrangeLibraryArrivals _ _ _ oids -> zipWith const [0 ..] oids
-  -- CR 401.4 again, for cards that never left the library.
   Prompt.ArrangeLibraryCards _ _ oids -> zipWith const [0 ..] oids
-  -- CR 404.3: any order is the order the batch moved in, always legal.
+  -- CR 404.3.
   Prompt.ArrangeGraveyardCards {} -> GraveyardArrangement.AnyOrder
 
 -- defaultAnswer's swap: TextWord.firstSwap, or, when the card leaves no legal
@@ -1573,10 +1352,9 @@ swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord Subtype.Mounta
 
 -- Run a game under a base interpreter, keeping every answer in order.
 --
--- The game each question came from (Asked, #153) is dropped here, and both
--- halves drop it: a transcript is a positional list of ANSWERS, and a subgame's
--- questions are answered from the same list in the order they are asked -- which
--- is exactly what lets one transcript replay a game containing a CR 730 subgame.
+-- The game each question came from (Asked) is dropped: a transcript is a
+-- positional list of ANSWERS, and a subgame's questions (CR 730) are answered
+-- from the same list in the order they are asked.
 record :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Game.Game a -> ((a, GameState.GameState), [Response.Response])
 record answer gs game =
   let step :: Prompt.Prompt r -> State.State [Response.Response] r
@@ -1588,9 +1366,7 @@ record answer gs game =
         State.runState (Program.foldProgramM (step . Asked.prompt) (State.runStateT game gs)) []
    in (outcome, reverse logged)
 
--- Re-run a game against a recorded transcript. Because the engine is pure and
--- every decision is a suspension, feeding back the same answers reproduces the
--- same final state.
+-- Re-run a game against a recorded transcript.
 --
 -- Yields the outcome alongside the first point at which the transcript stopped
 -- answering (Nothing when it answered every prompt exactly). The report matters

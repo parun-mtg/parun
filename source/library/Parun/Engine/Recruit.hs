@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.70, recruit: "draw a card, then discard a card", plus the token the
--- rule prints, which live here because CR 701 is rulebook.
+-- | CR 701.70, recruit, and the token the rule prints, which live here because
+-- CR 701 is rulebook.
 --
 -- The rule has no second clause, so nothing is recorded for a trigger to hang
 -- on. A printing worded "whenever a player recruits" would need a GameEvent.
@@ -48,12 +48,8 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.70a's token: a 1\/1 white Human Soldier creature, printed in the
--- comprehensive rules and not on a card. CR 111.4 names it "Human Soldier
--- Token".
---
--- White is a colorIndicator (CR 202.2e), since CR 105.2 makes a token with no
--- mana cost colorless without one.
+-- | CR 701.70a's token. White is a colorIndicator (CR 202.2e), since CR 105.2
+-- makes a token with no mana cost colorless without one.
 soldierToken :: Card.Card
 soldierToken =
   Card.MkCard
@@ -136,16 +132,11 @@ soldierToken =
             }
     }
 
--- | CR 701.70a: this player recruits, the draw first, so the card just drawn is
--- among the cards the discard may choose.
+-- | CR 701.70a: the draw first, so the card just drawn is among the cards the
+-- discard may choose.
 --
--- 1. The draw goes through CR 121.2a's replacement funnel.
---
--- 2. CR 701.9b: the discarding player chooses which card, asked only where they
--- hold more than one.
---
--- 3. "Nonland" is asked of the card the discard funnel MINTED, through its CR
--- 613 projection: a double-faced card in a graveyard has only its front face's
+-- "Nonland" is asked of the card the discard funnel MINTED, through its CR 613
+-- projection: a double-faced card in a graveyard has only its front face's
 -- characteristics (CR 712.6a). One discarded unrevealed into a hidden zone has
 -- no type to answer with (CR 701.9c;
 -- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md).
@@ -160,16 +151,13 @@ recruit settle pid = do
   drawn <- State.get
   let held = Game.cardsIn Zone.Hand pid drawn
   chosen <- case held of
-    -- CR 609.3: an empty hand discards nothing, doing as much as possible. A
-    -- one-card hand discards that card. Neither leaves a choice, so neither
-    -- prompts.
+    -- CR 609.3: an empty hand discards nothing. Neither it nor a one-card hand
+    -- leaves a choice, so neither prompts.
     [] -> pure []
     [sole] -> pure [sole]
     first : second : more -> do
       -- CR 701.9b: the discarding player chooses which card. Filtered,
-      -- completed and deduplicated, Parun.Engine.Resolve.Common.conniveOne's
-      -- posture; this branch is reached only when the hand holds more than one,
-      -- so every omitted card is one the player could have discarded.
+      -- completed and deduplicated.
       let offered = first : second : more
       answer <- Game.choose (Prompt.ChooseDiscard (Decide.deciderFor pid drawn) pid offered 1 Seq.empty)
       let valid = ListUtils.nubOrd (filter (\c -> Foldable.elem c offered) answer)
@@ -179,9 +167,6 @@ recruit settle pid = do
   moved <- fmap (Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing pid) chosen)
   after <- State.get
   let nonland c = Count.findableAfterMove after c && not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
-  -- CR 701.70a's second sentence: one token, and only where a nonland card was
-  -- discarded this way. A hand that held only lands, or no cards at all, creates
-  -- nothing.
   Monad.when (Foldable.any nonland moved) $ do
     -- CR 603.8: the card is discarded before the token is created.
     State.modify' Trigger.fileBoards

@@ -234,8 +234,8 @@ offerOf namer gs prompt = case prompt of
   Prompt.ReverseManaAbilities _ _ sources -> fields [("sources", objects namer (NonEmpty.toList sources))]
   -- CR 601.2b / 702.51a: each candidate's cost and, beside it, the keyword
   -- that offered it (CR 702.152a) or null; CR 101.4b: what earlier payers
-  -- answered. CR 603.7g: the delayed ability each creates or null, where one
-  -- does. CR 118.9: the object whose budgeted grant each spends or null, where
+  -- answered. CR 603.7g: the delayed ability the card's own permission has each create or
+  -- null, where one does. CR 118.9: the object whose budgeted grant each spends or null, where
   -- one does. CR 719.3: whether each casts the card prototyped, where some
   -- keyword but prototype offers a prototyped one. CR 702.152b: the object whose effect granted the keyword instance
   -- offering each or null, where only that tells two apart.

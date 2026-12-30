@@ -12,17 +12,13 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 
--- Who actually decides for a player (CR 724.5). A LOOKUP with no active-player
--- guard: CR 724.2's control is held on someone else's turn, see #881, so the
--- row's own lifetime ends it.
---
--- The END of `controlChain`: a controller who is controlled themselves makes no
--- choice of their own, the ones they make for another included.
+-- CR 724.5. A LOOKUP with no active-player guard: CR 724.2's control is held on
+-- someone else's turn, so the row's own lifetime ends it.
 deciderFor :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
 deciderFor pid gs = Decider.MkDecider (NonEmpty.last (controlChain pid gs))
 
 -- | CR 724.5: a player, whoever controls them, whoever controls that player, and
--- so on. Mindslaver on Opposition Agent's controller makes one of three.
+-- so on.
 --
 -- It stops before a player it already named, so of two players controlling each
 -- other each decides for the other:
@@ -35,21 +31,17 @@ controlChain pid gs =
         _ -> []
    in pid NonEmpty.:| next (Set.singleton pid) pid
 
--- | CR 724.4: who sees what a player privately sees -- the player and everyone
--- along their `controlChain`.
+-- | CR 724.4.
 privyTo :: PlayerId.PlayerId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 privyTo pid gs = Set.fromList (NonEmpty.toList (controlChain pid gs))
 
--- | CR 724.7: whether `pid` may activate mana abilities only of lands they
--- control, and only for mana the play under way spends (Word of Command).
+-- | CR 724.7.
 landManaOnly :: PlayerId.PlayerId -> GameState.GameState -> Bool
 landManaOnly pid gs = maybe False PlayerControl.manaFromLandsOnly (Map.lookup pid (GameState.control gs) >>= effective)
 
--- CR 724.1a: "the last one to be created is the one that works" -- the latest
--- PlayerControl.timestamp, not the latest pushed, since an Opposition Agent's
--- row is pushed when a search begins but was created when the Agent entered.
--- Rows of one timestamp keep push order. CR 724.7's restriction
--- (`landManaOnly`) is this row's too.
+-- CR 724.1a: the latest PlayerControl.timestamp, not the latest pushed, since an
+-- Opposition Agent's row is pushed when a search begins but was created when the
+-- Agent entered. Rows of one timestamp keep push order.
 --
 -- Less the DORMANT rows, CR 724.2's control waiting for its spell to resolve
 -- (Parun.Engine.Stack.beginResolutionControl).
@@ -61,7 +53,6 @@ effective =
         ControlDuration.UntilCombatEnds -> True
         ControlDuration.UntilResolutionEnds -> True
         ControlDuration.WhileSearching -> True
-      -- The later of two rows of one stamp is the one pushed later.
       later best row = case best of
         Just kept | PlayerControl.timestamp kept > PlayerControl.timestamp row -> best
         _ -> Just row

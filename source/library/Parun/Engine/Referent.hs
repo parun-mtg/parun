@@ -50,8 +50,8 @@ hostReferredTo delayed = Monoid.getAny . either (activatedAnswer (Monoid.Any Tru
 -- docs/decisions/whether-a-cast-trigger-refers-to-the-targets-its-condition-names.md.
 --
 -- "A spell that targets a creature" describes the creatures alone, and a slot
--- read beside it, Storm, Windrider's "those creatures", refers back to them;
--- Orvar's effect describes "other permanents you control". The scenarios
+-- read beside it, Storm, Windrider's "those creatures", refers back to them. The
+-- scenarios
 -- cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-condition-describes
 -- and cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-effect-describes
 -- prove it.
@@ -63,9 +63,7 @@ spellTargetsReferredTo delayed ability =
    in if Foldable.elem everything described || (Foldable.null described && readsSlot) then Nothing else Just described
 
 -- | CR 201.5a: the object that granted this activated or triggered ability,
--- where the ability or a delayed ability it arms refers to it. Compulsory
--- Rest's "{2}, Sacrifice this creature: You gain 2 life" names no Aura;
--- Archery Training's and Trusty Boomerang's name theirs. The scenarios
+-- where the ability or a delayed ability it arms refers to it. The scenarios
 -- cr-609-7a-a-granted-ability-does-not-refer-to-the-aura-that-granted-it and
 -- cr-609-7a-a-granted-trigger-does-not-refer-to-the-aura-that-granted-it prove
 -- it.
@@ -92,7 +90,6 @@ activatedAnswer untold asking delayed ability =
   Mentions.activatedAbilityNames asking (const mempty) (const mempty) ability
     <> armedAnswer untold asking delayed Set.empty (ActivatedAbility.name ability) (ActivatedAbility.modal ability)
 
--- activatedAnswer over a triggered ability.
 triggeredAnswer :: (Monoid r) => r -> Mentions.Asking r -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> r
 triggeredAnswer untold asking delayed ability =
   Mentions.triggeredAbilityNames asking (const mempty) (const mempty) ability

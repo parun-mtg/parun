@@ -22,16 +22,13 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Teams as Teams
 
--- | CR 407.3: when not playing for ante, an ante card "can't be brought into
--- the game from outside the game". Read off the printed face's flag, never its
--- text.
+-- | CR 407.3, off the printed face's flag, never its text.
 barred :: GameSettings.GameSettings -> Face.Face card -> Bool
 barred settings face = Face.anteOnly face && not (GameSettings.ante settings)
 
--- | CR 108.3: the cards an object is, each with its printing and identity. A
--- merged or melded permanent (CR 731.2, 701.42a) is one object made of several
--- cards, each with its own identity (Parun.Types.ComponentCard). A token, an
--- emblem and a copy carry no identity, so are none.
+-- | CR 108.3: the cards an object is, a merged or melded permanent (CR 731.2,
+-- 701.42a) being several. A token, an emblem and a copy carry no identity, so
+-- are none.
 cardsOf :: Object.Object -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
 cardsOf obj =
   let components = Game.componentsOf (Object.source obj)
@@ -42,18 +39,15 @@ cardsOf obj =
           Just identity <- [ComponentCard.identity card]
           pure (ComponentCard.printing card, identity)
 
--- | Whether some card of the object is owned by a player who did not begin the
--- game owning it (CR 108.3, 407.3).
+-- | CR 108.3, 407.3.
 ownerChanged :: Object.Object -> Bool
 ownerChanged obj = Foldable.any (\(_, identity) -> CardIdentity.startingOwner identity /= Object.owner obj) (cardsOf obj)
 
--- | CR 108.3 / 407.3: every card whose owner is not the player who began the
--- game owning it, one row per card: each card of an object in the game, owned
--- by the object's owner, and each card that left the game with its owner (CR
--- 800.4a, GameState.departedCards). The scenarios "CR 108.3 / 731.2 a merged
--- permanent on the battlefield reports the card whose owner changed" and "CR
--- 800.4a Tempest Efreet's new owner concedes and the report still lists it"
--- prove it.
+-- | CR 108.3 / 407.3, one row per card: each card of an object in the game
+-- (data/scenarios/ante's "CR 108.3 / 731.2 a merged permanent on the battlefield
+-- reports the card whose owner changed"), and each card that left the game with
+-- its owner (CR 800.4a, GameState.departedCards; its "CR 800.4a Tempest Efreet's
+-- new owner concedes and the report still lists it").
 ownershipChanges :: GameState.GameState -> Seq.Seq OwnershipChange.OwnershipChange
 ownershipChanges gs =
   let changed oid obj (printing, identity)
@@ -61,17 +55,15 @@ ownershipChanges gs =
         | otherwise = Nothing
    in foldMap (\(oid, obj) -> Seq.fromList (Maybe.mapMaybe (changed oid obj) (cardsOf obj))) (Map.toAscList (Map.union (GameState.objects gs) (GameState.departedCards gs)))
 
--- | CR 407.2: the winner becomes the owner of all the cards in the ante zone,
--- as Departure.settle sets the result. A draw has no winner (CR 104.4a), so
--- every card keeps its owner.
+-- | CR 407.2, as Departure.settle sets the result. A draw has no winner (CR
+-- 104.4a), so every card keeps its owner.
 --
 -- CR 104.2c: a team's win makes every player on it a winner, a departed one
 -- included, so the team decides which of them takes each card, asked card by
--- card and elided for a team of one. CR 805.2 gives a team's choice to its
--- primary player; without the shared team turns option its first seat still
--- playing answers (docs/decisions/who-on-a-winning-team-takes-the-ante.md). The
--- scenario "CR 407.2 / 104.2c the winning team's primary player shares out the
--- ante" proves it.
+-- card. CR 805.2 gives a team's choice to its primary player; without the shared
+-- team turns option its first seat still playing answers
+-- (docs/decisions/who-on-a-winning-team-takes-the-ante.md; data/scenarios/ante's
+-- "CR 407.2 / 104.2c the winning team's primary player shares out the ante").
 payOut :: Game.Type.Game ()
 payOut = do
   gs <- State.get

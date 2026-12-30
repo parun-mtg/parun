@@ -26,14 +26,10 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
 
--- CR 723.2a: does this object have a prepare spell? A read of the object's
--- copiable values through Parun.Engine.Game.prepareSpellOf, never of the
--- printing behind Object.source (CR 723.2b), so a Clone that entered as a copy
--- of a preparation card has one and a preparation card that became a copy of
--- something else has none.
---
--- Every zone (CR 723.2a). A token, an ability and an emblem have no card and no
--- snapshot, and so no prepare spell.
+-- CR 723.2a, in every zone. Read off the object's copiable values, never the
+-- printing behind Object.source (CR 723.2b), so a Clone of a preparation card
+-- has a prepare spell and a preparation card that became a copy of something
+-- else has none.
 hasPrepareSpell :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasPrepareSpell oid gs = case Game.prepareSpellOf oid gs of
   Nothing -> False
@@ -42,7 +38,7 @@ hasPrepareSpell oid gs = case Game.prepareSpellOf oid gs of
 -- CR 723.3a's first gate: a permanent can't gain this designation unless it has
 -- a prepare spell. The second, that it may not gain one it already has, is the
 -- transition guard Parun.Engine.Resolve.Arms.Objects's Designate arm applies to
--- every designation. No other designation's rule states such a precondition.
+-- every designation.
 mayGain :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayGain designation oid gs = case designation of
   Designation.Renowned -> True
@@ -62,24 +58,19 @@ mayGain designation oid gs = case designation of
   Designation.Sprocket2 -> True
   Designation.Sprocket3 -> True
 
--- CR 723.3c, run immediately after the designation is written. A no-op for
--- every other designation, and for a permanent with no prepare spell.
+-- CR 723.3c, run immediately after the designation is written.
 mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()
 mintOnDesignated designation oid =
   Monad.when (designation == Designation.Prepared) (State.modify' (mint oid))
 
 -- CR 723.3c's second trigger: "or phases in prepared". Phasing is no zone
--- change (CR 702.26d), so a permanent that phased out carrying the designation
--- comes back with it.
+-- change (CR 702.26d), so the permanent comes back with the designation.
 --
 -- Nothing has to end the old copy first: `copyStands` below reads battlefield
 -- membership, so CR 704.5e's sweep removed it when the permanent phased out.
 --
 -- Called from Parun.Engine.Phasing once every returning permanent is back in
--- the battlefield set, since the copy is minted for a permanent that has phased
--- in. Nothing in the pool observes that order.
---
--- A no-op for a permanent that phases in unprepared.
+-- the battlefield set. Nothing in the pool observes that order.
 mintOnPhasedIn :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mintOnPhasedIn oid gs =
   let prepared = maybe False (Set.member Designation.Prepared . Object.designations) (Game.lookupObject oid gs)
@@ -87,13 +78,12 @@ mintOnPhasedIn oid gs =
 
 -- CR 723.3c's copy itself, shared by the rule's two triggers above.
 --
--- The copy's card is the prepare face alone under Layout.Normal, a one-faced
--- card whose characteristics are its normal ones. The printing is interned like
--- a token's, and Source.OfCardCopy is what keeps it from being a card.
+-- The copy's card is the prepare face alone under Layout.Normal. The printing is
+-- interned like a token's, and Source.OfCardCopy is what keeps it from being a
+-- card.
 --
 -- The face comes from the permanent's copiable values (CR 723.2b), taken whole,
--- so CR 707.9's riders ("except it's a 1/1") do not reach this copy, as CR
--- 723.3c requires.
+-- so CR 707.9's riders do not reach this copy, as CR 723.3c requires.
 --
 -- Its owner is the permanent's controller, whom the rule names as the creator;
 -- no rule states this copy's owner. Who may cast it is asked live off the
@@ -101,9 +91,7 @@ mintOnPhasedIn oid gs =
 -- while the copy sits there.
 --
 -- No zone-change event is recorded: the copy is created in exile rather than
--- moved there. CR 111.5's token-creation rollback has no counterpart here.
---
--- Answers with the state unchanged for a permanent with no prepare spell.
+-- moved there.
 mint :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mint oid gs =
   case (Game.prepareSpellOf oid gs, Projection.controllerOf oid gs) of
@@ -118,7 +106,7 @@ mint oid gs =
                 -- exiles; rule 723.3c states no such rider, so the copy is
                 -- ordinary face-up exile that everybody may look at.
                 Object.exiledFaceDown = False,
-                -- One face, so there is no half to single out (CR 709.3b).
+                -- CR 709.3b.
                 Object.face = Nothing,
                 -- CR 723.3c's permission names the prepared permanent's
                 -- controller LIVE, so it is asked of `preparedCopyOf` below
@@ -134,22 +122,16 @@ mint oid gs =
             gs3 {GameState.objects = Map.insert copyId copy (GameState.objects gs3)}
     _ -> gs
 
--- CR 723.3c's residency condition, its exception to CR 704.5e, read by
--- Parun.Engine.Sba on every state-based check.
+-- CR 723.3c's residency condition, its exception to CR 704.5e.
 --
 -- Both conjuncts are needed: the permanent can lose the designation while
 -- staying on the battlefield (CR 723.3b, 601.2i), and it can leave the
--- battlefield still prepared, in which case the id names an object in another
--- zone.
+-- battlefield still prepared.
 --
 -- Battlefield membership and not Object.zone: a phased-out permanent's zone
--- still reads Zone.Battlefield (CR 702.26b, 702.26d).
--- data/scenarios/preparation's "CR 702.26b Reality Ripple phases the Aviator
--- out and the copy ceases to exist" proves it, and its "CR 723.3c the Aviator
--- phases in prepared and mints a fresh Jump copy" the pair.
---
--- False for an object that is not a prepare copy at all, so the caller may ask
--- it of anything.
+-- still reads Zone.Battlefield (CR 702.26b, 702.26d; data/scenarios/preparation's
+-- "CR 702.26b Reality Ripple phases the Aviator out and the copy ceases to
+-- exist").
 copyStands :: Object.Object -> GameState.GameState -> Bool
 copyStands copy gs = case Object.preparedCopyOf copy of
   Nothing -> False
@@ -159,10 +141,9 @@ copyStands copy gs = case Object.preparedCopyOf copy of
       Set.member permanentId (GameState.battlefield gs)
         && Set.member Designation.Prepared (Object.designations permanent)
 
--- CR 601.2i by way of CR 723.3c's last sentence: "that permanent loses the
--- prepared designation at the time the spell becomes cast". Called by
--- Parun.Engine.Cast with the id the cast copy carried in `preparedCopyOf`
--- before CR 601.2a's move, the only place that id is still readable (CR 400.7).
+-- CR 601.2i by way of CR 723.3c's last sentence. Called by Parun.Engine.Cast
+-- with the id the cast copy carried in `preparedCopyOf` before CR 601.2a's move,
+-- the only place that id is still readable (CR 400.7).
 unprepare :: ObjectId.ObjectId -> Game.Type.Game ()
 unprepare oid =
   State.modify'
