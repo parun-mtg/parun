@@ -346,7 +346,8 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
               Just (EntryHost.Specified _) -> byChoice Nothing
               Nothing -> byChoice Nothing
       -- CR 303.4f, 303.4i: the same choice for what becomes an Aura only as it
-      -- enters, made once it is one (Entry.seatEnteringAura;
+      -- enters, made once it is one (Entry.seatEnteringAura; Flickerform's
+      -- ruling, 2013-07-01;
       -- cr-303-4f-flickerform-returns-a-copy-enchantment-attached-to-the-creature-it-returned,
       -- cr-303-4f-a-copy-enchantment-infectious-rage-returns-is-attached-to-a-creature-drawn-at-random).
       specifiedSeat mover riders = do
@@ -541,12 +542,12 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
 --
 -- A card entering in place of an attached permanent enters attached to that
 -- permanent's host (CR 701.12e), and one that cannot legally be (CR 303.4i)
--- stops both halves. An Aura card entering in place of an UNATTACHED permanent
--- has its host chosen here rather than by the funnel, so that CR 303.4g's
--- "remains in its current zone" stops the other half too, and never the leaving
--- permanent itself (Parun.AuraSpec). The no-host and self-host halves are
--- regression fences, as is judging the entering card as the resolving
--- controller's.
+-- stops both halves (Arcanum Wings' ruling, 2007-05-01). An Aura card entering
+-- in place of an UNATTACHED permanent has its host chosen here rather than by
+-- the funnel, so that CR 303.4g's "remains in its current zone" stops the other
+-- half too, and never the leaving permanent itself (Parun.AuraSpec). The
+-- no-host and self-host halves are regression fences, as is judging the
+-- entering card as the resolving controller's.
 --
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
@@ -690,7 +691,8 @@ putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free 
 -- looked-at one (CR 701.20d, Event.shuffleLibrary).
 --
 -- `leftOut` stays out of the shuffle: empty for Effect.Shuffle, the cards an
--- Arrange then moves for its shuffleFirst.
+-- Arrange then moves for its shuffleFirst (Lim-Dûl's Vault's ruling,
+-- 2007-09-16).
 shuffle :: Set.Set ObjectId.ObjectId -> Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
 shuffle leftOut resolution ref = do
   gs <- State.get
@@ -754,7 +756,8 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
 -- the ability came with (CR 607.5,
 -- docs/decisions/a-permanent-copying-garth-one-eye-again-starts-his-list-over.md),
 -- so it holds across a change of control and after the source has left
--- (CR 113.7a). A name is spent whether or not the copy is cast.
+-- (CR 113.7a). A name is spent whether or not the copy is cast (Garth One-Eye's
+-- rulings, 2021-06-18).
 --
 -- SameManaCostAs: per object, narrowed to its mana cost as it is or last
 -- existed (CR 608.2h); one with no mana cost names none
@@ -1507,8 +1510,9 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
   -- draw a replacement diverted, or one off an empty library, binds nothing.
   --
   -- CR 121.2a / 121.6c / 614.11b: an instruction a replacement resized is
-  -- modified, so none of its cards is "it" either
-  -- (faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw).
+  -- modified, so none of its cards is "it" either (Jace, Mirror Mage's ruling,
+  -- 2020-09-25;
+  -- faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw).
   Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (\(unmodified, got, _) -> if unmodified then got else []) drawn)
   -- CR 121.2a: "one of them" still reaches a resized instruction's cards:
   -- docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md.
@@ -1519,7 +1523,8 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
   Common.bindObjects (Resolution.resolving resolution) mCounted (Foldable.concatMap (\(_, _, own) -> own) drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
-  -- replaced draw (CR 614.6) does not (cut-a-deal-*).
+  -- replaced draw (CR 614.6) does not (Cut a Deal's rulings, 2022-06-10;
+  -- cut-a-deal-*).
   after <- State.gets tallies
   let grew pid cards = Seq.length cards > Seq.length (Map.findWithDefault Seq.empty pid before)
   Foldable.for_ mDrawers $ \name -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) name (Map.keysSet (Map.filterWithKey grew after)))
@@ -1554,7 +1559,8 @@ mill settle resolution (Mill.MkMill ref quantity mTally mSlot) = do
     Event.simultaneously
       ( Traversable.for wanted $ \(pid, n) -> do
           taken <- Event.millFromReturningTaken settle pid n
-          -- CR 701.17b / 603.12: a library too short for the count named.
+          -- CR 701.17b / 603.12: a library too short for the count named
+          -- (Wick's Patrol's ruling, 2024-07-26).
           Monad.when (List.genericLength taken < n) Common.fallShort
           pure taken
       )
@@ -2348,6 +2354,7 @@ pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filte
                         pickKinds (taken <> picks) rest
                     -- CR 609.3: a permanent of two kinds goes for one, and
                     -- never where that would shorten the whole (Claim.sparing;
+                    -- To the Slaughter's ruling, 2016-04-08;
                     -- to-the-slaughter-takes-an-animated-planeswalker-and-a-creature-together).
                     spared taken later pool = Claim.sparing (fmap (Set.fromList . untaken taken . candidatesOf) later) (untaken taken pool)
                     untaken taken = filter (\oid -> Foldable.notElem oid taken)

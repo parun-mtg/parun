@@ -870,7 +870,8 @@ looksBack condition = case condition of
   TriggerCondition.PermanentBecomesDesignated {} -> False
   TriggerCondition.AttachedCreatureMentors -> False
   -- CR 603.10a's sacrifice family (CR 702.110b), the bearer sacrificed included
-  -- (data/scenarios/card-trigger's "CR 603.10a Skull Skaab exploiting itself
+  -- (Colonel Autumn's ruling, 2024-03-08;
+  -- data/scenarios/card-trigger's "CR 603.10a Skull Skaab exploiting itself
   -- still triggers").
   TriggerCondition.Exploits {} -> True
   TriggerCondition.Crews _ -> False
@@ -1148,9 +1149,9 @@ bearerRecord gs oid ability =
     (maybe (foldMap LastKnown.record (Game.lastKnownOf oid gs)) Object.bindings (Game.lookupObject oid gs))
 
 -- CR 608.2k: what the bearer was attached to on `at`, the board its condition
--- was read against, bound only for an ability that refers to it: bound unnamed
--- it would be an object the ability refers to (arrivalsIfRead). `delayed` is
--- the declarations its arms name.
+-- was read against (Aggression's ruling, 2006-10-15), bound only for an ability
+-- that refers to it: bound unnamed it would be an object the ability refers to
+-- (arrivalsIfRead). `delayed` is the declarations its arms name.
 -- (data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json)
 hostIfReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
 hostIfReferredTo delayed at bearer ability =
@@ -1230,8 +1231,9 @@ stepCopies gs bearer you cond event ability one =
    in maybe [one] (fmap for) (stepTriggerPlayers gs bearer you cond event ability)
 
 -- CR 603.2c's second sentence for an event recorded once for several
--- occurrences: an EachCounter CountersChange triggers once per counter moved,
--- and an EachOccurrence mill trigger once per card it admits, which `admitted`
+-- occurrences: an EachCounter CountersChange triggers once per counter moved
+-- (Protean Hydra's ruling, 2009-10-01), and an EachOccurrence mill trigger once
+-- per card it admits (Glowing One's ruling, 2024-03-08), which `admitted`
 -- counts. `matches` is the matcher over this event, so an AnyOf counts only a
 -- branch that matched. Nothing for every other condition, which keeps its
 -- single trigger (data/scenarios/event's Protean Hydra cases and mill-trigger's
@@ -1571,9 +1573,9 @@ eventTriggersGiven scope standing events gs =
          in zipWith at groups (arrivedSame zone)
       -- CR 603.10a on the ARRIVAL side: a card the event's OWN group put into a
       -- zone was not there immediately before it, so it keeps only its
-      -- first-sentence conditions for that group (data/scenarios/zone-trigger's
-      -- "CR 603.10a a Kami of Mourning grant does not see the death that buried
-      -- its own card").
+      -- first-sentence conditions for that group (Nether Traitor's ruling,
+      -- 2021-03-19; data/scenarios/zone-trigger's "CR 603.10a a Kami of
+      -- Mourning grant does not see the death that buried its own card").
       arrivedSame zone = fmap (arrivalsIn zone) groups
       notYetThere arrived =
         Map.filter (not . Foldable.null . snd) . Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (filter (not . looksBack . fst)) entry else entry)

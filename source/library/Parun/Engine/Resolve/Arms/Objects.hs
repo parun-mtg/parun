@@ -217,8 +217,9 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
   gs <- State.get
   -- CR 111.3: every triggered ability of each object `lenders` names is written
   -- into the token's text off the pre-effect board (CR 608.2h), so the
-  -- abilities are copiable values, not a layer-6 grant
-  -- (the-book-of-vile-darkness-creates-vecna-with-the-triggered-abilities-of-the-exiled-cards,
+  -- abilities are copiable values, not a layer-6 grant (The Book of Vile
+  -- Darkness's ruling, 2021-07-23;
+  -- the-book-of-vile-darkness-creates-vecna-with-the-triggered-abilities-of-the-exiled-cards,
   -- the-book-of-vile-darkness-s-vecna-copied-by-spark-double-keeps-the-triggered-abilities).
   let lending = do
         ref <- Maybe.maybeToList lenders
@@ -784,8 +785,9 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
         --
         -- CR 405.3 / 101.4: each copier in turn order from the active player,
         -- the active team's in the order it likes (CR 805.6), puts every copy
-        -- it controls onto the stack before the next does
-        -- (data/scenarios/curse-of-echoes-*).
+        -- it controls onto the stack before the next does (Curse of Echoes'
+        -- ruling, 2011-01-22;
+        -- data/scenarios/curse-of-echoes-*).
         let copiers = Common.apnapPlayersOf copierRef resolution gs
             originals = Common.copyStackSubjects resolution gs ref
             measure = Quantity.evaluateFor (Slots.effectViewOf resolution gs) (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) (Resolution.source resolution)
@@ -900,7 +902,8 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- spell (CR 400.7g) is no copiable value
                           -- (tannuk-steadfast-seconds-warp-is-not-copied-so-a-double-major-token-stays).
                           -- Object.spliced comes over: splicing is a choice
-                          -- made while casting (CR 601.2b, 707.10;
+                          -- made while casting (CR 601.2b, 707.10; Everdream's
+                          -- ruling, 2019-06-14;
                           -- cr-707-10-a-copy-of-a-spliced-spell-has-the-spliced-text).
                           Object.castGrants = [],
                           -- CR 123.1: stickers are not copiable.
@@ -1086,7 +1089,8 @@ changeTargets resolution (ChangeTargets.MkChangeTargets ref count onto barred se
 
 -- CR 107.3a: each named object still on the stack takes its new X. A stated
 -- quantity is read once, as the instruction begins (CR 608.2h), and a negative
--- one is CR 107.1b's 0; a multiple is of each object's own X as it is applied.
+-- one is CR 107.1b's 0; a multiple is of each object's own X as it is applied,
+-- so two doublings make four times (Unbound Flourishing's ruling, 2019-06-14).
 setX :: Resolution.Resolution -> SetX.SetX -> Game.Type.Game ()
 setX resolution (SetX.MkSetX value ref) = do
   gs <- State.get

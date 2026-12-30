@@ -878,8 +878,9 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
           -- (visibility/cr-701-23a-private-look-oreskos-explorer-s-search-for-none-still-looks)
           Monad.unless (Set.null searchedZones) $ do
             -- CR 701.23a: recorded before the find, so a search that finds
-            -- nothing is still one. Not for an instruction continuing a search
-            -- (CR 701.23h;
+            -- nothing is still one, and of their own library alone (Ob Nixilis,
+            -- Unshackled's ruling, 2014-07-18). Not for an instruction
+            -- continuing a search (CR 701.23h;
             -- clarion-ultimatum-is-one-search-to-archivist-of-oghma,
             -- tithe-s-two-searches-are-one-to-archivist-of-oghma)
             Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))

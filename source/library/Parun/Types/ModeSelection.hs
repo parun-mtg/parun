@@ -15,8 +15,8 @@ import qualified Parun.Types.Quantity as Quantity
 -- at both ends. 'ChooseExactlyWithRepeats' and 'ChooseUpTo' take a number
 -- computed as the modes are chosen, and fix no size until then.
 -- 'ChooseOptionally' is no mode at all or a selection the wrapped instruction
--- allows, never anything between. 'ChoosePawprintsWithRepeats' bounds a
--- weighted total (CR 700.2i).
+-- allows, never anything between (Shadrix Silverquill's ruling, 2021-04-16).
+-- 'ChoosePawprintsWithRepeats' bounds a weighted total (CR 700.2i).
 --
 -- 'ChooseInstead' is one instruction replaced by another while a condition
 -- holds, read as either until announced costs (CR 601.4, 602.2b) or a trigger's

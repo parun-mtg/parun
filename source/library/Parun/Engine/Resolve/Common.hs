@@ -377,7 +377,8 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- CR 603.7c / 608.2c: bind the objects an instruction made, moved, drew or
 -- chose under the slot the effect names. For a creation that is EVERY token
--- minted, whatever the printed count (CR 614.16).
+-- minted, whatever the printed count (CR 614.16; Anointed Procession's ruling,
+-- 2017-04-18).
 --
 -- A single object keeps the singular shape because Resolve.slotOne and legalOne
 -- read Binding.targets, which a group never fills.
@@ -1012,7 +1013,7 @@ chosenPermanents offered purpose resolution choice = do
 
 -- CR 608.2d: may a candidate join the picks so far under a TotalCap? Each is
 -- weighed against its own projection, a negative weight counting as it is
--- (CR 107.1b;
+-- (CR 107.1b; Destined Confrontation's ruling, 2025-10-02;
 -- cr-107-1b-destined-confrontation-counts-a-negative-power-as-it-is) and an
 -- unevaluable one as zero (CR 107.2).
 withinTotal :: (ObjectId.ObjectId -> Quantity.Type.Quantity -> Maybe Integer) -> (Quantity.Type.Quantity -> Natural.Type.Natural) -> TotalCap.TotalCap -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool
@@ -2983,9 +2984,9 @@ copyStackSubjects resolution gs ref =
 -- covers the whole list rather than forEachOrder's APNAP groups.
 --
 -- THREE SEATS (data/scenarios/copy). `controller` reads the effect's own text.
--- `copier` controls the copies (CR 707.10), so orders them. And "could target"
--- is the ORIGINAL's, judged from ITS controller (CR 109.5; Ink-Treader
--- Nephilim's ruling).
+-- `copier` controls the copies (CR 707.10), so orders them (Precursor Golem's
+-- ruling, 2011-01-01). And "could target" is the ORIGINAL's, judged from ITS
+-- controller (CR 109.5; Ink-Treader Nephilim's ruling).
 copyForEachTargets :: Resolution.Resolution -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]
 copyForEachTargets resolution copier original candidateRef = do
   live <- State.get
@@ -4466,10 +4467,10 @@ keywordsNamed designator gs =
 modalCarryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 modalCarryingDelayed reader delayed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . Projection.carryingDelayed reader delayed}
 
--- CR 614.12: the other permanents that entered in the same event as `oid`
--- (CR 608.2f), which its entry's replacement effects do not see. Read off the
--- log at the drain, since a later member of the batch has not entered when the
--- rewrite queues the effects.
+-- CR 614.12: the other permanents that entered in the same event as `oid` (CR
+-- 608.2f), which its entry's replacement effects do not see (Ixidron's ruling,
+-- 2006-09-25). Read off the log at the drain, since a later member of the batch
+-- has not entered when the rewrite queues the effects.
 -- (data/scenarios/face-down/cr-614-12-a-creature-entering-beside-ixidron-enters-face-up.json,
 -- Parun.TargetPerPlayerSpec)
 enteredBeside :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId

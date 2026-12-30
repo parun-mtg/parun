@@ -413,7 +413,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             --
             -- One offer can still be SEVERAL candidates, through a choice of
             -- payments (CR 118.8), an offering (CR 702.48a), an optional
-            -- addition or a prototyped cast priced on its own board (CR 719.3a;
+            -- addition or a prototyped cast (Blitz Automaton's ruling,
+            -- 2022-10-14) priced on its own board (CR 719.3a;
             -- anrakyr-the-traveller-casts-a-prototyped-blitz-automaton-for-3-life).
             --
             -- CR 702.62a's "its suspend cost" is read off the spell as
@@ -915,9 +916,10 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
 
 -- The runs runPreventionRider makes of one rider, each as the sources and the
 -- recipients it covers, and what was prevented and offered between them. One
--- run for the whole application, but one per source where the text says "if a
--- source would deal damage" (PreventionRider.eachSource) or the rider names the
--- source, and one per recipient where the rider names the recipient (CR 615.5;
+-- run for the whole application (Phantom Wurm's ruling, 2022-12-08), but one
+-- per source where the text says "if a source would deal damage"
+-- (PreventionRider.eachSource) or the rider names the source, and one per
+-- recipient where the rider names the recipient (CR 615.5;
 -- docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
 -- Ascending by source and then by recipient.
 --
@@ -1061,8 +1063,9 @@ runEntryEffect runSubgame pending = do
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
   -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
-  -- permanent and its batch are on the battlefield for them
-  -- (cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate).
+  -- permanent and its batch are on the battlefield for them (Land
+  -- Equilibrium's ruling, 2009-10-01;
+  -- cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate).
   -- The permanent's own line is a fence: Effect.PlayerSacrifices' candidates
   -- ignore Scratch.enteringSubjects.
   let (held, subjects) = case PendingEntryEffect.run pending of
@@ -1117,8 +1120,9 @@ settleWith runSubgame =
 --
 -- `resolving` and `source` are both the row's own source (CR 113.7). Every slot
 -- the row carries is treated as a LEGAL target, CR 608.2b having been applied
--- when the installing ability resolved and never again
--- (still-damages-a-creature-that-gained-hexproof). An effect (CR 609.1) even
+-- when the installing ability resolved and never again (Harm's Way's ruling,
+-- 2009-10-01;
+-- still-damages-a-creature-that-gained-hexproof). An effect (CR 609.1) even
 -- when drained inside CR 118.12's cost, so the paying flag is cleared.
 --
 -- A PendingOrigin.ZoneChangeRider's also gets what the departed permanent
@@ -1828,9 +1832,9 @@ throwSettled runSubgame roll perDie = do
         [] -> []
         unit : rest -> let (here, after) = List.splitAt (Foldable.length unit) flat in here : regroup rest after
       -- CR 706.6: every die is thrown and every face asked for before any die
-      -- is offered a reroll and before the ignore runs. `throwing` asks for the
-      -- faces and opens each die, and `settling` takes the dice once the offers
-      -- are done.
+      -- is offered a reroll and before the ignore runs (Night Shift of the
+      -- Living Dead's ruling, 2022-10-07). `throwing` asks for the faces and
+      -- opens each die, and `settling` takes the dice once the offers are done.
       --
       -- A unit of several dice is Krark's Thumb's "flip two coins and ignore
       -- one" carried across by Pokey: one of them is kept, chosen once every
@@ -2631,7 +2635,8 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
 --
 -- Payments that only have someone draw are no such event (CR 121.2): they are
 -- made in turn, once every payer has chosen, each on the board the one before
--- left (cr-101-4-you-draw-only-once-every-opponent-has-chosen,
+-- left (Decoy Gambit's ruling, 2020-04-17;
+-- cr-101-4-you-draw-only-once-every-opponent-has-chosen,
 -- cr-121-2-each-draw-for-an-opponent-is-its-own-event).
 --
 -- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone

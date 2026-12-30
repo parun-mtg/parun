@@ -133,8 +133,8 @@ counterOne settle before destination counterer source controller oid = do
       _ -> do
         -- CR 614.1a: a replaced countering, raised once the gates above have
         -- passed and before the destination is asked for: it puts the spell
-        -- nowhere this funnel names and records no SpellCountered.
-        -- (data/scenarios/guile)
+        -- nowhere this funnel names and records no SpellCountered (Guile's
+        -- rulings, 2007-10-01; data/scenarios/guile).
         replaced <-
           fmap Maybe.isNothing . Core.applyReplacementsIn settle Nothing Set.empty Set.empty $
             ProposedEvent.WouldCounter (countering (Game.casterOf oid gs))

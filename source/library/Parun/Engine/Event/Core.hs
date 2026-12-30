@@ -568,7 +568,8 @@ applyClaimed scope progress gs event candidate
   --
   -- An effect the covered half's continuation applies is not recorded for the
   -- residue, so it applies to each half. Right when the halves have different
-  -- recipients, each its own event.
+  -- recipients, each its own event (Torbran, Thane of Red Fell's ruling,
+  -- 2019-10-04).
   --
   -- A cover that moved its half nowhere is no split: the halves rejoin at once
   -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
@@ -802,7 +803,8 @@ apply settle batch applied batchPrevented candidate event =
             Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
               State.modify' (Entry.unlinkEntryExiles oid)
             -- CR 107.3j over CR 107.3m: a copied ability defines no X, so the
-            -- announced X stops here, AFTER the exception above has read it.
+            -- announced X stops here, AFTER the exception above has read it
+            -- (Altered Ego's ruling, 2025-01-24).
             -- Only on THIS object: a copy onto the host leaves the entering
             -- Aura's own abilities (data/scenarios/copy's cr-107-3j pair).
             Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
@@ -1573,8 +1575,8 @@ apply settle batch applied batchPrevented candidate event =
       -- fortified-beachhead-returned-beside-a-soldier-does-not-count-it).
       --
       -- Where the price buys counters instead (Dragon's Disciple), paying or
-      -- the waiver places them once, and declining without the waiver changes
-      -- nothing
+      -- the waiver places them once (its ruling, 2021-07-23), and declining
+      -- without the waiver changes nothing
       -- (data/scenarios/dragons-disciple-declining-the-reveal-beside-a-dragon-still-enters-with-a-counter.json,
       -- data/scenarios/dragons-disciple-revealing-a-dragon-card-beside-a-dragon-enters-with-one-counter.json)
       EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> do
@@ -1639,8 +1641,9 @@ apply settle batch applied batchPrevented candidate event =
                 _ -> declined
             -- CR 614.13a: the chosen permanent is returned HERE, inside the
             -- entry, so the counter it buys is on the permanent as it enters
-            -- and nobody acts between. Through changeZone, so the move meets
-            -- its own CR 616.1 loop (data/scenarios/rescuer-sphinx-*).
+            -- and nobody acts between (Rescuer Sphinx's ruling, 2019-05-03).
+            -- Through changeZone, so the move meets its own CR 616.1 loop
+            -- (data/scenarios/rescuer-sphinx-*).
             EntryPrice.ReturnToHand filter_ -> do
               let candidates = Replacement.controlledOnEntry controller filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
@@ -3433,8 +3436,9 @@ puttingBy putter act = case putter of
     pure result
 
 -- CR 110.2a / 608.2c: who puts an object onto the battlefield: the door's
--- putter (Scratch.putting), else the player it enters under, else its owner.
--- runEntry's putter and Moved.putBy must agree, so both read this.
+-- putter whoever controls it (Scratch.putting; Arboria's ruling, 2022-12-08),
+-- else the player it enters under, else its owner. runEntry's putter and
+-- Moved.putBy must agree, so both read this.
 entryPutter :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId
 entryPutter putting under owner = Maybe.fromMaybe owner (Foldable.asum [putting, under])
 
@@ -3527,8 +3531,11 @@ millFromReturningTaken settle pid n
           let cards = List.genericTake settled (Game.cardsIn Zone.Library miller gs)
           -- ONE event (CR 608.2f), whose cards the owner may arrange (CR 404.3).
           moved <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards)
-          -- CR 701.17a: one Milled for the batch, holding even an arrival a
-          -- replacement diverted, and none where every move was cancelled.
+          -- CR 701.17a: one Milled for the batch, the cards going all at once
+          -- (Contaminated Drink's ruling, 2024-03-08), holding even an arrival
+          -- a replacement diverted, and none where every move was cancelled.
+          -- The one writer: a card put there without the word "mill" was not
+          -- milled (The Master, Transcendent's ruling, 2024-03-08).
           let arrived = Foldable.fold moved
           Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived))))
           pure (zip cards moved)
@@ -3738,8 +3745,8 @@ changeZoneWithCause settle seat relocation = do
               -- CR 400.7d / 107.3m: a permanent spell's own resolution. Every
               -- look-back at the cast below is gated on this, not on the
               -- destination alone: an effect can put a countered card onto the
-              -- battlefield from the stack ("Desertion takes an evoked
-              -- Mulldrifter and keeps it").
+              -- battlefield from the stack (Desertion's ruling, 2004-10-04;
+              -- "Desertion takes an evoked Mulldrifter and keeps it").
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
               -- CR 707.10: a copy of a spell was not cast, so no caster is
               -- stamped either.
@@ -3864,9 +3871,9 @@ changeZoneWithCause settle seat relocation = do
           -- the gate; the offer and the tag are a regression fence.
           --
           -- MINUS `batch` (CR 608.2f): a would-be host arriving beside this
-          -- Aura is not on the battlefield yet (Parun.AuraSpec's Replenish
-          -- case). Nor a card the batch moves, which the board it began on
-          -- still holds (Attach.hostStands).
+          -- Aura is not on the battlefield yet (Daybreak Coronet's ruling,
+          -- 2018-12-07; Parun.AuraSpec's Replenish case). Nor a card the batch
+          -- moves, which the board it began on still holds (Attach.hostStands).
           --
           -- Filter.CanHostSubject alone: the effect describes no host. A player
           -- is offered too (CR 702.5d; data/scenarios/aura's "CR 303.4f a
@@ -4499,7 +4506,8 @@ removing removal oid move = do
   pure result
 
 -- CR 614.1a / 614.12: offer an object's arrival on the battlefield from `from`
--- to the zone-change redirects bound there. Asked by `loop` once CR 616.1a-d's
+-- to the zone-change redirects bound there, a creature token's included
+-- (Hallowed Moonlight's ruling, 2015-06-22). Asked by `loop` once CR 616.1a-d's
 -- entry rewrites have applied, so a redirect's filter reads the object as it
 -- will exist. `batch` is runEntry's and `sources` the board `loop` gathers the
 -- entry's rows from. The second answer is CR 701.24's shuffle.
@@ -4536,8 +4544,8 @@ drawSeries first settle spent pid n =
 -- is applyReplacementsIn's, for an instruction made in an event's place.
 --
 -- CR 614.5: each draw, and one made in its place, is offered to none of the
--- rows that applied to the instruction
--- (quantum-riddler-applied-to-an-instruction-does-not-apply-again-to-teferi-s-ageless-insight-s).
+-- rows that applied to the instruction (Quantum Riddler's ruling, 2025-07-25;
+-- quantum-riddler-applied-to-an-instruction-does-not-apply-again-to-teferi-s-ageless-insight-s).
 drawInstruction :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 drawInstruction settle first spent pid n = Monad.void (drawInstructionReturning settle first spent pid n)
 
@@ -4602,8 +4610,8 @@ oweDraw settle draw = do
 --
 -- Nothing as well for a player who can't draw (CR 101.2, 121.2b), asked ahead
 -- of the proposal (CR 614.17c); no draw is attempted, so an empty library is
--- not CR 121.4's. The one gate every draw passes (data/scenarios/cant-draw), an
--- opening hand's unasked
+-- not CR 121.4's (Maralen of the Mornsong's rulings, 2008-04-01). The one gate
+-- every draw passes (data/scenarios/cant-draw), an opening hand's unasked
 -- (docs/decisions/whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md;
 -- data/scenarios/vanguard's Maralen of the Mornsong Avatar scenarios).
 drawCardSpentReturning :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
