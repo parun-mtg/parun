@@ -118,8 +118,7 @@ preferring first second =
   Grammar.MkGrammar
     { Grammar.opens = Grammar.anyOf [Grammar.opens first, Grammar.opens second],
       Grammar.parse = \s t ->
-        let preferred = Grammar.parse first s t
-         in if Scope.lax s || Foldable.null (Attempt.readings preferred) then preferred <> Grammar.parse second s t else preferred,
+        (if Scope.lax s then (<>) else Attempt.orElse) (Grammar.parse first s t) (Grammar.parse second s t),
       Grammar.render = \s a -> Grammar.render first s a <> Grammar.render second s a
     }
 
@@ -168,13 +167,21 @@ supposing change g = Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar
 -- quotation only the words outside it are looked for, a quoted ability calling its
 -- holder otherwise.
 wanting :: Grammar a -> Grammar a
-wanting g =
+wanting = heeding (\s -> Maybe.catMaybes [Scope.wanted s, Scope.aimed s])
+
+-- | 'wanting', of the text sought alone.
+seeking :: Grammar a -> Grammar a
+seeking = heeding (Foldable.toList . Scope.aimed)
+
+-- | Words written only where each of the texts given has them.
+heeding :: (Scope.Scope -> [Text.Text]) -> Grammar a -> Grammar a
+heeding texts g =
   let outside pieces = case pieces of
         before : _ : rest -> before : outside rest
         _ -> pieces
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (Scope.wanted s)
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (texts s)
    in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
 
 -- | Words after which the scope is changed as given.
@@ -1184,7 +1191,7 @@ whomeverAs words_ =
         PlayerRef.Relative _ -> Nothing
         _ -> Just words_
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.anything,
+        { Grammar.opens = Grammar.verbatim words_,
           Grammar.parse = \s t -> do
             p <- foldMap pure (Scope.whom s)
             literal <- foldMap pure (named p)

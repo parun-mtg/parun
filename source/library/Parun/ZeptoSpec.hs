@@ -46,6 +46,13 @@ spec s = Spec.describe s "Parun.Zepto" $ do
     Spec.it s "succeeds with no input" $ do
       Spec.assertEq s (run Zepto.peekChar "") $ Just Nothing
 
+  Spec.describe s "skipWhile" $ do
+    Spec.it s "passes over the longest matching prefix" $ do
+      Spec.assertEq s (run (Zepto.skipWhile Char.isDigit *> Zepto.char 'x') "12x3") $ Just 'x'
+
+    Spec.it s "consumes nothing with no match" $ do
+      Spec.assertEq s (run (Zepto.skipWhile Char.isDigit *> Zepto.char 'x') "x3") $ Just 'x'
+
   Spec.describe s "endOfInput" $ do
     Spec.it s "succeeds at the end" $ do
       Spec.assertEq s (run (Zepto.char 'a' *> Zepto.endOfInput) "a") $ Just ()

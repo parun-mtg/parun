@@ -91,6 +91,11 @@ spec s registry = Spec.describe s "Ledger" $ do
     let (land, before) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
         after = setTapped land TapState.Tapped before
     Spec.assertEqWith s "the unlogged tap" (Ledger.discrepancies before after) [Discrepancy.MkTapState land TapState.Untapped TapState.Tapped]
+  Spec.it s "CR 734.1: a reversal cuts the log, so what it undoes is not named" $ do
+    plains <- S.printingOf s registry "Plains"
+    let (land, reversed) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
+        tapped = S.runPure S.identityAnswer reversed (Event.tap TapCause.OtherTap S.alice land)
+    Spec.assertEqWith s "no discrepancy" (Ledger.discrepancies tapped reversed) []
   Spec.it s "CR 603.2e: an event on an already tapped permanent is named" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)

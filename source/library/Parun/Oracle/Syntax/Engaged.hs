@@ -65,7 +65,8 @@ clause number =
           foldMap (\(w, f) -> [Grammar.exactly (" " <> w) f, Grammar.exactly (being <> w) f]) (fought <> aimed <> foldMap (\slot -> named slot "it") (last_ s) <> foldMap (\slot -> named slot "that creature") (others s))
             <> foldMap (\slot -> [Grammar.exactly " it's blocking" (attackers slot)]) (last_ s)
             <> [Grammar.exactly " ~ is blocking" (attackers Target.selfSlot), Grammar.exactly (being <> "attacking alone") (Filter.IsAttacking (Just AloneAmong.EveryAttacker))]
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (said s) s t, Grammar.render = \s f -> Grammar.render (said s) s f}
+      holding = Grammar.expecting (Grammar.anyOf (fmap Grammar.verbatim ["attacking", "block"]))
+   in holding Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (said s) s t, Grammar.render = \s f -> Grammar.render (said s) s f}
 
 -- | What blocks the object in a slot, and what it blocks.
 blockers, attackers :: SlotName.SlotName -> Conjunct

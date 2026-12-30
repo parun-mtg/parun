@@ -3,6 +3,7 @@
 module Parun.Codec.MeasureSpec where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.JsonCodec.Arm as Arm
@@ -31,5 +32,5 @@ spec s = Spec.describe s "Parun.Codec.Measure" $ do
     Spec.assertEq
       s
       (Set.fromList (fmap Measure.tagOf Measure.every))
-      (Set.fromList (fmap Arm.tag Measure.arms))
+      (Set.fromList (fmap (Text.unpack . Arm.tag) Measure.arms))
   Spec.it s "round trips every constructor" $ CommonSpec.assertValuesCodec s Measure.codec Measure.every

@@ -147,10 +147,15 @@ unlabelled label problem = Maybe.fromMaybe problem (Text.stripPrefix (Text.pack 
 -- decks are judged for a game with `settings`' options (CR 800.2); its format
 -- is the one found among the data directory's.
 settle :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO (Either [Text.Text] (Maybe Format.Format))
-settle dataRoot settings asked lists = case gameFormat asked lists of
+settle dataRoot = settleBy (Legality.named dataRoot) dataRoot
+
+-- | 'settle', each format's check found by `lookUp`, as Parun.Legality.assess
+-- takes it.
+settleBy :: (Text.Text -> IO (Either Text.Text Legality.Checker)) -> DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO (Either [Text.Text] (Maybe Format.Format))
+settleBy lookUp dataRoot settings asked lists = case gameFormat asked lists of
   Left problem -> pure (Left [problem])
   Right name -> do
-    violations <- refusals dataRoot settings name lists
+    violations <- refusals lookUp settings name lists
     if Foldable.null violations
       then fmap (maybe (Right Nothing) (Bifunctor.bimap pure Just)) (traverse (Legality.shipped dataRoot) name)
       else pure (Left violations)
@@ -176,9 +181,9 @@ gameFormat asked lists =
 -- violation of every deck as `parun deck` does; and, under a format, every
 -- violation of the rules a game states of its decks together
 -- (Parun.Legality.checkGame).
-refusals :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO [Text.Text]
-refusals dataRoot settings format lists = do
-  reports <- traverse (\(path, listed) -> fmap (fmap (Text.pack (path <> ": ") <>) . snd) (Legality.report dataRoot settings format Nothing listed)) lists
+refusals :: (Text.Text -> IO (Either Text.Text Legality.Checker)) -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO [Text.Text]
+refusals lookUp settings format lists = do
+  reports <- traverse (\(path, listed) -> fmap (fmap (Text.pack (path <> ": ") <>) . snd) (Legality.report lookUp settings format Nothing listed)) lists
   let together = if Maybe.isJust format then fmap Legality.explain (Legality.checkGame settings (fmap (DeckList.deck . snd) lists)) else []
   pure (Foldable.concat reports <> together)
 

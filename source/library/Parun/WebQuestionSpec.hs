@@ -9,7 +9,6 @@ module Parun.WebQuestionSpec where
 import qualified Control.Concurrent.MVar as MVar
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
-import qualified Control.Monad.IO.Class as MonadIO
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.ByteString as ByteString
 import qualified Data.Containers.ListUtils as ListUtils
@@ -3017,18 +3016,16 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 -- hotseat answers itself. One case per kind (PromptKind), replaying the kind's
 -- shortest scenario to the stops about its first answer to the kind (a stop
 -- counts entries, not prompts); a kind no scenario answers passes. One more
--- case holds every kind the scenarios answer to the list. The corpus scan runs
--- once per process.
+-- case holds every kind the scenarios answer to the list. The corpus @scan@
+-- ('scanned') runs once per process, for Parun.WebManabrewSpec too.
 --
 -- The per-kind cases never enumerate the card pool (CR 108.1's reference): a
 -- scenario that would gives way to its kind's next shortest, and a kind all of
 -- whose scenarios would is left to the last case, which replays it over the
 -- pool of the cards it names ('namedPool'), so no case's budget pays the whole
 -- pool's parse.
-corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
-corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
-  let root = Load.rootIn dataRoot
-  scan <- MonadIO.liftIO (once (scenariosByKind root))
+corpusSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> IO (Map.Map Text.Text [FilePath]) -> Registry.Registry IO -> n ()
+corpusSpec dataRoot s scan registry = Spec.describe s "WebQuestion" $ do
   Spec.describe s "every kind of question the scenarios answer has a form" . Foldable.for_ [minBound .. maxBound] $ \promptKind -> do
     let kind = Scenario.Prompt.nameOf promptKind
     Spec.it s (Text.unpack kind) $ do
@@ -3087,7 +3084,13 @@ once action = do
     Just a -> pure (cached, a)
     Nothing -> (\a -> (Just a, a)) <$> action
 
--- | The scenarios answering each kind of question, shortest first.
+-- | 'scenariosByKind' over the data directory's scenarios, scanned by the first
+-- case that asks.
+scanned :: DataRoot.DataRoot -> IO (IO (Map.Map Text.Text [FilePath]))
+scanned = once . scenariosByKind . Load.rootIn
+
+-- | The scenarios answering each kind of question, shortest first. Held packed
+-- until a kind is asked for, since most answer several and few are replayed.
 scenariosByKind :: FilePath -> IO (Map.Map Text.Text [FilePath])
 scenariosByKind root = do
   paths <- Load.listRoot root
@@ -3095,11 +3098,12 @@ scenariosByKind root = do
     Foldable.foldlM
       ( \found path -> do
           contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
-          pure $! Foldable.foldr (\kind -> Map.insertWith (<>) kind (Set.singleton (Text.length contents, path))) found (kindsIn contents)
+          let entry = (Text.length contents, Text.pack path)
+          pure $! Foldable.foldr (\kind -> Map.insertWith (<>) kind (Set.singleton entry)) found (kindsIn contents)
       )
       Map.empty
       paths
-  pure (fmap (fmap snd . Set.toAscList) byLength)
+  pure (fmap (fmap (Text.unpack . snd) . Set.toAscList) byLength)
 
 -- | The first of the scenarios whose replay enumerates no card pool, with its
 -- stops about the kind (stopsAbout).

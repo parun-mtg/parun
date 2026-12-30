@@ -125,7 +125,11 @@ face melded turned (printed, power, toughness) = do
 
 -- | 'Oracle.rendering', with 'described'.
 rendering :: Card.Card -> Maybe (NonEmpty (CardName.CardName, [[Text.Text]]))
-rendering = Oracle.renderingBy described
+rendering c = renderingOf c (fmap Oracle.readings (Card.faces c))
+
+-- | 'rendering', given each face's 'Oracle.readings', in the card's order.
+renderingOf :: Card.Card -> NonEmpty [(Text.Text, [Ability.Ability])] -> Maybe (NonEmpty (CardName.CardName, [[Text.Text]]))
+renderingOf c = Oracle.renderingBy c . NonEmpty.zipWith (flip describedBy) (Card.faces c)
 
 -- | A face's abilities, each with its wordings: as the text writes them,
 -- unless more have one as the data does.
@@ -154,18 +158,19 @@ asRead passages named =
       -- A section says each ability it comes to.
       comes a = Maybe.fromMaybe [a] (Ability.spread a)
       heard = fmap (Foldable.concatMap comes . take 1 . snd) passages
-      written = Meaning.written . Meaning.said
+      written = Meaning.said
+      lax = (Oracle.scopeOf f) {Scope.lax = True}
       loosely = do
         (passage, a : _) <- passages
-        b <- Ability.parse (Oracle.scopeOf f) {Scope.lax = True} passage
+        b <- Ability.parse lax passage
         Monad.guard (Foldable.length (comes b) == Foldable.length (comes a))
         zipWith (\y x -> (written y, x)) (comes b) (comes a)
-      -- The first of each wins.
-      first :: [(String, Ability.Ability)] -> Map.Map String Ability.Ability
-      first = Map.fromListWith (\_ a -> a)
-      strictly = first (fmap (\a -> (written a, a)) (Foldable.concat heard))
-      loose = first loosely
-      meaning a = Map.lookup (written a) strictly <|> Map.lookup (written a) loose
+      strictly = fmap (\a -> (written a, a)) (Foldable.concat heard)
+      -- The first that says the same: what is written the same does, so what it
+      -- says is asked only against those before it.
+      meaning a = case List.break ((== a) . snd) strictly of
+        (before, (_, x) : _) -> Just (maybe x snd (Foldable.find ((== written a) . fst) before))
+        (others, []) -> fmap snd (Foldable.find ((== written a) . fst) (others <> loosely))
       as :: (a -> Ability.Ability) -> (Ability.Ability -> Maybe a) -> a -> a
       as make match a = Maybe.fromMaybe a (meaning (make a) >>= match)
       keywords = Map.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap (\k -> (Meaning.keyword k, k)) ks; _ -> []) (Foldable.concat heard))
@@ -233,7 +238,7 @@ star printed whole = case (printed, whole) of
 -- | What a passage says, if it says one thing. One not read is given with ">>>"
 -- where it stops, @rest@ being what is left of it there.
 one :: ((Text.Text, [Ability.Ability]), Text.Text) -> Either Text.Text Ability.Ability
-one ((passage, readings), rest) = case ListUtils.nubOrdOn (show . Meaning.said) readings of
+one ((passage, readings), rest) = case ListUtils.nubOrdOn Meaning.said readings of
   [a] -> Right a
   [] -> Left (Text.pack "not read: " <> Text.dropEnd (Text.length rest) passage <> Text.pack ">>>" <> rest)
   _ -> Left (Text.pack "read two ways: " <> passage)

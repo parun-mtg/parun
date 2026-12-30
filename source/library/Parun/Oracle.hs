@@ -108,13 +108,13 @@ render = fmap (Text.intercalate (Text.pack "\n//\n") . fmap (Text.intercalate (T
 -- | The name of each face of a card this renders and its abilities, each with its
 -- wordings; or 'Nothing' for a card some part of which is not rendered yet.
 rendering :: Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
-rendering = renderingBy described
+rendering card = renderingBy card (fmap described (Card.faces card))
 
--- | 'rendering', given how a face's abilities are worded.
-renderingBy :: (Face.Face Card.Card -> [Described]) -> Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
-renderingBy describing card = do
+-- | 'rendering', given how each face's abilities are worded, in the card's order.
+renderingBy :: Card.Card -> NonEmpty.NonEmpty [Described] -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
+renderingBy card describing = do
   faces <- renderable card
-  let each = fmap (\face -> (Face.name face, fmap wordings (describing face))) faces
+  let each = NonEmpty.zipWith (\face -> (,) (Face.name face) . fmap wordings) faces describing
   Monad.guard (not (Foldable.any (Foldable.any Foldable.null . snd) each))
   Just each
 
@@ -183,50 +183,55 @@ additionalCosts face =
 -- | The scope a face's abilities are rendered in.
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
-  let -- What becomes an Aura, as a Licid does, has a host its type line does not
+  let stamped = Foldable.fold (Face.oracleText face)
+      -- With its reminders, and without.
+      reminding = Text.toLower stamped
+      lowered = Text.toLower printed
+      -- What becomes an Aura, as a Licid does, has a host its type line does not
       -- tell of, and "enchanted land" is one of a land type.
-      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "enchanted land", "enchanted permanent", "enchanted artifact", "enchanted artifact creature", "enchanted enchantment", "enchanted planeswalker", "fortified land"])
-      printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
+      named = filter (\w -> Text.isInfixOf w reminding) (fmap Text.pack ["enchanted creature", "enchanted land", "enchanted permanent", "enchanted artifact", "enchanted artifact creature", "enchanted enchantment", "enchanted planeswalker", "fortified land"])
+      printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines lowered) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
       offered =
         Set.fromList $ do
-          line <- fmap Text.strip (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face)))))
+          line <- fmap Text.strip (Text.lines lowered)
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
         ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
-      printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
+      printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
-        Monad.guard (Text.isInfixOf opening (Text.toLower (Foldable.fold (Face.oracleText face))))
+        Monad.guard (Text.isInfixOf opening reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
         a <- take 1 (Ability.parse Scope.empty passage)
         Ability.Additional (Syntax.Cost.Paid cs) <- Foldable.fold (Ability.spread a)
         cs
       optional = do
-        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") (Text.toLower (Foldable.fold (Face.oracleText face))))
+        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
         Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
         Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
       -- What the text says is chosen as it enters.
       chosen = do
+        Monad.guard (tells ["enters, choose "])
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
       -- What its cards exiled face down are to you.
       tells :: [String] -> Bool
-      tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) (Text.toLower printed))
+      tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) lowered)
       veil
         | not (tells ["face down"]) = Scope.Bare
         | tells ["look at"] = Scope.Bare
         | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
-      agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
+      agenda = Monad.guard (tells ["hidden agenda"] && Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
    in (Syntax.Cost.numbered_ paid Scope.empty)
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> agenda),
@@ -240,7 +245,7 @@ scopeOf face =
           Scope.tokened = tells ["created with"],
           Scope.veil = veil,
           -- An X in a cycling cost is that of what cycling triggers too.
-          Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,
+          Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") reminding then Scope.Announced else Scope.Unknown,
           Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }
@@ -258,22 +263,32 @@ passages = passagesBy Normalise.selfReferences
 -- "Exile target creature", on Exile -- is taken for that word where the text
 -- reads no other way (CR 201.5).
 readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
-readings = fmap fst . stopping Nothing
+readings face = readingsIn (scopeOf face) face
+
+-- | 'readings', given the face's 'scopeOf'.
+readingsIn :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
+readingsIn scope = fmap fst . stoppingIn scope
 
 -- | 'readings', each with what is left of the passage where it stops if it has
 -- none, given what the text melds a pair into where the face does not hold it.
 stopping :: Maybe Card.Card -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
 stopping melded face =
   let own = scopeOf face
-      scope = own {Scope.melded = Monad.mplus (Scope.melded own) melded}
-      reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
+   in stoppingIn own {Scope.melded = Monad.mplus (Scope.melded own) melded} face
+
+-- | 'stopping', in the scope given.
+stoppingIn :: Scope.Scope -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
+stoppingIn scope face =
+  let reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
       settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd . fst) (fmap reading (ListUtils.nubOrd (passage : candidates))))
       aligned = filter ((== Foldable.length printed) . Foldable.length) others
       printed = passages face
+      -- Looked at only for a passage not read as it is.
+      nth i = Maybe.mapMaybe (Maybe.listToMaybe . drop i) aligned
       -- What the box beside a station symbol makes of it, which no text says.
       boxed = Ability.boxedBy (Section.boxOf (Foldable.fold (Face.oracleText face)) (Face.staticAbilities face))
-   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip printed (List.transpose aligned <> repeat []))
+   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip printed (fmap nth [0 ..]))
 
 -- | How the wordings of what a text is read as stand to the text, the nearest
 -- first, modulo 'Normalise.normalise' and the headings 'passages' drops.
@@ -286,25 +301,34 @@ data Fidelity
     Reworded
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | How a passage's reading is worded in the face it is of.
-fidelity :: Face.Face Card.Card -> Text.Text -> Ability.Ability -> Fidelity
-fidelity face passage said =
-  let scope = scopeOf face
-      -- The box beside a station symbol is not in its text.
+-- | How a passage's reading is worded in the face it is of, given its 'scopeOf'.
+fidelity :: Scope.Scope -> Face.Face Card.Card -> Text.Text -> Ability.Ability -> Fidelity
+fidelity scope face passage said =
+  let -- The box beside a station symbol is not in its text.
       reading = Ability.boxedBy (const Nothing) said
       pieces = Normalise.normalise (Face.name face)
+      -- Most are found among the few wordings whose every clause is there.
+      asked = scope {Scope.wanted = Just passage}
       saying s = fmap ((== pieces passage) . pieces) (Ability.wordings id s reading)
    in if Foldable.or (take 1 (saying scope))
         then Preferred
-        else if Foldable.or (saying scope {Scope.wanted = Just passage}) then Admitted else Reworded
+        else if Foldable.any Foldable.or [saying asked {Scope.aimed = Just passage}, saying asked] then Admitted else Reworded
 
--- | The passages of a card read in full, each with its reading, or 'Nothing' for
--- a card some part of whose text is not read, given the 'readings' of each face.
-readInFull :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe [(Face.Face Card.Card, Text.Text, Ability.Ability)]
+-- | The furthest 'fidelity' among a card's passages, or 'Nothing' for a card some
+-- part of whose text is not read, given the 'readings' of each face.
+standing :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe Fidelity
+standing card =
+  let worst (face, said) = let scope = scopeOf face in fmap (uncurry (fidelity scope face)) said
+   in fmap (Foldable.foldl' max Preferred . Foldable.concatMap worst) . readInFull card
+
+-- | The passages of each face of a card read in full, each with its reading, or
+-- 'Nothing' for a card some part of whose text is not read, given the 'readings'
+-- of each face.
+readInFull :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe [(Face.Face Card.Card, [(Text.Text, Ability.Ability)])]
 readInFull card faces = do
   Monad.void (renderable card)
   Monad.guard (Foldable.all (\(face, _) -> Maybe.isJust (Face.oracleText face)) faces)
-  traverse (\(face, passage, meanings) -> fmap ((,,) face passage) (Maybe.listToMaybe meanings)) (faces >>= \(face, found) -> fmap (uncurry ((,,) face)) found)
+  traverse (traverse (traverse (traverse Maybe.listToMaybe))) faces
 
 -- | 'passages', given how a card's name becomes "~".
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
@@ -509,7 +533,12 @@ describedBy heard named =
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
       scope = scopeOf face
-      wording = fmap (ranged . bulleted) . Ability.render self scope
+      -- After the first, those whose every clause the face's text holds, so that
+      -- one of its own is not looked for among them all.
+      wording a =
+        let every = Ability.render self scope a
+            near = Monad.guard (not (Foldable.null heard)) *> Ability.render self scope {Scope.aimed = Just (Text.unlines (fmap fst heard))} a
+         in fmap (ranged . bulleted) (ListUtils.nubOrd (take 1 every <> (Monad.guard (not (Foldable.null every)) *> near) <> every))
       -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
       ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id
       -- An ability word means nothing (CR 207.2c), so what it heads is the

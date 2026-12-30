@@ -46,28 +46,33 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 discrepancies :: GameState.GameState -> GameState.GameState -> [Discrepancy.Discrepancy]
 discrepancies before after = case logBetween before after of
   Nothing -> []
-  Just logged -> tapping before after logged <> life before after logged <> counting before after logged <> attaching before after logged
+  Just (continues, logged) ->
+    -- `continues` last, as it compares a turn's whole log and almost no two
+    -- states differ unaccounted.
+    case tapping before after logged <> life before after logged <> counting before after logged <> attaching before after logged of
+      found@(_ : _) | continues -> found
+      _ -> []
 
--- | The entries logged between two states: the later log past the earlier one,
--- across at most one turn handoff (Parun.Engine.Engine.handoffTurn moves the
--- log to History.pastTurns). Nothing where the earlier log is not a
--- prefix -- a reversal cut it (CR 734.1), or Parun.Engine.Cost rewrote it --
--- or the two are different games (CR 728.1, 730.1a) or turns further apart.
-logBetween :: GameState.GameState -> GameState.GameState -> Maybe (Seq.Seq LoggedEvent.LoggedEvent)
+-- | The entries logged between two states: the later log past the earlier one's
+-- length, across at most one turn handoff (Parun.Engine.Engine.handoffTurn
+-- moves the log to History.pastTurns), beside whether the earlier log is its
+-- prefix -- not where a reversal cut it (CR 734.1), or Parun.Engine.Cost
+-- rewrote it. Nothing where the two are different games (CR 728.1, 730.1a) or
+-- turns further apart.
+logBetween :: GameState.GameState -> GameState.GameState -> Maybe (Bool, Seq.Seq LoggedEvent.LoggedEvent)
 logBetween before after =
   let earlier = TurnRegisters.events (GameState.turn before)
       past whole =
-        if Seq.take (Seq.length earlier) whole == earlier
-          then Just (Seq.drop (Seq.length earlier) whole)
-          else Nothing
+        let (start, logged) = Seq.splitAt (Seq.length earlier) whole
+         in (start == earlier, logged)
    in if MatchScope.gameNumber (GameState.match before) /= MatchScope.gameNumber (GameState.match after)
         then Nothing
         else
           if TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before)
-            then past (TurnRegisters.events (GameState.turn after))
+            then Just (past (TurnRegisters.events (GameState.turn after)))
             else
               if TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before) + 1
-                then fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.newestFinishedLog after))
+                then Just (fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.newestFinishedLog after)))
                 else Nothing
 
 -- | CR 701.26a, 701.26b: tapped status, over the objects in both states. An

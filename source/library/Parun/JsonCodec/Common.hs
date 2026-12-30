@@ -48,11 +48,22 @@ import qualified Parun.Zepto as Zepto
 -- Tagged objects -------------------------------------------------------------
 
 tagged :: String -> Maybe Value.Value -> Value.Value
-tagged t mv =
+tagged = taggedText . Text.pack
+
+-- | 'tagged' with the tag already packed.
+taggedText :: Text.Text -> Maybe Value.Value -> Value.Value
+taggedText t mv =
   Value.object $
-    Value.pair "type" (Value.string t) : case mv of
+    Pair.MkPair (String.MkString typeKey) (Value.text t) : case mv of
       Nothing -> []
-      Just v -> [Value.pair "value" v]
+      Just v -> [Pair.MkPair (String.MkString valueKey) v]
+
+-- | The two keys of a tagged object, packed once.
+typeKey :: Text.Text
+typeKey = Text.pack "type"
+
+valueKey :: Text.Text
+valueKey = Text.pack "value"
 
 nullary :: String -> Value.Value
 nullary t = tagged t Nothing
@@ -60,7 +71,7 @@ nullary t = tagged t Nothing
 -- Rendering and parsing ------------------------------------------------------
 
 render :: Value.Value -> Text.Text
-render = Text.pack . Builder.toString . Value.encode
+render = Builder.toText . Value.encode
 
 -- | 'Value.decode' already consumes the blanks around a document, so this only
 -- has to pin the end of input and adapt the error to the codec's channel.
@@ -129,18 +140,20 @@ asTagged = fmap (Bifunctor.first Text.unpack) . asTaggedText
 asTaggedText :: Value.Value -> Either Text.Text (Text.Text, Maybe Value.Value)
 asTaggedText v = do
   ps <- asObject v
-  t <- field "type" ps >>= asText
-  pure (t, optionalField "value" ps)
-
--- | An object's members by key, the first of a repeated key winning, as
--- 'lookupPair' finds them: what a record's fields are each looked up in.
-membersByKey :: [Pair.Pair Value.Value] -> Map.Map Text.Text Value.Value
-membersByKey = Map.fromListWith (\_ earlier -> earlier) . fmap (\p -> (String.unwrap (Pair.name p), Pair.value p))
+  t <- Maybe.maybe (field "type" ps) Right (lookupMember typeKey ps) >>= asText
+  pure (t, lookupMember valueKey ps)
 
 -- Fields ---------------------------------------------------------------------
 
 lookupPair :: String -> [Pair.Pair a] -> Maybe a
-lookupPair k = fmap Pair.value . Foldable.find ((== Text.pack k) . String.unwrap . Pair.name)
+lookupPair = lookupMember . Text.pack
+
+-- | The value under a key, the first if it is repeated. A walk rather than a
+-- Map: an object is small, and most of its record's keys are absent.
+lookupMember :: Text.Text -> [Pair.Pair a] -> Maybe a
+lookupMember k ps = case ps of
+  [] -> Nothing
+  p : rest -> if String.unwrap (Pair.name p) == k then Just (Pair.value p) else lookupMember k rest
 
 field :: String -> [Pair.Pair Value.Value] -> Either Text.Text Value.Value
 field k ps = case lookupPair k ps of

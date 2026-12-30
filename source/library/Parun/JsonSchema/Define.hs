@@ -4,7 +4,8 @@ module Parun.JsonSchema.Define where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
-import qualified Data.Text as Text
+import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.JsonSchema.Schema as Schema
@@ -57,6 +58,6 @@ toValue d =
   Value.object $
     [Value.pair "$schema" $ Value.string "https://json-schema.org/draft/2020-12/schema"]
       <> Schema.keywords (root d)
-      <> [ Value.pair "$defs" . Value.object . fmap (\(n, s) -> Value.pair (Text.unpack $ Name.unwrap n) $ Schema.toValue s) . Map.toAscList $
+      <> [ Value.pair "$defs" . Value.object . fmap (\(n, s) -> Pair.MkPair (String.MkString $ Name.unwrap n) $ Schema.toValue s) . Map.toAscList $
              definitions d
          ]

@@ -6,7 +6,6 @@
 module Parun.WebManabrewSpec where
 
 import qualified Control.Monad as Monad
-import qualified Control.Monad.IO.Class as MonadIO
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -31,7 +30,6 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Game as Play.Game
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Registry as Registry
-import qualified Parun.Scenario.Load as Load
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.ShortcutSpec as ShortcutSpec
@@ -43,7 +41,6 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.GameSettings as GameSettings
@@ -253,9 +250,8 @@ relaying = Answerer.MkAnswerer $ \asked ->
 -- | Every kind of question the scenarios answer, asked over the protocol and
 -- answered twice, with the least and the most it takes: the engine takes each
 -- answer.
-corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
-corpusSpec dataRoot s registry = Spec.describe s "WebManabrew" $ do
-  scan <- MonadIO.liftIO (WebQuestionSpec.once (WebQuestionSpec.scenariosByKind (Load.rootIn dataRoot)))
+corpusSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> IO (Map.Map Text.Text [FilePath]) -> Registry.Registry IO -> n ()
+corpusSpec s scan registry = Spec.describe s "WebManabrew" $ do
   Spec.describe s "every kind of question the scenarios answer has a prompt" . Foldable.for_ [minBound .. maxBound] $ \promptKind -> do
     let kind = Scenario.Prompt.nameOf promptKind
     Monad.unless (Foldable.elem kind WebQuestionSpec.poolOnlyKinds) . Spec.it s (Text.unpack kind) $ do

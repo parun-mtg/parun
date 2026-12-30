@@ -540,11 +540,11 @@ basicLand card =
 -- | Everything wrong with a deck list, as lines a person can read: its bad
 -- lines, then its deck's violations of the format asked for or its header
 -- names, against the card pool given, in a game with `settings`' options
--- (CR 800.2), such as ante (CR 407.3). Beside them, the format checked. The
--- formats are those the data directory ships ('named').
-report :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> Maybe CardPool -> DeckList.Listed -> IO (Maybe Text.Text, [Text.Text])
-report dataRoot settings asked cardPool listed = do
-  (format, lines', violations) <- assess (named dataRoot) settings asked cardPool listed
+-- (CR 800.2), such as ante (CR 407.3). Beside them, the format checked, found
+-- by `lookUp` as 'assess' finds it.
+report :: (Text.Text -> IO (Either Text.Text Checker)) -> GameSettings.GameSettings -> Maybe Text.Text -> Maybe CardPool -> DeckList.Listed -> IO (Maybe Text.Text, [Text.Text])
+report lookUp settings asked cardPool listed = do
+  (format, lines', violations) <- assess lookUp settings asked cardPool listed
   pure (format, lines' <> fmap explain violations)
 
 -- | 'report' with its violations unexplained, each format's check found by
@@ -641,7 +641,10 @@ named dataRoot name = do
   found <- shipped dataRoot name
   case found of
     Left problem -> pure (Left problem)
-    Right format -> fmap (fmap (\x -> checkerOf x format)) (loadTable (tablePath dataRoot))
+    Right format -> do
+      table <- loadTable (tablePath dataRoot)
+      -- A format with no pool asks nothing of the table, left unparsed.
+      pure (if Maybe.isNothing (Format.pool format) then Right (checkerOf LegalityTable.empty format) else fmap (\x -> checkerOf x format) table)
 
 -- | 'named' against a legality table already loaded.
 namedIn :: DataRoot.DataRoot -> LegalityTable.LegalityTable -> Text.Text -> IO (Either Text.Text Checker)

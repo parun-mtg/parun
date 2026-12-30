@@ -106,10 +106,14 @@ change quotation mood =
                 -- "Gains trample and gets +2/+2".
                 Grammar.partial (\(ks, p) -> Just (ks <> [p])) (\as -> case List.unsnoc as of Just (ks@(_ : _), p) -> Just (ks, p); _ -> Nothing) (Grammar.both keywords (Grammar.before " and" grown)),
                 Grammar.embed (uncurry (:)) List.uncons (Grammar.both grown (Grammar.before " and" keywords)),
-                keywords,
-                Grammar.only (Grammar.before " " (Static.sturdy (if mood == Mood.Had then Oracle.Filter.Plural else number)))
+                keywords
               ]
-      said number = Grammar.embed make match (Grammar.both (Reference.subject number) (verbs number))
+      said number =
+        Grammar.embed make match $
+          Grammar.choice
+            [ Grammar.both (Reference.subject number) (verbs number),
+              Grammar.expecting (Grammar.verbatim "assign") (Grammar.both (Reference.subject number) (Grammar.only (Grammar.before " " (Static.sturdy (if mood == Mood.Had then Oracle.Filter.Plural else number)))))
+            ]
       -- "Target Elf creature gets +2/+2 and has trample for as long as ~ remains
       -- tapped", which no other duration words so.
       having number =
@@ -203,6 +207,7 @@ crowned quotation mood =
       -- What is said of it as of any creature named before.
       (host, named) = (Text.pack "enchanted creature", Text.pack "that creature")
       others = Text.pack " and other "
+      renamed = Text.replace (host <> others) (named <> others) . Text.toLower
       hosted s = s {Scope.antecedent = [slot], Scope.called = [Text.pack "creature"], Scope.gathered = Nothing, Scope.plural = False}
    in Reference.forgetting
         Grammar.MkGrammar
@@ -216,9 +221,9 @@ crowned quotation mood =
               body <- case es of
                 [Effect.ForEach f] | make (Foldable.toList (ForEach.body f)) == Effect.ForEach f -> [Foldable.toList (ForEach.body f)]
                 _ -> []
-              (t, after) <- Grammar.render inner (hosted s) {Scope.wanted = fmap (Text.replace (host <> others) (named <> others) . Text.toLower) (Scope.wanted s)} body
+              (t, after) <- Grammar.render inner (hosted s) {Scope.wanted = fmap renamed (Scope.wanted s), Scope.aimed = fmap renamed (Scope.aimed s)} body
               rest <- foldMap pure (Text.stripPrefix named t)
-              pure (host <> rest, after {Scope.wanted = Scope.wanted s})
+              pure (host <> rest, after {Scope.wanted = Scope.wanted s, Scope.aimed = Scope.aimed s})
           }
 
 -- | A change to what objects are, until end of turn or for good: "~ becomes a

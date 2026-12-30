@@ -225,29 +225,84 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
+-- | What the pool-wide cases here and in Parun.IngestSpec ask of one card, whose
+-- readings are let go once it is answered: they are most of what a run would
+-- otherwise hold, and reading them most of what it does.
+data Surveyed = MkSurveyed
+  { slug :: String,
+    -- | The passages read as what the card does not do, and what it does that
+    -- they leave out.
+    misreadAt :: [Text.Text],
+    -- | The passages read two ways.
+    twofold :: [Text.Text],
+    -- | The passages no wording of whose reading is read the same again.
+    unstable :: [Text.Text],
+    -- | How the card's readings are worded, if it is read in full.
+    fidelity :: Maybe Oracle.Fidelity,
+    -- | Whether its data holds a second text, for overload (CR 702.96a).
+    twoTexts :: Bool,
+    -- | If the card renders, the pieces of each face's text beside those rendered,
+    -- where they disagree.
+    disagreements :: Maybe [(Maybe [Text.Text], Maybe [Text.Text])]
+  }
+
+-- | The pool in 'Spec.parts', each a name and the slugs in it.
+type Survey = [(String, String -> Bool, [Surveyed])]
+
+surveyed :: [(FilePath, Either Text.Text Card.Card)] -> Survey
+surveyed corpus =
+  let slugged = fmap (\card -> (Text.unpack (Slug.unwrap (Registry.filedAs card)), card)) (Maybe.mapMaybe Registry.referenceCard corpus)
+      -- A part is answered whole, so that none of it waits on what it was read from.
+      answered :: [(String, Card.Card)] -> [Surveyed]
+      answered = Foldable.foldr (\each rest -> let c = uncurry answer each in seq c (seq rest (c : rest))) []
+   in fmap (\(part, within) -> (part, within, answered (filter (within . fst) slugged))) Spec.parts
+
+-- | Evaluated as deep as it goes, but for disagreements, which are none.
+answer :: String -> Card.Card -> Surveyed
+answer name card =
+  let scoped = fmap (\face -> (Oracle.scopeOf face, face)) (Card.faces card)
+      heard = fmap (\(scope, face) -> forced (Oracle.readingsIn scope face)) scoped
+      -- Every reading found at once: one left unlooked for keeps all the parser tried.
+      forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
+      every xs = Foldable.foldr seq xs xs
+      faces = zip (fmap Reflexive.inlinedFace (Foldable.toList (Card.faces card))) (Foldable.toList heard)
+      wrong = every (Foldable.concatMap (\((scope, _), (face, passages)) -> misread scope face passages <> unsaid scope (if overloads face then castWith False face else face) passages) (zip (Foldable.toList scoped) faces))
+      double = every $ do
+        (_, passages) <- faces
+        (passage, readings) <- passages
+        Monad.guard (not (Foldable.null (drop 1 readings)) && Foldable.length (ListUtils.nubOrdOn Meaning.said readings) > 1)
+        pure passage
+      changed = every $ do
+        ((scope, _), passages) <- zip (Foldable.toList scoped) (Foldable.toList heard)
+        (passage, said : _) <- passages
+        -- The box beside a station symbol is not in its text.
+        let reading = Ability.boxedBy (const Nothing) said
+            wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id scope reading)
+            -- The passage itself is read as it was.
+            again wording = wording == passage || Maybe.listToMaybe (Ability.parse scope wording) == Just reading
+        Monad.guard (not (Foldable.any again wordings))
+        pure passage
+      standing = Oracle.standing card faces
+      overload = Foldable.any overloads (Card.faces card)
+      disagreeing = fmap (Foldable.concatMap disagreement . zip3 (Foldable.toList (Card.faces card)) (Foldable.toList heard) . Foldable.toList) (Reading.renderingOf card heard)
+      disagreement (face, passages, (called, each)) = do
+        let text = Face.oracleText face
+        Monad.guard (maybe True (\t -> not (Oracle.wordedAs called t each)) text)
+        pure (fmap (Normalise.normalise called) text, fmap (Normalise.normalise called) (Oracle.renderFace (Reading.asRead passages face)))
+   in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq overload . seq (fmap Foldable.length disagreeing == Just 0) $
+        MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, twoTexts = overload, disagreements = disagreeing}
+
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> Survey -> n ()
+spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   let cards = Maybe.mapMaybe Registry.referenceCard corpus
-      slug = Text.unpack . Slug.unwrap . Registry.filedAs
-      -- Each card beside its slug, worked out once for every part.
-      slugged = fmap (\card -> (slug card, card)) cards
       -- Read one way and worded the same among others.
       inWording scope text = do
         let read_ = Ability.parse scope (Text.toLower (Text.pack text))
         Spec.assertEqWith s text (Foldable.length read_) 1
         Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
 
-  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
-    let -- Each case reads this, so it is read once.
-        whole = fmap (\(_, card) -> (card, fmap (\face -> (Reflexive.inlinedFace face, forced (Oracle.readings face))) (Foldable.toList (Card.faces card)))) (filter (within . fst) slugged)
-        -- Every reading found at once: one left unlooked for keeps all the parser tried.
-        forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
-        faces = do
-          (card, each) <- whole
-          (face, passages) <- each
-          pure (slug card, face, passages)
-        findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid (if overloads face then castWith False face else face) passages)) faces
-        misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
+  Foldable.for_ survey $ \(part, within, whole) -> Spec.describe s part $ do
+    let misreadings = Map.fromList (filter (not . Foldable.null . snd) (fmap (\c -> (slug c, misreadAt c)) whole))
         directory = Registry.rootIn dataRoot <> "/../oracle-misread"
         -- The cards of this part with a file in a directory of the data, which git
         -- does not keep empty.
@@ -270,25 +325,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
     -- 'Reading.card' writes no card whose text could mean two things.
     Spec.it s "no text is read two ways" $ do
-      let twofold = do
-            (name, _, passages) <- faces
-            (passage, readings) <- passages
-            Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
-            pure (name, passage)
-      Spec.assertEq s twofold []
+      Spec.assertEq s (Foldable.concatMap (\c -> fmap ((,) (slug c)) (twofold c)) whole) []
 
     -- parse (render (parse text)) = parse text. Weaker than the case above, which
     -- it covers what that one cannot: what no card's data says.
     Spec.it s "each text read is worded so as to be read the same again" $ do
-      let unstable = do
-            (name, face, passages) <- faces
-            (passage, said : _) <- passages
-            -- The box beside a station symbol is not in its text.
-            let reading = Ability.boxedBy (const Nothing) said
-                wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id (Oracle.scopeOf face) reading)
-            Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face)) wordings))
-            pure (name, passage)
-      Spec.assertEq s unstable []
+      Spec.assertEq s (Foldable.concatMap (\c -> fmap ((,) (slug c)) (unstable c)) whole) []
 
     -- render (parse text) = text, over every card whose whole text is read: some
     -- wording is the text, not always the first, since Oracle text has more than
@@ -298,14 +340,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- with a count of each kind; one no longer needed may stay, as
     -- data/oracle-unrendered's may.
     Spec.it s "a text read in full is one of the wordings of what it says, but for those listed" $ do
-      let full = do
-            (card, each) <- whole
-            passages <- Maybe.maybeToList (Oracle.readInFull card each)
-            pure (slug card, Foldable.foldl' max Oracle.Preferred (fmap (\(face, passage, reading) -> Oracle.fidelity face passage reading) passages))
+      let full = Maybe.mapMaybe (\c -> fmap ((,) (slug c)) (fidelity c)) whole
       listed <- markers "oracle-reworded"
       Spec.assertBool s (not (Foldable.null full)) "no card is read in full"
       Spec.assertEqWith s "reworded, but unlisted (run `parun oracle`)" (filter (\name -> Set.notMember name listed) (fmap fst (filter ((== Oracle.Reworded) . snd) full))) []
-      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap (slug . fst) whole)))) []
+      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap slug whole)))) []
 
     -- A card whose text is read in full renders, but where its data is written as
     -- something else, for the reason data/oracle-misread gives.
@@ -313,11 +352,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       unrendered <- markers "oracle-unrendered"
       otherwise_ <- markers "oracle-misread"
       let silent = do
-            (card, each) <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug . fst) whole
+            c <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug) whole
             -- One text is read, and overload's data holds two (CR 702.96a).
-            Monad.guard (not (Foldable.any overloads (Card.faces card)))
-            Monad.guard (Maybe.isJust (Oracle.readInFull card each) && Maybe.isNothing (Reading.rendering card))
-            pure (slug card)
+            Monad.guard (not (twoTexts c) && Maybe.isJust (fidelity c) && Maybe.isNothing (disagreements c))
+            pure (slug c)
       Spec.assertEq s silent []
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one card
@@ -894,7 +932,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
   -- CR 603.7: likewise those that trigger later, which are named apart from them.
   Spec.it s "names each ability that triggers later apart" $ do
@@ -906,7 +944,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["later", "later 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
   -- CR 701.20e: the cards looked at, those taken and those left.
   Spec.it s "reads what is done with cards looked at" $
@@ -1093,7 +1131,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
               [PermanentActed.linked (PermanentActsTrigger.acted acts)]
         Spec.assertEqWith s "the offers" (fmap offered made) [[(named "when you do", 1), (named "when you do 2", 1)]]
         Spec.assertEqWith s "the triggers" (fmap watched made) [[named "when you do", named "when you do 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
         Spec.assertEqWith s "and renders" (Oracle.render card) (Just text)
 
   -- CR 702.159a, CR 711.2, CR 715.2, CR 717.2, CR 720.3, CR 722.2.
@@ -1790,7 +1828,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "holds at most none for none of a tally alone" $ do
     let same measured =
           let asked comparison = Meaning.canonical (Meaning.tagged "Compares" (Meaning.object [("comparison", Value.string comparison), ("measured", measured), ("threshold", Meaning.tagged "Literal" (Value.integer 0))]))
-           in Meaning.written (asked "AtMost") == Meaning.written (asked "Exactly")
+           in asked "AtMost" == asked "Exactly"
         count aggregation = Meaning.tagged "Count" (Meaning.object [("aggregation", aggregation)])
     Spec.assertBool s (same (count (Meaning.tag "Members"))) "creatures"
     Spec.assertBool s (not (same (count (Meaning.tagged "Total" (Meaning.tag "Power"))))) "their total power"
@@ -3953,7 +3991,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- Card data counts the spells or keeps the player's tally of them.
   Spec.it s "takes a player's spells this turn by either name" $ do
     let value = Meaning.object
-        written = Meaning.written . Meaning.settled . Maybe.fromMaybe [] . Meaning.fields
+        written = Meaning.settled . Maybe.fromMaybe [] . Meaning.fields
         tally who extra = written (Meaning.tagged "SpellsCast" (value (("player", who) : extra)))
         cast f = written (Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "InHistory" (Meaning.tagged "SpellCast" (Value.string "ThisTurn")))]))
         whose relation = Meaning.tagged "HeldBy" (value [("holder", Value.string "Controller"), ("relation", Value.string relation)])
@@ -3973,7 +4011,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         count f = Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "OverBound" (Value.string "gone"))])
         things = ("permanents", Meaning.tagged "Destroyed" (Value.string "gone"))
         number = [destroy [("slot", Value.string "gone")], gain (Meaning.tagged "InSlot" (Value.string "gone"))]
-        same a b = Meaning.written (Meaning.canonical (Meaning.wrought (Value.array a))) == Meaning.written (Meaning.canonical (Meaning.wrought (Value.array b)))
+        same a b = Meaning.canonical (Meaning.wrought (Value.array a)) == Meaning.canonical (Meaning.wrought (Value.array b))
     Spec.assertBool s (same number [destroy [things], gain (count (Meaning.tagged "And" (Value.array [])))]) "a number"
     Spec.assertBool s (same number [destroy [things], gain (count creature)]) "what the instruction says already"
     Spec.assertBool s (not (same number [destroy [things], gain (count both)])) "some of them"
@@ -3991,7 +4029,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         picks = value [("filter", Meaning.tagged "HasCardType" (Value.string "Land"))]
         apart act zone = Value.array [Meaning.tagged "ChoosePermanents" (value (act <> [("permanents", picks), ("slot", Value.string "chosen")])), Meaning.tagged "MoveToZone" (value [("ref", slot), ("zone", Value.string zone)])]
         within zone = Value.array [Meaning.tagged "MoveToZone" (value [("ref", Meaning.tagged "ChosenPermanents" picks), ("zone", Value.string zone)])]
-        same a b = Meaning.written (Meaning.seized a) == Meaning.written b
+        same a b = Meaning.seized a == b
         exile = [("act", Value.string "Exile")]
     Spec.assertBool s (same (apart [] "Hand") (within "Hand")) "returned"
     Spec.assertBool s (same (apart exile "Exile") (within "Exile")) "exiled"
@@ -4150,41 +4188,42 @@ printed face =
 bare :: Face.Face Card.Card -> Face.Face Card.Card
 bare face = (Oracle.Face.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) Nothing Nothing Map.empty) {Face.vanguard = Face.vanguard face}
 
--- | What a face read in full does and its text does not say.
-unsaid :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-unsaid face passages =
+-- | What a face read in full does and its text does not say, given its scope.
+unsaid :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+unsaid scope face passages =
   let whole = not (Foldable.null passages) && not (Foldable.any (Foldable.null . snd) passages)
       -- 'held' offers a defining ability in more ways than the text says.
       defining a = case a of
         Ability.Defining _ _ -> True
         _ -> False
       first = Foldable.concatMap (Foldable.concatMap spread . take 1 . snd) passages
-      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . snd) passages)
-      lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
-      silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || Foldable.elem (Meaning.written (Meaning.said a)) lax)
+      known = Set.fromList (Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . snd) passages)
+      lax = Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . Ability.parse scope {Scope.lax = True} . fst) passages
+      silent a = not (defining a || Foldable.elem a first || Set.member (Meaning.said a) known || Foldable.elem (Meaning.said a) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
-      parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
+      stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
+      parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
       rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
-               <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
-               <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
+               <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
+               <> fmap (Text.pack . (\(family, p) -> family <> show p)) (Monad.guard (not (heldIn (ruledBy face) stated)) *> filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
                <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
            )
 
 -- | The passages of a face, each with its readings, read as nothing the face
--- has.
-misread :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misread face passages
-  | overloads face && not (Foldable.null (misreadAs face passages)) =
+-- has, given its scope.
+misread :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+misread scope face passages
+  | overloads face && not (Foldable.null (misreadAs scope face passages)) =
       let target = Text.pack "target"
           -- The text with "each" for "target" (CR 702.96a), which must be read too.
           changed = do
             (passage, _) <- filter (Text.isInfixOf target . fst) passages
-            pure (passage, Ability.parse (Oracle.scopeOf face) (Text.replace target (Text.pack "each") passage))
-       in ListUtils.nubOrd (misreadAs (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs (castWith True face) changed)
-  | otherwise = misreadAs face passages
+            pure (passage, Ability.parse scope (Text.replace target (Text.pack "each") passage))
+       in ListUtils.nubOrd (misreadAs scope (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs scope (castWith True face) changed)
+  | otherwise = misreadAs scope face passages
 
 overloads :: Face.Face Card.Card -> Bool
 overloads = Foldable.any (\k -> case k of Keyword.Overload _ -> True; _ -> False) . Map.keys . Face.keywords
@@ -4204,25 +4243,32 @@ castWith overloaded face =
           }
    in face {Face.spell = (Face.spell face) {Modal.modes = fmap within (Modal.modes (Face.spell face))}}
 
-misreadAs :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misreadAs face passages =
+misreadAs :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+misreadAs scope face passages =
   let abilities = held face
-      known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
+      known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = Foldable.any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
+      holds readings = Foldable.any (\reading -> Foldable.elem reading abilities) readings || Foldable.any (\reading -> Set.member (Meaning.said reading) known) readings
       keyworded a = case a of
         Ability.Keywords ks -> Foldable.all (\k -> Set.member (Meaning.keyword k) printedKeywords) ks
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
-        Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
+        Ability.Static x -> heldIn x [ruledBy face] || Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
         _ -> False
       printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
       -- Each ability a section comes to is one the face has.
       fits :: [Ability.Ability] -> Bool
       fits = Foldable.any (\reading -> let as = spread reading in not (Foldable.null as) && Foldable.all (\a -> keyworded a || holds [a]) as)
-      agrees (passage, readings) = fits readings || fits (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} passage)
+      agrees (passage, readings) = fits readings || fits (Ability.parse scope {Scope.lax = True} passage)
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
+
+-- | Whether each change and rule is, as it is written, one of these, whose
+-- 'Meaning.partsOf' then hold its own: a check that costs less.
+heldIn :: Static.Statics -> [Static.Statics] -> Bool
+heldIn x wholes =
+  Foldable.all (\change -> Foldable.any (Foldable.elem change . Static.changes) wholes) (Static.changes x)
+    && (Static.rules x == mempty || Foldable.any ((== Static.rules x) . Static.rules) wholes)
 
 -- | What a reading comes to in card data ('Ability.spread').
 spread :: Ability.Ability -> [Ability.Ability]

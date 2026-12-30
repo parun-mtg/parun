@@ -138,6 +138,7 @@ import qualified Parun.JsonSchema.ValidateSpec
 import qualified Parun.KeywordTriggerSpec
 import qualified Parun.LeavesTriggerSpec
 import qualified Parun.LedgerSpec
+import qualified Parun.Legality as Legality
 import qualified Parun.LegalitySpec
 import qualified Parun.LibraryOrderSpec
 import qualified Parun.LifeTriggerSpec
@@ -300,24 +301,33 @@ import qualified Parun.ZoneTriggerSpec
 
 main :: (Stack.HasCallStack) => IO ()
 main = Runner.main $ \dataRoot -> do
-  corpus <- Registry.loadRoot (Registry.rootIn dataRoot)
+  let root = Registry.rootIn dataRoot
+  cards <- Registry.listNames root
+  corpus <- Registry.loadNames root cards
   reference <- Registry.defaultRegistry dataRoot corpus
-  Writer.execWriterT $ spec Runner.runner dataRoot reference corpus
+  Writer.execWriterT $ spec Runner.runner dataRoot reference cards corpus
 
 -- Specs that reach for card data take a registry over the same monad they
 -- assert in, and lints of the corpus parun ships take it loaded: every file's
 -- path and parse, read once and parsed only as a lint reaches it, so a run
--- whose pattern skips the lints pays for the reads alone. The rest need none at
+-- whose pattern skips the lints pays for the reads alone. The cases per card
+-- file take the files' names from that one listing. The rest need none at
 -- all. One registry serves both monads, so every spec shares its index of the
 -- whole corpus. A spec reading another of parun's files takes the data
 -- directory the command line names.
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s dataRoot reference corpus = do
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> [Text.Text] -> [(FilePath, Either Text.Text Card.Card)] -> n ()
+spec s dataRoot reference cards corpus = do
   let registry :: Registry.Registry IO
       registry = Registry.hoist (pure . Identity.runIdentity) reference
       -- The pool-wide lints' shared survey: a thunk, each face's walks forced
       -- by whichever case reads them first.
       pool = Parun.CardSpec.surveyedPool corpus
+      -- The pool-wide Oracle text cases' too, a part at a time.
+      survey = Parun.OracleReadingSpec.surveyed corpus
+  -- The legality table read once and parsed at the first check that reaches it,
+  -- then shared; if it does not parse, Legality.named reports why.
+  table <- MonadIO.liftIO (Legality.loadTable (Legality.tablePath dataRoot))
+  let checkerNamed = either (const (Legality.named dataRoot)) (Legality.namedIn dataRoot) table
   Parun.AbilitySlotLintSpec.spec s registry corpus pool
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
@@ -337,7 +347,7 @@ spec s dataRoot reference corpus = do
   Parun.BoostersSpec.spec s dataRoot registry
   Parun.CardColorsSpec.spec s registry
   Parun.CardSpec.spec s dataRoot registry corpus pool
-  Parun.CardsSpec.spec s dataRoot
+  Parun.CardsSpec.spec s dataRoot cards
   Parun.CardTriggerSpec.spec s registry
   Parun.CastPermissionSpec.spec s registry
   Parun.CastProhibitionSpec.spec s registry
@@ -444,7 +454,7 @@ spec s dataRoot reference corpus = do
   Parun.GoadSpec.spec s registry
   Parun.GrandMeleeSpec.spec s registry
   Parun.HealSpec.spec s registry
-  Parun.IngestSpec.spec s dataRoot corpus
+  Parun.IngestSpec.spec s dataRoot corpus survey
   Parun.InitiativeSpec.spec s registry
   Parun.InvestigateSpec.spec s registry
   Parun.Json.ArraySpec.spec s
@@ -481,7 +491,7 @@ spec s dataRoot reference corpus = do
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
-  Parun.OracleReadingSpec.spec s dataRoot corpus
+  Parun.OracleReadingSpec.spec s dataRoot corpus survey
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry
   Parun.PhasingSpec.spec s registry
@@ -523,8 +533,8 @@ spec s dataRoot reference corpus = do
   Parun.RecordSpec.spec s registry
   Parun.MatchSpec.spec s registry
   Parun.MetaSpec.spec s registry
-  Parun.DecksSpec.spec s dataRoot registry
-  Parun.LegalitySpec.spec s dataRoot registry reference
+  Parun.DecksSpec.spec s dataRoot registry checkerNamed
+  Parun.LegalitySpec.spec s dataRoot registry reference checkerNamed
   Parun.ReplySpec.spec s registry
   Parun.PuzzleSpec.corpusSpec dataRoot s registry
   Parun.PuzzleSpec.spec s registry
@@ -606,12 +616,14 @@ spec s dataRoot reference corpus = do
   Parun.Web.SeatSpec.spec s
   Parun.Web.WireSpec.spec s
   Parun.WebCardSpec.spec s registry
+  -- One scan of the scenarios for both the specs that replay one of each kind.
+  scan <- MonadIO.liftIO (Parun.WebQuestionSpec.scanned dataRoot)
   Parun.WebManabrewHostSpec.spec s registry
   Parun.WebManabrewSpec.spec s registry
-  Parun.WebManabrewSpec.corpusSpec dataRoot s registry
+  Parun.WebManabrewSpec.corpusSpec s scan registry
   Parun.WebQuestionSpec.spec s registry
   Parun.WebSpectatorSpec.spec s registry
-  Parun.WebQuestionSpec.corpusSpec dataRoot s registry
+  Parun.WebQuestionSpec.corpusSpec dataRoot s scan registry
   Parun.WebQuestionSpec.subgameSpec dataRoot s registry
   Parun.WebQuestionSpec.replaySpec dataRoot s registry
   Parun.WebQuestionSpec.multiplayerSpec dataRoot s registry

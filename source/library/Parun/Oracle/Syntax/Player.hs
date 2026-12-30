@@ -373,9 +373,9 @@ performed quotation person who =
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
           Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Grammar.only (Minting.minting (Reference.forgetting (Copying.mirrored quotation who)))]),
-          Grammar.partial several several (Grammar.listed ", then" g),
-          Grammar.partial several several (Grammar.listed "and" g),
-          Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)
+          Grammar.expecting (Grammar.verbatim ", then ") (Grammar.partial several several (Grammar.listed ", then" g)),
+          Grammar.expecting (Grammar.verbatim " and ") (Grammar.partial several several (Grammar.listed "and" g)),
+          Grammar.expecting (Grammar.verbatim ", then ") . Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) $ Grammar.separated (Grammar.word ", then ") g
         ]
 
 -- | Whom one of 'action''s effects is about.
