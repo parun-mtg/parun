@@ -47,8 +47,11 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
@@ -89,24 +92,52 @@ several conjunction =
    in Grammar.choice
         [ Grammar.listed conjunction keyword,
           protections,
-          Grammar.partial (Just . uncurry (<>)) (\ks -> let (others, ps) = List.break Keyword.isProtection ks in Just (others, ps)) (Grammar.both front protections)
+          Grammar.partial (Just . uncurry (<>)) (Just . List.break (\k -> Keyword.isProtection k || isHexproofFrom k)) (Grammar.both front protections)
         ]
 
--- | "Protection from black and from red", two keywords or more (CR 702.16g).
+-- | "Protection from black and from red", two keywords or more (CR 702.16g), and
+-- hexproof likewise (CR 702.11f).
 protections :: Grammar [Keyword.Type.Keyword]
 protections =
-  let protection = Grammar.partial protecting protected keyword
-      protecting k = case k of
-        Keyword.Type.Protection _ -> Just k
-        _ -> Nothing
-      protected = protecting
-      -- What follows the first says "from" and not "protection".
-      again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse protection s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render protection s k)}
+  let -- What follows the first says "from" and not the keyword.
+      again word_ is =
+        let whole = Grammar.admitting (const is) keyword
+         in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse whole s (Text.pack word_ <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack word_) t)) (Grammar.render whole s k)}
+      plural ks = Monad.guard (Foldable.length ks > 1) *> Just ks
+      from word_ is = Grammar.before word_ (Grammar.partial plural plural (Grammar.listed "and" (again word_ is)))
    in Grammar.choice
         [ -- CR 702.16h.
           Grammar.exactly "protection from each color" Keyword.fromEachColor,
-          Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
+          from "protection " Keyword.isProtection,
+          from "hexproof " isHexproofFrom
         ]
+
+-- | Whether the keyword is hexproof from a quality (CR 702.11d).
+isHexproofFrom :: Keyword.Type.Keyword -> Bool
+isHexproofFrom k = case k of
+  Keyword.Type.Hexproof (Just _) -> True
+  _ -> False
+
+-- | Keywords as a player has them (CR 702.11c, CR 702.16b, CR 702.18a).
+shielding :: Grammar [PlayerEffect.PlayerEffect]
+shielding =
+  let make k = case k of
+        Keyword.Type.Hexproof f -> Just (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) f Nothing)
+        Keyword.Type.Shroud -> Just (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing Nothing)
+        Keyword.Type.Protection (Protection.MkProtection f Nothing) -> Just (PlayerEffect.HasProtectionFrom f)
+        _ -> Nothing
+   in Grammar.partial (traverse make) borne (several "and")
+
+-- | What a permanent has that a player with these has.
+borne :: [PlayerEffect.PlayerEffect] -> Maybe [Keyword.Type.Keyword]
+borne =
+  traverse
+    ( \e -> case e of
+        PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) f Nothing -> Just (Keyword.Type.Hexproof f)
+        PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing Nothing -> Just Keyword.Type.Shroud
+        PlayerEffect.HasProtectionFrom f -> Just (Keyword.Type.Protection (Protection.MkProtection f Nothing))
+        _ -> Nothing
+    )
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
@@ -160,6 +191,7 @@ qualified =
       laden f = case f of
         Filter.HasCounters {} -> True
         Filter.Shares _ (Anchor.Bound _ _) -> True
+        Filter.OfBoundPlayer _ -> True
         _ -> False
    in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
         Grammar.partial (Just . (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing))) (\k -> case k of Keyword.Type.Protection (Protection.MkProtection f Nothing) | laden f -> Just f; _ -> Nothing) (Grammar.before "protection from " (Grammar.admitting (const laden) quality)),
@@ -181,6 +213,8 @@ quality =
           Grammar.admitting (const valued) Noun.measured,
           -- CR 702.16k.
           Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" Filter.OfChosenPlayer),
+          Grammar.embed Filter.OfBoundPlayer (\f -> case f of Filter.OfBoundPlayer slot -> Just slot; _ -> Nothing) Reference.thatPlayer,
+          Noun.having (Set.member Scope.CardName) (Grammar.exactly "the chosen card name" (Filter.HasChosenName NameChooser.AnyChooser)),
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
           Grammar.before "that " Noun.settledQuality,

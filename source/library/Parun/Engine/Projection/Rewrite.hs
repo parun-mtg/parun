@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 612.1 text-changing effects: rewriting every card-text position an
--- effect can name, one traversal per type. Pure over the text; the projection
--- that decides whether a rewrite applies is Parun.Engine.Projection. Split out
--- of it for size.
+-- CR 612.1 text-changing effects: rewriting every card-text position an effect
+-- can name, one traversal per type. Pure over the text; the projection that
+-- decides whether a rewrite applies is Parun.Engine.Projection.
 module Parun.Engine.Projection.Rewrite where
 
 import qualified Data.Char as Char
@@ -81,9 +80,8 @@ import qualified Parun.Types.XConfinement as XConfinement
 -- written against a whole Card (CR 707.8a).
 type Modification = Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
 
--- Apply text-changes to a modification (CR 612.1/612.2).
--- Parun.Engine.Children's traversal at Identity, looking each word up once in
--- the composed table.
+-- Apply text-changes to a modification (CR 612.1/612.2), looking each word up
+-- once in the composed table.
 --
 -- CR 612.2 gates the two subtype visitors: the position's family is fixed by
 -- its constructor, and the PAIR's family is read off the word being replaced.
@@ -91,10 +89,8 @@ type Modification = Modification.Modification (GrantedAbility.GrantedAbility Car
 -- traversal leaves them whole; Parun.EffectLintSpec keeps land-type and
 -- creature-type words out of them.
 --
--- Every other word is text printed on the GRANTER (CR 612.3): a hacked Lord of
--- Atlantis grants swampwalk, and the same descent reaches the whole quoted
--- ability of a CR 613.1f grant or a CR 612.6 full text, through
--- rewriteGrantedAbility, mutually recursive with this.
+-- Every other word is text printed on the GRANTER (CR 612.3), the whole quoted
+-- ability of a CR 613.1f grant or a CR 612.6 full text included.
 --
 -- Left whole: a backup grant's keywords, its source's copiable values as the
 -- ability was put on the stack (CR 702.165d); card types and supertypes, other
@@ -123,23 +119,20 @@ rewriteModification pairs =
                   Children.modificationQuantity = Identity.Identity . rewriteQuantity pairs,
                   Children.modificationPlayer = pure,
                   Children.modificationLandSubtype = Identity.Identity . swap Subtype.isLandType,
-                  -- CR 612.2's other named example: a Turn to Frog's Frog on the stack.
+                  -- CR 612.2: a Turn to Frog's Frog on the stack.
                   Children.modificationCreatureSubtype = Identity.Identity . swap Subtype.isCreatureType,
                   Children.modificationColors = Identity.Identity . Set.map (TextWord.Engine.colorAfter pairs)
                 }
 
--- A subtype word swapped where the position's family holds the word being
--- replaced: CR 612.2's gate, the position's family fixed by its constructor.
+-- CR 612.2's gate: a subtype word swapped only where the position's family
+-- holds the word being replaced.
 subtypeAfterIn :: (Subtype.Type.Subtype -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Subtype.Type.Subtype -> Subtype.Type.Subtype
 subtypeAfterIn inFamily pairs s = case lookup (TextWord.SubtypeWord s) pairs of
   Just (TextWord.SubtypeWord t) | inFamily s -> t
   _ -> s
 
--- rewriteModification's sibling for the other half of a static ability. Under CR
--- 612.1 an ability's affected clause is rules text like any other, so a hacked
--- Kormus Bell animates Islands. Parun.Engine.Children's traversal at Identity:
--- a frozen id set names no word (CR 611.2c), and a permission's duration is
--- left alone.
+-- CR 612.1: an ability's affected clause is rules text like any other. A frozen
+-- id set names no word (CR 611.2c), and a permission's duration is left alone.
 rewriteAffected :: [(TextWord.TextWord, TextWord.TextWord)] -> Affected.Affected -> Affected.Affected
 rewriteAffected pairs =
   Identity.runIdentity
@@ -152,26 +145,18 @@ rewriteAffected pairs =
           Children.affectedAmount = Identity.Identity . rewriteQuantity pairs
         }
 
--- CR 612.1's word swap over a PlayerEffect, rewriteModification's sibling
--- for the CR 613.10/613.11 axis. An Artificial Evolution resolved at an
--- Edgewalker moves "Cleric spells you cast cost {W}{B} less to cast" onto the new
--- word, because the word naming which spells the ability discounts is text
--- printed on the permanent like any other.
+-- CR 612.1's word swap over a PlayerEffect (CR 613.10/613.11).
 --
 -- HERE and not in Parun.Engine.PlayerEffect, which imports this module:
--- rewriteEffect has to reach it for a restriction a RESOLUTION stores (Liliana,
--- Untouched by Death's -3).
+-- rewriteEffect has to reach it for a restriction a RESOLUTION stores.
 --
--- Children.playerEffectChildren's descent: Filters, Quantities, costs, mana
--- filters, a cast permission's added creature type, and an addition's scale
--- (Drought's "for each black mana symbol"). What it leaves whole names no word
--- CR 612.2 reaches, CR 612.2's second sentence keeping a swap off a card name.
+-- What the descent leaves whole names no word CR 612.2 reaches, CR 612.2's
+-- second sentence keeping a swap off a card name.
 --
--- CR 612.2's family gate is not restated at the Filter descent, for the reason
--- WordSwap.rewrite's own comment gives: a HasSubtype atom may name a word of any
--- family, so the family the word is used AS is the family it belongs to, and the
--- exact lookup already asks CR 612.2's question. A Magical Hack's land-type pair
--- therefore leaves Edgewalker's Cleric alone.
+-- CR 612.2's family gate is not restated at the Filter descent: a HasSubtype
+-- atom may name a word of any family, so the family the word is used AS is the
+-- family it belongs to, and WordSwap.rewrite's exact lookup already asks CR
+-- 612.2's question.
 rewritePlayerEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> PlayerEffect.PlayerEffect -> PlayerEffect.PlayerEffect
 rewritePlayerEffect pairs =
   Identity.runIdentity
@@ -192,15 +177,10 @@ rewritePlayerEffect pairs =
           Children.playerBlockCost = Identity.Identity . rewriteBlockCost pairs
         }
 
--- CR 612.1 through a mana payload: Parun.Engine.Children's traversal at
--- Identity, every Filter and Quantity rewritten, and a spend-as-though
--- clause's two halves as written words.
---
--- Proved, each by the scenario named: an addition's count by
--- cr-612-1-a-text-change-naming-the-count-s-word-moves-which-permanents-it, the
--- mana a spend-as-though clause speaks about by
--- cr-609-4b-a-sleighted-celestial-dawn-still-spends-blue-mana-as-any-color. The
--- other children are regression fences.
+-- CR 612.1 through a mana payload: every Filter and Quantity rewritten, and a
+-- spend-as-though clause's two halves as written words
+-- (cr-612-1-a-text-change-naming-the-count-s-word-moves-which-permanents-it,
+-- cr-609-4b-a-sleighted-celestial-dawn-still-spends-blue-mana-as-any-color).
 rewriteManaAddition :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaAddition.ManaAddition -> ManaAddition.ManaAddition
 rewriteManaAddition pairs = Identity.runIdentity . Children.manaAdditionChildren (manaRewrites pairs)
 
@@ -221,29 +201,25 @@ manaRewrites pairs =
       Children.manaDuration = Identity.Identity . rewriteDuration pairs
     }
 
--- CR 612's word swap over an effect's AST: Parun.Engine.Children's traversal
--- at Identity, every child that can hold printed text rewritten through its
--- own walk. Left standing: slot names, PlayerRefs, scopes, the keyword an
--- offered cast is offered by, and a card a meld or a conjure names, whose
--- text is that card's and whose name CR 612.2 keeps out of reach. Not a
--- record update, which could carry a new field through unrewritten; the
--- traversal's positional match makes a new field a build error.
+-- CR 612's word swap over an effect's AST, every child that can hold printed
+-- text rewritten through its own walk. Left standing: slot names, PlayerRefs,
+-- scopes, the keyword an offered cast is offered by, and a card a meld or a
+-- conjure names, whose text is that card's and whose name CR 612.2 keeps out of
+-- reach. Not a record update, which could carry a new field through
+-- unrewritten; the traversal's positional match makes a new field a build
+-- error.
 --
--- Proved, each by the test named: a Modification by Tidal Warrior and Presence
--- of Gond; a floating replacement by Parun.CounterspellSpec (Moonmist); a
--- granted ability, an entry rider's keys and a counter kind by
--- data/scenarios/counterspell (Clavileño, Synthetic Warded Homecoming,
--- Synthetic Warding Sigil and Synthetic Erode the Warding); a mana addition's
--- count by rewriteManaAddition's scenario; the shields' recipient, source and
--- chosen-source Filters by data/scenarios/prevention's CR 612.1 scenarios.
--- Every other position is a regression fence.
+-- (data/scenarios/activate's Presence of Gond scenario,
+-- data/scenarios/counterspell's Clavileño scenario, data/scenarios/prevention's
+-- CR 612.1 scenarios, Parun.CounterspellSpec's
+-- Moonmist case.)
 rewriteEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEffect pairs effect = case effect of
-  -- CR 612.1: the new word a text changer names or forbids is text like any other.
+  -- The new word a text changer names or forbids is text like any other.
   Effect.ChangeText (ChangeText.MkChangeText families newWord slot duration) ->
     Effect.ChangeText (ChangeText.MkChangeText families (rewriteNewWord families pairs newWord) slot (rewriteDuration pairs duration))
-  -- CR 612.2a: amass's subtype is a printed word of CR 205.3m's family, and
-  -- the token's own name follows it.
+  -- CR 612.2a: amass's subtype is a printed word of CR 205.3m's family, and the
+  -- token's own name follows it.
   Effect.Amass (Amass.MkAmass player quantity kind slot) ->
     Effect.Amass (Amass.MkAmass player (rewriteQuantity pairs quantity) (rewriteAmassKind pairs kind) slot)
   _ ->
@@ -273,9 +249,9 @@ rewriteEffect pairs effect = case effect of
               Children.onFaceDown = Identity.Identity . rewriteListing pairs,
               Children.onManaAddition = Identity.Identity . rewriteManaAddition pairs,
               Children.onChosenPermanents = Identity.Identity . rewriteChosenPermanents pairs,
-              -- CR 612.2: a listed type is a subtype word used as one (Tundra Kavu's "Plains or an Island").
+              -- CR 612.2: a listed type is a subtype word used as one.
               Children.onSubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
-              -- CR 612.2: a listed colour is a colour word used as one (Reign of Terror's "green").
+              -- CR 612.2: a listed colour is a colour word used as one.
               Children.onColor = Identity.Identity . TextWord.Engine.colorAfter pairs
             }
           effect
@@ -289,30 +265,28 @@ composeWordChanges pairs =
   let image s = Foldable.foldl' (\x (from, to) -> if x == from then to else x) s pairs
    in Map.toList (Map.filterWithKey (/=) (Map.fromSet image (Set.fromList (fmap fst pairs))))
 
--- CR 612.2 over a mana type a card WRITES as a word -- "white mana", "spent as
--- though it were red mana" -- which is a colour word used as one, where a mana
--- symbol ("Add {W}") is no word (Glamerdye's ruling of 2008-08-01) and an effect
--- producing mana is never rewritten. Colorless is no colour (CR 105.4) and so no
--- colour word.
+-- CR 612.2 over a mana type a card WRITES as a word ("white mana", "spent as
+-- though it were red mana"), which is a colour word used as one, where a mana
+-- symbol ("Add {W}") is no word (Glamerdye's ruling, 2008-08-01) and an effect
+-- producing mana is never rewritten. Colorless is no colour (CR 105.4) and so
+-- no colour word.
 rewriteManaFilter :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaFilter.ManaFilter -> ManaFilter.ManaFilter
 rewriteManaFilter pairs = Identity.runIdentity . Children.manaFilterChildren (Identity.Identity . TextWord.Engine.colorAfter pairs)
 
 rewriteWrittenManaType :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaType.ManaType -> ManaType.ManaType
 rewriteWrittenManaType pairs = Identity.runIdentity . Children.manaTypeChildren (Identity.Identity . TextWord.Engine.colorAfter pairs)
 
--- The other half of CR 609.4b's clause is written as words too: Sunglasses of
--- Urza's "white mana as though it were red mana".
+-- The other half of CR 609.4b's clause, written as words too.
 rewriteAsThough :: [(TextWord.TextWord, TextWord.TextWord)] -> Set.Set ManaType.ManaType -> Set.Set ManaType.ManaType
 rewriteAsThough pairs asThough =
-  -- CR 609.4b's "mana of any color" (Celestial Dawn) names no colour word,
-  -- and a set holding all five can only have been written that way.
+  -- CR 609.4b's "mana of any color" names no colour word, and a set holding all
+  -- five can only have been written that way.
   if Foldable.all (\c -> Set.member (ManaType.Colored c) asThough) [minBound ..]
     then asThough
     else Set.map (rewriteWrittenManaType pairs) asThough
 
--- CR 612.1 through a damage pattern's two criteria: Parun.Engine.Children's
--- traversal at Identity, every Filter rewritten. Parun.CounterspellSpec's
--- evolved Moonmist proves the source's.
+-- CR 612.1 through a damage pattern's two criteria (Parun.CounterspellSpec's
+-- Moonmist case).
 rewriteDamagePattern :: [(TextWord.TextWord, TextWord.TextWord)] -> DamagePattern.DamagePattern -> DamagePattern.DamagePattern
 rewriteDamagePattern pairs =
   Identity.runIdentity
@@ -327,7 +301,7 @@ rewriteDamagePattern pairs =
         }
 
 -- CR 612.2 over one word whose family a card's text names rather than a
--- constructor -- a ChangeText's new word, an amass's creature type.
+-- constructor.
 swapTextWordIn :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> TextWord.TextWord -> TextWord.TextWord
 swapTextWordIn families pairs word =
   let step s (from, to) = if s == from && Foldable.any (\x -> TextWord.Engine.inFamily x from) families then to else s
@@ -345,25 +319,19 @@ rewriteAmassKind pairs kind = case kind of
   AmassKind.Army subtype color -> AmassKind.Army (swapWordIn WordFamily.CreatureType pairs subtype) color
   AmassKind.EmpowerJace -> AmassKind.EmpowerJace
 
--- swapTextWordIn over a subtype word of one family.
 swapWordIn :: WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> Subtype.Type.Subtype -> Subtype.Type.Subtype
 swapWordIn family pairs s = case swapTextWordIn (Set.singleton family) pairs (TextWord.SubtypeWord s) of
   TextWord.SubtypeWord t -> t
   TextWord.ColorWord _ -> s
 
--- CR 612.1 through an ObjectRef: Parun.Engine.Children's traversal at
--- Identity, every Filter and Quantity rewritten, the Filter that says what
--- ends a walk of a library included.
---
--- Proved by the scenario
--- cr-612-2-a-sleighted-disorder-burns-each-player-who-controls-a-green-creature
--- (Players' Filter). EachCardInHiddenZone's, RandomCard's and
--- RandomCardInGraveyard's Filters are regression fences.
+-- CR 612.1 through an ObjectRef: every Filter and Quantity rewritten, the
+-- Filter that says what ends a walk of a library included
+-- (cr-612-2-a-sleighted-disorder-burns-each-player-who-controls-a-green-creature).
 rewriteObjectRef :: [(TextWord.TextWord, TextWord.TextWord)] -> ObjectRef.ObjectRef -> ObjectRef.ObjectRef
 rewriteObjectRef pairs = Identity.runIdentity . Children.objectRefChildren (objectRefRewrites pairs)
 
--- CR 612.1 through a battlefield choice: its Filter and its count are card
--- text, and its chooser names a seat, never a subtype.
+-- CR 612.1 through a battlefield choice; its chooser names a seat, never a
+-- subtype.
 rewriteChosenPermanents :: [(TextWord.TextWord, TextWord.TextWord)] -> ChosenPermanents.ChosenPermanents -> ChosenPermanents.ChosenPermanents
 rewriteChosenPermanents pairs = Identity.runIdentity . Children.chosenPermanentsChildren (objectRefRewrites pairs)
 
@@ -376,23 +344,19 @@ objectRefRewrites pairs =
       Children.refNested = Identity.Identity . rewriteObjectRef pairs
     }
 
--- CR 612.1/612.2a through the CARD an Effect.Create or an Effect.CreateEmblem
--- defines its token or emblem with. The NAME's change is gated on the type
--- line, since CR 612.2a licenses it only where the word is used as a creature
--- type. The RULES TEXT is walked unconditionally, since an emblem has no type
--- line at all (CR 114.3). Every FACE (CR 712.6).
+-- CR 612.1/612.2a through the CARD an effect defines its token or emblem with.
+-- The NAME's change is gated on the type line, since CR 612.2a licenses it only
+-- where the word is used as a creature type. The RULES TEXT is walked
+-- unconditionally, since an emblem has no type line at all (CR 114.3). Every
+-- FACE (CR 712.6).
 rewriteCard :: [(TextWord.TextWord, TextWord.TextWord)] -> Card.Type.Card -> Card.Type.Card
 rewriteCard pairs = Identity.runIdentity . Children.cardChildren (Identity.Identity . rewriteFace pairs)
 
 -- One pair at a time: the name and type line first, together, since CR 612.2a
 -- changes a token's name only where the word is its creature type; then its
--- families of rules (CR 613.11), and the rest through Parun.Engine.Children's
--- traversal at Identity.
---
--- Proved for combat restrictions by the scenarios
--- cr-612-2a-an-evolved-realm-of-koh-s-token-blocks-goblins-and-not-spirits and
--- cr-612-2a-an-evolved-realm-of-koh-s-token-is-blocked-by-goblins-and-not-spirits.
--- The other rules are regression fences.
+-- families of rules (CR 613.11), and the rest through Children.faceChildren
+-- (cr-612-2a-an-evolved-realm-of-koh-s-token-blocks-goblins-and-not-spirits,
+-- cr-612-2a-an-evolved-realm-of-koh-s-token-is-blocked-by-goblins-and-not-spirits).
 rewriteFace :: [(TextWord.TextWord, TextWord.TextWord)] -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 rewriteFace pairs face =
   let apply1 f (from, to) =
@@ -418,30 +382,23 @@ faceRewrites pair =
     { -- CR 702.14a's land-type word inside a landwalk. Two instances the
       -- rewrite collapses onto one keyword stay two instances.
       Children.faceKeyword = Identity.Identity . WordSwap.rewriteKeyword pair,
-      -- CR 612.2's colour word in the defining text ("a 1/1 black Rat
-      -- token"), which is where a token's colour comes from (CR 111.3).
+      -- CR 612.2's colour word in the defining text ("a 1/1 black Rat token"),
+      -- which is where a token's colour comes from (CR 111.3).
       Children.faceColor = Identity.Identity . TextWord.Engine.colorAfter pair,
       -- CR 208.2a's star, unevaluated as at layer 3.
       Children.faceCharacteristicPT = Identity.Identity . rewriteCharacteristicPT pair,
-      -- CR 101.1's ceiling on X, whose Quantity can Count a criterion
-      -- naming a land type word. A regression fence: neither printing
-      -- pairs a bounded X with one -- both say "the greatest toughness
-      -- among creatures you control" -- so no test can falsify it.
+      -- CR 101.1's ceiling on X, whose Quantity can Count a criterion naming a
+      -- land type word.
       Children.faceQuantity = Identity.Identity . rewriteQuantity pair,
       Children.faceModal = Identity.Identity . rewriteModal pair,
       Children.faceActivated = Identity.Identity . rewriteActivatedAbility pair,
-      -- CR 604.2's static ability, on the card a token or emblem is
-      -- defined with. A regression fence rather than a proved behaviour,
-      -- as faceQuantity above is: a walk of every defined face in
-      -- data/cards for a replacementEffects key (2026-08-21) found none
-      -- at all, so no board can tell this line from its absence.
-      -- Parun.ReplacementSpec's Dragonstorm Globe case is what proves
-      -- rewritePrintedReplacement itself.
+      -- CR 604.2's static ability, on the card a token or emblem is defined
+      -- with. rewritePrintedReplacement itself: data/scenarios/shield-counter's
+      -- "a text change reaches a replacement effect".
       Children.faceReplacement = Identity.Identity . rewritePrintedReplacement pair,
       Children.faceTriggered = Identity.Identity . rewriteTriggeredAbility pair,
       Children.faceStatic = Identity.Identity . rewriteStaticAbility pair,
-      -- Proved by the scenario
-      -- cr-612-1-an-evolved-eleventh-hour-s-human-token-cheapens-goblins-and-not-doctors.
+      -- (cr-612-1-an-evolved-eleventh-hour-s-human-token-cheapens-goblins-and-not-doctors)
       Children.facePlayerStatic = Identity.Identity . rewritePlayerStaticAbility pair
     }
 
@@ -462,8 +419,7 @@ rewriteCasting pairs =
           Children.faceCastingRestriction = Identity.Identity . rewriteCastingRestriction pairs
         }
 
--- CR 612.1 through one casting restriction: a condition (Talara's Battalion's
--- "another green spell") and a colour of mana.
+-- CR 612.1 through one casting restriction: a condition and a colour of mana.
 rewriteCastingRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> CastingRestriction.CastingRestriction -> CastingRestriction.CastingRestriction
 rewriteCastingRestriction pairs restriction = case restriction of
   CastingRestriction.OnlyIf condition -> CastingRestriction.OnlyIf (rewriteCondition pairs condition)
@@ -479,9 +435,9 @@ rewriteCastingRestriction pairs restriction = case restriction of
   CastingRestriction.NotDuringFirstTurns _ -> restriction
   CastingRestriction.OnlyFrom _ -> restriction
 
--- CR 612.2 over "spend only black mana on X", a spell's or an activation's,
--- whose colour words the confinement holds as a symbol. A mana symbol a card
--- prints is no word, and never comes here.
+-- CR 612.2 over "spend only black mana on X", whose colour words the
+-- confinement holds as a symbol. A mana symbol a card prints is no word, and
+-- never comes here.
 rewriteXConfinement :: [(TextWord.TextWord, TextWord.TextWord)] -> XConfinement.XConfinement -> XConfinement.XConfinement
 rewriteXConfinement pairs confinement = case confinement of
   XConfinement.OneOfEachColor -> confinement
@@ -498,30 +454,26 @@ rewriteXConfinement pairs confinement = case confinement of
     ManaSymbol.ConfinedX _ -> symbol
     ManaSymbol.Endless _ -> symbol
 
--- A whole static ability under CR 612.1, for the defined-card walk above. A
--- permanent's own statics are reached piecemeal instead, being read per layer.
--- The lingering duration (CR 611.2) names a window, not a word, and is left
--- alone, as are the zones it functions from.
+-- A whole static ability under CR 612.1, for a defined card. A permanent's own
+-- statics are reached piecemeal instead, being read per layer. The lingering
+-- duration (CR 611.2) and the zones it functions from name no word, and are
+-- left alone.
 rewriteStaticAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteStaticAbility pairs = Identity.runIdentity . Children.staticAbilityChildren (abilityRewrites pairs)
 
--- A player static ability under CR 612.1: its clause and its effect, the two
--- halves Parun.Engine.PlayerEffect.printedRows rewrites.
+-- CR 612.1: the clause and the effect, the two halves
+-- Parun.Engine.PlayerEffect.printedRows rewrites.
 rewritePlayerStaticAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
 rewritePlayerStaticAbility pairs = Identity.runIdentity . Children.playerStaticAbilityChildren (abilityRewrites pairs)
 
 -- CR 613.11's sixteen families under CR 612.1, each at the positions its
--- gatherer module rewrites (Parun.Engine.CombatRestriction and its siblings), so
--- the layer fold and the gatherers agree on where a word is.
+-- gatherer module rewrites (Parun.Engine.CombatRestriction and its siblings),
+-- so the layer fold and the gatherers agree on where a word is.
 rewriteRuleAbilities :: [(TextWord.TextWord, TextWord.TextWord)] -> RuleAbilities.RuleAbilities -> RuleAbilities.RuleAbilities
 rewriteRuleAbilities pairs = Identity.runIdentity . Children.ruleAbilitiesChildren (ruleRewrites pairs)
 
--- CR 612.1 through a combat rule: Parun.Engine.Children's traversal at
--- Identity, every Affected, Filter, Condition, Quantity and Cost rewritten.
---
--- Proved by the scenario
--- cr-612-1-a-hacked-leviathan-can-t-attack-by-sacrificing-islands (a fixed
--- share's Cost). The other children are regression fences.
+-- CR 612.1 through a combat rule
+-- (cr-612-1-a-hacked-leviathan-can-t-attack-by-sacrificing-islands).
 rewriteAttackCost :: [(TextWord.TextWord, TextWord.TextWord)] -> AttackCost.AttackCost -> AttackCost.AttackCost
 rewriteAttackCost pairs = Identity.runIdentity . Children.attackCostChildren (ruleRewrites pairs)
 
@@ -543,21 +495,19 @@ ruleRewrites pairs =
       Children.ruleLooksBack = const (pure ())
     }
 
--- CR 612.2a's name half, gated on both words being creature types -- CR 612.2
--- prohibits every other family. EVERY occurrence, since CR 111.4's derived name
--- holds one word per subtype and Artificial Evolution replaces all instances of
--- the word; whole ones only, since CR 612.2 changes a word only where it is used
--- as a creature type, and the same letters inside a longer word of a
--- card-authored name are not. Parun.CounterspellSpec's Ursine Rite pair is what
--- proves the boundary, and its Temporal Summons pair the two-word type.
+-- CR 612.2a's name half, gated on both words being creature types (CR 612.2).
+-- EVERY occurrence, since CR 111.4's derived name holds one word per subtype;
+-- whole ones only, since CR 612.2 changes a word only where it is used as a
+-- creature type, and the same letters inside a longer word of a card-authored
+-- name are not (data/scenarios/counterspell's Ursine Rite pair).
 rewriteTokenName :: Subtype.Type.Subtype -> Subtype.Type.Subtype -> CardName.CardName -> CardName.CardName
 rewriteTokenName from to name = case (Subtype.Type.creatureTypeWord from, Subtype.Type.creatureTypeWord to) of
   (Just f, Just t) -> CardName.MkCardName (replaceWholeWord f t (CardName.unwrap name))
   _ -> name
 
 -- Every whole-word occurrence of `from` in a text replaced by `to`. Not a
--- whitespace tokenizer, because CR 205.3m's Time Lord is two words: the
--- needle is matched entire and only its two edges are checked. The hyphen and
+-- whitespace tokenizer, because CR 205.3m's Time Lord is two words: the needle
+-- is matched entire and only its two edges are checked. The hyphen and
 -- apostrophe are word characters (Assembly-Worker, C'tan).
 --
 -- Terminates because every word creatureTypeWord answers is non-empty; an empty
@@ -580,21 +530,17 @@ replaceWholeWord from to =
    in go Text.empty
 
 -- CR 612.1 over an ability record's children, shared by every kind of ability
--- below. Every Cost takes WordSwap.rewriteCost, so a Magical Hack naming
--- Forest moves which land Dark Heart of the Wood's cost demands. Every
--- Condition takes rewriteCondition, CR 602.5's "activate only if" rider
--- included: data/scenarios/mana's "CR 612.1 a swap naming the rider's own
--- word moves which land it counts" proves it.
---
+-- below. Every Condition takes rewriteCondition, CR 602.5's "activate only if"
+-- rider included (data/scenarios/mana's "a swap naming the rider's own word").
 -- CR 101.1's ceiling on an activated ability's X and CR 107.3c's defined X are
--- Quantities, rewritten as faceRewrites' faceQuantity is. A regression fence.
+-- Quantities; a regression fence.
 --
 -- Left as written: an activated ability's keyword stamp, a trigger's "only
 -- once" rider and a static ability's lingering duration. A granted rule ability
 -- (CR 613.11) is rewritten here, on its granter: its gatherer reads the grant
--- with no text change (CR 612.3). The scenarios
--- data/scenarios/text-change/cr-612-1-a-hacked-veiled-serpent-* and
--- cr-612-1-an-evolved-whipgrass-entangler-counts-goblins prove it.
+-- with no text change (CR 612.3;
+-- data/scenarios/text-change/cr-612-1-a-hacked-veiled-serpent-*,
+-- cr-612-1-an-evolved-whipgrass-entangler-counts-goblins).
 abilityRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) Identity.Identity
 abilityRewrites pairs =
   Children.abilityLeaves
@@ -613,43 +559,36 @@ abilityRewrites pairs =
       Children.abilitySpendMana = Identity.Identity . rewriteSpendManaAsThough pairs
     }
 
--- CR 612.1 over an ACTIVATED ability printed on a permanent.
 rewriteActivatedAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteActivatedAbility pairs = Identity.runIdentity . Children.activatedAbilityChildren (abilityRewrites pairs)
 
--- CR 612.1 over a GRANTED ability (CR 613.1f), whichever of CR 113.3's kinds it
--- is. The words are printed on the GRANTER, so a text change affecting that
--- permanent rewrites them before layer 6 hands them over.
+-- CR 612.1 over a GRANTED ability (CR 613.1f). The words are printed on the
+-- GRANTER, so a text change affecting that permanent rewrites them before layer
+-- 6 hands them over.
 rewriteGrantedAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> GrantedAbility.GrantedAbility Card.Type.Card -> GrantedAbility.GrantedAbility Card.Type.Card
 rewriteGrantedAbility pairs = Identity.runIdentity . Children.grantedAbilityChildren (abilityRewrites pairs)
 
--- CR 612.1 over a TRIGGERED ability printed on a permanent: its condition, its
--- intervening "if" and its payload.
+-- CR 612.1 over a TRIGGERED ability: its condition, its intervening "if" and
+-- its payload.
 rewriteTriggeredAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteTriggeredAbility pairs = Identity.runIdentity . Children.triggeredAbilityChildren (abilityRewrites pairs)
 
--- CR 612.1 over a REPLACEMENT effect printed on a permanent, which CR 604.2
--- makes a static ability's continuous effect and so text in the same text box as
--- a triggered ability's. Two carriers: the ability's own "as long as" clause, and
--- the effect itself.
+-- CR 612.1 over a REPLACEMENT effect printed on a permanent, text like any
+-- other ability's (CR 604.2): its "as long as" clause, and the effect itself.
 rewritePrintedReplacement :: [(TextWord.TextWord, TextWord.TextWord)] -> PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplacementChildren (abilityRewrites pairs)
 
--- CR 612.1 through the replacement effect itself: Parun.Engine.Children's
--- traversal at Identity. An entry option's subtype and each type a choice of
--- a subtype lists go by CR 205.3, proved by data/scenarios/text-change's two
--- evolved Dawn-Blessed Pennant scenarios; Living Lore's exiled card is proved
--- by Parun.ReplacementSpec's Tidewalker case.
+-- CR 612.1 through the replacement effect itself. An entry option's subtype and
+-- each type a choice of a subtype lists go by CR 205.3
+-- (data/scenarios/text-change's Dawn-Blessed Pennant scenarios).
 --
 -- Kept: a CR 109.5 relation, a baked recipient and the cost a turn-up procedure
 -- must have paid (engine-baked, compared against the payment) name no printed
 -- word, and the history reads are the engine's.
 --
--- NO BOARD OBSERVES the printed redirection destination (Pariah's
--- Filter.IsHostOfSource), the nested damage programs (Kill-Suit Cultist), the
--- counted prevention ceiling (Shield of the Avatar), the wish filter (Ring of
--- Ma'rûf's @And []@), or an option's keywords (Molten Sentry): each is the rule
--- rather than a proven behaviour.
+-- NO BOARD OBSERVES the printed redirection destination, the nested damage
+-- programs, the counted prevention ceiling, the wish filter, or an option's
+-- keywords.
 rewriteReplacementEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewriteReplacementEffect pairs =
   Identity.runIdentity
@@ -670,9 +609,9 @@ rewriteReplacementEffect pairs =
           Children.replacementCondition = Identity.Identity . rewriteCondition pairs
         }
 
--- CR 612.1 through a copy or entry payload: Parun.Engine.Children's traversal
--- at Identity, shared by a copy rewrite (CR 614.1c, 614.1e), its CR 707.9
--- exceptions, an entry's riders and a face-down listing (CR 708.2).
+-- CR 612.1 through a copy or entry payload, shared by a copy rewrite (CR
+-- 614.1c, 614.1e), its CR 707.9 exceptions, an entry's riders and a face-down
+-- listing (CR 708.2).
 --
 -- Kept: a slot and a player, a CR 708.2 listing's power, toughness and
 -- keywords, an entry replacement's exception's power and toughness (two
@@ -680,13 +619,9 @@ rewriteReplacementEffect pairs =
 -- card types and supertypes (Parun.Types.WordFamily holds neither), and its
 -- name (CR 612.2): the effects that change a name are CR 612.7-612.9's.
 --
--- Proved, each by the scenario named: an entry rider's counter keys by
--- cr-612-1-hacked-zombie-goblin-the-entry-rider-s-counter-is-a-hexproof-from-goblins-counter,
--- the collision merge by
--- cr-122-1-hacked-zombie-skeleton-the-two-colliding-riders-merge, a listing's
--- subtypes by
--- cr-612-1-a-hacked-yedora-returns-a-face-down-island-that-taps-for-blue. The
--- rest are regression fences.
+-- (cr-612-1-hacked-zombie-goblin-the-entry-rider-s-counter-is-a-hexproof-from-goblins-counter,
+-- cr-122-1-hacked-zombie-skeleton-the-two-colliding-riders-merge,
+-- cr-612-1-a-hacked-yedora-returns-a-face-down-island-that-taps-for-blue.)
 copyRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.CopyChildren (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) Identity.Identity
 copyRewrites pairs =
   Children.MkCopyChildren
@@ -695,11 +630,10 @@ copyRewrites pairs =
       -- CR 122.1b's keyword counter is the one counter kind holding a word.
       Children.copyCounterKind = Identity.Identity . WordSwap.rewriteCounterKind pairs,
       Children.copyKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
-      -- "A Wall in addition to its other types" is one of the "all instances
-      -- of one creature type" Artificial Evolution changes, exactly as a
-      -- Filter's HasSubtype atom is (WordSwap.rewrite).
+      -- "A Wall in addition to its other types" is a creature type word used as
+      -- one, as a Filter's HasSubtype atom is (WordSwap.rewrite).
       Children.copySubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
-      -- CR 612.2's colour word used as a colour word ("except it's white").
+      -- CR 612.2's colour word used as one ("except it's white").
       Children.copyColor = Identity.Identity . TextWord.Engine.colorAfter pairs,
       Children.copyAbility = Identity.Identity . rewriteGrantedAbility pairs,
       Children.copyEffect = Identity.Identity . rewriteEffect pairs,
@@ -707,7 +641,7 @@ copyRewrites pairs =
       Children.copyDuration = Identity.Identity . rewriteDuration pairs,
       Children.copySlot = pure,
       Children.copyPlayer = pure,
-      -- CR 611.2e's effects, ModifyTarget's modification rewrite.
+      -- CR 611.2e's effects.
       Children.copyModification = Identity.Identity . rewriteModification pairs,
       Children.copyTypeLine = \typeLine -> Identity.Identity (Foldable.foldl' (\line pair -> maybe line (\(_, _, swapped) -> swapped) (swapSubtype pair line)) typeLine pairs),
       Children.copyPower = pure,
@@ -718,18 +652,17 @@ copyRewrites pairs =
 rewriteAsCopy :: [(TextWord.TextWord, TextWord.TextWord)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewriteAsCopy pairs = Identity.runIdentity . Children.asCopyChildren (copyRewrites pairs)
 
--- The collision merge Children.traverseCounters makes is what CR 122.1 asks
--- for: a hexproof from Islands counter and a hexproof from Swamps counter,
--- hacked Island -> Swamp, are one tally of that one kind.
+-- CR 122.1: a hexproof from Islands counter and a hexproof from Swamps counter,
+-- hacked Island -> Swamp, are one tally of that one kind, which
+-- Children.traverseCounters' collision merge makes.
 rewriteWithCounters :: [(TextWord.TextWord, TextWord.TextWord)] -> WithCounters.WithCounters -> WithCounters.WithCounters
 rewriteWithCounters pairs = Identity.runIdentity . Children.withCountersChildren (copyRewrites pairs)
 
--- The modal payload both abilities carry, its shared clauses too: Children's
--- modalChildren at Identity. Both halves of a mode: its clauses' conditions,
--- costs and effects, and its TARGET SLOTS, whose Filter is the candidate set CR
--- 601.2c (imported by CR 602.2b) reads. The Pool is not an omission: it names a
+-- The modal payload both abilities carry, its shared clauses too: each mode's
+-- clauses' conditions, costs and effects, and its TARGET SLOTS, whose Filter is
+-- the candidate set CR 601.2c (imported by CR 602.2b) reads. The Pool names a
 -- rules category (CR 115) rather than a word printed on the card. The mode
--- selection, a clause's asker and the slot names stay leaves, as before.
+-- selection, a clause's asker and the slot names stay leaves.
 rewriteModal :: [(TextWord.TextWord, TextWord.TextWord)] -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteModal pairs =
   Identity.runIdentity
@@ -741,9 +674,7 @@ rewriteModal pairs =
           Children.modalTargetSlot = Identity.Identity . rewriteTargetSlot pairs
         }
 
--- CR 612.1 through the cost a clause offers as it resolves (CR 118.12):
--- Magical Hack swaps the land type in Lithophage's "sacrifice this creature
--- unless you sacrifice a Mountain". `perEach` takes rewriteQuantity.
+-- CR 612.1 through the cost a clause offers as it resolves (CR 118.12).
 --
 -- `basis` is kept: CR 118.6's described cost is a SLOT and an amount of mana
 -- (Parun.Types.CostBasis). The mana cost it describes is read off the
@@ -752,10 +683,8 @@ rewriteModal pairs =
 rewritePayGate :: [(TextWord.TextWord, TextWord.TextWord)] -> PayGate.PayGate -> PayGate.PayGate
 rewritePayGate pairs = Identity.runIdentity . Children.payGateChildren (countRewrites pairs)
 
--- Parun.Engine.Children's pay gate, counter move, counter removal and library
--- placement traversal at Identity. A payer, an arrival's chooser and a
--- described cost hold no word Parun.Types.ChangeText's pairs swap, so they stay
--- as they are.
+-- A payer, an arrival's chooser and a described cost hold no word
+-- Parun.Types.ChangeText's pairs swap, so they stay as they are.
 countRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.CountChildren Identity.Identity
 countRewrites pairs =
   Children.MkCountChildren
@@ -766,19 +695,14 @@ countRewrites pairs =
       Children.countBasis = pure
     }
 
--- A single target slot under CR 612.1. Top-level because Parun.Engine.Resolve
--- needs the same rewrite over a resolving spell's slots (CR 608.2b).
---
--- The slot's `amount` (CR 202.3's computed bound) and its computed COUNT are
--- Quantities, which can reach a Filter through a Count, so both are descended
--- into: a REGRESSION FENCE, no committed bound reaching a Filter.
+-- A single target slot under CR 612.1. Its `amount` (CR 202.3's computed bound)
+-- and its computed COUNT are Quantities, which can reach a Filter through a
+-- Count, so both are descended into.
 rewriteTargetSlot :: [(TextWord.TextWord, TextWord.TextWord)] -> TargetSlot.TargetSlot -> TargetSlot.TargetSlot
 rewriteTargetSlot pairs = Identity.runIdentity . Children.targetSlotChildren (permissionRewrites pairs)
 
--- Parun.Engine.Children's target slot, casting permission and activation
--- restriction traversal at Identity. A pool's zones, a chooser, a per-player
--- slot, a turn scope and a history read hold no word Parun.Types.ChangeText's
--- pairs swap, so they stay as they are.
+-- A pool's zones, a chooser, a per-player slot, a turn scope and a history read
+-- hold no word Parun.Types.ChangeText's pairs swap, so they stay as they are.
 permissionRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.PermissionChildren Identity.Identity
 permissionRewrites pairs =
   Children.MkPermissionChildren
@@ -795,12 +719,11 @@ permissionRewrites pairs =
       Children.permissionLooksBack = const (pure ())
     }
 
--- CR 612.1 over a counter trigger's holder: the Filter, where there is one.
 -- CR 612.1 through a trigger's own condition (CR 603.1): its Filters, its
--- conditions and a printed colour of mana. A counter kind, a slot name, a
--- turn scope, a player reference and a keyword designator hold no word Parun.Types.ChangeText's
--- pairs swap, and a transform's face is a card name (CR 612.2), so the leaves
--- keep them.
+-- conditions and a printed colour of mana. A counter kind, a slot name, a turn
+-- scope, a player reference and a keyword designator hold no word
+-- Parun.Types.ChangeText's pairs swap, and a transform's face is a card name
+-- (CR 612.2), so the leaves keep them.
 rewriteTriggerCondition :: [(TextWord.TextWord, TextWord.TextWord)] -> TriggerCondition.TriggerCondition -> TriggerCondition.TriggerCondition
 rewriteTriggerCondition pairs =
   Identity.runIdentity
@@ -817,10 +740,9 @@ rewriteTriggerCondition pairs =
 rewriteCastingPermission :: [(TextWord.TextWord, TextWord.TextWord)] -> CastingPermission.CastingPermission -> CastingPermission.CastingPermission
 rewriteCastingPermission pairs = Identity.runIdentity . Children.castingPermissionChildren (permissionRewrites pairs)
 
--- CR 612.1 through Condition's predicate vocabulary: its Quantities and nested
--- conditions. A phase window's turn scope names a seat structurally and holds
--- no word, so the leaves keep it. A Condition reached through a CR 611.2b
--- duration comes here by way of rewriteDuration below.
+-- CR 612.1 through a Condition: its Quantities and nested conditions. A phase
+-- window's turn scope names a seat structurally and holds no word, so the
+-- leaves keep it.
 rewriteCondition :: [(TextWord.TextWord, TextWord.TextWord)] -> Condition.Type.Condition -> Condition.Type.Condition
 rewriteCondition pairs =
   Identity.runIdentity
@@ -831,10 +753,8 @@ rewriteCondition pairs =
         }
 
 -- CR 612.1 through ONE clause of an activated ability's CR 602.5 "activate only
--- ..." rider, which is printed text like the rest of the ability. Only the
--- board condition and the printed colours of SpendOnly and SpendOnlyOnX hold a
--- word -- every other arm names a phase, a turn, the combat record, or a count
--- of activations, and CR 612.1's swap finds nothing in one to act on.
+-- ..." rider. Only the board condition and the printed colours of SpendOnly and
+-- SpendOnlyOnX hold a word.
 rewriteRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> ActivationRestriction.ActivationRestriction -> ActivationRestriction.ActivationRestriction
 rewriteRestriction pairs = Identity.runIdentity . Children.activationRestrictionChildren (permissionRewrites pairs)
 
@@ -846,15 +766,14 @@ rewriteManaSpecification pairs specified = case specified of
   ManaSpecification.ChosenColor -> specified
   ManaSpecification.OfType (ManaType.Colored c) -> ManaSpecification.OfType (ManaType.Colored (TextWord.Engine.colorAfter pairs c))
   ManaSpecification.OfType ManaType.Colorless -> specified
-  -- A production tag passes through, as Children passes Filter.TagWasSpent's.
+  -- A production tag is no printed word.
   ManaSpecification.ProducedBy _ -> specified
   ManaSpecification.NoMana -> specified
 
--- CR 612.1 through a Duration: a CR 611.2b "for as long as ..." clause is
--- rules text, so the words inside its Condition are reachable, as is the
--- Filter of the spells whose casting ends one. CR 116.2c's price is a Cost,
--- left alone: a cost's subtype words are in its non-mana components' Filters,
--- matched where the cost is paid.
+-- CR 612.1 through a Duration: the words inside a CR 611.2b "for as long as
+-- ..." clause's Condition, and the Filter of the spells whose casting ends one.
+-- CR 116.2c's price is a Cost, left alone: a cost's subtype words are in its
+-- non-mana components' Filters, matched where the cost is paid.
 rewriteDuration :: [(TextWord.TextWord, TextWord.TextWord)] -> Duration.Duration -> Duration.Duration
 rewriteDuration pairs =
   Identity.runIdentity
@@ -865,34 +784,29 @@ rewriteDuration pairs =
         }
 
 -- CR 612.1 through the counters a CR 122.5 move carries: the count, and the
--- kind wherever the CARD names one (MovedKinds.kindOf's three arms), since CR
--- 122.1b's keyword counter carries a keyword. A REGRESSION FENCE on the three
--- kind-bearing arms.
+-- kind wherever the CARD names one, since CR 122.1b's keyword counter carries a
+-- keyword. The kinds are a REGRESSION FENCE.
 rewriteMovedKinds :: [(TextWord.TextWord, TextWord.TextWord)] -> MovedKinds.MovedKinds -> MovedKinds.MovedKinds
 rewriteMovedKinds pairs = Identity.runIdentity . Children.movedKindsChildren (countRewrites pairs)
 
--- CR 612.1 through a RemovalCount: the count's Quantity, where it writes one.
 rewriteRemovalCount :: [(TextWord.TextWord, TextWord.TextWord)] -> RemovalCount.RemovalCount -> RemovalCount.RemovalCount
 rewriteRemovalCount pairs = Identity.runIdentity . Children.removalCountChildren (countRewrites pairs)
 
--- CR 612.1 through a LibraryPlacement: the depth a CR 401.7 placement counts,
--- where it states one.
+-- CR 612.1 through a LibraryPlacement: the depth a CR 401.7 placement counts.
 rewritePlacement :: [(TextWord.TextWord, TextWord.TextWord)] -> LibraryPlacement.LibraryPlacement -> LibraryPlacement.LibraryPlacement
 rewritePlacement pairs = Identity.runIdentity . Children.libraryPlacementChildren (countRewrites pairs)
 
--- CR 612.1 through a quantity: every Filter it nests (a Count's, an activation
--- tally's, a linked card's criterion) and every nested quantity, through
--- Parun.Engine.Children, plus the text-bearing leaves below. The keywords
--- TimesPaid and CastUsing designate are deliberately NOT rewritten:
--- Parun.Engine.Cast keys the record it stamps by the keyword the spell had as
--- CR 601.2b announced it (Cost.spellKeywords), which a later text change does
--- not reach.
+-- CR 612.1 through a quantity: every Filter it nests and every nested quantity,
+-- plus the text-bearing leaves below. The keywords TimesPaid and CastUsing
+-- designate are deliberately NOT rewritten: Parun.Engine.Cast keys the record
+-- it stamps by the keyword the spell had as CR 601.2b announced it
+-- (Cost.spellKeywords), which a later text change does not reach.
 rewriteQuantity :: [(TextWord.TextWord, TextWord.TextWord)] -> Quantity.Type.Quantity -> Quantity.Type.Quantity
 rewriteQuantity pairs quantity = case quantity of
   -- CR 700.5's "devotion to black": a colour word used as one (CR 612.2).
   Quantity.Type.Devotion devotion -> case Devotion.colors devotion of
     DevotionColors.Listed colors -> Quantity.Type.Devotion devotion {Devotion.colors = DevotionColors.Listed (Set.map (TextWord.Engine.colorAfter pairs) colors)}
-    -- No colour word is printed for CR 612.2 to change.
+    -- No colour word is printed here.
     DevotionColors.SourceChosen -> quantity
   -- CR 903.4's "each color" enumerates CR 105.1's colours rather than printing
   -- colour words, and CR 700.8's party types are the rule's: the traversal
@@ -907,16 +821,13 @@ rewriteQuantity pairs quantity = case quantity of
           quantity
       )
 
--- CR 612.1 over an entry row: copyRewrites' traversal. Its counter amounts
--- ("enters with a +1/+1 counter for each Goblin you control" is a Count like
--- any other) and keys merge as rewriteWithCounters' do, CR 303.4f's narrowing
--- filter takes EntersAttachedTo's rewrite and CR 611.2e's effects
--- ModifyTarget's.
+-- CR 612.1 over an entry row: its counter amounts and keys merge as
+-- rewriteWithCounters' do.
 rewriteEntryRiders :: [(TextWord.TextWord, TextWord.TextWord)] -> EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEntryRiders pairs = Identity.runIdentity . Children.entryRidersChildren (copyRewrites pairs)
 
--- CR 612.1 / 612.2 over a CR 708.2 listing's subtypes and quoted abilities, both
--- printed on the card whose effect lists them: copyRewrites' traversal.
+-- CR 612.1 / 612.2 over a CR 708.2 listing's subtypes and quoted abilities,
+-- both printed on the card whose effect lists them.
 rewriteListing :: [(TextWord.TextWord, TextWord.TextWord)] -> FaceDownCharacteristics.FaceDownCharacteristics (GrantedAbility.GrantedAbility Card.Type.Card) -> FaceDownCharacteristics.FaceDownCharacteristics (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteListing pairs = Identity.runIdentity . Children.faceDownChildren (copyRewrites pairs)
 
@@ -930,9 +841,7 @@ swapSubtype pair typeLine =
           | Foldable.elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
         _ -> Nothing
 
--- CR 612.1 through CR 208.2a's characteristic-defining power and toughness. Both
--- boxes are rewritten rather than only the one a card fills, since seedCharacteristicPT
--- already keeps them as a pair. Proved by
--- cr-612-1-a-magical-hack-makes-nightmare-s-cda-count-islands.
+-- CR 612.1 through CR 208.2a's characteristic-defining power and toughness
+-- (cr-612-1-a-magical-hack-makes-nightmare-s-cda-count-islands).
 rewriteCharacteristicPT :: [(TextWord.TextWord, TextWord.TextWord)] -> CharacteristicPT.CharacteristicPT -> CharacteristicPT.CharacteristicPT
 rewriteCharacteristicPT pairs = Identity.runIdentity . Children.characteristicPTChildren (Identity.Identity . rewriteQuantity pairs)

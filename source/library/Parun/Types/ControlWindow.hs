@@ -8,5 +8,7 @@ data ControlWindow
   = -- | CR 702.30a: since the beginning of that player's last upkeep.
     SinceLastUpkeep
   | -- | CR 110.2 / 608.2i: this turn, an entry under that player's control included.
+    --
+    -- (Erg Raiders' ruling, 2018-03-16)
     ThisTurn
   deriving (Bounded, Enum, Eq, Ord, Show)

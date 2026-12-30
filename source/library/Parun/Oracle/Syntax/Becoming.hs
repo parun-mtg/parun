@@ -588,8 +588,11 @@ electing number =
 shielding :: Grammar [Step]
 shielding =
   let protection = Modification.GainKeyword (Keyword.Protection (Protection.MkProtection (Filter.HasChosenColor Nothing) Nothing))
-      quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing
-   in Grammar.exactly "protection from the color of your choice" [Choose quality, Change protection]
+   in Grammar.exactly "protection from the color of your choice" [Choose colorChosen, Change protection]
+
+-- | One color.
+colorChosen :: ChosenQuality.ChosenQuality Keyword.Keyword
+colorChosen = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing
 
 -- | Whether two changes in a row may be said apart, which the types one
 -- description gives an object may not.

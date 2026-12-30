@@ -18,7 +18,8 @@ data SearchDestination
   | -- | Attached to the subject if it is still there, else revealed into hand (CR 608.2h).
     --
     -- Enters ALREADY attached, so CR 303.4f never asks for a host. A card the
-    -- host can't legally hold stays in the library (CR 303.4i; Parun.AuraSpec).
+    -- host can't legally hold stays in the library (CR 303.4i;
+    -- data/scenarios/aura's Auratouched Mage scenarios).
     BattlefieldAttachedOrHand
   | -- | Attached to the subject; else an Aura stays put (CR 303.4i), an Equipment enters bare.
     BattlefieldAttached

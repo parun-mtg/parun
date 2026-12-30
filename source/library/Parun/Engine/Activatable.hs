@@ -506,9 +506,10 @@ recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 --
 -- `seed` is empty, or CR 601.2b's X alone where activatableGiven asks at an X
 -- (boundReadsX): a bound reading it then narrows as at CR 601.2c.
-candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> GameState.GameState -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))]
-candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
-  let -- CR 601.2c's per-player copies, as the announcement will offer them. A
+candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))]
+candidateSlotsGiven reader pools pid srcId seed modal fillable =
+  let gs = Snapshot.state (Target.board pools)
+      -- CR 601.2c's per-player copies, as the announcement will offer them. A
       -- REGRESSION FENCE: no card pairs a per-player slot with a target-reading cost.
       slotsOf chosen = Target.announcedSlots pid srcId gs (Modal.modesTargetSlots chosen modal)
       -- CR 601.2b's announcement has not been made, which is what `unannounced`
@@ -516,7 +517,7 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
       -- than an unmeetable one. This call under the empty seed and
       -- activateAbility's pre-X one must agree: one is the offer gate and the
       -- other is what affordableX measures the cost against.
-      setsOf slots = Target.legalSetsGiven StackObjectKind.ActivatedAbility reader (Target.requirementsOf Map.empty modal) pools (Just pid) True seed srcId slots gs
+      setsOf = Target.legalSetsGiven StackObjectKind.ActivatedAbility reader (Target.requirementsOf Map.empty modal) pools (Just pid) True seed srcId
       -- Before CR 601.2b, so a count reading the X admits every count, unless
       -- the seed carries one.
       aimableOf slots = let sets = setsOf slots in (Target.aimingRanges reader (Just pid) srcId (Binding.amountOf Binding.variableX seed) slots sets gs, fmap recipientObjects sets)
@@ -687,11 +688,11 @@ ruleComponents ability =
 activatable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatable pid srcId ability gs =
   let (pools, sources) = freshPools pid gs
-   in activatableGiven pools sources pid srcId ability gs
+   in activatableGiven pools sources pid srcId ability
 
-activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
-activatableGiven pools sources pid srcId ability gs =
-  let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
+activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
+activatableGiven pools sources pid srcId ability =
+  let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
       -- The player rows and CR 602.5's prohibitions out of the enumeration's
       -- pools, each a walk of the board that does not depend on this ability.
       rows = Snapshot.playerRowsOf (Target.board pools) pid
@@ -736,7 +737,7 @@ activatableGiven pools sources pid srcId ability gs =
         && loyaltyOk pid srcId ability gs
         -- CR 107.3c: an X its text defines off no card is undefined.
         && not (Cost.undefinedX pid srcId ability gs)
-        && not (Foldable.null (announceableGiven pools sources pid srcId ability gs))
+        && not (Foldable.null (announceableGiven pools sources pid srcId ability))
 
 -- CR 601.2d / 602.2b: the choices of permanent to unattach (Cost.unattachChoices)
 -- this activation could be announced with, Nothing alone where no division reads
@@ -745,17 +746,18 @@ activatableGiven pools sources pid srcId ability gs =
 -- data/scenarios' captain-america-first-avenger-is-not-offered-* prove the gate,
 -- and captain-america-first-avenger-does-not-divide-for-an-equipment-its-mana-would-take
 -- the offer.
-announceableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
-announceableGiven pools sources pid srcId ability gs =
-  let modal = ActivatedAbility.modal ability
+announceableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [Maybe ObjectId.ObjectId]
+announceableGiven pools sources pid srcId ability =
+  let gs = Snapshot.state (Target.board pools)
+      modal = ActivatedAbility.modal ability
       -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
       -- seed: one choice's (unattachSeed), with one X or none (see `legalAt`).
       -- The cost conjunct is handed the targets this activation could still name
       -- -- see aimingSomewhere -- shared with the mode conjunct's own fillable
       -- modes rather than taken twice: they are the same question.
       announcement seed =
-        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal gs
-         in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder gs)
+        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal
+         in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder)
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
       -- an ability with too few left is not offered (Activate's `legal`).
       remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
@@ -786,7 +788,7 @@ announceableGiven pools sources pid srcId ability gs =
 announceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
 announceable pid srcId ability gs =
   let (pools, sources) = freshPools pid gs
-   in announceableGiven pools sources pid srcId ability gs
+   in announceableGiven pools sources pid srcId ability
 
 -- What activatableGiven and announceableGiven are handed for one ability, off
 -- Snapshot.each.

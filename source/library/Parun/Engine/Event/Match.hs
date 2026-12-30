@@ -995,7 +995,8 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- (docs/decisions/a-reveal-as-you-draw-is-not-the-draw.md), and a counter put
 -- on a permanent as it is turned face up is no turning
 -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). Life gained
--- by lifelink is an event of its own, no damage (CR 120.3f).
+-- by lifelink is an event of its own, no damage (CR 120.3f; Felix Five-Boots'
+-- ruling, 2024-04-12).
 --
 -- The bearer and the effects are read off `additionalTriggers`' board, the
 -- spell or the permanent off the board after the event.
@@ -1822,7 +1823,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- "For the first time each turn" narrows the event, not the ability:
         -- the matched one is the first admitted targeting of this target this
-        -- turn. A creature that left and returned is a new object (CR 400.7).
+        -- turn (Emberheart Challenger's rulings, 2024-07-26). A creature that
+        -- left and returned is a new object (CR 400.7).
         TriggerCondition.BecomesTargeted c -> case event of
           GameEvent.BecameTarget t ->
             targetingAdmitted bearerContext atEvent gs you c t

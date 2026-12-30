@@ -18,7 +18,9 @@ import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Control as Control
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -28,6 +30,8 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -46,7 +50,10 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
@@ -186,6 +193,80 @@ change quotation mood =
             <> [lasting each_, lasting following, lasting lingering]
             <> (Monad.guard (mood == Mood.Stated) *> [saying False leading, sharing])
         )
+
+-- | What players gain for a time, the permanents beside them too: "you and
+-- permanents you control gain hexproof until end of turn", "until your next turn,
+-- your life total can't change and you gain protection from everything" (CR
+-- 702.11c, CR 702.16b).
+shielded :: Grammar [Modification.Modification Ability] -> Grammar [Effect]
+shielded quotation =
+  let affecting relation e = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related relation), AffectPlayers.effect = e}
+      modifying_ r m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = m, ModifyTarget.ref = r, ModifyTarget.each = Nothing}
+      affected e = case e of
+        Effect.AffectPlayers a | AffectedPlayers.Scoped (PlayerScope.Related relation) <- AffectPlayers.players a -> Just (relation, AffectPlayers.effect a)
+        _ -> Nothing
+      modified e = case e of
+        Effect.ModifyTarget m -> Just (ModifyTarget.ref m, ModifyTarget.modification m)
+        _ -> Nothing
+      alike :: (Eq a) => [(a, b)] -> Maybe (a, [b])
+      alike xs = case xs of
+        (a, _) : _ | Foldable.all ((== a) . fst) xs -> Just (a, fmap snd xs)
+        _ -> Nothing
+      choosing = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = Becoming.colorChosen, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+      -- Whether a color is chosen for it first.
+      gained :: Grammar (Bool, [PlayerEffect.PlayerEffect])
+      gained =
+        Grammar.choice
+          [ Grammar.partial (Just . (,) False) (\(chosen, es) -> Monad.guard (not chosen) *> Just es) Syntax.Keyword.shielding,
+            Grammar.exactly "protection from the color of your choice" (True, [PlayerEffect.HasProtectionFrom (Filter.HasChosenColor Nothing)])
+          ]
+      chosenFirst chosen es = (Monad.guard chosen *> [choosing]) <> es
+      unchosen es = case es of
+        e : rest | e == choosing -> (True, rest)
+        _ -> (False, es)
+      alone :: Grammar [Effect]
+      alone =
+        Grammar.embed
+          (\(relation, (chosen, es)) -> chosenFirst chosen (fmap (affecting relation) es))
+          (\es -> let (chosen, rest) = unchosen es in fmap (fmap ((,) chosen)) (traverse affected rest >>= alike))
+          (Grammar.both (Grammar.after Forbidding.together " gain ") gained)
+      shared :: Grammar [Effect]
+      shared =
+        Grammar.partial
+          (\(r, (chosen, es)) -> fmap (\ks -> chosenFirst chosen (fmap (affecting PlayerRelation.You) es <> fmap (modifying_ r . Modification.GainKeyword) ks)) (Syntax.Keyword.borne es))
+          ( \es -> do
+              let (chosen, rest) = unchosen es
+                  (players, permanents) = List.span (Maybe.isJust . affected) rest
+              (PlayerRelation.You, effects) <- traverse affected players >>= alike
+              (r, ms) <- traverse modified permanents >>= alike
+              ks <- Syntax.Keyword.borne effects
+              Monad.guard (ms == fmap Modification.GainKeyword ks)
+              Just (r, (chosen, effects))
+          )
+          (Grammar.both (Grammar.before "you and " (Grammar.after (Grammar.choice [Reference.subject Oracle.Filter.Plural, Reference.subject Oracle.Filter.Singular]) " gain ")) gained)
+      fixed :: Grammar [Effect]
+      fixed = Grammar.embed (fmap (affecting PlayerRelation.You)) (fmap (fmap snd) . traverse affected) Forbidding.unchanging
+      -- Beside one of those: "..., and permanents you control gain hexproof".
+      others :: Grammar [Effect]
+      others = Grammar.embed (\(r, ms) -> fmap (modifying_ r) ms) (traverse modified Monad.>=> alike) (Grammar.both (Reference.subject Oracle.Filter.Plural) (Grammar.before " gain " (Becoming.granted quotation)))
+      together :: Grammar [Effect]
+      together = Grammar.distinct (Grammar.admitting (const (Foldable.any (Maybe.isJust . affected))) (Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and "]) (Grammar.choice [shared, alone, fixed, others])))
+      lasts e = case e of
+        Effect.AffectPlayers a -> Just (AffectPlayers.duration a)
+        Effect.ModifyTarget m -> Just (ModifyTarget.duration m)
+        _ -> Nothing
+      dated d e = case e of
+        Effect.AffectPlayers a -> Effect.AffectPlayers a {AffectPlayers.duration = d}
+        Effect.ModifyTarget m -> Effect.ModifyTarget m {ModifyTarget.duration = d}
+        _ -> e
+      match es = do
+        d <- Maybe.listToMaybe (Maybe.mapMaybe lasts es)
+        Just (fmap (dated Duration.UntilEndOfTurn) es, d)
+   in Grammar.whereSaid [" gain ", "life total can't change"] . Grammar.embed (\(es, d) -> fmap (dated d) es) match $
+        Grammar.choice
+          [ Grammar.both together Time.trailing,
+            Grammar.partial (\(d, es) -> Just (es, d)) (\(es, d) -> Just (d, es)) (Grammar.both Time.leading together)
+          ]
 
 -- | "Enchanted creature and other creatures that share a creature type with it get
 -- +1/+1 until end of turn", said by an Aura that is sacrificed for it.

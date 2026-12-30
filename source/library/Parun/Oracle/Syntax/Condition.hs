@@ -1076,6 +1076,7 @@ opposes c d = opposite c == Just d || opposite d == Just c
 neverNegative :: Quantity.Quantity -> Bool
 neverNegative q = case q of
   Quantity.InSlot _ -> True
+  Quantity.BoundCount _ -> True
   Quantity.Count n -> Count.Type.aggregation n == Aggregation.Members
   Quantity.TimesPaid _ -> True
   Quantity.AsCast n -> neverNegative n

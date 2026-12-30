@@ -34,7 +34,7 @@ data TargetSlot = MkTargetSlot
     --
     -- Nothing makes that operand False. A bound that reads a slot is answered
     -- off the announcement, never off CR 113.7's source
-    -- (data/scenarios/target).
+    -- (data/scenarios/target's "the bound is the X the caster announced").
     amount :: Maybe Quantity.Quantity,
     -- | CR 115.1 / 601.2c: who announces this slot's targets; Nothing is the controller.
     --
@@ -52,6 +52,8 @@ data TargetSlot = MkTargetSlot
     -- | CR 601.2c: the most the targets may sum to, judged over the whole answer, if capped.
     total :: Maybe TotalCap.TotalCap,
     -- | CR 601.2c / 602.2b: what a target must also be when first chosen, never read again.
+    --
+    -- (Enthralling Hold's ruling, 2020-06-23)
     asCast :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 601.2c: whether the chooser names the targets or randomness does among the legal ones.
     selection :: CardSelection.CardSelection,

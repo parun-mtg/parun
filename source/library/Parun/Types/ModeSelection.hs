@@ -15,17 +15,19 @@ import qualified Parun.Types.Quantity as Quantity
 -- at both ends. 'ChooseExactlyWithRepeats' and 'ChooseUpTo' take a number
 -- computed as the modes are chosen, and fix no size until then.
 -- 'ChooseOptionally' is no mode at all or a selection the wrapped instruction
--- allows, never anything between. 'ChoosePawprintsWithRepeats' bounds a
--- weighted total (CR 700.2i).
+-- allows, never anything between (Shadrix Silverquill's ruling, 2021-04-16).
+-- 'ChoosePawprintsWithRepeats' bounds a weighted total (CR 700.2i).
 --
 -- 'ChooseInstead' is one instruction replaced by another while a condition
 -- holds, read as either until announced costs (CR 601.4, 602.2b) or a trigger's
 -- being put on the stack (CR 603.3c) settle it.
 --
 -- 'ChooseExactlyAtRandom' is "choose one at random", drawn from the legal modes
--- when they would be chosen (CR 700.2b). Not implemented: on a spell, whose
--- caster would be asked (#14011). Parun.AbilitySlotLintSpec's "no spell or
--- activated ability picks its modes at random" keeps it off both.
+-- when they would be chosen (CR 700.2a, 700.2b).
+--
+-- Unprinted: on an activated ability, whose player would be asked.
+-- Parun.AbilitySlotLintSpec's "no activated ability picks its modes at random"
+-- keeps it out of card data.
 --
 -- CR 702.42a's entwine is not here: Parun.Engine.Cast substitutes
 -- Modal.modeCount for the one cast that entwines.

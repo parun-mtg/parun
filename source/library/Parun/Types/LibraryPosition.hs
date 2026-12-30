@@ -11,6 +11,6 @@ data LibraryPosition
 
 -- | The end a move that says nothing about one uses, as CR 103.5's mulligan does.
 --
--- (Parun.MulliganSpec, Parun.TargetSpec)
+-- (Parun.MulliganSpec)
 defaultValue :: LibraryPosition
 defaultValue = Bottom

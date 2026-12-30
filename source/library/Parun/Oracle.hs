@@ -65,7 +65,6 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Counterability as Counterability
-import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -263,7 +262,7 @@ scopeOf face =
 -- paragraphs a level or a station symbol qualifies are one passage with it (CR
 -- 711.2, CR 717.2, CR 722.2).
 passages :: Face.Face Card.Card -> [Text.Text]
-passages = passagesBy Normalise.selfReferences
+passages face = passagesBy (Normalise.selfReferences (Face.typeLine face)) face
 
 -- | Each passage with its readings. A name that is also a word of the text --
 -- "Exile target creature", on Exile -- is taken for that word where the text
@@ -313,7 +312,7 @@ fidelity :: Scope.Scope -> Face.Face Card.Card -> Text.Text -> Ability.Ability -
 fidelity scope face passage said =
   let -- The box beside a station symbol is not in its text.
       reading = Ability.boxedBy (const Nothing) said
-      pieces = Normalise.normalise (Face.name face)
+      pieces = Normalise.normalise (Face.typeLine face) (Face.name face)
       -- Most are found among the few wordings whose every clause is there.
       asked = scope {Scope.wanted = Just passage}
       saying s = fmap ((== pieces passage) . pieces) (Ability.wordings id s reading)
@@ -386,21 +385,22 @@ passagesBy named face =
 -- ('Normalise.withoutFlavorWords'), and none is left over. A card some part of
 -- which is not rendered yet says nothing; nor does a name no face has.
 says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
-says card name text = Foldable.any (Foldable.any (\(called, each) -> called == name && wordedAs name text each)) (rendering card)
+says card name text = Foldable.any (Foldable.any (\(face, (called, each)) -> called == name && wordedAs face text each) . NonEmpty.zip (Card.faces card)) (rendering card)
 
 -- | 'says' of one face's abilities, each with its wordings.
-wordedAs :: CardName.CardName -> Text.Text -> [[Text.Text]] -> Bool
-wordedAs name text = Foldable.any Foldable.null . leftovers name text
+wordedAs :: Face.Face Card.Card -> Text.Text -> [[Text.Text]] -> Bool
+wordedAs face text = Foldable.any Foldable.null . leftovers face text
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
 -- order, so abilities pair with the text as a multiset, as
 -- 'Normalise.normalise' sorts lines; a spell's wording is treated as one
 -- unit across paragraphs, so it takes pieces from several lines.
-leftovers :: CardName.CardName -> Text.Text -> [[Text.Text]] -> [[Text.Text]]
-leftovers name text =
-  let taken pieces = Maybe.mapMaybe (without pieces . Normalise.normalise name)
-   in Foldable.foldlM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
+leftovers :: Face.Face Card.Card -> Text.Text -> [[Text.Text]] -> [[Text.Text]]
+leftovers face text =
+  let pieced = Normalise.normalise (Face.typeLine face) (Face.name face)
+      taken pieces = Maybe.mapMaybe (without pieces . pieced)
+   in Foldable.foldlM taken (pieced (Normalise.withoutFlavorWords text))
 
 -- | The first sorted list less the second, or 'Nothing' when the second is
 -- not a sub-multiset of the first.
@@ -608,7 +608,7 @@ describedBy heard named =
         second <- entering b
         let asIt = maybe second (Text.pack "As it enters, choose " <>) (Text.stripPrefix (Text.pack ("As " <> Text.unpack self <> " enters, choose ")) second)
             whole = first <> Text.pack " " <> asIt
-            plainly = Normalise.selfReferences (Face.name face) . Text.toLower
+            plainly = Normalise.selfReferences (Face.typeLine face) (Face.name face) . Text.toLower
         Monad.guard (Text.isInfixOf (plainly whole) (plainly (Normalise.withoutReminders (Foldable.fold (Face.oracleText face)))))
         pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
@@ -709,7 +709,7 @@ describedBy heard named =
           <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
           <> each Static (worded . Ability.Intense) (Maybe.maybeToList (Face.startingIntensity face))
           <> each Static (worded . Ability.Opening) (Face.openingHandActions face)
-          <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
+          <> each DeckLimit (worded . Ability.Limited) (Maybe.maybeToList (Face.deckLimit face))
           <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
           <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
@@ -778,15 +778,6 @@ colorDefining self defined = case (Set.toList (CharacteristicColors.colors defin
   ([], True) -> [Text.pack "If " <> self <> Text.pack " is your commander, choose a color before the game begins. " <> self <> Text.pack " is the chosen color."]
   (colors, False) | Set.fromList colors == Set.fromList [minBound .. maxBound] -> [self <> Text.pack " is all colors." <> (if CharacteristicColors.outsideIdentity defined then Text.pack " This ability doesn't affect its color identity." else Text.empty)]
   _ -> []
-
--- | CR 100.2a: the line by which a card named `self` lifts the four-card
--- limit for its own name.
-deckLimit :: Text.Text -> DeckLimit.DeckLimit -> [Text.Text]
-deckLimit self limit =
-  let many = case limit of
-        DeckLimit.UpTo most -> Text.pack "up to " <> Prose.cardinal (toInteger most)
-        DeckLimit.AnyNumber -> Text.pack "any number of"
-   in [Text.pack "A deck can have " <> many <> Text.pack " cards named " <> self <> Text.pack "."]
 
 -- | CR 113.6b: the line by which a graveyard card counts as named `n` for
 -- effects of spells named `n` (Diligent Farmhand).

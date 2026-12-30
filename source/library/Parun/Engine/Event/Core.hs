@@ -306,7 +306,7 @@ performTurnFaceUp pid road announcedX oid = do
   if Status.revealsInsteadOfTurningUp oid gs
     then
       -- CR 701.40g / 731.2g: revealed, stays face down, no TurnedFaceUp
-      -- (data/scenarios/visibility).
+      -- (data/scenarios/visibility's CR 701.40g case).
       Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
         Reveal.reveal RevealCause.Ordinary controller oid
     else do
@@ -317,7 +317,8 @@ performTurnFaceUp pid road announcedX oid = do
       Monad.void (applyReplacements (ProposedEvent.WouldTurnFaceUp oid road))
       -- CR 708.7 / 603.2: the only writer of this event. Callers must have
       -- refused an already-face-up permanent, or its ability fires again
-      -- (Parun.FaceDownSpec). The X rides the event (CR 702.37f, 702.168e).
+      -- (Parun.FaceDownSpec's "Asking again" group). The X rides the event
+      -- (CR 702.37f, 702.168e).
       State.modify' (Record.recordEvent (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = oid, TurnedFaceUp.player = pid, TurnedFaceUp.announcedX = announcedX}))
 
 -- CR 708: an effect turns a permanent face up, with no cost, procedure or CR
@@ -416,17 +417,19 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --
 -- A simultaneously entering sibling could reach a later member's loop four
 -- ways:
---   1. Copy targets: excluded by `batch` (data/scenarios/copy).
+--   1. Copy targets: excluded by `batch` (data/scenarios/copy's "none may copy
+--      a sibling").
 --   2. Candidates it sources: excluded by `batch` in `loop`
---     (data/scenarios/replacement).
+--     (data/scenarios/replacement's "a Corpsejack Menace reanimated beside").
 --   3. Its static abilities, in any projection read: excluded by
 --     Scratch.enteringBeside, which runEntry writes and
 --     Projection.View.abilitySources subtracts (CR 614.12,
---     data/scenarios/replacement).
+--     data/scenarios/replacement's "a Wood Elemental reanimated beside
+--     Ashaya").
 --   4. A count over the battlefield, in a row's clause, an "as long as" or a
 --     rewrite's amount: excluded by Projection.boardAsEntering, which subtracts
 --     the loop's own subject too (CR 614.12a,
---     data/scenarios/entry-replacement).
+--     data/scenarios/entry-replacement's Frontier Mastodon case).
 --
 -- `spent` is for an event made in place of another (CR 614.5): its rows are
 -- never offered it. Empty everywhere else.
@@ -568,7 +571,8 @@ applyClaimed scope progress gs event candidate
   --
   -- An effect the covered half's continuation applies is not recorded for the
   -- residue, so it applies to each half. Right when the halves have different
-  -- recipients, each its own event.
+  -- recipients, each its own event (Torbran, Thane of Red Fell's ruling,
+  -- 2019-10-04).
   --
   -- A cover that moved its half nowhere is no split: the halves rejoin at once
   -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
@@ -589,7 +593,8 @@ applyClaimed scope progress gs event candidate
             Left done -> pure done
             Right (progress1, rewritten) -> loop scope progress1 rewritten
           -- What the covered half applied is its own (CR 614.5); every other
-          -- accumulator runs on.
+          -- accumulator runs on. A fence: a half not rejoined above was moved or
+          -- prevented by the candidate, so `covering` applied nothing else.
           remaining <- loop scope (LoopOutcome.progress covering) {LoopProgress.applied = applied1} rest
           let applied2 = LoopProgress.applied (LoopOutcome.progress remaining)
               dealt = fmap (\de -> Right (de, Set.delete (ReplacementCandidate.identity candidate) applied2)) (Maybe.maybeToList (LoopOutcome.event remaining >>= Replacement.asDamageEvent))
@@ -720,7 +725,8 @@ apply settle batch applied batchPrevented candidate event =
           Replacement.consume (ReplacementCandidate.identity candidate)
           -- CR 701.20a: shown in the zone it is LEAVING, before CR 400.7 mints
           -- a new id, by its OWNER, whose graveyard or library it is bound for
-          -- (CR 400.3; data/scenarios/zone-change).
+          -- (CR 400.3; data/scenarios/zone-change's "reroutes only the
+          -- enchanted player's cards").
           Monad.when revealing $ do
             gs <- State.get
             Foldable.for_ (Game.lookupObject (ZoneChange.departed zc) gs) $ \obj ->
@@ -801,7 +807,8 @@ apply settle batch applied batchPrevented candidate event =
             Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
               State.modify' (Entry.unlinkEntryExiles oid)
             -- CR 107.3j over CR 107.3m: a copied ability defines no X, so the
-            -- announced X stops here, AFTER the exception above has read it.
+            -- announced X stops here, AFTER the exception above has read it
+            -- (Altered Ego's ruling, 2025-01-24).
             -- Only on THIS object: a copy onto the host leaves the entering
             -- Aura's own abilities (data/scenarios/copy's cr-107-3j pair).
             Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
@@ -818,8 +825,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- No Prompt.CallCoin: nobody wins or loses this flip (CR 705.2), unless
       -- an effect states that a player wins it (CR 705.3). Recorded as a CR
-      -- 705.1 event with no outcome (data/scenarios/replacement). Always asked:
-      -- a flip is not a choice.
+      -- 705.1 event with no outcome (data/scenarios/replacement's "nobody wins
+      -- Molten Sentry's flip"). Always asked: a flip is not a choice.
       --
       -- The flipper is read BEFORE the flip, so CR 705.3 is asked about the
       -- right seat. Never seatless: the object is already on the battlefield.
@@ -875,7 +882,8 @@ apply settle batch applied batchPrevented candidate event =
         pure (Just event)
       -- CR 306.5b via CR 614.1c: this permanent enters with N counters. Every
       -- kind in one application, since CR 614.5 gives a scaling replacement one
-      -- opportunity over the whole entry (data/scenarios/entry-replacement).
+      -- opportunity over the whole entry (data/scenarios/entry-replacement's "a
+      -- multiplier scales all four kinds").
       --
       -- Consumed unconditionally: consuming only when the amount evaluates
       -- loops.
@@ -914,7 +922,8 @@ apply settle batch applied batchPrevented candidate event =
       -- The grants are a stored continuous effect (CR 611.2a), so layer 6
       -- orders them against Humility by timestamp (CR 613.1f), and NOT a write
       -- into the copiable snapshot: CR 707.2 copies such values only where they
-      -- set power and toughness (data/scenarios/replacement).
+      -- set power and toughness (data/scenarios/replacement's "a token copy of
+      -- the kicked Squadron").
       --
       -- A quoted ability is a GainAbility, and a creature type a layer-4
       -- CreatureSubtype InAddition (CR 613.1d, 205.1b). Stored before the entry
@@ -962,7 +971,7 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- No roster check on `you` is owed: CR 800.4a ends a floating
       -- control-on-entry row when its controller leaves
-      -- (data/scenarios/replacement).
+      -- (data/scenarios/replacement's "a control-on-entry row ends").
       --
       -- "An opponent of your choice" asks nothing for one member
       -- (captive-audience-enters-under-the-control-of-the-chosen-opponent).
@@ -993,14 +1002,14 @@ apply settle batch applied batchPrevented candidate event =
       -- before the next chooses, from an offer re-derived from the live board.
       -- An "each" member (EntryExtent.EveryMatching) takes its share unasked,
       -- so there the order is the choice, and Event.orderEntries asks it
-      -- (data/scenarios/replacement).
+      -- (data/scenarios/replacement's "a greedy first choice").
       --
       -- PayToEnter's fixed sacrifice can be starved, so THIS answer is judged
       -- against the fixed costs of the members still to come
       -- (Entry.pendingPayable). Judged, not narrowed: no candidate list
       -- describes the legal subsets. An illegal answer is asked again, and a
       -- repeated one degrades to the empty set, which is always legal
-      -- (Parun.ReplacementSpec).
+      -- (Parun.ReplacementSpec's Storm the Festival case).
       EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion kind each act extent size) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -1056,9 +1065,10 @@ apply settle batch applied batchPrevented candidate event =
             many <- case act of
               EntryAct.Sacrifice cause -> do
                 -- ONE batch (CR 608.2f), so every member's CR 616.1 loop reads
-                -- the board the batch began on (data/scenarios/event). The
-                -- row's cause rides on each event: "devoured" is a fact about
-                -- the sacrifice (CR 702.82b).
+                -- the board the batch began on (data/scenarios/event's
+                -- "Shimatsu's as-enters sacrifice is one event"). The row's
+                -- cause rides on each event: "devoured" is a fact about the
+                -- sacrifice (CR 702.82b).
                 --
                 -- CR 614.1c / 609.1: the effect of the entering permanent's own
                 -- ability, never of the spell that put it there. See
@@ -1132,7 +1142,7 @@ apply settle batch applied batchPrevented candidate event =
       -- set does, the whole offer stands. A token batch's siblings are not
       -- read: copies of one card make one demand, so no choice for one starves
       -- another that a different choice would have left able to pay
-      -- (Parun.ReplacementSpec).
+      -- (Parun.ReplacementSpec's "Fixed entry costs across a batch").
       --
       -- CR 118.3: too few candidates is no payment at all, not a partial one.
       -- CR 614.13a: the object entering and its siblings are not candidates.
@@ -1271,7 +1281,8 @@ apply settle batch applied batchPrevented candidate event =
                     count
                     Nothing
                     offered
-                -- ONE event (CR 608.2f; data/scenarios/entry-replacement).
+                -- ONE event (CR 608.2f; data/scenarios/entry-replacement's
+                -- Sutured Ghoul scenario).
                 arrivals <- changeZonesTogether settle (fmap (\card -> (card, Zone.Exile)) chosen)
                 State.modify' $ \gs2 ->
                   gs2 {GameState.links = (GameState.links gs2) {Links.exiledWith = Foldable.foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}) (Links.exiledWith (GameState.links gs2)) (foldMap Foldable.toList arrivals)}}
@@ -1572,8 +1583,8 @@ apply settle batch applied batchPrevented candidate event =
       -- fortified-beachhead-returned-beside-a-soldier-does-not-count-it).
       --
       -- Where the price buys counters instead (Dragon's Disciple), paying or
-      -- the waiver places them once, and declining without the waiver changes
-      -- nothing
+      -- the waiver places them once (its ruling, 2021-07-23), and declining
+      -- without the waiver changes nothing
       -- (data/scenarios/dragons-disciple-declining-the-reveal-beside-a-dragon-still-enters-with-a-counter.json,
       -- data/scenarios/dragons-disciple-revealing-a-dragon-card-beside-a-dragon-enters-with-one-counter.json)
       EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> do
@@ -1638,8 +1649,9 @@ apply settle batch applied batchPrevented candidate event =
                 _ -> declined
             -- CR 614.13a: the chosen permanent is returned HERE, inside the
             -- entry, so the counter it buys is on the permanent as it enters
-            -- and nobody acts between. Through changeZone, so the move meets
-            -- its own CR 616.1 loop (data/scenarios/rescuer-sphinx-*).
+            -- and nobody acts between (Rescuer Sphinx's ruling, 2019-05-03).
+            -- Through changeZone, so the move meets its own CR 616.1 loop
+            -- (data/scenarios/rescuer-sphinx-*).
             EntryPrice.ReturnToHand filter_ -> do
               let candidates = Replacement.controlledOnEntry controller filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
@@ -2529,9 +2541,9 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         pure (Just (ProposedEvent.WouldThrow throw {Throw.units = fmap (Replacement.scale gs candidate scaling) (Throw.units throw)}))
-      -- Unreachable: Parun.EffectLintSpec admits DrawInstead on a scry alone,
-      -- ReturnSourceInstead on a learn alone, and PerformFirst and SetTo on an
-      -- instruction a WouldPerform carries.
+      -- Unreachable: Parun.EffectLintSpec's instructionRowOffends admits
+      -- DrawInstead on a scry alone, ReturnSourceInstead on a learn alone, and
+      -- PerformFirst and SetTo on an instruction a WouldPerform carries.
       InstructionRewrite.DrawInstead -> pure (Just event)
       InstructionRewrite.PerformFirst _ -> pure (Just event)
       InstructionRewrite.SetTo _ -> pure (Just event)
@@ -3432,8 +3444,9 @@ puttingBy putter act = case putter of
     pure result
 
 -- CR 110.2a / 608.2c: who puts an object onto the battlefield: the door's
--- putter (Scratch.putting), else the player it enters under, else its owner.
--- runEntry's putter and Moved.putBy must agree, so both read this.
+-- putter whoever controls it (Scratch.putting; Arboria's ruling, 2022-12-08),
+-- else the player it enters under, else its owner. runEntry's putter and
+-- Moved.putBy must agree, so both read this.
 entryPutter :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId
 entryPutter putting under owner = Maybe.fromMaybe owner (Foldable.asum [putting, under])
 
@@ -3526,8 +3539,11 @@ millFromReturningTaken settle pid n
           let cards = List.genericTake settled (Game.cardsIn Zone.Library miller gs)
           -- ONE event (CR 608.2f), whose cards the owner may arrange (CR 404.3).
           moved <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards)
-          -- CR 701.17a: one Milled for the batch, holding even an arrival a
-          -- replacement diverted, and none where every move was cancelled.
+          -- CR 701.17a: one Milled for the batch, the cards going all at once
+          -- (Contaminated Drink's ruling, 2024-03-08), holding even an arrival
+          -- a replacement diverted, and none where every move was cancelled.
+          -- The one writer: a card put there without the word "mill" was not
+          -- milled (The Master, Transcendent's ruling, 2024-03-08).
           let arrived = Foldable.fold moved
           Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived))))
           pure (zip cards moved)
@@ -3737,8 +3753,8 @@ changeZoneWithCause settle seat relocation = do
               -- CR 400.7d / 107.3m: a permanent spell's own resolution. Every
               -- look-back at the cast below is gated on this, not on the
               -- destination alone: an effect can put a countered card onto the
-              -- battlefield from the stack ("Desertion takes an evoked
-              -- Mulldrifter and keeps it").
+              -- battlefield from the stack (Desertion's ruling, 2004-10-04;
+              -- "Desertion takes an evoked Mulldrifter and keeps it").
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
               -- CR 707.10: a copy of a spell was not cast, so no caster is
               -- stamped either.
@@ -3863,9 +3879,9 @@ changeZoneWithCause settle seat relocation = do
           -- the gate; the offer and the tag are a regression fence.
           --
           -- MINUS `batch` (CR 608.2f): a would-be host arriving beside this
-          -- Aura is not on the battlefield yet (Parun.AuraSpec's Replenish
-          -- case). Nor a card the batch moves, which the board it began on
-          -- still holds (Attach.hostStands).
+          -- Aura is not on the battlefield yet (Daybreak Coronet's ruling,
+          -- 2018-12-07; Parun.AuraSpec's Replenish case). Nor a card the batch
+          -- moves, which the board it began on still holds (Attach.hostStands).
           --
           -- Filter.CanHostSubject alone: the effect describes no host. A player
           -- is offered too (CR 702.5d; data/scenarios/aura's "CR 303.4f a
@@ -4498,7 +4514,8 @@ removing removal oid move = do
   pure result
 
 -- CR 614.1a / 614.12: offer an object's arrival on the battlefield from `from`
--- to the zone-change redirects bound there. Asked by `loop` once CR 616.1a-d's
+-- to the zone-change redirects bound there, a creature token's included
+-- (Hallowed Moonlight's ruling, 2015-06-22). Asked by `loop` once CR 616.1a-d's
 -- entry rewrites have applied, so a redirect's filter reads the object as it
 -- will exist. `batch` is runEntry's and `sources` the board `loop` gathers the
 -- entry's rows from. The second answer is CR 701.24's shuffle.
@@ -4535,8 +4552,8 @@ drawSeries first settle spent pid n =
 -- is applyReplacementsIn's, for an instruction made in an event's place.
 --
 -- CR 614.5: each draw, and one made in its place, is offered to none of the
--- rows that applied to the instruction
--- (quantum-riddler-applied-to-an-instruction-does-not-apply-again-to-teferi-s-ageless-insight-s).
+-- rows that applied to the instruction (Quantum Riddler's ruling, 2025-07-25;
+-- quantum-riddler-applied-to-an-instruction-does-not-apply-again-to-teferi-s-ageless-insight-s).
 drawInstruction :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 drawInstruction settle first spent pid n = Monad.void (drawInstructionReturning settle first spent pid n)
 
@@ -4601,8 +4618,8 @@ oweDraw settle draw = do
 --
 -- Nothing as well for a player who can't draw (CR 101.2, 121.2b), asked ahead
 -- of the proposal (CR 614.17c); no draw is attempted, so an empty library is
--- not CR 121.4's. The one gate every draw passes (data/scenarios/cant-draw), an
--- opening hand's unasked
+-- not CR 121.4's (Maralen of the Mornsong's rulings, 2008-04-01). The one gate
+-- every draw passes (data/scenarios/cant-draw), an opening hand's unasked
 -- (docs/decisions/whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md;
 -- data/scenarios/vanguard's Maralen of the Mornsong Avatar scenarios).
 drawCardSpentReturning :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)

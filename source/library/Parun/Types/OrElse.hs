@@ -18,7 +18,8 @@ data OrElse = MkOrElse
     -- | CR 608.2d: who announces the branch, and is alone offered its clause's "may" and cost.
     --
     -- Where every branch can be declined, "neither" is offered too, and the
-    -- "may" is not asked again (Parun.ResolveSpec).
+    -- "may" is not asked again (Parun.ResolveSpec's "a seat that announced the
+    -- damage is held").
     --
     -- Every member of a group must name the same chooser (Parun.CardSpec).
     chooser :: PlayerRef.PlayerRef,
@@ -28,7 +29,7 @@ data OrElse = MkOrElse
     -- Parun.Engine.Resolve.villainousPass.
     --
     -- (data/scenarios/resolve/cr-701-55b-great-intelligence-s-plan-still-offers-the-discard-to-an-empty-handed.json,
-    -- Parun.ResolveSpec)
+    -- Parun.ResolveSpec's "two opponents each taking The Dalek Emperor's")
     villainous :: Bool,
     -- | Whether the chooser announces the branch or randomness draws it.
     selection :: CardSelection.CardSelection,

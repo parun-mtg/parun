@@ -24,7 +24,7 @@ data Transformed = MkTransformed
     attachments :: Set.Set ObjectId.ObjectId,
     -- | CR 611.3a: the failed "as long as" clauses of abilities `characteristics` carries unasked.
     --
-    -- (data/scenarios/transform)
+    -- (data/scenarios/transform's Synthetic Turnabout Audit pair)
     lapsedGrants :: Set.Set Condition.Condition
   }
   deriving (Eq, Ord, Show)

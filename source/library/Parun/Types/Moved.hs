@@ -33,7 +33,7 @@ data Moved = MkMoved
     duringResolution :: Bool,
     -- | CR 603.10a / 701.9c: how much of the object the players saw as it left.
     --
-    -- (Parun.LeavesTriggerSpec)
+    -- (Parun.LeavesTriggerSpec's "an exiled Seeker looks back")
     sightLeaving :: Sight.Sight,
     -- | CR 400.2: all players saw it arrive: face up in a public zone, or shown to everyone.
     seenArriving :: Bool,

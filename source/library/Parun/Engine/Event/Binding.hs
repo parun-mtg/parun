@@ -258,8 +258,8 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     Binding.setTriggerPlayer (StepBegan.player ev) Map.empty
   -- CR 603.2 / 120.1. The amount is the event's, never the damager's power,
   -- which a trampler splits (CR 702.19b)
-  -- (data/scenarios/counter-keyword-trigger). batchBindings sums it, and
-  -- `batchPartition` splits by the damager.
+  -- (data/scenarios/counter-keyword-trigger's "that many is the damage dealt").
+  -- batchBindings sums it, and `batchPartition` splits by the damager.
   --
   -- A recipient's slot only where the trigger admits that kind, so a batch
   -- naming no recipient binds neither. A bystander also binds the damager's
@@ -545,9 +545,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     Binding.setTriggerPlayer defending (Binding.setAttackingCreature attacker Map.empty)
   -- CR 509.3e's attacking side, off both of its events: the becoming, and an
   -- arrival at an attacker already blocked. Without the second arm the trigger
-  -- fires with nothing bound (Parun.ZoneTriggerSpec). The defending player goes
-  -- unbound, since the arrival does not carry one. The arrival's blockers are
-  -- those before it and itself, or on the effect road the producer's whole set.
+  -- fires with nothing bound (Parun.ZoneTriggerSpec's representativeEvents).
+  -- The defending player goes unbound, since the arrival does not carry one.
+  -- The arrival's blockers are those before it and itself, or on the effect
+  -- road the producer's whole set.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
     Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others blockers)
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
@@ -630,10 +631,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   --
   -- CR 400.7e's new object is looked up by the departed id, since the event is
   -- recorded BEFORE the move, in whichever public zone it reached
-  -- (data/scenarios/trigger). CONDITIONAL, so only eventBindingSlotsSometimes
-  -- claims it: a replacement can send the permanent to a HIDDEN zone, and
-  -- delayedPending scans no batch. CR 603.10a's departed permanent beside it,
-  -- as it last existed on the battlefield.
+  -- (data/scenarios/trigger's "a sacrifice redirected to exile"). CONDITIONAL,
+  -- so only eventBindingSlotsSometimes claims it: a replacement can send the
+  -- permanent to a HIDDEN zone, and delayedPending scans no batch. CR 603.10a's
+  -- departed permanent beside it, as it last existed on the battlefield.
   --
   -- A OneOrMore batch counts its sacrifices instead: no one permanent is "it".
   (TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger _ Batching.OneOrMore _ _), GameEvent.PermanentSacrificed ev) ->
@@ -660,9 +661,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   --
   -- Only EachOccurrence binds the damager, since a batch may name several, and
   -- under Binding.combatDamager even for noncombat damage
-  -- (data/scenarios/life-trigger). The RECIPIENT goes under `became`, except
-  -- for a whole batch, which names no one recipient and which batchPartition
-  -- therefore leaves whole.
+  -- (data/scenarios/life-trigger's Belltower Sphinx cases). The RECIPIENT goes
+  -- under `became`, except for a whole batch, which names no one recipient and
+  -- which batchPartition therefore leaves whole.
   (TriggerCondition.IsDealtDamage watched, GameEvent.DamageDealt ev) ->
     let damager = case PermanentIsDealtDamage.batching watched of
           Batching.EachOccurrence -> Binding.setCombatDamager (DamageEvent.source ev)
@@ -736,7 +737,8 @@ batchPartition cond bindings =
         -- CR 727.2: one occurrence per damagers' controller.
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> seat Binding.damagersController
         -- CR 603.2c: one occurrence per damaged player, and per damaged
-        -- planeswalker. OneOrMore stamps neither key, so it stays whole
+        -- planeswalker (Vengeful Pharaoh's ruling, 2011-09-22). OneOrMore
+        -- stamps neither key, so it stays whole
         -- (data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json)
         TriggerCondition.PlayerIsDealtDamage _ -> seat Binding.triggerPlayer <> object Binding.became
         -- One occurrence per damaged permanent. A whole batch stamps no
@@ -837,7 +839,7 @@ postEventView board atEvent gs oid = case Map.lookup oid board of
 -- `victim`, paired with who controlled it. Read off `board`, the event's
 -- CR 603.10 sample, never last known information: the CR 704.5g destruction of
 -- a trampler that traded with its blocker is a LATER event
--- (data/scenarios/initiative).
+-- (data/scenarios/initiative's "a trampler that trades with its blocker").
 combatDamagerOn :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameEvent.GameEvent -> Maybe (ObjectId.ObjectId, PlayerId.PlayerId)
 combatDamagerOn board victim event = case event of
   GameEvent.DamageDealt ev
@@ -1028,7 +1030,8 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- A Self subject's entrant IS the bearer. It binds the host it entered attached
 -- to as the trigger is placed, so a copy finds it even once the Aura has moved
 -- on (Infinite Reflection's ruling, 2012-05-01), and by CR 608.2h's record
--- where CR 704.5m buried the Aura first (data/scenarios/copy).
+-- where CR 704.5m buried the Aura first
+-- (data/scenarios/copy/cr-608-2h-infinite-reflection-buried-before-its-trigger-copies-its-dead-host.json).
 --
 -- A Matching subject binds the entrant, creature or not: whether it can RECEIVE
 -- what the payload does is the payload's question (CR 120.1a). A OneOrMore
@@ -1279,8 +1282,9 @@ reseatDefendingPlayer moved seat gs =
 
 -- Whether attackBindings' "that player" is CR 508.5's defending player, who
 -- moves with the attack. A trigger on attacking a PLAYER (CR 508.3a) names the
--- one announced instead (CR 508.7a). The AnyOf and Permanent arms are
--- regression fences: no card reading "that player" writes either.
+-- one announced instead (CR 508.7a; Kaalia of the Vast's ruling, 2020-08-07).
+-- The AnyOf and Permanent arms are regression fences: no card reading "that
+-- player" writes either.
 namesDefendingPlayer :: TriggerCondition.TriggerCondition -> Bool
 namesDefendingPlayer condition = case condition of
   TriggerCondition.AnyOf conditions -> Foldable.any namesDefendingPlayer conditions
@@ -1333,17 +1337,17 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
   TriggerSource.OfObject source -> maybe id Binding.setThatAbility (AbilityTriggered.stackObject record) (Binding.setBecame source (Binding.setTriggerPlayer (AbilityTriggered.controller record) Map.empty))
 
 -- The slots eventBindings stamps for EVERY event a condition admits: the floor.
--- The card lint reads it (Parun.AbilitySlotLintSpec): an effect naming a slot
--- its condition does not bind would place its trigger, miss the lookup and
--- silently do nothing.
+-- The card lint reads it (Parun.AbilitySlotLintSpec's "every slot a triggered
+-- ability reads"): an effect naming a slot its condition does not bind would
+-- place its trigger, miss the lookup and silently do nothing.
 --
 -- Exhaustive with no wildcard: defaulting a new CONDITION to "binds nothing"
 -- would silently un-lint whatever slot it binds.
 --
 -- A parallel statement of eventBindings, kept in agreement by a test
--- (Parun.LeavesTriggerSpec): deriving it would mean fabricating a GameEvent per
--- condition. It classifies a CR 603 trigger condition, never an ability's
--- payload.
+-- (Parun.LeavesTriggerSpec's "names exactly the keys"): deriving it would mean
+-- fabricating a GameEvent per condition. It classifies a CR 603 trigger
+-- condition, never an ability's payload.
 eventBindingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlots cond = case cond of
   -- CR 309.4c names only the room, which is in the condition.
@@ -1498,7 +1502,7 @@ eventBindingSlots cond = case cond of
   TriggerCondition.RoomFullyUnlocked _ -> Set.empty
   -- The INTERSECTION: a slot only one branch binds would be looked up on an
   -- event the other matched, silently doing nothing. The empty list matches no
-  -- event, and no card writes one (Parun.CardSpec).
+  -- event, and no card writes one (Parun.CardSpec's modal lint).
   TriggerCondition.AnyOf conditions -> case fmap eventBindingSlots conditions of
     [] -> Set.empty
     slots : rest -> Foldable.foldl' Set.intersection slots rest
@@ -1591,7 +1595,7 @@ stateBindingSlots cond = case cond of
 -- for the reasons leavesSlots gives.
 --
 -- A WILDCARD is safe here: defaulting to "nothing extra" only makes the lint
--- STRICTER (Parun.LeavesTriggerSpec).
+-- STRICTER (Parun.LeavesTriggerSpec's "together name every key").
 eventBindingSlotsSometimes :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlotsSometimes cond = case cond of
   -- The host a Self entrant entered attached to: entersSlots has it.

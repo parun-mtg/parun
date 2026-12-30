@@ -139,7 +139,7 @@ data TriggerCondition
     SelfHalfUnlocked CardName.CardName
   | -- | CR 709.5i: a permanent became fully unlocked, by a player in the relation.
     --
-    -- (data/scenarios/room)
+    -- (data/scenarios/room's "is the player who unlocked")
     RoomFullyUnlocked PlayerRelation.PlayerRelation
   | -- | CR 603.1b: any of these fires it; Parun.CardSpec forbids a StateIs or AnyOf inside.
     AnyOf [TriggerCondition]
@@ -160,7 +160,8 @@ data TriggerCondition
   | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed or saddled, or became crewed.
     --
     -- An intervening "if" counts Parun.Engine.Binding.crewers, only the
-    -- creatures that paid for this activation (data/scenarios/crew).
+    -- creatures that paid for this activation (data/scenarios/crew's "a second
+    -- crewing this turn").
     Crews CrewRole.CrewRole
   | -- | CR 603.10a: permanents were sacrificed, the CR 701.21a action and not the zone change.
     PermanentSacrificed SacrificeTrigger.SacrificeTrigger
@@ -204,7 +205,7 @@ data TriggerCondition
     Visit
   | -- | CR 705.2: a player won or lost a coin flip; one nobody wins or loses matches neither.
     --
-    -- (data/scenarios/card-trigger)
+    -- (data/scenarios/card-trigger's "a winnerless flip fires neither")
     FlipsCoin CoinFlipTrigger.CoinFlipTrigger
   | -- | CR 702.170a / 702.170c: the bearer became plotted, watched for from exile.
     SelfBecomesPlotted

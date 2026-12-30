@@ -21,7 +21,7 @@ data ActOnPermanents = MkActOnPermanents
     --
     -- Evaluated against the ENTERING permanent after the choice is made, so it
     -- may name Parun.Engine.Binding.devouredThisWay
-    -- (data/scenarios/replacement).
+    -- (data/scenarios/replacement's "devour X puts the devoured count").
     each :: Quantity.Quantity,
     -- | What is done to each: a sacrifice only to the controller's own (CR 701.21a).
     act :: EntryAct.EntryAct,

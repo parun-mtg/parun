@@ -248,7 +248,7 @@ action person who =
         Mood.Third -> Return.returns who : sacrifices : Pile.turns who : spoken
         -- What you may do and act on having done is read as a cost.
         Mood.Second -> Scope.rarely (Reference.laxly sacrifices) : spoken
-        Mood.Bare -> spoken
+        Mood.Bare -> spoken <> (case who of PlayerRef.InSlot _ -> [sacrifices]; _ -> [])
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
 -- tickets go by their symbols (CR 107.14, CR 107.17).

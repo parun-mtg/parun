@@ -1,9 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- Resolving a spell or ability (CR 608): modes, targets re-checked, the
--- clause-by-clause drive of Parun.Engine.Resolve.Effect, and the static slot
--- reading in Parun.Engine.Resolve.Slots. Both siblings are imported by callers
--- under the same Resolve alias.
+-- Resolving a spell or ability (CR 608). Callers import Resolve.Effect and
+-- Resolve.Slots under the same Resolve alias.
 module Parun.Engine.Resolve where
 
 import qualified Control.Monad as Monad
@@ -134,9 +132,9 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.Zone as Zone
 
--- CR 603.7: the delayed abilities an effect list ARMS, by name -- an AddMana's
--- spend trigger among them, which its payment arms (CR 106.6). An arm carrying
--- its own ability (ArmDelayedTrigger.ability) names nothing the card declares.
+-- CR 603.7: the delayed abilities an effect list ARMS, by name, an AddMana's
+-- spend trigger among them (CR 106.6). An arm carrying its own ability names
+-- nothing the card declares.
 armedAbilities :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Set.Set AbilityName.AbilityName
 armedAbilities effects =
   let named effect = case effect of
@@ -147,8 +145,7 @@ armedAbilities effects =
    in Set.fromList (Maybe.mapMaybe named effects)
 
 -- CR 603.7: armedAbilities narrowed to the arms gated to a later turn of the
--- arming controller's own -- "your next turn", or "that turn" for an extra turn
--- the controller takes.
+-- arming controller's own.
 onsetGatedAbilities :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Set.Set AbilityName.AbilityName
 onsetGatedAbilities effects =
   let named effect = case effect of
@@ -157,32 +154,26 @@ onsetGatedAbilities effects =
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe named effects)
 
--- Does this onset gate an ability to a later turn of its controller's own?
 namesOwnTurn :: Onset.Onset -> Bool
 namesOwnTurn onset = case onset of
   Onset.Immediately -> False
   Onset.FromNextTurnOf ref -> ref == Just (PlayerRef.Relative PlayerRelation.You)
   Onset.FromThatExtraTurn -> True
-  -- A combat phase of the turn under way.
   Onset.FromThatCombatPhase _ -> False
 
--- boundSlots over a whole effect list: the write half of the dataflow lint.
+-- The write half of the dataflow lint.
 definedSlots :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Set.Set SlotName.SlotName
 definedSlots = foldMap Slots.boundSlots
 
--- definedSlots' other half, one MODE at a time: the slot a CR 118.12 gate binds
--- as it is answered (Binding.gatePlayers, stamped by payGateAdmits). A mode
--- stating no gate binds nothing, so a card reading that name without offering a
--- resolution cost is still caught by the dataflow lint.
+-- definedSlots' other half: the slot payGateAdmits binds for a CR 118.12 gate.
+-- A mode stating no gate binds nothing, so the dataflow lint catches a card
+-- reading the name without one.
 gateDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
 gateDefinedSlots mode
   | Foldable.any (Maybe.isJust . Clause.payGate) (Mode.clauses mode) = Set.singleton Binding.gatePlayers
   | otherwise = Set.empty
 
--- gateDefinedSlots' twin for CR 603.5's "may": the seats that took it
--- (Binding.mayPlayers, stamped by exercises). A mode printing no "may" binds
--- nothing, so a card reading that name without an optional clause is still
--- caught by the dataflow lint.
+-- The same for CR 603.5's "may": the seats that took it (exercises).
 mayDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
 mayDefinedSlots mode =
   let isOptional o = case o of
@@ -193,30 +184,23 @@ mayDefinedSlots mode =
         else Set.empty
 
 -- The same for CR 608.2d's either-or: the seats whose announced branch is being
--- performed (Binding.facingPlayers, stamped by chosenBranch and, per CR 701.55d,
--- villainousPass), and the member a per-member one is considering
--- (OrElseLoop.slot). A mode printing no either-or binds nothing, so a card
--- reading either name outside one is still caught by the dataflow lint.
+-- performed (chosenBranch, villainousPass), and the member a per-member one is
+-- considering.
 orElseDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
 orElseDefinedSlots = foldMap (foldMap (Set.insert Binding.facingPlayers . foldMap (Set.singleton . OrElseLoop.slot) . OrElse.forEach) . Clause.orElse) . Mode.clauses
 
 -- CR 700.2d: run ONE chosen instance's clauses with its own namespace for the
--- slots its mode DEFINES mid-resolution -- Effect.MoveToZone's CR 400.7
--- incarnation, Effect.Create's minted tokens, Effect.Destroy's count, Effect
--- .PlaySubgame's loser. Modal.instanceSlot keeps the slots a mode DECLARES
--- apart; those are written under the name the card PRINTS, so a mode chosen
--- twice would have its second write land on the first's key and "different
--- targets may be chosen" would be unobservable for them.
+-- slots its mode DEFINES mid-resolution. Those are written under the name the
+-- card PRINTS, so a mode chosen twice would have its second write land on the
+-- first's key.
 --
 -- A SWAP around the instance rather than a rename at each write, because some
--- readers of a defined slot go to the live bindings by the printed name instead
--- of through Modal.instanceView. Observable where an instance's define is SKIPPED
--- and its read still runs: data/scenarios/modal's "CR 700.2d the second copy of a mode
--- whose target is gone defines no object of its own" proves it.
+-- readers of a defined slot go to the live bindings by the printed name, not
+-- through Modal.instanceView (data/scenarios/modal's "the second copy of a mode
+-- whose target is gone").
 --
--- The instance's own writes win over what was stashed (Map.union's left bias),
--- which keeps occurrence 0, whose instanceSlot name IS the printed one, writing
--- where it always did.
+-- The instance's own writes must win over the stash (Map.union's left bias):
+-- occurrence 0's instanceSlot name IS the printed one.
 withDefinedSlots :: ObjectId.ObjectId -> ModeInstance.ModeInstance -> Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game a -> Game.Type.Game a
 withDefinedSlots holder mi mode action =
   let defined = definedSlots (Foldable.toList (Mode.allEffects mode))
@@ -229,18 +213,15 @@ withDefinedSlots holder mi mode action =
           State.modify' (putBindings holder (Map.union (Map.mapKeys (Modal.instanceSlot mi) inner) outer))
           pure result
 
--- withDefinedSlots' first half: lift `names` off `holder`'s bindings, answering
--- what was under them. A holder that has ceased carries nothing to lift and
--- takes nothing back (Map.adjust is silent on a missing key), which is the same
--- answer CR 730.5's detached bindings give the rest of this module.
+-- Lift `names` off `holder`'s bindings, answering what was under them; nothing
+-- for a holder that has ceased.
 takeBindings :: ObjectId.ObjectId -> Set.Set SlotName.SlotName -> GameState.GameState -> (Map.Map SlotName.SlotName Binding.Type.Binding, GameState.GameState)
 takeBindings holder names gs =
   let taken = maybe Map.empty (flip Map.restrictKeys names . Object.bindings) (Game.lookupObject holder gs)
       put obj = obj {Object.bindings = Map.withoutKeys (Object.bindings obj) names}
    in (taken, gs {GameState.objects = Map.adjust put holder (GameState.objects gs)})
 
--- takeBindings' inverse: put `bindings` back onto `holder`, preferring them to
--- whatever shares a key.
+-- takeBindings' inverse, preferring `bindings` to whatever shares a key.
 putBindings :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> GameState.GameState
 putBindings holder bindings gs =
   let put obj = obj {Object.bindings = Map.union bindings (Object.bindings obj)}
@@ -252,8 +233,7 @@ putBindings holder bindings gs =
 offeredMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 offeredMode oid idx gs = Monad.mplus (resolvingMode oid idx gs) (Projection.spellFaceOf oid gs >>= Modal.modeAtIndex idx . Face.spell)
 
--- | The mode at this index of what resolves as it reads now: a spell's through
--- 'Slots.modesOf', an ability's off its own modal (Stack.resolveOneWith's reads).
+-- | The mode at this index of what resolves, as it reads now.
 resolvingMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 resolvingMode oid idx gs =
   let spell =
@@ -272,23 +252,20 @@ resolvingMode oid idx gs =
         Just (Source.OfEmblem _) -> Nothing
         Nothing -> Nothing
 
--- CR 405.4: who controls a SPELL on the stack -- both CR 608.2b's legality
--- perspective and the effects' execution, which must name the same player. The
--- player who CAST it, stamped at CR 601.2a's move, but read THROUGH the
--- projection because CR 613.1b's layer 2 can override it (CR 109.4).
+-- CR 405.4: who controls a SPELL on the stack, for CR 608.2b's legality and the
+-- effects' execution alike. Read THROUGH the projection, since layer 2 can
+-- override the caster (CR 613.1b, 109.4).
 spellController :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId
 spellController obj oid gs = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid gs)
 
 -- CR 608.2b: are ALL of this spell's targets illegal? Reserved slots are not
--- targets and are vacuously legal. Shared with the Aura path in
--- Parun.Engine.Stack, so the two cannot drift.
+-- targets and are vacuously legal.
 --
 -- A spell that became a copy of a card announced nothing (CR 707.2,
--- Object.unannounced), so each slot whose text fixes a count and that CR
--- 707.10c's re-choice left empty is an instance of "target" with no legal
--- target (Transcantation's ruling). Only then: a slot CR 601.2c let the caster
--- skip (awaken's, cast without awaken) is no target at all. The scenario "CR
--- 608.2b a Transcantated spell left with no target doesn't resolve" proves it.
+-- Object.unannounced), so each slot whose text fixes a count and that
+-- CR 707.10c's re-choice left empty has no legal target (Transcantation's
+-- ruling). Only then: a slot CR 601.2c let the caster skip is no target at all
+-- (data/scenarios/copy's "a Transcantated spell left with no target").
 targetsAllIllegal :: ObjectId.ObjectId -> GameState.GameState -> Bool
 targetsAllIllegal oid gs = case Game.lookupObject oid gs of
   Nothing -> False
@@ -299,18 +276,14 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
           chosen = Binding.targetsOf (Object.bindings obj)
           legalSlot slot recipients = case Map.lookup slot slots of
             Nothing -> recipients
-            -- CR 608.2b's perspective is the SPELL's controller (CR 405.4).
             Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           unaimed = if Object.unannounced obj then Map.withoutKeys (Set.empty <$ Map.mapMaybe Target.fixedCount slots) (Map.keysSet chosen) else Map.empty
        in fizzles slots (Map.union legal unaimed)
 
 -- CR 608.2b: given each slot's still-legal targets, are ALL of them illegal?
--- Measured on the slots FILLED rather than declared (CR 115.6), and only on the
--- slots that count: a reserved binding is no target, and a slot whose card says
--- it still resolves (CR 101.1, IllegalTarget.StillResolves) is left out. The
--- scenario "Gilded Drake still resolves and is sacrificed when its target
--- becomes illegal" proves the second.
+-- Measured on the slots FILLED rather than declared (CR 115.6), leaving out
+-- reserved bindings and a slot whose card says it still resolves (CR 101.1).
 --
 -- Unprinted: a StillResolves slot beside another target slot, or on a spell.
 -- Beside a Removes slot whose target became illegal, this would remove an
@@ -325,13 +298,12 @@ fizzles slots legal =
       targeted = Map.restrictKeys legal (Map.keysSet (Map.filter counts slots))
    in not (Map.null targeted) && Foldable.all Set.null (Map.elems targeted)
 
--- CR 608.2: re-validate every filled slot (CR 608.2b), then run the effects in
--- order, each skipping a slot whose target is illegal, and move the spell to
--- its owner's graveyard (CR 608.2n).
+-- CR 608.2: re-validate every filled slot (CR 608.2b), run the effects in
+-- order, and move the spell off the stack (CR 608.2n).
 --
 -- The bindings are re-read before EACH effect (CR 608.2c), so a slot DEFINED
--- mid-resolution is visible to a later one; target-slot legality stays fixed at
--- the start. `runSubgame` is the injected nested-game runner.
+-- mid-resolution is visible to a later one; target legality stays fixed at the
+-- start.
 resolveSpellWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Game.Type.Game ()
 resolveSpellWith runSubgame oid = do
   gs <- State.get
@@ -340,47 +312,33 @@ resolveSpellWith runSubgame oid = do
     Just obj -> case Projection.spellFaceOf oid gs of
       Nothing -> pure ()
       Just face ->
-        -- CR 608.2b/700.2c: re-validate only the CHOSEN modes' slots.
         let chosenSelection = Binding.modesOf (Object.bindings obj)
             slots = Slots.targetSlotsOf obj oid gs face
             -- CR 700.2d: the slots the MODES own, the spliced text's among them
-            -- (CR 702.47d) -- `slots` minus CR 303.4a's enchant slot. The spliced
-            -- half is a REGRESSION FENCE: no effect names a slot under its
-            -- suffixed name, so leaving it in an instance's view is unobserved.
+            -- (CR 702.47d): `slots` minus CR 303.4a's enchant slot. No test
+            -- observes the spliced half.
             modeOwnedSlots = Map.union (Modal.modesTargetSlots chosenSelection (Face.spell face)) (Game.splicedTargetSlots obj gs)
             legalSlot slot recipients = case Map.lookup slot slots of
-              -- CR 608.2b is about TARGETS. A slot declaring none is a RESERVED
-              -- binding and was never targeted; CR 702.26b still applies to it.
-              -- Kept because the CR states it: no test observes this arm, only
-              -- resolveModesWith's twin.
+              -- A slot declaring no target is a RESERVED binding, never
+              -- illegal; CR 702.26b still applies to it. No test observes this
+              -- arm, only resolveModesWith's twin.
               Nothing -> Phasing.existing gs recipients
-              -- Per RECIPIENT and not per slot (CR 608.2b): the slot's surviving
-              -- targets are still affected.
+              -- Per RECIPIENT and not per slot (CR 608.2b).
               Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
          in if targetsAllIllegal oid gs
               then Event.changeZone (Resolve.Effect.settleWith runSubgame) oid Zone.Graveyard
               else do
                 let effectController = spellController obj oid gs
-                -- CR 702.174j's spell ability, ahead of everything else the card
-                -- says: "the effect of a gift ability always happens before any
-                -- other spell abilities of the card". Ahead of ascend's line
-                -- below is a REGRESSION FENCE -- no printing carries both
-                -- keywords.
+                -- CR 702.174j: the gift comes before the card's other text. No
+                -- printing observes its place ahead of ascend.
                 giftOnSpellResolution runSubgame oid effectController
-                -- CR 702.131a's spell ability, ahead of the modes: ascend is
-                -- printed above the card's other text, and CR 608.2c follows a
-                -- spell's instructions in printed order -- Secrets of the Golden
-                -- City's "if you have the city's blessing, draw three cards
-                -- instead" reads the mark this line may just have granted.
+                -- CR 702.131a, ahead of the modes: ascend is printed above the
+                -- card's other text, which may read the mark (CR 608.2c).
                 PlayerDesignation.ascendOnSpellResolution oid effectController
                 Foldable.for_ (Slots.modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
                   let idx = ModeInstance.index mi
-                      -- CR 608.2c's printed order, and the lookup CR 608.2d's
-                      -- either-or reads its SIBLING back out of.
                       indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
                       applyOne began eff = do
-                        -- Re-read the live bindings for THIS effect: a prior
-                        -- PlaySubgame may have bound its winner slot.
                         bindingsNow <- State.gets (liveBindings obj oid)
                         let chosenNow = Binding.targetsOf bindingsNow
                             legalNow = Map.mapWithKey legalSlot chosenNow
@@ -390,11 +348,10 @@ resolveSpellWith runSubgame oid = do
                           (Resolution.ofSource oid effectController (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) legalNow))
                           (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) chosenNow)
                           eff
-                      -- CR 701.55d's per-player limb, the callback villainousPass
-                      -- drives. Everything it reads is re-read HERE rather than
-                      -- taken from the fold's own snapshot, which is the whole
-                      -- point of rule 701.55d: a later chooser's limb runs against
-                      -- the board an earlier chooser's limb left.
+                      -- CR 701.55d's per-player limb, for villainousPass.
+                      -- Everything it reads is re-read HERE, since a later
+                      -- chooser's limb runs against the board an earlier
+                      -- chooser's left.
                       performLimb limbIdx facing (answers, ran) = case lookup limbIdx indexedClauses of
                         Nothing -> pure (answers, ran)
                         Just limb -> do
@@ -419,48 +376,40 @@ resolveSpellWith runSubgame oid = do
                           Monad.when (admitted && not (clauseRunsWithOffer limb)) act
                           after <- State.get
                           pure (answers2, recordTaken limb admitted before after limbIdx ran)
-                  -- CR 608.2e's clause is the unit all four gates cover, so each
-                  -- is asked once per clause. The fold carries this mode
-                  -- INSTANCE's CR 118.12 answers and the clauses whose
-                  -- instructions ran, per instance because CR 700.2d makes a mode
-                  -- chosen twice make its offer twice.
+                  -- CR 608.2e: each gate is asked once per clause. The fold
+                  -- carries this mode INSTANCE's CR 118.12 answers and the
+                  -- clauses whose instructions ran, since a mode chosen twice
+                  -- makes its offer twice (CR 700.2d).
                   foldActions_
                     (Resolve.Effect.settleWith runSubgame)
                     ( \(answers, picked, ran) (cIdx, clause) -> do
-                        -- CR 118.12's "If you do" first: a clause hanging off one
-                        -- the fold has not recorded is skipped entirely, so no
-                        -- later gate raises a prompt whose answer cannot matter.
+                        -- CR 118.12's "If you do" first, so no later gate
+                        -- raises a prompt whose answer cannot matter.
                         let hangs = IfTaken.Engine.holds ran clause
                         -- CR 701.46a's printed "if" next, against the LIVE
-                        -- bindings (CR 608.2c): a slot an earlier clause DEFINED
-                        -- is part of the state this one is read against, and the
-                        -- re-read adds only defined slots. A REGRESSION FENCE --
-                        -- mutating this half back leaves the suite green.
+                        -- bindings (CR 608.2c), which hold the slots an earlier
+                        -- clause DEFINED. No test observes that here.
                         gateBindings <- State.gets (liveBindings obj oid)
                         gated <- if hangs then gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (gateTargets slots legalSlot gateBindings)) gateBindings clause else pure False
-                        -- CR 603.5 / 608.2d: then the printed "may", against the
-                        -- SAME live bindings CR 608.2b's filter is applied to, so
-                        -- a clause whose every read is dead is not asked about.
+                        -- CR 603.5 / 608.2d: then the printed "may", against
+                        -- the SAME live bindings, so a clause whose every read
+                        -- is dead is not asked about.
                         let legalNowForMay = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                             boundNowForMay = Map.keysSet (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (Monad.void gateBindings))
-                        -- CR 608.2d's "or" next, and BEFORE the "may": Twiddle
-                        -- prints one "may" over the pair, so a branch a player
-                        -- did not announce has no "may" left to offer THEM.
+                        -- CR 608.2d's "or" BEFORE the "may": Twiddle prints one
+                        -- "may" over the pair, so a branch a player did not
+                        -- announce has no "may" left to offer.
                         --
                         -- A branch is on offer only if its own printed "if"
-                        -- holds (CR 701.46a) and its instruction can be carried
-                        -- out at all (CR 608.2d). The scenario "Green Sun's
-                        -- Twilight with X below 5 ... asking no destination"
-                        -- proves the condition half.
+                        -- holds (CR 701.46a) and it can be carried out
+                        -- (CR 608.2d).
                         let eligible i = case lookup i indexedClauses of
                               Nothing -> pure False
                               Just sibling -> do
                                 held <- gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (gateTargets slots legalSlot gateBindings)) gateBindings sibling
                                 State.gets (\gsNow -> held && not (Common.clauseIsImpossible Feasibility.AsOption (Resolution.ofSource oid effectController legalNowForMay) gsNow sibling))
-                        -- CR 701.55d's exception to rule 608.2e, ahead of the
-                        -- ordinary either-or: a villainous pair is chosen AND
-                        -- performed for one player before the next player is
-                        -- asked, so the whole pair happens here and the sibling's
+                        -- CR 701.55d, ahead of the ordinary either-or: the
+                        -- whole villainous pair happens here, and the sibling's
                         -- own arrival finds it already answered.
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
@@ -470,12 +419,12 @@ resolveSpellWith runSubgame oid = do
                             (announced, committed, picked2) <- if gated then chosenBranch runSubgame (Resolution.ofSource oid effectController legalNowForMay) idx cIdx eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
-                                  -- CR 118.12: the "may" and the cost paid on resolution, in
-                                  -- printed order (mayAndGate). The payer and the cost are read
-                                  -- against the live bindings (CR 608.2c) under CR 608.2b's
-                                  -- single re-validation, projected into THIS instance's view
-                                  -- (CR 700.2d) after legality is decided, since deciding it
-                                  -- after the rename would miss in `slots`.
+                                  -- CR 118.12: the "may" and the cost, in
+                                  -- printed order (mayAndGate), read against
+                                  -- the live bindings (CR 608.2c). Projected
+                                  -- into THIS instance's view (CR 700.2d) after
+                                  -- legality is decided: after the rename,
+                                  -- legality would miss in `slots`.
                                   let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
@@ -515,22 +464,16 @@ resolveSpellWith runSubgame oid = do
                 encoded <- if exiled then pure True else applyCipher (Resolve.Effect.settleWith runSubgame) oid effectController
                 Monad.unless encoded (finishSpell (Resolve.Effect.settleWith runSubgame) oid face effectController)
 
--- CR 702.174b's instant-and-sorcery half: a SPELL ability, performed here as the
--- spell resolves since Parun.Engine.Keyword mints none. The keyword and the card
--- types are read off the PROJECTION (CR 613.1f, 613.1d).
+-- CR 702.174b's instant-and-sorcery half: a SPELL ability, performed here since
+-- Parun.Engine.Keyword mints none. The keyword and the card types are read off
+-- the PROJECTION (CR 613.1f, 613.1d).
 --
--- The type test is a REGRESSION FENCE: Stack's resolve dispatches on the printed
--- face, so no permanent spell reaches this line. So is the position ahead of the
--- modes (CR 702.174j): no gift printing's own text can observe the gift's
--- product.
+-- No test observes the type test or the position ahead of the modes
+-- (CR 702.174j).
 --
--- One gift per PROMISED INSTANCE the spell still HAS, each to the opponent its
--- own promise named (Projection.keywordInstances; CR 611.3a). Effect.GiveGift
--- follows once per spell, however many gifts it promised (CR 702.174c). A copy of
--- a promised spell gives the gift again (CR 707.2).
---
--- Both slot maps are the SPELL's own bindings: the effect targets nothing, and
--- reads only CR 113.7a's `self`.
+-- One gift per PROMISED INSTANCE the spell still HAS (CR 611.3a), a copy's
+-- included (CR 707.2). Effect.GiveGift follows once per spell, however many
+-- gifts it promised (CR 702.174c).
 giftOnSpellResolution :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 giftOnSpellResolution runSubgame oid controller = do
   gs <- State.get
@@ -547,23 +490,15 @@ giftOnSpellResolution runSubgame oid controller = do
     Foldable.for_ gifts give
     Resolve.Effect.applyEffectWith runSubgame (Resolution.ofSource oid controller slots) slots Effect.GiveGift
 
--- CR 702.50a's two SPELL abilities, performed as the last part of the spell's
--- resolution and ahead of finishSpell's move.
---
--- Here rather than in finishSpell, whose riders are all REPLACEMENTS over the
--- move (CR 614.1a). A countered or fizzled spell never reaches this line (CR
--- 702.50b).
---
--- The keyword is read off the PROJECTION, reboundApplies' reading of CR 613.1f.
+-- CR 702.50a's two SPELL abilities, performed last but ahead of finishSpell's
+-- move. A countered or fizzled spell never reaches this line (CR 702.50b). The
+-- keyword is read off the PROJECTION (CR 613.1f).
 applyEpic :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 applyEpic oid controller = do
   gs <- State.get
   Monad.when (Keyword.Engine.hasEpic (Map.keysSet (Projection.keywordsOf oid gs))) $ do
-    -- Rule 702.50a's FIRST ability, as the stored player effect Silence's opcode
-    -- stores (CR 611.1 / 613.11), with Expiry.Never for "for the rest of the
-    -- game" and CR 109.5's "you" -- the spell's controller as it resolved --
-    -- baked in as the seat. Scoped rather than Named: no slot was
-    -- targeted, so there is nothing of CR 601.2c's to bake.
+    -- CR 702.50a's FIRST ability, as a stored player effect (CR 611.1 / 613.11)
+    -- whose "you" is the spell's controller as it resolved (CR 109.5).
     State.modify' $ \g ->
       let (ts, g1) = Game.freshTimestamp g
           active =
@@ -580,16 +515,14 @@ applyEpic oid controller = do
                 ActivePlayerEffect.slots = Map.empty
               }
        in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.playerEffects = active : StoredEffects.playerEffects (GameState.stored g1)}}
-    -- Rule 702.50a's SECOND ability. The spell is still on the stack here, so
-    -- the object is filed in Snapshots.stackArchive for Effect.CopyStackObject
-    -- to find once CR 400.7 has deleted this id. Its copiable snapshot is
-    -- without epic, so the copy arms no second copier. The object's own
-    -- bindings ride along, and with them CR 707.10's decisions:
-    -- Parun.CastSpec's Eternal Dominion cases prove the copy keeps the spell's
-    -- target.
+    -- CR 702.50a's SECOND ability. The object is filed in
+    -- Snapshots.stackArchive for Effect.CopyStackObject to find once CR 400.7
+    -- has deleted this id. Its copiable snapshot is without epic, so the copy
+    -- arms no second copier. The object's own bindings ride along, and with
+    -- them CR 707.10's decisions (Parun.CastSpec's Eternal Dominion cases).
     --
     -- Expiry.Never is what makes the delayed entry repeat: one carrying an
-    -- expiry is never spent (Parun.Engine.Event.Trigger).
+    -- expiry is never spent.
     Foldable.for_ (Game.lookupObject oid gs) $ \obj ->
       let archived = obj {Object.bindings = Binding.setCopy (Keyword.Engine.withoutEpic (Event.copiedSnapshot oid gs)) (Object.bindings obj)}
        in State.modify' $ \g ->
@@ -606,14 +539,12 @@ applyEpic oid controller = do
               (Just Expiry.Type.Never)
               g {GameState.snapshots = (GameState.snapshots g) {Snapshots.stackArchive = Map.insert oid archived (Snapshots.stackArchive (GameState.snapshots g))}}
 
--- CR 702.192a: file the resolving spell's names under its controller in
--- History.resolvedNames, answering whether none of them was there already.
+-- CR 702.192a: file the resolving spell's names under its controller, answering
+-- whether none of them was there already.
 --
--- Called from both of CR 608's resolving roads, here and Parun.Engine.Stack (CR
--- 608.3), and from neither fizzle. The names come off the PROJECTION, so a copy
--- of another spell (CR 707.2) files the copied name. The permanent road is a
--- REGRESSION FENCE: no permanent card in data/cards/ shares a paradigm card's
--- name.
+-- Called from both of CR 608's resolving roads, here and Parun.Engine.Stack
+-- (CR 608.3), and from neither fizzle. The names come off the PROJECTION, so a
+-- copy files the copied name (CR 707.2). No test observes the permanent road.
 noteResolved :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game Bool
 noteResolved oid controller = do
   gs <- State.get
@@ -622,18 +553,17 @@ noteResolved oid controller = do
   State.put gs {GameState.history = (GameState.history gs) {History.resolvedNames = Map.insertWith Set.union controller names (History.resolvedNames (GameState.history gs))}}
   pure (Set.disjoint names earlier)
 
--- CR 702.192a's two SPELL abilities, performed as the last part of the spell's
--- resolution in applyEpic's place: the delayed ability, armed only on the first
--- resolution of the name (`firstOfName`), and "exile this spell".
+-- CR 702.192a's two SPELL abilities, performed last: the delayed ability, armed
+-- only on the first resolution of the name (`firstOfName`), and "exile this
+-- spell".
 --
 -- Answers whether the spell left the stack, so finishSpell's move is skipped. A
--- copy (CR 707.12's) is exiled too, and CR 704.5e then ends it.
+-- copy is exiled too, and CR 704.5e then ends it.
 --
--- The keyword is read off the PROJECTION. The ability is armed with
--- Expiry.Never, epic's reason, and binds this id for Keyword.paradigmCopy to
--- find in Snapshots.stackArchive.
--- data/scenarios/echocasting-symposium-has-its-target-player-create-a-copy-of-your-creature.json
--- proves it.
+-- The keyword is read off the PROJECTION. Expiry.Never makes the ability
+-- repeat, and it binds this id for Keyword.paradigmCopy to find in
+-- Snapshots.stackArchive
+-- (echocasting-symposium-has-its-target-player-create-a-copy-of-your-creature).
 applyParadigm :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Bool -> Game.Type.Game Bool
 applyParadigm settle oid controller firstOfName = do
   gs <- State.get
@@ -655,17 +585,13 @@ applyParadigm settle oid controller firstOfName = do
       Event.changeZone settle oid Zone.Exile
       pure True
 
--- CR 702.99a's spell ability, performed as the last part of resolution in
--- applyEpic's place. Answers whether the card left the stack, so finishSpell's
--- move is skipped and no buyback or rebound row is installed over it.
+-- CR 702.99a's spell ability, performed last. Answers whether the card left the
+-- stack, so finishSpell's move is skipped and no buyback or rebound row is
+-- installed over it.
 --
 -- The keyword is read off the PROJECTION. "Represented by a card" is
--- Source.OfCard: CR 707.12's cast copy (Source.OfCardCopy) and CR 707.10's
--- spell copy are not cards, so a copy cast by the granted trigger is never
--- encoded again.
---
--- The creature is CHOSEN, not targeted (CR 115.1), read through the projection,
--- so an animated land qualifies.
+-- Source.OfCard alone: a cast copy (CR 707.12) or a spell copy (CR 707.10) is
+-- not a card, so is never encoded again.
 applyCipher :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game Bool
 applyCipher settle oid controller = do
   gs <- State.get
@@ -682,54 +608,48 @@ applyCipher settle oid controller = do
     Nothing -> pure False
     Just chosen -> do
       landed <- Event.changeZoneReturning settle oid Zone.Exile
-      -- CR 702.99b: the link is filed only where the card reached exile; a
-      -- replacement that sent it elsewhere leaves nothing encoded.
+      -- CR 702.99b: filed only where the card reached exile, not where a
+      -- replacement sent it elsewhere.
       State.modify' $ \g ->
         let arrived = filter (\x -> Set.member x (GameState.exile g)) (Foldable.toList landed)
          in g {GameState.links = (GameState.links g) {Links.encoded = Foldable.foldr (\x -> Map.insert x chosen) (Links.encoded (GameState.links g)) arrived}}
       pure (not (Foldable.null landed))
 
 -- CR 608.2n / 702.27a / 702.88a / 716.3d / 721.3d: where the spell goes as the
--- last part of its resolution -- its owner's graveyard, unless one of four riders
--- replaces that move: buyback's owner's hand, rebound's exile, the Adventure's
--- exile, or the Omen's shuffle into its owner's library.
+-- last part of its resolution: its owner's graveyard, unless buyback, rebound,
+-- the Adventure's exile or the Omen's shuffle replaces that move.
 --
--- Reached only from the RESOLVING path (CR 608.2b). What a rider leaves BEHIND is
+-- Only for a spell that RESOLVES (CR 608.2b). What a rider leaves BEHIND is
 -- written onto the id the move RETURNS (CR 400.7).
 --
--- The Adventure and Omen riders are keyed on the CHOSEN FACE's spell type (CR
--- 205.3k), read off Projection.spellFaceOf so a copy asks of the copy (CR 707.2,
--- 716.3c, 721.3c); buyback's on the record Parun.Engine.Cast.stampBoughtBack
--- wrote; rebound's on `reboundApplies`.
+-- The Adventure and Omen riders are keyed on the CHOSEN FACE's spell type, read
+-- off Projection.spellFaceOf so a copy asks of the copy (CR 707.2, 716.3c,
+-- 721.3c).
 --
--- All four rewrites are INSTALLED as rows (Replacement.installSpellMoveRow) so CR
--- 616.1's loop orders them against every other row on the move. Rebound's delayed
--- ability and the Adventure's play permission are armed after the move, only
--- where Replacement.rowApplied says that row moved the card (CR 614.6).
+-- All four rewrites are INSTALLED as rows so CR 616.1's loop orders them
+-- against every other row on the move. Rebound's delayed ability and the
+-- Adventure's play permission are armed after the move, only where
+-- Replacement.rowApplied says that row moved the card (CR 614.6).
 finishSpell :: Settle.Settle -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> PlayerId.PlayerId -> Game.Type.Game ()
 finishSpell settle oid face controller =
   let -- Mint one of CR 608.2n's riders when its rule's own condition holds, keeping
       -- the timestamp that identifies the row to Replacement.rowApplied.
       rowWhen holds install = if holds then fmap Just (State.state (install oid controller)) else pure Nothing
       -- CR 702.88a's two conditions. The keyword is read off the PROJECTION and
-      -- not off `face`, so a spell granted rebound by an effect rebounds and
-      -- one stripped of it does not (CR 613.1f). The zone is Object.castFrom's,
-      -- Nothing for a copy put on the stack rather than cast (CR 707.10).
+      -- not off `face` (CR 613.1f). The zone is Object.castFrom's, Nothing for
+      -- a copy not cast (CR 707.10).
       --
-      -- "YOUR hand" (CR 109.5) is proved by
-      -- data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json.
+      -- "YOUR hand" (CR 109.5;
+      -- data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json).
       reboundApplies gs =
         Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
           && maybe False fromOwnHand (Game.lookupObject oid gs)
       fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.castFromPileOf obj == Just controller
-      -- Never for CR 716.3d's duration, as long as the card stays exiled: what ends
-      -- it is CR 400.7 -- leaving exile mints a new incarnation, and newIncarnation clears
-      -- the field.
+      -- For as long as the card stays exiled (CR 716.3d): leaving exile mints a
+      -- new incarnation, which clears the field (CR 400.7).
       permission newId =
-        -- CR 716.3d says nothing about mana, in either sense: neither CR
-        -- 118.14's rider nor CR 118.9's alternative cost, so the Adventure half
-        -- is cast for its printed cost. Its "that player may play it" counts no
-        -- plays.
+        -- CR 716.3d says nothing about mana, so the Adventure half is cast for
+        -- its printed cost, and it counts no plays.
         (ExilePlayPermission.defaultValue controller newId)
           { -- This IS rule 716.3d's permission, and so the one its next sentence
             -- excludes the Adventure half from.
@@ -738,8 +658,7 @@ finishSpell settle oid face controller =
    in do
         bought <- State.gets (maybe False Object.boughtBack . Game.lookupObject oid)
         Monad.when bought (State.modify' (snd . Replacement.installBuybackReturn oid controller))
-        -- CR 701.24a's shuffle is the Omen row's own rider, so rule 721.3d leaves
-        -- nothing to do after the move and its timestamp is not kept.
+        -- The Omen row shuffles by itself, so its timestamp is not kept.
         Monad.when (Card.isOmen face) (State.modify' (snd . Replacement.installOmenShuffle oid controller))
         rebounds <- State.gets reboundApplies
         reboundRow <- rowWhen rebounds Replacement.installReboundExile
@@ -748,12 +667,11 @@ finishSpell settle oid face controller =
         moved <- State.get
         let took = maybe False (\ts -> Replacement.rowApplied oid ts moved)
         Foldable.for_ landed $ \newId -> do
-          -- Rule 702.88a makes the delayed ability part of the SAME rewrite as the
-          -- exile, so it is armed only where that rewrite is what moved the card.
+          -- CR 702.88a: part of the SAME rewrite as the exile, so armed only
+          -- where that rewrite moved the card.
           Monad.when (took reboundRow) $
             State.modify' (\g -> Event.armDelayed DelayedKind.Ordinary Keyword.Engine.reboundUpkeep (Projection.delayedSnapshotOf newId g) newId (Game.acquisitionOf newId g) Nothing controller (Map.singleton Keyword.Engine.reboundSlot (Binding.toObject newId)) (Just TurnWindow.AnyTurn) Nothing g)
-          -- CR 716.3d's "for as long as that card remains exiled, that player may play
-          -- it", which is the same sentence as the exile it hangs off.
+          -- CR 716.3d, likewise.
           Monad.when (took adventureRow) . State.modify' $ \gs ->
             gs
               { GameState.objects =
@@ -762,15 +680,12 @@ finishSpell settle oid face controller =
 
 -- CR 608.2: the executor shared by an activated and a triggered ability on the
 -- stack, `srcId` being the effect source (CR 113.7) and `stackId` the ability
--- object's own id. The slots ARE the union of the chosen modes' own (CR
--- 700.2c).
+-- object's own id.
 --
 -- The bindings are re-read before EACH effect (CR 608.2c), but CR 608.2b's
 -- question is asked ONCE off the pre-fold snapshot: re-deriving the fizzle
 -- mid-fold would let a token a Create just minted rescue an ability whose every
 -- target is gone.
---
--- `runSubgame` is the injected nested-game runner (CR 730.1a, see #137).
 resolveModesWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
 resolveModesWith runSubgame stackId srcId modes = do
   before <- State.get
@@ -778,72 +693,57 @@ resolveModesWith runSubgame stackId srcId modes = do
   -- CR 607.2d: a choice the ability made for itself ends with it.
   State.modify' (Common.endOwnChoices stackId srcId before (Foldable.concatMap (Foldable.toList . Mode.allEffects . snd) modes))
 
--- resolveModesWith's resolution, short of ending the ability's own choices.
 resolveChosenModes :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
 resolveChosenModes runSubgame stackId srcId modes = do
   gs <- State.get
   case Game.lookupObject stackId gs of
     Nothing -> pure ()
     Just obj ->
-      -- CR 700.2d: instance-named, not printed-named: two instances of one
-      -- repeated mode fill two slots this union would otherwise collapse.
-      -- Modal.modeInstanceTargetSlots rewrites the slot names a pool and a
-      -- filter carry along with the key, so this is the same map CR 601.2c was
-      -- answered against. The "that player controls" atoms are baked here too,
-      -- since CR 608.2b re-judges each against the declaration CR 603.3d
-      -- offered; an ability whose environment binds no player leaves them
-      -- standing, admitting nothing.
+      -- CR 700.2d: instance-named, not printed-named, or two instances of one
+      -- repeated mode would collapse in this union. The "that player controls"
+      -- atoms are baked here too, since CR 608.2b re-judges each against the
+      -- declaration CR 603.3d offered; an ability whose environment binds no
+      -- player leaves them standing, admitting nothing.
       --
       -- Engine.placeBorne bakes and then renames, where this renames and then
       -- bakes; the bake never reads the names a mode DECLARES (Modal.ownSlot),
-      -- so the order does not matter. Parun.ModalSpec's "CR 700.2d a repeated
-      -- mode on a trigger keeps reading the trigger's own bound player" proves
-      -- the two paths agree.
+      -- so the order does not matter (Parun.ModalSpec's "a repeated mode on a
+      -- trigger keeps").
       let printedSlots = Target.bakeSlots (Binding.playerSlots (Object.bindings obj)) (Map.unions (fmap (uncurry Modal.modeInstanceTargetSlots) modes))
           -- CR 608.2b judges a "for each opponent" slot per copy it bound;
           -- instanceView folds the copies back under the printed name.
           slots = Target.boundCopies (Map.keysSet (Object.bindings obj)) printedSlots
           chosen = Binding.targetsOf (Object.bindings obj)
           legalSlot slot recipients = case Map.lookup slot slots of
-            -- CR 608.2b is about TARGETS. A slot declaring none is a RESERVED
-            -- binding and can never have become an illegal target; CR 702.26b
-            -- still applies to it
+            -- A slot declaring no target is a RESERVED binding, never illegal;
+            -- CR 702.26b still applies to it
             -- (docs/decisions/whether-a-phased-out-creature-connives-or-explores.md).
             Nothing -> Phasing.existing gs recipients
-            -- CR 608.2b: the perspective is the ABILITY's controller. `srcId`
-            -- stays the source (CR 113.7) and may well be gone -- exactly the
-            -- case this rule is about. Judged per RECIPIENT.
+            -- CR 608.2b, per RECIPIENT, for the ABILITY's controller. `srcId`
+            -- stays the source though it may be gone (CR 113.7).
             Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind stackId gs) (Slots.resolvingAbilityName stackId gs) (Slots.resolvingRequirements stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           removed = fizzles slots legal
-          -- CR 113.8 / 603.3a: stamped as Object.owner at the ability's creation
-          -- and never revisited, so a stolen permanent's later controller must
-          -- not override it.
+          -- CR 113.8 / 603.3a: stamped at the ability's creation, so a stolen
+          -- permanent's later controller must not override it.
           effectController = Object.owner obj
           resolutionWith targets = Resolution.MkResolution {Resolution.resolving = stackId, Resolution.source = srcId, Resolution.controller = effectController, Resolution.legal = targets}
           resolveOne (mi, mode) =
             withDefinedSlots stackId mi mode $
               let idx = ModeInstance.index mi
-                  -- CR 700.2d: this instance's slots under the names its mode
-                  -- prints, applied to both maps so they cannot disagree.
+                  -- CR 700.2d: applied to both maps so they cannot disagree.
                   instanceView :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
                   instanceView = Modal.instanceView printedSlots mi (Mode.targetSlots mode)
-                  -- CR 608.2c's printed order, and the lookup CR 608.2d's
-                  -- either-or reads its SIBLING back out of.
                   indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
                   applyOne began eff = do
-                    -- Re-read the LIVE bindings for THIS effect (CR 608.2c). Both
-                    -- maps come from the SAME bindings: `legalNow` is `chosenNow`
-                    -- with CR 608.2b's illegal recipients dropped, so re-reading one
-                    -- without the other would lose the bindings it just gained.
+                    -- Both maps must come from the SAME live bindings
+                    -- (CR 608.2c), or one loses what the other just gained.
                     bindingsNow <- State.gets (liveBindings obj stackId)
                     let chosenNow = Binding.targetsOf bindingsNow
                         legalNow = Map.mapWithKey legalSlot chosenNow
                     Resolve.Effect.applyEffectAsOf began runSubgame (resolutionWith (instanceView legalNow)) (instanceView chosenNow) eff
-                  -- CR 701.55d's per-player limb, the spell loop's twin: the
-                  -- callback villainousPass drives, re-reading the live bindings
-                  -- so a later chooser's limb runs against the board an earlier
-                  -- chooser's limb left.
+                  -- CR 701.55d's per-player limb, the spell loop's twin,
+                  -- re-reading the live bindings likewise.
                   performLimb limbIdx facing (answers, ran) = case lookup limbIdx indexedClauses of
                     Nothing -> pure (answers, ran)
                     Just limb -> do
@@ -871,41 +771,31 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   foldActions
                     (Resolve.Effect.settleWith runSubgame)
                     ( \(answers, picked, ran) (cIdx, clause) -> do
-                        -- CR 118.12's "If you do" first, off the same fold the spell
-                        -- path keeps. Proved on this path by
-                        -- data/scenarios/combat-cost's "CR 608.2c declining to return
-                        -- Aetherplasm skips the clause its 'If you do' hangs on".
+                        -- CR 118.12's "If you do" first, as in the spell loop
+                        -- (data/scenarios/combat-cost's "declining to return
+                        -- Aetherplasm").
                         let hangs = IfTaken.Engine.holds ran clause
-                        -- CR 701.46a's printed "if" next, read against `srcId` --
-                        -- the rule says "this permanent", which is also why
-                        -- `payGatePaid` is given `srcId`. Off the LIVE bindings of
-                        -- the STACK object (CR 608.2c), where this resolution's
-                        -- slots are bound (see bindSlot).
+                        -- CR 701.46a's printed "if" next, read against `srcId`,
+                        -- since the rule says "this permanent", but off the
+                        -- LIVE bindings of the STACK object (CR 608.2c), where
+                        -- this resolution's slots are bound.
                         gateBindings <- State.gets (liveBindings obj stackId)
                         gated <- if hangs then gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings clause else pure False
-                        -- CR 603.5 / 608.2d: then the printed "may", against the
-                        -- SAME live bindings CR 608.2b's filter is applied to, so a
-                        -- clause whose every read is dead is not asked about.
-                        -- Scoped to its own clause on this loop: Eccentric Farmer's
-                        -- declined return still mills, Parun.LibraryOrderSpec's "CR
-                        -- 608.2d whole card: Eccentric Farmer's declined return
-                        -- leaves the mill done".
+                        -- CR 603.5 / 608.2d: then the printed "may", as in the
+                        -- spell loop. It is scoped to its own clause
+                        -- (Parun.LibraryOrderSpec's Eccentric Farmer case).
                         let legalNowForMay = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                             boundNowForMay = Map.keysSet (instanceView (Set.empty <$ gateBindings))
-                        -- CR 608.2d's "or" next, and BEFORE the "may", with the
-                        -- branches FILTERED as in the spell loop. Proved on
-                        -- THIS loop by Parun.ResolveSpec's "CR 608.2d an
-                        -- untapped Piker leaves Teardrop Kami only its tap".
+                        -- CR 608.2d's "or" BEFORE the "may", with the branches
+                        -- filtered as in the spell loop (Parun.ResolveSpec's
+                        -- "an untapped Piker leaves Teardrop Kami").
                         let eligible i = case lookup i indexedClauses of
                               Nothing -> pure False
                               Just sibling -> do
                                 held <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings sibling
                                 State.gets (\gsNow -> held && not (Common.clauseIsImpossible Feasibility.AsOption (resolutionWith legalNowForMay) gsNow sibling))
-                        -- CR 701.55d's exception to rule 608.2e, ahead of the
-                        -- ordinary either-or and off the same helper the spell
-                        -- loop uses: the pair is chosen AND performed one player
-                        -- at a time, so it happens here and the sibling's own
-                        -- arrival finds it already answered.
+                        -- CR 701.55d, ahead of the ordinary either-or, as in
+                        -- the spell loop.
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
                             (answers2, ran2) <- villainousPass (resolutionWith legalNowForMay) idx orElse limbs (limbSlots indexedClauses limbs) performLimb (answers, ran)
@@ -914,9 +804,9 @@ resolveChosenModes runSubgame stackId srcId modes = do
                             (announced, committed, picked2) <- if gated then chosenBranch runSubgame (resolutionWith legalNowForMay) idx cIdx eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
-                                  -- CR 118.12: the "may" and the cost paid on resolution, in
-                                  -- printed order (mayAndGate), the payer and the cost
-                                  -- against the live bindings (CR 608.2c).
+                                  -- CR 118.12: the "may" and the cost, in
+                                  -- printed order (mayAndGate), against the
+                                  -- live bindings (CR 608.2c).
                                   let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
@@ -939,10 +829,10 @@ resolveChosenModes runSubgame stackId srcId modes = do
                     indexedClauses
           -- CR 603.2h: the clause "Do this only once each turn" qualifies, the
           -- record taking it spends, and whether an earlier instance already
-          -- spent it, in which case this one does nothing (Nykthos Paragon's
-          -- ruling of 2021-06-18). A clause ahead of the one named spends
-          -- nothing (Planetarium of Wan Shi Tong's ruling of 2025-10-02): the
-          -- two Planetarium files in data/scenarios prove it.
+          -- spent it, so that this one does nothing (Nykthos Paragon's ruling
+          -- of 2021-06-18). A clause ahead of the one named spends nothing
+          -- (Planetarium of Wan Shi Tong's ruling of 2025-10-02;
+          -- planetarium-of-wan-shi-tong-*).
           instruction = case Object.source obj of
             Source.OfTrigger triggered -> InstructionLimit.instructionRecord effectController triggered
             _ -> Nothing
@@ -959,12 +849,11 @@ resolveChosenModes runSubgame stackId srcId modes = do
             Monad.unless removed (recordAbilityFinished effectController obj)
 
 -- CR 802.2a: the one defending player (CR 506.2) a resolving ability's
--- "defending player" names where neither its source nor the damager it bound
--- (Kusari-Gama's) is or was attacking, chosen by its controller from among them,
--- bound for Projection.framedBySlots under Binding.chosenDefendingPlayers.
--- Asked only of text reading the role, and elided at one defending player
--- (Game.chooseAmong). As the ability resolves rather than as it is put on the
--- stack: docs/decisions/when-a-defending-player-no-attacker-resolves-is-chosen.md.
+-- "defending player" names where neither its source nor the damager it bound is
+-- or was attacking, chosen by its controller. Asked only of text reading the
+-- role, and elided at one defending player (Game.chooseAmong). As the ability
+-- resolves rather than as it is put on the stack:
+-- docs/decisions/when-a-defending-player-no-attacker-resolves-is-chosen.md.
 chooseDefendingPlayer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game ()
 chooseDefendingPlayer stackId srcId controller modes = do
   gs <- State.get
@@ -974,9 +863,8 @@ chooseDefendingPlayer stackId srcId controller modes = do
     picked <- Players.chooseOne controller srcId Nothing (Players.defendersToChoose controller gs)
     Foldable.for_ picked (State.modify' . Common.overHolderBindings stackId . Map.insert Binding.chosenDefendingPlayers . Binding.toPlayer)
 
--- CR 608.2n / 608.2i: file this resolution against the ability that is
--- resolving, so its own clause can ask how many times it has resolved this turn
--- (Quantity.TimesHappened, Ashling the Pilgrim).
+-- CR 608.2n / 608.2i: file this resolution, for a clause asking how many times
+-- the ability has resolved this turn.
 --
 -- BEFORE the clauses run and AFTER CR 608.2b's fizzle, so the count includes
 -- the resolution asking. A copy carries the original's Source (CR 707.10b), so
@@ -988,11 +876,9 @@ recordAbilityResolution obj = case Object.source obj of
   _ -> pure ()
 
 -- CR 608.2n: file the END of an object-borne triggered ability's resolution,
--- after rule 608.2n removed it from the stack -- the moment Tom Bombadil's
--- ruling of 2023-06-16 triggers at, so a permanent its instructions put onto the
--- battlefield sees it finish. A CLASSIFICATION off the Source, as
--- recordAbilityResolution's; no card watches an activated ability or a sourceless
--- inherent one finish.
+-- after it leaves the stack, so a permanent its instructions put onto the
+-- battlefield sees it finish (Tom Bombadil's ruling of 2023-06-16). No card
+-- watches an activated or a sourceless inherent ability finish.
 recordAbilityFinished :: PlayerId.PlayerId -> Object.Object -> Game.Type.Game ()
 recordAbilityFinished controller obj = case Object.source obj of
   Source.OfTrigger triggered ->
@@ -1023,32 +909,24 @@ namedByCouldnt indexed cIdx =
     )
     indexed
 
--- CR 118.12: a clause some clause of its mode names with "If [a player] does",
--- "doesn't" or "can't" (Clause.ifTaken) is that sentence's "[do something]" --
--- "a cost, paid when the spell or ability resolves" -- so its instructions run
--- under Event.payingOnResolution. Library of Leng's ruling is what observes it:
--- Tweeze's "you may discard a card. If you do, draw a card" discards as a cost,
--- and "costs aren't effects".
+-- CR 118.12: a clause another names with "If [a player] does", "doesn't" or
+-- "can't" (Clause.ifTaken) is a cost, so its instructions run under
+-- Event.payingOnResolution (Library of Leng's ruling: "costs aren't effects").
 asCostWhenNamed :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Game.Type.Game a -> Game.Type.Game a
 asCostWhenNamed indexed cIdx body =
   if IfTaken.Engine.namedAsCost indexed cIdx then Event.payingOnResolution True body else body
 
--- The other end of the same fold: a clause's ordinal is recorded exactly when
--- its instructions ran, which is what CR 118.12's "If you do" asks about.
+-- CR 118.12: a clause's ordinal is recorded exactly when its instructions ran.
 --
--- A MANDATORY clause is admitted whether or not it can be carried out, and CR
--- 118.12's "If you do" asks whether the player "started to pay a mandatory
--- cost", so it is recorded only when the board shows the payment between
--- `before` (ahead of its CR 118.12 gate) and `after` (Common.carriedOut). An
--- optional one needs no such test: CR 608.2d already declines it where it is
--- impossible (`exercises`), and a draw out of a face-down pile names only a
--- card it admits
+-- A MANDATORY clause is admitted whether or not it can be carried out, so it is
+-- recorded only when the board shows the payment between `before` (ahead of its
+-- CR 118.12 gate) and `after`. An optional one needs no such test: CR 608.2d
+-- already declines it where it is impossible (`exercises`), and a draw out of a
+-- face-down pile names only a card it admits
 -- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md).
 --
--- Parun.ResolveSpec's "CR 118.12 Victimize with no creature to sacrifice
--- returns nothing" proves it on the spell loop, and "CR 118.12 Gristle Glutton
--- with an empty hand draws nothing" on the ability loop. The two CR 701.55d
--- limb sites are a REGRESSION FENCE.
+-- (Parun.ResolveSpec's "Victimize with no creature to sacrifice", on both
+-- loops; no test observes the two CR 701.55d limb sites.)
 recordTaken :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool -> GameState.GameState -> GameState.GameState -> ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex
 recordTaken clause admitted before after cIdx ran =
   let happened = case Clause.optionality clause of
@@ -1056,24 +934,22 @@ recordTaken clause admitted before after cIdx ran =
         Optionality.Optional _ _ -> True
    in if admitted && happened then Set.insert cIdx ran else ran
 
--- CR 608.2b: the target recipients a clause gate reads (gateHolds) -- each
--- target slot's chosen recipients narrowed by `legalSlot`, the caller's
--- legality judged against the state the resolution began in; a binding on no
--- target slot passes whole.
+-- CR 608.2b: the target recipients a clause gate reads: each target slot's
+-- chosen recipients narrowed by the legality judged as the resolution began; a
+-- binding on no target slot passes whole.
 gateTargets :: Map.Map SlotName.SlotName slot -> (SlotName.SlotName -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 gateTargets slots legalSlot = Map.mapWithKey (\slot recipients -> if Map.member slot slots then legalSlot slot recipients else recipients) . Binding.targetsOf
 
--- CR 701.46a / 701.37a: does this clause's printed "if" hold? Asked as the clause
--- is REACHED (CR 608.2c) and BEFORE `exercises`, so no prompt is raised whose
--- answer cannot matter. `source` is the source PERMANENT, not the ability on the
--- stack (CR 113.7a).
+-- CR 701.46a / 701.37a: does this clause's printed "if" hold? Asked as the
+-- clause is REACHED (CR 608.2c) and BEFORE `exercises`, so no prompt is raised
+-- whose answer cannot matter. `source` is the source PERMANENT, not the ability
+-- on the stack (CR 113.7a).
 --
 -- CR 608.2h's view, not the live one: an earlier clause may have moved the
--- object. Of the targets, only those legal as the resolution BEGAN (gateTargets,
--- CR 608.2b): the scenario "CR 608.2b Dead Ringers destroys nothing when one of
--- its targets is illegal" proves it. `bindings` is the live map under the printed
--- slot names, unlike `chosen`, which the caller projected into CR 700.2d's mode
--- instance.
+-- object. Of the targets, only those legal as the resolution BEGAN
+-- (gateTargets, CR 608.2b). `bindings` is the live map under the printed slot
+-- names, unlike `chosen`, which the caller projected into CR 700.2d's mode
+-- instance (dead-ringers-destroys-nothing-when-one-target-is-illegal).
 gateHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
 gateHolds controller resolving source chosen bindings clause = case Clause.condition clause of
   Nothing -> pure True
@@ -1097,9 +973,9 @@ gateHolds controller resolving source chosen bindings clause = case Clause.condi
 --
 -- Each destroy is judged on the board the spell's own instructions before it
 -- leave (CR 608.2c), carried out on a copy where they modify permanents or name
--- them without a choice: the scenarios
--- equinox-counters-a-spell-that-takes-indestructible-away-before-destroying-the-land
--- and equinox-counters-a-spell-that-names-what-it-destroys-first prove it.
+-- them without a choice
+-- (equinox-counters-a-spell-that-takes-indestructible-away-before-destroying-the-land,
+-- equinox-counters-a-spell-that-names-what-it-destroys-first).
 --
 -- Unprinted: an activated or triggered ability as the candidate answers
 -- nothing. Scryfall o:"would destroy", 2026-12-20, finds Equinox alone, whose
@@ -1128,9 +1004,8 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
                     then fst (Foldable.foldl' (instruction mi mode) ((board, doomed), Nothing) (Clause.effects clause))
                     else (board, doomed)
             -- `previous` is the change before this one, by the board it began
-            -- on, for a joined one's values (Common.applyClauseStep). A
-            -- regression fence: no card pumps by what the pump itself changes
-            -- and then destroys what that names.
+            -- on, for a joined one's values (Common.applyClauseStep). No card
+            -- observes it.
             instruction mi mode ((board, doomed), previous) effect =
               let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (named board)
                   objects ref = if Slots.namesWithoutChoice ref then Slots.objectRefObjects (Resolution.ofSource oid controller legalHere) board ref else []
@@ -1147,40 +1022,36 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
          in ListUtils.nubOrd . snd $ Foldable.foldl' carriedOut (gs, []) (Foldable.concatMap (\m -> fmap ((,) m) (Foldable.toList (Mode.clauses (snd m)))) (Slots.modesOf oid gs))
   _ -> []
 
--- CR 608.2d: which branch of an either-or clause pair happens (Twiddle's "tap or
--- untap"). Answers the players who announced THIS branch, Nothing for a clause
--- naming no sibling, and beside them the seats the announcement COMMITTED. Not a
--- bound slot: `exercises` and `payGateAdmits` read bindings captured before this
--- question was asked.
+-- CR 608.2d: which branch of an either-or clause pair happens. Answers the
+-- players who announced THIS branch, Nothing for a clause naming no sibling,
+-- and beside them the seats the announcement COMMITTED. Not a bound slot:
+-- `exercises` and `payGateAdmits` read bindings captured before this question
+-- was asked.
 --
--- Asked ONCE per group, at whichever branch the fold reaches first, and memoised
--- in `picked` under the group's LOWEST ordinal. Separate from `IfTaken.holds`'
--- `ran`, which records what RAN rather than what was CHOSEN: a sibling is
--- excluded even when the winner does nothing.
+-- Asked ONCE per group, at whichever branch the fold reaches first, and
+-- memoised in `picked` under the group's LOWEST ordinal. Separate from what
+-- `IfTaken.holds` reads, which is what RAN rather than what was CHOSEN: a
+-- sibling is excluded even when the winner does nothing.
 --
--- Per player in APNAP order (CR 101.4; Worms of the Earth). Where EVERY branch
--- carries its own decline (`declinesAlone`), "neither" is offered too, and a seat
--- that announced a branch is held to it: Parun.ResolveSpec's "CR 608.2d a seat
--- that announced the damage is held to it" proves it. A pair answered with no
--- prompt commits nobody.
+-- Per player in APNAP order (CR 101.4). Where EVERY branch carries its own
+-- decline (`declinesAlone`), "neither" is offered too, and a seat that
+-- announced a branch is held to it (Parun.ResolveSpec's "a seat that announced
+-- the damage is held"). A pair answered with no prompt commits nobody.
 --
 -- Only possible branches are offered (`eligible`), and per seat only those that
 -- seat can pay for (CR 118.3) and carry out; one survivor is forced, none
--- announces nothing. Parun.ResolveSpec's "CR 608.2d a seat who cannot pay the
--- sacrifice is offered only the damage" and the scenario
--- eumidian-wastewaker-offers-no-discard-to-an-empty-handed-defender prove it. An
--- answer not on offer reads as "neither" where that is offered, else as the first
+-- announces nothing (Parun.ResolveSpec's "a seat who cannot pay the sacrifice",
+-- eumidian-wastewaker-offers-no-discard-to-an-empty-handed-defender). An answer
+-- not on offer reads as "neither" where that is offered, else as the first
 -- branch.
 --
 -- CR 101.4: what a branch asks of a seat is chosen with its announcement and
 -- undone (Common.announcing), and the branch is performed from those answers
--- (`chosenAhead`). The scenario
--- cr-101-4-eumidian-wastewaker-s-controller-picks-a-sacrifice-before-the-defender-chooses
--- proves it.
+-- (`chosenAhead`;
+-- cr-101-4-eumidian-wastewaker-s-controller-picks-a-sacrifice-before-the-defender-chooses).
 --
--- A RANDOM group (OrElse.selection) asks nobody: OrElse.count distinct survivors
--- are drawn. The scenario "Akroma, Angel of Wrath Avatar gives its owner's
--- entering creature two distinct abilities drawn at random" proves it.
+-- A RANDOM group (OrElse.selection) asks nobody: OrElse.count distinct
+-- survivors are drawn.
 --
 -- A VILLAINOUS pair never reaches the unanswered half: both callers route it to
 -- `villainousPass` and file an empty answer map here (CR 701.55d).
@@ -1192,13 +1063,10 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
         key = NonEmpty.head branches
         won answers = Map.keysSet (Map.filter (Set.member cIdx) answers)
         settled memo = let mine = won (AnnouncedBranches.branches memo) in (Just mine, if AnnouncedBranches.committing memo then mine else Set.empty)
-        -- An announcement that settles nothing further.
         plainly answers = AnnouncedBranches.MkAnnouncedBranches False answers Map.empty
-        -- The seats that announced THIS branch, bound under
-        -- Binding.facingPlayers before its clause runs, which is how its
-        -- instructions say "the players who chose it" (The Pit's "each player
-        -- creates their choice of"). Mid-resolution, so `exercises` and
-        -- `payGateAdmits` see the plain set instead.
+        -- Bound before the clause runs, for its "the players who chose it".
+        -- `exercises` and `payGateAdmits` read bindings captured earlier, so
+        -- they take the plain set instead.
         answer memo picked' = do
           let (announced, committed) = settled memo
           State.modify' (bindPlayersSlot (Resolution.resolving resolution) Binding.facingPlayers (won (AnnouncedBranches.branches memo)))
@@ -1212,8 +1080,8 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
                 _ -> True
             )
               && not (Common.clauseIsImpossibleFor Binding.facingPlayers seat Feasibility.AsOption resolution gsNow limb)
-        -- The instruction whose choices each seat makes with its announcement:
-        -- a branch of a group foldActions performs as one event.
+        -- The instruction whose choices each seat makes with its announcement,
+        -- for a group foldActions performs as one event.
         choosing branch = do
           Monad.guard (Foldable.all (maybe False plainLimb . limbOf) branches)
           limb <- limbOf branch
@@ -1228,26 +1096,22 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
               [] -> pure (plainly Map.empty)
               [forced] -> pure (plainly (Map.fromList (fmap (\chooser -> (chooser, Set.singleton forced)) (Common.apnapDecidersOf (OrElse.chooser orElse) resolution gs))))
               _ | OrElse.selection orElse == CardSelection.AtRandom -> do
-                -- Nobody chooses: OrElse.count distinct branches are drawn
-                -- among the ones on offer, and run for the chooser's seats as
-                -- a forced branch does.
+                -- Nobody chooses; the drawn branches run for the chooser's
+                -- seats as a forced one does.
                 drawn <- Set.fromList <$> Game.drawDistinct Prompt.RandomClause (OrElse.count orElse) offered
                 pure (plainly (Map.fromList (fmap (\chooser -> (chooser, drawn)) (Common.apnapDecidersOf (OrElse.chooser orElse) resolution gs))))
               _ -> do
                 let choosers = Common.apnapDecidersOf (OrElse.chooser orElse) resolution gs
                     several = Foldable.length choosers > 1
                     told made = fmap (\(who, _, objects) -> (who, objects)) (Seq.filter (\(_, _, objects) -> not (Set.null objects)) made)
-                -- CR 101.4b: each chooser is told the branches the choosers
-                -- before them announced. CR 800.4g: another player answers for
-                -- one who has left, and the branch is still that seat's. A
-                -- regression fence: Curse of Inertia is the one printing naming
-                -- a seat that can leave, and a permanent leaves it one branch.
+                -- CR 101.4b: each chooser is told the branches announced before
+                -- theirs. CR 800.4g: another player answers for one who has
+                -- left, and the branch is still that seat's (no card observes
+                -- it).
                 fmap (\(_, answers, ahead) -> AnnouncedBranches.MkAnnouncedBranches neither answers ahead) $
                   Foldable.foldlM
                     ( \(made, answers, ahead) chooser -> do
-                        -- CR 608.2d per SEAT: a branch whose cost this seat
-                        -- cannot pay (CR 118.3), or which it cannot carry
-                        -- out, is not an option for them.
+                        -- CR 608.2d per SEAT.
                         mine <- Monad.filterM (State.gets . seatCanTake chooser) offered
                         let fallback opts = if neither then Nothing else Just (NonEmpty.head opts)
                             filtered opts answered = case answered of
@@ -1261,8 +1125,7 @@ chosenBranch runSubgame resolution idx cIdx eligible limbOf picked clause = case
                             gs2 <- State.get
                             let ask asked = (,) asked . filtered opts <$> Game.choose (Prompt.ChooseClause (Decide.deciderFor asked gs2) asked (Resolution.resolving resolution) idx Nothing opts neither made)
                             maybe (pure (chooser, Nothing)) ask answering
-                        -- CR 101.4: this seat makes every choice its branch
-                        -- needs before the next seat is asked anything.
+                        -- CR 101.4: before the next seat is asked anything.
                         chose <- case announcedHere >>= choosing of
                           Just effect
                             | several -> Common.announcing gs (told made) (Resolve.Effect.announceWith runSubgame (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution) effect) [Map.insert Binding.facingPlayers (Set.singleton (Recipient.ToPlayer chooser)) (Resolution.legal resolution)]
@@ -1284,11 +1147,9 @@ chosenAhead cIdx clause picked = Maybe.fromMaybe [] $ do
   memo <- Map.lookup (NonEmpty.head (orElseLimbs cIdx orElse)) picked
   Map.lookup cIdx (AnnouncedBranches.ahead memo)
 
--- CR 603.5 / 118.12: does this branch of a CR 608.2d pair carry a decline of its
--- own, put to the pair's chooser? A "may" asked of that reference, or a cost
--- paid on resolution that the same reference may refuse and that gates the
--- branch on its being paid. A cost another clause offers (PayGate.offeredAt) is
--- not this branch's to decline.
+-- CR 603.5 / 118.12: does this branch of a CR 608.2d pair carry a decline of
+-- its own, put to the pair's chooser? A cost another clause offers
+-- (PayGate.offeredAt) is not this branch's to decline.
 declinesAlone :: PlayerRef.PlayerRef -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 declinesAlone chooser limb = case Clause.optionality limb of
   Optionality.Optional asker _ | asker == chooser -> True
@@ -1297,8 +1158,7 @@ declinesAlone chooser limb = case Clause.optionality limb of
     Nothing -> False
 
 -- CR 118.12: does this branch happen only for a seat that pays its own cost,
--- offered here and to the pair's chooser? Then a seat that cannot pay it (CR
--- 118.3) cannot choose the branch (CR 608.2d).
+-- offered here and to the pair's chooser?
 gatesOnPayment :: PlayerRef.PlayerRef -> PayGate.PayGate -> Bool
 gatesOnPayment chooser gate =
   PayGate.payer gate == chooser
@@ -1307,32 +1167,32 @@ gatesOnPayment chooser gate =
       PayBranch.IfPaid _ -> True
       _ -> False
 
--- CR 608.2d's group, in CR 608.2c's printed order. A clause naming ITSELF is
--- one limb rather than two -- Parun.CardSpec's cardBranchesAreAsymmetric is what
--- keeps the corpus from writing it -- and the head is the ordinal the group's
--- answer is filed under, which every limb computes alike.
+-- CR 608.2d's group, in printed order (CR 608.2c). The head is the ordinal the
+-- group's answer is filed under, which every limb must compute alike.
+-- Parun.CardSpec's cardBranchesAreAsymmetric keeps a clause naming itself out
+-- of card data.
 orElseLimbs :: ClauseIndex.ClauseIndex -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex
 orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (OrElse.siblings orElse)))
 
 -- CR 608.2e: fold a mode's clauses in printed order (CR 608.2c), running each
 -- ACTION as one event. A clause is its own action, except a CR 608.2d group
--- whose every limb is one plain instruction: that is one sentence, so the
--- branches the seats announced are processed inside one Event.simultaneously /
--- Event.together bracket. The scenario "The Pit's tokens enter as one event, so
--- Kambal copies both opponents'" proves the event half; no pool card observes
--- the Event.together half, CR 613.7m's one APNAP timestamp order.
+-- whose every limb is one plain instruction: that is one sentence, so its
+-- branches are processed inside one Event.simultaneously / Event.together
+-- bracket. the-pit-s-tokens-enter-as-one-event-so-kambal-copies-both-opponents
+-- proves the event half; no pool card observes the Event.together half
+-- (CR 613.7m).
 --
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
 -- instruction's; no plain group in data/cards/ (2026-12-23) puts one.
 -- Common.observeAction runs because CR 608.2f makes the group one action, and
--- Trigger.fileBoards after it, each limb's own filing falling inside the open
--- bracket. Unproven: Essence Filter destroying Control Magic gives it something
--- to see, but its group is the spell's last action.
+-- Trigger.fileBoards runs after the bracket, inside which each limb's own
+-- filing falls. Unproven: Essence Filter destroying Control Magic gives it
+-- something to see, but its group is the spell's last action.
 --
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
--- no "If you do" (CR 118.12). A limb of several instructions is several actions
--- of its own, and a villainous pair is performed seat by seat (CR 701.55d), so
+-- no "If you do" (CR 118.12). A limb of several instructions is several
+-- actions, and a villainous pair is performed seat by seat (CR 701.55d), so
 -- neither is bracketed.
 foldActions :: Settle.Settle -> (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game acc
 foldActions settle step =
@@ -1350,7 +1210,6 @@ foldActions settle step =
         next : rest -> step acc next >>= (\x -> go x rest)
    in go
 
--- Is this branch one `foldActions` performs with its siblings as one event?
 plainLimb :: Clause.Clause card ability -> Bool
 plainLimb limb =
   Maybe.isNothing (Clause.ifTaken limb)
@@ -1361,14 +1220,13 @@ plainLimb limb =
       Optionality.Mandatory -> True
       Optionality.Optional _ _ -> False
 
--- `foldActions`, its answer discarded.
 foldActions_ :: Settle.Settle -> (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game ()
 foldActions_ settle step acc = Monad.void . foldActions settle step acc
 
--- CR 701.55a: is this clause half of a villainous pair whose process has not yet
--- been performed? An empty answer map filed under the pair's ordinal is what
--- `villainousPass` leaves behind, so the sibling's arrival answers Nothing here
--- and falls through to chosenBranch's memo, which skips it.
+-- CR 701.55a: is this clause half of a villainous pair not yet performed?
+-- `villainousPass`'s callers file an empty answer map under the pair's ordinal,
+-- so the sibling's arrival answers Nothing here and chosenBranch's memo skips
+-- it.
 facedVillainously :: Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (OrElse.OrElse, NonEmpty.NonEmpty ClauseIndex.ClauseIndex)
 facedVillainously picked cIdx clause = case Clause.orElse clause of
   Just orElse
@@ -1382,43 +1240,38 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
 limbSlots :: (Foldable.Foldable f) => [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> f ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName
 limbSlots indexedClauses = foldMap (\limb -> foldMap (definedSlots . Foldable.toList . Clause.effects) (lookup limb indexedClauses))
 
--- CR 701.55d, an exception to rule 608.2e: NOT chosenBranch's shape but a loop
--- that asks ONE seat and performs that seat's whole option before the next is
--- asked (The Dalek Emperor's token limb, taken by two opponents, makes TWO
--- tokens). The seats are named once, in APNAP order, as the process begins.
+-- CR 701.55d, an exception to rule 608.2e: one seat's whole option is performed
+-- before the next seat is asked. The seats are named once, in APNAP order, as
+-- the process begins.
 --
--- CR 701.55b: both limbs are always offered, however impossible:
--- data/scenarios/resolve's "CR 701.55b Great Intelligence's Plan still offers the
--- discard to an empty-handed opponent" proves it. An answer not on offer takes
--- the first.
+-- CR 701.55b: both limbs are always offered, however impossible
+-- (data/scenarios/resolve's "Great Intelligence's Plan still offers"). An
+-- answer not on offer takes the first.
 --
 -- The seat is bound under Binding.facingPlayers before its limb runs, and the
 -- limb's gate and "may" re-read the bindings after that.
 --
 -- CR 701.55c: each seat's facing is proposed as WouldPerform, so a replacement
--- can make it several: Parun.ResolveSpec's "CR 701.55c The Valeyard: an opponent
--- faces the choice twice" proves it.
+-- can make it several (Parun.ResolveSpec's "The Valeyard: an opponent faces the
+-- choice twice").
 --
--- CR 608.2f: under OrElse.forEach the whole process runs once per member, in
--- Common.forEachOrder's order. The scenario
--- hunted-by-the-family-is-faced-once-for-each-creature proves it.
+-- CR 608.2f: under OrElse.forEach the whole process runs once per member
+-- (hunted-by-the-family-is-faced-once-for-each-creature).
 --
 -- CR 608.2c: what a limb binds (`bound`) is scoped to each performance
--- (Common.scopedRun). The scenarios
--- ensnared-by-the-mara-deals-no-damage-to-an-opponent-with-no-cards-to-exile and
--- ensnared-by-the-mara-offers-no-second-cast-of-bob-s-card-when-carol-exiles-none
--- prove it.
+-- (ensnared-by-the-mara-deals-no-damage-to-an-opponent-with-no-cards-to-exile,
+-- ensnared-by-the-mara-offers-no-second-cast-of-bob-s-card-when-carol-exiles-none).
 villainousPass :: Resolution.Resolution -> ModeIndex.ModeIndex -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
 villainousPass resolution idx orElse limbs bound performLimb acc0 = do
   gs0 <- State.get
   let -- CR 800.4g: another player makes the choice of one who has left, who
-      -- still faces it: the departure scenario
-      -- cr-800-4g-the-player-making-a-dead-player-s-villainous-choice-sacrifices-nothing.
+      -- still faces it
+      -- (cr-800-4g-the-player-making-a-dead-player-s-villainous-choice-sacrifices-nothing).
       face member chooser (acc, made) =
         Players.answering (Resolution.controller resolution) (Resolution.source resolution) chooser >>= maybe (pure (acc, made)) (faceAsking member chooser (acc, made))
       faceAsking member chooser (acc, made) asked = do
         gs1 <- State.get
-        -- No "neither": CR 701.55a's chooser performs one option or the other.
+        -- CR 701.55a: no "neither".
         answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor asked gs1) asked (Resolution.resolving resolution) idx member limbs False made)
         let chosen = case answered of
               Just branch | Foldable.elem branch limbs -> branch
@@ -1426,7 +1279,7 @@ villainousPass resolution idx orElse limbs bound performLimb acc0 = do
         State.modify' (bindPlayersSlot (Resolution.resolving resolution) Binding.facingPlayers (Set.singleton chooser))
         performed <- Common.scopedRun (Resolution.resolving resolution) bound gs0 (performLimb chosen (Set.singleton chooser) acc)
         pure (performed, made |> (asked, Just chosen, Set.empty))
-      -- One instruction to face the choice: every seat `chooser` names, in turn.
+      -- Every seat `chooser` names, in turn.
       instruct member legalHere acc = do
         gs <- State.get
         Foldable.foldlM
@@ -1453,42 +1306,36 @@ villainousPass resolution idx orElse limbs bound performLimb acc0 = do
             (acc0, Seq.empty)
             ordered
 
--- CR 603.5 / 608.2d: does this clause's instruction list happen at all? A
--- mandatory clause does; an optional one is asked of the Optionality's PlayerRef
--- as the effect is applied, in APNAP order (apnapDecidersOf). Barbarian Bully's
--- "unless a player has" asks every seat:
+-- CR 603.5 / 608.2d: does this clause's instruction list happen at all? An
+-- optional one is asked of the Optionality's PlayerRef as the effect is
+-- applied, in APNAP order. "Unless a player has" asks every seat:
 -- docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md.
--- Only MayPass.UntilAccepted ends the asking early (Sin Prodder).
+-- Only MayPass.UntilAccepted ends the asking early.
 --
 -- ALL the asks BEFORE any effect runs (CR 608.2e), outside MayPass.SeatBySeat
--- (mayPass); each against the live board (CR 101.4b). `prior` is the answers
--- earlier seats gave, and the result appends this call's.
+-- (mayPass). `prior` is the answers earlier seats gave, and the result appends
+-- this call's.
 --
 -- The seats that ACCEPTED are bound under Binding.mayPlayers, and the clause
 -- happens when anybody accepted. `announced` narrows the asked seats to those
 -- that announced THIS branch (chosenBranch); `committed` seats accept unasked.
 --
--- An inert clause is not asked about (clauseIsInert). Binding.mayPlayers is added
--- to `bound` for that test alone: without it a clause whose only read is its own
--- accepters would be judged inert.
+-- An inert clause is not asked about (clauseIsInert). Binding.mayPlayers is
+-- added to `bound` for that test alone: without it a clause whose only read is
+-- its own accepters would be judged inert.
 --
--- Nor is an impossible one (CR 608.2d, clauseIsImpossible): Parun.ResolveSpec's
--- "CR 608.2d Tweeze's discard is not offered with an empty hand" proves it. Asked
--- again per seat, with `thoseWhoMay` that seat alone; data/scenarios/ante's
--- Rebirth scenario with an empty-library seat proves it.
+-- Nor is an impossible one (CR 608.2d; Parun.ResolveSpec's "Tweeze's discard is
+-- not offered"), asked again per seat with that seat alone as the accepter
+-- (data/scenarios/ante's Rebirth scenario).
 --
--- `couldnt` marks the "[do something]" of an "If you can't" (namedByCouldnt), a
--- cost (CR 118.12) that CR 118.3 forbids starting where it cannot be paid in
--- full, so even a mandatory one is not exercised where impossible. The scenario
--- "CR 118.3 Lich short of permanents under Platinum Angel sacrifices none and
--- plays on" proves it.
+-- `couldnt` marks the "[do something]" of an "If you can't", a cost (CR 118.12)
+-- that CR 118.3 forbids starting where it cannot be paid in full, so even a
+-- mandatory one is not exercised where impossible.
 --
--- A departed seat has another player answer for it (CR 800.4g,
--- Players.answering):
--- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may. Not where
--- `cost`, the "[do something]" of an "If they do" (namedAsCost): CR 800.4f leaves
--- it unpaid, as
--- cr-800-4f-shakedown-heavy-s-may-is-a-cost-no-one-pays-for-a-dead-player proves.
+-- A departed seat has another player answer for it (CR 800.4g;
+-- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may). Not where
+-- `cost`, the "[do something]" of an "If they do": CR 800.4f leaves it unpaid
+-- (cr-800-4f-shakedown-heavy-s-may-is-a-cost-no-one-pays-for-a-dead-player).
 exercises :: Bool -> Bool -> Resolution.Resolution -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision))
 exercises couldnt cost resolution idx cIdx bound announced committed prior clause = do
   let asked = if couldnt then Feasibility.AsCost else Feasibility.AsOption
@@ -1530,13 +1377,11 @@ exercises couldnt cost resolution idx cIdx bound announced committed prior claus
 
 -- CR 118.12 / 608.2c: a clause's printed "may" (`ask`) and its cost paid on
 -- resolution (`offer`), in printed order, each passed the value it leaves when
--- not run. Admitted only when both admit.
+-- not run.
 --
 -- A clause carrying both offers the cost first and asks the "may" only on the
 -- branch the answer admits: Wandering Archaic's "they may pay {2}. If they
--- don't, you may copy that spell", proved by the scenario "Wandering Archaic
--- asks the casting opponent to pay {2} first". A clause lacking either asks its
--- "may", if any, first.
+-- don't, you may copy that spell" (wandering-archaic-*).
 mayAndGate :: Clause.Clause card ability -> Game.Type.Game (Bool, m) -> m -> Game.Type.Game (Bool, g) -> g -> Game.Type.Game (Bool, m, Bool, g)
 mayAndGate clause ask unasked offer unoffered = case (Clause.payGate clause, Clause.optionality clause) of
   (Just _, Optionality.Optional _ _) -> do
@@ -1549,20 +1394,18 @@ mayAndGate clause ask unasked offer unoffered = case (Clause.payGate clause, Cla
     pure (taken, m, admitted, g)
 
 -- CR 101.4 / 608.2e: put a clause's "may" to its seats and carry the clause
--- out. Under MayPass.AllSeatsFirst and MayPass.UntilAccepted (`exercises`) that
--- is `attempt` once, over `announced`.
+-- out, once over `announced` unless SeatBySeat.
 --
 -- Under MayPass.SeatBySeat a ruling sets CR 608.2e's order aside and each seat
 -- answers and acts before the next is asked (Círdan the Shipwright's of
 -- 2023-06-16), so `attempt` runs once per seat, `thoseWhoMay` holding that seat
--- alone while it runs, and the union of the accepting seats afterwards.
--- Parun.VoteSpec's "CR 101.4b each seat with no votes decides and puts its card
--- before the next seat is asked" proves it; no card reads the union.
+-- alone while it runs, and the union of the accepting seats afterwards
+-- (Parun.VoteSpec's "each seat with no votes decides"); no card reads the
+-- union.
 --
--- CR 608.2c: what the clause binds is scoped to each seat's run
--- (Common.scopedRun), so a seat that finds nothing acts on nothing: the
--- scenario
--- rootweaver-druid-leaves-bob-s-stranded-lands-alone-when-carol-finds-nothing.
+-- CR 608.2c: what the clause binds is scoped to each seat's run, so a seat that
+-- finds nothing acts on nothing
+-- (rootweaver-druid-leaves-bob-s-stranded-lands-alone-when-carol-finds-nothing).
 mayPass :: Resolution.Resolution -> Maybe (Set.Set PlayerId.PlayerId) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Maybe (Set.Set PlayerId.PlayerId) -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> acc -> Game.Type.Game (acc, Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision), Bool)) -> acc -> Game.Type.Game acc
 mayPass resolution announced clause attempt acc0 = case Clause.optionality clause of
   Optionality.Optional asker MayPass.SeatBySeat -> do
@@ -1583,18 +1426,17 @@ mayPass resolution announced clause attempt acc0 = case Clause.optionality claus
     (acc, _, _) <- attempt announced Seq.empty acc0
     pure acc
 
--- CR 608.2b / 603.5: can this clause's answer not matter? Only when every effect
--- reads a slot and every slot it reads is illegal or unfilled. Deliberately
--- conservative: an effect reading NO slot, or one surviving recipient among
--- several, keeps the prompt.
+-- CR 608.2b / 603.5: can this clause's answer not matter? Only when every
+-- effect reads a slot and every slot it reads is illegal or unfilled.
+-- Deliberately conservative: an effect reading NO slot, or one surviving
+-- recipient among several, keeps the prompt.
 --
--- A CLASSIFICATION, never an identity check: slotsAreExhaustive says whether
--- slotsOf is the WHOLE of what an effect reads. That conjunct is a REGRESSION
--- FENCE.
+-- slotsAreExhaustive says whether slotsOf is the WHOLE of what an effect reads;
+-- no test observes that conjunct.
 --
 -- A TARGET slot is dead once CR 608.2b has emptied it, any other only when
--- nothing has bound it, so both maps are needed: reading `legal` alone would
--- silently decline Midnight Tilling's return. An EMPTY clause is not inert.
+-- nothing has bound it, so both maps are needed: `legal` alone would silently
+-- decline Midnight Tilling's return. An EMPTY clause is not inert.
 clauseIsInert :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseIsInert bound legal clause =
   let effects = Foldable.toList (Clause.effects clause)
@@ -1612,25 +1454,24 @@ clauseIsInert bound legal clause =
 -- PER PLAYER (CR 118.12a): the seats PayGate.branch SELECTS are bound under
 -- Binding.gatePlayers, and the clause happens when it selected anybody.
 -- PayBranch.IfNonePaid ("unless ANY player pays") alone is read over the whole
--- table: Parun.ResolveSpec's "CR 118.12a bob alone pays, so alice does not
--- search" proves it. A payer reference naming NOBODY selects nobody, and the
--- clause is skipped.
+-- table (Parun.ResolveSpec's "bob alone pays, so alice does not search"). A
+-- payer reference naming NOBODY selects nobody.
 --
 -- A named payer who has LEFT (CR 800.4f) or CANNOT pay (CR 118.3) is not asked
--- and has not paid; nor has one whose payment came back Unpaid, though that is no
--- no-op on the BOARD (Cost.reverseIllegal).
+-- and has not paid; nor has one whose payment came back Unpaid, though that is
+-- no no-op on the BOARD (Cost.reverseIllegal).
 --
--- The cost is paid AGAINST `source`, not the resolving stack object (CR 113.7a).
--- `committed` seats pay if they can and are not asked again.
+-- The cost is paid AGAINST `source`, not the resolving stack object
+-- (CR 113.7a). `committed` seats pay if they can and are not asked again.
 --
 -- ONE offer per payment: a second clause hanging off the same cost names the
--- first (PayGate.offeredAt) and reuses `answers`, keyed on the offering clause's
--- ordinal; one naming an offer never made makes it. A chosen X is named once per
--- offer, before it (Common.chooseGateX).
+-- first (PayGate.offeredAt) and reuses `answers`, keyed on the offering
+-- clause's ordinal; one naming an offer never made makes it. A chosen X is
+-- named once per offer, before it (Common.chooseGateX).
 --
 -- `legalAt` is asked as the offer is made, so the payer may be a player an
--- earlier clause chose (CR 608.2c; Indoraptor, the Perfect Hybrid). A REGRESSION
--- FENCE on a spell's clauses and a villainous limb's.
+-- earlier clause chose (CR 608.2c). No test observes it on a spell's clauses or
+-- a villainous limb's.
 --
 -- `act` carries the clause out, run here where clauseRunsWithOffer says.
 payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
@@ -1656,25 +1497,21 @@ payGateAdmits runSubgame resolving source controller idx cIdx legalAt announced 
     pure (not (Set.null (selectedBy asked)), answers2)
 
 -- Whether payGateAdmits carries this clause out itself: in the event of the
--- payments its offer brought (Common.joinsPayments), or from what each player
--- chose with their answer to it (Common.announces). Never beside a "may", which
--- is asked after the payment (mayAndGate).
+-- payments (Common.joinsPayments), or from what each player chose with their
+-- answer (Common.announces). Never beside a "may", which is asked after the
+-- payment (mayAndGate).
 clauseRunsWithOffer :: Clause.Clause card ability -> Bool
 clauseRunsWithOffer clause =
   Clause.optionality clause == Optionality.Mandatory
     && Foldable.any (\gate -> Common.joinsPayments False gate (Foldable.toList (Clause.effects clause)) || Common.announces gate (Foldable.toList (Clause.effects clause))) (Clause.payGate clause)
 
--- The no-subgame mode executor: every direct caller, and any path that cannot
--- reach a PlaySubgame.
+-- Only for a path that cannot reach a PlaySubgame.
 resolveModes :: ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
 resolveModes = resolveModesWith Common.noSubgame
 
--- CR 608: resolve an activated ability. The effect SOURCE is the source permanent
--- (CR 113.7a), not the ability object, and only the CHOSEN modes are read (CR
--- 700.2c). The ability then ceases (CR 608.2n) rather than being buried.
---
--- `runSubgame` rides through to the effects for the reason resolveModesWith
--- gives (CR 730.1a).
+-- CR 608: resolve an activated ability. The effect SOURCE is the source
+-- permanent (CR 113.7a), not the ability object. The ability then ceases
+-- (CR 608.2n).
 resolveAbilityWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 resolveAbilityWith runSubgame abilId srcId ability = do
   gs <- State.get
@@ -1684,12 +1521,11 @@ resolveAbilityWith runSubgame abilId srcId ability = do
       let chosen = Binding.modesOf (Object.bindings obj)
       resolveModesWith runSubgame abilId srcId (Modal.chosenModes chosen (ActivatedAbility.modal ability))
       -- CR 702.122e: "becomes crewed" is this ability's resolution, so the
-      -- marker is written here, not at the payment (GameEvent.Crewed, which
-      -- Activate writes). A case on a rule-702 KEYWORD, off the stamp
-      -- Keyword.mintedBy writes, not on an effect's identity.
+      -- marker is written here, not at the payment. A case on a rule-702
+      -- KEYWORD, not on an effect's identity.
       --
       -- The crew rides on the event, so an intervening "if" reads only the
-      -- activation that caused the trigger (data/scenarios/crew's cr-702-122e-*
+      -- activation that caused the trigger (data/scenarios/crew's CR 702.122e
       -- scenarios). Read off the `obj` this resolution opened with:
       -- resolveModesWith ends with CR 608.2n's cease, so a fresh lookup answers
       -- Nothing.
@@ -1706,8 +1542,7 @@ resolveAbilityWith runSubgame abilId srcId ability = do
             )
         _ -> pure ()
 
--- CR 702.122b: the creatures that paid a crew ability's cost, off the payment
--- Parun.Engine.Activate stamped onto the ability object.
+-- CR 702.122b: the creatures that paid a crew ability's cost.
 crewersOf :: Object.Object -> Set.Set ObjectId.ObjectId
 crewersOf obj =
   Set.fromList
@@ -1716,31 +1551,27 @@ crewersOf obj =
         (Set.toList (Maybe.fromMaybe Set.empty (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf (Object.bindings obj)))))
     )
 
--- CR 608.2c: the bindings a resolution reads before each of its own effects:
--- the LIVE ones off the stack object, so a slot an earlier effect DEFINED is
--- visible to a later one. `obj` is the object as resolution began, the fallback
--- for the reads below.
+-- CR 608.2c: the LIVE bindings off the stack object, so a slot an earlier
+-- effect DEFINED is visible to a later one. `obj` is the object as resolution
+-- began, the fallback.
 --
--- A wish cast INSIDE a subgame may take the very spell that is resolving (CR
--- 730.4, 730.5), whose object Parun.Engine.Setup.applyCrossings deletes before
--- the resolution resumes. What it bound meanwhile is in
+-- A wish cast INSIDE a subgame may take the very spell that is resolving
+-- (CR 730.4, 730.5), whose object Parun.Engine.Setup.applyCrossings deletes
+-- before the resolution resumes. What it bound meanwhile is in
 -- GameState.detachedBindings, which takes precedence over the snapshot.
--- Parun.Engine.Quantity's InSlot arm falls back to the same map.
 liveBindings :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
 liveBindings obj oid gs =
   let -- Snapshots.stackArchive ahead of the pre-fold snapshot, and only for the
-      -- object's OWN departure: a spell that moved ITSELF (CR 201.5, Chronomantic
-      -- Escape) went through the CR 400.7 funnel, which filed its bindings as of the
-      -- move, while `obj` is the reading resolution BEGAN with and cannot hold a
-      -- slot a clause defined since. Parun.Engine.Resolve.Slots.resolvingBindings is
-      -- the same preference for the readers that take no snapshot.
+      -- object's OWN departure: a spell that moved ITSELF (CR 201.5) had its
+      -- bindings filed as of the move, while `obj` cannot hold a slot a clause
+      -- defined since. Slots.resolvingBindings has the same preference.
       departed = maybe (Object.bindings obj) Object.bindings (Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs)))
    in case Game.lookupObject oid gs of
         Just live -> Object.bindings live
         Nothing -> Map.union (Map.findWithDefault Map.empty oid (GameState.detachedBindings gs)) departed
 
--- bindPlayerSlot's plural. Written even when EMPTY, so a branch nobody took
--- leaves the previous clause's answer unreadable rather than standing.
+-- Written even when EMPTY, so a branch nobody took leaves the previous clause's
+-- answer unreadable rather than standing.
 bindPlayersSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Set.Set PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 bindPlayersSlot holder slot players gs =
   let put obj = obj {Object.bindings = Map.insert slot (Binding.toPlayers players) (Object.bindings obj)}

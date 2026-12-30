@@ -72,6 +72,7 @@ import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -311,7 +312,11 @@ counting number =
           -- CR 700.8a.
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
-          voted (plural " vote" " votes"),
+          voted (plural "vote" "votes"),
+          Grammar.admitting (\s _ -> Scope.poll s == Just Scope.Finished) . Grammar.choice $
+            [ Grammar.exactly (plural "opponent" "opponents" <> " who voted for a choice you voted for") (Quantity.BoundCount Target.votedWithYouSlot),
+              Grammar.exactly (plural "opponent" "opponents" <> " who voted for a choice you didn't vote for") (Quantity.BoundCount Target.votedOtherwiseSlot)
+            ],
           thisWay " this way" (\(one, many) -> Monad.guard (not (Foldable.null many)) *> [plural one many]),
           -- "Counter removed" to pay the cost.
           Scope.rarely (thisWay "" (\(one, many) -> Monad.guard (List.isSuffixOf " removed" one) *> [plural one many])),
@@ -634,11 +639,16 @@ shown number =
       named s = Grammar.choice (foldMap (pure . among) (Scope.shown s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
 
--- | "Feather vote", one of the words voted for (CR 701.38a).
+-- | "Feather vote", of one of the words voted for, or "vote you received", of
+-- the players (CR 701.38a). "They" are each of several.
 voted :: String -> Grammar Quantity.Quantity
 voted noun =
-  let word_ slot = Grammar.exactly (Text.unpack (SlotName.unwrap slot) <> noun) (Quantity.InSlot slot)
-      among s = Grammar.choice (fmap word_ (Scope.ballot s))
+  let word_ slot = Grammar.exactly (Text.unpack (SlotName.unwrap slot) <> " " <> noun) (Quantity.InSlot slot)
+      received slot = fmap (\(who, p) -> Grammar.exactly (noun <> " " <> who <> " received") (Quantity.VotesReceived VotesReceived.MkVotesReceived {VotesReceived.slot = slot, VotesReceived.player = p})) [("you", Reference.you), ("they", PlayerRef.Candidate)]
+      among s = Grammar.choice $ case Scope.poll s of
+        Just (Scope.Words slots) -> fmap word_ slots
+        Just (Scope.Players slot) -> received slot
+        _ -> []
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s q -> Grammar.render (among s) s q}
 
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
