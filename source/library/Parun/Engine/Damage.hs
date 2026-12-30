@@ -683,8 +683,8 @@ gatherCombatDamage assigns = do
       -- (divideAssignment).
       --
       -- A measure chosen while it was face down stands once it turns up
-      -- (docs/decisions/whether-a-combat-damage-measure-chosen-face-down-stands-once-turned-up.md). An
-      -- assignment its controller was asked for is that player's, so CR
+      -- (docs/decisions/whether-a-combat-damage-measure-chosen-face-down-stands-once-turned-up.md).
+      -- An assignment its controller was asked for is that player's, so CR
       -- 510.1e's return asks it again.
       assignOne others entry = do
         let creature = either fst fst entry
@@ -808,8 +808,8 @@ wouldAssign :: GameState.GameState -> Maybe Integer -> Assigning -> Bool
 wouldAssign gs amount entry = maybe False (> 0) amount && hasRecipient gs entry
 
 -- Has this creature anything to assign combat damage to, read the way
--- attackerAssignment and blockerAssignment read it (CR 510.1c-d)? An attacker that may or must assign
--- as though unblocked counts as one that would (Siege Behemoth grants a
+-- attackerAssignment and blockerAssignment read it (CR 510.1c-d)? An attacker
+-- that may or must assign as though unblocked has (Siege Behemoth grants a
 -- face-down creature that). Cunning Giant's option counts too, a regression
 -- fence: a face-down creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's
 -- needs no clause: attackerAssignment offers it only where wouldAssign.
