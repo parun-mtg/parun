@@ -30,7 +30,7 @@ import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Match as Match
 import qualified Parun.Play.Match.Config as Config
 import qualified Parun.Play.Match.Flag as Flag
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Format as Format
@@ -88,7 +88,7 @@ command = (Completion.Command.new "meta" flags) {Completion.Command.values = Com
 -- | Plays every version against every deck of the meta under `format`,
 -- saying how each game ended on standard error, then the report on standard
 -- output.
-run :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
+run :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Sample.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
 run options searchers prior registry format versions meta = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
@@ -108,7 +108,7 @@ run options searchers prior registry format versions meta = do
 -- `index`th deck of a meta from `seed`, as `parun match` plays them from that
 -- deck's key (Match.seedAt): every version meets a deck over the same seeds,
 -- so a difference between versions is not a difference between draws.
-matchup :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Key.Type.Key -> Natural.Type.Natural -> Natural.Type.Natural -> Deck.Deck -> Deck.Deck -> m [Either Text.Text (Result.Result, GameState.GameState)]
+matchup :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Sample.Prior -> Key.Type.Key -> Natural.Type.Natural -> Natural.Type.Natural -> Deck.Deck -> Deck.Deck -> m [Either Text.Text (Result.Result, GameState.GameState)]
 matchup registry format searchers prior seed games index deck opponent =
   traverse (\n -> fst <$> Match.game registry format searchers prior (Match.seedAt seed index) n [] (Match.both (deck, opponent))) (takeWhile (< games) [0 ..])
 

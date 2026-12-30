@@ -1102,7 +1102,7 @@ castNth relation =
 
 -- | "First", "second".
 nth :: Grammar Natural.Natural
-nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\word -> (word, Integer.toNaturalSaturating n)) (Prose.ordinal n)) [1 .. 10])
+nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\word -> (word, Integer.toNaturalSaturating n)) (Prose.ordinal n)) [1 .. 12])
 
 -- | "You draw a card", "an opponent draws their second card each turn" (CR
 -- 121.1).
@@ -1225,7 +1225,7 @@ step =
         ( fmap
             (each upkeep)
             [("your upkeep", PlayerRelation.You), ("each player's upkeep", PlayerRelation.AnyPlayer), ("each upkeep", PlayerRelation.AnyPlayer), ("each opponent's upkeep", PlayerRelation.Opponent)]
-            <> fmap (each draw) [("your draw step", PlayerRelation.You), ("each player's draw step", PlayerRelation.AnyPlayer), ("each opponent's draw step", PlayerRelation.Opponent)]
+            <> fmap (each draw) [("your draw step", PlayerRelation.You), ("each player's draw step", PlayerRelation.AnyPlayer), ("each other player's draw step", PlayerRelation.AnotherPlayer), ("each opponent's draw step", PlayerRelation.Opponent)]
             <> fmap (each end) [("your end step", PlayerRelation.You), ("each end step", PlayerRelation.AnyPlayer), ("the end step", PlayerRelation.AnyPlayer), ("each player's end step", PlayerRelation.AnyPlayer), ("each opponent's end step", PlayerRelation.Opponent), ("your opponents' end step", PlayerRelation.Opponent)]
             <> fmap (each combat) [("combat on your turn", PlayerRelation.You), ("each combat", PlayerRelation.AnyPlayer), ("combat on each player's turn", PlayerRelation.AnyPlayer), ("combat on each opponent's turn", PlayerRelation.Opponent)]
             <> fmap ofChosen [("upkeep", upkeep), ("draw step", draw), ("end step", end)]
@@ -1243,6 +1243,8 @@ step =
                  Grammar.exactly "each of your main phases" Time.mainPhase,
                  -- CR 303.4b.
                  Befalling.befalling (Grammar.exactly "enchanted player's upkeep" (beginsFor upkeep Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot))),
+                 Befalling.befalling (Grammar.exactly "enchanted player's first upkeep each turn" (beginsFor upkeep (Just (StepOrdinal.OfTurn 1)) (PlayerRef.PlayerHostOfBound Target.selfSlot))),
+                 Befalling.befalling (Grammar.exactly "each of enchanted player's postcombat main phases" (beginsFor Phase.PostcombatMain Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot))),
                  Befalling.befalling (Grammar.exactly "enchanted player's draw step" (beginsFor draw Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot))),
                  Befalling.befalling (Grammar.exactly "enchanted player's end step" (beginsFor end Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot)))
                ]
@@ -1733,10 +1735,22 @@ watching =
           lasting Duration.UntilEndOfTurn (Grammar.before "until end of turn, " (Grammar.after event ", ")),
           lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
           lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", ")),
+          Grammar.embed ((,) (Onset.Immediately, Nothing)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Nothing)) *> Just c) (Grammar.before "when " (Grammar.after playedSo ", ")),
           -- What the words before prevent this turn.
           lasting Duration.UntilEndOfTurn (Grammar.after prevented " this turn, "),
           lasting Duration.UntilEndOfTurn (Grammar.after prevented ", ")
         ]
+
+-- | "When you play a card this way", of one exiled that you may play (CR 701.18a).
+playedSo :: Grammar TriggerCondition.TriggerCondition
+playedSo =
+  let played slot =
+        TriggerCondition.AnyOf
+          [ TriggerCondition.SpellCast (SpellCast.matching (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsBound slot])),
+            TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = Just Zone.Exile, PlaysLand.filter = Filter.IsBound slot, PlaysLand.thisWay = False}
+          ]
+      named s = Grammar.choice (foldMap (\pile -> Monad.guard (Scope.act pile == Scope.Exiled) *> [Grammar.exactly "you play a card this way" (played (Scope.cards pile))]) (Scope.pile s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you play a card this way"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
 
 -- | "Whenever damage from a creature is prevented this way" (CR 615.13).
 prevented :: Grammar TriggerCondition.TriggerCondition

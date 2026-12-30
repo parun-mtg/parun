@@ -3,6 +3,8 @@
 -- | What players do that a trigger watches for
 module Parun.Oracle.Syntax.Conduct where
 
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -61,12 +63,14 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.Phase as Phase
@@ -89,7 +93,9 @@ import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
@@ -98,6 +104,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WatchedAbility as WatchedAbility
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -130,7 +137,9 @@ doing =
       amounting = Befalling.amounting
    in Grammar.choice
         [ fixed
-            [ ("you clash and win", acts PlayerRelation.You PlayerAction.WinClash),
+            [ -- CR 111.2: a token is created under its owner's control.
+              ("you create one or more tokens for the first time each turn", TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Battlefield) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsToken, Subject.owned]), PutIntoZoneTrigger.from = Set.singleton Zone.Battlefield, PutIntoZoneTrigger.batching = Batching.OneOrMore, PutIntoZoneTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}),
+              ("you clash and win", acts PlayerRelation.You PlayerAction.WinClash),
               ("you draw your first or second card each turn", TriggerCondition.AnyOf (fmap (\n -> draws you (Just n) Nothing) [1, 2])),
               ("you draw your first card during each of your draw steps", draws you (Just 1) (Just drawStep)),
               ("one or more players discard one or more cards", TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.AnyPlayer (Filter.And []))) DiscardWay.AnyDiscard Batching.OneOrMore TriggerFrequency.EveryTime))
@@ -201,6 +210,7 @@ activating =
       manaless = Filter.IsActivatedAbility plainly {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility}
       tapless = Filter.IsActivatedAbility plainly {ActivationCriteria.whichCost = ProhibitedCost.WithoutTapSymbol}
       activated = TriggerCondition.AbilityActivated . Noun.conjunction
+      loyal = activated [Subject.yours, Filter.IsActivatedAbility plainly {ActivationCriteria.whichLoyalty = Just LoyaltyKind.LoyaltyAbility}, source Subject.host]
       about = Befalling.about [Trigger.thatAbility]
       whose relation = Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)
       named = [("a boast", KeywordDesignator.OfKeyword Keyword.Boast), ("a ninjutsu", KeywordDesignator.OfFamily KeywordFamily.Ninjutsu), ("a power-up", KeywordDesignator.OfKeyword Keyword.PowerUp)]
@@ -221,6 +231,8 @@ activating =
                    Befalling.befalling (Grammar.exactly "an opponent activates an ability of an artifact they control" (activated [whose PlayerRelation.Opponent, own])),
                    Grammar.exactly "you activate an ability that targets a creature or player" (activated [Subject.yours, Filter.TargetsMatching (Filter.Or [Filter.And [Subject.battlefield, Filter.HasCardType CardType.Creature], Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)])])
                  ],
+          -- CR 606.2.
+          about (Grammar.partial (const (Just loyal)) (\c -> Monad.guard (c == loyal) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.before "you activate a loyalty ability of " Reference.host)),
           -- "That artifact", whichever event it was.
           Befalling.noting (\s -> s {Scope.joint = [Trigger.tappedPermanent, Target.becameSlot], Scope.called = [Text.pack "artifact"]}) . Befalling.befalling . fixed $
             [ ("an artifact becomes tapped or a player activates an artifact's ability" <> without, TriggerCondition.AnyOf [tapped artifact, activated [source artifact, tapless]]),
@@ -272,6 +284,26 @@ casting =
       ownPile = Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Stack (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.IsSource, Filter.ControllerIs Holder.CastFromPile]) Aggregation.Members)) Comparison.AtLeast (Quantity.Literal 1))
       during = Condition.Any (fmap (\p -> Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))) [Phase.PrecombatMain, Phase.PostcombatMain])
       mine = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
+      creature = Filter.HasCardType CardType.Creature
+      onStack f = Subject.least (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Stack (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) 1
+      unexiled = onStack (Filter.And [Filter.IsSource, Filter.Not (Filter.WasCastFrom (Just Zone.Exile))])
+      -- CR 601.2a: from any other zone, or another player's hand.
+      afar = Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.ControllerIs Holder.CastFromPile])
+      word = Noun.nounWord Oracle.Filter.Singular
+      kindred = Noun.subtyped Oracle.Filter.Singular
+      -- CR 110.4b.
+      permanent = Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Planeswalker])
+      typed = Grammar.admitting (const (\f -> case f of Filter.HasCardType _ -> True; _ -> False)) word
+      any_ :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+      any_ g = Grammar.partial (\fs -> Monad.guard (1 < Foldable.length fs) *> Just (Filter.Or fs)) (\f -> case f of Filter.Or fs -> Just fs; _ -> Nothing) (Grammar.listedBy ["or"] g)
+      joined :: Grammar (Noun.Conjunct, Noun.Conjunct) -> Grammar Noun.Conjunct
+      joined = Grammar.partial (\(f, g) -> Just (Filter.And [f, g])) (\f -> case f of Filter.And [g, h] -> Just (g, h); _ -> Nothing)
+      mingled =
+        Grammar.choice
+          [ joined (Grammar.both (Grammar.after (any_ kindred) " ") (Grammar.choice [Grammar.exactly "permanent" permanent, typed])),
+            joined (Grammar.both (Grammar.after kindred " ") (any_ typed))
+          ]
+      compound = any_ (joined (Grammar.both (Grammar.after word " ") typed))
    in Grammar.choice
         [ spell_ (variable (Grammar.exactly "you cast your first spell with {X} in its mana cost each turn" (nth 1 [Subject.yours, symbol ManaSymbolKind.VariableSymbol]))),
           spell_ . Grammar.choice $
@@ -292,6 +324,18 @@ casting =
                    Subject.shaped [Subject.yours] (\f -> with (cast f) {SpellCast.copies = Copies.OnlyCopies}) (Grammar.before "you copy " (Cost.articled Noun.Spell)),
                    Befalling.befalling (Grammar.exactly "a player kicks a spell" (with (cast (paid KeywordFamily.Kicker))))
                  ],
+          spell_ . Grammar.choice $
+            [ -- "A Faerie or Wizard permanent spell", "an Adventure instant or sorcery spell".
+              Subject.shaped [Subject.yours] (with . cast) (Grammar.before "you cast " (Subject.articled (Grammar.after mingled " spell"))),
+              -- "A Phyrexian creature or artifact creature spell".
+              Subject.shaped [Subject.yours] (with . cast) (Grammar.before "you cast " (Subject.articled (Grammar.after compound " spell"))),
+              alone "a Doctor spell or creature spell with doctor's companion" [Filter.Or [Filter.HasSubtype Subtype.Doctor, Filter.And [creature, Filter.HasKeyword Keyword.DoctorsCompanion]]],
+              alone "an Equipment spell or a spell that targets a creature you control" [Filter.Or [Filter.HasSubtype Subtype.Equipment, Filter.TargetsMatching (Filter.And [Subject.battlefield, creature, Subject.yours])]],
+              Grammar.exactly "you cast a spell other than your first spell each turn" (with (cast Subject.yours) {SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
+              Befalling.befalling (Grammar.exactly "an opponent casts an instant spell other than the first instant spell that player casts each turn" (with (cast (Filter.And [Subject.theirs, Filter.HasCardType CardType.Instant])) {SpellCast.ordinal = Just 2, SpellCast.comparison = Comparison.AtLeast})),
+              Befalling.befalling (Grammar.exactly "another player casts a spell from anywhere other than their hand" (with (cast (Filter.And [Filter.Not Subject.yours, afar]))))
+            ],
+          Befalling.about [Target.selfSlot] (Grammar.exactly ("you cast " <> Reference.self <> " from anywhere other than exile") (with SpellCast.self {SpellCast.while = Just unexiled})),
           gated " while " Condition.Syntax.condition id,
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you cast " <> Reference.self <> " from your hand") (with SpellCast.self {SpellCast.zone = Just Zone.Hand, SpellCast.while = Just ownPile}))
         ]

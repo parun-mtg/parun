@@ -65,11 +65,8 @@
               },
               "limit": "OnceEachTurn",
               "matching": {
-                "type": "Not",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Land"
-                }
+                "type": "And",
+                "value": []
               },
               "pool": {
                 "type": "InExiledPile",

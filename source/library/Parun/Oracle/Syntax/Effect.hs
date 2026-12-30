@@ -167,6 +167,10 @@ stated =
     Offer.offered,
     Offer.lent,
     Offer.released,
+    Grammar.only Offer.diverted,
+    Grammar.only Offer.uncast,
+    Grammar.only Offer.singled,
+    Grammar.only Offer.remembered,
     Grammar.only Restricting.elided,
     Combat.required,
     Combat.elided,
@@ -256,6 +260,8 @@ commands mood =
     Grammar.only Pile.look,
     Grammar.only Library.returned,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
+    Grammar.only Hand.plucked,
+    Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
     Grammar.only Chance.taken,
     Hand.purge,
@@ -373,7 +379,7 @@ spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, b
 sentence :: Grammar [Effect]
 sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
-   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Choosing.demanded . Grammar.choice $
+   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Sentence.defining together,
               Changing.retaining (Sentence.defining together),
@@ -434,7 +440,7 @@ optional :: Grammar (Clause.Clause Card.Card Ability)
 optional =
   let offered = Sentence.defining . Grammar.chunkedAt (reverse . Sentence.cuts) (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       offering =
-        Grammar.embed (Sentence.clause Sentence.may Nothing) (Just . Sentence.effects) . Grammar.choice $
+        Grammar.embed (Sentence.clause Sentence.may Nothing) (Just . Sentence.effects) . Counters.fitting . Grammar.choice $
           [ Grammar.before "you may " (offered (instruction Mood.Offered)),
             Grammar.before "you may have " (offered (instruction Mood.Had))
           ]
@@ -536,8 +542,9 @@ units place =
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
-        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal]) {closing = True},
+        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.connived sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
+        (spanning 1 (Grammar.only (Conditional.prompting modal))) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
         spanning 1 (Grammar.only (Conditional.repeating sentence)),
         spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told]))),

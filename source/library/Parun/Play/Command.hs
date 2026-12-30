@@ -51,6 +51,9 @@ import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Record as Record
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Aim as Aim
+import qualified Parun.Play.Search.Contest as Contest
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario.Runner
@@ -188,34 +191,34 @@ refusals lookUp settings format lists = do
   pure (Foldable.concat reports <> together)
 
 -- | How `parun play`'s search bot deals what it cannot see: as 'inferring'
--- says, else from the game's `format`'s pool (Search.pooled), since outside
+-- says, else from the game's `format`'s pool (Sample.pooled), since outside
 -- tournament play an opponent's list is not known.
-priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> PlayOptions.PlayOptions -> Maybe Format.Format -> IO Search.Prior
+priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> PlayOptions.PlayOptions -> Maybe Format.Format -> IO Sample.Prior
 priorOf dataRoot registry options format = Maybe.fromMaybe (poolIn dataRoot registry format) (inferring dataRoot registry (PlayOptions.meta options) (PlayOptions.pool options))
 
 -- | The search bot dealing from the decks of the meta file at `meta`
--- (Search.inferred), else from the pool of the format named `pool`
--- (Search.pooled), the data directory's; Nothing when neither is given.
-inferring :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe FilePath -> Maybe Text.Text -> Maybe (IO Search.Prior)
+-- (Sample.inferred), else from the pool of the format named `pool`
+-- (Sample.pooled), the data directory's; Nothing when neither is given.
+inferring :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe FilePath -> Maybe Text.Text -> Maybe (IO Sample.Prior)
 inferring dataRoot registry meta pool = case (meta, pool) of
-  (Just path, _) -> Just (Search.inferred . fmap (fmap (DeckList.deck . snd)) <$> loadMeta registry path)
+  (Just path, _) -> Just (Sample.inferred . fmap (fmap (DeckList.deck . snd)) <$> loadMeta registry path)
   (Nothing, Just name) -> Just (poolIn dataRoot registry . Just =<< orExit (fmap (Bifunctor.first pure) (Legality.shipped dataRoot name)))
   (Nothing, Nothing) -> Nothing
 
 -- | The search bot dealing from `format`'s pool among the registry's cards,
 -- by the data directory's legality table ('pooled'); or the problem on
 -- standard error and a failed exit.
-poolIn :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe Format.Format -> IO Search.Prior
+poolIn :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe Format.Format -> IO Sample.Prior
 poolIn dataRoot registry format = do
   cards <- orExit (pure (Bifunctor.bimap (pure . Text.pack . Exception.displayException) (fmap Right) (Identity.runIdentity (Registry.cards registry))))
   orExit (pooled (Legality.loadTable (Legality.tablePath dataRoot)) format cards)
 
 -- | The search bot dealing from `format`'s pool among `cards` ('poolOf'), or
 -- why it can't: the table unread, or no card in the pool.
-pooled :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Format -> [Either Text.Text Card.Card] -> IO (Either [Text.Text] Search.Prior)
-pooled table format cards = fmap (>>= maybe (Left [Text.pack "no card in the pool"]) Right . Search.pooled) (poolOf table format cards)
+pooled :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Format -> [Either Text.Text Card.Card] -> IO (Either [Text.Text] Sample.Prior)
+pooled table format cards = fmap (>>= maybe (Left [Text.pack "no card in the pool"]) Right . Sample.pooled) (poolOf table format cards)
 
--- | Each of `cards` as a candidate of `format`'s pool (Search.pooled): its
+-- | Each of `cards` as a candidate of `format`'s pool (Sample.pooled): its
 -- printing if it is in the pool, else Nothing, read only once asked. The pool
 -- is the cards of the Oracle card reference legal or restricted in the
 -- format's pool, every one where it has none or there is no format, but those
@@ -233,7 +236,7 @@ poolOf table format cards = do
 
 -- | `parun play`'s game ('game'), its result said, its seed drawn where none
 -- is given and said, and its scenario saved where asked.
-play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> IO ()
+play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> IO ()
 play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
@@ -257,7 +260,7 @@ play send options prior registry settings decks = do
 -- 'timed' at the think limit. `watchers` see every prompt too. `playing` reads
 -- the options as they stand, whose bots alone may change during the game
 -- ('answerer').
-game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
 game report client send stored kept watchers breathe playing prior registry settings decks seed = do
   options <- playing
   let reference :: Registry.Registry IO
@@ -275,11 +278,11 @@ game report client send stored kept watchers breathe playing prior registry sett
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
       let matchup = seated first (fmap (Identity.runIdentity . Limited.stocked registry (GameSettings.format settings)) decks)
-          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) (NonEmpty.toList numbers))
+          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) (NonEmpty.toList numbers))
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
-      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Search.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
+      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Sample.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
           interrupted e@(Exception.ExceptionWithContext _ inner) = case inner of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
             _ -> Exception.rethrowIO e
@@ -299,15 +302,15 @@ game report client send stored kept watchers breathe playing prior registry sett
 -- before the stop, the game running out of steps first, or a concession
 -- that decides it (Conceded.MkConceded). It stops too once `goal`, if any, is
 -- met or failed (Puzzle.judge), the result Nothing if the game had none.
-branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Goal.Goal -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Maybe Result.Result, GameState.GameState))
+branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> Maybe Goal.Goal -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Maybe Result.Result, GameState.GameState))
 branch send stored kept watchers breathe playing prior registry goal scenario at seed = do
   options <- playing
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   memories <- IORef.newIORef Map.empty
   aims <- IORef.newIORef Map.empty
-  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
-      observers = Search.remembering (IORef.modifyIORef' memories) : watchers
+  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
+      observers = Sample.remembering (IORef.modifyIORef' memories) : watchers
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
       decided gs = Maybe.isJust (goal >>= \x -> Puzzle.judge x Puzzle.solver gs)
@@ -373,9 +376,9 @@ asking asked =
 -- goldfish's, its answers kept likewise. Otherwise `send`, a prompt pending
 -- as the seat becomes a bot's ('untilBots') answered by the bot, which
 -- RemoteSeatSpec's seat handed over proves.
-answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> m PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
+answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Sample.Memory) -> Aim.Aim m -> m () -> Contest.Clock m -> m PlayOptions.PlayOptions -> Sample.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 answerer registry send stored kept memories aim breathe clock playing prior n =
-  let searching (budget, weights) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Search.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)
+  let searching (budget, weights) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Sample.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)
       -- The seat's bot, or `other` where it has none now.
       orBot other = Answerer.MkAnswerer $ \asked -> do
         options <- Game.underneath playing
@@ -393,9 +396,9 @@ untilBots playing send request = do
 
 -- | A decision's clock running out once `limit` milliseconds have passed
 -- since it started; at 0, never.
-timed :: Natural.Type.Natural -> Search.Clock IO
+timed :: Natural.Type.Natural -> Contest.Clock IO
 timed limit
-  | limit == 0 = Search.unhurried
+  | limit == 0 = Contest.unhurried
   | otherwise = do
       start <- Game.underneath Clock.getMonotonicTimeNSec
       pure (Game.underneath (fmap (\now -> toInteger (now - start) >= toInteger limit * 1000000) Clock.getMonotonicTimeNSec))

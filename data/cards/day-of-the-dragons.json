@@ -163,7 +163,8 @@
                                 }
                               ]
                             }
-                          }
+                          },
+                          "sacrificer": "PermanentController"
                         }
                       }
                     ]

@@ -31,6 +31,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DamageKind as DamageKind
@@ -160,7 +161,7 @@ objects number =
             Grammar.partial
               (\((fs, (zone, whose)), f) -> Just (members zone whose (Noun.conjunction (filter (/= Filter.And []) fs <> [f]))))
               (\c -> case Count.scope c of Scope.Type.InZone z | (f : _, fs) <- List.partition (Maybe.isJust . Noun.namesakeOf) (Noun.conjuncts (Count.filter c)) -> Just ((fs, (InZone.zone z, InZone.player z)), f); _ -> Nothing)
-              (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) Noun.sharing)
+              (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) (Noun.sharing Noun.Card))
         ]
 
 -- | Whether that is who controls something, said by 'place' and not by the noun.
@@ -519,9 +520,21 @@ kicked noun =
 manaFrom :: Grammar Quantity.Quantity
 manaFrom =
   Grammar.partial
-    (\(f, _) -> case f of Filter.HasSubtype t -> Just (Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t))); _ -> Nothing)
-    (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t)) -> Just (Filter.HasSubtype t, Target.selfSlot); _ -> Nothing)
-    (Grammar.both (Grammar.before "mana from a " (Grammar.after (Noun.subtyped Oracle.Filter.Singular) " spent to cast ")) itself)
+    (Just . fst)
+    (\q -> Just (q, Target.selfSlot))
+    (Grammar.both (Grammar.after manaOf " spent to cast ") itself)
+
+-- | "Mana from a Treasure", "mana from an artifact source" (CR 106.3).
+manaOf :: Grammar Quantity.Quantity
+manaOf =
+  let tagged make match = Grammar.partial (fmap (Quantity.ManaSpent . ManaSpent.Tagged) . make) (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged t) -> match t; _ -> Nothing)
+   in Grammar.choice
+        [ tagged
+            (\f -> case f of Filter.HasSubtype t -> Just (ProductionTag.Subtype t); _ -> Nothing)
+            (\t -> case t of ProductionTag.Subtype x -> Just (Filter.HasSubtype x); _ -> Nothing)
+            (Grammar.before "mana from a " (Noun.subtyped Oracle.Filter.Singular)),
+          tagged (const (Just (ProductionTag.CardType CardType.Artifact))) (\t -> Monad.guard (t == ProductionTag.CardType CardType.Artifact) *> Just ()) (Grammar.word "mana from an artifact source")
+        ]
 
 -- | The mana spent to cast the source, or the spell cast (CR 601.2h), after the
 -- words for it.

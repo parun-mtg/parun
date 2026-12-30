@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pile as Pile
+import qualified Parun.Oracle.Syntax.Prompting as Prompting
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
@@ -51,6 +52,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -121,6 +123,11 @@ asking place =
             general place
           ]
    in governed (Grammar.before "if " (Grammar.after (naming what) ", "))
+
+-- | "When you discard a card this way, ...": a reflexive ability (CR 603.12) of
+-- what an instruction before did, asked as this resolves whether it did.
+prompting :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+prompting modal = Grammar.mentioning " this way, " (governed (Grammar.before "when " (Grammar.after Doing.occurring ", ")) (Sentence.mandatory (Grammar.only (Prompting.whenDone "" modal))))
 
 -- | A line of a table, governed by its results.
 lining :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)

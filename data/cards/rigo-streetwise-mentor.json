@@ -92,15 +92,24 @@
                 "attacker": "You",
                 "attackers": {
                   "filter": {
-                    "type": "Measures",
-                    "value": {
-                      "comparison": "AtMost",
-                      "measure": "Power",
-                      "operand": {
-                        "type": "Literal",
-                        "value": 1
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "Measures",
+                        "value": {
+                          "comparison": "AtMost",
+                          "measure": "Power",
+                          "operand": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
                       }
-                    }
+                    ]
                   },
                   "floor": 1
                 }

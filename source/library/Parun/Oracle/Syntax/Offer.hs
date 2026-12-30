@@ -9,6 +9,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -21,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -33,6 +35,10 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Comparison as Comparison
@@ -52,9 +58,11 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
@@ -73,11 +81,13 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.UpToCasts as UpToCasts
@@ -105,14 +115,14 @@ offered =
       make ((((verb, (again, (ref, f))), fee), spending), away) =
         let offer = (offerOf ref (paying fee) {CastOffer.restriction = Monad.guard (f /= none) *> Just f, CastOffer.spending = spending}) {OfferCast.verb = verb, OfferCast.repetition = again}
          in case away of
-              Just kind -> [Effect.OfferCast offer {OfferCast.slot = Just slot}, banished Duration.Indefinite (Noun.conjunction (Filter.IsBound slot : filter (/= none) (Noun.conjuncts kind)))]
+              Just (zone, kind) -> [Effect.OfferCast offer {OfferCast.slot = Just slot}, banished zone Duration.Indefinite (Noun.conjunction (Filter.IsBound slot : filter (/= none) (Noun.conjuncts kind)))]
               Nothing -> [Effect.OfferCast offer]
       match es = case es of
         Effect.OfferCast o : rest -> do
           ref <- OfferCast.ref o
           let offer = OfferCast.offer o
               kindOf e = case e of
-                Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> [Noun.conjunction (filter (/= Filter.IsBound slot) (Noun.conjuncts (ZoneChangePattern.whatObject (ZoneChangeR.matching z))))]
+                Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> [(ZoneChangeR.destination z, Noun.conjunction (filter (/= Filter.IsBound slot) (Noun.conjuncts (ZoneChangePattern.whatObject (ZoneChangeR.matching z)))))]
                 _ -> []
               read_ = ((((OfferCast.verb o, (OfferCast.repetition o, (ref, Maybe.fromMaybe none (CastOffer.restriction offer)))), charged offer), CastOffer.spending offer), Maybe.listToMaybe (Foldable.concatMap kindOf rest))
           Monad.guard (make read_ == es)
@@ -151,6 +161,13 @@ offered =
       several =
         repeated
           (Grammar.before "any number of " (swapped (Grammar.both (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural))) origin)))
+      -- "Any number of spells from among cards exiled with ~ with total mana value X
+      -- or less".
+      within =
+        Grammar.partial
+          (\((f, ref), most) -> Just (PermissionVerb.Cast, (CastRepetition.WithinTotal (TotalCap.MkTotalCap (Quantity.Measure Measure.ManaValue) most), (ref, f))))
+          (\(v, (again, (ref, f))) -> case again of CastRepetition.WithinTotal (TotalCap.MkTotalCap (Quantity.Measure Measure.ManaValue) most) | v == PermissionVerb.Cast -> Just ((f, ref), most); _ -> Nothing)
+          (Grammar.both (Grammar.before "any number of " (Grammar.both (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural))) origin)) (Grammar.before " with total mana value " (Grammar.after (Grammar.choice [Number.x, Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing) Grammar.digits]) " or less")))
       deed =
         Grammar.choice
           [ Grammar.both
@@ -160,7 +177,7 @@ offered =
             Grammar.both
               (Grammar.admitting (\s _ -> Maybe.isJust (Scope.apiece s)) (repeated (Grammar.before "cast " targeted)))
               (Grammar.exactly " without paying its mana cost" Free),
-            Grammar.both (Grammar.before "cast " (Grammar.choice [several, capped])) (fees Oracle.Filter.Plural)
+            Grammar.both (Grammar.before "cast " (Grammar.choice [several, capped, within])) (fees Oracle.Filter.Plural)
           ]
    in Reference.forgetting (Grammar.partial (Just . make) match (Grammar.before "you may " (Grammar.both (Grammar.both deed Pile.spendable) afterwards)))
 
@@ -192,7 +209,7 @@ origin =
   let hand scope = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = scope, EachCardInHiddenZone.filter = Nothing}
       graveyard scope = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}
       related = ZoneScope.Scoped . PlayerScope.Related
-      linked = Grammar.partial (\((), whose) -> Just (piled whose)) (\r -> Foldable.find ((== r) . piled) [[], [Exiled.owned]] >>= \whose -> Just ((), whose)) (Grammar.both (Grammar.word " from among cards") (Grammar.after Exiled.whose (" exiled with " <> Reference.self)))
+      linked = Grammar.partial (\((), whose) -> Just (piled whose)) (\r -> Foldable.find ((== r) . piled) [[], [Exiled.owned]] >>= \whose -> Just ((), whose)) (Grammar.both (Grammar.word " from among cards") (Grammar.partial (Just . fst) (\whose -> Just (whose, ())) (Grammar.both Exiled.whose (Grammar.choice [Grammar.word (" exiled with " <> Reference.self), Exiled.itself]))))
       piled whose = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Monad.guard (not (Foldable.null whose)) *> Just (Noun.conjunction whose), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       seen h = case Scope.holder h of
         PlayerRef.InSlot slot | Scope.entire h -> [Grammar.exactly " from among those cards" (hand (ZoneScope.InSlot slot)), Scope.rarely (Grammar.exactly " from their hand" (hand (ZoneScope.InSlot slot)))]
@@ -221,20 +238,26 @@ instead =
   let worded spell = fmap (\whose -> Grammar.exactly (". if " <> spell <> " would be put into " <> whose <> " graveyard, exile it instead") True) ["your", "a", "their"]
    in Grammar.choice (Grammar.exactly "" False : worded "that spell" <> fmap Scope.rarely (worded "a spell cast this way"))
 
--- | 'instead', of whichever of the spells it says, or not.
-afterwards :: Grammar (Maybe Noun.Conjunct)
+-- | "If that spell would be put into a graveyard, put it on the bottom of its
+-- owner's library instead".
+bottomed :: Grammar ()
+bottomed = Grammar.word ". if that spell would be put into a graveyard, put it on the bottom of its owner's library instead"
+
+-- | 'instead', of whichever of the spells it says, or not, and where it goes.
+afterwards :: Grammar (Maybe (Zone.Zone, Noun.Conjunct))
 afterwards =
   let every = Filter.And []
       kindly = Grammar.before ". if " (Grammar.after (Syntax.Cost.articled Noun.Spell) " cast this way would be put into your graveyard, exile it instead")
    in Grammar.choice
-        [ Grammar.partial (\away -> Just (Monad.guard away *> Just every)) (\kind -> case kind of Nothing -> Just False; Just f -> Monad.guard (f == every) *> Just True) instead,
-          Scope.rarely (Grammar.exactly ". if those spells would be put into your graveyard, exile them instead" (Just every)),
-          Grammar.partial (Just . Just) (Monad.mfilter (/= every)) (Grammar.admitting (const (/= every)) kindly)
+        [ Grammar.partial (\away -> Just (Monad.guard away *> Just (Zone.Exile, every))) (\kind -> case kind of Nothing -> Just False; Just f -> Monad.guard (f == (Zone.Exile, every)) *> Just True) instead,
+          Scope.rarely (Grammar.exactly ". if those spells would be put into your graveyard, exile them instead" (Just (Zone.Exile, every))),
+          Grammar.partial (\() -> Just (Just (Zone.Library, every))) (\kind -> Monad.guard (kind == Just (Zone.Library, every)) *> Just ()) bottomed,
+          Grammar.partial (Just . Just . (,) Zone.Exile) (\kind -> case kind of Just (Zone.Exile, f) | f /= every -> Just f; _ -> Nothing) (Grammar.admitting (const (/= every)) kindly)
         ]
 
--- | What was cast is exiled rather than put into a graveyard.
-banished :: Duration.Duration -> Noun.Conjunct -> Effect
-banished duration what =
+-- | What was cast is put there, a library's bottom, rather than into a graveyard.
+banished :: Zone.Zone -> Duration.Duration -> Noun.Conjunct -> Effect
+banished zone duration what =
   Effect.Replace
     Replace.MkReplace
       { Replace.duration = duration,
@@ -245,7 +268,7 @@ banished duration what =
           ReplacementEffect.ZoneChangeR
             ZoneChangeR.MkZoneChangeR
               { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Just Zone.Graveyard, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = what, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
-                ZoneChangeR.destination = Zone.Exile,
+                ZoneChangeR.destination = zone,
                 ZoneChangeR.revealing = False,
                 ZoneChangeR.shuffling = False,
                 ZoneChangeR.position = LibraryPosition.defaultValue,
@@ -263,7 +286,7 @@ lent =
         let leave = case Pile.permission Duration.UntilEndOfTurn verb (ObjectRef.InSlot chosen_) ManaSpending.AsProduced of
               Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.zone = GrantZone.Graveyard, GrantPlayFromExile.alternativeCost = Monad.guard free *> Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))}
               e -> e
-         in leave : (Monad.guard away *> [banished Duration.UntilEndOfTurn (Filter.IsBound chosen_)])
+         in leave : (Monad.guard away *> [banished Zone.Exile Duration.UntilEndOfTurn (Filter.IsBound chosen_)])
       match es = case es of
         Effect.GrantPlayFromExile g : rest | ObjectRef.InSlot chosen_ <- GrantPlayFromExile.ref g -> Monad.mfilter ((== es) . make) (Just ((GrantPlayFromExile.verb g, (chosen_, Maybe.isJust (GrantPlayFromExile.alternativeCost g))), not (Foldable.null rest)))
         _ -> Nothing
@@ -278,10 +301,51 @@ lent =
 released :: Grammar [Effect]
 released =
   let spell slot = Filter.And [Filter.IsBound slot, Filter.IsInZone Zone.Stack]
-      make e = case e of
-        Effect.GrantPlayFromExile g | ObjectRef.InSlot slot <- GrantPlayFromExile.ref g, GrantPlayFromExile.zone g == GrantZone.Exile -> Just [e, banished (GrantPlayFromExile.duration g) (spell slot)]
+      make (e, zone) = case e of
+        Effect.GrantPlayFromExile g | ObjectRef.InSlot slot <- GrantPlayFromExile.ref g, GrantPlayFromExile.zone g == GrantZone.Exile -> Just [e, banished zone (GrantPlayFromExile.duration g) (spell slot)]
         _ -> Nothing
-   in Reference.forgetting (Grammar.partial make (\es -> case es of [e, _] -> Monad.mfilter ((== Just es) . make) (Just e); _ -> Nothing) (Grammar.partial (\(e, away) -> Monad.guard away *> Just e) (\e -> Just (e, True)) (Grammar.both Pile.permitted instead)))
+      match es = case es of
+        [e, Effect.Replace r] | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> Monad.mfilter ((== Just es) . make) (Just (e, ZoneChangeR.destination z))
+        _ -> Nothing
+      away = Grammar.choice [Grammar.partial (\gone -> Monad.guard gone *> Just Zone.Exile) (\zone -> Monad.guard (zone == Zone.Exile) *> Just True) instead, Grammar.partial (\() -> Just Zone.Library) (\zone -> Monad.guard (zone == Zone.Library) *> Just ()) bottomed]
+   in Reference.forgetting (Grammar.partial make match (Grammar.both Pile.permitted away))
+
+-- | "Exile it instead of putting it into a graveyard as it resolves", of a spell
+-- (CR 608.2n, CR 614.1a), or "you may".
+diverted :: Grammar Effect
+diverted =
+  let make (optional, slot) = case banished Zone.Exile Duration.Indefinite (Filter.IsBound slot) of
+        Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> Effect.Replace r {Replace.effect = ReplacementEffect.ZoneChangeR z {ZoneChangeR.optional = optional, ZoneChangeR.matching = (ZoneChangeR.matching z) {ZoneChangePattern.duringResolution = True}}}
+        e -> e
+      match e = case e of
+        Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r, Filter.IsBound slot <- ZoneChangePattern.whatObject (ZoneChangeR.matching z) -> Just (ZoneChangeR.optional z, slot)
+        _ -> Nothing
+      spell = Grammar.choice [Grammar.admitting (\s _ -> Foldable.elem (Text.pack "spell") (Scope.called s)) (Reference.pronoun "it"), Reference.thatSpell]
+      place = Grammar.choice (Grammar.word "a graveyard" : fmap (Scope.rarely . Grammar.word) ["its owner's graveyard"])
+      told = Grammar.partial (Just . fst) (\slot -> Just (slot, ())) (Grammar.both (Grammar.before "exile " (Grammar.after spell " instead of putting it into ")) (Grammar.after place " as it resolves"))
+   in Grammar.embed make match (Grammar.both (Grammar.choice [Grammar.exactly "" False, Grammar.exactly "you may " True]) told)
+
+-- | "Choose a card exiled with ~", after which "that card" is it (CR 607.2a).
+singled :: Grammar Effect
+singled =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      make f = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = (Picking.pick HowMany.one f) {ChosenPermanents.zone = Zone.Exile}, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      match e = case e of
+        Effect.ChoosePermanents p -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p))
+        _ -> Nothing
+      -- A choice nothing after it speaks of is no choice.
+      named _ s = (Pile.holding Oracle.Filter.Singular slot s) {Scope.exiled = Just (slot, False), Scope.filled = Set.insert slot (Scope.filled s), Scope.unread = Set.insert slot (Scope.unread s)}
+   in Reference.noting named (Grammar.embed make match (Grammar.before "choose " (Grammar.choice (fmap (\article -> Grammar.before article (Exiled.described Oracle.Filter.Singular)) ["a ", "an "]))))
+
+-- | "Choose a creature card exiled with ~", which another ability calls "the last
+-- chosen card" (CR 607.2d).
+remembered :: Grammar Effect
+remembered =
+  let make f = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.ExiledCard ExiledPile.OwnAbilities f, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+      match e = case e of
+        Effect.ChooseQuality q | ChosenQuality.ExiledCard _ f <- ChooseQuality.quality q -> Just f
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "choose " (Grammar.choice (fmap (\article -> Grammar.before article (Exiled.kinds Oracle.Filter.Singular)) ["a ", "an "])))
 
 -- | "You may look at that card for as long as it remains exiled", "you may look at
 -- and play those cards for as long as they remain exiled" (CR 406.3).
@@ -467,6 +531,11 @@ casting =
           ]
    in Grammar.embed make match (Grammar.both verbs (Grammar.choice [single, carded, several, piled]))
 
+-- | "Cast any number of cards exiled with ~ without paying their mana costs",
+-- none of which need be cast.
+wholesale :: Grammar Effect
+wholesale = Grammar.admitting (const (\e -> case e of Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> OfferCast.repetition o == CastRepetition.AnyNumber; _ -> False)) (Grammar.mentioning "any number of cards exiled with " casting)
+
 -- | "That player may cast that card without paying its mana cost", of whoever's
 -- library it was of.
 conceded :: Grammar Effect
@@ -478,6 +547,14 @@ conceded =
         _ -> Nothing
       worded s = Grammar.choice (foldMap (\who -> [by who (Grammar.before "that player may " casting), Scope.rarely (by who (Grammar.before "they may " casting))]) (whom s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player may ", "they may "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s e -> Grammar.render (worded s) s e}
+
+-- | "Put the exiled card into your hand if it wasn't cast this way", of a card
+-- exiled face down: a card cast is no longer there (CR 400.7).
+uncast :: Grammar Effect
+uncast =
+  let left slot = Pile.putting (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot (Filter.IsInZone Zone.Exile))) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
+      worded s = Grammar.choice (foldMap (\(slot, many) -> Monad.guard (not many) *> [Grammar.exactly "put the exiled card into your hand if it wasn't cast this way" (left slot)]) (Scope.hidden s))
+   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.verbatim "put the exiled card into your hand if it wasn't cast this way", Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s e -> Grammar.render (worded s) s e}
 
 -- | "Any number of spells from among them", "an instant or sorcery spell from
 -- among those cards", of those looked at, revealed, exiled or milled.

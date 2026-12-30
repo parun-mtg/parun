@@ -24,7 +24,8 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Play.Tactics as Tactics
 import qualified Parun.Registry as Registry
-import qualified Parun.SearchSpec as SearchSpec
+import qualified Parun.SearchContestSpec as SearchContestSpec
+import qualified Parun.SearchSampleSpec as SearchSampleSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Asked as Asked
@@ -91,7 +92,7 @@ spec s registry =
             ]
       Foldable.for_ table $ \(what, ours, theirs, lives, expected) -> do
         (gs, mine, his) <- facing s registry ours theirs lives
-        (world, decider, pid, candidates, attackers) <- maybe (Spec.assertFailure s (what <> ": no declaration of blockers")) pure (SearchSpec.untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
+        (world, decider, pid, candidates, attackers) <- maybe (Spec.assertFailure s (what <> ": no declaration of blockers")) pure (SearchContestSpec.untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
         Spec.assertEqWith s what (Tactics.judged (Asked.MkAsked [] world (Prompt.DeclareBlockers decider pid candidates attackers))) (Just (Map.fromList (fmap (\(b, a) -> (his !! b, Set.singleton (mine !! a))) expected)))
 
     Spec.it s "CR 510.1c-d combat damage kills the blocker worth most it can, CR 702.19b tramples past what is lethal" $ do
@@ -141,7 +142,7 @@ spec s registry =
             alice = (S.battlefield S.alice (islands <> fmap S.cardSetup ["Glorious Anthem", "Mocking Doppelganger"])) {Seat.hand = Seq.fromList [S.cardSetup "Mirror Image"]}
             bob = S.battlefield S.bob (fmap S.cardSetup (["Glorious Anthem", "Mirror Image"] <> others))
         gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
-        image <- maybe (Spec.assertFailure s "no Mirror Image") pure (Maybe.listToMaybe (SearchSpec.handIds gs S.alice))
+        image <- maybe (Spec.assertFailure s "no Mirror Image") pure (Maybe.listToMaybe (SearchSampleSpec.handIds gs S.alice))
         let -- Declines from the tenth question on, so an endless answerer fails.
             answering :: Asked.Asked GameState.GameState r -> State.State Int r
             answering asked = case Asked.prompt asked of
@@ -187,7 +188,7 @@ spec s registry =
           bob = (S.battlefield S.bob (S.settled "target" "Grizzly Bears" : fmap S.cardSetup ["Mountain", "Craw Wurm"])) {Seat.hand = Seq.fromList [S.cardSetup "Shock"]}
       built <- S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.bob S.precombatMain)
       mother <- maybe (Spec.assertFailure s "no Mother") pure (Map.lookup (Label.MkLabel (Text.pack "source")) (Staged.objects built))
-      shock <- maybe (Spec.assertFailure s "no Shock") pure (Maybe.listToMaybe (SearchSpec.handIds (Staged.state built) S.bob))
+      shock <- maybe (Spec.assertFailure s "no Shock") pure (Maybe.listToMaybe (SearchSampleSpec.handIds (Staged.state built) S.bob))
       let after = snd (Identity.runIdentity (Engine.runGameAsked (Identity.Identity . S.identityAnswer . Asked.prompt) (Staged.state built) (S.cast S.bob shock)))
           asking gs = Tactics.judged (Asked.MkAsked [] gs (Prompt.ChooseColor (Decider.MkDecider S.alice) S.alice mother (Color.Green :| [Color.Red])))
       Spec.assertEqWith s "green before the Shock, red once it is cast" (fmap asking [Staged.state built, after]) [Just Color.Green, Just Color.Red]
@@ -215,7 +216,7 @@ spec s registry =
 
     Spec.it s "CR 609.7a the source guarded against is the opponent's worth most, and an attacker before it" $ do
       (gs, mine, his) <- facing s registry ["Grizzly Bears", "Wall of Frost"] ["Grizzly Bears", "Air Elemental"] (20, 20)
-      (world, _, _, _, _) <- maybe (Spec.assertFailure s "no declaration of blockers") pure (SearchSpec.untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
+      (world, _, _, _, _) <- maybe (Spec.assertFailure s "no declaration of blockers") pure (SearchContestSpec.untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
       candidates <- maybe (Spec.assertFailure s "no candidates") pure (NonEmpty.nonEmpty (mine <> his))
       let asking pid board some = Tactics.judged (Asked.MkAsked [] board (Prompt.ChooseDamageSource (Decider.MkDecider pid) pid (NonEmpty.head some) some))
       Spec.assertEqWith s "the Air Elemental" (asking S.alice gs candidates) (Just (his !! 1))
@@ -254,7 +255,7 @@ holding :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m
 holding s registry lands hand = do
   let alice = (S.battlefield S.alice (fmap S.cardSetup lands)) {Seat.hand = Seq.fromList (fmap S.cardSetup hand)}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [S.battlefield S.bob []]) S.alice S.precombatMain)
-  pure (gs, SearchSpec.handIds gs S.alice)
+  pure (gs, SearchSampleSpec.handIds gs S.alice)
 
 -- | Alice with a permanent that has her choose a quality, or a spell stood
 -- in for one, beside these others, this hand and this library,

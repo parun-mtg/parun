@@ -85,6 +85,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -122,6 +123,7 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
@@ -158,6 +160,7 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -2575,6 +2578,82 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
 
+  Spec.it s "reads one-off wordings of how permanents enter" $ do
+    Foldable.for_
+      [ "~ enters tapped and doesn't untap during your untap step.",
+        "~ enters with your choice of two different counters on it from among menace, deathtouch, and lifelink.",
+        "~ enters with a number of stun counters on it equal to three minus X. If X is 2 or less, it enters tapped.",
+        "~ enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it.",
+        "If at least three mana of the same color was spent to cast ~, ~ enters with a +1/+1 counter on it.",
+        "~ enters tapped unless it's your first, second, or third turn of the game.",
+        "As ~ enters, you may reveal a Dragon card from your hand. If you do or if you control a Dragon, ~ enters with a +1/+1 counter on it.",
+        "As ~ enters, you may reveal a Soldier card from your hand. ~ enters tapped unless you revealed a Soldier card this way or you control a Soldier.",
+        "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it.",
+        "Other creatures you control enter with an additional +1/+1 counter on them for each mana from a Treasure spent to cast them.",
+        "Each creature you control that has an Adventure enters with an additional +1/+1 counter on it.",
+        "Each nontoken creature you control that wasn't cast from your hand enters with two additional +1/+1 counters on it.",
+        "Each other Vehicle and creature you control enters with an additional +1/+1 counter on it if its mana value is 4 or less. Otherwise, it enters with three additional +1/+1 counters on it.",
+        "Each other creature you control enters with a number of additional +1/+1 counters on it equal to ~'s power and as a Mutant in addition to its other types.",
+        "Creatures played by your opponents enter tapped.",
+        "If a creature you control would enter while you control an attacking creature, instead it enters tapped and attacking.",
+        "You may have ~ enter as a copy of any creature on the battlefield, except it enters with X additional +1/+1 counters on it.",
+        "You may have ~ enter as a copy of any creature on the battlefield, except it enters with a shield counter on it if you control that creature.",
+        "You may have ~ enter as a copy of a creature or planeswalker you control, except it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary.",
+        "Whenever you cast a creature spell, if {S} of any of that spell's colors was spent to cast it, that creature enters with an additional +1/+1 counter on it.",
+        "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, that creature enters with an additional +1/+1 counter on it.",
+        "{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced})
+    Foldable.for_
+      [ "Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+        "Return target permanent card from your graveyard to the battlefield. It enters with an additional +1/+1 counter on it if it's a creature.",
+        "Return target permanent card from your graveyard to the battlefield. If a land enters this way, it enters tapped.",
+        "You may put a creature card from your hand onto the battlefield. It enters with X additional +1/+1 counters on it if it's a creature, where X is the number of lands you control.",
+        "Create a token that's a copy of target creature you control, except it enters with an additional +1/+1 counter on it."
+      ]
+      (inWording Scope.empty)
+    -- Said another way first.
+    let sought scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+    Foldable.for_
+      [ "~ enters with X +1/+1 counters on it. If X is 5 or more, it enters with an additional X +1/+1 counters on it.",
+        "Each other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.",
+        "{T}: Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it."
+      ]
+      (sought Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced})
+    sought Scope.empty "Exile target permanent you control. Return that card to the battlefield under its owner's control at the beginning of the next end step. If it enters as a creature, it enters with an additional +1/+1 counter on it."
+    let entries text = do
+          a <- Ability.parse Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced} (Text.toLower (Text.pack text))
+          r <- case a of Ability.Entering y -> [y]; Ability.Replacing ys -> ys; _ -> []
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          pure (PrintedReplacement.condition r, EntryR.matching e, EntryR.rewrite e)
+        counted = EntryRewrite.WithCounters . WithCounters.one CounterKind.PlusOnePlusOne
+        compared q comparison = Condition.Compares . Compares.MkCompares q comparison . Quantity.Literal
+        x = Quantity.InSlot Target.xSlot
+        valued comparison = Filter.Measures . Measures.MkMeasures Measure.ManaValue comparison . Operand.Literal
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+    -- Two effects, the second alone on a condition (CR 614.1c).
+    Spec.assertEqWith
+      s
+      "twice"
+      (entries "~ enters with X +1/+1 counters on it. If X is 5 or more, it enters with an additional X +1/+1 counters on it.")
+      [(Nothing, Filter.IsSource, counted x), (Just (compared x Comparison.AtLeast 5), Filter.IsSource, counted x)]
+    -- Every entrant is one or the other.
+    Spec.assertEqWith
+      s
+      "by mana value"
+      (entries "Each creature you control enters with an additional +1/+1 counter on it if its mana value is 4 or less. Otherwise, it enters with three additional +1/+1 counters on it.")
+      (fmap (\(c, n, k) -> (Nothing, Filter.And [Filter.HasCardType CardType.Creature, yours, valued c n], counted (Quantity.Literal k))) [(Comparison.AtMost, 4, 1), (Comparison.AtLeast, 5, 3)])
+    -- CR 107.1b: no fewer than none.
+    Spec.assertEqWith
+      s
+      "three minus X"
+      (take 1 (entries "~ enters with a number of +1/+1 counters on it equal to three minus X. If X is 2 or less, it enters tapped."))
+      [(Nothing, Filter.IsSource, counted (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 3) (Quantity.Arithmetic (Arithmetic.Negate x))))))))]
+    Spec.assertEqWith s "one card revealed" (Foldable.length (entries "As ~ enters, you may reveal a Dragon card from your hand. ~ enters tapped unless you revealed a Soldier card this way or you control a Soldier.")) 0
+    Spec.assertEqWith s "fewer than there are" (Foldable.length (entries "~ enters with your choice of two different counters on it from among menace and lifelink.")) 0
+    -- "That creature" is no other spell.
+    Spec.assertEqWith s "a creature spell alone" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "{t}: add one mana of any color. if that mana is spent to cast an artifact spell, that creature enters with an additional +1/+1 counter on it."))) 0
+
   Spec.it s "reads how often abilities trigger" $ do
     Foldable.for_
       [ "If a creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
@@ -2967,6 +3046,114 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "unseen" (fmap taken [Scope.Bare, Scope.Unseen]) [[False], [True]]
     -- A spell's exiled card out of reach is no pile of a source's.
     Spec.assertEqWith s "no source" (Foldable.length (Ability.parse Scope.empty (Text.pack "search your library for a card with the same name as the exiled card, reveal it, put it into your hand, then shuffle."))) 0
+
+  -- CR 201.2, 406.3, 601.3, 607.2a, 608.2d, 614.1a, 702.1c.
+  Spec.it s "reads one card of an exiled pile, the others, and what shares a name or a keyword" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.pack
+        effects a = do
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            Ability.Activated x -> [ActivatedAbility.modal x]
+            _ -> []
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          Foldable.toList (Clause.effects clause)
+    Foldable.for_
+      [ "{1}: Choose a card exiled with ~. You may play that card this turn.",
+        "Pay 1 life: Choose a creature card exiled with ~.",
+        "~ has all activated and triggered abilities of the last chosen card.",
+        "{T}: Choose target card exiled with ~. You may cast that card this turn without paying its mana cost. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.",
+        "Whenever ~ attacks, choose a card at random exiled with ~ and put that card into its owner's hand.",
+        "At the beginning of your end step, choose a card at random exiled with ~ and put it onto the battlefield tapped.",
+        "{T}: Choose a card at random that was exiled with ~. Put that card into its owner's hand.",
+        "When ~ dies, return a card exiled with it at random to its owner's hand.",
+        "Whenever a nontoken creature dies, you may exile that card. If you do, return each other card exiled with ~ to its owner's graveyard.",
+        "Whenever ~ attacks, exile up to one other target creature until ~ leaves the battlefield. If a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control.",
+        "{T}: Return a creature card exiled with ~ to the battlefield under your control. Return each other card exiled with ~ to its owner's hand.",
+        "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with ~ into your hand.",
+        "{X}, {T}: You may cast any number of spells from among cards exiled with ~ with total mana value X or less without paying their mana costs.",
+        "{T}: Cast any number of cards exiled with ~ without paying their mana costs.",
+        "Whenever ~ attacks, you may cast an instant or sorcery spell from among cards exiled with it. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.",
+        "Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
+        "You may cast spells from among cards exiled with ~. You can't cast more than one spell this way each turn.",
+        "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with ~ without paying its mana cost.",
+        "{T}: Until end of turn, you may play cards exiled with ~. Spells you cast this way cost {2} less to cast.",
+        "{T}: Until end of turn, you may play a card exiled with ~ without paying its mana cost.",
+        "When ~ enters, each opponent exiles a card from their hand until ~ leaves the battlefield.",
+        "When ~ enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.",
+        "{T}: Look at the top card of your library. You may exile it face down.",
+        "Whenever ~ deals combat damage to a player, look at the top card of their library, then exile it face down. For as long as it remains exiled, you may play it.",
+        "As long as a card exiled with ~ has flying, ~ has flying. The same is true for first strike, landwalk, protection, and trample.",
+        "~ has flying as long as a card exiled with it has flying. The same is true for first strike, hexproof, and vigilance.",
+        "If a creature card with flying was exiled with ~'s delve ability, ~ has flying. The same is true for first strike and haste.",
+        "As long as a creature card with flying is in a graveyard, ~ has flying. The same is true for fear and shroud.",
+        "As long as a card exiled with ~ is a creature card, ~ has the power, toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter.",
+        "Whenever you cast an instant or sorcery spell that has the same name as a card in your graveyard, draw a card.",
+        "Whenever a nontoken creature you control enters, if it doesn't have the same name as another creature you control or a creature card in your graveyard, draw a card.",
+        "When ~ enters, if you control two or more nonland, nontoken permanents with the same name as one another, draw a card.",
+        "{T}: Reveal the top card of your library. If it has the same name as a card in your graveyard, put it into your graveyard. Otherwise, draw a card.",
+        "When ~ enters, you may search your library for a card with the same name as another creature you control, reveal it, put it into your hand, then shuffle."
+      ]
+      (wanting standing)
+    Foldable.for_
+      [ "Search your library for a card, exile it face down, then shuffle. For as long as that card remains exiled, you may play it.",
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled.",
+        "Search your library for a card, exile it face down, then shuffle. You may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+        "Look at the top two cards of target opponent's library and exile those cards face down. You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them.",
+        "Look at the top card of each player's library, then exile those cards face down. You may play them without paying their mana costs for as long as they remain exiled.",
+        "Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard.",
+        "Return target creature card and all other cards with the same name as that card from your graveyard to your hand.",
+        "Return target creature card and all other cards with the same name as that card from your graveyard to the battlefield tapped.",
+        "Exile target nonland card from a graveyard, all other cards from graveyards with the same name as that card, and all permanents with that name.",
+        "Target player reveals their hand. That player discards all nonland cards with the same name as another card in their hand.",
+        "Search your library for a card with the same name as target nontoken creature, put that card onto the battlefield, then shuffle.",
+        "Search your library for an instant or sorcery card with the same name as a card in your graveyard, reveal it, put it into your hand, then shuffle.",
+        "Search your library for up to five land cards that have different names, exile them, then shuffle.",
+        "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token that's a copy of it.",
+        "Sacrifice all Reflections you control."
+      ]
+      (wanting Scope.empty)
+    -- "Other" is than the card the ability itself has just moved, and is of no pile
+    -- where it moved none.
+    let others text = do
+          Effect.MoveToZone m <- heard text >>= effects
+          ObjectRef.EachCardInExiledPile e <- [MoveToZone.ref m]
+          [EachCardInExiledPile.filter e]
+        bound = Just . Filter.Not . Filter.IsBound . SlotName.MkSlotName . Text.pack
+    Spec.assertEqWith s "other than the one exiled" (others "whenever a nontoken creature dies, exile it, then return each other card exiled with ~ to its owner's graveyard.") [bound "exiled"]
+    Spec.assertEqWith s "other than the one returned" (others "{t}: return a creature card exiled with ~ to the battlefield under your control. return each other card exiled with ~ to its owner's hand.") [bound "returned"]
+    Spec.assertEqWith s "other than nothing" (Foldable.length (heard "{t}: return each other card exiled with ~ to its owner's hand.")) 0
+    -- Of a card looked for, "another creature" is any but the source; of a
+    -- permanent, any but that permanent.
+    let sharers f = case f of
+          Filter.And fs -> foldMap sharers fs
+          Filter.Not g -> sharers g
+          Filter.Shares Trait.Name (Anchor.AnyObject _ _ inclusion g) -> [(inclusion, Foldable.elem (Filter.Not Filter.IsSource) (case g of Filter.And gs -> gs; _ -> [g]))]
+          _ -> []
+        sought = do
+          Effect.Search x <- heard "when ~ enters, search your library for a card with the same name as another creature you control, reveal it, put it into your hand, then shuffle." >>= effects
+          sharers (Search.filter x)
+        aimed = do
+          Ability.Activated a <- heard "{t}: destroy target creature that doesn't have the same name as another creature you control."
+          mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
+          slot <- Foldable.toList (Mode.targetSlots mode)
+          foldMap sharers (TargetSlot.filter slot)
+    Spec.assertEqWith s "another than the source" sought [(SelfInclusion.IncludesCandidate, True)]
+    Spec.assertEqWith s "another than itself" aimed [(SelfInclusion.ExcludesCandidate, False)]
+    -- CR 702.1c: a keyword named without its quality is any of the family.
+    let shared = do
+          Ability.Static x <- heard "as long as a card exiled with ~ has flying, ~ has flying. the same is true for first strike, protection, and hexproof."
+          Modification.GainKeywordsAmong k _ _ <- foldMap (Foldable.toList . StaticAbility.modifications) (Static.changes x)
+          [k]
+    Spec.assertEqWith s "the same is true" shared [KeywordDesignator.OfKeyword Keyword.Flying, KeywordDesignator.OfKeyword Keyword.FirstStrike, KeywordDesignator.OfFamily KeywordFamily.Protection, KeywordDesignator.OfFamily KeywordFamily.Hexproof]
+    Spec.assertEqWith s "another keyword" (Foldable.length (heard "as long as a card exiled with ~ has flying, ~ has reach. the same is true for first strike and haste.")) 0
+    -- A choice that nothing after it speaks of is the one "last chosen".
+    let chosen text = fmap (\e -> case e of Effect.ChoosePermanents _ -> "now"; Effect.ChooseQuality q | ChooseQuality.linked q -> "last"; _ -> "") (heard text >>= effects)
+    Spec.assertEqWith s "chosen for later" (chosen "{1}: choose a creature card exiled with ~.") ["last"]
+    Spec.assertEqWith s "chosen for now" (chosen "{1}: choose a creature card exiled with ~. you may play that card this turn.") ["now", ""]
 
   -- CR 107.1, 202.3, 208.1, 700.5.
   Spec.it s "reads amounts of mana spent, and amounts something is described by" $ do
@@ -3987,6 +4174,107 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Cycled, the source is not on the battlefield: the words say it of the other
     -- card alone.
     unread "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card."
+
+  Spec.it s "reads more of what triggers wait for, and what is done this way" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.choices = Set.singleton Scope.Color, Scope.cited = [Text.pack "Labyrinth of Skophos,"]}
+        bearing kind host = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType kind), Scope.host = [Text.pack host]}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        befalls word scope what = wanting scope (word <> what <> ", draw a card.")
+        unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
+    Foldable.traverse_
+      (befalls "Whenever " permanent)
+      [ -- Spells of two kinds, and those after a turn's first.
+        "you cast a Faerie or Wizard permanent spell",
+        "you cast a Beast or Bird creature spell",
+        "you cast a Pegasus, Unicorn, or Horse creature spell",
+        "you cast an Adventure instant or sorcery spell",
+        "you cast a Phyrexian creature or artifact creature spell",
+        "you cast a Doctor spell or creature spell with doctor's companion",
+        "you cast an Equipment spell or a spell that targets a creature you control",
+        "you cast a spell other than your first spell each turn",
+        "an opponent casts an instant spell other than the first instant spell that player casts each turn",
+        "another player casts a spell from anywhere other than their hand",
+        "you create one or more tokens for the first time each turn",
+        -- What leaves, and from where.
+        "a permanent owned by another player is put into a graveyard from the battlefield",
+        "a noncreature artifact is sacrificed or destroyed",
+        "a creature dies or a creature card is put into a graveyard from a library",
+        "a creature card leaves an opponent's graveyard",
+        "~ or a legendary creature you control enters",
+        "a nonblack card is put into a player's graveyard from anywhere",
+        -- Being targeted.
+        "~ becomes the target of an ability that targets only it",
+        "another creature becomes the target of an ability of a land you control named Labyrinth of Skophos",
+        "a creature you control becomes the target of a backup ability",
+        "you and/or at least one permanent you control becomes the target of a spell or ability an opponent controls",
+        -- Counters.
+        "one or more loyalty counters are put on planeswalkers you control",
+        "one or more time counters are removed from ~",
+        "you put one or more counters on a permanent or player",
+        -- Damage.
+        "~ or an enchanted creature you control deals combat damage to a player",
+        "a spell deals damage to ~",
+        "a creature deals combat damage to its owner",
+        "a source an opponent controls deals damage to you or a permanent you control",
+        "a creature of the chosen color deals damage to you or a white creature you control",
+        "an instant or sorcery spell you control that targets only a single creature deals damage to that creature",
+        "~ or an instant or sorcery spell you control deals damage to a player",
+        "an opponent is dealt damage by a red instant or sorcery spell you control or by a red planeswalker you control",
+        "one or more creatures you control each with power greater than its base power deals combat damage to a player",
+        "your opponents are dealt combat damage, if any of that damage was dealt by a Warrior",
+        "~ or a creature it's paired with is dealt damage",
+        "combat damage is dealt to you",
+        "combat damage is dealt to you or a planeswalker you control",
+        -- Attacks.
+        "a creature attacks one of your opponents or a planeswalker an opponent controls",
+        "~ attacks while you have the most life or are tied for most life",
+        "an opponent attacks you and/or one or more planeswalkers you control",
+        "an opponent attacks a planeswalker you control with one or more creatures",
+        "one or more creatures attack one of your opponents or a planeswalker they control",
+        "you attack a player or planeswalker with one or more creatures with power 1 or less",
+        "a creature attacking one of your opponents becomes blocked by two or more creatures"
+      ]
+    Foldable.traverse_
+      (befalls "When " permanent)
+      [ "you cast ~ from anywhere other than exile",
+        "~ is put into your hand from your graveyard",
+        "~ is put into exile from the battlefield",
+        "~ dies or is put into exile while its power is 4 or greater",
+        "the twelfth hour counter is put on ~",
+        "you remove the last intervention counter from ~"
+      ]
+    wanting permanent "At the beginning of each other player's draw step, that player draws a card."
+    Foldable.traverse_
+      (befalls "At the beginning of " (bearing CardType.Enchantment "enchanted player"))
+      ["enchanted player's first upkeep each turn", "each of enchanted player's postcombat main phases"]
+    befalls "Whenever " (bearing CardType.Enchantment "enchanted planeswalker") "you activate a loyalty ability of enchanted planeswalker"
+    befalls "Whenever " (bearing CardType.Enchantment "enchanted creature") "enchanted creature or another modified creature you control dies"
+    -- What the words after may call what it befell.
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (bearing CardType.Artifact "equipped creature", "Whenever equipped creature mentors a creature, put a shield counter on that creature."),
+        (bearing CardType.Enchantment "enchanted planeswalker", "Whenever a creature deals damage to enchanted planeswalker, destroy that creature."),
+        (permanent, "Whenever another creature becomes the target of an ability of a land you control named Labyrinth of Skophos, you may have ~ fight that creature."),
+        (permanent, "Whenever a creature you control becomes the target of a backup ability, copy that ability. You may choose new targets for the copy."),
+        (permanent, "Whenever one or more loyalty counters are put on planeswalkers you control, put that many +1/+1 counters on ~."),
+        (permanent, "Whenever a source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless they pay {1}."),
+        (permanent, "Whenever an opponent attacks a planeswalker you control with one or more creatures, ~ deals 2 damage to that player."),
+        (permanent, "Whenever a nonblack card is put into a player's graveyard from anywhere, that player loses 1 life."),
+        -- CR 603.12.
+        (permanent, "{1}: Draw a card, then discard a card. When you discard a creature card this way, target creature you control can't be blocked this turn."),
+        (permanent, "{1}: Draw two cards, then discard two cards. When you discard one or more nonland cards this way, put a +1/+1 counter on ~."),
+        (Scope.empty, "Draw a card, then you may discard a card. When you discard a nonland card this way, ~ deals damage equal to that card's mana value to target creature."),
+        (Scope.empty, "Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control."),
+        (permanent, "{1}: Exile the top card of your library. You may play that card this turn. When you exile a nonland card this way, ~ deals damage equal to the exiled card's mana value to any target."),
+        (permanent, "{1}: Exile the top card of your library. You may play that card this turn. When you play a card this way, ~ deals 2 damage to each player."),
+        (permanent, "Whenever ~ attacks, sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, draw that many cards."),
+        (permanent, "When ~ enters, it connives. When it connives this way, return up to one target nonland permanent to its owner's hand.")
+      ]
+    -- Nothing here was discarded, no creature of the source's own mentors, and
+    -- none fights itself.
+    unread "{1}: Draw a card. When you discard a card this way, draw a card."
+    unread "Whenever ~ mentors a creature, draw a card."
+    Spec.assertEq s (Foldable.length (Ability.parse Scope.empty (Text.pack "choose target creature an opponent controls. when that creature dies this turn, you gain 3 life. target creature you control fights that creature."))) 0
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

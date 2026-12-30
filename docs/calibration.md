@@ -384,6 +384,41 @@ hurts. It is kept for the mistake it stops, not for wins. Two games of Nature's
 Fury against Death's Minions (M10) took the same CPU time with the count and
 without.
 
+### Paying for spells in playouts, 2026-12-30
+
+Every seat of a playout pays for each spell and ability as the search bot does
+(`Search.paymentAnswer`), not with sources at random (see #16406). Against paying so
+for the weighed option alone, over core-set precons, on a shared four-core host
+in one sitting, from `1c6ab4159` with the change and a throwaway patch that
+turned it off at a cutoff of 41, played as 40:
+
+```
+parun ab --jobs 3 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 1=40 --cutoff 2=41 --finals 0 playouts-pay-against-random
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 128 | 19 | 11 | 98 | 0 | 53.1% | 0.200 |
+
+The log likelihood ratio was 0.77. It leans the change's way, but 30 deals that
+count can't say it helps. The build lacked the last fix, a land not tapped for
+mana toward its own {T} ability.
+
+What it costs, both seats at the same setting, a core each, the CPU time
+including loading the cards:
+
+| Decks | Games each | CPU seconds a turn before | After |
+| --- | --- | --- | --- |
+| Fury against Hit the Ground Running (M15), `--samples 2=8` | 2 | 10.2 | 5.8 |
+| Mono Red against Rakdos Madness | 3 | 0.9 | 0.9 |
+| Nature's Fury against Presence of Mind (M10) | 3 | 1.1 | 1.5 |
+| Nature's Fury against Death's Minions (M10) | 4 | 1.6 | 1.6 |
+| Mystical Might against Vampire Onslaught (M12) | 4 | 0.6 | 0.8 |
+
+The first pairing's Nykthos, Shrine to Nyx was what failed payments most: its
+playouts took back 3668 mana abilities before (CR 734.1), and none after.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
@@ -394,10 +429,10 @@ holds. A ridge, chosen by five-fold cross-validation over games, holds the
 weights toward `Weights.neutral`'s shape, every feature alike. Each loss it
 reports is on games held out of the fit scoring them. A coefficient `b`
 becomes the weight `500 b`, so a fitted file works as it is written:
-`Parun.Play.Search.cut` scores a cut-off playout by its expected result, 1000
-(2p - 1) = 1000 tanh (evaluation / 1000), short of a win's 1000 however large
-the evaluation (#10117). With two seats every position is counted from both
-sides, so `ours` and `theirs` come out alike.
+`Parun.Play.Search.Evaluation.cut` scores a cut-off playout by its expected
+result, 1000 (2p - 1) = 1000 tanh (evaluation / 1000), short of a win's 1000
+however large the evaluation (#10117). With two seats every position is
+counted from both sides, so `ours` and `theirs` come out alike.
 
 The fit keeps a land on the battlefield, `lands` and `permanents` together, at
 least 20 above a card in `hand` (`Fit.landLead`). Free of that it can weigh

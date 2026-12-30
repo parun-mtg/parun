@@ -221,9 +221,10 @@ kept g =
       -- Who could not discard is asked of what was (CR 101.3).
       unable rest h = Foldable.elem (Text.pack "discarded") (Scope.participles (deed h)) && Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest) ["opponent who can't", "opponents who can't"]
       asked rest h = unable rest h || active rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace unregenerated Text.empty (if Maybe.isNothing (Scope.subject (deed h)) && draws rest then rest else Text.replace partings Text.empty rest))) (Scope.participles (deed h))
-      -- "If you discarded a land card this way".
+      -- "If you discarded a land card this way", "when you discard a card this
+      -- way".
       active rest h = Foldable.any (\part -> Text.isSuffixOf (Text.pack " this way") part && Foldable.any (\base -> Foldable.any (\who -> Text.isInfixOf (Text.pack (who <> " " <> base)) part) ["you", "player", "they"]) (bases (deed h))) (Text.split (\c -> c == ',' || c == '.') rest)
-      bases d = Maybe.mapMaybe (\verb -> lookup (Text.unpack verb) activeVerbs) (Scope.participles d)
+      bases d = Maybe.mapMaybe (\verb -> lookup (Text.unpack verb) presents) (Scope.participles d)
       -- "Sacrifice a creature. You gain life equal to that creature's toughness":
       -- the one thing it was done to, which is then the object named last.
       done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
@@ -437,10 +438,6 @@ happened =
 kindOf :: Scope.Deed -> Noun.Kind
 kindOf d = if Scope.carded d then Noun.Card else Noun.Permanent
 
--- | The verb of each participle.
-activeVerbs :: [(String, String)]
-activeVerbs = [("discarded", "discard"), ("sacrificed", "sacrifice"), ("exiled", "exile"), ("destroyed", "destroy")]
-
 -- | Who may be said to have done it, the verb for that, and whose each thing was
 -- where others did it to theirs too: "you discard", "that player sacrifices".
 actors :: Scope.Scope -> Scope.Deed -> Text.Text -> [(String, String, [Noun.Conjunct])]
@@ -449,7 +446,7 @@ actors s d verb =
       -- Only you follow an instruction that names no player.
       yours = Foldable.elem (Text.unpack verb) ["exiled", "destroyed"]
    in do
-        base <- foldMap pure (lookup (Text.unpack verb) activeVerbs)
+        base <- foldMap pure (lookup (Text.unpack verb) presents)
         case Scope.by d of
           Nothing -> Monad.guard yours *> [("you", base, [])]
           Just who
@@ -531,6 +528,52 @@ moved make match worded =
         [Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar.parse = \s1 t -> fmap (\(a, after, rest) -> (make d a, heeded after, rest)) (Grammar.parse g s1 t), Grammar.render = \s1 r -> foldMap (fmap (fmap heeded) . Grammar.render g s1) (match d r)}]
       named s = Grammar.choice (ways s)
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
+
+-- | "You discard a nonland card this way", "one or more cards are milled this
+-- way", after "when" (CR 603.12).
+occurring :: Grammar Condition.Type.Condition
+occurring =
+  let some d = let kind = kindOf d in (Cost.articled kind, Grammar.before "one or more " (Noun.filtered (Noun.phrase kind Oracle.Filter.Plural)))
+      asks d = Grammar.partial (\f -> Just (Comparing.compares (Quantity.Count (Count.done d f)) Comparison.AtLeast 1)) (const Nothing)
+      -- Each wording of it, and whether it is of one.
+      ways :: Scope.Deed -> [(Bool, Grammar Noun.Conjunct)]
+      ways d = do
+        verb <- fmap Text.unpack (Scope.participles d)
+        let (one, many) = some d
+        [(True, Grammar.after one (" is " <> verb <> " this way")), (False, Grammar.after many (" are " <> verb <> " this way"))]
+          <> foldMap (\now -> [(True, Grammar.before ("you " <> now <> " ") (Grammar.after one " this way")), (False, Grammar.before ("you " <> now <> " ") (Grammar.after many " this way"))]) (lookup verb presents)
+      worded (d, (single, g)) =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> fmap (\(c, after, rest) -> (c, named d single c after, rest)) (Grammar.parse (asks d g) s t),
+            Grammar.render = \s c -> case c of
+              Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1)) -> do
+                f <- Count.undone d n
+                fmap (fmap (named d single c)) (Grammar.render g s f)
+              _ -> []
+          }
+      -- "That card" is the one, and "that many" how many there were.
+      named d single c s =
+        let q = case c of
+              Condition.Type.Compares (Compares.MkCompares x _ _) -> x
+              _ -> Quantity.Literal 0
+            heeded = Scope.heeding q s
+            called = Text.pack "that card" : fmap (\verb -> Text.pack "the " <> verb <> Text.pack " card") (Scope.participles d)
+         in if single
+              then heeded {Scope.antecedent = [Scope.done d], Scope.called = [Text.pack "card"], Scope.worded = [(called, Scope.done d)], Scope.gathered = Nothing, Scope.plural = False}
+              else heeded {Scope.antecedent = [], Scope.much = Just q}
+      -- Any number, of which only how many is known.
+      tallied s = do
+        ((_, many), q) <- Scope.tallies s
+        let (noun, verb) = Text.breakOnEnd (Text.pack " ") many
+        now <- foldMap pure (lookup (Text.unpack verb) presents)
+        [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = [], Scope.much = Just q}) (Grammar.exactly ("you " <> now <> " one or more " <> Text.unpack noun <> "this way") (Comparing.compares q Comparison.AtLeast 1))]
+      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s)) <> tallied s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
+
+-- | What is done, by the word for its having been.
+presents :: [(String, String)]
+presents = [("destroyed", "destroy"), ("discarded", "discard"), ("exiled", "exile"), ("sacrificed", "sacrifice")]
 
 -- | "For each creature destroyed this way, its controller creates a 1/1 white
 -- Spirit creature token": the same for each, "it" being the one (CR 608.2f).

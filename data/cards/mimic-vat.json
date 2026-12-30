@@ -183,7 +183,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Exile",
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {

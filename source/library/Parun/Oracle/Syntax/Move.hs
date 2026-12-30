@@ -118,6 +118,9 @@ move =
       mine r = case r of
         ObjectRef.ChosenPermanents c -> Foldable.elem (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (ChosenPermanents.filter c))
         _ -> False
+      held r = case r of
+        ObjectRef.EachMatching f -> Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts f)
+        _ -> False
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
       many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
@@ -179,6 +182,7 @@ move =
           -- CR 401.4.
           to Zone.Library Nothing (LibraryPlacement.EndChosenBy (Just Reference.you)) (between "put " one " on your choice of the top or bottom of its owner's library"),
           sacrifice Sacrificer.EffectController (Grammar.before "sacrifice " (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, those]))),
+          Reference.forgetting (sacrifice Sacrificer.PermanentController (Grammar.before "sacrifice " (Grammar.admitting (const held) (Reference.every "all " Oracle.Filter.Plural)))),
           sacrifice Sacrificer.PermanentController (Grammar.after (Reference.possessed Reference.hosting) " controller sacrifices it"),
           sacrifice Sacrificer.PermanentController (Reference.inSlot (Grammar.choice [Grammar.after (Reference.pronoun "its") " controller sacrifices it", Grammar.after (Reference.possessed Reference.that) " controller sacrifices it"]))
         ]

@@ -37,7 +37,8 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Play.Game
 import qualified Parun.Play.Generator as Play.Generator
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Choices as Choices
+import qualified Parun.Play.Search.Rollout as Rollout
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.Answerer as Answerer
@@ -467,7 +468,7 @@ generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
 colored :: Color.Color -> Int -> ManaCost.ManaCost
 colored color n = ManaCost.MkManaCost (replicate n (ManaSymbol.OfType (ManaType.Colored color)))
 
--- #9341: playouts of the search bot's (Search.rollout) under each policy,
+-- #9341: playouts of the search bot's (Rollout.rollout) under each policy,
 -- from seat 1's first priority decision with a choice from turn 3 on in a
 -- Kamahl's Temper mirror the random bot plays, at parun match's default budget;
 -- the argument the playouts' count, each seeded by its index. Its time over
@@ -480,7 +481,7 @@ playouts registry gs policy count = Foldable.sum (fmap (playout registry gs poli
 playout :: Registry.Registry Identity.Identity -> GameState.GameState -> Playout.Playout -> Word.Word32 -> Integer
 playout registry gs policy seed =
   let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = policy, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
-   in Either.fromRight 0 (Identity.runIdentity (Play.Game.playing (seeded seed) (Search.rollout registry budget Weights.neutral (pure ()) Engine.resumePriority (PlayerId.MkPlayerId 0) [] gs)))
+   in Either.fromRight 0 (Identity.runIdentity (Play.Game.playing (seeded seed) (Rollout.rollout registry budget Weights.neutral (pure ()) Engine.resumePriority (PlayerId.MkPlayerId 0) [] gs)))
 
 -- A generator keyed by `n` alone.
 seeded :: Word.Word32 -> Generator.Generator
@@ -492,7 +493,7 @@ decisionIn registry deck =
   let lifted = Registry.hoist Trans.lift registry
       capture = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
-          | pid == PlayerId.MkPlayerId 0 && TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3 && Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu) -> do
+          | pid == PlayerId.MkPlayerId 0 && TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3 && Choices.searchable asked decider pid (Choices.options pid (Asked.game asked) menu) -> do
               Play.Game.underneath (State.put (Just (Asked.game asked)))
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
