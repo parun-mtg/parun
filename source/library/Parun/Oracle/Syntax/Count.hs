@@ -734,6 +734,7 @@ term =
           Grammar.embed (\slot -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount))) (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount)) -> Just slot; _ -> Nothing) (Grammar.before "the number of colors " (Grammar.after theSpell " is")),
           spentTogether,
           characteristic,
+          intensity,
           excess,
           discovered,
           lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
@@ -764,6 +765,10 @@ term =
           Grammar.before "the number of " (Grammar.after devoted " mana symbols in the mana costs of permanents you control"),
           Chance.result
         ]
+
+-- | "~'s intensity".
+intensity :: Grammar Quantity.Quantity
+intensity = Grammar.embed (const Quantity.Intensity) (const (Just Target.selfSlot)) (Grammar.admitting (const (== Target.selfSlot)) (Grammar.after (Grammar.choice [Reference.pronoun "its", Grammar.exactly (Reference.self <> "'s") Target.selfSlot]) " intensity"))
 
 -- | "The amount of excess damage dealt this way" (CR 120.10).
 excess :: Grammar Quantity.Quantity
@@ -912,6 +917,7 @@ against slot = Quantity.AgainstSlot . AgainstSlot.MkAgainstSlot slot
 sourced :: Quantity.Quantity -> Quantity.Quantity
 sourced q = case q of
   Quantity.Measure _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
+  Quantity.Intensity -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
   Quantity.Arithmetic a -> Quantity.Arithmetic (fmap sourced a)
   Quantity.TimesHappened _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
   _ -> q
@@ -921,6 +927,7 @@ unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.Measure _)) | slot == Target.selfSlot -> inner
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.ObjectCounters _)) | slot == Target.selfSlot -> inner
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@Quantity.ObjectCountersOfAnyKind) | slot == Target.selfSlot -> inner
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.Intensity) | slot == Target.selfSlot -> Quantity.Intensity
   Quantity.Arithmetic a -> Quantity.Arithmetic (fmap unsourced a)
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.TimesHappened _)) | slot == Target.selfSlot -> inner
   _ -> q

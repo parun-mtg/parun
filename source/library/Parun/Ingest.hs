@@ -135,6 +135,11 @@ printedFaces value = do
 melded :: Value.Value -> Either Text.Text (Maybe (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text))
 melded value = Common.asObject value >>= traverse printed . Common.optionalField "melded"
 
+-- | The names in a card's spellbook, which its text does not say, from a record
+-- giving them.
+spellbook :: Value.Value -> Either Text.Text [CardName.CardName]
+spellbook value = Common.asObject value >>= maybe (Right []) (Common.asArray Monad.>=> traverse (fmap CardName.MkCardName . Common.asText)) . Common.optionalField "spellbook"
+
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
 -- (faces joined by " // ") and face name; and, for a face name only one text
 -- goes with, by face name alone, for a card the pool joins differently. A

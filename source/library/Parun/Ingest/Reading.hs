@@ -65,13 +65,17 @@ type Printed = (Face, Maybe Text.Text, Maybe Text.Text)
 -- read, every passage not read being a reason; given the permanent a meld card's
 -- pair makes, which only the text that melds them needs read.
 card :: Maybe Printed -> (Layout.Layout, [Printed]) -> Either (NonEmpty Text.Text) Card.Card
-card pair (layout, printed) = do
+card = cardFrom []
+
+-- | 'card', given the names in its spellbook, which no text says.
+cardFrom :: [CardName.CardName] -> Maybe Printed -> (Layout.Layout, [Printed]) -> Either (NonEmpty Text.Text) Card.Card
+cardFrom spellbook pair (layout, printed) = do
   let turned = layout == Layout.Transforming
       melds (f, _, _) = Foldable.any (Text.isInfixOf (Text.pack "meld them into")) (Face.oracleText f)
       -- Card data gives it no text of its own.
       combined f = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
-  melded <- traverse (fmap combined . face Nothing False) (Monad.mfilter (const (Foldable.any melds printed)) pair)
-  faces <- every (zipWith (face melded) (False : repeat turned) printed)
+  melded <- traverse (fmap combined . face spellbook Nothing False) (Monad.mfilter (const (Foldable.any melds printed)) pair)
+  faces <- every (zipWith (face spellbook melded) (False : repeat turned) printed)
   let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
   case whole of
     Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
@@ -90,14 +94,14 @@ every xs = case Either.partitionEithers xs of
 -- | One face, its power and toughness as printed; and whether it is the back of a
 -- nonmodal double-faced card, a planeswalker there printing no loyalty where its
 -- permanent keeps the counters it had (Garruk, the Veil-Cursed). Given what its
--- text melds a pair into.
-face :: Maybe Card.Card -> Bool -> Printed -> Either (NonEmpty Text.Text) Face
-face melded turned (printed, power, toughness) = do
+-- spellbook holds and its text melds a pair into.
+face :: [CardName.CardName] -> Maybe Card.Card -> Bool -> Printed -> Either (NonEmpty Text.Text) Face
+face spellbook melded turned (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
       loyal = Maybe.isJust (Face.loyalty printed)
       numbered = [Set.member CardType.Planeswalker types == loyal || (turned && not loyal), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
   Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
-  plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping melded printed))
+  plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping melded spellbook printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
   -- which no passage prints.
   Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) plain) (refuse "text: overload changes it")
@@ -294,6 +298,7 @@ add f ability =
         -- The face holds the delayed ability a permission names.
         Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Intense n -> Right f {Face.startingIntensity = Just n}
         Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})
         Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)

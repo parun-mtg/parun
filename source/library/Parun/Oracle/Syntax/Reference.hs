@@ -310,7 +310,7 @@ thatCalled nouns =
       -- Where nothing was "it", what the event befell is by now.
       kept s after = if Foldable.null (Scope.antecedent s) then after else after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
       -- "The token" is one named already.
-      named s = Foldable.concatMap (\noun -> fmap (\article -> pronoun (article <> Text.unpack noun)) ("that " : (Monad.guard (noun == Text.pack "token") *> ["the "]))) (ListUtils.nubOrd (nouns s))
+      named s = Foldable.concatMap (\noun -> fmap (\article -> pronoun (article <> Text.unpack noun)) ("that " : (Monad.guard (Foldable.elem noun [Text.pack "token", Text.pack "duplicate"]) *> ["the "]))) (ListUtils.nubOrd (nouns s))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["that ", "the "],
           Grammar.parse = \s t -> foldMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),

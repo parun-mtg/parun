@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Chance as Chance
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -238,6 +239,7 @@ scopeOf face =
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> recited <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
+          Scope.spellbook = Conjuring.spellbooks face,
           Scope.above = printedAbove,
           Scope.offers = offered,
           Scope.extra = Maybe.listToMaybe optional,
@@ -274,11 +276,12 @@ readingsIn :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Abilit
 readingsIn scope = fmap fst . stoppingIn scope
 
 -- | 'readings', each with what is left of the passage where it stops if it has
--- none, given what the text melds a pair into where the face does not hold it.
-stopping :: Maybe Card.Card -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
-stopping melded face =
+-- none, given what the text melds a pair into and the names in the card's
+-- spellbook, where the face does not hold them.
+stopping :: Maybe Card.Card -> [CardName.CardName] -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
+stopping melded spellbook face =
   let own = scopeOf face
-   in stoppingIn own {Scope.melded = Monad.mplus (Scope.melded own) melded} face
+   in stoppingIn own {Scope.melded = Monad.mplus (Scope.melded own) melded, Scope.spellbook = if Foldable.null (Scope.spellbook own) then spellbook else Scope.spellbook own} face
 
 -- | 'stopping', in the scope given.
 stoppingIn :: Scope.Scope -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
@@ -362,7 +365,7 @@ passagesBy named face =
         ts -> ts
       apart t =
         not (Foldable.null (Ability.keywords t))
-          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "flashback", "forecast", "suspend", "when you cast ~", "{"]
+          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "starting intensity ", "affinity", "flashback", "forecast", "suspend", "when you cast ~", "{"]
           -- "Whenever ... this turn" is a delayed trigger, the spell's own.
           || (Text.isPrefixOf (Text.pack "when") t && not (Foldable.any (\time -> Text.isInfixOf (Text.pack time) t) ["this turn", "this combat"]))
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
@@ -491,7 +494,7 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -698,6 +701,7 @@ describedBy heard named =
           <> each Triggered exerting linked
           <> reverse sectioned
           <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
+          <> each Static (worded . Ability.Intense) (Maybe.maybeToList (Face.startingIntensity face))
           <> each Static (worded . Ability.Opening) (Face.openingHandActions face)
           <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
           <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))

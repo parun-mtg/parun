@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Control as Control
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -28,6 +29,7 @@ import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -41,6 +43,7 @@ import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -126,6 +129,7 @@ action person who =
   let verb base third = case person of
         Mood.Third -> third <> " "
         _ -> base <> " "
+      verb_ base third = unspaced base third <> " "
       plain = Number.counted "card" "cards"
       their = if who == Reference.you then "your" else "their"
       cards = Grammar.choice [plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
@@ -236,7 +240,7 @@ action person who =
           (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> (let (qs, fs) = List.partition Noun.isQualifier (Noun.conjuncts f) in Just (Noun.conjunction fs, qs)))
           (Grammar.both (Grammar.after (Syntax.Cost.articled Noun.Permanent) " of their choice") (Noun.qualifiers Noun.Permanent Oracle.Filter.Singular))
       chosenBy g = if who == Reference.you then g else Grammar.choice [Grammar.after g " of their choice", Scope.rarely g]
-      shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> Library.performs who
+      shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> (Library.performs who <> Conjuring.performs verb_ who)
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Mood.Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
@@ -391,6 +395,7 @@ performed quotation person who =
           Searching.conceded person who,
           Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
+          Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only (Perpetual.boon quotation who))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted, guarding])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
@@ -435,6 +440,8 @@ actor e = case e of
   Effect.MoveToZone m | who@(_ : _) <- atop (MoveToZone.ref m) <> Return.putting (MoveToZone.ref m) -> who
   Effect.ShuffleIntoLibrary x -> Foldable.toList (ShuffleIntoLibrary.library x)
   Effect.Cloak x -> [Cloak.player x]
+  Effect.ArmDelayedTrigger a -> foldMap pure (ArmDelayedTrigger.boon a)
+  _ | who@(_ : _) <- Conjuring.actor e -> who
   _ -> Hand.actor e
 
 -- | Whose the cards are.

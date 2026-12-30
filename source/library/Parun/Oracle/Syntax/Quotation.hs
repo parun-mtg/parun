@@ -18,6 +18,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
@@ -26,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Lending as Lending
 import qualified Parun.Oracle.Syntax.Melding as Melding
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -94,6 +96,11 @@ type Payload = Modal.Modal Card.Card Ability
 quotation :: Grammar Payload -> Grammar Payload -> Grammar [Modification]
 quotation costed payload =
   let g = quotable costed payload
+      -- Of what it costs, it is the spell cast.
+      casts m = case m of
+        Modification.GainAbility (GrantedAbility.SelfCostReduction _) -> True
+        Modification.GainAbility (GrantedAbility.SelfAlternativeCost _) -> True
+        _ -> False
       stop = Text.pack "."
       inner = Text.pack "'"
       markIn s = if Scope.quoted s then inner else Text.pack "\""
@@ -150,7 +157,7 @@ quotation costed payload =
             let mark = markIn s
             -- A third quotation has no marks left.
             Monad.guard (not (Text.isInfixOf mark body) || Scope.quoted s && not (Text.isInfixOf (Text.pack " '") body))
-            pure (mark <> Text.replace (Text.pack Reference.self) (holder s) body <> mark, if Text.isInfixOf (Text.pack "the exiled card") (Text.toLower body) then spoken s else s)
+            pure (mark <> Text.replace (Text.pack Reference.self) (if Foldable.any casts a then Text.pack "this spell" else holder s) body <> mark, if Text.isInfixOf (Text.pack "the exiled card") (Text.toLower body) then spoken s else s)
         }
 
 -- | Whether the words so far exiled anything.
@@ -184,6 +191,7 @@ within s =
           Scope.lax = Scope.lax s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
+          Scope.spellbook = Scope.spellbook s,
           Scope.permanent = True,
           Scope.kinds = kinds,
           Scope.host = (Monad.guard (attached Subtype.Equipment) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached Subtype.Aura) *> [Text.pack "enchanted creature"]),
@@ -227,6 +235,8 @@ quotable costed payload =
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent))),
+          gaining GrantedAbility.SelfCostReduction (\a -> case a of GrantedAbility.SelfCostReduction r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Pricing.flat, Pricing.own])),
+          gaining GrantedAbility.SelfAlternativeCost (\a -> case a of GrantedAbility.SelfAlternativeCost c -> Just c; _ -> Nothing) (sentence Casting.alternative),
           gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)
         ]
 
@@ -384,7 +394,7 @@ triggered payload =
         Effect.OfferCast o -> OfferCast.ref o == Just (ObjectRef.InSlot Target.selfSlot)
         _ -> False
       whence gate = lookup gate [(Condition.buried, Set.singleton Zone.Graveyard), (Condition.eminent, Set.fromList [Zone.Battlefield, Zone.Command])]
-      limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
+      limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " This ability triggers only once." TriggerLimit.OncePerGame, Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
@@ -421,7 +431,14 @@ triggered payload =
           (Grammar.both (Grammar.both (Trigger.speaking (resolving_ Trigger.interred)) payload) limited)
       resolving_ :: Grammar a -> Grammar a
       resolving_ = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True})
-   in Grammar.choice [whole, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
+      -- "This ability also triggers if ~ is in exile", for one of a permanent (CR
+      -- 113.6b).
+      ranging =
+        Grammar.partial
+          (\(t, zone) -> Monad.guard (Set.null (TriggeredAbility.functionsFrom t)) *> Just t {TriggeredAbility.functionsFrom = Set.fromList [Zone.Battlefield, zone]})
+          (\t -> case Set.toList (Set.delete Zone.Battlefield (TriggeredAbility.functionsFrom t)) of [zone] | Set.member Zone.Battlefield (TriggeredAbility.functionsFrom t) -> Just (t {TriggeredAbility.functionsFrom = Set.empty}, zone); _ -> Nothing)
+          (Grammar.both whole (Grammar.before (" This ability also triggers if " <> Reference.self <> " is in ") (Grammar.choice [Grammar.exactly "exile." Zone.Exile, Grammar.exactly "your graveyard." Zone.Graveyard])))
+   in Grammar.choice [whole, Grammar.mentioning " This ability also triggers if " ranging, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability
