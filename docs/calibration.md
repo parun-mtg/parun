@@ -429,10 +429,10 @@ holds. A ridge, chosen by five-fold cross-validation over games, holds the
 weights toward `Weights.neutral`'s shape, every feature alike. Each loss it
 reports is on games held out of the fit scoring them. A coefficient `b`
 becomes the weight `500 b`, so a fitted file works as it is written:
-`Parun.Play.Search.cut` scores a cut-off playout by its expected result, 1000
-(2p - 1) = 1000 tanh (evaluation / 1000), short of a win's 1000 however large
-the evaluation (#10117). With two seats every position is counted from both
-sides, so `ours` and `theirs` come out alike.
+`Parun.Play.Search.Evaluation.cut` scores a cut-off playout by its expected
+result, 1000 (2p - 1) = 1000 tanh (evaluation / 1000), short of a win's 1000
+however large the evaluation (#10117). With two seats every position is
+counted from both sides, so `ours` and `theirs` come out alike.
 
 The fit keeps a land on the battlefield, `lands` and `permanents` together, at
 least 20 above a card in `hand` (`Fit.landLead`). Free of that it can weigh

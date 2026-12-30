@@ -212,11 +212,14 @@ returned =
   let object = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])
       -- What the source became as it left (CR 400.7), which its name then means.
       fallen = Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self (ObjectRef.InSlot Target.becameSlot))
+      -- The card it became in your graveyard.
+      mine = Grammar.admitting (\s slot -> slot == Target.becameSlot && Scope.departed s == Just Target.selfSlot) (Reference.pronoun "it")
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
           [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
             hostInto (Grammar.before "shuffle " (Grammar.after Reference.hosting " into its owner's library")),
-            beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth)
+            beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth),
+            beneath (Grammar.both (Grammar.before "put " (Grammar.after (Reference.inSlot mine) " into your library ")) nth)
           ]
 
 -- | "Its owner shuffles it into their library", "target creature's owner puts it

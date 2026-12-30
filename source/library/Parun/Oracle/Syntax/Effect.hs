@@ -262,6 +262,7 @@ commands mood =
     Grammar.only Pile.look,
     Grammar.only Library.returned,
     Library.joined,
+    Grammar.only Return.divided,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
@@ -389,6 +390,7 @@ sentence =
               Sentence.overall together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
+          Grammar.only Sentence.rebounding,
           Grammar.only (Doing.severally together),
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),

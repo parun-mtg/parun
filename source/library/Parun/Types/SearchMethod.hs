@@ -9,6 +9,6 @@ data SearchMethod
     -- (Parun.Play.Search.flat).
     Flat
   | -- | One tree over the decisions of every seat, shared by every sampled
-    -- world (Parun.Play.Search.informationSet).
+    -- world (Parun.Play.Search.Tree.informationSet).
     InformationSet
   deriving (Bounded, Enum, Eq, Ord, Show)

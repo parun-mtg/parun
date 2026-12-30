@@ -122,7 +122,7 @@ move =
         ObjectRef.EachMatching f -> Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts f)
         _ -> False
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
-      many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
+      many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.targetsAkin, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
         [ destroy Regenerability.Regenerable (Grammar.before "destroy " Reference.objects),
           destroy Regenerability.CantBeRegenerated (unregenerated Reference.object ["it", "that creature"]),
@@ -135,6 +135,7 @@ move =
           -- A spell returns itself from the stack.
           put Zone.Hand (between "return " (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.exactly Reference.self (ObjectRef.EachSpell Filter.IsSource))) " to its owner's hand"),
           Reference.forgetting (put Zone.Exile (Grammar.before "exile " picks)),
+          put Zone.Exile (Grammar.before "exile " (Reference.inSlot (Grammar.choice (fmap Reference.targetStrewn [Oracle.Filter.Singular, Oracle.Filter.Plural])))),
           Reference.forgetting (Grammar.embed detaining (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.admitting (\s _ -> Scope.permanent s) (between "exile " picks (" until " <> Reference.self <> " leaves the battlefield")))),
           Reference.forgetting (put Zone.Hand (between "return " Picking.one " to its owner's hand")),
           Reference.forgetting (put Zone.Hand (between "return " Picking.several " to their owner's hand")),
@@ -194,11 +195,15 @@ detaining ref = case moving Zone.Exile Nothing LibraryPlacement.defaultValue ref
   e -> e
 
 -- | The cards the source's own abilities exiled, said as it leaves (CR 607.2a).
--- What a token's granted ability says is of its creator's.
+-- What the ability a token is created with says is of its creator's (CR 607.1d).
 apiece :: String -> Grammar ObjectRef.ObjectRef
 apiece literal =
-  let linked = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
-   in Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly literal linked)
+  let linked pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = pile, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      left s = Scope.permanent s && Scope.departed s == Just Target.selfSlot
+   in Grammar.choice
+        [ Grammar.admitting (\s _ -> left s && not (Scope.quoted s)) (Grammar.exactly literal (linked ExiledPile.OwnAbilities)),
+          Grammar.admitting (\s _ -> left s && Scope.quoted s && Set.member Filter.IsToken (Scope.kinds s)) (Grammar.exactly literal (linked ExiledPile.OfCreator))
+        ]
 
 -- | "Return that card to the battlefield under its owner's control": what was
 -- exiled before it, what has died, or what another ability of the source exiled

@@ -329,6 +329,7 @@ change act =
         Grammar.choice
           [ Grammar.exactly "" (0, Nothing),
             Grammar.exactly ". This effect can't reduce the mana in that cost to less than one mana" (1, Nothing),
+            Scope.rarely (Grammar.exactly ". This effect can't reduce the mana in that ability's activation cost to less than one mana" (1, Nothing)),
             Grammar.exactly ". This effect reduces only the amount of colored mana you pay" (0, Just (ManaFilter.NotOfType ManaType.Colorless))
           ]
    in Grammar.partial make match (Grammar.both (repeated act) limit)
@@ -434,10 +435,17 @@ abilities =
           )
           (Grammar.both (Grammar.after (Grammar.spelled (fmap (Bifunctor.first Text.pack) families)) " abilities you activate") targeting)
       ofThose = Grammar.embed (\f -> every {matching = f}) (Just . matching) . Grammar.before "activated abilities of "
+      -- "Creature cards in your graveyard".
+      yours = [Filter.IsInZone Zone.Graveyard, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
+      interred =
+        Grammar.partial
+          (\fs -> Just (Noun.conjunction (fs <> yours)))
+          (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.all (\g -> Foldable.elem g fs) yours) *> Just (filter (\g -> Foldable.notElem g yours) fs))
+          (Grammar.after (Noun.phrase Noun.Card Oracle.Filter.Plural) " in your graveyard")
       -- A mana ability would cost more too, unless the sentence says otherwise.
       described =
         Grammar.choice
-          [ ofThose (Grammar.choice [lying Zone.Battlefield (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), Grammar.before "sources with the " Noun.chosenName]),
+          [ ofThose (Grammar.choice [lying Zone.Battlefield (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), interred, Grammar.before "sources with the " Noun.chosenName]),
             Grammar.embed (const every {matching = Filter.IsHostOfSource}) (\p -> if matching p == Filter.IsHostOfSource then Just (ObjectRef.EachMatching Filter.IsHostOfSource) else Nothing) (Grammar.choice [Grammar.before "activated abilities of " Reference.hosting, Scope.rarely (Grammar.after (Reference.possessed Reference.hosting) " activated abilities")]),
             Grammar.exactly "activated abilities" every
           ]

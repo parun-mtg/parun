@@ -214,7 +214,13 @@ import qualified Parun.RoomSpec
 import qualified Parun.SagaSpec
 import qualified Parun.ScenarioSpec
 import qualified Parun.SealedSpec
+import qualified Parun.SearchAimSpec
+import qualified Parun.SearchChoicesSpec
+import qualified Parun.SearchContestSpec
 import qualified Parun.SearchMulliganSpec
+import qualified Parun.SearchPolicySpec
+import qualified Parun.SearchRolloutSpec
+import qualified Parun.SearchSampleSpec
 import qualified Parun.SearchSpec
 import qualified Parun.SeatingSpec
 import qualified Parun.SetupSpec
@@ -544,9 +550,15 @@ spec s dataRoot reference cards corpus = do
   Parun.ScenarioSpec.referenceSpec dataRoot s
   Parun.ScenarioSpec.spec s registry
   Parun.SealedSpec.spec s dataRoot registry
+  Parun.SearchSampleSpec.spec s registry
+  Parun.SearchRolloutSpec.spec s registry
   Parun.SearchSpec.spec s registry
+  Parun.SearchAimSpec.spec s registry
+  Parun.SearchChoicesSpec.spec s registry
+  Parun.SearchContestSpec.spec s registry
+  Parun.SearchPolicySpec.spec s registry
   Parun.SearchMulliganSpec.spec s registry
-  Parun.SearchSpec.poolSpec dataRoot s registry
+  Parun.SearchSampleSpec.poolSpec dataRoot s registry
   Parun.SeatingSpec.spec s registry
   Parun.SetupSpec.spec s registry
   Parun.ShieldCounterSpec.spec s registry
