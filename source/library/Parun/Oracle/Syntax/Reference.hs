@@ -273,6 +273,25 @@ titled slot = do
   Monad.guard (Foldable.length types == 2)
   Just (Text.intercalate (Text.pack " or ") types)
 
+-- | "The creature an opponent controls", "the permanent you don't control", of a
+-- target described by its controller.
+heldBy :: TargetSlot.TargetSlot -> [Text.Text]
+heldBy slot =
+  let noun = if TargetSlot.pool slot == Pool.Creatures then "the creature " else "the permanent "
+      controlled = Filter.HeldBy Holder.Controller . ControllerRelation.Related
+      whose f
+        | f == controlled PlayerRelation.You = [Text.pack (noun <> "you control")]
+        | f == controlled PlayerRelation.Opponent = [Text.pack (noun <> "an opponent controls")]
+        | f == Filter.Not (controlled PlayerRelation.You) = [Text.pack (noun <> "you don't control")]
+        | otherwise = []
+   in Monad.guard (Foldable.elem (TargetSlot.pool slot) [Pool.Creatures, Pool.Permanents]) *> foldMap whose (foldMap Noun.conjuncts (TargetSlot.filter slot))
+
+-- | "The targeted creature", the last one targeted.
+theTargeted :: Grammar SlotName.SlotName
+theTargeted =
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "the targeted creature" slot]) (Scope.creature s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the targeted creature"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
+
 -- | "That spell".
 thatSpell :: Grammar SlotName.SlotName
 thatSpell = thatCalled (const [Text.pack "spell"])
@@ -330,7 +349,7 @@ announced :: Grammar TargetSlot.TargetSlot -> Grammar SlotName.SlotName
 announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
-      held name slot = (\s -> s {Scope.creature = if TargetSlot.pool slot == Pool.Creatures then Just name else Scope.creature s, Scope.spells = (Monad.guard (TargetSlot.pool slot == Pool.Spells) *> [name]) <> Scope.spells s, Scope.titles = maybe (Scope.titles s) (\t -> Map.insert name t (Scope.titles s)) (titled slot)}) . bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
+      held name slot = (\s -> s {Scope.creature = if TargetSlot.pool slot == Pool.Creatures then Just name else Scope.creature s, Scope.spells = (Monad.guard (TargetSlot.pool slot == Pool.Spells) *> [name]) <> Scope.spells s, Scope.titles = maybe (Scope.titles s) (\t -> Map.insert name t (Scope.titles s)) (titled slot), Scope.worded = foldMap (\w -> [([w], name)]) (heldBy slot) <> Scope.worded s}) . bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
       struck name slot s = if TargetSlot.pool slot == Pool.PlayersAndPlaneswalkers || TargetSlot.filter slot == Just opponentOrPlaneswalker then Just name else Scope.struck s
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
@@ -1182,7 +1201,8 @@ victim =
 holder :: Grammar PlayerRef.PlayerRef
 holder =
   let roles = Grammar.spelled [(Text.pack "controller", Holder.Controller), (Text.pack "owner", Holder.Owner)]
-      whose = lastKnown (Grammar.choice [pronoun "its", possessed that])
+      gone = Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (pronoun "the creature's")
+      whose = lastKnown (Grammar.choice [pronoun "its", possessed that, Scope.rarely gone])
    in Grammar.choice
         [ Grammar.partial
             (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))

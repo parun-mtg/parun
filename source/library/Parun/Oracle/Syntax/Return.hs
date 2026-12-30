@@ -43,6 +43,8 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -454,9 +456,16 @@ whole :: Grammar Taken
 whole =
   let everything graveyards = buried graveyards (Filter.And [])
       slotted = Grammar.embed (everything . ZoneScope.InSlot) (\r -> case r of ObjectRef.EachCardInGraveyard e | ZoneScope.InSlot slot <- EachCardInGraveyard.graveyards e -> Just slot; _ -> Nothing) (Reference.possessed (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender]))
+      -- "Its controller's", of what has left.
+      possessed =
+        Grammar.partial
+          (\p -> case p of PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot -> Just (everything (ZoneScope.ControllerOfBound slot Nothing)); _ -> Nothing)
+          (\r -> case r of ObjectRef.EachCardInGraveyard e | ZoneScope.ControllerOfBound slot Nothing <- EachCardInGraveyard.graveyards e -> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot); _ -> Nothing)
+          Reference.possessor
       graveyard =
         Grammar.choice
           [ Grammar.after slotted " graveyard",
+            Grammar.after possessed " graveyard",
             Grammar.exactly "your graveyard" (everything (related PlayerRelation.You)),
             Grammar.exactly "each opponent's graveyard" (everything (related PlayerRelation.Opponent))
           ]

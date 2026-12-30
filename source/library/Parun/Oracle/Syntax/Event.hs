@@ -182,6 +182,19 @@ leaving =
           paying
         ]
 
+-- | Something named before leaving the battlefield, which only a delayed ability
+-- watches for (CR 603.7c).
+foretold :: Grammar TriggerCondition.TriggerCondition
+foretold =
+  let gone = Befalling.departing Trigger.departedPermanent
+      it = Befalling.afresh [Target.becameSlot]
+      yours = OwnedZone.MkOwnedZone {OwnedZone.zone = Zone.Graveyard, OwnedZone.owner = PlayerRelation.You}
+      buried f = TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = Befalling.leaver f, LeavesTrigger.destinations = Set.singleton yours}
+   in Grammar.choice
+        [ gone (Subject.shaped [Subject.yours] (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching) (Grammar.after it " dies under your control")),
+          gone (Subject.shaped [] buried (Grammar.after it " is put into your graveyard"))
+        ]
+
 -- | What the source is attached to, as an event holds it.
 attached :: TriggerCondition.TriggerCondition -> String -> Grammar TriggerCondition.TriggerCondition
 attached c literal = Grammar.partial (const (Just c)) (\x -> Monad.guard (x == c) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.after Reference.host literal)

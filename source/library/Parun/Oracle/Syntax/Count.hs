@@ -719,6 +719,7 @@ term =
           extreme,
           Grammar.before "the amount of " (brought Scope.Whole),
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
+          Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
           Grammar.before "the total number of " owning,
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),

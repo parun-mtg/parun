@@ -167,7 +167,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "thatAttackingCreature"
+                            "value": "target"
                           }
                         }
                       },

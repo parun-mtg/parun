@@ -139,7 +139,7 @@ special =
           Grammar.embed
             (\(n, slot) -> Effect.Earthbend Earthbend.MkEarthbend {Earthbend.quantity = n, Earthbend.ref = ObjectRef.InSlot slot})
             (\e -> case e of Effect.Earthbend b | ObjectRef.InSlot slot <- Earthbend.ref b -> Just (Earthbend.quantity b, slot); _ -> Nothing)
-            (Grammar.before "earthbend " (Grammar.both Number.amount Reference.earthbent)),
+            (Grammar.choice (fmap (\w -> Grammar.before w (Grammar.both Number.amount Reference.earthbent)) ["earthbend ", "you earthbend "])),
           Grammar.embed
             (Counters.growing (Quantity.Literal 1))
             (\e -> case e of Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just slot; _ -> Nothing)

@@ -222,6 +222,8 @@ scopeOf face =
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
+      -- What a chapter says is chosen, for the chapters after it.
+      recited = Monad.guard (Foldable.any (Text.isSuffixOf (Text.pack " \8212 choose a card name.")) (Text.lines lowered)) *> [Set.singleton Scope.CardName]
       -- What its cards exiled face down are to you.
       tells :: [String] -> Bool
       tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) lowered)
@@ -234,7 +236,7 @@ scopeOf face =
       agenda = Monad.guard (tells ["hidden agenda"] && Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
    in (Syntax.Cost.numbered_ paid Scope.empty)
         { Scope.title = CardName.unwrap (Face.name face),
-          Scope.choices = Set.unions (chosen <> agenda),
+          Scope.choices = Set.unions (chosen <> recited <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
           Scope.above = printedAbove,
           Scope.offers = offered,

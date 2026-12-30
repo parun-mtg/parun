@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Card as Card
@@ -421,6 +422,15 @@ spell quotation who =
                 [(if rare || unusual || distant then Scope.rarely else id) (Grammar.exactly (joint <> targets <> copies) CopyTargets.ChosenByController)]
           )
    in Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing)))
+
+-- | "Copy that spell or ability", of whichever of the two the event was: the
+-- other is none to copy.
+whichever :: Grammar [Effect]
+whichever =
+  let copy how slot = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.InSlot slot, CopyStackObject.targets = how, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+      both_ how = fmap (copy how) [Trigger.castSpell, Trigger.thatAbility]
+   in Grammar.admitting (\s _ -> Scope.joint s == [Trigger.castSpell, Trigger.thatAbility]) . Grammar.before "copy that spell or ability" $
+        Grammar.choice [Grammar.exactly "" (both_ CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copy" (both_ CopyTargets.ChosenByController)]
 
 -- | "As a copy of ~", which others enter as with no choice (CR 614.1d).
 alike :: AsCopy.AsCopy Ability Effect
