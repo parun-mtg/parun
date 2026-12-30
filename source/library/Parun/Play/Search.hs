@@ -614,6 +614,8 @@ paymentAnswer owed prompt gs =
       -- payment.
       keeping pid = covers (snd (payability pid gs)) (drop 1 owed) []
    in case prompt of
+        -- Nothing else to tap, so nothing to ask the board.
+        Prompt.ChooseManaSource _ _ _ (only :| []) _ -> Just (Just only)
         Prompt.ChooseManaSource _ pid _ candidates _ -> fmap Just (paymentSource pid owed candidates gs)
         Prompt.ChooseExtraManaSource _ pid candidates -> case owed of
           debt : _ : _
