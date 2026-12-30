@@ -26,8 +26,8 @@ import qualified Parun.Types.SlotName as SlotName
 --
 -- `other` binds the result the roller did not choose, the second die's, or the
 -- second count, as `reading` has it. But for that count it is meaningful only
--- for one roller's exactly TWO dice (Parun.CardSpec), being left unbound at any
--- other count, and never beside the total.
+-- for one roller's exactly TWO dice (Parun.CardSpec's "a roll binds the other
+-- result"), being left unbound at any other count, and never beside the total.
 --
 -- `extreme` binds the players whose used results were at one end of the
 -- instruction's rollers'.

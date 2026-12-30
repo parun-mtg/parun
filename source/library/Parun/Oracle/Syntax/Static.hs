@@ -112,6 +112,7 @@ import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -2146,6 +2147,9 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
+          -- CR 701.38d.
+          own "while voting, you may vote an additional time" (PlayerEffect.AdditionalVotes (ExtraVotes.Optional 1)),
+          own "while voting, you get an additional vote" (PlayerEffect.AdditionalVotes (ExtraVotes.Mandatory 1)),
           Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),

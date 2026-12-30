@@ -71,12 +71,14 @@ data Keyword
     --
     -- - 702.16h's "from each [characteristic]" is one instance per quality;
     --   Parun.CardSpec's "CR 702.16h" lint checks that each names its whole domain.
-    -- - 702.16j's "from everything" is Filter.And [] (data/scenarios/target,
-    --   data/scenarios/cast-prohibition).
-    -- - 702.16k's "from [a player]" is Filter.OfChosenPlayer (data/scenarios/damage,
-    --   combat and target; Parun.AuraSpec).
-    -- - 702.16n's exception is the payload's second field (data/scenarios/aura,
-    --   Parun.AuraSpec).
+    -- - 702.16j's "from everything" is Filter.And [] (data/scenarios/target's
+    --   CR 702.16j cases, data/scenarios/cast-prohibition's CR 702.16j cases).
+    -- - 702.16k's "from [a player]" is Filter.OfChosenPlayer
+    --   (data/scenarios/damage's CR 702.16k cases, combat and target;
+    --   Parun.AuraSpec's CR 702.16k cases).
+    -- - 702.16n's exception is the payload's second field
+    --   (data/scenarios/aura's CR 702.16n cases, Parun.AuraSpec's CR 702.16n
+    --   cases).
     Protection (Protection.Protection Keyword)
   | Reach -- 702.17
   | -- | 702.18a: can't be the target of spells or abilities.
@@ -154,7 +156,8 @@ data Keyword
     Paradigm
   | -- | 702.51a: convoke; no candidate cost, as it applies after the total is set (CR 702.51b).
     --
-    -- (data/scenarios/cost)
+    -- (data/scenarios/cost's "the entry trigger grows the creatures that
+    -- convoked")
     Convoke
   | -- | 702.52a: dredge N, replacing a draw, from a graveyard only.
     Dredge Natural.Natural
@@ -203,7 +206,7 @@ data Keyword
   | -- | 702.77a: reinforce N-[cost], functioning only from a hand.
     --
     -- The ability exists in every other zone all the same (rule 702.77b)
-    -- (Parun.UntapRestrictionSpec).
+    -- (Parun.UntapRestrictionSpec's "under Tsabo's Web the Rustic Clachan").
     Reinforce (Reinforce.Reinforce Keyword)
   | -- | 702.78a: an optional cost of tapping two creatures, for a copy.
     Conspire
@@ -274,7 +277,7 @@ data Keyword
     -- THE COST ALONE is the payload: the card states the spell ability as a
     -- clause gated on Quantity.CastUsing, with N written where the counters are
     -- put. Rule 702.113b's missing target is Parun.Engine.Cast.trimModal
-    -- (data/scenarios/cast).
+    -- (data/scenarios/cast's CR 702.113b cases).
     Awaken (Cost.Cost Keyword)
   | Devoid -- 702.114
   | -- | 702.115a: combat damage to a player exiles their top card, face up (CR 406.3).
@@ -459,7 +462,8 @@ data Keyword
   | -- | 702.190a: sneak [cost], an alternative cost with a casting window of its own.
     --
     -- CR 702.190b's entry attacking is minted by
-    -- Parun.Engine.Keyword.castUsingEntry (Parun.CastSpec).
+    -- Parun.Engine.Keyword.castUsingEntry
+    -- (data/scenarios/cast/cr-702-190b-the-sneaked-splinter-arrives-tapped-and-attacking-bob.json).
     Sneak (Cost.Cost Keyword)
   | -- | 702.191a: a +1\/+1 counter for a spell of more mana than its power or toughness.
     Increment
@@ -488,7 +492,7 @@ data Keyword
 -- (Projection.applyColorDefining, CR 613.3). A GRANTED one is not (CR 604.3a),
 -- so Projection.grantedDefiningParts makes it an ordinary layer 5 effect,
 -- timestamped by its granting permanent (CR 613.7a) or by the resolution that
--- created it (CR 613.7b). (data/scenarios/color)
+-- created it (CR 613.7b). (data/scenarios/color's "a granted devoid clears")
 --
 -- CR 702.73a's changeling takes the same routes one layer down, plus a third,
 -- CR 604.3a's copy-effect clause: Projection.View.applyCopyException writes CR

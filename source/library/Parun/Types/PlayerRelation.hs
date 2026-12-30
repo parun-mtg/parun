@@ -52,7 +52,8 @@ asPlanarTeam relation = case relation of
   _ -> relation
 
 -- | Does this relation hold whoever the perspective is, so that a reader with
--- no CR 109.5 "you" to supply can still answer it? (Parun.TargetSpec)
+-- no CR 109.5 "you" to supply can still answer it? (Parun.TargetSpec's "shroud
+-- stops a casterless targeting")
 perspectiveFree :: PlayerRelation -> Bool
 perspectiveFree relation = case relation of
   You -> False

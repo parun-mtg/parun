@@ -23,7 +23,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- winning; a SourceHost row's is its source's, restamped as it becomes attached
 -- (CR 613.7e). A stamp made later has no timestamp to compare, so it takes its
 -- object out of `covers` (Parun.Engine.Game.supersedeStoredCopies)
--- (data/scenarios/copy).
+-- (data/scenarios/copy's "a copy effect made after Mirrorweave's outranks it").
 data ActiveCopy = MkActiveCopy
   { source :: ObjectId.ObjectId,
     timestamp :: Timestamp.Timestamp,

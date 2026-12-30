@@ -20,7 +20,7 @@ data Arrange = MkArrange
     slot :: Maybe SlotName.SlotName,
     -- | ByChoice is the chooser's order (CR 401.4); AtRandom leaves the chooser unasked.
     --
-    -- (Parun.PlanechaseSpec)
+    -- (Parun.PlanechaseSpec's Interplanar Tunnel cases)
     selection :: CardSelection.CardSelection,
     -- | CR 701.24b: whose library is shuffled just before the cards move, these left out of it.
     --

@@ -998,6 +998,15 @@ lodged around pronouns_ a =
 tenant :: (Eq a) => a -> Grammar a
 tenant = lodged id ["it"]
 
+-- | "Each permanent with the most votes or tied for most votes", of the objects
+-- voted on (CR 701.38b).
+polled :: Grammar ObjectRef.ObjectRef
+polled =
+  let named s = case Scope.poll s of
+        Just (Scope.Objects slot nouns) -> Grammar.choice (fmap (\w -> Grammar.exactly ("each " <> Text.unpack w <> " with the most votes or tied for most votes") (ObjectRef.InSlot slot)) nouns)
+        _ -> Grammar.choice []
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
+
 -- | One permanent, or each of several in the singular, as a verb's object.
 object :: Grammar ObjectRef.ObjectRef
 object =
@@ -1043,7 +1052,7 @@ elected =
       said e w = "the chosen " <> Text.unpack w <> (if Scope.manifold e then "s" else "")
       -- One slot holds what each of them chose of a kind.
       picked e = case Scope.elected e of
-        [slot] -> fmap (\w -> Grammar.exactly (said e w) (ObjectRef.InSlot slot)) (nouns e)
+        [slot] -> Foldable.concatMap (\w -> fmap (\t -> Grammar.exactly t (ObjectRef.InSlot slot)) (said e w : (Monad.guard (Scope.manifold e) *> ["each " <> Text.unpack w <> " chosen this way"]))) (nouns e)
         slots -> nouns e >>= \w -> fmap (\the_ -> Grammar.exactly (the_ <> Text.unpack w <> "s") (ObjectRef.EachMatching (Filter.Or (fmap Filter.IsBound slots)))) ["those ", "the chosen "]
       -- "All nonland permanents not chosen this way".
       left e =
@@ -1054,11 +1063,11 @@ elected =
               (\r -> Monad.guard (r == ObjectRef.EachMatching (Scope.passed e)) *> Just (Noun.conjunction (filter (\f -> Foldable.notElem f unchosen) passed)))
               (Grammar.before "all " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " not chosen this way"))
       named s = Grammar.choice (foldMap (\e -> [Grammar.exactly "the rest" (ObjectRef.EachMatching (Scope.passed e)), left e] <> picked e) (Scope.election s))
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "those ", "all "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "those ", "all ", "each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
 
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, elected, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, elected, polled, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
 
 -- | What a sentence says something of, with its number, which its verb agrees
 -- with: "target creature" gets, "creatures you control" get.
@@ -1459,6 +1468,7 @@ player =
             Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
             allied,
+            voters,
             otherPlayers,
             otherOpponents
           ]
@@ -1469,6 +1479,18 @@ allied :: Grammar PlayerRef.PlayerRef
 allied =
   let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "each friend" (PlayerRef.EachInSlot slot), Grammar.exactly "each foe" (PlayerRef.EachPlayerExcept slot)]) (Scope.friends s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s p -> Grammar.render (named s) s p}
+
+-- | "Each opponent who voted for a choice you voted for", of the vote that
+-- finished.
+voters :: Grammar PlayerRef.PlayerRef
+voters =
+  let with = PlayerRef.EachInSlot Target.votedWithYouSlot
+      agreed = "each opponent who voted for a choice you voted for"
+   in Grammar.admitting (\s _ -> Scope.poll s == Just Scope.Finished) . Grammar.choice $
+        [ Grammar.exactly agreed with,
+          Grammar.exactly "each opponent who voted for a choice you didn't vote for" (PlayerRef.EachInSlot Target.votedOtherwiseSlot),
+          Grammar.exactly ("you and " <> agreed) (PlayerRef.Together (you :| [with]))
+        ]
 
 -- | A separator after which a subject is said again.
 apart :: String -> Grammar ()

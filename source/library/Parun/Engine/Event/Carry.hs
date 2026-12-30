@@ -185,8 +185,8 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
 --
 -- EVERY arrival and not just the leading one (CR 713.8c;
 -- docs/decisions/how-perpetual-effects-follow-a-meld.md)
--- (data/scenarios/meld/). `meld` calls this one component at a time, two
--- departures with one arrival each.
+-- (data/scenarios/meld's CR 713.8c cases). `meld` calls this one component at a
+-- time, two departures with one arrival each.
 perpetuate :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 perpetuate oldId newIds = State.modify' (perpetuated oldId (Set.fromList (Foldable.toList newIds)))
 

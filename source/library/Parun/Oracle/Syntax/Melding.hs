@@ -53,6 +53,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -142,7 +143,7 @@ melding =
         _ -> Nothing
       titled = CardName.unwrap . Face.name . NonEmpty.head . Card.faces
       -- Its name may open with the source's (Titania, Gaea Incarnate).
-      shared s = Normalise.selfReferences (CardName.MkCardName (Scope.title s)) . Text.toLower . titled
+      shared s = Normalise.selfReferences TypeLine.empty (CardName.MkCardName (Scope.title s)) . Text.toLower . titled
       result =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.anything,

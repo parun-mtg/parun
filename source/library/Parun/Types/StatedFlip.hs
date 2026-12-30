@@ -11,7 +11,9 @@ data StatedFlip = MkStatedFlip
     face :: Maybe CoinFace.CoinFace,
     -- | CR 705.3: the player wins the flip, even one no player could otherwise win (CR 705.2).
     wins :: Bool,
-    -- | Only the turn's first instruction to flip, all its coins included (data/scenarios/coin).
+    -- | Only the turn's first instruction to flip, all its coins included.
+    --
+    -- (data/scenarios/coin's "a statement spent on an instruction")
     firstEachTurn :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -39,8 +39,9 @@ data PreventAllDamage effect = MkPreventAllDamage
     --
     -- One row rather than two because the rider runs per application
     -- (Parun.Engine.Resolve.Effect.preventionRuns): one source hitting you and
-    -- your planeswalker at once is one (Parun.DamageReplacementSpec). Read on
-    -- the DealtTo side only.
+    -- your planeswalker at once is one
+    -- (data/scenarios/damage-replacement/cr-615-5-one-creature-source-over-alice-and-her-planeswalker-is-one-rider-run.json).
+    -- Read on the DealtTo side only.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
     -- | Which SIDE of the damage event @ref@ names: the recipients, or the SOURCE ("dealt by").
     direction :: DamageDirection.DamageDirection,

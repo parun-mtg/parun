@@ -70,7 +70,7 @@ data EntryRewrite ability effect
     -- game, never part of the copiable snapshot (CR 707.2;
     -- data/scenarios/replacement/cr-707-2-a-token-copy-of-the-kicked-squadron-has-neither-the-flying-nor-the-coun.json).
     --
-    -- (Parun.ReplacementSpec;
+    -- (data/scenarios/replacement/cr-614-1c-kicked-with-1-b-degavolver-enters-with-pay-3-life-regenerate-this-creature-and-u.json;
     -- data/scenarios/master-biomancer-other-creatures-enter-with-counters-equal-to-its-power-and-as-mutants.json)
     EntersWith (EntersWith.EntersWith ability)
   | -- | CR 616.1b: enters under a player in this relation, chosen by the source's controller.
@@ -113,7 +113,8 @@ data EntryRewrite ability effect
     PayAnyLife (Maybe Quantity.Quantity)
   | -- | CR 702.145b: daybound's entering transformed, ranked its own CR 616.1d bucket.
     --
-    -- Collected on every entry and not only the stack's (Parun.MeldSpec).
+    -- Collected on every entry and not only the stack's (Parun.MeldSpec's
+    -- "entered with its back face up is still not one").
     EntersTransformed
   | -- | CR 614.1c: one replacement's rewrites in order; True lets its controller decline them all.
     InOrder Bool (NonEmpty.NonEmpty (EntryRewrite ability effect))

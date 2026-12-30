@@ -240,6 +240,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
@@ -307,8 +308,8 @@ answer name card =
       disagreeing = fmap (Foldable.concatMap disagreement . zip3 (Foldable.toList (Card.faces card)) (Foldable.toList heard) . Foldable.toList) (Reading.renderingOf card heard)
       disagreement (face, passages, (called, each)) = do
         let text = Face.oracleText face
-        Monad.guard (maybe True (\t -> not (Oracle.wordedAs called t each)) text)
-        pure (fmap (Normalise.normalise called) text, fmap (Normalise.normalise called) (Oracle.renderFace (Reading.asRead passages face)))
+        Monad.guard (maybe True (\t -> not (Oracle.wordedAs face t each)) text)
+        pure (fmap (Normalise.normalise (Face.typeLine face) called) text, fmap (Normalise.normalise (Face.typeLine face) called) (Oracle.renderFace (Reading.asRead passages face)))
    in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq overload . seq (fmap Foldable.length disagreeing == Just 0) $
         MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, twoTexts = overload, disagreements = disagreeing}
 
@@ -2626,6 +2627,74 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
 
+  -- CR 701.38, CR 701.55, CR 612.2, and what each player does in turn from you.
+  Spec.it s "reads votes, turns taken from you, villainous choices and changed text" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+        spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+    Foldable.traverse_
+      (inWording permanent)
+      [ "While voting, you may vote an additional time.",
+        "While voting, you get an additional vote.",
+        "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token.",
+        "Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life.",
+        "Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.",
+        "Whenever players finish voting, you scry X, where X is the number of opponents who voted for a choice you didn't vote for.",
+        "Whenever players finish voting, you gain 1 life for each opponent who voted for a choice you voted for.",
+        "When ~ enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
+        "When ~ enters, starting with you, each player may choose an artifact or enchantment you don't control. Destroy each permanent chosen this way.",
+        "Whenever ~ attacks, each opponent faces a villainous choice \8212 That player sacrifices a creature of their choice, or you draw a card.",
+        "Whenever ~ deals combat damage to a player, that player faces a villainous choice \8212 They sacrifice a nontoken creature of their choice, or they lose 2 life and you draw two cards.",
+        "At the beginning of your end step, draw a card. Then each opponent faces a villainous choice \8212 That player discards a card, or you may put a creature card from your hand onto the battlefield.",
+        "When ~ enters, chaos ensues.",
+        "When ~ enters, each player may scry 1.",
+        "When ~ enters, you may have target opponent sacrifice a creature of their choice.",
+        "Whenever ~ attacks, planeswalk."
+      ]
+    Foldable.traverse_
+      (inWording spell)
+      [ "Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or tied for most votes.",
+        "Starting with you, each player votes for blue, black, red, or green. Draw a card for each blue vote.",
+        "Each player secretly votes for truth or lies, then those votes are revealed. You draw cards equal to the number of truth votes.",
+        "Each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received.",
+        "Each player secretly votes for another player, then those votes are revealed. For each vote you received, draw a card.",
+        "Each player secretly votes for up to one creature, then those votes are revealed. If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes.",
+        "Starting with you, each player may pay any amount of mana. Each player draws X cards, where X is the total amount of mana paid this way.",
+        "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process until no one puts a card onto the battlefield.",
+        "Starting with you, each player chooses a creature. Destroy each creature chosen this way.",
+        "Target opponent faces a villainous choice \8212 They discard three cards, or you may cast a spell from your hand without paying its mana cost.",
+        "Change the text of target spell or permanent by replacing all instances of one color word with another.",
+        "Change the text of target spell or permanent by replacing all instances of one basic land type with another.",
+        "Change the text of target spell or permanent by replacing all instances of one creature type with another. The new creature type can't be Wall.",
+        "Change the text of target permanent by replacing all instances of one color word with another or one basic land type with another until end of turn.",
+        "Gain control of target creature. Change the text of that creature by replacing all instances of one creature type with Vampire."
+      ]
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    Spec.assertEqWith s "starting with you, said after" (read_ permanent "Whenever ~ attacks, each player starting with you may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.") (read_ permanent "Whenever ~ attacks, starting with you, each player may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.")
+    Spec.assertEqWith s "read at all" (Foldable.length (read_ permanent "Whenever ~ attacks, each player starting with you may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.")) 1
+    -- Whose turn it is to choose first is not said, so it is the active player's.
+    Spec.assertBool s (read_ spell "Each player chooses a creature. Destroy each creature chosen this way." /= read_ spell "Starting with you, each player chooses a creature. Destroy each creature chosen this way.") "in turn order from you: read as from the active player"
+    -- Each of them their own votes.
+    let drawn text = do
+          Ability.Spell m <- read_ spell text
+          x <- Foldable.toList (Modal.modes m)
+          Effect.Draw d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+          [Draw.quantity d]
+        received who = Quantity.VotesReceived VotesReceived.MkVotesReceived {VotesReceived.slot = SlotName.MkSlotName (Text.pack "votes"), VotesReceived.player = who}
+    Spec.assertEqWith s "votes they received" (drawn "Each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received.") [received PlayerRef.Candidate]
+    Spec.assertEqWith s "votes you received" (drawn "Each player secretly votes for a player, then those votes are revealed. For each vote you received, draw a card.") [received Reference.you]
+    -- Of a vote and of its kind alone.
+    Foldable.for_
+      [ (permanent, "Whenever ~ attacks, each opponent who voted for a choice you voted for loses 2 life."),
+        (spell, "Exile each permanent with the most votes or tied for most votes."),
+        (spell, "Starting with you, each player votes for time or money. Exile each permanent with the most votes or tied for most votes."),
+        (spell, "Starting with you, each player votes for time or money. For each vote you received, draw a card."),
+        (spell, "Starting with you, each player votes for a creature. Return each creature with the most votes or tied for most votes to your hand."),
+        (spell, "You face a villainous choice \8212 Draw a card, or you lose 2 life."),
+        (spell, "Each player draws X cards, where X is the total amount of mana paid this way.")
+      ]
+      (\(scope, text) -> Spec.assertEqWith s text (read_ scope text) [])
+
   -- CR 701.53, CR 701.63, CR 701.65, CR 701.67, CR 701.72, CR 702.22b, CR
   -- 702.113.
   Spec.it s "reads the keyword actions named in few sets" $ do
@@ -2676,6 +2745,70 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "awaken alone" (read_ spell "Awaken 4\8212{5}{U}") []
     Spec.assertEqWith s "awaken on a permanent" (read_ permanent "When ~ enters, draw a card. Awaken 4\8212{5}{U}") []
     Spec.assertEqWith s "bands with other, not quoted" (read_ permanent "Bands with other legendary creatures.") []
+
+  -- CR 601.2, CR 603.7b, CR 608.2h, CR 611.2, CR 701.6a.
+  Spec.it s "reads what is so of the spells cast this turn" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+    Foldable.traverse_
+      (\text -> inWording permanent {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "Whenever ~ attacks, the next spell you cast this turn costs {1} less to cast.",
+        "{T}: The next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you control as this ability resolves.",
+        "Whenever ~ attacks, instant and sorcery spells you cast this turn cost {1} less to cast.",
+        "{T}: Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount of life you lost this turn. Activate only as a sorcery.",
+        "{T}: Spells you cast from your graveyard this turn cost {2} less to cast.",
+        "Whenever ~ attacks, spells you cast from exile this turn cost {X} less to cast, where X is the number of Islands you control. Draw X cards.",
+        "When ~ enters, until your next turn, spells your opponents cast cost {1} more to cast.",
+        "When ~ enters, target player draws two cards. Until your next turn, instant, sorcery, and planeswalker spells that player casts cost {2} less to cast.",
+        "{U}, {T}: The next spell you cast this turn can't be countered.",
+        "{T}: Creature spells you cast this turn can't be countered.",
+        "{T}: The next sorcery spell you cast this turn can be cast as though it had flash.",
+        "Whenever ~ attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.",
+        "Whenever ~ attacks, the next Bird spell and the next Elf spell you cast this turn have undaunted.",
+        "When ~ enters, copy the next instant or sorcery spell you cast this turn when you cast it. You may choose new targets for the copy.",
+        "Creature spells you cast gain offspring {2} as you cast them.",
+        "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them."
+      ]
+    let read_ text = Ability.parse permanent (Text.toLower (Text.pack text))
+        same name one other = do
+          Spec.assertEqWith s name (read_ one) (read_ other)
+          Spec.assertEqWith s (name <> ", read at all") (Foldable.length (read_ one)) 1
+    same "copied as it is cast" "When ~ enters, copy the next artifact spell you cast this turn when you cast it." "When ~ enters, when you next cast an artifact spell this turn, copy that spell."
+    same "have it or gain it" "Creature spells you cast gain offspring {2} as you cast them." "Creature spells you cast have offspring {2}."
+    -- The spell, not the creature named since.
+    same "that spell" "{T}: When you next cast a spell this turn, put X +1/+1 counters on target creature, where X is the mana value of that spell." "{T}: When you next cast a spell this turn, put a number of +1/+1 counters equal to that spell's mana value on target creature."
+    -- Of one spell, and of every one.
+    Spec.assertBool s (read_ "{T}: The next creature spell you cast this turn can't be countered." /= read_ "{T}: Creature spells you cast this turn can't be countered.") "the next and every one alike"
+
+  -- CR 601.2c, CR 601.2i, CR 700.2.
+  Spec.it s "reads what is so as a spell is cast" $ do
+    let spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+        three = " \8226 Draw a card. \8226 You gain 3 life. \8226 Each opponent loses 1 life."
+        two = " \8226 Draw a card. \8226 You gain 3 life."
+    Foldable.traverse_
+      (\text -> inWording spell {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "Return up to X target creatures to their owners' hands, where X is one plus the number of cards named ~ in all graveyards as you cast ~.",
+        "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control as you cast ~.",
+        "Distribute X +1/+1 counters among any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast ~.",
+        "Draw X cards, where X is the number of Islands you control as you cast ~.",
+        "Draw a card for each modified creature you controlled as you cast ~.",
+        "Draw X cards, where X is the greatest power among creatures you controlled as you cast ~.",
+        "Choose one. If you control a Wizard as you cast ~, you may choose two instead." <> three,
+        "Choose one. If there are eight or more permanent cards in your graveyard as you cast ~, choose one or more instead." <> three,
+        "Choose one. If ~ was kicked, choose any number instead." <> three,
+        "Choose one. If you control an artifact and an enchantment as you cast ~, you may choose both instead." <> two,
+        "Choose one. If you control a commander, you may choose both instead." <> two
+      ]
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    -- What a slot holds is worked out as targets are chosen, said or not, and what
+    -- is done is not.
+    Spec.assertEqWith s "targets" (read_ spell "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control as you cast ~.") (read_ spell "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control.")
+    Spec.assertBool s (read_ spell "Draw X cards, where X is the number of Islands you control." /= read_ spell "Draw X cards, where X is the number of Islands you control as you cast ~.") "cards drawn, counted then or now"
+    -- Both are of two, and two of more.
+    Spec.assertEqWith s "both of three" (read_ spell ("Choose one. If you control a Wizard as you cast ~, you may choose both instead." <> three)) []
+    Spec.assertEqWith s "two of two" (read_ spell ("Choose one. If you control a Wizard as you cast ~, you may choose two instead." <> two)) []
+    -- A permanent's ability is not cast.
+    Spec.assertEqWith s "of a permanent" (read_ spell {Scope.permanent = True} "When ~ enters, draw X cards, where X is the number of Islands you control as you cast ~.") []
 
   -- CR 100.2a, CR 119.7, CR 119.8, CR 702.11c, CR 702.16b, CR 702.18a, CR 732.1.
   Spec.it s "reads players with hexproof or protection, deck limits and day as a card enters" $ do

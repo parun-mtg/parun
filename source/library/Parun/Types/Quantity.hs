@@ -226,7 +226,7 @@ data Quantity
     -- Happening.BecameTapped, Attacked, Mutated and Regenerated count by
     -- ObjectId, so CR 400.7's new object starts again at 0
     -- (data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall,
-    -- data/scenarios/mutate,
+    -- data/scenarios/mutate's Porcuparrot case,
     -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only).
     --
     -- Happening.ToAbility must be aimed at the ability's own object on the
@@ -234,10 +234,12 @@ data Quantity
     -- else reads 0. AbilityAct.Resolved (CR 608.2n) counts the resolution
     -- asking, and AbilityAct.Activated (CR 602.2) every activation this turn,
     -- those still on the stack included. A copy of the ability counts toward
-    -- the same total (CR 707.10b; Parun.ConditionSpec, data/scenarios/copy).
+    -- the same total (CR 707.10b; Parun.ConditionSpec's Ashling the Pilgrim
+    -- group, data/scenarios/copy's CR 707.10b cases).
     --
     -- Happening.CastFromCommandZone is keyed by the commander's card
-    -- (CR 903.3), so the count survives CR 400.7 (data/scenarios/commander).
+    -- (CR 903.3), so the count survives CR 400.7 (data/scenarios/commander's
+    -- Opal Palace case).
     --
     -- Unprinted: any window but this turn for a happening other than Mutated
     -- and CastFromCommandZone, and any but this game for those two;

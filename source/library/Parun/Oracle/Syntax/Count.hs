@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -72,6 +73,7 @@ import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -280,10 +282,15 @@ counting number =
           Scope.rarely (Grammar.exactly (plural "creature" "creatures" <> " that convoked " <> Reference.self) Quantity.Convokers),
           countersOver number,
           past [mine Holder.Controller] (Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
+          Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (counted (formerly number)),
           -- CR 700.8a.
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
-          voted (plural " vote" " votes"),
+          voted (plural "vote" "votes"),
+          Grammar.admitting (\s _ -> Scope.poll s == Just Scope.Finished) . Grammar.choice $
+            [ Grammar.exactly (plural "opponent" "opponents" <> " who voted for a choice you voted for") (Quantity.BoundCount Target.votedWithYouSlot),
+              Grammar.exactly (plural "opponent" "opponents" <> " who voted for a choice you didn't vote for") (Quantity.BoundCount Target.votedOtherwiseSlot)
+            ],
           thisWay " this way" (\(one, many) -> Monad.guard (not (Foldable.null many)) *> [plural one many]),
           -- "Counter removed" to pay the cost.
           Scope.rarely (thisWay "" (\(one, many) -> Monad.guard (List.isSuffixOf " removed" one) *> [plural one many])),
@@ -299,6 +306,14 @@ counting number =
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you)
         ]
+
+-- | "Creatures you controlled as you cast ~", whatever became of them since (CR
+-- 601.2i).
+formerly :: Oracle.Filter.Number -> Grammar Count
+formerly number =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      make f = members Zone.Battlefield anyone (Noun.conjunction (Noun.conjuncts f <> [yours]))
+   in Grammar.embed make (Just . Noun.conjunction . List.delete yours . Noun.conjuncts . Count.filter) (Grammar.closed (dead number) (" you controlled as you cast " <> Reference.self))
 
 -- | "Land you control and each land card in your graveyard": one number and
 -- another.
@@ -606,11 +621,16 @@ shown number =
       named s = Grammar.choice (foldMap (pure . among) (Scope.shown s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
 
--- | "Feather vote", one of the words voted for (CR 701.38a).
+-- | "Feather vote", of one of the words voted for, or "vote you received", of
+-- the players (CR 701.38a). "They" are each of several.
 voted :: String -> Grammar Quantity.Quantity
 voted noun =
-  let word_ slot = Grammar.exactly (Text.unpack (SlotName.unwrap slot) <> noun) (Quantity.InSlot slot)
-      among s = Grammar.choice (fmap word_ (Scope.ballot s))
+  let word_ slot = Grammar.exactly (Text.unpack (SlotName.unwrap slot) <> " " <> noun) (Quantity.InSlot slot)
+      received slot = fmap (\(who, p) -> Grammar.exactly (noun <> " " <> who <> " received") (Quantity.VotesReceived VotesReceived.MkVotesReceived {VotesReceived.slot = slot, VotesReceived.player = p})) [("you", Reference.you), ("they", PlayerRef.Candidate)]
+      among s = Grammar.choice $ case Scope.poll s of
+        Just (Scope.Words slots) -> fmap word_ slots
+        Just (Scope.Players slot) -> received slot
+        _ -> []
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s q -> Grammar.render (among s) s q}
 
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
@@ -739,6 +759,7 @@ term =
           excess,
           discovered,
           lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
+          Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) (formerly Oracle.Filter.Plural))),
           lasting $ aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) (Grammar.choice [many, Scope.rarely (Grammar.before "the " (wrought Oracle.Filter.Plural))])),
           foremost,
           crowded,
@@ -862,7 +883,7 @@ characteristic =
               [ Grammar.both (Grammar.after whose " ") measures,
                 Grammar.both (Grammar.after atop " ") measures,
                 Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
-                Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell, Scope.rarely Reference.victim, gone]))
+                Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely theSpell, Scope.rarely Reference.victim, gone]))
               ]
           )
 
@@ -1070,6 +1091,7 @@ scaled g = Grammar.partial (Just . fst) (\q -> Just (q, ())) (perEach (Grammar.p
 defining :: (Eq a) => (Quantity.Quantity -> a -> a) -> (a -> Maybe (Quantity.Quantity, a)) -> Grammar a -> Grammar a
 defining share unshare g =
   let clause = Text.pack ", where x is "
+      asCast = Text.pack (" as you cast " <> Reference.self)
       undefine s = s {Scope.defined = Nothing}
       -- "Destroy target creature. Create X tokens, where X is that creature's mana
       -- value": no token is what they are numbered by.
@@ -1093,8 +1115,12 @@ defining share unshare g =
                      -- An X nothing has announced is the one defined here.
                      (bare, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
-                     (q, closed, end) <- Grammar.parse amount (earlier s before) closing
-                     (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
+                     (n, closed, more) <- Grammar.parse amount (earlier s before) closing
+                     (q, end) <- pure (n, more) <> (Monad.guard (not (Scope.permanent s)) *> fmap ((,) (Quantity.AsCast n)) (Attempt.strip asCast more))
+                     (a, stated, again) <- Grammar.parse g s {Scope.defined = Just q} t
+                     -- What a target slot holds is worked out as targets are chosen,
+                     -- before the spell is cast (CR 601.2c, CR 601.2i).
+                     after <- if q == n then pure stated else do (_, slotted, left) <- Grammar.parse g s {Scope.defined = Just n} t; Monad.guard (left == rest); pure slotted
                      -- An X it does not define is another's. One divided among
                      -- targets is on their slot.
                      Monad.guard (again == rest && (a /= bare || Scope.slots after /= Scope.slots before || q == paid && kept s))
@@ -1109,6 +1135,11 @@ defining share unshare g =
               Nothing -> Monad.guard (Maybe.isNothing shared) *> ((t, after) : told t after)
               Just q -> do
                 Monad.guard (maybe (share q a == a) ((== q) . fst) shared)
-                (n, end) <- Grammar.render amount (earlier s after) q
-                [(t <> Text.pack ", where X is " <> n, undefine (naming after end))]
+                (plain, closing) <-
+                  (q, Text.empty) : case q of
+                    Quantity.AsCast n -> [(n, asCast)]
+                    -- Of a target slot, which the words say or leave out.
+                    _ -> Monad.guard (Maybe.isJust (Scope.wanted s) && not (Scope.permanent s)) *> [(q, asCast)]
+                (n, end) <- Grammar.render amount (earlier s after) plain
+                [(t <> Text.pack ", where X is " <> n <> closing, undefine (naming after end))]
         }

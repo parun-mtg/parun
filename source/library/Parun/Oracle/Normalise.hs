@@ -19,21 +19,25 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TypeLine as TypeLine
 
 -- | Oracle text as a multiset of lowercase pieces: reminder text dropped (CR
 -- 207.2a), self-reference unified ('selfReferences'), and each line split at
 -- commas and semicolons, so "Flying, vigilance" and "Flying\nVigilance" agree.
 -- A semicolon separates keywords too, as older Oracle text writes a keyword
 -- line ("Haste; horsemanship", Lu Bu, Master-at-Arms).
-normalise :: CardName.CardName -> Text.Text -> [Text.Text]
-normalise name =
+normalise :: TypeLine.TypeLine -> CardName.CardName -> Text.Text -> [Text.Text]
+normalise line name =
   List.sort
     . filter (not . Text.null)
     . fmap Text.strip
     . Foldable.concatMap (Text.Extra.splitOn (',' :| " "))
     . Foldable.concatMap (Text.Extra.splitOn (';' :| " "))
     . Text.lines
-    . selfReferences name
+    . selfReferences line name
     . Text.toLower
     . withoutReminders
 
@@ -47,11 +51,11 @@ normalise name =
 -- A named character's "he", "she" or "him" is written "it", as the renderer
 -- writes the source, and "his owner" and "her owner" "its owner". "Her" is also
 -- a possessive, so it is written "it" only after "counter on" or "counters on"
--- (Mockingbird, Bobbi Morse) and in "put her into" (God-Eternal Bontu). The
--- first of a name's two words stands for it after "counter on" (Ajani Resolute)
--- and in a cost's ": Ajani deals" (Ajani Vengeant).
-selfReferences :: CardName.CardName -> Text.Text -> Text.Text
-selfReferences name =
+-- (Mockingbird, Bobbi Morse) and in "put her into" (God-Eternal Bontu).
+--
+-- A legendary card or a planeswalker goes by its 'givenNames' too.
+selfReferences :: TypeLine.TypeLine -> CardName.CardName -> Text.Text -> Text.Text
+selfReferences line name =
   let full = Text.toLower (CardName.unwrap name)
       short = Text.takeWhile (/= ',') full
       epithet separator =
@@ -67,32 +71,58 @@ selfReferences name =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-      -- "Put a loyalty counter on Ajani", "[−2]: Ajani deals 3 damage".
-      countered = case Text.words full of
-        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~") . replaceWord (Text.pack ": " <> first <> Text.pack " deals") (Text.pack ": ~ deals")
-        _ -> id
-   in countered . referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
+   in referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "] (givenNames line full)
+
+-- | What a legendary card or a planeswalker with no comma in its lowercase name
+-- is called for short (CR 201.5c): the words before " the ", " and " or " da "
+-- ("Tor Wauki", "Shang-Chi"), and the first of two words, or of two before
+-- those ("Zurgo", "Ezio").
+--
+-- Not a word the text may use for something else: a subtype (Dragon Cultist),
+-- but for a planeswalker's own (Garruk Relentless), an article, or "space",
+-- which opens a keyword (CR 702.158, Space Beleren).
+givenNames :: TypeLine.TypeLine -> Text.Text -> [Text.Text]
+givenNames line full =
+  let planeswalker = Set.member CardType.Planeswalker (TypeLine.types line)
+      stem = Foldable.foldl' (\t separator -> fst (Text.Extra.breakOn (Text.pack separator) t)) full [" the ", " and ", " da "]
+      first = case Text.words stem of
+        [word, _] -> [word]
+        _ -> []
+      own = if planeswalker then fmap subtypeName (TypeLine.subtypes line) else []
+   in if (planeswalker || Set.member Supertype.Legendary (TypeLine.supertypes line)) && not (Text.any (== ',') full)
+        then filter (\word -> Set.notMember word ordinaryWords || Foldable.elem word own) (stem : first)
+        else []
+
+-- | The lowercase words 'givenNames' leaves alone.
+ordinaryWords :: Set.Set Text.Text
+ordinaryWords = Set.fromList (fmap Text.pack ["a", "an", "the", "space"] <> fmap subtypeName [minBound .. maxBound])
+
+-- | A subtype's word in lowercase.
+subtypeName :: Subtype.Subtype -> Text.Text
+subtypeName = Text.toLower . Subtype.subtypeWord
 
 -- | 'selfReferences' by the whole name alone.
 fullReferences :: CardName.CardName -> Text.Text -> Text.Text
-fullReferences name = referring [Text.toLower (CardName.unwrap name)]
+fullReferences name = referring [Text.toLower (CardName.unwrap name)] []
 
 -- | 'selfReferences' by no name, only "this creature" and the like.
 nounReferences :: Text.Text -> Text.Text
-nounReferences = referring []
+nounReferences = referring [] []
 
--- | Lowercase text with the names given and "this creature" written "~". In a
--- quoted ability "this creature", "this token" and "this emblem" are the object
--- holding it, and the name is the object granting it (CR 201.5a), which is
--- written "^".
-referring :: [Text.Text] -> Text.Text -> Text.Text
-referring names text =
+-- | Lowercase text with the names given and "this creature" written "~". One of
+-- the second names after "named" opens another card's, and stays ("a card named
+-- Nissa's Chosen", Nissa Revane). In a quoted ability "this creature", "this
+-- token" and "this emblem" are the object holding it, and the name is the object
+-- granting it (CR 201.5a), which is written "^".
+referring :: [Text.Text] -> [Text.Text] -> Text.Text -> Text.Text
+referring names given text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       -- Each of the nouns looked for only where any of them may be.
       calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t
-      unquoted = written "~" names . calling nouns
-      quoted = written "^" names . calling (Text.pack "this token" : Text.pack "this emblem" : nouns)
+      called symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "named ")) name (Text.pack symbol) u) (written symbol names t) given
+      unquoted = called "~" . calling nouns
+      quoted = called "^" . calling (Text.pack "this token" : Text.pack "this emblem" : nouns)
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
@@ -102,7 +132,12 @@ referring names text =
 -- | Every occurrence of the needle standing as whole words replaced, so a card
 -- named Shock leaves "shockwave" alone.
 replaceWord :: Text.Text -> Text.Text -> Text.Text -> Text.Text
-replaceWord needle replacement haystack =
+replaceWord = replaceWordUnless (const False)
+
+-- | 'replaceWord', but where what stands before the needle, back to the one
+-- before it, passes the test.
+replaceWordUnless :: (Text.Text -> Bool) -> Text.Text -> Text.Text -> Text.Text -> Text.Text
+replaceWordUnless spared needle replacement haystack =
   let wordy = maybe False Char.isAlphaNum
       final = fmap snd . Text.unsnoc
       go previous rest = case Text.Extra.breakOn needle rest of
@@ -111,7 +146,7 @@ replaceWord needle replacement haystack =
           | otherwise ->
               let after = Text.drop (Text.length needle) match
                   before = Monad.mplus (final prefix) previous
-                  bounded = not (wordy before) && not (wordy (fmap fst (Text.uncons after)))
+                  bounded = not (wordy before) && not (wordy (fmap fst (Text.uncons after))) && not (spared prefix)
                   kept = if bounded then replacement else needle
                in prefix <> kept <> go (final needle) after
    in if Text.null needle then haystack else go Nothing haystack

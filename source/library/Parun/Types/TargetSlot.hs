@@ -34,7 +34,7 @@ data TargetSlot = MkTargetSlot
     --
     -- Nothing makes that operand False. A bound that reads a slot is answered
     -- off the announcement, never off CR 113.7's source
-    -- (data/scenarios/target).
+    -- (data/scenarios/target's "the bound is the X the caster announced").
     amount :: Maybe Quantity.Quantity,
     -- | CR 115.1 / 601.2c: who announces this slot's targets; Nothing is the controller.
     --

@@ -302,6 +302,7 @@ withoutAnnouncement before entry between closed =
         -- than the choice that began it, so no loop's window can reach them.
         loopInvolvement <- newest GameState.loopInvolvement
         drewFromEmpty <- setOf GameState.drewFromEmpty
+        drawnModes <- newest (Bookkeeping.drawnModes . GameState.bookkeeping)
         fellShort <- newest (Bookkeeping.fellShort . GameState.bookkeeping)
         drawingFromBottom <- newest (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
@@ -511,6 +512,7 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.sinceChoice = sinceChoice,
                     Bookkeeping.repeatPicks = repeatPicks,
                     Bookkeeping.undone = undone,
+                    Bookkeeping.drawnModes = drawnModes,
                     Bookkeeping.fellShort = fellShort,
                     Bookkeeping.drawingFromBottom = drawingFromBottom,
                     Bookkeeping.loopGroups = loopGroups,

@@ -36,9 +36,10 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.TapState as TapState
 
 -- The RESERVED SLOTS. No card may declare one as a target slot or bind one,
--- which would overwrite the engine's stamp (Parun.CardSpec), and none is a
--- target (CR 115.10a), so CR 608.2b has nothing to re-validate: Resolve's
--- legalSlot answers True for a slot that declares no target.
+-- which would overwrite the engine's stamp (Parun.CardSpec's "no reserved
+-- binding slot"), and none is a target (CR 115.10a), so CR 608.2b has nothing
+-- to re-validate: Resolve's legalSlot answers True for a slot that declares no
+-- target.
 
 -- CR 601.2b: a spell's single chosen X.
 variableX :: SlotName.SlotName
@@ -102,7 +103,8 @@ placedSourceCopy = SlotName.MkSlotName (Text.pack "placedSourceCopy")
 --
 -- Stamped on a SPELL too (CR 201.5), with CR 601.2a's incarnation. A COPY of a
 -- spell re-stamps it with the copy's own id, where a copy of an ABILITY keeps
--- the original's (CR 707.10b; data/scenarios/resolve).
+-- the original's (CR 707.10b;
+-- data/scenarios/resolve/cr-707-10-a-copy-of-the-escape-*).
 --
 -- Parun.CardSpec's lint of declared slots against read ones SUBTRACTS the
 -- reserved names a carrier binds from the READ side before comparing. Loosening
@@ -114,8 +116,8 @@ triggerSource = SlotName.MkSlotName (Text.pack "self")
 -- CR 109.5: a spell's or an ability's CONTROLLER ("you"): the caster
 -- (CR 601.2i), the activator, or the controller as the ability triggered.
 --
--- Needed for damage, whose recipient is an ObjectRef (data/scenarios/cast);
--- other opcodes say "you" with a PlayerRef.
+-- Needed for damage, whose recipient is an ObjectRef (data/scenarios/cast's
+-- "Char deals 4 to bob"); other opcodes say "you" with a PlayerRef.
 you :: SlotName.SlotName
 you = SlotName.MkSlotName (Text.pack "you")
 
@@ -156,7 +158,8 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 --
 -- SEVERAL players, unlike `triggerPlayer`: a reader that takes one recipient
 -- (Parun.Types.SlotArity.One) reads NOTHING out of it once two seats are in it;
--- PlayerRef.EachInSlot takes them all (Parun.TriggerSpec).
+-- PlayerRef.EachInSlot takes them all (Parun.TriggerSpec's "only the seats that
+-- did not pay").
 --
 -- Parun.CardSpec's dataflow lint answers a read of it only for a mode one of
 -- whose clauses states a gate. A loop over numbers with a gate binds it for its
@@ -309,8 +312,9 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 
 -- CR 701.21a: the permanent a COST payment sacrificed, "the sacrificed
 -- creature". Stamped on the ability object or spell the payment was for
--- (CR 601.2h, 602.2b; data/scenarios/cost), and on the resolving object for a
--- CR 118.12 cost paid as one resolves (Parun.Engine.Resolve.Common.foldPaid).
+-- (CR 601.2h, 602.2b; data/scenarios/cost's "a creature sacrificed to pay a
+-- cast's additional cost"), and on the resolving object for a CR 118.12 cost
+-- paid as one resolves (Parun.Engine.Resolve.Common.foldPaid).
 --
 -- An as-enters sacrifice binds it for the size it sets alone (Dracoplasm), in
 -- the context that size is evaluated in and never on the permanent, so another
@@ -793,9 +797,10 @@ permanentRecord bindings = Map.restrictKeys bindings (Set.insert devoured paidCo
 -- where it reads them: bound unread, they would be sources the ability refers
 -- to
 -- (cr-609-7a-an-emerged-permanents-trigger-does-not-refer-to-the-creature-sacrificed).
--- Not returnedPermanent (data/scenarios/prevention) or discardedCard: only the
--- entry replacement reads them, and an ability on the stack holding one would
--- refer to an object no triggered text names.
+-- Not returnedPermanent
+-- (data/scenarios/prevention/cr-609-7a-a-web-slung-permanents-trigger-does-not-refer-to-the-returned-creature.json)
+-- or discardedCard: only the entry replacement reads them, and an ability on
+-- the stack holding one would refer to an object no triggered text names.
 triggeredRecord :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 triggeredRecord reads_ bindings =
   Map.withoutKeys

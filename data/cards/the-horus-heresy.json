@@ -293,11 +293,8 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "chosen"
-                            }
+                            "type": "InSlot",
+                            "value": "chosen"
                           },
                           "regenerability": "Regenerable"
                         }

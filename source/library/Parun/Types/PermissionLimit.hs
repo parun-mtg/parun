@@ -23,6 +23,7 @@ data PermissionLimit
     -- budget a play each
     -- (data/scenarios/raphael-most-attitude-attacking-twice-in-a-turn-plays-two-of-his-cards.json).
     -- A static ability's permission or a die-roll modifier has no row, so no
-    -- use; Parun.EffectLintSpec keeps cards from writing one.
+    -- use; Parun.EffectLintSpec's "no card writes OncePerEffect" keeps cards
+    -- from writing one.
     OncePerEffect
   deriving (Bounded, Enum, Eq, Ord, Show)
