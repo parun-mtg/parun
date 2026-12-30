@@ -62,17 +62,13 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 
 -- CR 614.6 / 608.2f / 704.3: run `act` as part of the one event whose board is
--- `board` (Snapshots.enclosingEvent): what a replacement put in place of a
--- destruction, a loop's action (Resolve.Common.onOneBoard), or an offer's
--- payments and what follows from not paying (Resolve.Common.joinsPayments,
--- Resolve.Effect.payRehearsed). A destruction, a sacrifice or a loss of life
--- among it (an entry or damage too, once noteDeparted has run) reads its
--- replacements off `board`, so CR 614.4's effects that existed before the event
--- apply though the event has since removed their source, and a destruction
--- among it takes `cause`. Parun.ScenarioSpec's two
+-- `board` (Snapshots.enclosingEvent). A destruction, a sacrifice or a loss of
+-- life among it (an entry or damage too, once noteDeparted has run) reads its
+-- replacements off `board` (CR 614.4), though the event has since removed their
+-- source, and a destruction among it takes `cause`. (Parun.ScenarioSpec's two
 -- beside-an-animated-rest-in-peace scenarios and
--- cr-614-6-hyena-umbra-destroyed-in-lich-s-mirror-s-check-is-exiled prove the
--- board, cr-122-1c-a-shield-counter-on-hyena-umbra-* the cause.
+-- cr-614-6-hyena-umbra-destroyed-in-lich-s-mirror-s-check-is-exiled for the
+-- board, cr-122-1c-a-shield-counter-on-hyena-umbra-* for the cause)
 asPartOf :: GameState.GameState -> DestructionCause.DestructionCause -> Game.Type.Game a -> Game.Type.Game a
 asPartOf board cause act = do
   outer <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
@@ -82,8 +78,8 @@ asPartOf board cause act = do
   State.modify' (set outer)
   pure result
 
--- CR 608.2f: note what the event under way has taken off the battlefield so far
--- (EnclosingEvent.departed). Nothing to note outside one.
+-- CR 608.2f: note what the event under way has taken off the battlefield so
+-- far. Nothing to note outside one.
 noteDeparted :: Game.Type.Game ()
 noteDeparted = State.modify' $ \gs ->
   let gone enclosing = Set.filter (\oid -> Maybe.isNothing (Game.lookupObject oid gs)) (GameState.battlefield (EnclosingEvent.board enclosing))
@@ -95,43 +91,34 @@ noteDeparted = State.modify' $ \gs ->
 doomedAmong :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) && destructible oid gs)
 
--- CR 702.12b: can the permanent be destroyed? Read by doomedAmong and by a CR
--- 608.2d choice of what to destroy (Parun.Engine.Resolve.Common.mayBeActedOn).
+-- CR 702.12b: can the permanent be destroyed?
 destructible :: ObjectId.ObjectId -> GameState.GameState -> Bool
 destructible oid gs = not (Projection.hasKeyword Keyword.Type.Indestructible oid gs)
 
--- CR 601.2c: record that everything just announced as a target BECAME one; also
--- CR 602.2b's and CR 603.3d's announcements, a copy's settled targets (CR
--- 707.10c) and a re-target (CR 115.7d).
+-- CR 601.2c, 602.2b, 603.3d: record that everything just announced BECAME a
+-- target; also a copy's settled targets (CR 707.10c) and a re-target (CR
+-- 115.7d).
 --
--- The KIND is passed in: only the caller knows it, and the matcher that reads
--- it has no GameState to ask.
---
--- CALLED AFTER THE ANNOUNCEMENT SUCCEEDS rather than at CR 601.2c's own
--- position: the ability waits "until the spell has finished being cast", and CR
+-- CALLED AFTER THE ANNOUNCEMENT SUCCEEDS, not at CR 601.2c's own position: CR
 -- 601.2 rewinds the whole announcement if it does not.
 --
 -- `announced` is the state before any cost was paid, and the group's CR 603.10
 -- sample is taken off it: an activation whose cost removes the creature it also
--- targeted still made that creature a target. Proved by
--- data/scenarios/leaves-trigger's "Professor Hojo sees a target its own cost
--- sacrificed". It is filed as the group's whole game too (`fileBoardAfter`), so
--- Nowhere to Run sacrificed to pay still silences ward. Proved by
--- data/scenarios's
--- nowhere-to-run-sacrificed-to-pay-still-keeps-ward-from-triggering.
+-- targeted still made that creature a target (data/scenarios/leaves-trigger's
+-- "Professor Hojo sees a target its own cost sacrificed"). It is filed as the
+-- group's whole game too (`fileBoardAfter`) (data/scenarios's
+-- nowhere-to-run-sacrificed-to-pay-still-keeps-ward-from-triggering).
 --
 -- BRACKETED: one announcement's events share one Parun.Types.EventGroup, so
 -- Event.Trigger.oncePerBatch can collapse a batch condition to one firing (CR
--- 603.2c). An outer bracket can hold several announcements (Hive Mind's
--- copies); Event.Binding.batchPartition splits those by targeting object.
+-- 603.2c). An outer bracket can hold several announcements;
+-- Event.Binding.batchPartition splits those by targeting object.
 --
--- ONE EVENT PER OBJECT OR PLAYER, however many of rule 601.2c's "target" words
--- named it: it becomes a target once. Unsettled Mariner's ruling (2019-06-14),
--- proved by its scenario's Twisted Fealty naming one creature in both slots.
+-- ONE EVENT PER OBJECT OR PLAYER, however many "target" words named it
+-- (Unsettled Mariner's ruling, 2019-06-14, and its scenario).
 --
 -- `changer` is the source of a CR 115.7 change that made them targets, Nothing
--- for an announcement or a copy (BecameTarget.changedBy); `byPlayer` says
--- whether a player chose them (BecameTarget.chosen).
+-- for an announcement or a copy; `byPlayer` says whether a player chose them.
 becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 becameTarget announced source kind controller changer byPlayer chosen =
   let sample = Trigger.battlefieldCandidates announced
@@ -152,9 +139,8 @@ becameTarget announced source kind controller changer byPlayer chosen =
             )
             . Record.fileBoardAfter announced
 
--- CR 601.2c: each of these players selected one or more targets at random
--- (Target.drewTargets), recorded for the cast, activation or trigger whose
--- announcement stood, over the board `becameTarget` samples.
+-- CR 601.2c: each of these players selected a target at random, over the board
+-- `becameTarget` samples.
 selectedAtRandom :: GameState.GameState -> Set.Set PlayerId.PlayerId -> Game.Type.Game ()
 selectedAtRandom announced players =
   Foldable.for_ players $ \pid ->
@@ -163,20 +149,19 @@ selectedAtRandom announced players =
         . Record.fileBoardAfter announced
 
 -- CR 701.9b: these cards, one instruction's or cost's of `pid`, were discarded
--- as `selection` says: a draw at random that discarded any is one
--- PlayerAction.DiscardAtRandom.
+-- as `selection` says. One act however many cards.
 discardedBy :: (Foldable f) => CardSelection.CardSelection -> PlayerId.PlayerId -> f ObjectId.ObjectId -> Game.Type.Game ()
 discardedBy selection pid discarded =
   Monad.unless (selection == CardSelection.ByChoice || Foldable.null discarded) $
     State.modify' (Record.recordAct PlayerAction.DiscardAtRandom pid)
 
 -- CR 702.72c / 702.165a: the family of a keyword the source of stack object
--- `oid` has whose expansion mints the triggered ability `oid` is -- a champion
--- or backup ability. Read off the source as it stands, or its last known
--- information once it has left (CR 113.7a), proved by data/scenarios's
--- mirror-shield-hoplite-copies-a-backup-ability-whose-creature-already-died. An
--- ACTIVATED ability carries the keyword that minted it (CR 702.29a's cycling),
--- stamped by Keyword.mintedBy. Nothing for a spell or a non-keyword ability.
+-- `oid` has whose expansion mints the triggered ability `oid` is. Read off the
+-- source as it stands, or its last known information (CR 113.7a)
+-- (data/scenarios's
+-- mirror-shield-hoplite-copies-a-backup-ability-whose-creature-already-died).
+-- An ACTIVATED ability carries the keyword that minted it, stamped by
+-- Keyword.mintedBy. Nothing for a spell or a non-keyword ability.
 keywordOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe KeywordFamily.KeywordFamily
 keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfAbility minted) -> Keyword.familyOf =<< ActivatedAbility.keyword (ActivatedAbilitySource.ability minted)
@@ -191,12 +176,10 @@ keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
       )
   _ -> Nothing
 
--- CR 700.13: record a crime when what was just announced targets an opponent of
--- `criminal`, a permanent, spell or ability one controls, or a card in one's
--- graveyard. Once per spell or ability however many targets qualify, and off
--- its initial targets alone (rulings 2024-04-12), so only the three
--- announcement sites call this: a CR 707.10 copy is not cast and a CR 115.7
--- re-target announces nothing. Judged on `announced`, becameTarget's board.
+-- CR 700.13: record a crime. Once per spell or ability however many targets
+-- qualify, and off its initial targets alone (rulings 2024-04-12), so only the
+-- three announcement sites call this, never a CR 707.10 copy or a CR 115.7
+-- re-target. Judged on `announced`, becameTarget's board.
 committedCrime :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 committedCrime announced source criminal chosen =
   Monad.when (Foldable.any (Foldable.any (\recipient -> Target.wouldBeCrime criminal recipient announced)) chosen)
@@ -205,19 +188,16 @@ committedCrime announced source criminal chosen =
     $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
 
 -- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. Every route
--- CR 701.3d lists goes through here but an attachment leaving the game
--- (Leave.leavingUnattachment). The HOST leaving its zone reaches a bestowed
--- Aura through `unbestowFrom` below; any other attachment waits for the
--- state-based check (CR 704.5m, 704.5n).
+-- goes through here but an attachment leaving the game
+-- (Leave.leavingUnattachment), and phasing out is none (CR 702.26j). The HOST
+-- leaving its zone reaches a bestowed Aura through `unbestowFrom`; any other
+-- attachment waits for the state-based check (CR 704.5m, 704.5n).
 --
 -- Records only; the WRITE to Object.attachedTo stays at each site.
 --
--- Not called by Parun.Engine.Phasing (CR 702.26j).
---
--- CR 603.10c: `before`, the board ahead of the site's write, is filed as the
--- one the event looks back to (fileBoardBefore), which is what CR 603.2d's
--- additional triggers read. data/scenarios/cloud-midgar-mercenary proves the
--- move, `detach` and CR 704.5n routes; a departure files the same board.
+-- `before`, the board ahead of that write, is the one the event looks back to
+-- (CR 603.10c), which CR 603.2d's additional triggers read.
+-- (data/scenarios/cloud-midgar-mercenary)
 unattach :: GameState.GameState -> ObjectId.ObjectId -> Recipient.Recipient -> Game.Type.Game ()
 unattach before subject host =
   State.modify' $
@@ -238,8 +218,8 @@ detach subject = do
   detachIn gs subject
 
 -- `detach` within a larger event that began on the board `before`, which is
--- what CR 603.10c looks back to (`unattach`). The host is read live, so a
--- permanent the same event already unattached records nothing twice.
+-- what CR 603.10c looks back to. The host is read live, so a permanent the same
+-- event already unattached records nothing twice.
 --
 -- CR 702.103f: a bestowed Aura that becomes unattached ceases to be bestowed,
 -- in the same write, and whatever it is by then
@@ -253,13 +233,9 @@ detachIn before subject = do
 -- CR 701.3d / 702.103f: `host` is leaving its zone, so each bestowed Aura on it
 -- becomes unattached and is a creature at once, for the rest of the resolution
 -- to see (CR 608.2c). An Aura leaving in the same event still leaves as one:
--- its last known information is the event's board's. The scenarios
--- aura/cr-702-103f-a-bestowed-aura-is-a-creature-for-the-rest-of-the-spell-that-destroyed-its-host
--- and aura/cr-704-8-a-bestowed-aura-destroyed-with-its-host-dies-as-no-creature
--- prove both.
---
--- Every other attachment's unattachment waits for the state-based check that
--- acts on it (Parun.Engine.Sba).
+-- its last known information is the event's board's.
+-- (aura/cr-702-103f-a-bestowed-aura-is-a-creature-for-the-rest-of-the-spell-that-destroyed-its-host,
+-- aura/cr-704-8-a-bestowed-aura-destroyed-with-its-host-dies-as-no-creature)
 unbestowFrom :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 unbestowFrom before host = do
   gs <- State.get
@@ -268,24 +244,19 @@ unbestowFrom before host = do
 
 -- CR 611.1 / 613.11: does a rules-modifying continuous effect stop this spell
 -- or ability from being countered? The victim's controller anchors the effect
--- (CR 113.8, 601.2a), and an object with no controller is protected by nothing.
--- Its own id rides along, since a narrowed effect names the victim's
--- characteristics ("creature spells you control can't be countered").
+-- (CR 113.8, 601.2a); an object with no controller is protected by nothing.
 --
--- A row on the spells its controller CAST (Thryx, the Sudden Storm) reaches
--- every player and names the caster in its filter instead (Holder.Caster).
+-- A row on the spells its controller CAST reaches every player and names the
+-- caster in its filter instead (Holder.Caster).
 protectedFromCountering :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 protectedFromCountering counterer oid gs =
   maybe False (\pid -> PlayerEffect.cantBeCountered pid counterer oid gs) (Projection.controllerOf oid gs)
 
 -- CR 121.8's window: run `body` as the casting of a spell or the activation of
--- an ability (Parun.Engine.Cast.castSpellWith, Parun.Engine.Activate), so a
--- card drawn during it is kept face down. `turnUpKeptDraws` ends the window
--- when the spell becomes cast or the ability activated; one still open when
--- `body` returns was reversed (CR 734.1), and its cards are simply turned up.
---
--- A window already open is left to its owner: a card drawn in a nested one is
--- drawn while the outer spell is still being cast.
+-- an ability, so a card drawn during it is kept face down. `turnUpKeptDraws`
+-- ends the window when the spell becomes cast or the ability activated; one
+-- still open when `body` returns was reversed (CR 734.1), and its cards are
+-- simply turned up. A nested window leaves the outer one open.
 --
 -- CR 401.5: the window also holds back a new top card (Game.shownTop).
 announcing :: Game.Type.Game a -> Game.Type.Game a
@@ -301,10 +272,9 @@ announcing body = do
 
 -- CR 602.2's window: run `body` as an activation, whose ability `nowActivating`
 -- names once it is announced, so a move made during it records it
--- (Moved.whileActivating). The activations under way as it began are restored
--- when `body` returns, whether or not the ability became activated: one
--- reversed (CR 734.1) was still under way while it lasted
--- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md).
+-- (Moved.whileActivating). A reversed one counts too
+-- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md; CR
+-- 734.1).
 activating :: Game.Type.Game a -> Game.Type.Game a
 activating body = do
   outer <- State.gets (Scratch.activating . GameState.scratch)
@@ -313,13 +283,11 @@ activating body = do
   pure result
 
 -- CR 601.2's window: run `body` as `pid`'s casting of the spell `sid`, so a
--- sacrifice made during it records it (PermanentWasSacrificed.whileCasting).
--- The casts under way as it began are restored when `body` returns, whether or
--- not the spell became cast: one reversed (CR 734.1) was still under way while
--- it lasted
--- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md). A
--- cast an effect instructs (CR 608.2g) is noted as one for the same span
--- (Scratch.mustCast).
+-- sacrifice made during it records it (PermanentWasSacrificed.whileCasting). A
+-- reversed one counts too
+-- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md; CR
+-- 734.1). A cast an effect instructs (CR 608.2g) is noted as one for the same
+-- span (Scratch.mustCast).
 casting :: CastObligation.CastObligation -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
 casting obligation pid sid body = do
   outer <- State.gets (Scratch.casting . GameState.scratch)
@@ -336,11 +304,10 @@ casting obligation pid sid body = do
 nowActivating :: AbilityWasActivated.AbilityWasActivated -> GameState.GameState -> GameState.GameState
 nowActivating activation g = g {GameState.scratch = (GameState.scratch g) {Scratch.activating = activation : Scratch.activating (GameState.scratch g)}}
 
--- CR 401.5's window for a special action (CR 116): run `body` as the taking of
--- one, so a library's new top card is held back until it is finished
--- (Game.shownTop). Not `announcing`, CR 121.8 keeping a drawn card face down
--- only while a spell is cast or an ability activated; a mana ability activated
--- during the action opens that window inside this one.
+-- CR 401.5's window for a special action (CR 116): a library's new top card is
+-- held back until it is finished (Game.shownTop). Not `announcing`, CR 121.8
+-- covering only a cast or an activation; a mana ability activated during the
+-- action opens that window inside this one.
 takingSpecialAction :: Game.Type.Game a -> Game.Type.Game a
 takingSpecialAction body = do
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.actionTops = Just (Game.libraryTops g)}})
@@ -348,10 +315,8 @@ takingSpecialAction body = do
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.actionTops = Nothing}})
   pure result
 
--- CR 118.12: run `body` as the "[do something]" of a resolving "If [a player]
--- does" (True): "the action [do something] is a cost, paid when the spell or
--- ability resolves"; or (False) as no such cost, even inside one. Saved and
--- restored, so the answer reaches nothing outside the body.
+-- CR 118.12: run `body` as the cost a resolving "If [a player] does" pays
+-- (True), or as no such cost, even inside one (False).
 payingOnResolution :: Bool -> Game.Type.Game a -> Game.Type.Game a
 payingOnResolution paying body = do
   saved <- State.gets (Scratch.payingOnResolution . GameState.scratch)
@@ -382,11 +347,9 @@ asRowEffect candidate body = do
   replaced <- State.gets Game.gainOrDrawCause
   causedBy (candidateCause candidate) (body replaced)
 
--- CR 609.1: run `body` as the effect of the spell or ability `cause`
--- names, or with Nothing as no effect at all -- a cost's payment
--- (Parun.Engine.Cost.payComponent). Saved and restored, payingOnResolution's
--- shape, so a mana ability's effect nested inside another resolution answers
--- for itself and the outer one resumes after it.
+-- CR 609.1: run `body` as the effect of the spell or ability `cause` names, or
+-- with Nothing as no effect at all -- a cost's payment. Saved and restored, so
+-- a mana ability's effect nested inside another resolution answers for itself.
 causedBy :: Maybe Cause.Cause -> Game.Type.Game a -> Game.Type.Game a
 causedBy cause = performing cause Nothing
 
@@ -407,9 +370,8 @@ performing cause paidFor body = do
   pure result
 
 -- Why a resolving instruction's discard happens: ByEffect (CR 609.1), unless it
--- is CR 118.12's cost (payingOnResolution) -- Library of Leng's ruling, "costs
--- aren't effects". data/scenarios/zone-change's "CR 118.12 Library of Leng does
--- not reach Tweeze's discard, a cost" proves it.
+-- is CR 118.12's cost (payingOnResolution). (data/scenarios/zone-change's "CR
+-- 118.12 Library of Leng does not reach Tweeze's discard, a cost")
 resolvingDiscardCause :: GameState.GameState -> DiscardCause.DiscardCause
 resolvingDiscardCause gs
   | Scratch.payingOnResolution (GameState.scratch gs) = DiscardCause.Ordinary
@@ -418,17 +380,16 @@ resolvingDiscardCause gs
 -- Why `pid`'s resolving instruction puts counters: CR 609.1's effect, unless it
 -- is CR 118.12's cost (payingOnResolution), which CR 614.16's rows do not
 -- reach; see docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
--- resolvingDiscardCause's twin. The scenario "CR 118.12 Doubling Season does
--- not double Grub's blight" proves it.
+-- ("CR 118.12 Doubling Season does not double Grub's blight")
 resolvingCounterCause :: PlayerId.PlayerId -> GameState.GameState -> CounterCause.CounterCause
 resolvingCounterCause pid gs
   | Scratch.payingOnResolution (GameState.scratch gs) = CounterCause.ByPayment pid
   | otherwise = CounterCause.ByEffect pid
 
 -- CR 609.1 / 101.2: does an effect say `pid` can't be caused to perform `act`
--- on `oid` by the spell or ability `live` is following (Scratch.causing), judged
--- against `gs`'s effects? Nothing causing means nothing to prohibit: a cost
--- to cast or activate, a special action, CR 514.1's cleanup.
+-- on `oid` by the spell or ability `live` is following, judged against `gs`'s
+-- effects? Nothing causing (a cost, a special action, CR 514.1's cleanup) means
+-- nothing to prohibit.
 causedActProhibited :: CausedAct.CausedAct -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
 causedActProhibited act pid live gs =
   let forbidden = Scratch.causing (GameState.scratch live) >>= \causing -> PlayerEffect.forbiddenCausing act pid causing gs
@@ -451,10 +412,9 @@ exileProhibited live gs oid =
 -- discarding player is the card's owner (CR 701.9a), CR 616.1's chooser for a
 -- card in a hand.
 --
--- Asked AFTER the move rather than inside the CR 616.1 loop, whose rows all
--- make the same redirect. The options are the SETTLED costs, and the prompt is
--- raised only where two differ. data/scenarios/cast's
--- cr-616-1-bloodmad-vampire-* pair proves it.
+-- Asked AFTER the move, the rows all making the same redirect. The options are
+-- the SETTLED costs, prompted only where two differ. (data/scenarios/cast's
+-- cr-616-1-bloodmad-vampire-*)
 --
 -- Unprinted: a card with two madness abilities and two faces to cast, whose
 -- options would differ by face.

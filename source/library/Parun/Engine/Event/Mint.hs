@@ -42,13 +42,11 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- Insert a freshly-built object into `dest` under a new id and timestamp, and
--- return that id. `mkObj` receives the fresh timestamp so the object records
--- when it entered (CR 613.7d). The Moved event is emitted by the CALLER: only
--- it knows which state the CR 608.2h snapshot must be taken against.
+-- Insert a freshly-built object into `dest` under a new id and timestamp (CR
+-- 613.7d). The Moved event is emitted by the CALLER: only it knows which state
+-- the CR 608.2h snapshot must be taken against.
 --
--- `position` is CR 401.2's end for a LIBRARY destination and is inert for every
--- other one (Game.insertIntoZone).
+-- `position` is CR 401.2's end for a LIBRARY destination, inert elsewhere.
 placeObject :: PlayerId.PlayerId -> (Timestamp.Timestamp -> Object.Object) -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game ObjectId.ObjectId
 placeObject pid mkObj dest position = do
   gs <- State.get
@@ -59,25 +57,16 @@ placeObject pid mkObj dest position = do
   State.put (Game.insertIntoZone dest position pid newId gs3)
   pure newId
 
--- Mint a CARD (Source.OfCard) straight into a zone, with no zone change,
--- because it was in no zone to leave: CR 400.11c's wish, or Alchemy's conjure,
--- which no rule of the CR covers. Not routed through Event.changeZone, which
--- would announce a departure:
+-- Mint a CARD straight into a zone, with no zone change, because it was in no
+-- zone to leave: CR 400.11c's wish, or Alchemy's conjure. Not routed through
+-- Event.changeZone, which would announce a departure:
 -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
 --
 -- The MATERIALIZATION only: for a battlefield destination, CR 616.1's loop and
--- the CR 603.6a scan run after this, in conjureOntoBattlefield.
---
--- `position` is CR 401.2's end for a LIBRARY destination and inert elsewhere.
--- Sickness.Sick either way (CR 302.6).
---
--- `under` is CR 110.2a's controller for a BATTLEFIELD mint, and Nothing for
--- every other zone (CR 110.2).
---
--- `tapped` is CR 110.5b's status, inert outside the battlefield (CR 110.5d).
--- Supplied by the caller: a card tapped after the mint would sit untapped for
--- the instant its own CR 616.1 loop and the CR 603.6a scan of its entry read
--- it.
+-- the CR 603.6a scan run after this, and read `tapped` (CR 110.5b, 110.5d).
+-- `position` is CR 401.2's end for a LIBRARY destination, inert elsewhere, and
+-- `under` CR 110.2a's controller for a BATTLEFIELD mint, Nothing elsewhere (CR
+-- 110.2).
 mintCard :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PrintingId.PrintingId -> Zone.Zone -> LibraryPosition.LibraryPosition -> TapState.TapState -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 mintCard pid under printingId dest position tapped gs =
   let (oid, gs1) = Game.freshObjectId gs
@@ -93,10 +82,9 @@ mintCard pid under printingId dest position tapped gs =
       )
 
 -- CR 707.13 / 400.11: a copy of this printing created outside the game, owned
--- by the player told to create it (CR 112.2a). In `objects` and
--- GameState.outsideCopies, in no zone's membership; Object.zone holds
--- Zone.Graveyard as a placeholder that every reader on the offer and cast road
--- bypasses through Game.zoneOf.
+-- by the player told to create it (CR 112.2a), in no zone's membership.
+-- Object.zone holds Zone.Graveyard as a placeholder: the offer and cast road
+-- must read Game.zoneOf instead.
 mintOutside :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 mintOutside pid printingId gs =
   let (oid, gs1) = Game.freshObjectId gs
@@ -110,13 +98,12 @@ mintOutside pid printingId gs =
       )
 
 -- CR 707.2: the copiable values of this printing, read off a counterfactual
--- board holding a copy of it minted outside the game (mintOutside), which is
--- thrown away with the read: what a copy of a reference card copies.
+-- board that is thrown away with the read.
 outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
 outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in Copy.copiedSnapshot oid board
 
 -- | CR 108.1: the reference card of this name, interned, provided the filter
--- admits it -- an answer outside what the filter admits is not taken.
+-- admits it.
 admittedReferenceCard :: Filter.Type.Filter Keyword.Type.Keyword -> Maybe Integer -> CardName.CardName -> Game.Type.Game (Maybe PrintingId.PrintingId)
 admittedReferenceCard predicate amount answer = do
   found <- Game.lookUpCard answer
@@ -129,20 +116,15 @@ admittedReferenceCard predicate amount answer = do
 
 -- Alchemy's conjure keyword action: create the given card out of nothing and
 -- put it into the conjuring player's zone. DIGITAL-ONLY, so there is no rule to
--- cite. A conjured object is a card, not CR 111.1's token, so this interns a
--- Printing and mints Source.OfCard.
+-- cite. A conjured object is a card, not CR 111.1's token.
 --
 -- CR 800.4d: a departed player conjures nothing. Checked ahead of Game.intern,
--- which would otherwise leave a printing nothing points at. Nothing says no
--- card was created.
+-- which would otherwise leave a printing nothing points at.
 --
--- `copied` is the CR 707.2 snapshot of a DUPLICATE
--- (Parun.Types.ConjureCards.Duplicate), the named object's copiable values
--- rather than the card printed under it, and Nothing for a conjure that names
--- its card. Written to Object.duplicate rather than stamped through
+-- `copied` is the CR 707.2 snapshot of a DUPLICATE, and Nothing for a conjure
+-- that names its card. Written to Object.duplicate rather than stamped through
 -- Binding.setCopy: they are the card's own values, so every incarnation keeps
--- them (CR 400.7 forgets a stamp), and Game.copyStampOf reads them wherever a
--- stamp is read.
+-- them (CR 400.7 forgets a stamp).
 conjure :: PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game (Maybe ObjectId.ObjectId)
 conjure pid card copied dest position = do
   gs <- State.get
@@ -159,8 +141,7 @@ conjure pid card copied dest position = do
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted. Between
 -- the mint and the entry for the battlefield road, so CR 616.1's loop and CR
--- 603.6a's trigger scan read the duplicated values rather than the printed
--- ones.
+-- 603.6a's trigger scan read the duplicated values.
 --
 -- Not written where the minted card has those values already, on either face of
 -- a double-faced card: a stamp is one set of values, and would hide the card's
@@ -183,46 +164,32 @@ markDuplicate oid snapshot =
           then g
           else onObject (\o -> o {Object.duplicate = Just snapshot})
 
--- CR 114.2: a player gets an emblem with the given abilities, put into the
--- command zone and both owned and controlled by them. CR 613.7a: its entry
--- timestamp is what the projection reads when ordering the continuous effect of
--- any static ability it carries.
+-- CR 114.2: a player gets an emblem with the given abilities, its timestamp CR
+-- 613.7a's. `enteredUnder = Nothing` makes the owner its controller (CR 109.4c).
 --
--- Here rather than in Parun.Engine.Resolve because two sites mint one:
--- Effect.CreateEmblem and Parun.Engine.Ring.tempt (CR 701.54c).
+-- CR 800.4d: an emblem is an object (CR 109.1) owned by the player who gets it,
+-- so a departed one gets nothing, checked ahead of Game.intern as in `conjure`.
+-- The mint is inline: a second top-level name would be a public door past the
+-- check.
 --
--- `enteredUnder = Nothing` makes Projection.defaultControllerOf answer the
--- owner (CR 109.4c, 114.2).
---
--- CR 800.4d: an emblem is an object (CR 109.1) owned by the player who gets it
--- (CR 114.2), so a departed one gets nothing, checked ahead of Game.intern as
--- in `conjure`.
---
--- Nothing where no emblem was created. Inline, since the project writes no
--- export lists: a second top-level name would be a public door past the check.
---
--- Neither road into this funnel hands it a departed player: Ring.tempt's is a
--- resolving controller, who by CR 800.4a controls nothing once they have left,
--- and Effect.CreateEmblem's players are read through Players.resolution, whose
--- roster is the players still in the game. Parun.EventSpec's "CR 800.4d no
--- emblem is created for a player who has left the game" drives the guard
--- directly.
+-- Neither road here hands it a departed player: Ring.tempt's (CR 701.54c) is a
+-- resolving controller (CR 800.4a), and Effect.CreateEmblem's are read through
+-- Players.resolution. (Parun.EventSpec's "CR 800.4d no emblem is created for a
+-- player who has left the game")
 createEmblem :: PlayerId.PlayerId -> Card.Type.Card -> Game.Type.Game (Maybe ObjectId.ObjectId)
 createEmblem pid card = do
   gs <- State.get
   if Foldable.notElem pid (Game.stillPlaying gs)
     then pure Nothing
     else do
-      -- An emblem's characteristics are effect-defined (CR 114.3), so its entry is
-      -- minted here rather than coming from a deck -- interned once for the one
-      -- object it backs, and carrying no print-level data because an emblem is not
-      -- a card (CR 114.5).
+      -- CR 114.3, 114.5: interned for the one object it backs, with no
+      -- print-level data.
       emblemId <- State.state (Game.intern (Printing.ofCard card))
       Just <$> placeObject pid (Object.newSettled pid (Source.OfEmblem emblemId) Zone.Command) Zone.Command LibraryPosition.defaultValue
 
 -- Run `body`, a creation with these CR 508.4 / 509.4 riders, marking the lots
 -- it defers inside enteringAtOnce with them. Answers the tokens it deferred,
--- which its caller leaves to enteringAtOnce's `afterEntry` to put into combat.
+-- which its caller leaves to enteringAtOnce to put into combat.
 deferringRiders :: Maybe AttackChoice.AttackChoice -> Maybe BlockChoice.BlockChoice -> Game.Type.Game a -> Game.Type.Game (a, Set.Set ObjectId.ObjectId)
 deferringRiders attacking blocking body = do
   before <- State.gets (fmap Seq.length . Scratch.deferredLots . GameState.scratch)
@@ -237,7 +204,7 @@ deferringRiders attacking blocking body = do
       pure (result, Set.fromList (Foldable.concatMap DeferredLot.tokens own))
 
 -- Run `body` with enteringAtOnce's scope suspended, so the tokens it creates
--- enter before it goes on: a caller that acts on the tokens it creates.
+-- enter before it goes on.
 enteringNow :: Game.Type.Game a -> Game.Type.Game a
 enteringNow body = do
   saved <- State.gets (Scratch.deferredLots . GameState.scratch)
@@ -246,8 +213,7 @@ enteringNow body = do
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = saved}})
   pure result
 
--- The zone change divertEntry asks the redirects about: the entering object, from
--- the zone it leaves to the battlefield.
+-- The zone change divertEntry asks the redirects about.
 enteringFrom :: Zone.Zone -> ObjectId.ObjectId -> ProposedEvent.ProposedEvent
 enteringFrom from oid = ProposedEvent.WouldChangeZone (ZoneChange.MkZoneChange oid oid from Zone.Battlefield) Nothing LibraryPosition.defaultValue False
 
@@ -262,10 +228,9 @@ isDiverted refusal = case refusal of
 -- A minted object a redirect took is put straight into the redirect's zone. CR
 -- 614.6: the modified event occurs, so the arrival is logged as
 -- recordMintedArrival's pseudo-move, which a trigger naming an origin does not
--- see (Ketramose, the New Dawn), nor one printing "from anywhere" (The War
--- Doctor), and one asking no origin does (Stonebinder's Familiar). Proved by
--- the scenario hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield. A
--- token there ceases to exist by CR 111.7.
+-- see, nor one printing "from anywhere", and one asking no origin does. A token
+-- there ceases to exist by CR 111.7.
+-- (hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield)
 placeDiverted :: ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game ()
 placeDiverted oid zone position = do
   placed <- State.gets (Game.lookupObject oid)
@@ -274,16 +239,15 @@ placeDiverted oid zone position = do
       let g1 = Game.removeFromZones oid g
           arrived = (Object.newIncarnation obj) {Object.zone = zone}
        in Game.insertIntoZone zone position (Object.owner obj) oid g1 {GameState.objects = Map.insert oid arrived (GameState.objects g1)}
-    -- A land played from outside the game (Create.playFromOutside) is the one
-    -- object placed here that was not created.
+    -- A land played from outside the game is the one object placed here that
+    -- was not created.
     Record.recordMintedArrival (Maybe.isNothing (Object.landPlayedBy obj)) zone oid
 
 -- CR 614.1a on the two roads that MINT onto the battlefield: an object whose
 -- EntryRewrite.PayToEnter went unpaid, or whose ExileFromGraveyard with
--- `orGraveyard` could not exile its count, never entered, so it is removed --
--- as is one that became an Aura with nothing to enchant, which CR 303.4g's last
--- sentence says "isn't created". A refused token never passes through its
--- owner's graveyard, where it would cease to exist (CR 704.5d); nothing in
+-- `orGraveyard` could not exile its count, never entered, so it is removed, as
+-- is one that became an Aura with nothing to enchant (CR 303.4g). A refused
+-- token never passes through its owner's graveyard (CR 704.5d); nothing in
 -- data/cards/ could tell.
 unmake :: ObjectId.ObjectId -> Game.Type.Game ()
 unmake oid = State.modify' (Game.deleteObject oid)

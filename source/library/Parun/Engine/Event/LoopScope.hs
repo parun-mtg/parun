@@ -25,9 +25,8 @@ data LoopScope = MkLoopScope
     -- | The zone an entering object leaves, while its entry is still to be
     -- offered to the zone-change redirects (CR 614.12).
     diverting :: Maybe Zone.Zone,
-    -- | CR 615.7's division of each contested countdown
-    -- (Replacement.orderBatch): it caps what a countdown covers here, and a
-    -- share of 0 keeps its row out of CR 616.1's offer, which proposeFlips
-    -- uses.
+    -- | CR 615.7's division of each contested countdown: it caps what a
+    -- countdown covers here, and a share of 0 keeps its row out of CR 616.1's
+    -- offer, which proposeFlips uses.
     allowances :: Replacement.Allowances
   }

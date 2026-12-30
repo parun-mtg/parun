@@ -67,89 +67,64 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 
--- CR 400.11: the cards a player owns that are not in any of the game's zones,
--- and the roads that bring one in. Outside the game is NOT a zone, so no object
--- exists until something takes a card out of the pool, Parun.Types.Player's
--- outsideTheGame.
+-- CR 400.11: outside the game is NOT a zone, so no object exists until something
+-- takes a card out of the pool, Parun.Types.Player's outsideTheGame.
 --
--- These sit below Parun.Engine.Event.Core because the draw replacement in
--- `apply` calls them (see #3100).
---
--- CR 309.2's dungeon cards are outside the game too and deliberately NOT in
--- this pool: CR 309.2d forbids anything but venturing from bringing one in
--- (Parun.Engine.Dungeon).
+-- CR 309.2's dungeon cards are deliberately NOT in this pool: CR 309.2d forbids
+-- anything but venturing from bringing one in (Parun.Engine.Dungeon).
 
 -- CR 400.11c: which of a player's cards outside the game an effect's Filter
--- admits, in interning order.
+-- admits, in interning order: CR 103.2a's sideboard pool and, in a subgame, CR
+-- 730.4's main-game objects.
 --
 -- The Filter is evaluated against the PRINTED FACE (Projection.viewOfCard), CR
 -- 604.3's characteristic-defining abilities included: no object exists to
--- project (CR 400.11).
+-- project, and CR 730.1b gives a main-game effect no meaning inside the subgame.
 --
--- A printing whose count has fallen to zero is not offered, though `take`
--- deletes such an entry.
+-- The Context carries no slot bindings: CR 400.11c keeps a spell or ability from
+-- affecting a card outside the game, so no slot can name one
+-- (Parun.FilterPositionLintSpec's "CR 400.11c no card asks IsBound in a wish's
+-- filter"; Parun.OutsideTheGameSpec's "CR 400.11c a wish's filter cannot see
+-- what the resolution bound").
 --
--- The Context is Filter.contextFor with the source's power laid over it, and
--- carries no slot bindings even where a resolution is in flight : CR 400.11c
--- keeps a spell or ability from affecting a card outside the game, so no slot
--- can name one. Parun.FilterPositionLintSpec's "CR 400.11c no card asks IsBound
--- in a wish's filter" is what keeps a card out of the position;
--- Parun.OutsideTheGameSpec's "CR 400.11c a wish's filter cannot see what the
--- resolution bound" proves the atom answers nothing here.
---
--- Two sources feed this: CR 103.2a's sideboard pool (OutsideCard.InPool) and,
--- when this game is a subgame, CR 730.4's main-game objects held in
--- GameState.outsideObjects (OutsideCard.InAnotherGame). A face-up entry of
--- either kind is read through the PRINTED FACE, since CR 730.1b gives a
--- main-game effect no meaning inside the subgame.
---
--- A FACE-DOWN main-game object is the exception: it is offered as CR 708.2a's
--- 2/2 with no name, face down being a status (CR 110.5). So Living Wish reaches
--- a manifested sorcery and Burning Wish does not:
+-- A FACE-DOWN main-game object is offered as CR 708.2a's 2/2 with no name, face
+-- down being a status (CR 110.5):
 -- docs/decisions/how-a-subgames-wish-sees-a-face-down-main-game-object.md.
+-- That leaks nothing CR 708.5 protects: every entry scanned is one the acting
+-- player OWNS (CR 108.3b).
 --
--- Reading it leaks nothing CR 708.5 protects: every entry scanned is one the
--- acting player OWNS (CR 108.3b).
---
--- CR 315.3: "conspiracy cards that aren't in the game can't be brought into the
--- game", whatever the filter admits -- a card-type classification, read off the
--- printing. Parun.OutsideTheGameSpec's Ring of Ma'rûf pair proves it. CR 407.3
--- bars an ante card the same way when the game is not played for ante
--- (Parun.Engine.Ante.barred), face down or not; Parun.OutsideTheGameSpec's
--- Burning Wish pair proves it. CR 108.5 bars a nontraditional card
--- (Game.isNontraditional) likewise, a dungeon by CR 309.2d; its Death Wish case
--- proves it.
+-- Barred whatever the filter admits: a conspiracy (CR 315.3), an ante card when
+-- the game is not played for ante (CR 407.3), face down or not, and a
+-- nontraditional card (CR 108.5), a dungeon by CR 309.2d.
+-- (Parun.OutsideTheGameSpec's Ring of Ma'rûf pair, Burning Wish pair and Death
+-- Wish case)
 --
 -- CR 724.4: nothing while another player decides for this one, who may not see
 -- these cards nor have the player choose any (the ruling on Mindslaver,
 -- 2024-04-12). Every offer of a card outside the game reads this, so none names
--- one. docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md;
--- the scenarios named cr-724-4-mindslaver-s-controller-* prove it.
+-- one. docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md
+-- (the scenarios named cr-724-4-mindslaver-s-controller-*)
 eligible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 eligible predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
       -- CR 608.2h: the source's power as it is now, or as it last existed, for
-      -- a wish that compares against it (Synthetic Wishful Djinn's "power less
-      -- than this creature's"), with every other source-derived field.
+      -- a wish that compares against it.
       context = Projection.sourceContext gs (Just pid) source
       matchesFace doubleFaced face = Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = doubleFaced}) predicate
       admits printingId = case Game.cardOfPrinting printingId gs of
         Nothing -> False
         Just card -> let face = Game.resolveFaceFor Nothing card in not (Conspiracy.isConspiracyFace face) && not (barred card) && matchesFace (Card.isDoubleFaced card) face
       barred card = Game.isNontraditional card || Ante.barred (MatchScope.settings (GameState.match gs)) (Game.resolveFaceFor Nothing card)
-      -- CR 108.5 and 407.3 whatever the facing: a face-down card is still what it is.
+      -- CR 108.5 and 407.3 whatever the facing.
       barredPrinting printingId = maybe False barred (Game.cardOfPrinting printingId gs)
-      -- Parun.Engine.Card.faceDownFace is the same substitution
-      -- Parun.Engine.Game.faceOfObject performs for an object in this game, so
-      -- the two frames cannot disagree about what a face-down object is. Hidden
-      -- (CR 712.14), it answers as one-faced.
+      -- The face-down substitution Parun.Engine.Game.faceOfObject performs for
+      -- an object in this game. Hidden (CR 712.14), it answers as one-faced.
       admitsOutside entry = case OutsideObject.facing entry of
         Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matchesFace False (Card.faceDownFace (FaceDownState.listed state))
         Facing.FaceUp -> admits (OutsideObject.printing entry)
       fromPool = fmap (\(printingId, _) -> OutsideCard.InPool printingId) (filter (\(printingId, n) -> n > 0 && admits printingId) (Map.toAscList pool))
-      -- CR 108.3b scopes the reach to the acting player's OWN cards outside the
-      -- game -- the owner guard below is that scope, not an ownership check on
-      -- the pool (which is already per-player).
+      -- CR 108.3b: the acting player's OWN cards, which the owner guard
+      -- scopes to.
       fromOuter =
         fmap
           (\(oid, _) -> OutsideCard.InAnotherGame oid)
@@ -166,16 +141,13 @@ eligible predicate source pid gs =
    in if inCommander || controlled then [] else fromPool <> fromOuter
 
 -- CR 903.11a: may this player bring this card into a Commander game from
--- outside it? Not if it shares a name with a card in their starting deck
--- (Player.startingDeck, which counts the commander, CR 702.139b), or with a
--- card they own in the game, read as it would come in, nor if its colour
--- identity strays outside their commanders' combined one (CR 903.4, 702.124c).
--- True outside a Commander game.
+-- outside it? Its colour identity is held to CR 903.4 and 702.124c, and the
+-- starting deck counts the commander (CR 702.139b).
 --
 -- The candidate's names are PRINTED, `eligible`'s reason; an owned card's are
--- projected, so a Clone's is what it copied. Only an object in a zone counts,
--- which leaves GameState.outsideCopies out. With no commander the identity is
--- empty, so only a colourless card comes in (CR 903.4f).
+-- projected. Only an object in a zone counts, which leaves
+-- GameState.outsideCopies out. With no commander the identity is empty (CR
+-- 903.4f).
 commanderAdmits :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> Bool
 commanderAdmits pid card gs
   | not (Commander.isCommanderGame gs) = True
@@ -194,32 +166,23 @@ commanderAdmits pid card gs
        in Set.disjoint candidate (inDeck <> owned) && Set.isSubsetOf candidateIdentity commanderIdentity
 
 -- CR 400.11c: put cards this player owns from outside the game matching the
--- Filter where the payload's destination says (CR 400.11b), as many as its
--- count allows, showing each (CR 701.20a) where the payload's reveal says so.
--- Under differentIn (CR 201.2b; Extrapolate the Impossible) an opponent may
--- pick which come in (`pickOutside`).
+-- Filter where the payload's destination says, showing each (CR 701.20a) where
+-- its reveal says so. The cards are MINTED: their arrival is not a zone change.
+-- The pool is SPENT (CR 400.11b), counted in copies.
 --
--- The cards are MINTED (`Mint.mintCard`): their arrival is not a zone change.
---
--- The pool is SPENT: a card brought in stays until the game ends (CR 400.11b).
--- Player.outsideTheGame counts copies, so one answer may name one printing once
--- per copy.
---
--- CHOSEN, not targeted (CR 115.10a), and FILTERED, NOT TRUSTED: see
--- `settleOutside`. Every card is chosen before any moves, so the cards arrive
+-- CHOSEN, not targeted (CR 115.10a), and FILTERED, NOT TRUSTED
+-- (`settleOutside`). Every card is chosen before any moves, so the cards arrive
 -- together.
 --
 -- Not asked where the answer is forced: a count that takes every copy on offer,
 -- offers of one printing alone, whose copies are indistinguishable, or, under
--- differentIn, a count that takes every offered card once. An "up to" is always
--- asked. Under differentIn the count is as many as the offered cards can make
--- together (CR 609.3), Search.exactly's reading.
+-- differentIn (CR 201.2b), a count that takes every offered card once. An "up
+-- to" is always asked. Under differentIn the count is as many as the offered
+-- cards can make together (CR 609.3).
 --
--- A player with no eligible card reveals nothing and puts nothing anywhere (CR
--- 609.3). The library a destination shuffles is shuffled all the same (CR
--- 701.24d). The reveal is logged as the card ARRIVES, which nothing can tell
--- from before the move; see #2450. A revealed card the pick leaves outside the
--- game is shown as the others come in (`revealOutside`).
+-- With no eligible card the library a destination shuffles is shuffled all the
+-- same (CR 701.24d). The reveal is logged as the card ARRIVES, which nothing can
+-- tell from before the move.
 bringInto :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 bringInto payload source pid = do
   gs0 <- State.get
@@ -229,8 +192,6 @@ bringInto payload source pid = do
       kept = differingKept (\card -> outsideDiffering axes card gs0)
       atMost = min (FromOutsideTheGame.count payload) most
       atLeast = if FromOutsideTheGame.upTo payload then 0 else atMost
-      -- With no axis, taking every copy or choosing among copies of one
-      -- printing is forced; under one, taking every offered card once is.
       forced
         | atMost == 0 = True
         | Set.null axes = atMost == Foldable.sum (Map.elems available) || Map.size available == 1
@@ -250,7 +211,7 @@ bringInto payload source pid = do
 
 -- CR 701.20a: show cards that stay outside the game, each through a `standIn`
 -- that is gone once it is shown (CR 400.11). A melded or merged main-game
--- permanent shows every card of it, as `bringUnlogged` does.
+-- permanent shows every card of it.
 revealOutside :: PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game ()
 revealOutside pid cards = do
   gs <- State.get
@@ -272,17 +233,15 @@ outsideAvailable payload source pid gs =
       most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
    in (available, most)
 
--- CR 608.2d: can `bringInto` not reach the count the payload states? Never of an
--- "up to", which zero satisfies.
+-- CR 608.2d: can `bringInto` not reach the count the payload states?
 outsideFallsShort :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 outsideFallsShort payload source pid gs = not (FromOutsideTheGame.upTo payload) && snd (outsideAvailable payload source pid gs) < FromOutsideTheGame.count payload
 
 -- CR 608.2d: the seat the pick's relation names, chosen by the player bringing
 -- the cards in where several stand in it (CR 801.5c's nearest where none is in
 -- range), chooses which of the revealed cards come in; the rest stay outside
--- the game (Extrapolate the Impossible's ruling). Not asked where the count
--- takes every card, or where nobody stands in the relation (CR 101.3), which
--- brings in nothing.
+-- the game. Not asked where the count takes every card, or where nobody stands
+-- in the relation (CR 101.3), which brings in nothing.
 pickOutside :: ObjectId.ObjectId -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> OutsidePick.OutsidePick -> Game.Type.Game [OutsideCard.OutsideCard]
 pickOutside source pid revealed (OutsidePick.MkOutsidePick relation count) = do
   gs <- State.get
@@ -302,9 +261,7 @@ pickOutside source pid revealed (OutsidePick.MkOutsidePick relation count) = do
         _ -> pure []
 
 -- CR 201.2b: one card's values on a FromOutsideTheGame's differentIn axes, read
--- off the printed face for a card in the pool, or the face it shows out there for
--- one in a game on hold -- `eligible`'s reading, since CR 604.3 leaves nothing
--- else out there to read.
+-- off the face `eligible` reads (CR 604.3).
 outsideDiffering :: Set.Set DifferentIn.DifferentIn -> OutsideCard.OutsideCard -> GameState.GameState -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
 outsideDiffering axes card gs =
   let printed printingId = Game.resolveFaceFor Nothing <$> Game.cardOfPrinting printingId gs
@@ -319,8 +276,7 @@ outsideDiffering axes card gs =
         then Just Set.empty
         else Filter.differingOf axes . Projection.viewOfCard =<< face
 
--- The members, in order, that keep a group apart -- each shares no value with a
--- member kept ahead of it.
+-- The members, in order, that share no value with a member kept ahead of them.
 differingKept :: (Ord v) => (a -> Maybe (Set.Set v)) -> [a] -> [a]
 differingKept valuesOf =
   let go seen xs = case xs of
@@ -331,16 +287,14 @@ differingKept valuesOf =
    in go Set.empty
 
 -- CR 609.3: the most members, up to `cap`, that `differingKept` could keep
--- together -- searched exhaustively rather than greedily, since a split card's two
--- names (CR 201.2a) can block two cards a greedy pass would have kept apart.
--- Members with the same values are one candidate, which keeps the search to the
--- distinct ones. Exhaustive rather than greedy is a REGRESSION FENCE: no board
--- pairs a split card with a card sharing one of its names, so a greedy count
--- reddens nothing.
+-- together. Searched exhaustively, not greedily, since a split card's two names
+-- (CR 201.2a) can block two cards a greedy pass would have kept apart; no board
+-- tests that. Members with the same values are one candidate, which keeps the
+-- search small.
 mostDifferingOf :: (Ord v) => Natural.Type.Natural -> [Maybe (Set.Set v)] -> Natural.Type.Natural
 mostDifferingOf cap found =
   let admitted = Maybe.catMaybes found
-      -- A member with no value at all shares none, so only the others collapse.
+      -- A member with no value shares none, so only the others collapse.
       distinct = ListUtils.nubOrd (filter (not . Set.null) admitted) <> filter Set.null admitted
       go seen n best rest
         | n >= cap = cap
@@ -353,9 +307,8 @@ mostDifferingOf cap found =
    in go Set.empty 0 0 distinct
 
 -- CR 400.11c: what `eligible` admits, with how many copies of each the player
--- holds -- one for a card in a game on hold. `bringInto` and a search reaching
--- outside the game (CR 701.23j) both offer this, so the two cannot disagree
--- about what is out there.
+-- holds. `bringInto` and a search reaching outside the game (CR 701.23j) both
+-- offer this, so the two cannot disagree.
 outsideOffer :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural
 outsideOffer predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
@@ -364,13 +317,10 @@ outsideOffer predicate source pid gs =
         OutsideCard.InAnotherGame _ -> 1
    in Map.fromList (fmap (\card -> (card, copiesOf card)) (eligible predicate source pid gs))
 
--- CR 400.11b: bring the chosen cards in at the zone and end `arrival` names
--- (`arrivalOf` reads it off an OutsideDestination), showing each (CR 701.20a)
--- where `reveal` says the instruction prints one, and answer the incarnations
--- minted. Against the LIVE state, Parun.Engine.Dungeon.enter's care:
--- the prompt that chose them wrote its answer into the transcript, and minting
--- off the state from before it would drop that. A card exiled this way is logged
--- (Record.recordExiled).
+-- CR 400.11b: bring the chosen cards in at the zone and end `arrival` names,
+-- showing each (CR 701.20a) where `reveal` says so, and answer the incarnations
+-- minted. Against the LIVE state: the prompt that chose them wrote its answer
+-- into the transcript, which minting off the earlier state would drop.
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
 bringChosen arrival revealIt pid chosen = do
   brought <- bringUnlogged arrival revealIt pid chosen
@@ -378,7 +328,7 @@ bringChosen arrival revealIt pid chosen = do
   pure brought
 
 -- `bringChosen` with no exile logged: Setup.exileBeforeShuffling's cards were put
--- there before the game's first turn (CR 103.8), so in no turn.
+-- there before the first turn (CR 103.8).
 bringUnlogged :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
 bringUnlogged arrival revealIt pid chosen =
   let showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
@@ -400,13 +350,9 @@ bringUnlogged arrival revealIt pid chosen =
 
 -- CR 400.11 / 701.23j: an object standing for a card a search found outside the
 -- game, for a later clause of the same resolution to choose among and move (CR
--- 608.2c; Turtles Forever). The card stays out there: the object is in no
--- zone's membership (GameState.outsideCopies) and spends nothing, and
--- GameState.outsideFinds names the card, which a move of the object brings in
--- (`bringFound`). Nothing for a card in a game on hold that is no longer there.
--- A melded or merged main-game permanent is found whole, and a move brings
--- every card of it (CR 713.8, 731.3). `mint` draws the id: Game.freshObjectId
--- for a find every seat is shown.
+-- 608.2c). The card stays out there and nothing is spent until a move of the
+-- object brings it in (`bringFound`), every card of a melded or merged permanent
+-- (CR 713.8, 731.3). Nothing for a card in a game on hold no longer there.
 holdFound :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game (Maybe ObjectId.ObjectId)
 holdFound mint pid card = do
   gs <- State.get
@@ -416,12 +362,9 @@ holdFound mint pid card = do
   Traversable.for printed $ \printingId -> State.state (standIn mint pid printingId card)
 
 -- CR 400.11 / 608.2g: a `standInLone` object for each card `pid` owns outside
--- the game, one per copy, for an offer ranging over them to cast
--- (Parun.Types.OfferCast's outsideTheGame); a cast spends its card
--- (Event.castFromOutside) and `discardOutsideFinds` drops the rest as the
--- resolution ends. Only `pid` is shown them, so their ids are
--- Game.freshHiddenId's, `offerOutside`'s reason. `eligible` admits the cards,
--- so a Commander game offers none (CR 903.11).
+-- the game, one per copy, for an offer ranging over them to cast. A cast spends
+-- its card, and `discardOutsideFinds` drops the rest as the resolution ends.
+-- `eligible` admits the cards, so a Commander game offers none (CR 903.11).
 holdOwned :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 holdOwned source pid = do
   gs <- State.get
@@ -429,13 +372,13 @@ holdOwned source pid = do
   Maybe.catMaybes <$> traverse (State.state . standInLone pid) (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) copies)
 
 -- CR 601.2a / 305.1: a `standIn` for a card `pid` may cast or play from outside
--- the game, its id Game.freshHiddenId's. A main-game card's keeps its identity
--- (CR 108.3); no scenario observes it.
+-- the game, its id hidden as `offerOutside` says. A main-game card's keeps its
+-- identity (CR 108.3); no scenario observes it.
 --
--- A melded or merged main-game permanent is not stood in for: it is one object
--- of several cards, and casting or playing moves one card.
--- docs/decisions/whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md.
--- Parun.OutsideTheGameSpec's Spawnsire of Ulamog case proves it.
+-- A melded or merged main-game permanent is not stood in for: casting or playing
+-- moves one card.
+-- docs/decisions/whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md
+-- (Parun.OutsideTheGameSpec's Spawnsire of Ulamog case)
 standInLone :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState)
 standInLone pid card gs =
   let lone = case card of
@@ -445,16 +388,14 @@ standInLone pid card gs =
           _ -> Nothing
    in maybe (Nothing, gs) (\stand -> Bifunctor.first Just (stand gs)) lone
 
--- `standIn` for one card of a main-game object, keeping the card's identity
--- (Game.representComponent).
+-- `standIn` for one card of a main-game object, keeping the card's identity.
 standInComponent :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> ComponentCard.ComponentCard -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 standInComponent mint pid card one gs =
   let (oid, g1) = standIn mint pid (ComponentCard.printing one) card gs
    in (oid, g1 {GameState.objects = Map.adjust (Game.representComponent (MergeComponent.OfCard one)) oid (GameState.objects g1)})
 
--- `holdFound`'s object for one card outside the game, of this printing, its id
--- from `mint`: in `objects`, GameState.outsideCopies and GameState.outsideFinds,
--- in no zone's membership, Object.zone holding `mintOutside`'s placeholder.
+-- `holdFound`'s object for one card outside the game, its id from `mint`, in no
+-- zone's membership, Object.zone holding `mintOutside`'s placeholder.
 standIn :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> PrintingId.PrintingId -> OutsideCard.OutsideCard -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 standIn mint pid printingId card gs =
   let (oid, gs1) = mint gs
@@ -471,28 +412,23 @@ standIn mint pid printingId card gs =
 -- CR 400.11 / 601.3: as `pid` is asked for a priority action, one `standIn` for
 -- each printing in their sideboard pool and, in a subgame, each main-game card
 -- of theirs (CR 730.4), where a CastFrom permission opens their cards outside
--- the game (The Holodeck), so the play and cast roads offer them as objects.
--- Any stand-in left from before is discarded first. `eligible` admits the
--- cards, so a Commander game offers none (CR 903.11).
+-- the game. `eligible` admits the cards, so a Commander game offers none (CR
+-- 903.11).
 --
 -- Only `pid` is shown them, so their ids are Game.freshHiddenId's: the next
 -- object every seat sees takes the id it would have, however many printings
--- their sideboard holds (CR 400.11a). Parun.OutsideTheGameSpec's "CR 400.11a
--- gameplay" case proves it.
+-- their sideboard holds (CR 400.11a). (Parun.OutsideTheGameSpec's "CR 400.11a
+-- gameplay" case)
 --
 -- A main-game card's stand-in is its printed card face up, whatever its facing
 -- out there, since that is the spell CR 601.3 asks about.
---
--- Beside them, `standInCopies`'s copies for the player's
--- StoredEffects.copyCasts rows.
 offerOutside :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 offerOutside pid gs0 = standInCopies pid (offerOwned pid gs0)
 
--- CR 601.3 / 707.13: one copy outside the game (`mintOutside`) for each of
--- `pid`'s StoredEffects.copyCasts rows, carrying the row's permission so the
--- cast road reads it as any held one (Expiry.openPermissions), and filed in
--- GameState.copyStandIns under the row's stamp, so the cast spends that row
--- (`castFromOutside`) and an uncast copy is discarded with the stand-ins.
+-- CR 601.3 / 707.13: one copy outside the game for each of `pid`'s
+-- StoredEffects.copyCasts rows, carrying the row's permission so the cast road
+-- reads it as any held one, and filed under the row's stamp, so the cast spends
+-- that row and an uncast copy is discarded with the stand-ins.
 standInCopies :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 standInCopies pid gs =
   let held row = ExilePlayPermission.player (ActiveCopyCast.permission row) == pid
@@ -515,32 +451,26 @@ offerOwned pid gs0 =
         [] -> gs
         source : _ -> Foldable.foldl' offer gs (eligible (Filter.Type.And []) source pid gs)
 
--- CR 400.11: `discardOutsideFinds`, sparing the stand-in a chosen priority
--- action names.
+-- CR 400.11: `discardOutsideFinds`, sparing one stand-in.
 keepOutsideFind :: Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 keepOutsideFind kept gs = Foldable.foldl' (flip forgetFound) gs (filter ((/= kept) . Just) (standIns gs))
 
 -- CR 400.11b: a move of an object `holdFound` stands for brings its card in at
--- the zone and end the move names, through `bringChosen`, the road every card
--- from outside the game takes. Nothing leaves a zone, so no departure is
--- logged: Volatile Rift's "put into your hand from your library" does not see
--- it (Parun.OutsideTheGameSpec's Turtles Forever case).
+-- the zone and end the move names. Nothing leaves a zone, so no departure is
+-- logged (Parun.OutsideTheGameSpec's Turtles Forever case).
 bringFound :: ObjectId.ObjectId -> OutsideCard.OutsideCard -> PlayerId.PlayerId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 bringFound oid card pid dest position = do
   State.modify' (forgetFound oid)
   Seq.fromList <$> bringChosen (dest, position) False pid [card]
 
--- CR 400.11: the objects `holdFound` left that no clause brought in, discarded
--- as the resolution ends, their cards still outside the game.
+-- CR 400.11: the objects no clause brought in, discarded, their cards still
+-- outside the game.
 discardOutsideFinds :: GameState.GameState -> GameState.GameState
 discardOutsideFinds gs = Foldable.foldl' (flip forgetFound) gs (standIns gs)
 
--- The objects `holdFound` and `offerOutside` stood in, `standInCopies`'s among
--- them.
 standIns :: GameState.GameState -> [ObjectId.ObjectId]
 standIns gs = Map.keys (GameState.outsideFinds gs) <> Map.keys (GameState.copyStandIns gs)
 
--- One `holdFound` or `offerOutside` object, gone.
 forgetFound :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 forgetFound oid gs =
   gs
@@ -551,11 +481,8 @@ forgetFound oid gs =
     }
 
 -- CR 400.11c: the cards an answer to Prompt.ChooseFromOutsideTheGame brings in,
--- FILTERED against what was offered. A name the offer did not hold, one past
--- its copies, or one `keep` drops (a FromOutsideTheGame's differentIn) is
--- dropped; past the count, ignored; and an answer naming fewer than the least
--- the instruction must bring is topped up from the first offered that `keep`
--- admits beside what was named.
+-- FILTERED against what was offered, `keep` and the count, and topped up from
+-- the first offered that `keep` admits where it names too few.
 settleOutside :: ([OutsideCard.OutsideCard] -> [OutsideCard.OutsideCard]) -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> [OutsideCard.OutsideCard] -> [OutsideCard.OutsideCard]
 settleOutside keep available atLeast atMost answer =
   let step limit (taken, left) card
@@ -566,12 +493,8 @@ settleOutside keep available atLeast atMost answer =
       spare = Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList rest)
    in fst (Foldable.foldl' (step atLeast) (named, rest) spare)
 
--- CR 400.11b: the zone, and the end of it, an OutsideDestination names. The one
--- place either road into the game reads that field, so a destination cannot mean
--- one thing for a card in the pool and another for one in a game on hold.
---
--- No case on effect identity: the question is which destination a payload
--- carries, not which opcode carried it.
+-- CR 400.11b: the zone, and the end of it, an OutsideDestination names. Every
+-- road into the game reads that field here.
 arrivalOf :: OutsideDestination.OutsideDestination -> (Zone.Zone, LibraryPosition.LibraryPosition)
 arrivalOf destination = case destination of
   OutsideDestination.Hand -> (Zone.Hand, LibraryPosition.defaultValue)
@@ -580,8 +503,7 @@ arrivalOf destination = case destination of
   OutsideDestination.LibraryShuffled -> (Zone.Library, LibraryPosition.Top)
   OutsideDestination.Exile -> (Zone.Exile, LibraryPosition.defaultValue)
 
--- CR 701.24a: whether a destination shuffles the library once the cards are in
--- -- Research's "shuffle ... into your library".
+-- CR 701.24a: whether a destination shuffles the library once the cards are in.
 arrivalShuffles :: OutsideDestination.OutsideDestination -> Bool
 arrivalShuffles destination = case destination of
   OutsideDestination.Hand -> False
@@ -590,11 +512,7 @@ arrivalShuffles destination = case destination of
   OutsideDestination.Exile -> False
 
 -- CR 400.11b: take one copy of this printing out of the player's pool and mint
--- the card where the destination says. Split out from `bringInto` above, the half
--- that reveals nothing. CR 707.13's copy takes `mintOutside`
--- instead, since it is minted from nothing rather than spent from a pool. The
--- SPEND is the whole of what it adds over `mintCard`, which Alchemy's conjure
--- reaches with nothing to spend.
+-- the card where the destination says, revealing nothing.
 bringIn :: (Zone.Zone, LibraryPosition.LibraryPosition) -> PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 bringIn (zone, position) pid printingId gs =
   let (oid, gs1) = Mint.mintCard pid Nothing printingId zone position TapState.Untapped gs
@@ -606,9 +524,8 @@ dropCopyCast :: Timestamp.Timestamp -> GameState.GameState -> GameState.GameStat
 dropCopyCast stamp gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.copyCasts = filter ((/= stamp) . ActiveCopyCast.timestamp) (StoredEffects.copyCasts (GameState.stored gs))}}
 
 -- CR 400.11b / 730.4a: spend a card `owner` brings in from outside the game:
--- one copy out of their pool (`spendFromPool`), or the entry of a game on hold,
--- dropped and its outer id appended to GameState.broughtIn for the outer frame
--- to apply (`bringInFrom`'s record). Nothing for an entry no longer there.
+-- one copy out of their pool, or the entry of a game on hold, dropped and its
+-- outer id appended to GameState.broughtIn for the outer frame to apply.
 spendOutside :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> GameState.GameState
 spendOutside owner card gs = case card of
   OutsideCard.InPool printingId -> spendFromPool owner printingId gs
@@ -621,10 +538,8 @@ spendOutside owner card gs = case card of
     | otherwise -> gs
 
 -- CR 400.11b: take one copy of this printing out of the player's sideboard
--- pool. One copy, not the entry: CR 100.2a's four-card limit is applied to the
--- combined deck and sideboard (CR 100.4a), so copies of a card are COUNTED and a
--- player who set aside two can be brought the second one later. `bringIn` and
--- Parun.Engine.Setup's CR 315.2 conspiracy choice both spend through it.
+-- pool. One copy, not the entry: CR 100.2a's four-card limit covers the combined
+-- deck and sideboard (CR 100.4a), so copies are COUNTED.
 spendFromPool :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> GameState.GameState
 spendFromPool pid printingId gs =
   let spend n = if n <= 1 then Nothing else Just (n - 1)
@@ -633,9 +548,8 @@ spendFromPool pid printingId gs =
 
 -- CR 713.8a / 731.3a: the owner arranges the cards of a melded or merged
 -- permanent a library destination receives, written back onto the entry
--- `bringInFrom` then spends, since that half is pure. `arrangeComponents` asks
--- only where there are two cards and the zone is one the rule names. The
--- Raven's Warning's top of a library is the destination that reaches it.
+-- `bringInFrom` then spends. `arrangeComponents` asks only where there are two
+-- cards and the zone is one the rule names.
 arrangeOutside :: (Zone.Zone, LibraryPosition.LibraryPosition) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 arrangeOutside (zone, _) pid outerId = do
   gs <- State.get
@@ -647,17 +561,12 @@ arrangeOutside (zone, _) pid outerId = do
         Nothing -> pure ()
         Just cards -> State.modify' (\g -> g {GameState.outsideObjects = Map.insert outerId entry {OutsideObject.cards = cards} (GameState.outsideObjects g)})
 
--- CR 730.4a: bring in an object from a game that is on hold. The entry is
--- dropped and the OUTER id is appended to GameState.broughtIn, which is the
--- whole record the outer frame needs (CR 730.1a keeps the two games apart).
--- `Nothing` when the id no longer names an outside entry, something having
--- already brought it in.
+-- CR 730.4a: bring in an object from a game that is on hold. The OUTER id
+-- appended to GameState.broughtIn is the whole record the outer frame needs (CR
+-- 730.1a). `Nothing` when the id no longer names an outside entry.
 --
--- The card arrives FACE UP whatever the entry's facing was, and the entry's
--- printing is what is minted (CR 400.7, 708.9): a wish that reaches a
--- manifested card gets the card, not the 2/2 `eligible` offered it as.
---
--- Every card the entry lists arrives, in its order (CR 713.8, CR 731.3).
+-- The entry's printing arrives FACE UP whatever its facing was (CR 400.7,
+-- 708.9), and every card the entry lists, in its order (CR 713.8, CR 731.3).
 bringInFrom :: (Zone.Zone, LibraryPosition.LibraryPosition) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Maybe (NonEmpty.NonEmpty ObjectId.ObjectId), GameState.GameState)
 bringInFrom (zone, position) pid outerId gs = case Map.lookup outerId (GameState.outsideObjects gs) of
   Nothing -> (Nothing, gs)
