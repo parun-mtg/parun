@@ -267,6 +267,7 @@ commands mood =
     Lending.lending,
     Grammar.only Lending.next,
     Grammar.only Control.exchanged,
+    Control.restored,
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
     Grammar.only Library.returned,

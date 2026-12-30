@@ -48,8 +48,9 @@ normalise name =
 -- writes the source, and "his owner" and "her owner" "its owner". "Her" is also
 -- a possessive, so it is written "it" only after "counter on" or "counters on"
 -- (Mockingbird, Bobbi Morse) and in "put her into" (God-Eternal Bontu). The
--- first of a name's two words stands for it after "counter on" (Ajani Resolute)
--- and in a cost's ": Ajani deals" (Ajani Vengeant).
+-- first of a name's two words stands for it after "counter on" (Ajani Resolute),
+-- in a cost's ": Ajani deals" (Ajani Vengeant) and in "when Trostani enters"
+-- (Trostani Discordant).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -67,9 +68,10 @@ selfReferences name =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-      -- "Put a loyalty counter on Ajani", "[−2]: Ajani deals 3 damage".
+      -- "Put a loyalty counter on Ajani", "[−2]: Ajani deals 3 damage", "When
+      -- Trostani enters".
       countered = case Text.words full of
-        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~") . replaceWord (Text.pack ": " <> first <> Text.pack " deals") (Text.pack ": ~ deals")
+        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~") . replaceWord (Text.pack ": " <> first <> Text.pack " deals") (Text.pack ": ~ deals") . replaceWord (Text.pack "when " <> first <> Text.pack " enters") (Text.pack "when ~ enters")
         _ -> id
    in countered . referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
 

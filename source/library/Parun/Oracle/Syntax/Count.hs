@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -107,7 +108,7 @@ objects number =
   let phrase = Noun.phrase Noun.Permanent number
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
-      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Noun.isAttached g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Noun.isAttached g || Engaged.isAttacking g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)
         OnTheBattlefield -> Monad.guard (not (placed fs)) *> Just (standing fs)
@@ -138,6 +139,17 @@ objects number =
             (qs, ks) = List.partition Noun.isQualifier fs
          in Monad.guard (not (Foldable.null qs)) *> Just (c {Count.filter = Noun.conjunction (ks <> whose)}, qs)
       buried = Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : Grammar.before "other " (Reference.other (Noun.phrase Noun.Card number)) : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
+      -- "Cards you own in exile with cage counters on them" (CR 108.3).
+      mine = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+      away =
+        Grammar.partial
+          (\(fs, qs) -> Just (members Zone.Exile anyone (Noun.conjunction (filter (/= Filter.And []) fs <> [mine] <> qs))))
+          ( \c ->
+              let fs = Noun.conjuncts (Count.filter c)
+                  (qs, ns) = List.partition Noun.isQualifier (List.delete mine fs)
+               in Monad.guard (Foldable.elem mine fs && Foldable.notElem Exiled.linked fs && c == members Zone.Exile anyone (Count.filter c)) *> Just (ns, qs)
+          )
+          (Grammar.both (Grammar.after (Noun.phrase Noun.Card number) " you own in exile") (Noun.qualifiers Noun.Card number))
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar
@@ -149,6 +161,7 @@ objects number =
         [ permanents,
           wrought number,
           Grammar.embed (members Zone.Exile anyone) (\c -> if c == members Zone.Exile anyone (Count.filter c) then Just (Count.filter c) else Nothing) (Exiled.described number),
+          away,
           -- "Creatures on the battlefield with flying".
           Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (\f -> f == Filter.Not Filter.IsSource || not (Noun.isQualifier f)) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after described " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
           -- "Creatures that player controls with flying".
@@ -163,6 +176,22 @@ objects number =
               (\c -> case Count.scope c of Scope.Type.InZone z | (f : _, fs) <- List.partition (Maybe.isJust . Noun.namesakeOf) (Noun.conjuncts (Count.filter c)) -> Just ((fs, (InZone.zone z, InZone.player z)), f); _ -> Nothing)
               (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) (Noun.sharing Noun.Card))
         ]
+
+-- | "Creatures you control and creature cards in your graveyard", of which a
+-- number is the greatest.
+gathered :: Grammar Count
+gathered =
+  let yours holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
+      unlike = Filter.Not Filter.IsSource
+      standing isOther = Filter.And ([Filter.IsInZone Zone.Battlefield, yours Holder.Controller] <> (Monad.guard isOther *> [unlike]))
+      make isOther fs = Count.MkCount {Count.scope = Scope.Type.Anywhere, Count.filter = Noun.conjunction (fs <> [Filter.Or [standing isOther, Filter.And [Filter.IsInZone Zone.Graveyard, yours Holder.Owner]]]), Count.aggregation = Aggregation.Members}
+      match isOther c = let fs = filter (not . Oracle.Filter.isDisjunction) (Noun.conjuncts (Count.filter c)) in Monad.guard (make isOther fs == c) *> Just (fs, fs)
+      described (determiner, isOther) =
+        Grammar.partial
+          (\(as, bs) -> Monad.guard (List.sort as == List.sort bs) *> Just (make isOther bs))
+          (match isOther)
+          (Grammar.both (Grammar.before determiner (Grammar.after (Noun.phrase Noun.Permanent Oracle.Filter.Plural) " you control and ")) (Grammar.after (Noun.phrase Noun.Card Oracle.Filter.Plural) " in your graveyard"))
+   in Grammar.mentioning " in your graveyard" (Grammar.choice (fmap described [("", False), ("other ", True)]))
 
 -- | Whether that is who controls something, said by 'place' and not by the noun.
 whoseLast :: Noun.Conjunct -> Bool
@@ -737,7 +766,7 @@ term =
           intensity,
           excess,
           discovered,
-          lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
+          lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) (Grammar.choice [many, gathered])),
           lasting $ aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) (Grammar.choice [many, Scope.rarely (Grammar.before "the " (wrought Oracle.Filter.Plural))])),
           foremost,
           crowded,

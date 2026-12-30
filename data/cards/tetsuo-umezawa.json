@@ -68,11 +68,7 @@
                           "type": "IsTapped"
                         },
                         {
-                          "type": "IsBlocking",
-                          "value": {
-                            "type": "And",
-                            "value": []
-                          }
+                          "type": "IsBlocking"
                         }
                       ]
                     },

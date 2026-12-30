@@ -3,9 +3,12 @@
 -- Who controls objects, changed by an instruction (CR 613.1b).
 module Parun.Oracle.Syntax.Control where
 
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
@@ -17,8 +20,13 @@ import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -46,10 +54,21 @@ exchanged =
    in Grammar.embed Effect.ExchangeControl (\e -> case e of Effect.ExchangeControl sides -> Just sides; _ -> Nothing) . Reference.forgetting . Grammar.before "exchange control of " $
         Grammar.choice
           [ Grammar.embed (ControlSides.BetweenSlots . uncurry ControlSlots.MkControlSlots) (\sides -> case sides of ControlSides.BetweenSlots (ControlSlots.MkControlSlots a b) -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after one " and ") one),
-            Grammar.embed (ControlSides.BetweenSlots . uncurry ControlSlots.MkControlSlots) (\sides -> case sides of ControlSides.BetweenSlots (ControlSlots.MkControlSlots a b) -> Just (a, b); _ -> Nothing) Reference.kindredPair,
+            Grammar.embed (ControlSides.BetweenSlots . uncurry ControlSlots.MkControlSlots) (\sides -> case sides of ControlSides.BetweenSlots (ControlSlots.MkControlSlots a b) -> Just (a, b); _ -> Nothing) (Grammar.choice [Reference.kindredPair, Reference.strangers]),
             Grammar.embed ControlSides.WithSource (\sides -> case sides of ControlSides.WithSource slot -> Just slot; _ -> Nothing) (Grammar.before (Reference.self <> " and ") one),
             Grammar.embed ControlSides.WithinSlot (\sides -> case sides of ControlSides.WithinSlot slot -> Just slot; _ -> Nothing) (Reference.targetPermanent Oracle.Filter.Plural)
           ]
+
+-- | "Each player gains control of all creatures they own" (CR 108.3).
+restored :: Grammar [Effect]
+restored =
+  let slot = SlotName.MkSlotName (Text.pack "permanent")
+      back = gaining (PlayerRef.HolderOfBound Holder.Owner Hop.Itself slot) Duration.Indefinite (ObjectRef.InSlot slot)
+      make f = [Effect.ForEach ForEach.MkForEach {ForEach.ref = ObjectRef.EachMatching f, ForEach.members = LoopMembers.Every, ForEach.slot = slot, ForEach.body = Seq.singleton back, ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}]
+      match es = case es of
+        [Effect.ForEach e] | ObjectRef.EachMatching f <- ForEach.ref e -> Just f
+        _ -> Nothing
+   in Reference.forgetting (Grammar.embed make match (Grammar.before "each player gains control of all " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " they own")))
 
 -- | What a player gains control of, and until when: "target creature until end
 -- of turn" (CR 613.1b).
