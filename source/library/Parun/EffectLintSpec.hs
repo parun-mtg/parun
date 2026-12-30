@@ -1858,8 +1858,9 @@ effectObjectRefs effect =
         -- Urza's Bauble's "a card at random in target player's hand" and
         -- Deadbridge Chant's "a card at random in your graveyard" ask here, and
         -- Extract Brain's "target opponent chooses X cards from their hand" asks
-        -- the hand's owner.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard], ref)]
+        -- the hand's owner. Mapping the Maze's "in your hand or graveyard" is
+        -- ChosenAmong.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard, ChosenAmong], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of

@@ -120,6 +120,7 @@ codec =
       <*> Fields.contramap PC.castingCosts CastingCosts.fields
       <*> Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
       <*> Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
+      <*> Fields.defaulted "costIncreases" [] (Common.list ManaCost.codec) PC.costIncreases
       <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts
       <*> Fields.defaulted "grantedSpendManaAsThough" [] (Common.list SpendManaAsThough.codec) PC.grantedSpendManaAsThough
       <*> Fields.defaulted "halves" Nothing (Common.maybe Card.codec) PC.halves

@@ -1791,6 +1791,7 @@ noCharacteristics =
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.grantedCostReductions = [],
+      PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,
@@ -1986,6 +1987,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.castingCosts = Face.castingCosts face,
               PC.castingRestrictions = Face.castingRestrictions face,
               PC.grantedCostReductions = [],
+              PC.costIncreases = [],
               PC.grantedAlternativeCosts = [],
               PC.grantedSpendManaAsThough = [],
               -- CR 709.5 / 709.5b: the halves this object has, which `face`

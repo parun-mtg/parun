@@ -4462,6 +4462,7 @@ modificationFilters amounts modification = case modification of
   -- No Filter in any of these payloads to sweep.
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
+  Modification.IncreaseCost _ -> []
   Modification.LoyaltyIsToughness -> []
   Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
