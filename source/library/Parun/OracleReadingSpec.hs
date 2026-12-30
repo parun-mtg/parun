@@ -5269,7 +5269,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   -- Digital-only, so Arena's own text is the authority: a card named or in a
   -- spellbook is one of the reference's (CR 108.1) by its name.
-  Spec.it s "reads cards conjured, drafted and sought" $
+  Spec.it s "reads cards conjured, drafted, sought and heisted" $
     Foldable.for_
       [ "Conjure a card named Ornithopter into your hand.",
         "Conjure a card named ~ into your graveyard.",
@@ -5290,7 +5290,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Seek a nonland card.",
         "Seek two creature cards with mana value 3 or less.",
         "Seek a land card and put it onto the battlefield tapped.",
-        "Seek a card. Discard that card at the beginning of the next end step."
+        "Seek a card. Discard that card at the beginning of the next end step.",
+        "Heist target opponent's library.",
+        "Heist target opponent's library twice.",
+        "Discard a card, then heist target opponent's library."
       ]
       (\text -> inWording Scope.empty {Scope.cited = drop 1 (Text.splitOn (Text.pack "named ") (Text.pack text)), Scope.title = Text.pack "Big Spender", Scope.spellbook = fmap (CardName.MkCardName . Text.pack) ["Gilded Lotus", "Golden Egg"]} text)
 
