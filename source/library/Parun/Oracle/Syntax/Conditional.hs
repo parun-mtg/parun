@@ -74,7 +74,7 @@ asked =
 
 -- | An "if" of the spell names it, so that "it" after is the spell.
 naming :: Grammar Condition.Type.Condition -> Grammar Condition.Type.Condition
-naming = Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scope.permanent s) && Condition.ofSpell c})
+naming = Comparing.parting . Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scope.permanent s) && Condition.ofSpell c})
 
 -- | What an "if" before the clause at the place given may ask. Of a triggered
 -- ability's first words it would be its own (CR 603.4), but not after "choose

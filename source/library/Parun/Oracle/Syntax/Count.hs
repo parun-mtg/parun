@@ -33,6 +33,8 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
@@ -61,10 +63,12 @@ import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -120,6 +124,18 @@ objects number =
                 Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> [(rest, Held final)]
                 _ -> []
          in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held)
+      onBattlefield c = case Count.scope c of
+        Scope.Type.InZone z -> InZone.zone z == Zone.Battlefield
+        _ -> True
+      -- What is said after whose they are, or where, as if before it.
+      trailing c qs =
+        let (whose, fs) = List.partition whoseLast (Noun.conjuncts (Count.filter c))
+         in Monad.guard (not (Foldable.null qs) && not (Foldable.any Noun.isHeld qs) && (not (Foldable.null whose) || not (onBattlefield c))) *> Just c {Count.filter = Noun.conjunction (fs <> qs <> whose)}
+      trailed c =
+        let (whose, fs) = List.partition whoseLast (Noun.conjuncts (Count.filter c))
+            (qs, ks) = List.partition Noun.isQualifier fs
+         in Monad.guard (not (Foldable.null qs)) *> Just (c {Count.filter = Noun.conjunction (ks <> whose)}, qs)
+      buried = Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar
@@ -133,7 +149,11 @@ objects number =
           Grammar.embed (members Zone.Exile anyone) (\c -> if c == members Zone.Exile anyone (Count.filter c) then Just (Count.filter c) else Nothing) (Exiled.described number),
           -- "Creatures on the battlefield with flying".
           Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (\f -> f == Filter.Not Filter.IsSource || not (Noun.isQualifier f)) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after described " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
-          Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile),
+          -- "Creatures that player controls with flying".
+          Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both permanents (Noun.qualifiers Noun.Permanent number))),
+          buried,
+          -- "Card in your hand with mana value 4 or greater".
+          Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both buried (Noun.qualifiers Noun.Card number))),
           -- "Cards in all graveyards with the same name as that spell".
           Scope.rarely $
             Grammar.partial
@@ -141,6 +161,13 @@ objects number =
               (\c -> case Count.scope c of Scope.Type.InZone z | (f : _, fs) <- List.partition (Maybe.isJust . Noun.namesakeOf) (Noun.conjuncts (Count.filter c)) -> Just ((fs, (InZone.zone z, InZone.player z)), f); _ -> Nothing)
               (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) Noun.sharing)
         ]
+
+-- | Whether that is who controls something, said by 'place' and not by the noun.
+whoseLast :: Noun.Conjunct -> Bool
+whoseLast f = case f of
+  Filter.HeldByBound Holder.Controller _ -> True
+  Filter.HeldByRecipient Holder.Controller -> True
+  _ -> False
 
 place :: Grammar Place
 place =
@@ -235,6 +262,8 @@ counting number =
           -- CR 700.4.
           counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
           past [mine Holder.Controller] dying " that died under your control this turn",
+          past [mine Holder.Controller] dying " you controlled that died this turn",
+          past [mine Holder.Controller] harming " you controlled that dealt combat damage to a player this turn",
           past [mine Holder.Owner] dying " put into your graveyard from the battlefield this turn",
           past [] dying (plural " that was" " that were" <> " put into " <> plural "a graveyard" "graveyards" <> " from the battlefield this turn"),
           past [mine Holder.Controller] (Record.inHistory (EventShape.MovedFrom Zone.Battlefield)) " that left the battlefield under your control this turn",
@@ -252,7 +281,9 @@ counting number =
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
           voted (plural " vote" " votes"),
-          thisWay (\(one, many) -> Monad.guard (not (Foldable.null many)) *> [plural one many]),
+          thisWay " this way" (\(one, many) -> Monad.guard (not (Foldable.null many)) *> [plural one many]),
+          -- "Counter removed" to pay the cost.
+          Scope.rarely (thisWay "" (\(one, many) -> Monad.guard (List.isSuffixOf " removed" one) *> [plural one many])),
           blocking number,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) Chance.wins,
           counters (plural " counter on " " counters on "),
@@ -356,14 +387,14 @@ countersOver number =
         Oracle.Filter.Plural -> "counters"
       kind = Grammar.choice [Grammar.exactly noun Quantity.ObjectCountersOfAnyKind, Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) (Grammar.after CounterWord.counterKind (" " <> noun))]
       total = aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing)
-      held = Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts . Count.filter)) (objects Oracle.Filter.Plural)
+      held = Grammar.admitting (const (Foldable.any (\f -> Noun.isHeld f || whoseLast f) . Noun.conjuncts . Count.filter)) (objects Oracle.Filter.Plural)
    in Grammar.choice (fmap (\joint -> total (Grammar.both (Grammar.after kind joint) held)) [" on ", " among "])
 
 -- | "Card discarded this way", of what an instruction or a cost before did, in
--- the words given of those it goes by.
-thisWay :: ((String, String) -> [String]) -> Grammar Quantity.Quantity
-thisWay worded =
-  let named s = Grammar.choice (Foldable.concatMap (\((one, many), q) -> fmap (\w -> Grammar.exactly (w <> " this way") q) (worded (Text.unpack one, Text.unpack many))) (Scope.tallies s))
+-- the words given of those it goes by, and what follows them.
+thisWay :: String -> ((String, String) -> [String]) -> Grammar Quantity.Quantity
+thisWay end worded =
+  let named s = Grammar.choice (Foldable.concatMap (\((one, many), q) -> fmap (\w -> Grammar.exactly (w <> end) q) (worded (Text.unpack one, Text.unpack many))) (Scope.tallies s))
       heeded (q, after, rest) = (q, Scope.heeding q after, rest)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
@@ -397,10 +428,12 @@ wrought number =
       present whose f = Monad.guard (Foldable.elem whose (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete whose (Noun.conjuncts f)))
       ways d = do
         verb <- fmap Text.unpack (Scope.participles d)
-        let noun = Noun.filtered (Noun.phrase (if Scope.carded d then Noun.Card else Noun.Permanent) number)
+        -- CR 700.4.
+        let said = if verb == "died" then " that died this way" else " " <> verb <> " this way"
+            noun = Noun.filtered (Noun.phrase (if Scope.carded d then Noun.Card else Noun.Permanent) number)
             unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) noun
             held literal whose = Grammar.partial (Just . past whose) (present whose) (Grammar.after unheld (literal <> were <> verb <> " this way"))
-        [Grammar.after unheld (" " <> verb <> " this way"), held " you controlled" yours, held " they controlled" theirs]
+        Grammar.after unheld said : if verb == "died" then [] else [held " you controlled" yours, held " they controlled" theirs]
       of_ d g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = Grammar.parse (Grammar.partial (Just . done d) (const Nothing) g), Grammar.render = \s n -> foldMap (Grammar.render g s) (undone d n)}
       named s = Grammar.choice (Foldable.concatMap (\d -> fmap (of_ d) (ways d)) (Scope.wrought s))
       heeded n = Scope.heeding (Quantity.Count n)
@@ -540,6 +573,10 @@ voted noun =
 dying :: Noun.Conjunct -> Count
 dying = Record.inHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard))
 
+-- | Those that dealt combat damage to a player this turn (CR 608.2i).
+harming :: Noun.Conjunct -> Count
+harming = Record.inHistory (EventShape.SourceDealtDamage SourceDealtDamage.MkSourceDealtDamage {SourceDealtDamage.kind = Just DamageKind.Combat, SourceDealtDamage.recipients = Set.singleton (DamageRecipient.Player anyone)})
+
 -- | What a description of the dead says, but for whose they were, which is said
 -- in the past tense: "creature you controlled".
 dead :: Oracle.Filter.Number -> Grammar Noun.Conjunct
@@ -549,7 +586,30 @@ dead number = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.co
 -- power" (CR 208.1), "the greatest power among creatures you control", "your
 -- devotion to black" (CR 700.5).
 amount :: Grammar Quantity.Quantity
-amount = Grammar.choice [term, worked]
+amount = Grammar.choice [differing, term, worked]
+
+-- | "The difference", of the two numbers a condition before it set apart, and
+-- "the difference between its power and its toughness", whichever is the greater
+-- (CR 107.1b).
+differing :: Grammar Quantity.Quantity
+differing =
+  let literal = "the difference"
+      told s = Grammar.choice (foldMap (pure . Grammar.exactly literal) (Scope.difference s))
+      over (a, b) = Quantity.Arithmetic (Arithmetic.NonNegative (sum_ (a, Quantity.Arithmetic (Arithmetic.Negate b))))
+      apart (a, b) = sum_ (over (a, b), over (b, a))
+      match q = case q of
+        Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a (Quantity.Arithmetic (Arithmetic.Negate b))))))) _)) -> Just (a, b)
+        _ -> Nothing
+      -- "Its power and toughness".
+      tougher q = case q of
+        Quantity.Measure Measure.Power -> Just (Quantity.Measure Measure.Toughness)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot n) -> fmap (against slot) (tougher n)
+        _ -> Nothing
+      both_ = Grammar.partial (\a -> fmap ((,) a) (tougher a)) (\(a, b) -> Monad.guard (tougher a == Just b) *> Just a) (Grammar.after characteristic " and toughness")
+   in Grammar.choice
+        [ Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (told s) s t, Grammar.render = \s q -> Grammar.render (told s) s q},
+          Grammar.embed apart match (Grammar.before (literal <> " between ") (Grammar.choice [both_, Grammar.both term (Grammar.before " and " term)]))
+        ]
 
 -- | A number worked out from others (CR 107.1): "1 plus the number of artifacts
 -- you control", "3 minus the number of cards in their hand", "twice its power",
@@ -571,17 +631,45 @@ worked =
         [ twice,
           halved (Grammar.before "half " term),
           plus (Grammar.both number (Grammar.before " plus " either_)),
+          plus (Grammar.both Number.unsaid (Grammar.choice [Grammar.before " plus " number, Grammar.before " minus " fewer])),
           plus (Grammar.both number (Grammar.before " minus " (less term))),
           plus (Grammar.both left (Grammar.choice [Grammar.before " plus " (Grammar.choice [number, either_]), Grammar.before " minus " (Grammar.choice [fewer, less term])]))
         ]
 
 -- | Half of a number, and which way it is rounded (CR 107.1a).
 halved :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
-halved g =
+halved g = Grammar.partial (Just . fst) (\q -> Just (q, ())) (halvedOf (Grammar.partial (\q -> Just (q, ())) (Just . fst) g))
+
+-- | 'halved', of so many of something: "half X Food tokens, rounded up".
+halvedOf :: (Eq a) => Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
+halvedOf g =
   Grammar.embed
-    (\(q, rounding) -> Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}))
-    (\q -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just (n, rounding); _ -> Nothing)
+    (\((q, a), rounding) -> (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}), a))
+    (\(q, a) -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just ((n, a), rounding); _ -> Nothing)
     (Grammar.both g (Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]))
+
+-- | "Half X cards, rounded down", given the noun.
+halfX :: String -> Grammar Quantity.Quantity
+halfX noun = halved (Grammar.before "half " (Grammar.after Number.x (" " <> noun)))
+
+-- | "The greatest number of creatures a player controls", "of creatures you
+-- control that have a creature type in common".
+crowded :: Grammar Quantity.Quantity
+crowded =
+  let greatest relation = Record.over (PlayerRef.Relative relation) (Filter.And []) . Aggregation.Greatest
+      theirs = Filter.HeldByRecipient Holder.Controller
+      each relation f = greatest relation (Quantity.Count (members Zone.Battlefield anyone (Noun.conjunction (Noun.conjuncts f <> [theirs]))))
+      unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
+      match q = case q of
+        Quantity.Count c | Aggregation.Greatest (Quantity.Count n) <- Count.aggregation c -> Just (Noun.conjunction (List.delete theirs (Noun.conjuncts (Count.filter n))))
+        _ -> Nothing
+      held (relation, words_) = Grammar.embed (each relation) match (Grammar.after unheld words_)
+   in Grammar.before "the greatest number of " . Grammar.choice $
+        [ aggregated (const (Aggregation.MostSharing Trait.CreatureType)) (\a -> Monad.guard (a == Aggregation.MostSharing Trait.CreatureType)) (Grammar.partial (Just . (,) ()) (Just . snd) (Grammar.after (objects Oracle.Filter.Plural) " that have a creature type in common")),
+          held (PlayerRelation.AnyPlayer, " a player controls"),
+          held (PlayerRelation.Opponent, " an opponent controls"),
+          Grammar.exactly "cards an opponent has drawn this turn" (greatest PlayerRelation.Opponent (Record.drawn PlayerRef.Candidate))
+        ]
 
 -- | A number read straight off the game.
 term :: Grammar Quantity.Quantity
@@ -598,7 +686,7 @@ term =
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
           (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
    in Grammar.choice
-        [ thisWay (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
+        [ thisWay " this way" (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
           Grammar.embed (\slot -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount))) (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount)) -> Just slot; _ -> Nothing) (Grammar.before "the number of colors " (Grammar.after theSpell " is")),
           spentTogether,
@@ -608,6 +696,7 @@ term =
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
           foremost,
+          crowded,
           extreme,
           Grammar.before "the amount of " (brought Scope.Whole),
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),

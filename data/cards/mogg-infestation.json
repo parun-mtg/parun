@@ -34,7 +34,7 @@
                     "value": {
                       "permanents": {
                         "type": "Died",
-                        "value": "destroyed"
+                        "value": "died"
                       },
                       "ref": {
                         "type": "EachMatching",
@@ -59,54 +59,63 @@
                     }
                   },
                   {
-                    "type": "ForEach",
+                    "type": "Create",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Create",
-                          "value": {
-                            "card": {
-                              "faces": [
-                                {
-                                  "colorIndicator": [
-                                    "Red"
-                                  ],
-                                  "name": "Goblin Token",
-                                  "power": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  },
-                                  "toughness": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  },
-                                  "typeLine": {
-                                    "subtypes": [
-                                      "Goblin"
-                                    ],
-                                    "types": [
-                                      "Creature"
-                                    ]
-                                  }
-                                }
-                              ]
-                            },
-                            "creator": {
-                              "type": "InSlot",
-                              "value": "target"
-                            },
-                            "quantity": {
+                      "card": {
+                        "faces": [
+                          {
+                            "colorIndicator": [
+                              "Red"
+                            ],
+                            "name": "Goblin Token",
+                            "power": {
                               "type": "Literal",
-                              "value": 2
+                              "value": 1
+                            },
+                            "toughness": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Goblin"
+                              ],
+                              "types": [
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "creator": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "quantity": {
+                        "type": "Times",
+                        "value": {
+                          "factor": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "died"
+                              }
                             }
                           }
                         }
-                      ],
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "destroyed"
-                      },
-                      "slot": "victim"
+                      }
                     }
                   }
                 ]

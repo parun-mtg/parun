@@ -60,33 +60,16 @@
                 },
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "Mill",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Mill",
-                          "value": {
-                            "player": {
-                              "type": "InSlot",
-                              "value": "opponent"
-                            },
-                            "quantity": {
-                              "type": "Literal",
-                              "value": 8
-                            }
-                          }
-                        }
-                      ],
-                      "ref": {
-                        "type": "Players",
-                        "value": {
-                          "players": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          }
-                        }
+                      "player": {
+                        "type": "Relative",
+                        "value": "Opponent"
                       },
-                      "slot": "opponent"
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 8
+                      }
                     }
                   }
                 ]
@@ -111,61 +94,43 @@
                 },
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "Mill",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Mill",
-                          "value": {
-                            "player": {
-                              "type": "InSlot",
-                              "value": "opponent"
-                            },
-                            "quantity": {
-                              "type": "Quotient",
-                              "value": {
-                                "divisor": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "quantity": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "And",
-                                      "value": []
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "InSlot",
-                                          "value": "opponent"
-                                        },
-                                        "zone": "Library"
-                                      }
-                                    }
-                                  }
-                                },
-                                "rounding": "Up"
+                      "player": {
+                        "type": "Relative",
+                        "value": "Opponent"
+                      },
+                      "quantity": {
+                        "type": "Quotient",
+                        "value": {
+                          "divisor": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Candidate"
+                                  },
+                                  "zone": "Library"
+                                }
                               }
                             }
-                          }
+                          },
+                          "rounding": "Up"
                         }
-                      ],
-                      "ref": {
-                        "type": "Players",
-                        "value": {
-                          "players": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          }
-                        }
-                      },
-                      "slot": "opponent"
+                      }
                     }
                   }
                 ]

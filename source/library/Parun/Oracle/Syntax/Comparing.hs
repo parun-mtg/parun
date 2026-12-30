@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Syntax.Scope
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -22,6 +23,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 
@@ -33,6 +35,22 @@ compares q comparison k = Condition.Compares (Compares.MkCompares q comparison (
 -- | So much or more of what a rule counts.
 least :: Integer -> Quantity.Quantity -> Condition.Condition
 least k q = compares q Comparison.AtLeast k
+
+-- | How far apart the two numbers of a condition are, where it is that one is
+-- less than the other: "if you have fewer than seven cards in hand".
+difference :: Condition.Condition -> Maybe Quantity.Quantity
+difference c =
+  let minus a b = Just (Count.sum_ (a, Quantity.Arithmetic (Arithmetic.Negate b)))
+   in case c of
+        Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)) -> minus (Quantity.Literal (k + 1)) q
+        Condition.Compares (Compares.MkCompares q Comparison.LessThan k) -> minus k q
+        Condition.Compares (Compares.MkCompares q Comparison.GreaterThan k) -> minus q k
+        Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus k (Quantity.Literal 1))))) -> minus q k
+        _ -> Nothing
+
+-- | A condition after which "the difference" is that of its numbers.
+parting :: Grammar Condition.Condition -> Grammar Condition.Condition
+parting = Reference.noting (\c s -> s {Syntax.Scope.difference = difference c})
 
 -- | The number a condition of the words around it asks for.
 threshold :: (Integer -> Condition.Condition) -> Grammar Integer -> Grammar Condition.Condition

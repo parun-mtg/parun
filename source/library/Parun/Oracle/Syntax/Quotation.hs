@@ -17,6 +17,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Damage as Damage
@@ -333,7 +334,7 @@ triggered payload =
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Comparing.parting . Grammar.choice $ [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
       -- Not of the first instruction, whose "if" a trigger's own words end with.
       ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
       -- "Do this" is of the first instruction, which may be declined (CR 603.2h).

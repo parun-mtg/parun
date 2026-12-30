@@ -139,6 +139,7 @@ topCards whose =
         Grammar.choice
           [ Grammar.exactly "the top card of " (Quantity.Literal 1),
             Grammar.before "the top " (Grammar.after several " cards of "),
+            Grammar.before "the top " (Grammar.after (Number.stepped Number.unsaid) " cards of "),
             Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of "
           ]
    in Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose)

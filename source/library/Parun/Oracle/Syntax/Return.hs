@@ -430,6 +430,7 @@ returns :: PlayerRef.PlayerRef -> Grammar Effect
 returns who =
   let scoped = case who of
         PlayerRef.Relative relation -> [related relation]
+        PlayerRef.EachInSlot slot -> [ZoneScope.InSlot slot]
         _ -> []
       chosen graveyards = do
         n <- numbers
@@ -483,6 +484,8 @@ putting r =
         _ -> []
    in case r of
         ObjectRef.EachCardInGraveyard e -> holders (EachCardInGraveyard.graveyards e)
+        -- Each of several, in a graveyard of their own.
+        ObjectRef.ChosenCardInGraveyard c | ZoneScope.InSlot slot <- ChosenCardInGraveyard.players c, ChosenCardInGraveyard.chooser c == Chooser.EachInScope -> [PlayerRef.EachInSlot slot]
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
         ObjectRef.EachCardInExiledPile _ -> [PlayerRef.Relative PlayerRelation.AnyPlayer]
         _ -> []

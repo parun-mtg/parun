@@ -3595,6 +3595,64 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       )
       "each other creature"
 
+  Spec.it s "reads halves, differences and what is done for each player, color or type" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Discard any number of cards, then draw that many cards plus one.",
+        "Each player discards all the cards in their hand, then draws that many cards minus one.",
+        "If you have fewer than seven cards in hand, draw cards equal to the difference.",
+        "If target opponent has more cards in hand than you, draw cards equal to the difference.",
+        "Target opponent loses life equal to the difference between target creature's power and its toughness.",
+        "Target opponent loses life equal to the difference between target creature's power and toughness.",
+        "Draw half X cards, rounded down.",
+        "You gain half X life, rounded down.",
+        "You get half X rad counters, rounded up.",
+        "Create half X Food tokens, rounded up.",
+        "~ deals half X damage, rounded down, to any target, and half X damage, rounded up, to you.",
+        "Any number of target players each mill half their library, rounded down.",
+        "Target opponent discards half the cards in their hand, rounded down.",
+        "Each opponent sacrifices half the creatures they control of their choice, rounded up.",
+        "Sacrifice half the lands you control, rounded down.",
+        "Look at the top X plus one cards of your library. Put one of them into your hand and the rest into your graveyard.",
+        "Create a Treasure token for each creature you controlled that dealt combat damage to a player this turn.",
+        "Create a Treasure token for each nontoken creature you controlled that died this turn.",
+        "Draw a card for each card in your hand with mana value 4 or greater.",
+        "Draw a card for each spell you've cast this turn other than the first.",
+        "Draw a card for each creature target player controls, then draw a card for each creature another target player controls.",
+        "Draw a card for each counter among creatures target player controls.",
+        "~ deals damage to each player equal to twice the number of creatures that player controls with flying.",
+        "You gain life equal to the number of cards with a cycling ability in your graveyard.",
+        "You gain life equal to the greatest number of creatures you control that have a creature type in common.",
+        "You gain life equal to the greatest number of creatures a player controls.",
+        "You gain life equal to the greatest number of artifacts an opponent controls.",
+        "You gain life equal to the greatest number of cards an opponent has drawn this turn.",
+        "Destroy all nonblack creatures. ~ deals X plus 3 damage to you, where X is the number of creatures that died this way.",
+        "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+        "Destroy all creatures. If a creature died this way, draw a card.",
+        "Choose target artifact creature you control. For each creature chosen this way, create a token that's a copy of it.",
+        "Choose each artifact creature you control. For each creature chosen this way, create a token that's a copy of it.",
+        "For each color, return up to one target creature card of that color from your graveyard to your hand.",
+        "For each permanent type, return up to one card of that type from your graveyard to the battlefield. You lose 3 life for each card returned this way.",
+        "Reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.",
+        "Reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.",
+        "For each player, choose friend or foe. Each friend discards all cards from their hand, then draws that many cards plus one. ~ deals damage to each foe equal to the number of cards in their hand.",
+        "For each player, choose friend or foe. Each friend returns a creature card from their graveyard to their hand. Each foe sacrifices a creature of their choice.",
+        "For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the battlefield under your control.",
+        "For each player, choose a creature that player controls. Each player sacrifices all creatures they control not chosen this way.",
+        "For each player, choose a creature with power 2 or less that player controls. Then destroy all creatures except creatures chosen this way.",
+        "For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker. Then each player sacrifices all other nonland permanents they control.",
+        "For each player, you choose a creature that player controls. Then each player sacrifices all other creatures they control that don't share a creature type with the chosen creature they control."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "When ~ enters, put a number of +1/+1 counters equal to ~'s power on up to one other target creature.",
+        "At the beginning of your upkeep, if you have fewer than seven cards in hand, draw cards equal to the difference.",
+        "{1}, Remove X ki counters from ~: For each counter removed, ~ gets +2/+0 until end of turn.",
+        "{B}{B}, Pay half your life, rounded up: Destroy target nonblack creature."
+      ]
+
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
         rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
