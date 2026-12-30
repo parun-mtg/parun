@@ -1805,6 +1805,8 @@ castingAs soonest =
       off f = Monad.guard (Foldable.elem battlefield (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete battlefield (Noun.conjuncts f)))
       asking literal f = Grammar.exactly literal ([f], (everyTurn, Nothing))
       -- "It" is then the source, or no one thing, and "that spell" the spell.
+      -- "Those creatures", the ones the spell targets.
+      onThose f s = s {Scope.gathered = Just (Noun.conjunction (Filter.IsBound (SlotName.MkSlotName (Text.pack "thatSpellsTargets")) : Noun.conjuncts f))}
       aimed it = Befalling.noting (\s -> s {Scope.antecedent = it, Scope.befallen = [Trigger.castSpell]})
       during literal relation = Grammar.exactly literal ([], (TurnScope.PlayersTurn (PlayerRef.Relative relation), Nothing))
       from literal extra zone = Grammar.exactly literal (extra, (everyTurn, Just zone))
@@ -1836,7 +1838,7 @@ castingAs soonest =
               Grammar.partial
                 (\f -> Just ([Filter.TargetsMatching (onto f)], (everyTurn, Nothing)))
                 (\(fs, rest) -> case fs of [Filter.TargetsMatching f] | rest == (everyTurn, Nothing) -> off f; _ -> Nothing)
-                (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Scope.rarely (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
+                (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Reference.noting onThose (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
             aimed [] $
               Grammar.partial
                 (\f -> Just ([f], (everyTurn, Nothing)))

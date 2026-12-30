@@ -175,6 +175,8 @@ stated =
     Combat.required,
     Combat.elided,
     Grammar.only Combat.obstructed,
+    Grammar.only (Combat.dispatched quotation),
+    Grammar.only Combat.homing,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     Grammar.only Voting.vote,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
@@ -262,6 +264,7 @@ commands mood =
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
     Grammar.only Library.returned,
+    Library.joined,
     Grammar.only Return.divided,
     Grammar.only (Hand.choose (mood == Mood.Offered)),
     Grammar.only Hand.plucked,
@@ -505,6 +508,7 @@ units place =
         spanning 4 (settled (Status.elected place 4)),
         spanning 5 (settled (Status.elected place 5)),
         (spanning 2 (accepted place)) {branched = True},
+        (spanning 2 (settled (Sentence.two optional (Conditional.offering place optional)))) {branched = True},
         spanning 2 . settled . Grammar.choice $
           [ Conditional.instead False sentence,
             Conditional.otherwise_ False place sentence

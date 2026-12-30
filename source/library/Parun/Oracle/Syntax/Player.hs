@@ -62,6 +62,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -346,6 +347,13 @@ performed quotation person who =
           (\(e, slot) -> case e of Effect.Create c | Foldable.null (Create.also c), Create.quantity c == Quantity.Literal 1 -> Just (Effect.Create (attachedTo (Just (EntryHost.Specified slot)) c)); _ -> Nothing)
           (\e -> case e of Effect.Create c | Just (EntryHost.Specified slot) <- EntryRiders.attachedTo (Create.riders c) -> Just (Effect.Create (attachedTo Nothing c), slot); _ -> Nothing)
           (Grammar.mentioning " attached to " (Grammar.both created Attaching.entering))
+      -- "That's blocking target creature attacking you" (CR 509.4).
+      guarding =
+        Grammar.partial
+          (\(e, slot) -> case e of Effect.Create c | Maybe.isNothing (EntryRiders.attacking (Create.riders c)) -> Just (Effect.Create (against (Just (EntryBlock.Specified slot)) c)); _ -> Nothing)
+          (\e -> case e of Effect.Create c | Just (EntryBlock.Specified slot) <- EntryRiders.blocking (Create.riders c) -> Just (Effect.Create (against Nothing c), slot); _ -> Nothing)
+          (Grammar.mentioning " blocking " (Grammar.both created (Grammar.before " that's blocking " (Grammar.choice [Reference.fought, Reference.targetPermanent Oracle.Filter.Singular]))))
+      against attacker c = c {Create.riders = (Create.riders c) {EntryRiders.blocking = attacker}}
       attachedTo host c = c {Create.riders = (Create.riders c) {EntryRiders.attachedTo = host}}
       -- CR 508.4.
       charging =
@@ -383,7 +391,7 @@ performed quotation person who =
           Searching.conceded person who,
           Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
-          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
+          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted, guarding])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
           Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Grammar.only (Minting.minting (Reference.forgetting (Copying.mirrored quotation who)))]),

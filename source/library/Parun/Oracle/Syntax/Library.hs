@@ -187,6 +187,24 @@ facesDown who =
           Reference.noting (\_ -> named (Just (topOf 1))) (Grammar.exactly (verb who "cloak" <> "the top card of " <> their who "library") cloaked)
         ]
 
+-- | "Put ~ and each creature it's blocking on top of their owners' libraries,
+-- then those players shuffle" (CR 701.24a).
+joined :: Grammar [Effect]
+joined =
+  let make r =
+        [ held (Just movedSlot) (Pile.putting r (Zone.Library, (TapState.Untapped, LibraryPlacement.Stated LibraryPosition.Top))),
+          Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (movedSlot :| []))
+        ]
+      match es = case es of
+        Effect.MoveToZone m : _ | ObjectRef.AllOf (a :| [b]) <- MoveToZone.ref m -> Just (a, b)
+        _ -> Nothing
+      other = Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Singular), Reference.every "each " Oracle.Filter.Singular]
+      shuffled = Grammar.choice [Grammar.word ", then those players shuffle", Scope.rarely (Grammar.word ", then those players shuffle their libraries")]
+   in Reference.forgetting
+        . Grammar.embed (\(a, b) -> make (ObjectRef.AllOf (a :| [b]))) match
+        . Grammar.partial (Just . fst) (\r -> Just (r, ()))
+        $ Grammar.both (Grammar.before "put " (Grammar.after (Grammar.both (Grammar.after (Reference.inSlot Reference.source) " and ") other) " on top of their owners' libraries")) shuffled
+
 -- | "Shuffle ~ into its owner's library", "put target creature into its owner's
 -- library second from the top".
 returned :: Grammar Effect
