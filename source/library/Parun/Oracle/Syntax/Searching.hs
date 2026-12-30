@@ -29,6 +29,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
@@ -38,6 +39,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -142,6 +144,34 @@ conceded person who =
       rests = Grammar.spelled [(Text.pack "into your hand. then shuffle", (Zone.Hand, TapState.Untapped)), (Text.pack "onto the battlefield tapped, then shuffle", (Zone.Battlefield, TapState.Tapped))]
    in Reference.forgetting . Grammar.partial (Just . make) match $
         Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
+
+-- | "Search your library for a creature or land card and reveal it. Put it onto the
+-- battlefield tapped if it's a land card. Otherwise, put it into your hand. Then
+-- shuffle" (CR 701.23a).
+sorted :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
+sorted person who =
+  let slot = SlotName.MkSlotName (Text.pack "found")
+      stays = (SearchDestination.Reveal, Map.empty)
+      shown _ _ shuffling number = Grammar.partial (const (Just stays)) (\d -> Monad.guard (d == stays)) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Singular) *> [Grammar.word " and reveal it"]))
+      laid zone status f = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = f}) of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
+        e -> e
+      make (e, (status, f)) = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}, laid Zone.Battlefield status f, laid Zone.Hand TapState.Untapped (Filter.Not f), Effect.Shuffle who]
+        _ -> [e]
+      match es = case es of
+        [Effect.Search x, Effect.MoveToZone m, _, _]
+          | ObjectRef.EachCardFromAmong c <- MoveToZone.ref m,
+            whole <- (Effect.Search x {Search.slot = Nothing}, (EntryRiders.tapped (MoveToZone.riders m), EachCardFromAmong.filter c)),
+            make whole == es ->
+              Just whole
+        _ -> Nothing
+      status_ = Grammar.choice [Grammar.exactly " tapped" TapState.Tapped, Grammar.exactly "" TapState.Untapped]
+      literal = Grammar.embed Operand.Literal (\o -> case o of Operand.Literal n -> Just n; _ -> Nothing) Grammar.digits
+      asked = Grammar.choice [Grammar.before "it's " (Syntax.Cost.articled Noun.Card), Grammar.before "its " (Noun.comparedBy " is " literal)]
+      ends = anyOf ["then shuffle"] ["if you search your library this way, shuffle"]
+   in Grammar.mentioning ". otherwise, put it into your hand. " . Reference.forgetting . Grammar.partial (Just . make) match $
+        Grammar.both (seeking person who shown) (Grammar.before ". put it onto the battlefield" (Grammar.both status_ (Grammar.before " if " (Grammar.partial (Just . fst) (\f -> Just (f, ())) (Grammar.both asked (inTurn [Grammar.word ". otherwise, put it into your hand. ", ends]))))))
 
 -- | A search, given what becomes of the cards it finds.
 seeking :: Mood.Person -> PlayerRef.PlayerRef -> ((String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar (SearchDestination.SearchDestination, Laden)) -> Grammar Effect
