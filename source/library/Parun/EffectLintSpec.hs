@@ -132,6 +132,8 @@ import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSides as ControlSides
@@ -2348,6 +2350,30 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
     Spec.assertBool s (not (Foldable.null asked)) "no card conjures one by name"
     Spec.assertEqWith s "conjured, but no pool card" (filter (not . Foldable.null . snd) (fmap (fmap (filter (\name -> Set.notMember name known))) asked)) []
+  -- Unprinted: several cards picked by choice from a spellbook, picked for the
+  -- battlefield, or picked from the card reference. Resolve.Arms.Objects.conjure
+  -- draws only a spellbook's random cards apart (Giant Secrets); a draft
+  -- repeated is a pick each (Parun.Types.Conjure.drafted).
+  Spec.it s "no card conjures several picked cards but random or drafted spellbook cards off the battlefield" $ do
+    let several :: Effect.Effect card ability -> Bool
+        several effect = case effect of
+          Effect.Conjure x | Conjure.quantity x /= Conjure.defaultQuantity -> case Conjure.cards x of
+            ConjureCards.Written written -> Foldable.length written > 1 && (onBattlefield (Conjure.destination x) || (Conjure.selection x == CardSelection.ByChoice && not (Conjure.drafted x)))
+            ConjureCards.Duplicate _ -> False
+            ConjureCards.Reference _ -> True
+          _ -> False
+        onBattlefield destination = case destination of
+          ConjureDestination.Battlefield _ -> True
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any several . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "several picks are random or drafted, off the battlefield" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: a doctored Giant Secrets offends each way, and as printed does not.
+    let doctored cards selection destination = Effect.Conjure (Conjure.MkConjure (Quantity.Type.Literal 2) cards selection False destination Nothing (PlayerRef.Relative PlayerRelation.You))
+        spellbook = ConjureCards.Written (() NonEmpty.:| [()])
+    Spec.assertBool s (several (doctored spellbook CardSelection.ByChoice ConjureDestination.Hand)) "two cards of your choice offend"
+    Spec.assertBool s (several (doctored spellbook CardSelection.AtRandom (ConjureDestination.Battlefield ConjureEntry.defaultValue))) "two onto the battlefield offend"
+    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
+    Spec.assertBool s (not (several (doctored spellbook CardSelection.AtRandom ConjureDestination.Hand))) "two random spellbook cards do not"
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
   -- so it is one part over an Or. Parts sharing a card type are left alone:
@@ -6387,11 +6413,12 @@ valuesUnder :: String -> [Pair.Pair Value.Value] -> [Value.Value]
 valuesUnder key = fmap Pair.value . filter ((== Text.pack key) . String.unwrap . Pair.name)
 
 -- How many objects satisfying `offends` an encoding holds where a resolving
--- ability reads them. A static ability an effect gives is read afterwards.
+-- ability reads them. A static ability an effect gives is read afterwards, as is
+-- what a card it conjures says (Giant Secrets' Aether Tunnel).
 resolvingReads :: ([Pair.Pair Value.Value] -> Bool) -> Value.Value -> Int
 resolvingReads offends =
   let resolves = fmap Text.pack ["intervening", "modes"]
-      stands = fmap Text.pack ["duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
+      stands = fmap Text.pack ["combatRestrictions", "duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
       go resolving v = case v of
         Value.Array a -> Foldable.sum (fmap (go resolving) (Array.unwrap a))
         Value.Object o ->
