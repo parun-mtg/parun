@@ -148,7 +148,7 @@ laden held kindOf =
   Grammar.embed
     (\(((comparison, k), kind), _) -> Comparing.compares (held kind) comparison k)
     (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> fmap (\kind -> (((comparison, k), kind), Target.selfSlot)) (kindOf q); _ -> Nothing)
-    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after CounterWord.quantifier " ") CounterWord.counterKind) " counters on ") Reference.source))
+    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after CounterWord.quantifier " ") CounterWord.counterKind) " counters on ") (Grammar.choice [Reference.source, Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it")])))
 
 -- | "Its power is 4 or greater" as the source's own number.
 bare :: Grammar Condition.Condition
@@ -581,6 +581,10 @@ standing ofSource sourceStatus =
           total "toughness" Measure.Toughness,
           Grammar.exactly "you have more cards in hand than each opponent" fuller,
           Comparing.compared manaValues (Grammar.before "there are " (Grammar.closed CounterWord.quantifier " mana values among cards in your graveyard")),
+          Grammar.partial
+            (\((comparison, k), q) -> Just (Comparing.compares q comparison k))
+            (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> Just ((comparison, k), q); _ -> Nothing)
+            (Grammar.before "there are " (Grammar.both (Grammar.closed CounterWord.quantifier " ") Count.heaped)),
           attached "equipped" Subtype.Equipment,
           attached "enchanted" Subtype.Aura,
           Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
@@ -821,11 +825,15 @@ bearing existing =
       anyKind = Grammar.choice [Grammar.exactly "counters" (Quantity.ObjectCountersOfAnyKind, (Comparison.AtLeast, 1)), Grammar.exactly "one or more counters" (Quantity.ObjectCountersOfAnyKind, (Comparison.AtLeast, 1)), Grammar.exactly "a counter" (Quantity.ObjectCountersOfAnyKind, (Comparison.AtLeast, 1))]
       ones = Grammar.partial (\q -> Just (q, (Comparison.AtLeast, 1))) (\(q, n) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just q) (Grammar.before "one or more " (Grammar.closed kinds " counters"))
       amounts = Grammar.choice [single, many, ones, anyKind]
+      -- "It doesn't have a flying counter on it".
+      none :: Grammar (Quantity.Quantity, (Comparison.Comparison, Integer))
+      none = Grammar.partial (\(q, n) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just (q, (Comparison.Exactly, 0))) (\(q, n) -> Monad.guard (n == (Comparison.Exactly, 0)) *> Just (q, (Comparison.AtLeast, 1))) single
       it = Reference.lastKnown (Reference.pronoun "it")
       self = Reference.noting (\slot s -> s {Syntax.Scope.antecedent = slot : filter (/= slot) (Syntax.Scope.antecedent s), Syntax.Scope.plural = False}) (Grammar.exactly Reference.self Target.selfSlot)
       flipped = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b))
    in Grammar.embed make match . Grammar.choice $
         [ Grammar.both (Grammar.closed self " has ") (Grammar.closed amounts " on it"),
+          Syntax.Scope.rarely (Grammar.both (Grammar.closed (Grammar.choice [self, it]) " doesn't have ") (Grammar.closed none " on it")),
           Grammar.both (Grammar.closed it " has ") (Grammar.closed amounts " on it"),
           Grammar.both (Grammar.closed it " had ") (Grammar.closed amounts " on it"),
           Syntax.Scope.rarely (Grammar.both (Grammar.closed (Reference.lastKnown Reference.that) " had ") (Grammar.closed amounts " on it")),

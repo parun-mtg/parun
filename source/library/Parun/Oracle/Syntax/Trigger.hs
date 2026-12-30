@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
+import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -50,6 +51,7 @@ import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackMeasure as AttackMeasure
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
@@ -65,6 +67,7 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
@@ -74,6 +77,7 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlDirection as ControlDirection
+import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -100,6 +104,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipOutcome as FlipOutcome
@@ -198,6 +203,7 @@ condition =
       Grammar.before "When " lacking,
       Grammar.before "When " filled,
       Grammar.before "When " standing,
+      Befalling.opening "Whenever " "When " overfull,
       exerting,
       Befalling.befalling (Befalling.noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
     ]
@@ -232,6 +238,11 @@ conjoined g =
             silent = Scope.antecedent b == Scope.antecedent s
             same :: (Eq x) => (Scope.Scope -> Maybe x) -> Maybe x
             same f = if f a == f b then f a else Nothing
+            -- One object in a slot of each event's own: "enchanted creature
+            -- becomes tapped or is dealt damage, destroy it".
+            whichever = case (Scope.antecedent a, Scope.antecedent b) of
+              ([x], [y]) | x /= y, not (itself [x, y]) -> [x, y]
+              _ -> []
             antecedent
               | itself (Scope.antecedent a) && (silent || itself (Scope.antecedent b)) = [Target.selfSlot]
               | otherwise = filter (\slot -> Foldable.elem slot (Scope.antecedent b)) (Scope.antecedent a)
@@ -241,7 +252,10 @@ conjoined g =
                 Scope.person = same Scope.person,
                 Scope.whom = same Scope.whom,
                 Scope.defending = same Scope.defending,
-                Scope.much = same Scope.much
+                Scope.much = same Scope.much,
+                Scope.called = filter (\noun -> Foldable.elem noun (Scope.called b)) (Scope.called a),
+                Scope.worded = filter (\w -> Foldable.elem w (Scope.worded b)) (Scope.worded a),
+                Scope.joint = whichever
               }
       lowered t = Text.toLower (Text.take 1 t) <> Text.drop 1 t
       -- "~ or another creature enters" says both, one verb being of each.
@@ -249,31 +263,53 @@ conjoined g =
         _ : article : _ | article == Text.pack "another" -> Text.isSuffixOf (Text.unwords (drop 2 (Text.words a))) b
         _ -> False
       also = Text.pack " and "
+      -- Whom an event is of, which the second need not say again: "an opponent
+      -- discards a card or mills one or more cards".
+      subjects s = fmap (<> Text.pack " ") (fmap Text.pack [Reference.self, "you", "an opponent", "a player", "another player", "enchanted player"] <> Scope.host s)
+      openers = [Text.pack "whenever ", Text.pack "when "]
+      -- Not "~ or another creature".
+      alone rest = not (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) rest) ["or ", "and "])
+      subjectOf s t = Maybe.listToMaybe (Maybe.mapMaybe (\who -> foldMap (\w -> fmap ((,) who) (Monad.mfilter alone (Text.stripPrefix (w <> who) t))) openers) (subjects s))
+      -- Not where an event read whole takes in as many of the words: "~ blocks or
+      -- becomes blocked by a creature".
+      fewer :: [(Bool, (TriggerCondition.TriggerCondition, Scope.Scope, Text.Text))] -> [(TriggerCondition.TriggerCondition, Scope.Scope, Text.Text)]
+      fewer found =
+        let whole_ = Maybe.mapMaybe (\(short, (_, _, rest)) -> if short then Nothing else Just (Text.length rest)) found
+         in Maybe.mapMaybe (\(short, r@(_, _, rest)) -> if short && Foldable.any (<= Text.length rest) whole_ then Nothing else Just r) found
       -- "You cast a black spell or a Swamp you control enters", the second event
       -- with no "whenever" of its own.
       or_ = Text.pack " or "
       opener = Text.pack "whenever "
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
-          Grammar.parse = \s t -> do
+          Grammar.parse = \s t -> Attempt.among fewer $ do
             (a, s1, t1) <- Grammar.parse g s t
-            pure (a, s1, t1) <> do
-              told <-
-                (Attempt.strip also t1 >>= \t2 -> Attempt.each (if Foldable.elem Target.selfSlot (Scope.antecedent s1) then named t2 else [t2]))
-                  <> fmap (opener <>) (Attempt.strip or_ t1)
+            pure (False, (a, s1, t1)) <> do
+              (short, told) <-
+                fmap ((,) False) (Attempt.strip also t1 >>= \t2 -> Attempt.each (if Foldable.elem Target.selfSlot (Scope.antecedent s1) then named t2 else [t2]))
+                  <> fmap ((,) False . (opener <>)) (Attempt.strip or_ t1)
+                  <> foldMap (\(who, _) -> fmap (\t2 -> (True, opener <> who <> t2)) (Attempt.strip or_ t1)) (subjectOf s t)
               (b, s2, t3) <- Grammar.parse g s told
               Monad.guard (not (state a || state b))
-              pure (TriggerCondition.AnyOf (events a <> events b), joint s s1 s2, t3),
+              pure (short, (TriggerCondition.AnyOf (events a <> events b), joint s s1 s2, t3)),
           Grammar.render = \s c ->
             Grammar.render g s c <> do
               n <- [1 .. Foldable.length (events c) - 1]
               let (first, second) = splitAt n (events c)
-              (t1, s1) <- Grammar.render g s (whole first)
-              (t2, s2) <- Grammar.render g s (whole second)
-              Monad.guard (not (likewise t1 t2))
-              let apart = if Foldable.elem Target.selfSlot (Scope.antecedent s1) then unnamed (lowered t2) else [lowered t2]
-              t3 <- fmap (also <>) apart <> foldMap (pure . (or_ <>)) (Text.stripPrefix opener (lowered t2))
-              pure (t1 <> t3, joint s s1 s2)
+                  -- The subject said once, the first opening as the second would.
+                  short = do
+                    (t2, s2) <- Grammar.render g s (whole second)
+                    (t1, s1) <- Grammar.render g s (whole first)
+                    (who, rest) <- foldMap pure (subjectOf s (lowered t2))
+                    Monad.guard (Text.takeWhile (/= ' ') t1 == Text.takeWhile (/= ' ') t2 && fmap fst (subjectOf s (lowered t1)) == Just who)
+                    pure (t1 <> or_ <> rest, joint s s1 s2)
+              short <> do
+                (t1, s1) <- Grammar.render g s (whole first)
+                (t2, s2) <- Grammar.render g s (whole second)
+                Monad.guard (not (likewise t1 t2))
+                let apart = if Foldable.elem Target.selfSlot (Scope.antecedent s1) then unnamed (lowered t2) else [lowered t2]
+                t3 <- fmap (also <>) apart <> foldMap (pure . (or_ <>)) (Text.stripPrefix opener (lowered t2))
+                pure (t1 <> t3, joint s s1 s2)
         }
 
 -- | A step of the turn of players so related to you.
@@ -292,13 +328,15 @@ header intervening =
               [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (moving c && Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
                 (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
                 (const Nothing, unbounded During),
-                (const Nothing, unbounded Fighting)
+                (const Nothing, unbounded Fighting),
+                (const Nothing, unbounded Main)
               ]
               ( Grammar.both (Grammar.choice [qualified, condition]) $
                   Grammar.choice
                     [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) intervening),
                       Grammar.exactly " during your turn, " (Left During),
                       Grammar.exactly " during combat, " (Left Fighting),
+                      Grammar.exactly " during your main phase, " (Left Main),
                       Grammar.exactly " for the first time each turn, " (Left First)
                     ]
               ),
@@ -370,6 +408,7 @@ qualified =
 data Bound
   = During
   | Fighting
+  | Main
   | First
   deriving (Eq, Show)
 
@@ -383,6 +422,7 @@ bounded c bound = case bound of
   Fighting -> case c of
     TriggerCondition.SpellCast t -> Just (TriggerCondition.SpellCast t {SpellCast.phase = Just PhaseSelector.CombatPhase}, Nothing)
     _ -> Monad.guard (gateable c) *> Just (c, Just duringCombat)
+  Main -> Monad.guard (Foldable.all gateable (case c of TriggerCondition.AnyOf cs -> cs; _ -> [c])) *> Just (c, Just duringMain)
   First -> fmap (flip (,) Nothing) (counting TriggerFrequency.FirstTimeEachTurn c)
 
 -- | The event before 'bounded' made it so, if it did.
@@ -393,6 +433,7 @@ unbounded bound whole@(c, gate) =
         Fighting -> case c of
           TriggerCondition.SpellCast t -> Just (TriggerCondition.SpellCast t {SpellCast.phase = Nothing})
           _ -> Nothing
+        Main -> Nothing
         First -> counting TriggerFrequency.EveryTime c
       before = if Maybe.isJust gate then Just c else plain
    in fmap (\b -> (b, Left bound)) (Monad.mfilter ((== Just whole) . flip bounded bound) before)
@@ -410,6 +451,10 @@ gateable c = case c of
 
 duringCombat :: Condition.Condition
 duringCombat = Condition.During (DuringPhase.MkDuringPhase PhaseSelector.CombatPhase (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+
+-- | "During your main phase", either of them (CR 505.1).
+duringMain :: Condition.Condition
+duringMain = Condition.Any (fmap (\p -> Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))) [Phase.PrecombatMain, Phase.PostcombatMain])
 
 -- | An event's turns, where it has a field for them.
 scoped :: TurnScope.TurnScope -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
@@ -451,17 +496,73 @@ gated =
         Befalling.departing Trigger.departedPermanent . Befalling.describing [Target.becameSlot] $
           Grammar.after (Cost.articled Noun.Permanent) (" dealt damage by " <> Reference.self <> " this turn dies")
       died = TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching
+      -- CR 508.1: what the source is attached to and any other.
+      escorted =
+        let attacker = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.HasAttached Filter.IsSource})
+            both_ = (attacker, Just (compares Quantity.AttackersDeclaredThisCombat 2))
+         in Befalling.attacking . Befalling.about [Trigger.attackingCreature] $
+              Grammar.partial (const (Just both_)) (\x -> Monad.guard (x == both_) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.after Reference.host " and at least one other creature attack")
+      -- CR 508.3d: so many attack, and no more were declared.
+      numbered n =
+        ( Befalling.attackersOf PlayerRelation.You Batching.EachOccurrence n (Filter.HasCardType CardType.Creature),
+          Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Record.inHistory (EventShape.AttackerDeclared AttackWindow.ThisCombat) (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) Comparison.Exactly (Quantity.Literal n)))
+        )
+      exactly_ =
+        Befalling.massing $
+          Grammar.embed
+            numbered
+            (\(c, _) -> case c of TriggerCondition.Attacks (AttackTrigger.Declaration t) -> fmap (toInteger . AttackCount.floor) (DeclarationTrigger.attackers t); _ -> Nothing)
+            (Grammar.before "you attack with exactly " (Grammar.after Number.several " creatures"))
+      -- "A creature enters from your graveyard", of what entered (CR 603.6a).
+      exhumed_ (literal, relation) =
+        let whence = compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.becameSlot (Quantity.EnteredFrom (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative relation))))) 1
+            any_ = Filter.Or [Filter.IsSource, Filter.And []]
+            arriving f = (TriggerCondition.Enters (EntersTrigger.matching (if f == any_ then Filter.And [] else f)), Just whence)
+         in Grammar.partial
+              (Just . arriving)
+              (\(c, gate) -> case c of TriggerCondition.Enters t | ActingPermanent.Matching f <- EntersTrigger.permanent t, arriving f == (c, gate) -> Just (if f == Filter.And [] then any_ else f); _ -> Nothing)
+              (Befalling.describing [Target.becameSlot] (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, Befalling.included]) (" enters from " <> literal)))
+      -- The source's own (CR 603.6a), and what "if" asks of it besides.
+      fromHand = compares (Quantity.EnteredFrom (InZone.MkInZone Zone.Hand (PlayerRef.Relative PlayerRelation.You))) 1
+      assailant = compares (Quantity.Count (Count.MkCount (Scope.Type.OverBound BoundReading.AsBound Target.selfSlot) (Filter.IsAttacking Nothing) Aggregation.Members)) 1
    in Grammar.choice
         [ Befalling.opening "Whenever " "When " (Grammar.choice (fmap banded [1 .. 4])),
           Befalling.opening "Whenever " "When " (Grammar.embed (\f -> (died f, Just damaged)) (\(c, _) -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing) dying),
-          Befalling.opening "When " "Whenever " (Grammar.choice [entered "during the declare attackers step" declaring, entered "from a graveyard" (from PlayerRelation.AnyPlayer), entered "from your graveyard" (from PlayerRelation.You)])
+          Befalling.opening "Whenever " "When " (Grammar.choice (escorted : exactly_ : fmap exhumed_ [("your graveyard", PlayerRelation.You), ("a graveyard", PlayerRelation.AnyPlayer)])),
+          Befalling.opening "When " "Whenever " (Grammar.choice [entered "from your hand" fromHand, entered "from your hand, if it's attacking" (Condition.All [fromHand, assailant]), entered "during the declare attackers step" declaring, entered "from a graveyard" (from PlayerRelation.AnyPlayer), entered "from your graveyard" (from PlayerRelation.You)])
+        ]
+
+-- | An event of which something is asked as it happens and not again.
+whilst :: Grammar (TriggerCondition.TriggerCondition, Maybe Condition.Condition)
+whilst = Grammar.choice [holding, Grammar.after momentary ", "]
+
+-- | An event whose own words ask it, and which may no longer be so as the ability
+-- resolves: "the fourth spell of a turn is cast".
+momentary :: Grammar (TriggerCondition.TriggerCondition, Maybe Condition.Condition)
+momentary =
+  let nthOfTurn (n, f) =
+        ( TriggerCondition.SpellCast (SpellCast.matching f),
+          Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Record.inHistory (EventShape.SpellCast CastWindow.ThisTurn) f)) Comparison.Exactly (Quantity.Literal n)))
+        )
+      found (c, gate) = case (c, gate) of
+        (TriggerCondition.SpellCast t, Just (Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal n)))) | ActingPermanent.Matching f <- SpellCast.spell t -> Just (n, f)
+        _ -> Nothing
+      cast =
+        Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell] . Grammar.embed nthOfTurn found $
+          Grammar.before "the " (Grammar.both (Grammar.after (Grammar.partial (Just . toInteger) (Just . Integer.toNaturalSaturating) nth) " ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular)) " of a turn is cast"))
+      struck = Befalling.deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+      -- CR 510.2: how many lands each has as the damage is dealt.
+      landed = Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.InSlot Trigger.thatPlayer)) (Filter.Controls (ControlMargin.MoreThanYou 1) (Filter.HasCardType CardType.Land)) Aggregation.Members)) Comparison.AtLeast (Quantity.Literal 1))
+   in Grammar.choice
+        [ Befalling.opening "Whenever " "When " cast,
+          Befalling.opening "Whenever " "When " (Befalling.befalling (Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " deals combat damage to a player who controls more lands than you") (struck, Just landed))))
         ]
 
 -- | An event with "while" and a condition after it, which is asked as the event
 -- happens and not again (CR 603.4), and which card data says in the event where
 -- it has a field for it.
-whilst :: Grammar (TriggerCondition.TriggerCondition, Maybe Condition.Condition)
-whilst =
+holding :: Grammar (TriggerCondition.TriggerCondition, Maybe Condition.Condition)
+holding =
   let build (c, gate) = case c of
         TriggerCondition.SpellCast t -> (TriggerCondition.SpellCast t {SpellCast.while = Just gate}, Nothing)
         TriggerCondition.PermanentsDealDamageToPlayer t -> (TriggerCondition.PermanentsDealDamageToPlayer t {PermanentsDealDamageToPlayer.while = Just gate}, Nothing)
@@ -476,6 +577,9 @@ whilst =
       sound :: TriggerCondition.TriggerCondition -> Bool
       sound c = case c of
         TriggerCondition.Attacks _ -> False
+        -- "You cycle ~ or cycle another card while ~ is on the battlefield" says it
+        -- of the last alone.
+        TriggerCondition.Discards t -> DiscardTrigger.subject t /= DiscardSubject.Self
         TriggerCondition.AnyOf cs -> Foldable.all sound cs
         _ -> True
    in Grammar.mentioning " while " . Grammar.embed build find . Grammar.admitting (const (sound . fst)) $
@@ -500,9 +604,13 @@ exiled =
               CounterTrigger.frequency = TriggerFrequency.EveryTime,
               CounterTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
             }
+      yours = case removed CounterGrouping.EachCounter Nothing of
+        TriggerCondition.CountersChange t -> TriggerCondition.CountersChange t {CounterTrigger.motion = CounterMotion.Removed (Just PlayerRelation.You)}
+        c -> c
       leaving literal c = Befalling.about [Target.selfSlot] (Grammar.exactly (literal <> " time counter is removed from " <> Reference.self <> " while it's exiled") ((c, Nothing), Set.singleton Zone.Exile))
    in Grammar.choice
         [ Befalling.opening "Whenever " "When " (leaving "a" (removed CounterGrouping.EachCounter Nothing)),
+          Befalling.opening "Whenever " "When " (Befalling.about [Target.selfSlot] (Grammar.exactly ("you remove a time counter from " <> Reference.self <> " while it's exiled") ((yours, Nothing), Set.singleton Zone.Exile))),
           Befalling.opening "When " "Whenever " (leaving "the last" (removed CounterGrouping.EachPermanent (Just 0)))
         ]
 
@@ -557,11 +665,23 @@ standing =
               ]
           )
       alone = [yours, Filter.Not Filter.IsSource]
+      aloft = Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " has flying") (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount everywhere (Filter.And [Filter.IsSource, Filter.HasKeyword Keyword.Flying]) Aggregation.Members)) Comparison.AtLeast (Quantity.Literal 1))))
       plural = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
    in Grammar.embed
         (TriggerCondition.StateIs . StateTrigger.ofSelf)
         (\c -> case c of TriggerCondition.StateIs t | c == TriggerCondition.StateIs (StateTrigger.ofSelf (StateTrigger.condition t)) -> Just (StateTrigger.condition t); _ -> Nothing)
-        (Grammar.choice [Grammar.admitting (const lasting) Condition.Syntax.condition, absent])
+        (Grammar.choice [Grammar.admitting (const lasting) Condition.Syntax.condition, absent, aloft])
+
+-- | "A creature has four or more fuse counters on it": a state of any such
+-- permanent (CR 603.8).
+overfull :: Grammar TriggerCondition.TriggerCondition
+overfull =
+  let kinds = Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) CounterWord.counterKind
+      make (f, ((comparison, n), q)) = TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching f) (Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal n))))
+      match c = case c of
+        TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching f) (Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal n)))) -> Just (f, ((comparison, n), q))
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.both (Befalling.describing [Target.becameSlot] (Cost.articled Noun.Permanent)) (Grammar.before " has " (Grammar.after (Grammar.both (Grammar.after CounterWord.quantifier " ") (Grammar.after kinds " counters")) " on it")))
 
 -- | The opening of a permanent's own ability.
 speaking :: Grammar a -> Grammar a
@@ -847,6 +967,7 @@ damaging =
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
+          (" to defending player", [players PlayerRelation.AnyPlayer], person . Befalling.attacking),
           (" to enchanted player", [DamageRecipient.Player (PlayerRef.PlayerHostOfBound Target.selfSlot)], person),
           (" to a player or planeswalker", [players PlayerRelation.AnyPlayer, permanents CardType.Planeswalker], id),
           (" to a player or battle", [players PlayerRelation.AnyPlayer, permanents CardType.Battle], id),
@@ -1013,7 +1134,9 @@ sacrificed opened relation =
       match c = case c of
         TriggerCondition.PermanentSacrificed t -> Just (PlayerActsOn.filter (SacrificeTrigger.acts t))
         _ -> Nothing
-   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent), Grammar.embed (make Batching.OneOrMore) match several]))
+      -- "That card" is the one it became.
+      card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot)]})
+   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent)), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
 -- after which no permanent is "it".
@@ -1025,7 +1148,7 @@ discarded way opened relation =
         _ -> Nothing
       cards batching = Grammar.embed (make batching) match
       -- "That card", the one discarded.
-      shed = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"]})
+      shed = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.worded = [([Text.pack "that card"], Target.becameSlot)]})
    in Grammar.before opened $
         Grammar.choice
           [ shed (cards Batching.EachOccurrence (Cost.articled Noun.Card)),
@@ -1609,8 +1732,35 @@ watching =
         [ lasting Duration.UntilEndOfTurn (Grammar.after event " this turn, "),
           lasting Duration.UntilEndOfTurn (Grammar.before "until end of turn, " (Grammar.after event ", ")),
           lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
-          lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", "))
+          lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", ")),
+          -- What the words before prevent this turn.
+          lasting Duration.UntilEndOfTurn (Grammar.after prevented " this turn, "),
+          lasting Duration.UntilEndOfTurn (Grammar.after prevented ", ")
         ]
+
+-- | "Whenever damage from a creature is prevented this way" (CR 615.13).
+prevented :: Grammar TriggerCondition.TriggerCondition
+prevented =
+  let match c = case c of
+        TriggerCondition.SelfPreventsDamage f -> Just f
+        _ -> Nothing
+      battlefield = Filter.IsInZone Zone.Battlefield
+      from g = Grammar.before "damage from " (Grammar.after g " is prevented this way")
+      onto f = Noun.conjunction (Noun.conjuncts f <> [battlefield])
+      off f = Monad.guard (Foldable.elem battlefield (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete battlefield (Noun.conjuncts f)))
+      dealt nouns = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [damageSource], Scope.called = fmap Text.pack nouns})
+      event =
+        Befalling.amounting . Grammar.embed TriggerCondition.SelfPreventsDamage match . Grammar.choice $
+          [ dealt ["source"] (Grammar.exactly "damage is prevented this way" (Filter.And [])),
+            dealt [] (Grammar.partial (Just . onto) off (from (Cost.articled Noun.Permanent))),
+            dealt ["source"] (from (Cost.articled Noun.Source))
+          ]
+   in Grammar.choice [Befalling.opening "whenever " "when " event]
+
+-- | The slot the engine binds the source of damage prevented to, which this layer
+-- cannot import.
+damageSource :: SlotName.SlotName
+damageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
 castingAs :: Bool -> Grammar TriggerCondition.TriggerCondition
 castingAs soonest =

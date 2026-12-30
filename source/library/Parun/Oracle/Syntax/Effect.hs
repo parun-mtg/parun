@@ -241,9 +241,12 @@ commands mood =
     Grammar.only Counters.distributed,
     Grammar.only (Counters.numbered Counters.uncounting),
     Grammar.only (Counters.numbered Counters.clearing),
+    Grammar.only (Counters.numbered Counters.sundry),
     Grammar.only Counters.moving,
     Grammar.only Counters.inheriting,
     Counters.exiled,
+    Counters.capped,
+    Counters.kindred,
     Lending.lending,
     Grammar.only Lending.next,
     Grammar.only Control.exchanged,
@@ -531,7 +534,7 @@ units place =
         (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
-        spanning 1 (Grammar.only unless),
+        spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless])),
         spanning 2 (Payment.priceLast sooner unless),
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
@@ -584,7 +587,7 @@ clauses =
               else Scope.rarely (next (Reference.apart ", then ") (Grammar.ahead "you may " (from place (Just u) False)))
           ]
       next joint rest = Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both joint rest)
-   in Dealing.harming (from 0 Nothing False)
+   in Dealing.shielding (Dealing.harming (from 0 Nothing False))
 
 -- | A payload (CR 700.2): instructions, or a choice among modes.
 modal :: Grammar (Modal.Modal Card.Card Ability)

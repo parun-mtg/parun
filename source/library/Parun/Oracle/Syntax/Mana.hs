@@ -169,6 +169,8 @@ mana =
             Grammar.only mixed,
             Grammar.only (Grammar.embed (uncurry add) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, ManaAddition.production a); _ -> Nothing) (Grammar.both (Grammar.after (Number.thatMuch "that much") " ") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol))),
             Grammar.only (Grammar.exactly "one mana of any color" (add (Quantity.Literal 1) (ManaProduction.AnyColor ColorSpread.OneColor))),
+            -- "One mana of any color for each charge counter removed this way".
+            Grammar.only (Grammar.embed (\n -> add n (ManaProduction.AnyColor ColorSpread.AnyCombination)) (\e -> case e of Effect.AddMana a -> Monad.mfilter (\n -> case n of Quantity.Literal _ -> False; _ -> True) (Just (ManaAddition.count a)); _ -> Nothing) (Grammar.before "one mana of any color for each " (Count.counting Oracle.Filter.Singular))),
             -- CR 903.4.
             Grammar.only (Grammar.exactly "one mana of any color in your commander's color identity" (add (Quantity.Literal 1) ManaProduction.InCommanderIdentity)),
             Grammar.only (counted (ManaProduction.AnyColor ColorSpread.OneColor) " mana of any one color"),

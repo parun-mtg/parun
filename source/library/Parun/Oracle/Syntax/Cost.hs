@@ -600,6 +600,19 @@ component =
               _ -> Nothing
           )
           (Grammar.before "Remove " (Grammar.both spreading (Grammar.before " from among " (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural))))))
+      -- "Remove a +1/+1 counter from a creature you control", "remove a counter from
+      -- another permanent you control".
+      alone_ :: Grammar Component
+      alone_ =
+        Grammar.embed
+          (\((kind, n), f) -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = f, CountersFromPermanents.spread = CounterSpread.FromOne, CountersFromPermanents.partner = Nothing})
+          (\c -> case c of CostComponent.RemoveCounters r | ObjectCount.Exactly n <- CountersFromPermanents.count r, CountersFromPermanents.whichPermanent r /= Filter.IsSource -> Just ((CountersFromPermanents.kind r, n), CountersFromPermanents.whichPermanent r); _ -> Nothing)
+          (Grammar.before "Remove " (Grammar.both (Grammar.after lone_ " from ") (articled Noun.Permanent)))
+      lone_ =
+        Grammar.choice
+          [ Grammar.partial (\(n, kind) -> Just (WhichCounters.OfKind kind, n)) (\(which, n) -> case which of WhichCounters.OfKind kind -> Just (n, kind); WhichCounters.OfAnyKind -> Nothing) tallies,
+            Grammar.partial (Just . (,) WhichCounters.OfAnyKind) (\(which, n) -> Monad.guard (which == WhichCounters.OfAnyKind) *> Just n) (quantified (Number.counted "counter" "counters"))
+          ]
       exactly n = (ObjectCount.Exactly n, CounterSpread.FromAmong)
       exact (held, spread) = case held of
         ObjectCount.Exactly n | spread == CounterSpread.FromAmong -> Just n
@@ -630,6 +643,7 @@ component =
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),
             spread_,
+            alone_,
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),

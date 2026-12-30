@@ -135,6 +135,7 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -172,6 +173,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.Parity as Parity
@@ -191,16 +193,20 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
@@ -214,6 +220,7 @@ import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
@@ -1989,7 +1996,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "If a creature dealt damage this way would die this turn, exile it instead.",
         "Draw a card. If a player is dealt damage this way, scry 1.",
         "If a Dragon is dealt damage this way, destroy it. ~ deals 1 damage to each creature.",
-        "Draw a card. You gain life equal to the damage prevented this way."
+        "Draw a card. You gain life equal to the damage prevented this way.",
+        "Draw a card. When damage is prevented this way, you gain that much life.",
+        "Draw a card. When a creature dealt damage this way dies this turn, scry 1."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
@@ -2625,6 +2634,99 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "as it last was" from [Oracle.Trigger.departedPermanent]
     -- CR 608.2c: what "otherwise" returns is not what the branch untaken exiled.
     Spec.assertEqWith s "otherwise" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "when ~ dies, exile it if it had a death counter on it. otherwise, return it to the battlefield under your control."))) 1
+
+  Spec.it s "reads counters by their kinds, on several things and removed this way" $ do
+    let rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        slot = SlotName.MkSlotName . Text.pack
+        modals text = do
+          ability <- Ability.parse permanent (Text.pack text)
+          case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered a -> [TriggeredAbility.modal a]
+            Ability.Activated a -> [ActivatedAbility.modal a]
+            _ -> []
+        modes text = modals text >>= Foldable.toList . Modal.modes
+        effects text = modes text >>= Foldable.toList . Mode.clauses >>= Foldable.toList . Clause.effects
+        conditions text = Maybe.mapMaybe Clause.condition (modes text >>= Foldable.toList . Mode.clauses)
+    Foldable.traverse_
+      (rare permanent)
+      [ -- Counters an "if" asked about.
+        "{T}: Put a landmark counter on ~. Then if there are three or more landmark counters on it, remove those counters and transform it.",
+        "Whenever you gain life, put that many ribbon counters on ~. Then if there are three or more ribbon counters on ~, remove them.",
+        "{T}: Put a hatchling counter on ~. Then if there are five or more hatchling counters on it, remove all of them and transform it.",
+        "{T}: Put a point counter on ~. Then if it has ten or more point counters on it, remove them all and draw a card.",
+        "At the beginning of your end step, if ~ doesn't have a flying counter on it, put a flying counter on it.",
+        "At the beginning of your end step, if there are thirty or more counters among artifacts and creatures you control, draw a card.",
+        "As long as there are four or more lore counters among Sagas you control, ~ has hexproof.",
+        "As long as there are three or more different kinds of counters among creatures you control, ~ gets +2/+4.",
+        -- Counters moved, put and removed.
+        "{T}: Move a counter from target creature onto a second target creature.",
+        "When ~ enters, move any number of +1/+1 counters from other permanents you control onto ~.",
+        "When ~ enters, move all +1/+1 counters from all creatures onto it.",
+        "When ~ enters, put a hexproof counter on target creature. Then move any number of counters from among creatures you control onto that creature.",
+        "{X}, {T}: Put up to X +1/+0 counters on ~. This ability can't cause the total number of +1/+0 counters on ~ to be greater than seven.",
+        "{T}: Put a +0/+1 counter or a +1/+0 counter on target creature.",
+        "{T}: Tap up to three target creatures. Put a stun counter on one of them.",
+        "{T}: Tap up to two target creatures. Put a stun counter on either of them. Then put a stun counter on either of them.",
+        "{T}: Tap up to two target creatures. Put a stun counter on each of those creatures.",
+        "{T}: Tap all creatures your opponents control, then put a stun counter on each of those creatures.",
+        "At the beginning of your upkeep, remove a -1/-1 counter from each creature you control.",
+        "{T}: Remove a counter from target nonland permanent.",
+        "When ~ enters, remove a counter from a creature you control.",
+        "When ~ enters, remove any number of counters from among creatures you control.",
+        "{T}, Remove a counter from another permanent you control: Draw a card.",
+        "{1}, Remove a quest counter from a permanent you control: Draw a card.",
+        "{T}: Remove two time counters from target permanent or suspended card.",
+        "{T}: Put two time counters on target permanent with a time counter on it or suspended card.",
+        "{T}: Destroy target creature that has a -1/-1 counter on it.",
+        "{T}: Exile any number of target creatures that have -1/-1 counters on them.",
+        "{T}: Put a +1/+1 counter on target creature you control that doesn't have a +1/+1 counter on it.",
+        -- A kind of counter chosen.
+        "{T}: Choose a counter on target permanent or player. Give that permanent or player another counter of that kind.",
+        "{2}: Choose a counter on target enchantment you control. Put another counter of that kind on it.",
+        "Whenever you cast a noncreature spell, choose a counter on target permanent. Put an additional counter of that kind on that permanent.",
+        "{2}: Choose a counter on target permanent or suspended card. Remove that counter from that permanent or card or put another of those counters on it.",
+        "Whenever ~ attacks, choose a counter on a permanent you control. Put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it.",
+        "When ~ enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on ~.",
+        "{2}: Choose a kind of counter on a creature you control. Put a counter of that kind on each other creature you control.",
+        -- What is done for each removed.
+        "{X}: Remove up to X counters from target permanent. For each counter removed this way, ~ gets +1/+0 until end of turn.",
+        "At the beginning of your upkeep, remove all charge counters from ~. Add one mana of any color for each charge counter removed this way.",
+        "At the beginning of your upkeep, remove all delay counters from ~. For each delay counter removed this way, you lose 1 life unless you pay {1}{W}.",
+        "Remove all +1/+1 counters from ~: For each five counters removed this way, take an extra turn after this one.",
+        -- What enters, and what lasts, with one.
+        "When ~ enters, search your library for a creature card, put it onto the battlefield with seven charge counters on it, then shuffle.",
+        "When ~ enters, search your library for a basic land card, put it onto the battlefield tapped with a stun counter on it, then shuffle.",
+        "When ~ enters, put a flood counter on target land. It's an Island in addition to its other types for as long as it has a flood counter on it.",
+        "When ~ enters, put a flood counter on target land. That land is an Island in addition to its other types for as long as it has a flood counter on it.",
+        "When ~ enters, put a divinity counter on target creature. That creature has indestructible for as long as it has a divinity counter on it."
+      ]
+    rare Scope.empty "Create X 2/2 black Zombie creature tokens, where X is the total number of rad counters among players."
+    rare Scope.empty "~ costs {1} less to cast for each counter among players and permanents."
+    let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
+        charges = Quantity.ObjectCounters charge
+        removed text = Maybe.mapMaybe (\e -> case e of Effect.RemoveCounters r -> Just (RemoveCounters.kind r, RemoveCounters.quantity r); _ -> Nothing) (effects text)
+        movers text = Maybe.mapMaybe (\e -> case e of Effect.MoveCounters m -> Just (MoveCounters.from m); _ -> Nothing) (effects text)
+    -- As many as there are, not as many as were asked for.
+    Spec.assertEqWith s "those counters" (removed "{t}: put a charge counter on ~. then if there are three or more charge counters on it, remove those counters.") [(charge, charges)]
+    Spec.assertEqWith s "no counters named" (Foldable.length (Ability.parse permanent (Text.pack "{t}: untap target creature. then if it's your turn, remove those counters."))) 0
+    Spec.assertEqWith s "a second target" (modes "{t}: move a counter from target creature onto a second target creature." >>= fmap TargetSlot.filter . Map.elems . Mode.targetSlots) [Nothing, Just (Filter.Not (Filter.IsBound (slot "target")))]
+    Spec.assertEqWith s "no second without a first" (Foldable.length (Ability.parse permanent (Text.pack "{t}: destroy a second target creature."))) 0
+    -- CR 122.5: none from the creature they move onto.
+    Spec.assertEqWith s "from others" (movers "{t}: put a stun counter on target creature. then move any number of counters from among creatures you control onto that creature.") [ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not (Filter.IsBound (slot "target"))])]
+    -- Only a permanent with a counter has a kind to choose, and what has that kind
+    -- gets none where the words say so.
+    Spec.assertEqWith s "only where lacking" (Maybe.mapMaybe (\e -> case e of Effect.PutCounterOfEachKind c -> Just (PutCounterOfEachKind.onlyLacking c); _ -> Nothing) (effects "whenever ~ attacks, choose a counter on a permanent you control. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it.")) [True]
+    Spec.assertEqWith s "one with a counter" (Maybe.mapMaybe (\e -> case e of Effect.ChoosePermanents c -> Just (ChosenPermanents.filter (ChoosePermanents.permanents c)); _ -> Nothing) (effects "{2}: choose a kind of counter on a creature you control. put a counter of that kind on each other creature you control.")) [Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.HasCountersOfAnyKind]]
+    -- CR 702.62b.
+    let timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
+    Spec.assertEqWith s "a time counter on either" (modes "{t}: put two time counters on target permanent with a time counter on it or suspended card." >>= fmap TargetSlot.filter . Map.elems . Mode.targetSlots) [Just (Filter.Or [Filter.And [Filter.IsInZone Zone.Battlefield, timed], Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]])]
+    Spec.assertEqWith s "without one" (conditions "{t}: untap ~. then if it doesn't have a charge counter on it, draw a card.") [Condition.Compares (Compares.MkCompares charges Comparison.Exactly (Quantity.Literal 0))]
+    -- Fewer than five left over count for nothing.
+    Spec.assertEqWith s "each five" (Maybe.mapMaybe (\e -> case e of Effect.TakeExtraTurn x -> Just (TakeExtraTurn.count x); _ -> Nothing) (effects "remove all +1/+1 counters from ~: for each five counters removed this way, take an extra turn after this one.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot Target.removedCountersSlot) (Quantity.Literal 5)))]
+    -- CR 118.12a: a payment for each.
+    Spec.assertEqWith s "unless you pay for it" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (Maybe.isJust (ForEachNumber.payGate f)); _ -> Nothing) (effects "at the beginning of your upkeep, remove all delay counters from ~. for each delay counter removed this way, you lose 1 life unless you pay {1}{w}.")) [True]
 
   -- CR 107.3.
   Spec.it s "reads a token of X/X" $
@@ -3792,6 +3894,89 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           (does (bearing CardType.Artifact "equipped creature") "whenever equipped creature deals damage to a blocking creature, ~ deals that much damage to each other creature defending player controls.")
       )
       "each other creature"
+
+  Spec.it s "reads two events of one subject, and what few triggers watch for" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.choices = Set.singleton Scope.CardName}
+        bearing kind host = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType kind), Scope.host = [Text.pack host]}
+        equipped = bearing CardType.Artifact "equipped creature"
+        enchanted = bearing CardType.Enchantment "enchanted creature"
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        befalls word scope what = wanting scope (word <> what <> ", draw a card.")
+        unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
+    Foldable.traverse_
+      (befalls "Whenever " permanent)
+      [ -- The subject said once.
+        "an opponent discards a card or mills one or more cards",
+        "~ deals combat damage to a player or dies",
+        "an opponent casts a spell with the chosen name or activates an ability of a source with the chosen name",
+        "you cast a spell from your graveyard or activate an ability of a card in your graveyard",
+        "you cast a spell from exile or a land you control enters from exile",
+        -- Unlike events or subjects.
+        "~ or another nontoken Spirit you control dies or deals combat damage to a player",
+        "one or more creatures you control fight or become blocked",
+        "a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls",
+        "a red creature or spell deals damage",
+        "a player or permanent becomes the target of an ability you control",
+        -- While something holds.
+        "~ saddles a Mount or crews a Vehicle during your main phase",
+        "an opponent attacks you while you're the monarch",
+        "you attack the player who has the initiative",
+        "you remove a time counter from ~ while it's exiled",
+        -- From somewhere.
+        "a creature enters from your graveyard",
+        "~ or another permanent enters from a graveyard",
+        -- Several creatures as one.
+        "~ and another creature attack different players",
+        "~ and at least two Zombies attack",
+        "you attack with exactly two creatures",
+        "all non-Wall creatures you control attack",
+        -- An ability triggering for a reason.
+        "a creature entering under an opponent's control causes a triggered ability of that creature to trigger",
+        "a permanent entering causes a triggered ability to trigger",
+        "a creature you control attacking causes a triggered ability of that creature to trigger",
+        "a creature has four or more charge counters on it",
+        "the fourth spell of a turn is cast",
+        "the first noncreature spell of a turn is cast",
+        "~ deals combat damage to a player who controls more lands than you",
+        "~ deals combat damage to defending player"
+      ]
+    Foldable.traverse_
+      (befalls "When " permanent)
+      [ "~ enters from your hand",
+        "~ enters from your hand, if it's attacking",
+        "~ is exiled from the battlefield while you're activating a craft ability",
+        "you sacrifice ~ while casting a spell with emerge",
+        "~ has flying",
+        "the creature put onto the battlefield with ~ leaves the battlefield",
+        "the creature put onto the battlefield with ~ dies",
+        "a creature put onto the battlefield with ~ dies"
+      ]
+    befalls "Whenever " equipped "equipped creature and at least one other creature attack"
+    befalls "When " enchanted "enchanted creature becomes tapped or is dealt damage"
+    -- What the words after may call what it befell.
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (enchanted, "When enchanted creature becomes tapped or is dealt damage, destroy it."),
+        (permanent, "Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation cost, ~ deals 1 damage to that artifact's controller."),
+        (equipped, "Whenever equipped creature blocks or becomes blocked by a creature, destroy both creatures."),
+        (permanent, "Whenever an Archer you control deals damage to a creature, that Archer deals that much damage to that creature's controller."),
+        (permanent, "Whenever a creature you control deals damage to a creature, destroy the other creature. It can't be regenerated."),
+        (permanent, "Whenever a red creature or spell deals damage, ~ deals that much damage to that creature's or spell's controller."),
+        (permanent, "Whenever another source you control deals exactly 1 damage to a permanent or player, ~ deals 2 damage to that permanent or player."),
+        (permanent, "Whenever one or more creatures deal combat damage to you while you're the monarch, tap those creatures and put a stun counter on each of them."),
+        (permanent, "Whenever ~ saddles a Mount or crews a Vehicle during your main phase, that Mount or Vehicle gains flying until end of turn."),
+        (permanent, "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."),
+        (permanent, "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls."),
+        (permanent, "Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control."),
+        (permanent, "Whenever you attack with exactly two creatures, those creatures gain first strike until end of turn, then draw a card. Whenever either of those creatures deals combat damage to a player this combat, put a +1/+1 counter on it."),
+        (Scope.empty, "~ deals 3 damage to target creature. Whenever a creature dealt damage this way dies this turn, draw a card."),
+        (Scope.empty, "Prevent all damage that would be dealt to you this turn by a source of your choice. Whenever damage from a black or red source is prevented this way this turn, you gain that much life."),
+        (Scope.empty, "The next time a source of your choice would deal damage to you this turn, prevent that damage. When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that many cards."),
+        (Scope.empty, "Create a token that's a copy of target creature. The token enters tapped and attacking.")
+      ]
+    -- Cycled, the source is not on the battlefield: the words say it of the other
+    -- card alone.
+    unread "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card."
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

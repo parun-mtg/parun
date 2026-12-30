@@ -349,7 +349,13 @@ duplicate quotation who =
       several = Grammar.both (Grammar.admitting (const (/= one)) Number.manifold) (Grammar.before " " (Grammar.after state "tokens that are copies of "))
       minted n g = Grammar.both g (Grammar.both original (Reference.supposing token (excepting quotation (List.sortOn ((/= n) . number) (pronouns <> nouns "the token" "the tokens")))))
       token s = s {Scope.bearer = Set.insert Filter.IsToken (Scope.bearer s)}
-   in Grammar.admitting (\s _ -> not (Scope.tokened s)) $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several])
+      -- How it enters, said in a sentence of its own (CR 508.4).
+      entering =
+        let plain = (TapState.Untapped, Nothing)
+            assailing = (TapState.Tapped, Just EntryAttack.Chosen)
+            turned from to ((n, how), rest) = Monad.guard (how == from) *> Just ((n, to), rest)
+         in Scope.rarely (Grammar.partial (turned plain assailing) (turned assailing plain) (Grammar.closed (minted Oracle.Filter.Singular single) ". the token enters tapped and attacking"))
+   in Grammar.admitting (\s _ -> not (Scope.tokened s)) $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
 
 -- | "For each creature you control, create a token that's a copy of that
 -- creature": a copy of every one of them.

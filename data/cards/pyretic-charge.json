@@ -43,50 +43,14 @@
               {
                 "effects": [
                   {
-                    "type": "BindAmount",
-                    "value": {
-                      "quantity": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Members"
-                          },
-                          "filter": {
-                            "type": "And",
-                            "value": []
-                          },
-                          "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              },
-                              "zone": "Hand"
-                            }
-                          }
-                        }
-                      },
-                      "slot": "discarded"
-                    }
-                  },
-                  {
                     "type": "Discard",
                     "value": {
                       "type": "These",
                       "value": {
                         "cards": {
-                          "type": "EachCardInHiddenZone",
-                          "value": {
-                            "scope": {
-                              "type": "Scoped",
-                              "value": {
-                                "type": "You"
-                              }
-                            },
-                            "zone": "Hand"
-                          }
-                        }
+                          "type": "EachCardInYourHand"
+                        },
+                        "discarded": "discarded"
                       }
                     }
                   },
@@ -113,8 +77,20 @@
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
-                            "type": "InSlot",
-                            "value": "discarded"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
                           },
                           "toughness": {
                             "type": "Literal",

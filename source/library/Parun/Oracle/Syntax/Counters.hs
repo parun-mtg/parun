@@ -10,6 +10,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -17,6 +18,7 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -24,19 +26,28 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChooseNumber as ChooseNumber
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
@@ -74,13 +85,28 @@ numbered =
       noted slot e s = Foldable.foldr (\k -> Scope.tallying True (k <> "counter removed", k <> "counters removed") (Quantity.InSlot slot)) s (kinds e)
    in Reference.foretold ["removed this way"] "removed" get set noted
 
--- | "Remove a +1/+1 counter from it" (CR 122.1).
+-- | "Remove a +1/+1 counter from it", "from each creature you control" (CR
+-- 122.1).
 uncounting :: Grammar Effect
 uncounting =
-  Grammar.embed
-    (\((n, kind), slot) -> Effect.RemoveCounters RemoveCounters.MkRemoveCounters {RemoveCounters.kind = kind, RemoveCounters.quantity = n, RemoveCounters.ref = ObjectRef.InSlot slot, RemoveCounters.tally = Nothing})
-    (\e -> case e of Effect.RemoveCounters r | ObjectRef.InSlot slot <- RemoveCounters.ref r -> Just ((RemoveCounters.quantity r, RemoveCounters.kind r), slot); _ -> Nothing)
-    (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])))
+  let one = Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanentOrSuspended]
+   in Grammar.embed
+        (\((n, kind), r) -> Effect.RemoveCounters RemoveCounters.MkRemoveCounters {RemoveCounters.kind = kind, RemoveCounters.quantity = n, RemoveCounters.ref = r, RemoveCounters.tally = Nothing})
+        (\e -> case e of Effect.RemoveCounters r -> Just ((RemoveCounters.quantity r, RemoveCounters.kind r), RemoveCounters.ref r); _ -> Nothing)
+        (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Grammar.partial (Just . ObjectRef.InSlot) (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) one, Reference.every "each " Oracle.Filter.Singular])))
+
+-- | "Remove a counter from target permanent", "remove any number of counters from
+-- among permanents on the battlefield", of whatever kinds (CR 122.1).
+sundry :: Grammar Effect
+sundry =
+  let exactly_ = Grammar.partial (Just . RemovalCount.Exactly) (\n -> case n of RemovalCount.Exactly q -> Just q; _ -> Nothing)
+      many = Grammar.choice [exactly_ (Grammar.exactly "a counter" (Quantity.Literal 1)), exactly_ (Grammar.after Number.manifold " counters"), Grammar.exactly "any number of counters" RemovalCount.AnyNumber]
+      -- One of them, of your choice, which has one.
+      any_ = Grammar.partial (Just . ObjectRef.EachMatching) (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Syntax.Cost.articled Noun.Permanent)
+   in Grammar.embed
+        (\(n, r) -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = WhichCounters.OfAnyKind, RemoveCountersAmong.tally = Nothing})
+        (\e -> case e of Effect.RemoveCountersAmong r -> Just (RemoveCountersAmong.count r, RemoveCountersAmong.from r); _ -> Nothing)
+        (Grammar.before "remove " (Grammar.both (Grammar.after many " from ") (Grammar.choice [Reference.object, any_, Reference.every "among " Oracle.Filter.Plural])))
 
 -- | "Remove all counters from target permanent", "remove all oil counters from
 -- it" (CR 122.1).
@@ -100,7 +126,13 @@ clearing =
         Effect.RemoveCounters r -> Just (WhichCounters.OfKind (RemoveCounters.kind r), RemoveCounters.ref r)
         Effect.RemoveCountersAmong r -> Just (RemoveCountersAmong.kind r, RemoveCountersAmong.from r)
         _ -> Nothing
-   in Grammar.choice [Grammar.partial (Just . make) (\e -> Monad.mfilter ((== e) . make) (match e)) (Grammar.before "remove all " (Grammar.both (Grammar.after kind " from ") Reference.objects)), limited]
+      -- "Those counters", of which an "if" asked how many there are.
+      named s =
+        let those (slot, c) = let e = make (WhichCounters.OfKind c, ObjectRef.InSlot slot) in fmap (\w -> Grammar.exactly ("remove " <> w) e) ["those counters", "them"] <> fmap (\w -> Scope.rarely (Grammar.exactly ("remove " <> w) e)) ["all of them", "them all"]
+         in Grammar.choice (foldMap those (Scope.numbered s))
+      again :: Grammar Effect
+      again = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["remove "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s e -> Grammar.render (named s) s e}
+   in Grammar.choice [again, Grammar.partial (Just . make) (\e -> Monad.mfilter ((== e) . make) (match e)) (Grammar.before "remove all " (Grammar.both (Grammar.after kind " from ") (Grammar.choice [Reference.objects, Reference.every "" Oracle.Filter.Plural]))), limited]
 
 -- | "Move a +1/+1 counter from ~ onto target creature" (CR 122.5).
 moving :: Grammar Effect
@@ -116,10 +148,23 @@ moving =
             Grammar.exactly "one or more counters" MovedKinds.AtLeastOne,
             Grammar.exactly "a counter" (MovedKinds.Chosen (Quantity.Literal 1))
           ]
+      -- "From other permanents you control", "from all creatures".
+      holders = Grammar.choice (Reference.object : fmap (\w -> Reference.every w Oracle.Filter.Plural) ["", "all ", "among "])
+      -- None moves from an object to itself (CR 122.5), so none of its own is
+      -- offered.
+      besides to = case to of
+        ObjectRef.InSlot slot | slot /= Target.selfSlot -> [Filter.Not (Filter.IsBound slot)]
+        _ -> []
+      apart to from = case from of
+        ObjectRef.EachMatching f -> ObjectRef.EachMatching (Noun.conjunction (Noun.conjuncts f <> besides to))
+        _ -> from
+      together to from = case from of
+        ObjectRef.EachMatching f -> ObjectRef.EachMatching (Noun.conjunction (filter (\g -> Foldable.notElem g (besides to)) (Noun.conjuncts f)))
+        _ -> from
    in Grammar.embed
-        (\(k, (a, b)) -> Effect.MoveCounters MoveCounters.MkMoveCounters {MoveCounters.from = a, MoveCounters.kinds = k, MoveCounters.slot = Nothing, MoveCounters.to = b})
-        (\e -> case e of Effect.MoveCounters m | Maybe.isNothing (MoveCounters.slot m) -> Just (MoveCounters.kinds m, (MoveCounters.from m, MoveCounters.to m)); _ -> Nothing)
-        (Grammar.before "move " (Grammar.both (Grammar.after kinds " from ") (Grammar.both (Grammar.after Reference.object " onto ") Reference.bearer)))
+        (\(k, (a, b)) -> Effect.MoveCounters MoveCounters.MkMoveCounters {MoveCounters.from = apart b a, MoveCounters.kinds = k, MoveCounters.slot = Nothing, MoveCounters.to = b})
+        (\e -> case e of Effect.MoveCounters m | Maybe.isNothing (MoveCounters.slot m) -> Just (MoveCounters.kinds m, (together (MoveCounters.to m) (MoveCounters.from m), MoveCounters.to m)); _ -> Nothing)
+        (Grammar.before "move " (Grammar.both (Grammar.after kinds " from ") (Grammar.both (Grammar.after holders " onto ") Reference.bearer)))
 
 -- | "Put its counters on target creature you control", "put ~'s counters on that
 -- token" (CR 122.8).
@@ -143,6 +188,55 @@ exiled =
         [Effect.MoveToZone m, Effect.PutCounters p] -> Just (MoveToZone.ref m, (PutCounters.quantity p, PutCounters.kind p))
         _ -> Nothing
    in Grammar.partial (Just . make) (\es -> Monad.mfilter ((== es) . make) (match es)) (Grammar.before "exile " (Grammar.both (Grammar.after Reference.object " with ") (Grammar.after Syntax.Cost.tallied " on it")))
+
+-- | "Choose a counter on a permanent you control. Put a counter of that kind on
+-- target permanent you control if it doesn't have a counter of that kind on it",
+-- "for each kind of counter on permanents you control, you may put your choice of
+-- a +1/+1 counter or a counter of that kind on ~" (CR 122.1).
+kindred :: Grammar [Effect]
+kindred =
+  let put from which lacking r = Effect.PutCounterOfEachKind PutCounterOfEachKind.MkPutCounterOfEachKind {PutCounterOfEachKind.among = CounterKindsFrom.KindsOn from, PutCounterOfEachKind.kinds = which, PutCounterOfEachKind.onlyLacking = lacking, PutCounterOfEachKind.ref = r, PutCounterOfEachKind.tally = Nothing}
+      onOf e = case e of
+        Effect.PutCounterOfEachKind p | CounterKindsFrom.KindsOn from <- PutCounterOfEachKind.among p -> Just (from, PutCounterOfEachKind.ref p)
+        _ -> Nothing
+      described = Grammar.embed ObjectRef.EachMatching (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing)
+      lacked, offered, shared :: Grammar [Effect]
+      -- Any one kind there is, wherever it is.
+      lacked =
+        Grammar.embed
+          (\(from, r) -> [put from KindsPut.OneChosen True r])
+          (\es -> case es of [e] -> onOf e; _ -> Nothing)
+          (Grammar.both (Grammar.before "choose a counter on " (Grammar.after (described (Syntax.Cost.articled Noun.Permanent)) ". put a counter of that kind on ")) (Grammar.after (Reference.inSlot (Reference.targetPermanent Oracle.Filter.Singular)) " if it doesn't have a counter of that kind on it"))
+      offered =
+        Grammar.embed
+          (\(from, (kind, r)) -> [put from (KindsPut.MayEach [kind]) False r])
+          (\es -> case es of [e@(Effect.PutCounterOfEachKind p)] | KindsPut.MayEach [kind] <- PutCounterOfEachKind.kinds p -> fmap (\(from, r) -> (from, (kind, r))) (onOf e); _ -> Nothing)
+          (Grammar.both (Grammar.before "for each kind of counter on " (Reference.every "" Oracle.Filter.Plural)) (Grammar.before ", you may put your choice of a " (Grammar.both (Grammar.after CounterWord.counterKind " counter or a counter of that kind on ") Reference.bearer)))
+      -- The one it is chosen on, which has a counter to choose.
+      slot = SlotName.MkSlotName (Text.pack "chosen")
+      choosing f = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = Picking.pick HowMany.one (Noun.conjunction (Noun.conjuncts f <> [Filter.HasCountersOfAnyKind])), ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      shared =
+        Grammar.embed
+          (\(f, r) -> [choosing f, put (ObjectRef.InSlot slot) KindsPut.OneChosen False r])
+          (\es -> case es of [Effect.ChoosePermanents c, e] -> fmap (\(_, r) -> (Noun.conjunction (filter (/= Filter.HasCountersOfAnyKind) (Noun.conjuncts (ChosenPermanents.filter (ChoosePermanents.permanents c)))), r)) (onOf e); _ -> Nothing)
+          (Grammar.both (Reference.noting (\_ s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) (Grammar.before "choose a kind of counter on " (Syntax.Cost.articled Noun.Permanent))) (Grammar.before ". put a counter of that kind on " (Reference.every "each " Oracle.Filter.Singular)))
+   in Grammar.choice [lacked, offered, shared]
+
+-- | "Put up to X +1/+0 counters on ~. This ability can't cause the total number
+-- of +1/+0 counters on ~ to be greater than seven" (CR 101.2).
+capped :: Grammar [Effect]
+capped =
+  let slot = SlotName.MkSlotName (Text.pack "wound")
+      make (((most, kind), r), limit) =
+        [ Effect.ChooseNumber ChooseNumber.MkChooseNumber {ChooseNumber.slot = slot, ChooseNumber.least = 0, ChooseNumber.upTo = Just most, ChooseNumber.chooser = Reference.you, ChooseNumber.selection = CardSelection.ByChoice},
+          Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = [], PutCounters.quantity = Quantity.InSlot slot, PutCounters.ref = r, PutCounters.totalAtMost = Just (Integer.toNaturalSaturating limit), PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+        ]
+      match es = case es of
+        [Effect.ChooseNumber n, Effect.PutCounters p] | Just most <- ChooseNumber.upTo n, Just limit <- PutCounters.totalAtMost p -> Just (((most, PutCounters.kind p), PutCounters.ref p), toInteger limit)
+        _ -> Nothing
+      limiting kind = Grammar.before (". this ability can't cause the total number of " <> Text.unpack (CounterWord.counterWord kind) <> " counters on " <> Reference.self <> " to be greater than ") Number.several
+      put = Grammar.before "put up to " (Grammar.both (Grammar.after (Grammar.both (Grammar.after Number.x " ") CounterWord.counterKind) " counters on ") (Reference.inSlot Reference.source))
+   in Grammar.embed make match (Sentence.against put (limiting . snd . fst))
 
 -- | What counters are put on: a card just exiled is no longer what the slot it
 -- was named by holds (CR 400.7).
@@ -186,7 +280,7 @@ elected =
         kind : rest@(_ : _) -> Just PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = rest, PutCountersPart.quantity = one, PutCountersPart.ref = r}
         _ -> Nothing
       match p = Monad.guard (PutCountersPart.quantity p == one && not (Foldable.null (PutCountersPart.alternatives p))) *> Just (PutCountersPart.kind p : PutCountersPart.alternatives p, PutCountersPart.ref p)
-   in Grammar.partial make match (Grammar.both (Grammar.before "your choice of " (Grammar.after (Grammar.choice [apart, shared]) " on ")) aboard)
+   in Grammar.partial make match (Grammar.both (Grammar.choice [Grammar.before "your choice of " (Grammar.after (Grammar.choice [apart, shared]) " on "), Scope.rarely (Grammar.after apart " on ")]) aboard)
 
 -- | "Distribute three +1/+1 counters among one, two, or three target creatures"
 -- (CR 601.2d).
@@ -251,7 +345,7 @@ placed =
         Grammar.partial
           (\((n, kind), r) -> Just (n, (kind, r)))
           (\(n, (kind, r)) -> Just ((n, kind), r))
-          (Grammar.both (Grammar.after Syntax.Cost.tallied " on ") (Grammar.choice [aboard, Reference.forgetting Picking.one]))
+          (Grammar.both (Grammar.after Syntax.Cost.tallied " on ") (Grammar.choice [aboard, Reference.forgetting Picking.one, Picking.among, Reference.inSlot Reference.targetPermanentOrSuspended]))
    in Grammar.embed
         (\(n, (kind, r)) -> PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = Count.sourced n, PutCountersPart.ref = r})
         (\part -> Just (Count.unsourced (PutCountersPart.quantity part), (PutCountersPart.kind part, PutCountersPart.ref part)))

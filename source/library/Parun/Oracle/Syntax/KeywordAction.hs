@@ -96,13 +96,24 @@ stack =
 again :: Grammar Effect
 again =
   let stepping step = Effect.Proliferate . Just . AnotherCounter.EachKind . flip SlotStep.MkSlotStep step
+      -- "Choose a counter on target permanent. Put another counter of that kind
+      -- on it."
+      choosing step target closing =
+        Grammar.embed
+          (Effect.Proliferate . Just . AnotherCounter.ChosenKind . flip SlotStep.MkSlotStep step)
+          (\e -> case e of Effect.Proliferate (Just (AnotherCounter.ChosenKind t)) | SlotStep.step t == step -> Just (SlotStep.slot t); _ -> Nothing)
+          (Grammar.before "choose a counter on " (Grammar.after target closing))
       match step e = case e of
         Effect.Proliferate (Just (AnotherCounter.EachKind t)) | SlotStep.step t == step -> Just (SlotStep.slot t)
         _ -> Nothing
       each step target closing = Grammar.embed (stepping step) (match step) (Grammar.before "for each kind of counter on " (Grammar.after target closing))
    in Grammar.choice
         [ each KindStep.Another Reference.targetPermanentOrPlayer ", give that permanent or player another counter of that kind",
-          each KindStep.AnotherOrRemoveOne (Reference.targetPermanent Oracle.Filter.Singular) ", put another counter of that kind on it or remove one from it"
+          each KindStep.AnotherOrRemoveOne (Reference.targetPermanent Oracle.Filter.Singular) ", put another counter of that kind on it or remove one from it",
+          choosing KindStep.Another Reference.targetPermanentOrPlayer ". give that permanent or player another counter of that kind",
+          choosing KindStep.Another (Reference.targetPermanent Oracle.Filter.Singular) ". put another counter of that kind on it",
+          Scope.rarely (choosing KindStep.Another (Reference.targetPermanent Oracle.Filter.Singular) ". put an additional counter of that kind on that permanent"),
+          choosing KindStep.AnotherOrRemoveOne Reference.targetPermanentOrSuspended ". remove that counter from that permanent or card or put another of those counters on it"
         ]
 
 -- | Instructions of a word or two of their own.

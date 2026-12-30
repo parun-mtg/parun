@@ -29,6 +29,7 @@ import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
@@ -45,6 +46,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotName as SlotName
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -213,6 +215,16 @@ unless priceable =
                 (\c -> fmap ((,) (Sentence.effects c) . CostBasis.slot) (Clause.payGate c Monad.>>= PayGate.basis))
                 (Grammar.both priceable (Grammar.before " unless you pay " (Grammar.after (Reference.pronoun "its") " mana cost")))
           ]
+
+-- | "For each delay counter removed this way, you lose 1 life unless you pay
+-- {1}{W}", paid for each of them apart (CR 118.12a), given 'unless'.
+apiece :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+apiece g =
+  let make (q, c) = Sentence.clause Optionality.Mandatory Nothing [Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = q, ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.body = Clause.effects c, ForEachNumber.payGate = Clause.payGate c, ForEachNumber.individually = False}]
+      match c = case Sentence.effects c of
+        [Effect.ForEachNumber f] | Maybe.isJust (ForEachNumber.payGate f) -> Just (ForEachNumber.upTo f, (Sentence.clause Optionality.Mandatory Nothing (Foldable.toList (ForEachNumber.body f))) {Clause.payGate = ForEachNumber.payGate f})
+        _ -> Nothing
+   in Grammar.mentioning " unless " (Grammar.embed make match (Grammar.both (Grammar.before "for each " (Grammar.after (Count.counting Oracle.Filter.Singular) ", ")) g))
 
 -- | "Defending player may pay {4}. If that player doesn't, ...", or "if they do".
 answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)

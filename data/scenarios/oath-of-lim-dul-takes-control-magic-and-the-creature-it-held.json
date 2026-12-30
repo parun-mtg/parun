@@ -129,8 +129,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$magic"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$magic"
+          ]
         }
       },
       "player": "alice",
@@ -140,8 +142,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$bears"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bears"
+          ]
         }
       },
       "player": "alice",

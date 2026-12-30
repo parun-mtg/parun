@@ -8,6 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
@@ -24,6 +25,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackCompany as AttackCompany
 import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackMeasure as AttackMeasure
@@ -38,6 +40,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -54,7 +57,13 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
@@ -63,7 +72,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
@@ -74,7 +85,43 @@ type Grammar = Reference.Grammar
 -- | Attacking, blocking and dealing damage, beyond what "~ attacks" and "~ deals
 -- combat damage to a player" say.
 event :: Grammar TriggerCondition.TriggerCondition
-event = Grammar.choice [attacking, joined, assailed, blocking, beset, damaging, damagingPlayers, damaged]
+event = Grammar.choice [attacking, joined, assailed, blocking, beset, damaging, damagingPlayers, damaged, dying, blazing, bitten]
+
+-- | "Either of those creatures deals combat damage to a player", of those named
+-- before.
+bitten :: Grammar TriggerCondition.TriggerCondition
+bitten =
+  let make slot = Befalling.deals (ActingPermanent.Matching (Filter.IsBound slot)) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+      match c = case c of
+        TriggerCondition.DealsDamage t | ActingPermanent.Matching (Filter.IsBound slot) <- DamageTrigger.actor t -> Just slot
+        _ -> Nothing
+   in Befalling.befalling . Befalling.noting (\s -> s {Scope.plural = False, Scope.called = []}) . Befalling.about [Trigger.combatDamager] $
+        Grammar.embed make match (Grammar.before "either of " (Grammar.after (Reference.pronouns "those creatures") " deals combat damage to a player"))
+
+-- | "~ or another Spirit you control dies or deals combat damage to a player".
+dying :: Grammar TriggerCondition.TriggerCondition
+dying =
+  let either_ f =
+        TriggerCondition.AnyOf
+          [ TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching f)),
+            Befalling.deals (ActingPermanent.Matching f) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+          ]
+   in Subject.nothing (Subject.shaped [] either_ (Grammar.after Subject.one " dies or deals combat damage to a player"))
+
+-- | "A red creature or spell deals damage", of a permanent or a spell (CR 109.2)
+-- whose controller is asked of after it.
+blazing :: Grammar TriggerCondition.TriggerCondition
+blazing =
+  let source f = Filter.And [f, Filter.Or [Filter.And [Filter.HasCardType CardType.Creature, Subject.battlefield], Filter.IsInZone Zone.Stack]]
+      deals f = Befalling.deals (ActingPermanent.Matching (source f)) Nothing Set.empty
+      match c = case c of
+        TriggerCondition.DealsDamage t | ActingPermanent.Matching (Filter.And (f : _)) <- DamageTrigger.actor t -> Just f
+        _ -> Nothing
+      colors = Grammar.spelled [(Text.pack "white", Color.White), (Text.pack "blue", Color.Blue), (Text.pack "black", Color.Black), (Text.pack "red", Color.Red), (Text.pack "green", Color.Green)]
+      colored :: Grammar Noun.Conjunct
+      colored = Grammar.embed Filter.HasColor (\f -> case f of Filter.HasColor c -> Just c; _ -> Nothing) colors
+   in Befalling.amounting . Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [], Scope.worded = [([Text.pack "that creature's or spell"], Trigger.combatDamager)]}) $
+        Grammar.embed deals match (Grammar.before "a " (Grammar.after colored " creature or spell deals damage"))
 
 -- | Players this holds for, one by one.
 whoever :: Condition.Condition -> AttackerTarget.AttackerTarget
@@ -122,6 +169,17 @@ attacking =
       -- legendary creature".
       accompanied f = attacks (AttackerTrigger.target AttackerTrigger.defaultValue) (AttackCompany.WithAnother f) Filter.IsSource
       noun = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)
+      onPlayer = Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)
+      -- "~ and at least two Zombies attack".
+      joinedBy =
+        let among_ = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
+            beside_ = [Filter.Not Filter.IsSource, Filter.DeclaredAttackerThisCombat]
+            enough (n, f) = Subject.least (Quantity.Count (Count.MkCount among_ (Noun.conjunction (Noun.conjuncts f <> beside_)) Aggregation.Members)) n
+            whilst (n, f) = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just (enough (n, f))})
+            found c = case c of
+              TriggerCondition.Attacks (AttackTrigger.Attacker t) | Just (Condition.Compares (Compares.MkCompares (Quantity.Count m) _ (Quantity.Literal n))) <- AttackerTrigger.while t -> Just (n, Noun.conjunction (Noun.conjuncts (Count.filter m) List.\\ beside_))
+              _ -> Nothing
+         in Befalling.about [Target.selfSlot] (Grammar.embed whilst found (Grammar.before (Reference.self <> " and at least ") (Grammar.after (Grammar.both (Grammar.after Number.several " ") (Noun.filtered Subject.plural)) " attack")))
       -- What it is with: "other" where the source is one itself.
       company c = case c of
         TriggerCondition.Attacks (AttackTrigger.Attacker t) | AttackCompany.WithAnother f <- AttackerTrigger.company t -> Just f
@@ -131,6 +189,9 @@ attacking =
           <> [ onto (Grammar.embed (\n -> attacks (landed n) lone Filter.IsSource) (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> lands (AttackerTrigger.target t); _ -> Nothing) (Befalling.about [Target.selfSlot] (Grammar.before (Reference.self <> " attacks a player who controls ") (Grammar.after Number.several " or more lands")))),
                alone,
                either_,
+               joinedBy,
+               -- CR 508.1: whom each was declared attacking.
+               Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " and another creature attack different players") (attacks (AttackerTrigger.target AttackerTrigger.defaultValue) (AttackCompany.WithAnother (Filter.And [Filter.HasCardType CardType.Creature, onPlayer, Filter.Not (Filter.Shares Trait.Attacked Anchor.Source)])) (Filter.And [Filter.IsSource, onPlayer]))),
                Befalling.about [Target.selfSlot] . Grammar.embed accompanied company . Grammar.choice $
                  [ Grammar.before (Reference.self <> " and at least one other ") (Grammar.after (Grammar.admitting (const (/= Filter.HasCardType CardType.Creature)) noun) " attack"),
                    Grammar.before (Reference.self <> " and at least one ") (Grammar.after noun " attack"),
@@ -170,11 +231,28 @@ assailed =
           (\(n, f) -> make (counting n f))
           (fmap (\n -> (toInteger (AttackCount.floor n), AttackCount.filter n)) . number)
       least = Grammar.after (Grammar.choice [Grammar.exactly "one" 1, Number.several]) " or more "
+      crowned crown who_ = Subject.least (Quantity.IsMonarch (CrownHeld.MkCrownHeld {CrownHeld.crown = crown, CrownHeld.player = who_, CrownHeld.moment = CrownMoment.Now})) 1
+      -- "All non-Wall creatures you control attack": you attack, and none of them
+      -- stays out of it.
+      wholly =
+        let idle f = Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Noun.conjunction (Noun.conjuncts f <> [staying])) Aggregation.Members)) Comparison.Exactly (Quantity.Literal 0))
+            staying = Filter.Not (Filter.IsAttacking Nothing)
+            all_ f = case declaring PlayerRelation.You (counting 1 (Filter.HasCardType CardType.Creature)) of
+              TriggerCondition.Attacks (AttackTrigger.Declaration t) -> TriggerCondition.Attacks (AttackTrigger.Declaration t {DeclarationTrigger.while = Just (idle f)})
+              c -> c
+            found c = case c of
+              TriggerCondition.Attacks (AttackTrigger.Declaration t) | Just (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)) <- DeclarationTrigger.while t -> Just (Noun.conjunction (List.delete staying (Noun.conjuncts (Count.filter n))))
+              _ -> Nothing
+         in Grammar.embed all_ found (Grammar.before "all " (Grammar.after (Grammar.admitting (const (Foldable.elem Subject.yours . Noun.conjuncts)) (Noun.filtered Subject.plural)) " attack"))
    in Grammar.choice $
         foldMap whom who
           <> [ Befalling.massing (Grammar.exactly "a player attacks" (case declaring PlayerRelation.AnyPlayer (counting 1 (Filter.And [])) of TriggerCondition.Attacks (AttackTrigger.Declaration t) -> TriggerCondition.Attacks (AttackTrigger.Declaration t {DeclarationTrigger.attackers = Nothing}); c -> c)),
                Befalling.massing (Befalling.befalling (Grammar.exactly "one or more creatures attack one of your opponents" (attacked Nothing (related PlayerRelation.Opponent) Nothing))),
                Befalling.massing (Befalling.befalling (pairing (attacked (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer) . Just) (Grammar.before "you attack a player with " (Grammar.both least Subject.several)))),
+               -- CR 726.1, CR 727.1.
+               Befalling.befalling (Grammar.exactly "you attack the player who has the initiative" (attacked (Just PlayerRelation.You) (AttackedSubject.PlayerWho (crowned SoleDesignation.Initiative PlayerRef.Candidate)) Nothing)),
+               Befalling.assailed (Befalling.noting (\s -> s {Scope.person = Just Trigger.attackingPlayer}) (Grammar.exactly "an opponent attacks you while you're the monarch" (attacked (Just PlayerRelation.Opponent) (AttackedSubject.PlayerWho (Condition.All [Subject.least (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers PlayerRef.Candidate) (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.You)) Aggregation.Members)) 1, crowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)])) Nothing))),
+               Befalling.massing wholly,
                Befalling.massing (Befalling.assailed (Grammar.exactly "a player attacks one or more of your opponents" (declaring PlayerRelation.AnyPlayer (counting 1 (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent))))))
              ]
 
@@ -204,6 +282,8 @@ blocking =
       turned = Subject.shaped [] (\f -> TriggerCondition.AnyOf [blocks BlockRole.Attacker (BlockCount.EachCreature f) Filter.IsSource, blocks BlockRole.Blocker (BlockCount.EachCreature f) Filter.IsSource])
       other = Befalling.about [Target.selfSlot] (Subject.shaped [] (\f -> blocks BlockRole.Attacker (BlockCount.EachCreature f) Filter.IsSource) (Grammar.after single (" blocks " <> Reference.self)))
       several role verb = Befalling.about [Target.selfSlot] . Grammar.embed (\n -> blocks role (BlockCount.AtLeast (Integer.toNaturalSaturating n) (Filter.And [])) Filter.IsSource) (\c -> case c of TriggerCondition.Blocks t | BlockCount.AtLeast n (Filter.And []) <- BlockTrigger.count t -> Just (toInteger n); _ -> Nothing) $ Grammar.before (Reference.self <> verb) (Grammar.after Number.several " or more creatures")
+      -- CR 701.14a.
+      fighting f = TriggerCondition.PermanentActs PermanentActsTrigger.MkPermanentActsTrigger {PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = PermanentAction.Fight, PermanentActed.permanent = ActingPermanent.Matching f, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing, PermanentActed.linked = Nothing}, PermanentActsTrigger.batching = Batching.OneOrMore}
       massed role f = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role f BlockCount.Once PairwiseFrame.Source Batching.OneOrMore Nothing)
    in Grammar.choice
         [ joint (Subject.paired (both_ BlockCount.EachCreature) (Grammar.both hosts (Grammar.before " blocks or becomes blocked by " single))),
@@ -216,6 +296,7 @@ blocking =
           several BlockRole.Blocker " blocks ",
           several BlockRole.Attacker " becomes blocked by ",
           Subject.nothing (Subject.shaped [] (massed BlockRole.Attacker) (Grammar.after Subject.many " become blocked")),
+          Subject.nothing (Subject.shaped [] (\f -> TriggerCondition.AnyOf [fighting f, massed BlockRole.Attacker f]) (Grammar.after Subject.many " fight or become blocked")),
           Subject.nothing (Subject.shaped [] (massed BlockRole.Blocker) (Grammar.after Subject.many " block"))
         ]
 
@@ -368,8 +449,12 @@ damaging =
             s1 = s {Scope.much = Just (Quantity.InSlot Target.thatMuchSlot), Scope.antecedent = dealer, Scope.befallen = filter (/= Target.selfSlot) dealer}
          in case harmed rs of
               Person -> s1 {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing}
-              Victim | batching == once -> s1 {Scope.antecedent = Monad.guard (fst a == Attached) *> [Target.becameSlot], Scope.kindred = [creature], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing}
+              Victim | batching == once -> named a s1 {Scope.antecedent = Monad.guard (fst a == Attached) *> [Target.becameSlot], Scope.kindred = [creature], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing}
+              Mixed | Set.size rs == 4 && batching == once -> s1 {Scope.person = Just Trigger.thatPlayer}
+              _ | fst a == AnySource -> s1 {Scope.called = [Text.pack "source"]}
               _ -> s1
+      -- "That Archer", the one dealing it, and "the other creature", the one dealt it.
+      named (d, f) s = if d == Itself then s else s {Scope.worded = ([Text.pack "the other creature"], Target.becameSlot) : fmap (\noun -> ([Text.pack "that " <> noun], Trigger.combatDamager)) (filter (/= Text.pack "creature") (Noun.callings f))}
    in Grammar.partial (Just . make) match . Reference.noting after_ . Grammar.admitting (const (not . said)) $
         Grammar.both damagers (Grammar.before " deals " (Grammar.both (Grammar.both amounts kinds) recipients))
 
@@ -400,8 +485,10 @@ damagingPlayers =
             }
       one (literal, whom, noted) (word, kind) =
         -- A permanent may deal other damage once it is one no longer.
-        noted . Subject.nothing $ Subject.shaped (Monad.guard (Maybe.isNothing kind) *> [Subject.battlefield]) (deal whom kind) (Grammar.after Subject.many (" deal " <> word <> " to " <> literal))
+        noted . damagers $ Subject.shaped (Monad.guard (Maybe.isNothing kind) *> [Subject.battlefield]) (deal whom kind) (Grammar.after Subject.many (" deal " <> word <> " to " <> literal))
       kinds = [("damage", Nothing), ("combat damage", Just DamageKind.Combat)]
+      -- "Those creatures", the ones dealing it.
+      damagers = Befalling.noting (\s -> s {Scope.antecedent = [SlotName.MkSlotName (Text.pack "thoseDamagers")], Scope.befallen = [], Scope.plural = True})
    in Grammar.choice (one <$> recipients <*> kinds)
 
 -- | "~ is dealt 3 or more damage", "one or more opponents are dealt noncombat

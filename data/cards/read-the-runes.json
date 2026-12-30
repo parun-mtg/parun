@@ -40,7 +40,7 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "ForEachNumber",
                     "value": {
                       "body": [
                         {
@@ -81,15 +81,27 @@
                           "mana": []
                         },
                         "payer": {
-                          "type": "Relative",
-                          "value": "You"
+                          "type": "InSlot",
+                          "value": "you"
                         }
                       },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "drawn"
-                      },
-                      "slot": "card"
+                      "slot": "number",
+                      "upTo": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "OverBound",
+                            "value": "drawn"
+                          }
+                        }
+                      }
                     }
                   }
                 ]

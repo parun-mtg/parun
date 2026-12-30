@@ -27,6 +27,7 @@ import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
@@ -46,6 +47,7 @@ import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EnteredZone as EnteredZone
+import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
@@ -84,6 +86,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RemovalIs as RemovalIs
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StepBegins as StepBegins
@@ -164,9 +167,11 @@ causing =
   let caused relation c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = relation, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
       controllers = [("a spell or ability an opponent controls ", PlayerRelation.Opponent), ("a spell or ability you control ", PlayerRelation.You)]
       gone zone owner = LeavesTrigger.defaultValue {LeavesTrigger.destinations = Set.singleton OwnedZone.MkOwnedZone {OwnedZone.zone = zone, OwnedZone.owner = owner}}
+      -- "That opponent", whose spell or ability it was.
+      culprit = Befalling.noting (\s -> s {Scope.person = Just (SlotName.MkSlotName (Text.pack "thatCausingController"))})
       departs = Befalling.departing Trigger.departedPermanent . Befalling.describing [Target.becameSlot]
       by (literal, relation) =
-        [ Subject.shaped [] (\f -> caused relation (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f, LeavesTrigger.removal = RemovalIs.Destroyed})) (Grammar.before (literal <> "destroys ") (departs (Cost.articled Noun.Permanent))),
+        [ (if relation == PlayerRelation.Opponent then culprit else id) $ Subject.shaped [] (\f -> caused relation (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f, LeavesTrigger.removal = RemovalIs.Destroyed})) (Grammar.before (literal <> "destroys ") (departs (Cost.articled Noun.Permanent))),
           Subject.shaped [Subject.owned] (\f -> caused relation (TriggerCondition.Leaves (gone Zone.Graveyard PlayerRelation.AnyPlayer) {LeavesTrigger.permanent = LeavingPermanent.Matching f})) (Grammar.before (literal <> "causes ") (Grammar.after (departs (Cost.articled Noun.Permanent)) " to be put into your graveyard from the battlefield")),
           Subject.nothing (Grammar.exactly (literal <> "causes you to discard a card") (caused relation (Befalling.discarding (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))))))
         ]
@@ -208,13 +213,16 @@ activating =
    in Grammar.choice
         [ about . Grammar.choice $
             fmap (\(literal, designator) -> Grammar.exactly ("you activate " <> literal <> " ability") (activated [Subject.yours, by designator])) named
-              <> [ Grammar.exactly "an ability of equipped creature is activated, if it isn't a mana ability" (activated [Filter.FromSource (Filter.And [Filter.HasCardType CardType.Creature, Subject.host]), manaless]),
+              <> [ Grammar.exactly "you activate an ability of a card in your graveyard" (activated [Subject.yours, Filter.FromSource (Filter.And [Filter.IsInZone Zone.Graveyard, Subject.owned])]),
+                   Noun.having (Set.member Scope.CardName) (Befalling.befalling (Grammar.exactly "an opponent activates an ability of a source with the chosen name" (activated [Subject.theirs, Filter.FromSource (Filter.HasChosenName NameChooser.AnyChooser)]))),
+                   Grammar.exactly "an ability of equipped creature is activated, if it isn't a mana ability" (activated [Filter.FromSource (Filter.And [Filter.HasCardType CardType.Creature, Subject.host]), manaless]),
                    Befalling.befalling (Grammar.exactly "a player activates an ability that isn't a mana ability" (activated [manaless])),
                    Grammar.exactly ("you activate " <> Reference.self <> "'s outlast ability") (activated [Subject.yours, Filter.FromSource Filter.IsSource, by (KeywordDesignator.OfFamily KeywordFamily.Outlast)]),
                    Befalling.befalling (Grammar.exactly "an opponent activates an ability of an artifact they control" (activated [whose PlayerRelation.Opponent, own])),
                    Grammar.exactly "you activate an ability that targets a creature or player" (activated [Subject.yours, Filter.TargetsMatching (Filter.Or [Filter.And [Subject.battlefield, Filter.HasCardType CardType.Creature], Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)])])
                  ],
-          Befalling.befalling . fixed $
+          -- "That artifact", whichever event it was.
+          Befalling.noting (\s -> s {Scope.joint = [Trigger.tappedPermanent, Target.becameSlot], Scope.called = [Text.pack "artifact"]}) . Befalling.befalling . fixed $
             [ ("an artifact becomes tapped or a player activates an artifact's ability" <> without, TriggerCondition.AnyOf [tapped artifact, activated [source artifact, tapless]]),
               ("an artifact an opponent controls becomes tapped or an opponent activates an artifact's ability" <> without, TriggerCondition.AnyOf [tapped (Filter.And [artifact, Subject.theirs]), activated [Subject.theirs, source artifact, tapless]]),
               ("enchanted artifact becomes tapped or a player activates an ability of enchanted artifact" <> without, TriggerCondition.AnyOf [tapped Subject.host, activated [Filter.FromSource Subject.host, tapless]])
@@ -319,9 +327,20 @@ watching :: Grammar TriggerCondition.TriggerCondition
 watching =
   let watch relation ability = TriggerCondition.AbilityWatch AbilityWatch.MkAbilityWatch {AbilityWatch.ability = ability, AbilityWatch.controller = relation}
       final literal moment = ("the final chapter ability of a Saga you control " <> literal, watch PlayerRelation.You (WatchedAbility.SagaFinalChapter moment))
-   in fixed
-        [ final "triggers" ChapterMoment.Triggers,
-          final "resolves" ChapterMoment.Resolves
+      -- CR 603.2: an ability, which "that ability" is.
+      caused :: [(String, TriggerCondition.TriggerCondition)] -> Grammar TriggerCondition.TriggerCondition
+      caused = Befalling.noting (\s -> s {Scope.called = [Text.pack "ability"], Scope.worded = [([Text.pack "that ability"], Trigger.thatAbility)]}) . Befalling.about [Trigger.thatAbility] . Grammar.choice . fmap (uncurry Grammar.exactly)
+      entry bearer entrant = WatchedAbility.CausedByEntry CausingEntry.MkCausingEntry {CausingEntry.entrant = entrant, CausingEntry.bearer = bearer}
+   in Grammar.choice
+        [ fixed
+            [ final "triggers" ChapterMoment.Triggers,
+              final "resolves" ChapterMoment.Resolves
+            ],
+          caused
+            [ ("a creature entering under an opponent's control causes a triggered ability of that creature to trigger", watch PlayerRelation.Opponent (entry EntryBearer.TheEntrant (Filter.HasCardType CardType.Creature))),
+              ("a permanent entering causes a triggered ability to trigger", watch PlayerRelation.AnyPlayer (entry EntryBearer.AnyObject (Filter.And []))),
+              ("a creature you control attacking causes a triggered ability of that creature to trigger", watch PlayerRelation.You WatchedAbility.CausedByOwnAttack)
+            ]
         ]
 
 -- | Cards put into exile or a library from somewhere.
