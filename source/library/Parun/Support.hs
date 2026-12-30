@@ -1949,6 +1949,8 @@ stubView table oid =
                 Filter.toughness = Nothing,
                 Filter.basePower = Nothing,
                 Filter.baseToughness = Nothing,
+                Filter.printedPower = Nothing,
+                Filter.printedToughness = Nothing,
                 Filter.intensity = Nothing,
                 Filter.manaValue = Nothing,
                 -- CR 202.1: the table registers no mana cost, so CR 700.5's

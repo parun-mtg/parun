@@ -1236,6 +1236,7 @@ matchesPrinted viewOf gs event candidate =
             matchesPlayer gs candidate whose (Throw.thrower throw)
               && case rewrite of
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
                 DieRollRewrite.FlipCoinInstead -> False
           ThrowKind.Dice sides ->
@@ -1243,6 +1244,7 @@ matchesPrinted viewOf gs event candidate =
               && case rewrite of
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a: which instruction the row watches and the permanent
         -- carrying it out, judged by the row's Filter (Steamflogger Boss's "a

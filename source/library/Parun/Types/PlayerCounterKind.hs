@@ -30,4 +30,7 @@ data PlayerCounterKind
   | -- | CR 122.1's bare first sentence, Experience's posture: Miss Highwater's
     -- contract counters.
     Contract
+  | -- | The Merch Booth's \10070, which its text gets and spends: a counter as
+    -- energy is one (CR 107.14).
+    Merch
   deriving (Bounded, Enum, Eq, Ord, Show)

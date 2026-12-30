@@ -27,3 +27,6 @@ and deliberately in neither. Add a line for each new one, saying why.
 - `Object.castInstance`: whose effect granted the blitz or evoke a spell was
   cast for (CR 702.152b, 702.74a); the cost prompt names the granter (Henzie
   "Toolbox" Torre, Ashling, the Limitless).
+- `ReturnEnding.Planeswalked`: the plane whose leaving ends an exile (Jace's
+  Thuuuuunder Junction). It is the card that exiled the object, which the
+  object already shows.

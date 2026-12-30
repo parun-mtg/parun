@@ -5394,6 +5394,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                       )
                                   tappedToPay = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
                               Cost.recordTapsToPay sid (fmap Just (Set.toAscList tappingFamilies)) tappedToPay
+                              -- CR 601.2h: and those a cost naming a number of
+                              -- them took.
+                              Cost.recordTapsToPay sid [Nothing] (Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf bound)))))
                               -- CR 601.2i / 611.3d: the permission's rider is an
                               -- effect that modifies the spell as it is cast, so it
                               -- is stored before the event below snapshots the spell.

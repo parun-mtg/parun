@@ -21,6 +21,9 @@ data VoteObjects = MkVoteObjects
     -- | Trap the Trespassers' "each creature with one or more votes": every
     -- object voted for is bound, not only those tied for most.
     anyVotes :: Bool,
+    -- | Crime Scene's "each other creature that received at least one vote": where
+    -- the objects voted for that aren't tied for most are bound.
+    others :: Maybe SlotName.SlotName,
     -- | CR 109.2a: the graveyards whose cards are listed (Custodi Squire), or
     -- CR 109.2's battlefield without one.
     graveyards :: Maybe PlayerScope.PlayerScope

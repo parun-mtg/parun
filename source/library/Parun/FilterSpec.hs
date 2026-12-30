@@ -119,6 +119,8 @@ blackCreature =
       Filter.toughness = Just 2,
       Filter.basePower = Just 2,
       Filter.baseToughness = Just 2,
+      Filter.printedPower = Just 2,
+      Filter.printedToughness = Just 2,
       Filter.intensity = Nothing,
       Filter.manaValue = Just 3,
       -- CR 202.1: a cost totalling the 3 above. No Parun.Types.Filter atom reads
@@ -264,6 +266,8 @@ devoidBigCreature =
       Filter.toughness = Just 5,
       Filter.basePower = Just 5,
       Filter.baseToughness = Just 5,
+      Filter.printedPower = Just 5,
+      Filter.printedToughness = Just 5,
       Filter.intensity = Nothing,
       Filter.manaValue = Just 5,
       -- CR 202.1: devoid, so the cost totalling the 5 above carries no coloured
@@ -2224,8 +2228,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   Spec.describe s "TappedToPaySourceThisTurn" $ do
     let paidFor ps = blackCreature {Filter.tappedToPayThisTurn = Set.fromList (fmap (Bifunctor.first ObjectId.MkObjectId) ps)}
         saddle = Just KeywordFamily.Saddle
-        anyAbility = Filter.Type.TappedToPaySourceThisTurn Nothing
-        saddled = Filter.Type.TappedToPaySourceThisTurn saddle
+        anyAbility = Filter.Type.TappedToPaySourceThisTurn Nothing Nothing
+        saddled = Filter.Type.TappedToPaySourceThisTurn saddle Nothing
         asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
 
     Spec.it s "matches a creature tapped to pay for the source's ability this turn" $ do

@@ -19,6 +19,12 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
+  Spec.it s "CommitCrime" $
+    CommonSpec.assertCodec
+      s
+      ForbiddenAct.codec
+      ForbiddenAct.CommitCrime
+      " {\"type\":\"CommitCrime\"} "
   Spec.it s "GainLife" $
     CommonSpec.assertCodec s ForbiddenAct.codec ForbiddenAct.GainLife " {\"type\":\"GainLife\"} "
   Spec.it s "LoseLife" $

@@ -27,6 +27,10 @@ data TurnTally
   | -- | CR 700.13: crimes committed -- Nimble Brigand's "if you've committed a
     -- crime this turn".
     CrimesCommitted
+  | -- | CR 901.9: rolls of the planar die, a reroll counting
+    -- (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md) --
+    -- Jace's Capenna's "each time the planar die was rolled this turn".
+    PlanarDieRolls
   | -- | CR 305.2a: lands played, but not from these of the player's own zones
     -- (CR 400.3), a shared one whoever owns the land -- Spider-Man 2099's "from
     -- anywhere other than your hand". Empty is Fastbond's "if it wasn't the

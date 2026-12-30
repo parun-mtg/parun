@@ -1,0 +1,255 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Station"
+        }
+      ],
+      "name": "Mysterious Planet",
+      "oracleText": "Station (Tap another creature you control: Put charge counters equal to its power on this Planet. Station only as a sorcery.)\n6+: Whenever you attack a player, create a Lander token. (It's an artifact with {2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")\nWhenever chaos ensues, put a +1/+1 counter on each creature you control. Untap those creatures.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingOffBattlefield",
+            "value": {
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsSource"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Command"
+                  }
+                ]
+              }
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "ObjectCounters",
+                "value": {
+                  "type": "Named",
+                  "value": "charge"
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 6
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Triggered",
+                "value": {
+                  "condition": {
+                    "type": "Attacks",
+                    "value": {
+                      "type": "Attacked",
+                      "value": {
+                        "attacked": {
+                          "type": "Related",
+                          "value": {
+                            "relation": "AnyPlayer"
+                          }
+                        },
+                        "attacker": "You"
+                      }
+                    }
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "Create",
+                                "value": {
+                                  "card": {
+                                    "faces": [
+                                      {
+                                        "activatedAbilities": [
+                                          {
+                                            "cost": {
+                                              "components": [
+                                                {
+                                                  "type": "TapThis"
+                                                },
+                                                {
+                                                  "type": "SacrificeThis"
+                                                }
+                                              ],
+                                              "mana": [
+                                                {
+                                                  "type": "Generic",
+                                                  "value": 2
+                                                }
+                                              ]
+                                            },
+                                            "modal": {
+                                              "modes": [
+                                                {
+                                                  "clauses": [
+                                                    {
+                                                      "effects": [
+                                                        {
+                                                          "type": "Search",
+                                                          "value": {
+                                                            "destination": "BattlefieldTapped",
+                                                            "filter": {
+                                                              "type": "And",
+                                                              "value": [
+                                                                {
+                                                                  "type": "HasCardType",
+                                                                  "value": "Land"
+                                                                },
+                                                                {
+                                                                  "type": "HasSupertype",
+                                                                  "value": "Basic"
+                                                                }
+                                                              ]
+                                                            },
+                                                            "owner": {
+                                                              "type": "Relative",
+                                                              "value": "You"
+                                                            },
+                                                            "quantity": {
+                                                              "type": "Literal",
+                                                              "value": 1
+                                                            },
+                                                            "searcher": {
+                                                              "type": "Relative",
+                                                              "value": "You"
+                                                            }
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "name": "Lander Token",
+                                        "typeLine": {
+                                          "subtypes": [
+                                            "Lander"
+                                          ],
+                                          "types": [
+                                            "Artifact"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "quantity": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "ChaosEnsues"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Untap",
+                        "value": {
+                          "type": "EachMatching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "SotheraSystem"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

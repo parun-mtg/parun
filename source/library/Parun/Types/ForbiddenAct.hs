@@ -44,6 +44,9 @@ data ForbiddenAct
     PayToCastOrActivate ForbiddenPayment.ForbiddenPayment (Maybe AbilityKind.AbilityKind)
   | -- | CR 726.1 / 101.2 / Jared Carthalion, True Heir.
     BecomeMonarch
+  | -- | CR 700.13 / 101.2 / Jace's Thuuuuunder Junction: choosing, as a spell
+    -- or ability is put onto the stack, a target that would make it a crime.
+    CommitCrime
   | -- | CR 609.1 / 101.2 / Tamiyo, Collector of Tales; The Master, Multiplied:
     -- being caused to perform the act by a spell or ability the payload names.
     CausedTo ForbiddenCausing.ForbiddenCausing

@@ -29,6 +29,7 @@ import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
 import qualified Parun.Codec.MoveTopOfLibrary as MoveTopOfLibrary
+import qualified Parun.Codec.PlayerCounterKind as Codec.PlayerCounterKind
 import qualified Parun.Codec.PlayersActCost as PlayersActCost
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.Codec.Sacrifice as Sacrifice
@@ -37,13 +38,16 @@ import qualified Parun.Codec.TapPermanents as TapPermanents
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CardSelection as CardSelection.Type
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
+import qualified Parun.Types.CostAmount as CostAmount.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- | 'tagOf' below names every constructor, so a new one is a
@@ -78,7 +82,9 @@ codec keywordCodec =
       Arm.nullary "DiscardThis" (CostComponent.DiscardThis DiscardCause.Ordinary),
       Arm.nullary "RevealThis" CostComponent.RevealThis,
       Arm.payload "PutCardFromHandOntoBattlefield" (Filter.codec keywordCodec) CostComponent.PutCardFromHandOntoBattlefield (\x -> case x of CostComponent.PutCardFromHandOntoBattlefield y -> Just y; _ -> Nothing),
-      Arm.payload "PayEnergy" CostAmount.codec CostComponent.PayEnergy (\x -> case x of CostComponent.PayEnergy y -> Just y; _ -> Nothing),
+      -- Energy's own tag, for the many cards that pay it.
+      Arm.payload "PayEnergy" CostAmount.codec (CostComponent.PayPlayerCounters PlayerCounterKind.Energy) (\x -> case x of CostComponent.PayPlayerCounters PlayerCounterKind.Energy y -> Just y; _ -> Nothing),
+      Arm.payload "PayPlayerCounters" playerCountersCodec (uncurry CostComponent.PayPlayerCounters) (\x -> case x of CostComponent.PayPlayerCounters kind y | kind /= PlayerCounterKind.Energy -> Just (kind, y); _ -> Nothing),
       Arm.payload "AddLoyaltyToThis" Common.natural CostComponent.AddLoyaltyToThis (\x -> case x of CostComponent.AddLoyaltyToThis y -> Just y; _ -> Nothing),
       Arm.payload "RemoveLoyaltyFromThis" CostAmount.codec CostComponent.RemoveLoyaltyFromThis (\x -> case x of CostComponent.RemoveLoyaltyFromThis y -> Just y; _ -> Nothing),
       Arm.payload "RemoveCountersFromThis" (CountersOnThis.codec keywordCodec) CostComponent.RemoveCountersFromThis (\x -> case x of CostComponent.RemoveCountersFromThis y -> Just y; _ -> Nothing),
@@ -143,7 +149,8 @@ tagOf x = case x of
   CostComponent.DiscardThis {} -> "DiscardThis"
   CostComponent.RevealThis {} -> "RevealThis"
   CostComponent.PutCardFromHandOntoBattlefield {} -> "PutCardFromHandOntoBattlefield"
-  CostComponent.PayEnergy {} -> "PayEnergy"
+  CostComponent.PayPlayerCounters PlayerCounterKind.Energy _ -> "PayEnergy"
+  CostComponent.PayPlayerCounters {} -> "PayPlayerCounters"
   CostComponent.AddLoyaltyToThis {} -> "AddLoyaltyToThis"
   CostComponent.RemoveLoyaltyFromThis {} -> "RemoveLoyaltyFromThis"
   CostComponent.RemoveCountersFromThis {} -> "RemoveCountersFromThis"
@@ -205,3 +212,11 @@ unprintedAsCost quality = case quality of
   ChosenQuality.Type.Number _ (Just _) CardSelection.Type.ByChoice ChoiceDistinct.MayRepeat -> Right quality
   ChosenQuality.Type.Word _ -> Right quality
   _ -> Left (Text.pack "ChooseQuality: as a cost, only a subtype of a family, a number by choice up to a most, or a word is printed and supported")
+
+-- | CR 122.1: a payment of player counters other than energy.
+playerCountersCodec :: Codec.Codec (PlayerCounterKind.PlayerCounterKind, CostAmount.Type.CostAmount)
+playerCountersCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "kind" Codec.PlayerCounterKind.codec fst
+      <*> Fields.required "amount" CostAmount.codec snd

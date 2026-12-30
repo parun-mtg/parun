@@ -21,6 +21,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -49,7 +50,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -60,7 +60,6 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
-import qualified Parun.Types.Zone as Zone
 
 -- CR 614.6 / 608.2f / 704.3: run `act` as part of the one event whose board is
 -- `board` (Snapshots.enclosingEvent): what a replacement put in place of a
@@ -200,19 +199,10 @@ keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 -- re-target announces nothing. Judged on `announced`, becameTarget's board.
 committedCrime :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 committedCrime announced source criminal chosen =
-  let victim = PlayerRelation.holds (Game.teams announced) PlayerRelation.Opponent criminal
-      wronged recipient = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
-        (Just pid, _) -> Just pid
-        (Nothing, Just oid) -> case Game.zoneOf oid announced of
-          Just Zone.Battlefield -> Projection.controllerOf oid announced
-          Just Zone.Stack -> Projection.controllerOf oid announced
-          Just Zone.Graveyard -> fmap Object.owner (Game.lookupObject oid announced)
-          _ -> Nothing
-        (Nothing, Nothing) -> Nothing
-   in Monad.when (Foldable.any (Foldable.any (maybe False victim . wronged)) chosen)
-        . State.modify'
-        . Record.recordEvent
-        $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
+  Monad.when (Foldable.any (Foldable.any (\recipient -> Target.wouldBeCrime criminal recipient announced)) chosen)
+    . State.modify'
+    . Record.recordEvent
+    $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
 
 -- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. Every route
 -- CR 701.3d lists goes through here but an attachment leaving the game

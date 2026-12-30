@@ -14,6 +14,7 @@ data ReturnEnding
     Leaves ObjectId.ObjectId
   | -- | CR 726: an opponent of the watch's controller becomes the monarch.
     OpponentCrowned MonarchWatch.MonarchWatch
-  | -- | CR 901.11: a player planeswalks, in the event group it names once one has.
-    Planeswalked (Maybe EventGroup.EventGroup)
+  | -- | CR 901.11: a player planeswalks, away from the card named if one is, in
+    -- the event group it names once one has.
+    Planeswalked (Maybe ObjectId.ObjectId) (Maybe EventGroup.EventGroup)
   deriving (Eq, Ord, Show)

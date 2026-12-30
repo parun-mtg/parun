@@ -5,6 +5,7 @@ module Parun.Types.CostKeyword where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.OwnPrice as OwnPrice
 
 -- | A rule-702 keyword whose whole payload is one [cost], named WITHOUT that
@@ -27,6 +28,9 @@ data CostKeyword
     Disguise
   | -- | CR 702.152a (Henzie "Toolbox" Torre).
     Blitz
+  | -- | CR 702.74a (Flamekin Village Square), at the mana cost reduced by this
+    -- much, {0} for the mana cost itself.
+    Evoke ManaCost.ManaCost
   | -- | CR 702.180a (Songcrafter Mage).
     Harmonize
   | -- | CR 702.187b (Norman Osborn // Green Goblin).

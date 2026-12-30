@@ -33,6 +33,7 @@ codec =
           Arm.payload "MoreThanEachTurn" limit (uncurry ForbiddenAct.MoreThanEachTurn) (\x -> case x of ForbiddenAct.MoreThanEachTurn y z -> Just (y, z); _ -> Nothing),
           Arm.payload "PayToCastOrActivate" payment (uncurry ForbiddenAct.PayToCastOrActivate) (\x -> case x of ForbiddenAct.PayToCastOrActivate y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
+          Arm.nullary "CommitCrime" ForbiddenAct.CommitCrime,
           Arm.payload "CausedTo" ForbiddenCausing.codec ForbiddenAct.CausedTo (\x -> case x of ForbiddenAct.CausedTo y -> Just y; _ -> Nothing),
           Arm.payload "BlockWithMoreThan" Common.natural ForbiddenAct.BlockWithMoreThan (\x -> case x of ForbiddenAct.BlockWithMoreThan y -> Just y; _ -> Nothing)
         ]
@@ -44,5 +45,6 @@ tagOf x = case x of
   ForbiddenAct.MoreThanEachTurn {} -> "MoreThanEachTurn"
   ForbiddenAct.PayToCastOrActivate {} -> "PayToCastOrActivate"
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"
+  ForbiddenAct.CommitCrime -> "CommitCrime"
   ForbiddenAct.CausedTo {} -> "CausedTo"
   ForbiddenAct.BlockWithMoreThan {} -> "BlockWithMoreThan"

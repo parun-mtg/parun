@@ -1,0 +1,186 @@
+{
+  "faces": [
+    {
+      "name": "The Sphere",
+      "oracleText": "Whenever a creature you control becomes blocked, round both its power and toughness up to the nearest 5. (A creature with 5 power would round up to 5.)\nWhenever Chaos ensues, Amass Fans 5. (Put five +1/+1 counters on an Army you control. It's also a Fan. If you don't control an army, create a 0/0 red Fan Army creature token first.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Blocks",
+            "value": {
+              "creature": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              },
+              "role": "Attacker"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "ModifyPowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Times",
+                                        "value": {
+                                          "factor": {
+                                            "type": "Literal",
+                                            "value": 5
+                                          },
+                                          "quantity": {
+                                            "type": "Quotient",
+                                            "value": {
+                                              "divisor": {
+                                                "type": "Literal",
+                                                "value": 5
+                                              },
+                                              "quantity": {
+                                                "type": "Measure",
+                                                "value": "Power"
+                                              },
+                                              "rounding": "Up"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Negate",
+                                        "value": {
+                                          "type": "Measure",
+                                          "value": "Power"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "slot": "thatAttackingCreature"
+                                }
+                              },
+                              "toughness": {
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Times",
+                                        "value": {
+                                          "factor": {
+                                            "type": "Literal",
+                                            "value": 5
+                                          },
+                                          "quantity": {
+                                            "type": "Quotient",
+                                            "value": {
+                                              "divisor": {
+                                                "type": "Literal",
+                                                "value": 5
+                                              },
+                                              "quantity": {
+                                                "type": "Measure",
+                                                "value": "Toughness"
+                                              },
+                                              "rounding": "Up"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Negate",
+                                        "value": {
+                                          "type": "Measure",
+                                          "value": "Toughness"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "slot": "thatAttackingCreature"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "thatAttackingCreature"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "ChaosEnsues"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Amass",
+                        "value": {
+                          "kind": {
+                            "type": "ArmyOf",
+                            "value": {
+                              "color": "Red",
+                              "subtype": "Fan"
+                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 5
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "LasVegas"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

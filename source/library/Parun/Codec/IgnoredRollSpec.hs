@@ -8,7 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.IgnoredRoll" $ do
   Spec.it s "OnePlanar" $
     CommonSpec.assertCodec
@@ -16,3 +16,9 @@ spec s = Spec.describe s "Parun.Codec.IgnoredRoll" $ do
       IgnoredRoll.codec
       IgnoredRoll.OnePlanar
       " \"OnePlanar\" "
+  Spec.it s "One" $
+    CommonSpec.assertCodec
+      s
+      IgnoredRoll.codec
+      IgnoredRoll.One
+      " \"One\" "

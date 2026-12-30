@@ -1,0 +1,281 @@
+{
+  "faces": [
+    {
+      "name": "Elvish Impersonation Contest",
+      "oracleText": "Whenever you planeswalk here and at the beginning of your upkeep, create an Elvish Impersonators token. (It's a {3}{G} Elf creature with \"As this creature enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.\")\nThank you very much—Whenever Chaos ensues, target Elvish Impersonators becomes a 6/6. Its controller creates a Treasure token.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "TurnedUpOffDeck",
+                "value": {
+                  "type": "Self"
+                }
+              },
+              {
+                "type": "StepBegins",
+                "value": {
+                  "phase": {
+                    "type": "Beginning",
+                    "value": "Upkeep"
+                  },
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "manaCost": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 3
+                                  },
+                                  {
+                                    "type": "OfType",
+                                    "value": {
+                                      "type": "Colored",
+                                      "value": "Green"
+                                    }
+                                  }
+                                ],
+                                "name": "Elvish Impersonators",
+                                "oracleText": "As this creature enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.",
+                                "power": {
+                                  "type": "Star"
+                                },
+                                "replacementEffects": [
+                                  {
+                                    "effect": {
+                                      "type": "EntryR",
+                                      "value": {
+                                        "matching": {
+                                          "type": "IsSource"
+                                        },
+                                        "rewrite": {
+                                          "type": "RunEffects",
+                                          "value": [
+                                            {
+                                              "type": "RollDie",
+                                              "value": {
+                                                "sides": 6,
+                                                "slot": "first"
+                                              }
+                                            },
+                                            {
+                                              "type": "RollDie",
+                                              "value": {
+                                                "sides": 6,
+                                                "slot": "second"
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Indefinite"
+                                                },
+                                                "modification": {
+                                                  "type": "SetBasePowerToughness",
+                                                  "value": {
+                                                    "power": {
+                                                      "type": "InSlot",
+                                                      "value": "first"
+                                                    },
+                                                    "toughness": {
+                                                      "type": "InSlot",
+                                                      "value": "second"
+                                                    }
+                                                  }
+                                                },
+                                                "ref": {
+                                                  "type": "EachMatching",
+                                                  "value": {
+                                                    "type": "IsSource"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "toughness": {
+                                  "type": "Star"
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Elf"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "ChaosEnsues"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "SetBasePowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "Literal",
+                                "value": 6
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 6
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      },
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "activatedAbilities": [
+                                  {
+                                    "cost": {
+                                      "components": [
+                                        {
+                                          "type": "TapThis"
+                                        },
+                                        {
+                                          "type": "SacrificeThis"
+                                        }
+                                      ],
+                                      "mana": []
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "AddMana",
+                                                  "value": {
+                                                    "production": {
+                                                      "type": "AnyColor"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "name": "Treasure Token",
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Treasure"
+                                  ],
+                                  "types": [
+                                    "Artifact"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "creator": {
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Controller",
+                              "hop": "Itself",
+                              "slot": "target"
+                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HasName",
+                      "value": "Elvish Impersonators"
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "LasVegas"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

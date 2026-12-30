@@ -423,7 +423,7 @@ paidInstead alternative face cost =
               Cost.components = CostComponent.WaterbendInstead (CostAmount.Fixed manaValue : replicate defined (CostAmount.Announced Binding.variableX)) : Cost.components cost
             }
         PermissionCost.PayManaValue ManaValuePayment.Life -> paidAs CostComponent.PayLife
-        PermissionCost.PayManaValue ManaValuePayment.Energy -> paidAs CostComponent.PayEnergy
+        PermissionCost.PayManaValue ManaValuePayment.Energy -> paidAs (CostComponent.PayPlayerCounters PlayerCounterKind.Energy)
 
 -- CR 118.9's "without paying its mana cost", which is insteadOfManaCost of an
 -- EMPTY ManaCost -- {0} (CR 118.5a).
@@ -2703,8 +2703,8 @@ componentDemandGrowsWith slot component =
         -- CR 119.4: payable only out of a life total at least that large, so a big
         -- enough X refuses.
         CostComponent.PayLife amount -> amount == announced
-        -- CR 118.3: refuses past the energy counters the player has.
-        CostComponent.PayEnergy amount -> amount == announced
+        -- CR 118.3: refuses past the counters the player has.
+        CostComponent.PayPlayerCounters _ amount -> amount == announced
         -- FALSE by CR 701.68b, which names no number of counters that is too
         -- many: only a card's own ceiling (CR 101.1) refuses.
         CostComponent.Blight _ -> False
@@ -3147,7 +3147,7 @@ causedActOf component = case component of
   CostComponent.ExilePermanents {} -> Just CausedAct.Exile
   CostComponent.Unattach _ -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   CostComponent.RemoveCountersFromThis {} -> Nothing
@@ -3263,7 +3263,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.ReturnThis -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   CostComponent.RemoveLoyaltyFromThis _ -> False
   CostComponent.RemoveCountersFromThis _ -> False
@@ -4499,7 +4499,7 @@ claimOfGiven board slots pid oid component gs =
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidatesGiven board slots pid oid criterion gs)) 1
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
-        CostComponent.PayEnergy _ -> Nothing
+        CostComponent.PayPlayerCounters _ _ -> Nothing
         CostComponent.AddLoyaltyToThis _ -> Nothing
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         -- Nothing: CR 122.1's counter is a marker rather than an object, so no object
@@ -6002,7 +6002,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.TapPermanents tap | Maybe.isJust (TapPermanents.sharing tap) -> Just 1
         CostComponent.TapPermanents {} -> Nothing
         -- Counted by `energyCeiling`, CR 107.14.
-        CostComponent.PayEnergy _ -> Nothing
+        CostComponent.PayPlayerCounters _ _ -> Nothing
         CostComponent.AddLoyaltyToThis _ -> Just 1
         CostComponent.RemoveLoyaltyFromThis _ -> Just 1
         -- Counted by `counterCeiling`, CR 122.1.
@@ -6243,7 +6243,7 @@ drawsOnCards component = case component of
   CostComponent.DiscardThis _ -> True
   CostComponent.RevealThis -> True
   CostComponent.PutCardFromHandOntoBattlefield _ -> True
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   CostComponent.RemoveLoyaltyFromThis _ -> False
   CostComponent.RemoveCountersFromThis _ -> False
@@ -6475,7 +6475,7 @@ costReads component = case component of
   CostComponent.TapPermanents {} -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   CostComponent.RemoveCountersFromThis _ -> Nothing
@@ -6664,7 +6664,7 @@ targetComputed component = case component of
   CostComponent.DiscardThis _ -> False
   CostComponent.RevealThis -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   CostComponent.RemoveLoyaltyFromThis _ -> False
   CostComponent.RemoveCountersFromThis _ -> False
@@ -6733,7 +6733,7 @@ announcedRecord component = case component of
   CostComponent.DiscardThis _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   CostComponent.RemoveCountersFromThis _ -> Nothing
@@ -6808,7 +6808,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.DiscardThis _ -> 0
   CostComponent.RevealThis -> 0
   CostComponent.PutCardFromHandOntoBattlefield _ -> 0
-  CostComponent.PayEnergy _ -> 0
+  CostComponent.PayPlayerCounters _ _ -> 0
   CostComponent.AddLoyaltyToThis _ -> 0
   CostComponent.RemoveLoyaltyFromThis _ -> 0
   CostComponent.RemoveCountersFromThis _ -> 0
@@ -6855,10 +6855,10 @@ energyOwedBy = Foldable.sum . fmap energyOwedByComponent
 
 energyOwedByComponent :: CostComponent.CostComponent Keyword.Type.Keyword -> Natural.Type.Natural
 energyOwedByComponent component = case component of
-  CostComponent.PayEnergy (CostAmount.Fixed n) -> n
+  CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed n) -> n
   -- 0, an unannounced PayLife's answer in lifeOwedByComponent and for its
   -- reason.
-  CostComponent.PayEnergy _ -> 0
+  CostComponent.PayPlayerCounters _ _ -> 0
   CostComponent.PayLife _ -> 0
   CostComponent.PayComputedLife _ -> 0
   CostComponent.TapThis -> 0
@@ -6970,7 +6970,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.DiscardThis _ -> Nothing
         CostComponent.RevealThis -> Nothing
         CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-        CostComponent.PayEnergy _ -> Nothing
+        CostComponent.PayPlayerCounters _ _ -> Nothing
         CostComponent.AddLoyaltyToThis _ -> Nothing
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         CostComponent.Blight _ -> Nothing
@@ -7235,8 +7235,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.PutExiledIntoGraveyard criterion ->
     not (Foldable.null (exiledCandidatesGiven board slots pid oid criterion gs))
   -- CR 107.14 / CR 118.3: payable only if the player has at least that many
-  -- energy counters.
-  CostComponent.PayEnergy amount -> payableAnnounced amount (Game.energyOf pid gs >=)
+  -- counters of the kind.
+  CostComponent.PayPlayerCounters kind amount -> payableAnnounced amount (Game.playerCountersOf kind pid gs >=)
   -- CR 606.4: always payable, CR 606.6 gating only the removing half -- but the
   -- permanent must still be one this player controls (CR 606.3) on the
   -- battlefield, rule 606.4 putting the counters on "that permanent". CR
@@ -7628,7 +7628,7 @@ criteriaOf component = case component of
   CostComponent.PayComputedLife _ -> []
   CostComponent.DiscardThis _ -> []
   CostComponent.RevealThis -> []
-  CostComponent.PayEnergy _ -> []
+  CostComponent.PayPlayerCounters _ _ -> []
   CostComponent.AddLoyaltyToThis _ -> []
   CostComponent.RemoveLoyaltyFromThis _ -> []
   CostComponent.RemoveCountersFromThis _ -> []
@@ -8821,7 +8821,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.TapPermanents {} -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   CostComponent.RemoveLoyaltyFromThis _ -> False
   CostComponent.RemoveCountersFromThis _ -> False
@@ -9121,7 +9121,7 @@ sourceOnly component = case component of
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
 
 -- Does a part of this cost need its source where it is, no part moving it
 -- (Activations.rooted)?
@@ -9254,7 +9254,7 @@ orderSensitive component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
 
 -- CR 601.2g: if the total cost includes a mana payment, the player then has a
 -- chance to activate mana abilities. Reached from an ability too, by CR 602.2b.
@@ -10966,11 +10966,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
         linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
         pure bindsNothing
       _ -> pure Payment.Unpaid
-  -- CR 107.14: paying energy removes that many energy counters from the player.
+  -- CR 107.14: paying {E} removes that many energy counters from the player.
   -- Natural subtraction is PARTIAL, so `left` is guarded; `payComponent`'s guard
   -- has already refused `have < n`, and this keeps the arm total anyway.
-  CostComponent.PayEnergy amount -> paidAnnounced amount $ \n -> do
-    spendEnergy pid n
+  CostComponent.PayPlayerCounters kind amount -> paidAnnounced amount $ \n -> do
+    spendPlayerCounters kind pid n
     pure bindsNothing
   -- CR 606.4's placement, through Event.putCounters, CR 122.6's funnel.
   --
@@ -11450,11 +11450,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
         State.gets (\after -> bindFindable Binding.graveyardedCard after arrived)
       _ -> pure Payment.Unpaid
 
--- CR 107.14: pay this much {E} -- remove that many energy counters from the
--- player, through Event.removePlayerCounters. Every caller has already measured
--- against Game.energyOf, and the floor keeps this total anyway.
+-- CR 107.14: pay this much {E}, or another kind of player counter -- remove that
+-- many from the player, through Event.removePlayerCounters. Every caller has
+-- already measured against Game.playerCountersOf, and the floor keeps this total
+-- anyway.
 --
 -- The one writer, so Parun.Engine.Resolve's Effect.PayAny spends through
--- exactly the same edit CostComponent.PayEnergy does.
-spendEnergy :: PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
-spendEnergy pid n = State.modify' (snd . Event.removePlayerCounters PlayerCounterKind.Energy pid n)
+-- exactly the same edit CostComponent.PayPlayerCounters does.
+spendPlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
+spendPlayerCounters kind pid n = State.modify' (snd . Event.removePlayerCounters kind pid n)

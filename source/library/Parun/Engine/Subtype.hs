@@ -92,11 +92,37 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card, in no CR 205.3 list: Clamfolk (Clam-I-Am), Die
--- (Pippa, Duchess of Dice's token) and Las Vegas (Mojave Desert). An object
--- printed with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Clamfolk
+-- (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Fan (The Sphere's token),
+-- Pigeon (New Coopenna) and planar types (Mojave Desert). An object printed
+-- with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
-printedOnly = Set.fromList [Subtype.Clamfolk, Subtype.Die, Subtype.LasVegas]
+printedOnly =
+  Set.fromList
+    [ Subtype.Clamfolk,
+      Subtype.Die,
+      Subtype.Fan,
+      Subtype.Pigeon,
+      Subtype.Amsterdam,
+      Subtype.Atlanta,
+      Subtype.BlindEternities,
+      Subtype.Bloomburrow,
+      Subtype.Chicago,
+      Subtype.CityInABottle,
+      Subtype.Clashablanca,
+      Subtype.Duskmourn,
+      Subtype.Hell,
+      Subtype.LasVegas,
+      Subtype.MagicCon,
+      Subtype.NewCapenna,
+      Subtype.NewCoopenna,
+      Subtype.NewYork,
+      Subtype.Schoolyard,
+      Subtype.SecretLair,
+      Subtype.SerrasJacesRealm,
+      Subtype.SotheraSystem,
+      Subtype.ThunderJunction
+    ]
 
 -- | CR 205.3: does some CR 205.3 list name this subtype.
 inRules :: Subtype.Subtype -> Bool
@@ -302,20 +328,28 @@ correlatedCardTypes subtype
       Subtype.Alara -> Set.singleton CardType.Plane
       Subtype.AlfavaMetraxis -> Set.singleton CardType.Plane
       Subtype.Amonkhet -> Set.singleton CardType.Plane
+      Subtype.Amsterdam -> Set.singleton CardType.Plane
       Subtype.AndrozaniMinor -> Set.singleton CardType.Plane
       Subtype.Antausia -> Set.singleton CardType.Plane
       Subtype.Apalapucia -> Set.singleton CardType.Plane
       Subtype.Arcavios -> Set.singleton CardType.Plane
       Subtype.Arkhos -> Set.singleton CardType.Plane
+      Subtype.Atlanta -> Set.singleton CardType.Plane
       Subtype.Avishkar -> Set.singleton CardType.Plane
       Subtype.Azgol -> Set.singleton CardType.Plane
       Subtype.Belenon -> Set.singleton CardType.Plane
+      Subtype.BlindEternities -> Set.singleton CardType.Plane
+      Subtype.Bloomburrow -> Set.singleton CardType.Plane
       Subtype.BolassMeditationRealm -> Set.singleton CardType.Plane
       Subtype.Capenna -> Set.singleton CardType.Plane
+      Subtype.Chicago -> Set.singleton CardType.Plane
+      Subtype.CityInABottle -> Set.singleton CardType.Plane
+      Subtype.Clashablanca -> Set.singleton CardType.Plane
       Subtype.Cridhe -> Set.singleton CardType.Plane
       Subtype.TheDalekAsylum -> Set.singleton CardType.Plane
       Subtype.Darillium -> Set.singleton CardType.Plane
       Subtype.Dominaria -> Set.singleton CardType.Plane
+      Subtype.Duskmourn -> Set.singleton CardType.Plane
       Subtype.Earth -> Set.singleton CardType.Plane
       Subtype.Echoir -> Set.singleton CardType.Plane
       Subtype.Eldraine -> Set.singleton CardType.Plane
@@ -326,6 +360,7 @@ correlatedCardTypes subtype
       Subtype.Gallifrey -> Set.singleton CardType.Plane
       Subtype.Gargantikar -> Set.singleton CardType.Plane
       Subtype.Gobakhan -> Set.singleton CardType.Plane
+      Subtype.Hell -> Set.singleton CardType.Plane
       Subtype.HorseheadNebula -> Set.singleton CardType.Plane
       Subtype.Ikoria -> Set.singleton CardType.Plane
       Subtype.Innistrad -> Set.singleton CardType.Plane
@@ -345,6 +380,7 @@ correlatedCardTypes subtype
       Subtype.TheLibrary -> Set.singleton CardType.Plane
       Subtype.Lorwyn -> Set.singleton CardType.Plane
       Subtype.Luvion -> Set.singleton CardType.Plane
+      Subtype.MagicCon -> Set.singleton CardType.Plane
       Subtype.Mars -> Set.singleton CardType.Plane
       Subtype.Mercadia -> Set.singleton CardType.Plane
       Subtype.Mirrodin -> Set.singleton CardType.Plane
@@ -353,8 +389,11 @@ correlatedCardTypes subtype
       Subtype.Moon -> Set.singleton CardType.Plane
       Subtype.Muraganda -> Set.singleton CardType.Plane
       Subtype.Necros -> Set.singleton CardType.Plane
+      Subtype.NewCapenna -> Set.singleton CardType.Plane
+      Subtype.NewCoopenna -> Set.singleton CardType.Plane
       Subtype.NewEarth -> Set.singleton CardType.Plane
       Subtype.NewPhyrexia -> Set.singleton CardType.Plane
+      Subtype.NewYork -> Set.singleton CardType.Plane
       Subtype.OutsideMuttersSpiral -> Set.singleton CardType.Plane
       Subtype.Phyrexia -> Set.singleton CardType.Plane
       Subtype.Pyrulea -> Set.singleton CardType.Plane
@@ -362,14 +401,19 @@ correlatedCardTypes subtype
       Subtype.Rath -> Set.singleton CardType.Plane
       Subtype.Ravnica -> Set.singleton CardType.Plane
       Subtype.Regatha -> Set.singleton CardType.Plane
+      Subtype.Schoolyard -> Set.singleton CardType.Plane
+      Subtype.SecretLair -> Set.singleton CardType.Plane
       Subtype.Segovia -> Set.singleton CardType.Plane
+      Subtype.SerrasJacesRealm -> Set.singleton CardType.Plane
       Subtype.SerrasRealm -> Set.singleton CardType.Plane
       Subtype.Shadowmoor -> Set.singleton CardType.Plane
       Subtype.Shandalar -> Set.singleton CardType.Plane
       Subtype.Shenmeng -> Set.singleton CardType.Plane
       Subtype.Skaro -> Set.singleton CardType.Plane
+      Subtype.SotheraSystem -> Set.singleton CardType.Plane
       Subtype.Tarkir -> Set.singleton CardType.Plane
       Subtype.Theros -> Set.singleton CardType.Plane
+      Subtype.ThunderJunction -> Set.singleton CardType.Plane
       Subtype.Time -> Set.singleton CardType.Plane
       Subtype.Trenzalore -> Set.singleton CardType.Plane
       Subtype.Ulgrotha -> Set.singleton CardType.Plane

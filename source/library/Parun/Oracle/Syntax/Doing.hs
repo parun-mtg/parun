@@ -634,7 +634,7 @@ foreach d =
 -- has it.
 drawn :: Grammar Effect
 drawn =
-  let make d = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.AnyPlayer, Draw.quantity = Quantity.Count (Count.done d (Filter.HeldByRecipient Holder.Controller)), Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+  let make d = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.AnyPlayer, Draw.quantity = Quantity.Count (Count.done d (Filter.HeldByRecipient Holder.Controller)), Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
       named s = Grammar.choice (fmap (\d -> Grammar.partial (\() -> Just (make d)) (\e -> Monad.guard (e == make d)) (Grammar.after (foreach d) "its controller draws a card")) (filter (\d -> Scope.reading d == BoundReading.BeforeMove && Maybe.isNothing (Scope.subject d)) (Scope.wrought s)))
    in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["for each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s e -> Grammar.render (named s) s e}
 

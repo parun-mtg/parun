@@ -764,7 +764,7 @@ instantLine = spellLine CardType.Instant Set.empty []
 
 -- "You draw this many cards" -- the smallest payload an ability can carry.
 youDraw :: Integer -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing Nothing)
+youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing Nothing False)
 
 -- "This object has [keyword]" as a static ability (CR 604.1), the smallest
 -- carrier Face.staticAbilities takes.
@@ -1034,16 +1034,16 @@ playerRefPositions =
         ("add-mana-pooled", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "amp") (ManaProduction.Pooled (ManaCount.MkManaCount (plantedPlayer "amp-pool") ManaFilter.Any)) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "amp", plantedPlayer "amp-pool"]),
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
-        ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing), [plantedPlayer "dr"]),
+        ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing False), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
         ("put-counters-from-putter", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (ObjectRef.EachMatching (Filter.Type.And [])) (Just (plantedPlayer "pfp"))), [plantedPlayer "pfp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
-        ("amass", Effect.Amass (Amass.MkAmass (plantedPlayer "as") one (AmassKind.Army Subtype.Goblin) Nothing), [plantedPlayer "as"]),
+        ("amass", Effect.Amass (Amass.MkAmass (plantedPlayer "as") one (AmassKind.Army Subtype.Goblin Color.Black) Nothing), [plantedPlayer "as"]),
         ("fateseal", Effect.Fateseal (playerQuantity "fs"), [plantedPlayer "fs"]),
-        ("clash", Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.with = Just (plantedPlayer "cl")}, [plantedPlayer "cl"]),
+        ("clash", Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Just (plantedPlayer "cl")}, [plantedPlayer "cl"]),
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
@@ -3145,7 +3145,24 @@ namedTokens =
       -- Estrid, the Masked's "a white Aura enchantment token named Mask".
       CardName.MkCardName (Text.pack "Mask"),
       -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
-      CardName.MkCardName (Text.pack "Sanctum")
+      CardName.MkCardName (Text.pack "Sanctum"),
+      -- Elvish Impersonation Contest's "an Elvish Impersonators token".
+      CardName.MkCardName (Text.pack "Elvish Impersonators"),
+      -- Omenpath Instability's "an Entropy enchantment token" and "an Omenpath
+      -- enchantment token".
+      CardName.MkCardName (Text.pack "Entropy"),
+      CardName.MkCardName (Text.pack "Omenpath"),
+      -- The Merch Booth's "a 1/1 Fblthp Toy artifact creature token".
+      CardName.MkCardName (Text.pack "Fblthp"),
+      -- Preston's Stage's "a Hat token", an artifact.
+      CardName.MkCardName (Text.pack "Hat"),
+      -- Serra's Jace's Realm's "a 4/4 blue Angel Illusion creature token named
+      -- Phantasmal Angel".
+      CardName.MkCardName (Text.pack "Phantasmal Angel"),
+      -- That's Enough Slices' "a Pizza token", a Food artifact.
+      CardName.MkCardName (Text.pack "Pizza"),
+      -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
+      CardName.MkCardName (Text.pack "Rondvaartboot")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3874,7 +3891,7 @@ costComponentFilters component = case component of
   CostComponent.PayComputedLife _ -> []
   CostComponent.DiscardThis _ -> []
   CostComponent.RevealThis -> []
-  CostComponent.PayEnergy _ -> []
+  CostComponent.PayPlayerCounters _ _ -> []
   CostComponent.AddLoyaltyToThis _ -> []
   CostComponent.RemoveLoyaltyFromThis _ -> []
   CostComponent.RemoveCountersFromThis _ -> []
@@ -4235,6 +4252,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ObjectCountersOfAnyKind -> []
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
+  Quantity.Type.LettersInName _ -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4375,6 +4393,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Encore _ -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
+    CostKeyword.Evoke _ -> []
     CostKeyword.Harmonize -> []
     CostKeyword.Mayhem -> []
     CostKeyword.Replicate -> []
@@ -5915,7 +5934,7 @@ effectFilters effect = case effect of
   -- canHostSubjects sweeps the same shape -- the lint is about the positions a
   -- card author can write, not about which of them the pool has used.
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters ChosenEntryHostFramed riders <> Foldable.concatMap quantityFilters (Resolve.placementQuantities placement))
-  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
+  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
   -- another -- which is why the tally carries ResolvedMatchFramed.

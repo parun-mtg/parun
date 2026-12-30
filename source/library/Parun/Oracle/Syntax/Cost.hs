@@ -65,6 +65,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
@@ -264,7 +265,7 @@ announcing =
       -- Every component 'component' reads an X in.
       announces c = case c of
         CostComponent.PayLife a -> varying a
-        CostComponent.PayEnergy a -> varying a
+        CostComponent.PayPlayerCounters _ a -> varying a
         CostComponent.Sacrifice s -> several (Sacrifice.count s) || asks (Sacrifice.whichPermanents s)
         CostComponent.DiscardCards d -> several (DiscardCards.count d) || asks (DiscardCards.whichCards d)
         CostComponent.MoveCardsFromGraveyard m -> several (MoveCardsFromGraveyard.count m)
@@ -651,7 +652,7 @@ component =
             -- CR 903.4.
             Grammar.choice (fmap (\(words_, rounding) -> Grammar.exactly ("Pay half your life, rounded " <> words_) (CostComponent.PayComputedLife (ComputedLife.HalfLife rounding))) [("up", Rounding.Up), ("down", Rounding.Down)]),
             Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
-            Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
+            Grammar.embed (CostComponent.PayPlayerCounters PlayerCounterKind.Energy) (\c -> case c of CostComponent.PayPlayerCounters PlayerCounterKind.Energy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             discards_ (discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card "")),
             -- CR 201.2b.
             discards_ (apart . discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card " with different names")),

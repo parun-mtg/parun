@@ -1,0 +1,294 @@
+{
+  "faces": [
+    {
+      "name": "Gravitational Capture",
+      "oracleText": "When you encounter this phenomenon, each player reveals cards from the top of their library until they reveal a nonland permanent card with mana value 5 or less. Each player puts that card onto the battlefield under the control of the player on their left and the other cards they revealed on the bottom of their library in a random order.\n(Then planeswalk away from this phenomenon).",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Reveal",
+                              "value": {
+                                "ref": {
+                                  "type": "TopOfLibraryUntil",
+                                  "value": {
+                                    "count": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "Or",
+                                          "value": [
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Artifact"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Battle"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Creature"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Enchantment"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Land"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Planeswalker"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "Not",
+                                          "value": {
+                                            "type": "HasCardType",
+                                            "value": "Land"
+                                          }
+                                        },
+                                        {
+                                          "type": "Measures",
+                                          "value": {
+                                            "comparison": "AtMost",
+                                            "measure": "ManaValue",
+                                            "operand": {
+                                              "type": "Literal",
+                                              "value": 5
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "player": {
+                                      "type": "InSlot",
+                                      "value": "player"
+                                    }
+                                  }
+                                },
+                                "slot": "revealed"
+                              }
+                            },
+                            {
+                              "type": "ForEach",
+                              "value": {
+                                "body": [
+                                  {
+                                    "type": "MoveToZone",
+                                    "value": {
+                                      "ref": {
+                                        "type": "EachCardFromAmong",
+                                        "value": {
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "Or",
+                                                "value": [
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Artifact"
+                                                  },
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Battle"
+                                                  },
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Creature"
+                                                  },
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Enchantment"
+                                                  },
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Land"
+                                                  },
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Planeswalker"
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "type": "Not",
+                                                "value": {
+                                                  "type": "HasCardType",
+                                                  "value": "Land"
+                                                }
+                                              },
+                                              {
+                                                "type": "Measures",
+                                                "value": {
+                                                  "comparison": "AtMost",
+                                                  "measure": "ManaValue",
+                                                  "operand": {
+                                                    "type": "Literal",
+                                                    "value": 5
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "slot": "revealed"
+                                        }
+                                      },
+                                      "riders": {
+                                        "under": {
+                                          "type": "Instructed",
+                                          "value": {
+                                            "type": "InSlot",
+                                            "value": "left"
+                                          }
+                                        }
+                                      },
+                                      "zone": "Battlefield"
+                                    }
+                                  }
+                                ],
+                                "ref": {
+                                  "type": "Players",
+                                  "value": {
+                                    "players": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "who": {
+                                      "type": "IsPlayer",
+                                      "value": {
+                                        "type": "Neighbor",
+                                        "value": {
+                                          "of": "player",
+                                          "side": "Leftward"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "slot": "left"
+                              }
+                            },
+                            {
+                              "type": "MoveToZone",
+                              "value": {
+                                "placement": {
+                                  "type": "RandomOrder",
+                                  "value": "Bottom"
+                                },
+                                "ref": {
+                                  "type": "EachCardFromAmong",
+                                  "value": {
+                                    "filter": {
+                                      "type": "Not",
+                                      "value": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "Or",
+                                            "value": [
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Artifact"
+                                              },
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Battle"
+                                              },
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Creature"
+                                              },
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Enchantment"
+                                              },
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Land"
+                                              },
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Planeswalker"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "Not",
+                                            "value": {
+                                              "type": "HasCardType",
+                                              "value": "Land"
+                                            }
+                                          },
+                                          {
+                                            "type": "Measures",
+                                            "value": {
+                                              "comparison": "AtMost",
+                                              "measure": "ManaValue",
+                                              "operand": {
+                                                "type": "Literal",
+                                                "value": 5
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "slot": "revealed"
+                                  }
+                                },
+                                "zone": "Library"
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

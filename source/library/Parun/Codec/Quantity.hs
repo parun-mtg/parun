@@ -105,6 +105,7 @@ codec =
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
       Arm.payload "BoundCount" SlotName.codec Quantity.BoundCount (\x -> case x of Quantity.BoundCount y -> Just y; _ -> Nothing),
       Arm.payload "LettersOnNameStickers" Common.text Quantity.LettersOnNameStickers (\x -> case x of Quantity.LettersOnNameStickers y -> Just y; _ -> Nothing),
+      Arm.payload "LettersInName" Common.text Quantity.LettersInName (\x -> case x of Quantity.LettersInName y -> Just y; _ -> Nothing),
       Arm.payload "NameStickers" NameStickerTest.codec Quantity.NameStickers (\x -> case x of Quantity.NameStickers y -> Just y; _ -> Nothing),
       Arm.nullary "PowerOfStickers" Quantity.PowerOfStickers,
       Arm.nullary "ToughnessOfStickers" Quantity.ToughnessOfStickers,
@@ -234,6 +235,7 @@ codec =
       Arm.payload "ActionsDoneThisTurn" actionsDoneCodec (\(acts, ref) -> Quantity.Tallied (TurnTally.ActionsDone acts) ref) (\x -> case x of Quantity.Tallied (TurnTally.ActionsDone acts) ref -> Just (acts, ref); _ -> Nothing),
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
+      Arm.payload "PlanarDieRollsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.PlanarDieRolls) (\x -> case x of Quantity.Tallied TurnTally.PlanarDieRolls y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
       Arm.payload "CountersLostThisTurn" countersLostCodec (\(kind, ref) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (kind, ref); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
@@ -396,6 +398,7 @@ tagOf x = case x of
   Quantity.UniqueVowelsOnSticker {} -> "UniqueVowelsOnSticker"
   Quantity.VotesReceived {} -> "VotesReceived"
   Quantity.LettersOnNameStickers {} -> "LettersOnNameStickers"
+  Quantity.LettersInName {} -> "LettersInName"
   Quantity.NameStickers {} -> "NameStickers"
   Quantity.PowerOfStickers {} -> "PowerOfStickers"
   Quantity.ToughnessOfStickers {} -> "ToughnessOfStickers"
@@ -467,6 +470,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.ActionsDone {} _ -> "ActionsDoneThisTurn"
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"
   Quantity.Tallied TurnTally.CrimesCommitted _ -> "CrimesCommittedThisTurn"
+  Quantity.Tallied TurnTally.PlanarDieRolls _ -> "PlanarDieRollsThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
   Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
   Quantity.LifeChanged {} -> "LifeChanged"

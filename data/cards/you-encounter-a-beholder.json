@@ -1,0 +1,328 @@
+{
+  "faces": [
+    {
+      "name": "You Encounter a Beholder!",
+      "oracleText": "When you encounter this phenomenon, starting with you, each player rolls a d20. Players who control their commander roll with advantage. (They roll 2d20 and ignore the lower roll.)\n1-9 | Create a Treasure token.\n10-19 | Draw a card.\n20 | Create a Treasure token, draw a card, then you may cast a spell from your hand without paying its mana cost.\n(Then planeswalk away from this phenomenon.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "RollDie",
+                              "value": {
+                                "count": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "right": {
+                                      "type": "AtMost",
+                                      "value": {
+                                        "limits": [
+                                          {
+                                            "type": "Literal",
+                                            "value": 1
+                                          }
+                                        ],
+                                        "quantity": {
+                                          "type": "Count",
+                                          "value": {
+                                            "aggregation": {
+                                              "type": "Members"
+                                            },
+                                            "filter": {
+                                              "type": "And",
+                                              "value": [
+                                                {
+                                                  "type": "IsCommander"
+                                                },
+                                                {
+                                                  "type": "HeldByBound",
+                                                  "value": {
+                                                    "holder": "Controller",
+                                                    "slot": "player"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "HeldByBound",
+                                                  "value": {
+                                                    "holder": "Owner",
+                                                    "slot": "player"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "scope": {
+                                              "type": "InZone",
+                                              "value": {
+                                                "player": {
+                                                  "type": "Relative",
+                                                  "value": "AnyPlayer"
+                                                },
+                                                "zone": "Battlefield"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "keep": 1,
+                                "roller": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "sides": 20,
+                                "slot": "result"
+                              }
+                            },
+                            {
+                              "type": "Create",
+                              "value": {
+                                "card": {
+                                  "faces": [
+                                    {
+                                      "activatedAbilities": [
+                                        {
+                                          "cost": {
+                                            "components": [
+                                              {
+                                                "type": "TapThis"
+                                              },
+                                              {
+                                                "type": "SacrificeThis"
+                                              }
+                                            ],
+                                            "mana": []
+                                          },
+                                          "modal": {
+                                            "modes": [
+                                              {
+                                                "clauses": [
+                                                  {
+                                                    "effects": [
+                                                      {
+                                                        "type": "AddMana",
+                                                        "value": {
+                                                          "production": {
+                                                            "type": "AnyColor"
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ],
+                                      "name": "Treasure Token",
+                                      "typeLine": {
+                                        "subtypes": [
+                                          "Treasure"
+                                        ],
+                                        "types": [
+                                          "Artifact"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "creator": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "Literal",
+                                          "value": 1
+                                        },
+                                        "right": {
+                                          "type": "Negate",
+                                          "value": {
+                                            "type": "AtMost",
+                                            "value": {
+                                              "limits": [
+                                                {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              ],
+                                              "quantity": {
+                                                "type": "Quotient",
+                                                "value": {
+                                                  "divisor": {
+                                                    "type": "Literal",
+                                                    "value": 10
+                                                  },
+                                                  "quantity": {
+                                                    "type": "InSlot",
+                                                    "value": "result"
+                                                  },
+                                                  "rounding": "Down"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Quotient",
+                                      "value": {
+                                        "divisor": {
+                                          "type": "Literal",
+                                          "value": 20
+                                        },
+                                        "quantity": {
+                                          "type": "InSlot",
+                                          "value": "result"
+                                        },
+                                        "rounding": "Down"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "Draw",
+                              "value": {
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "AtMost",
+                                  "value": {
+                                    "limits": [
+                                      {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    ],
+                                    "quantity": {
+                                      "type": "Quotient",
+                                      "value": {
+                                        "divisor": {
+                                          "type": "Literal",
+                                          "value": 10
+                                        },
+                                        "quantity": {
+                                          "type": "InSlot",
+                                          "value": "result"
+                                        },
+                                        "rounding": "Down"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "ForEachNumber",
+                              "value": {
+                                "body": [
+                                  {
+                                    "type": "OfferCast",
+                                    "value": {
+                                      "caster": {
+                                        "type": "InSlot",
+                                        "value": "player"
+                                      },
+                                      "offer": {
+                                        "withoutPayingManaCost": true
+                                      },
+                                      "ref": {
+                                        "type": "EachCardInHiddenZone",
+                                        "value": {
+                                          "scope": {
+                                            "type": "InSlot",
+                                            "value": "player"
+                                          },
+                                          "zone": "Hand"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "individually": true,
+                                "slot": "occurrence",
+                                "upTo": {
+                                  "type": "Quotient",
+                                  "value": {
+                                    "divisor": {
+                                      "type": "Literal",
+                                      "value": 20
+                                    },
+                                    "quantity": {
+                                      "type": "InSlot",
+                                      "value": "result"
+                                    },
+                                    "rounding": "Down"
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "order": {
+                            "type": "StartingWith",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

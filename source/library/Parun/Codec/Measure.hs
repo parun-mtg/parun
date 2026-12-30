@@ -19,6 +19,8 @@ arms =
     Arm.nullary "TotalPowerAndToughness" Measure.TotalPowerAndToughness,
     Arm.nullary "BasePower" Measure.BasePower,
     Arm.nullary "BaseToughness" Measure.BaseToughness,
+    Arm.nullary "PrintedPower" Measure.PrintedPower,
+    Arm.nullary "PrintedToughness" Measure.PrintedToughness,
     Arm.nullary "ManaValue" Measure.ManaValue,
     Arm.nullary "ColorCount" Measure.ColorCount,
     Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
@@ -40,6 +42,8 @@ tagOf x = case x of
   Measure.TotalPowerAndToughness -> "TotalPowerAndToughness"
   Measure.BasePower -> "BasePower"
   Measure.BaseToughness -> "BaseToughness"
+  Measure.PrintedPower -> "PrintedPower"
+  Measure.PrintedToughness -> "PrintedToughness"
   Measure.ManaValue -> "ManaValue"
   Measure.ColorCount -> "ColorCount"
   Measure.CreatureTypeCount -> "CreatureTypeCount"

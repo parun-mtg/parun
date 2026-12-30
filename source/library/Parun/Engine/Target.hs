@@ -238,6 +238,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
           && Foldable.all (\you -> inRangeGiven grants you recipient gs) reach
           && Foldable.any (\view -> targetable kind pcs rowsOf perspective source view gs recipient) sourceViews
           && not (Foldable.any stopped (Recipient.objectOf recipient))
+          && not (Foldable.any (\you -> Set.member you (crimeless pools) && wouldBeCrime you recipient gs) perspective)
       -- CR 101.2's printed prohibitions (Parun.Engine.TargetRestriction), asked
       -- of `kind` rather than of `source`: Dense Foliage stops a spell and not
       -- a triggered ability whose source is that spell.
@@ -673,6 +674,21 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
         -- every candidate that is not a permanent.
         Recipient.ToPile _ -> True
 
+-- CR 700.13: does targeting this recipient make it a crime for this player: an
+-- opponent, a permanent, spell or ability one controls, or a card in one's
+-- graveyard?
+wouldBeCrime :: PlayerId.PlayerId -> Recipient.Recipient -> GameState.GameState -> Bool
+wouldBeCrime criminal recipient gs =
+  let wronged = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
+        (Just pid, _) -> Just pid
+        (Nothing, Just oid) -> case Game.zoneOf oid gs of
+          Just Zone.Battlefield -> Projection.controllerOf oid gs
+          Just Zone.Stack -> Projection.controllerOf oid gs
+          Just Zone.Graveyard -> fmap Object.owner (Game.lookupObject oid gs)
+          _ -> Nothing
+        (Nothing, Nothing) -> Nothing
+   in Foldable.any (PlayerRelation.holds (Game.teams gs) PlayerRelation.Opponent criminal) wronged
+
 -- CR 702.11b / CR 702.11d's "your opponents": is `perspective` (CR 109.5's
 -- "you" for the spell or ability being aimed) an opponent (CR 102.3) of the
 -- candidate's controller?
@@ -735,7 +751,11 @@ data Pools = MkPools
     -- Not a pool of recipients either: the CR 602.5 activation prohibitions in
     -- force (ActivationProhibition.gathered), which the activation gate asks of
     -- every ability. Lazy for targetRestrictionRows' reason.
-    activationProhibitionRows :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)]
+    activationProhibitionRows :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)],
+    -- The players an effect keeps from committing crimes (CR 700.13), none
+    -- where CR 608.2b judges a target already chosen: a crime is committed as
+    -- one is chosen. Lazy likewise.
+    crimeless :: Set.Set PlayerId.PlayerId
   }
 
 -- The pools of one board.
@@ -766,8 +786,13 @@ poolsOf b gs =
           exilePool = exileRecipients gs,
           antePool = anteRecipients gs,
           targetRestrictionRows = TargetRestriction.rows gs,
-          activationProhibitionRows = ActivationProhibition.gathered gs
+          activationProhibitionRows = ActivationProhibition.gathered gs,
+          crimeless = Set.fromList (filter (\pid -> PlayerEffect.prohibitsCrimes pid gs) (Game.stillPlaying gs))
         }
+
+-- wholePools for a CR 608.2b re-check.
+resolvingPools :: GameState.GameState -> Pools
+resolvingPools gs = (wholePools gs) {crimeless = Set.empty}
 
 -- The pools of the whole board, projected at once.
 wholePools :: GameState.GameState -> Pools
@@ -995,7 +1020,7 @@ anteRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState
 stillLegalAlone :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
 stillLegalAlone kind reader requirements perspective bindings acquisition source slot recipients gs =
   let named = Set.map Recipient.referent recipients
-   in if Set.null named then Set.empty else Set.filter (\recipient -> Set.member (Recipient.referent recipient) named) (legalRecipientsGiven kind reader requirements (wholePools gs) perspective False bindings acquisition source slot gs)
+   in if Set.null named then Set.empty else Set.filter (\recipient -> Set.member (Recipient.referent recipient) named) (legalRecipientsGiven kind reader requirements (resolvingPools gs) perspective False bindings acquisition source slot gs)
 
 -- CR 608.2b over one slot's targets: each judged alone (stillLegalAlone), then
 -- the survivors together against the slot's `total`, which refuses them all

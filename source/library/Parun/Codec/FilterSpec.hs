@@ -99,6 +99,18 @@ codec = Filter.codec Keyword.codec
 
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Filter" $ do
+  Spec.it s "TappedToPayBoundThisTurn names a slot" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.TappedToPaySourceThisTurn Nothing (Just (SlotName.MkSlotName (Text.pack "thatSpell"))))
+      " {\"type\":\"TappedToPayBoundThisTurn\",\"value\":{\"slot\":\"thatSpell\"}} "
+  Spec.it s "NameHasLetter carries a letter" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameHasLetter (Text.pack "T"))
+      " {\"type\":\"NameHasLetter\",\"value\":\"T\"} "
   Spec.it s "HasCardType" $
     CommonSpec.assertCodec
       s
@@ -610,13 +622,13 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.TappedToPaySourceThisTurn Nothing)
+      (Filter.TappedToPaySourceThisTurn Nothing Nothing)
       " {\"type\":\"TappedToPaySourceThisTurn\"} "
   Spec.it s "TappedToPaySourceThisTurn keyword" $
     CommonSpec.assertCodec
       s
       codec
-      (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle))
+      (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle) Nothing)
       " {\"type\":\"TappedToPaySourceThisTurn\",\"value\":\"Saddle\"} "
   Spec.it s "DeclaredAttackerThisCombat" $
     CommonSpec.assertCodec

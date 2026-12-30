@@ -109,6 +109,9 @@ data Quantity
   | -- | CR 123.6d: how many of these letters, either case, are on the name
     -- stickers on the object this is evaluated against.
     LettersOnNameStickers Text.Text
+  | -- | CR 201.1: how many of these letters, either case, are in the names of
+    -- the object this is evaluated against (Georgia Technical Institute).
+    LettersInName Text.Text
   | -- | CR 123.6: how many name stickers passing the test are on the object
     -- this is evaluated against.
     NameStickers NameStickerTest.NameStickerTest

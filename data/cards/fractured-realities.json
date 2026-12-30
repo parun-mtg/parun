@@ -1,0 +1,126 @@
+{
+  "faces": [
+    {
+      "name": "Fractured Realities",
+      "oracleText": "When you encounter this phenomenon, reveal cards from the top of your planar deck until you reveal two plane cards. Simultaneously planeswalk to both of them. Put all other cards revealed this way on the bottom of your planar deck in a random order. For each of those planes, if a triggered ability of that plane triggers, that ability triggers an additional time. (This includes abilities that trigger when you planeswalk there.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Reveal",
+                        "value": {
+                          "ref": {
+                            "type": "TopOfLibraryUntil",
+                            "value": {
+                              "count": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "deck": "Planar",
+                              "filter": {
+                                "type": "HasCardType",
+                                "value": "Plane"
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "slot": "revealed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "AffectPlayers",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "effect": {
+                            "type": "BearersTrigger",
+                            "value": {
+                              "bearers": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Plane"
+                                  },
+                                  {
+                                    "type": "IsBound",
+                                    "value": "revealed"
+                                  }
+                                ]
+                              },
+                              "triggering": "AnAdditionalTime"
+                            }
+                          },
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "AnyPlayer"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Planeswalk",
+                        "value": {
+                          "to": {
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "HasCardType",
+                                "value": "Plane"
+                              },
+                              "slot": "revealed"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "Arrange",
+                        "value": {
+                          "end": "Bottom",
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "revealed"
+                          },
+                          "selection": "AtRandom"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

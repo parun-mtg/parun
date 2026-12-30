@@ -266,6 +266,7 @@ data Subtype
   | Excalbian
   | Eye
   | Faerie
+  | Fan
   | Ferengi
   | Ferret
   | Fish
@@ -401,6 +402,7 @@ data Subtype
   | Phelddagrif
   | Phoenix
   | Phyrexian
+  | Pigeon
   | Pilot
   | Pincher
   | Pirate
@@ -534,20 +536,28 @@ data Subtype
   | Alara
   | AlfavaMetraxis
   | Amonkhet
+  | Amsterdam
   | AndrozaniMinor
   | Antausia
   | Apalapucia
   | Arcavios
   | Arkhos
+  | Atlanta
   | Avishkar
   | Azgol
   | Belenon
+  | BlindEternities
+  | Bloomburrow
   | BolassMeditationRealm
   | Capenna
+  | Chicago
+  | CityInABottle
+  | Clashablanca
   | Cridhe
   | TheDalekAsylum
   | Darillium
   | Dominaria
+  | Duskmourn
   | Earth
   | Echoir
   | Eldraine
@@ -558,6 +568,7 @@ data Subtype
   | Gallifrey
   | Gargantikar
   | Gobakhan
+  | Hell
   | HorseheadNebula
   | Ikoria
   | Innistrad
@@ -577,6 +588,7 @@ data Subtype
   | TheLibrary
   | Lorwyn
   | Luvion
+  | MagicCon
   | Mars
   | Mercadia
   | Mirrodin
@@ -585,8 +597,11 @@ data Subtype
   | Moon
   | Muraganda
   | Necros
+  | NewCapenna
+  | NewCoopenna
   | NewEarth
   | NewPhyrexia
+  | NewYork
   | OutsideMuttersSpiral
   | Phyrexia
   | Pyrulea
@@ -594,14 +609,19 @@ data Subtype
   | Rath
   | Ravnica
   | Regatha
+  | Schoolyard
+  | SecretLair
   | Segovia
+  | SerrasJacesRealm
   | SerrasRealm
   | Shadowmoor
   | Shandalar
   | Shenmeng
   | Skaro
+  | SotheraSystem
   | Tarkir
   | Theros
+  | ThunderJunction
   | Time
   | Trenzalore
   | Ulgrotha
@@ -785,20 +805,28 @@ subtypeWord subtype = case subtype of
   Alara -> Text.pack "Alara"
   AlfavaMetraxis -> Text.pack "Alfava Metraxis"
   Amonkhet -> Text.pack "Amonkhet"
+  Amsterdam -> Text.pack "Amsterdam"
   AndrozaniMinor -> Text.pack "Androzani Minor"
   Antausia -> Text.pack "Antausia"
   Apalapucia -> Text.pack "Apalapucia"
   Arcavios -> Text.pack "Arcavios"
   Arkhos -> Text.pack "Arkhos"
+  Atlanta -> Text.pack "Atlanta"
   Avishkar -> Text.pack "Avishkar"
   Azgol -> Text.pack "Azgol"
   Belenon -> Text.pack "Belenon"
+  BlindEternities -> Text.pack "Blind Eternities"
+  Bloomburrow -> Text.pack "Bloomburrow"
   BolassMeditationRealm -> Text.pack "Bolas's Meditation Realm"
   Capenna -> Text.pack "Capenna"
+  Chicago -> Text.pack "Chicago"
+  CityInABottle -> Text.pack "City in a Bottle"
+  Clashablanca -> Text.pack "Clashablanca"
   Cridhe -> Text.pack "Cridhe"
   TheDalekAsylum -> Text.pack "The Dalek Asylum"
   Darillium -> Text.pack "Darillium"
   Dominaria -> Text.pack "Dominaria"
+  Duskmourn -> Text.pack "Duskmourn"
   Earth -> Text.pack "Earth"
   Echoir -> Text.pack "Echoir"
   Eldraine -> Text.pack "Eldraine"
@@ -809,6 +837,7 @@ subtypeWord subtype = case subtype of
   Gallifrey -> Text.pack "Gallifrey"
   Gargantikar -> Text.pack "Gargantikar"
   Gobakhan -> Text.pack "Gobakhan"
+  Hell -> Text.pack "Hell"
   HorseheadNebula -> Text.pack "Horsehead Nebula"
   Ikoria -> Text.pack "Ikoria"
   Innistrad -> Text.pack "Innistrad"
@@ -827,6 +856,7 @@ subtypeWord subtype = case subtype of
   TheLibrary -> Text.pack "The Library"
   Lorwyn -> Text.pack "Lorwyn"
   Luvion -> Text.pack "Luvion"
+  MagicCon -> Text.pack "MagicCon"
   Mars -> Text.pack "Mars"
   Mercadia -> Text.pack "Mercadia"
   Mirrodin -> Text.pack "Mirrodin"
@@ -835,8 +865,11 @@ subtypeWord subtype = case subtype of
   Moon -> Text.pack "Moon"
   Muraganda -> Text.pack "Muraganda"
   Necros -> Text.pack "Necros"
+  NewCapenna -> Text.pack "New Capenna"
+  NewCoopenna -> Text.pack "New Coopenna"
   NewEarth -> Text.pack "New Earth"
   NewPhyrexia -> Text.pack "New Phyrexia"
+  NewYork -> Text.pack "New York"
   OutsideMuttersSpiral -> Text.pack "Outside Mutter's Spiral"
   Phyrexia -> Text.pack "Phyrexia"
   Pyrulea -> Text.pack "Pyrulea"
@@ -844,15 +877,20 @@ subtypeWord subtype = case subtype of
   Rath -> Text.pack "Rath"
   Ravnica -> Text.pack "Ravnica"
   Regatha -> Text.pack "Regatha"
+  Schoolyard -> Text.pack "Schoolyard"
+  SecretLair -> Text.pack "Secret Lair"
   Segovia -> Text.pack "Segovia"
+  SerrasJacesRealm -> Text.pack "Serra's Jace's Realm"
   SerrasRealm -> Text.pack "Serra's Realm"
   Shadowmoor -> Text.pack "Shadowmoor"
   Shandalar -> Text.pack "Shandalar"
   Shenmeng -> Text.pack "Shenmeng"
   Skaro -> Text.pack "Skaro"
   -- Spacecraft is listed above.
+  SotheraSystem -> Text.pack "Sothera System"
   Tarkir -> Text.pack "Tarkir"
   Theros -> Text.pack "Theros"
+  ThunderJunction -> Text.pack "Thunder Junction"
   Time -> Text.pack "Time"
   Trenzalore -> Text.pack "Trenzalore"
   Ulgrotha -> Text.pack "Ulgrotha"
@@ -986,6 +1024,7 @@ creatureTypeWord subtype = case subtype of
   Excalbian -> Just (Text.pack "Excalbian")
   Eye -> Just (Text.pack "Eye")
   Faerie -> Just (Text.pack "Faerie")
+  Fan -> Just (Text.pack "Fan")
   Ferengi -> Just (Text.pack "Ferengi")
   Ferret -> Just (Text.pack "Ferret")
   Fish -> Just (Text.pack "Fish")
@@ -1121,6 +1160,7 @@ creatureTypeWord subtype = case subtype of
   Phelddagrif -> Just (Text.pack "Phelddagrif")
   Phoenix -> Just (Text.pack "Phoenix")
   Phyrexian -> Just (Text.pack "Phyrexian")
+  Pigeon -> Just (Text.pack "Pigeon")
   Pilot -> Just (Text.pack "Pilot")
   Pincher -> Just (Text.pack "Pincher")
   Pirate -> Just (Text.pack "Pirate")

@@ -135,6 +135,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
+import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -213,8 +214,12 @@ poolOf pid gs = Map.findWithDefault (Mana.MkMana []) pid (GameState.manaPool gs)
 -- every energy payability gate and bound shares, so they agree; here because
 -- Parun.Engine.Mana sits below Cost.
 energyOf :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
-energyOf pid gs =
-  maybe 0 (Map.findWithDefault 0 PlayerCounterKind.Energy . Player.counters) (Map.lookup pid (GameState.players gs))
+energyOf = playerCountersOf PlayerCounterKind.Energy
+
+-- CR 122.1: how many counters of this kind this player has.
+playerCountersOf :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
+playerCountersOf kind pid gs =
+  maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
 
 lookupObject :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
 lookupObject oid gs = Map.lookup oid (GameState.objects gs)
@@ -595,6 +600,7 @@ blankBookkeeping =
       Bookkeeping.repeatPicks = Nothing,
       Bookkeeping.undone = Map.empty,
       Bookkeeping.fellShort = 0,
+      Bookkeeping.drawingFromBottom = False,
       Bookkeeping.loopGroups = Map.empty,
       Bookkeeping.turnOrderReversedByStatic = False
     }
@@ -5018,6 +5024,12 @@ instructedAmong acts event = case event of
 criminal :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 criminal event = case event of
   GameEvent.CommittedCrime crime -> Just (CommittedCrime.player crime)
+  _ -> Nothing
+
+-- | CR 901.9: who rolled the planar die, for doneThisTurn.
+planarRoller :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+planarRoller event = case event of
+  GameEvent.PlanarDieRolled rolled -> Just (PlanarDieRolled.roller rolled)
   _ -> Nothing
 
 -- | CR 700.14: the mana this player has spent this turn to cast spells, the

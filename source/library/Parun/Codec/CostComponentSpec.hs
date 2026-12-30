@@ -84,6 +84,12 @@ codec = CostComponent.codec Keyword.codec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
+  Spec.it s "PayPlayerCounters names a kind other than energy" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.PayPlayerCounters PlayerCounterKind.Merch (CostAmount.Fixed 2))
+      " {\"type\":\"PayPlayerCounters\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":2},\"kind\":\"Merch\"}} "
   Spec.it s "TapThis" $
     CommonSpec.assertCodec
       s
@@ -200,14 +206,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PayEnergy (CostAmount.Fixed 2))
+      (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 2))
       " {\"type\":\"PayEnergy\",\"value\":{\"type\":\"Fixed\",\"value\":2}} "
   -- CR 107.3a's X in the arm above: the announcement supplies the number.
   Spec.it s "PayEnergy of an announced X" $
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PayEnergy (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
+      (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"PayEnergy\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   -- CR 606.4's two halves.
   Spec.it s "AddLoyaltyToThis" $

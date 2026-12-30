@@ -65,6 +65,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
@@ -411,9 +412,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- state-based actions may already have taken away (Parun.Types.TurnedFaceUp).
   -- A watcher gets no X, since those rules give it to "other abilities of THAT
   -- PERMANENT".
+  --
+  -- CR 603.2's "that player" is who turned it (Preston's Stage's "they").
   (TriggerCondition.TurnedFaceUp trigger, GameEvent.TurnedFaceUp t) -> case TurnedFaceUpTrigger.permanent trigger of
     ActingPermanent.Self -> maybe Map.empty (\x -> Binding.fromChoices Map.empty (Just x) Seq.empty) (TurnedFaceUp.announcedX t)
-    ActingPermanent.Matching _ -> Binding.setBecame (TurnedFaceUp.object t) Map.empty
+    ActingPermanent.Matching _ -> Binding.setTriggerPlayer (TurnedFaceUp.player t) (Binding.setBecame (TurnedFaceUp.object t) Map.empty)
   -- CR 701.27f's "put a +1/+1 counter on it" (Norn's Inquisitor): the
   -- permanent that transformed, a Matching TurnedFaceUp's slot for its reason.
   -- A Self subject IS the bearer, which CR 113.7a's source slot names.
@@ -584,6 +587,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- searcher. Unconditional given a match.
   (TriggerCondition.PlayerActs _, GameEvent.PlayerActed acted) ->
     Binding.setTriggerPlayer (PlayerActed.player acted) Map.empty
+  -- CR 603.2 / 700.13: the player who committed the crime. Unconditional given
+  -- a match.
+  (TriggerCondition.PlayerCommitsCrime _, GameEvent.CommittedCrime crime) ->
+    Binding.setTriggerPlayer (CommittedCrime.player crime) Map.empty
   -- CR 603.9: the player who lost. Unconditional given a match.
   (TriggerCondition.PlayerLosesGame _, GameEvent.LostTheGame loser) ->
     Binding.setTriggerPlayer loser Map.empty
@@ -1391,11 +1398,11 @@ becomesTargetedBindings c t =
 --
 -- A Matching subject's permanent is not the WATCHER, so it needs a slot, bound
 -- on every match since GameEvent.TurnedFaceUp always carries its id; see
--- eventBindings' arm for why it is the zone-change one.
+-- eventBindings' arm for why it is the zone-change one, and who turned it.
 turnedFaceUpSlots :: ActingPermanent.ActingPermanent -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 turnedFaceUpSlots subject = case subject of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.variableX)
-  ActingPermanent.Matching _ -> (Set.singleton Binding.became, Set.empty)
+  ActingPermanent.Matching _ -> (Set.fromList [Binding.became, Binding.triggerPlayer], Set.empty)
 
 -- CR 603.6c: which slots a leaves-the-battlefield trigger is GUARANTEED to bind
 -- given a match (eventBindingSlots' floor), and which only for some of its
@@ -1694,7 +1701,8 @@ eventBindingSlots cond = case cond of
   -- eventBindingSlotsSometimes'.
   TriggerCondition.PlayerManifestsDread _ -> Set.empty
   TriggerCondition.PlayerFacesDilemma _ -> Set.empty
-  TriggerCondition.PlayerCommitsCrime _ -> Set.empty
+  -- CR 700.13's player, Tarnation's "they".
+  TriggerCondition.PlayerCommitsCrime _ -> Set.singleton Binding.triggerPlayer
   TriggerCondition.PlayerExpends _ -> Set.empty
   -- The object the sticker went on, for Tusk and Whiskers' "that creature".
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became

@@ -75,6 +75,9 @@ data Bookkeeping = MkBookkeeping
     -- number they named. It only rises, so one instruction's shortfall is a
     -- difference across it (Parun.Engine.Resolve.Common.instructionDone).
     fellShort :: !Natural.Natural,
+    -- | CR 121.1: whether the draw under way takes the bottom card of the
+    -- library (Parun.Types.Draw's fromBottom).
+    drawingFromBottom :: !Bool,
     -- | CR 608.2c: the names each resolving object's object loops left their
     -- members under as a group (Parun.Engine.Resolve.Arms.Zones.forEach),
     -- which the loop writes whether or not its body did anything, so

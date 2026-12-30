@@ -491,9 +491,19 @@ standingOf gs =
             then Nothing
             else case Projection.abilityFaceOf oid obj gs of
               Nothing -> Nothing
-              Just face -> case Face.triggeredAbilities face of
+              Just face -> case if Plane.isPlanarCard oid gs && grantsTrigger then PC.triggeredAbilities (Projection.project oid gs) else Face.triggeredAbilities face of
                 [] -> Nothing
                 abilities -> Just (oid, (Plane.commandControllerOf oid obj gs, fmap whole abilities))
+      -- CR 613.1f / 901.7: is an effect granting a triggered ability in force?
+      -- Only then can a face-up plane card have one it does not print, as
+      -- Mysterious Planet does past its station symbol (CR 722.2a).
+      grantsTrigger =
+        Projection.grantInForce
+          ( \m -> case m of
+              Modification.GainAbility (GrantedAbility.Triggered _) -> True
+              _ -> False
+          )
+          gs
       inCommand =
         Map.fromList
           (Maybe.mapMaybe commandCandidate (Set.toAscList (GameState.command gs)))

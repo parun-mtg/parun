@@ -1,0 +1,149 @@
+{
+  "faces": [
+    {
+      "name": "Elvish Impersonation Contest (Phenomenon)",
+      "oracleText": "When you encounter this phenomenon, each player creates an Elvish Impersonators token. You become the monarch. (It's a green Elf creature with \"As this creature enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.\" and flavor text \"Uh-hunh.\")\n(Then planeswalk away from this phenomenon.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "manaCost": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 3
+                                  },
+                                  {
+                                    "type": "OfType",
+                                    "value": {
+                                      "type": "Colored",
+                                      "value": "Green"
+                                    }
+                                  }
+                                ],
+                                "name": "Elvish Impersonators",
+                                "oracleText": "As this creature enters, roll a six-sided die twice. Its base power becomes the first result and its base toughness becomes the second result.",
+                                "power": {
+                                  "type": "Star"
+                                },
+                                "replacementEffects": [
+                                  {
+                                    "effect": {
+                                      "type": "EntryR",
+                                      "value": {
+                                        "matching": {
+                                          "type": "IsSource"
+                                        },
+                                        "rewrite": {
+                                          "type": "RunEffects",
+                                          "value": [
+                                            {
+                                              "type": "RollDie",
+                                              "value": {
+                                                "sides": 6,
+                                                "slot": "first"
+                                              }
+                                            },
+                                            {
+                                              "type": "RollDie",
+                                              "value": {
+                                                "sides": 6,
+                                                "slot": "second"
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Indefinite"
+                                                },
+                                                "modification": {
+                                                  "type": "SetBasePowerToughness",
+                                                  "value": {
+                                                    "power": {
+                                                      "type": "InSlot",
+                                                      "value": "first"
+                                                    },
+                                                    "toughness": {
+                                                      "type": "InSlot",
+                                                      "value": "second"
+                                                    }
+                                                  }
+                                                },
+                                                "ref": {
+                                                  "type": "EachMatching",
+                                                  "value": {
+                                                    "type": "IsSource"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "toughness": {
+                                  "type": "Star"
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Elf"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "creator": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      },
+                      {
+                        "type": "BecomeMonarch",
+                        "value": {
+                          "player": {
+                            "type": "TheController"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

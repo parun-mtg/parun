@@ -12,6 +12,12 @@ import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveDuration" $ do
+  Spec.it s "UntilPlaneswalkedAwayFrom" $
+    CommonSpec.assertCodec
+      s
+      MoveDuration.codec
+      (MoveDuration.UntilAPlayerPlaneswalks True)
+      " {\"type\":\"UntilPlaneswalkedAwayFrom\"} "
   Spec.it s "UntilLeavesTheBattlefield of the source" $
     CommonSpec.assertCodec
       s
@@ -34,5 +40,5 @@ spec s = Spec.describe s "Parun.Codec.MoveDuration" $ do
     CommonSpec.assertCodec
       s
       MoveDuration.codec
-      MoveDuration.UntilAPlayerPlaneswalks
+      (MoveDuration.UntilAPlayerPlaneswalks False)
       " {\"type\":\"UntilAPlayerPlaneswalks\"} "

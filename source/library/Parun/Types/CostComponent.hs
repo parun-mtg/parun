@@ -27,6 +27,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -104,7 +105,7 @@ data CostComponent keyword
     PutCardFromHandOntoBattlefield (Filter.Filter keyword)
   | -- | CR 107.14 / Longtusk Cub, Sphinx of the Revelation: pay this many energy
     -- counters.
-    PayEnergy CostAmount.CostAmount
+    PayPlayerCounters PlayerCounterKind.PlayerCounterKind CostAmount.CostAmount
   | -- | CR 606.4 / Jace Beleren: put this many loyalty counters on the permanent
     -- the cost is on.
     AddLoyaltyToThis Natural.Natural

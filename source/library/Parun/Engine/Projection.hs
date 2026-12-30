@@ -1417,6 +1417,8 @@ fullTextFrom from pc =
       PC.toughness = PC.toughness from,
       PC.basePower = PC.basePower from,
       PC.baseToughness = PC.baseToughness from,
+      PC.printedPower = PC.printedPower from,
+      PC.printedToughness = PC.printedToughness from,
       PC.loyalty = PC.loyalty from,
       PC.defense = PC.defense from,
       PC.hasFullText = True
@@ -5106,6 +5108,8 @@ measureReads measure = case measure of
   -- which costs CR 613.8's general path and never an answer.
   Measure.BasePower -> Set.singleton PowerA
   Measure.BaseToughness -> Set.singleton PowerA
+  Measure.PrintedPower -> Set.singleton PowerA
+  Measure.PrintedToughness -> Set.singleton PowerA
   Measure.ManaValue -> Set.empty
   Measure.ColorCount -> Set.singleton Colors
   -- CR 205.3m's creature types are layer 4's (CR 613.1d). A regression fence
@@ -5178,6 +5182,7 @@ filterReads f = case f of
   -- InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameWordsAtLeast _ -> Set.empty
+  Filter.Type.NameHasLetter _ -> Set.empty
   -- HasName's answer, for HasName's reason: the rule's side of CR 206.3 is a
   -- constant, and the candidate's side is a name.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
@@ -5336,7 +5341,7 @@ filterReads f = case f of
   Filter.Type.CountersMovedThisTurn _ _ -> Set.empty
   Filter.Type.ActedOnThisTurn _ -> Set.empty
   Filter.Type.ConvokedSourceThisTurn -> Set.empty
-  Filter.Type.TappedToPaySourceThisTurn _ -> Set.empty
+  Filter.Type.TappedToPaySourceThisTurn _ _ -> Set.empty
   -- Reads the CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is
   -- about a player, and Parun.Engine.Summoning.checkControlContinuity drops the settle when
   -- that player stops controlling the object.
@@ -5584,6 +5589,7 @@ filterReadsPeers f = case f of
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
   Filter.Type.NameWordsAtLeast _ -> False
+  Filter.Type.NameHasLetter _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5675,7 +5681,7 @@ filterReadsPeers f = case f of
   Filter.Type.CountersMovedThisTurn _ _ -> False
   Filter.Type.ActedOnThisTurn _ -> False
   Filter.Type.ConvokedSourceThisTurn -> False
-  Filter.Type.TappedToPaySourceThisTurn _ -> False
+  Filter.Type.TappedToPaySourceThisTurn _ _ -> False
   Filter.Type.ControlledSinceTurnBegan -> False
   Filter.Type.AttackedInControllersLastTurn -> False
   Filter.Type.IsAttachedTo anchor -> Maybe.isJust (Filter.anchorFilter anchor)
@@ -6049,6 +6055,7 @@ quantityReads q = case q of
   Quantity.Type.ObjectCountersOfAnyKind -> Set.empty
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
+  Quantity.Type.LettersInName _ -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -6444,6 +6451,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- leave, so the fold stamps them between the two halves. A projection
       -- bounded below 7c stamps its own numbers, which is that bound's answer.
       (throughSetPT, fromModify) = span (< Layer.ModifyPT) layers
+      -- CR 208.2: and the printed ones are what the layers through 7a leave.
+      (throughDefining, setting) = span (< Layer.SetPT) throughSetPT
       -- The layers CR 613.8 could reorder anything in: those holding an effect
       -- whose affected set something in that layer can move, and those holding
       -- an effect whose MAGNITUDE another can move. Deliberately coarser than
@@ -7067,9 +7076,19 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just k -> Map.findWithDefault False k decided2
                           inOrder = effectUnits (List.sortOn (\c -> (gOrder c, gTimestamp c)) (filter applies reached))
                        in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded inOrder, (decided2, walked))
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), (Map.empty, Nothing)) throughSetPT)) fromModify
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
          in (finish oid gs folded, decisions)
    in forObject
+
+-- CR 208.2: the accumulator's power and toughness as its printed ones, before
+-- layer 7b sets either (Finally! Left-Handed Magic Cards;
+-- docs/decisions/what-a-creatures-printed-power-and-toughness-are.md). Forced
+-- for stampBase's reason.
+stampPrinted :: (PC.ProjectedCharacteristics, a) -> (PC.ProjectedCharacteristics, a)
+stampPrinted (pc, decided) =
+  let power = PC.power pc
+      toughness = PC.toughness pc
+   in seq power (seq toughness (pc {PC.printedPower = power, PC.printedToughness = toughness}, decided))
 
 -- CR 208.4b: the accumulator's power and toughness as its base, at CR 208.5's
 -- gate for layer 7c, so a creature with no value there has a base of 0.
@@ -7093,7 +7112,7 @@ noncreaturePT :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharact
 noncreaturePT oid gs pc
   | Set.member CardType.Creature (PC.cardTypes pc) = pc
   | not (Set.member oid (GameState.battlefield gs)) = pc
-  | otherwise = pc {PC.power = Nothing, PC.toughness = Nothing, PC.basePower = Nothing, PC.baseToughness = Nothing}
+  | otherwise = pc {PC.power = Nothing, PC.toughness = Nothing, PC.basePower = Nothing, PC.baseToughness = Nothing, PC.printedPower = Nothing, PC.printedToughness = Nothing}
 
 -- CR 208.5: a creature with no value for its power has 0, likewise toughness --
 -- reached by a card that strips a characteristic-defining ability (CR 305.7).

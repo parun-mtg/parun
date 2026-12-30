@@ -1716,7 +1716,7 @@ throwSettled runSubgame roll perDie = do
               settled <-
                 if numbered
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
-                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
+                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0, Throw.ignoredAtWill = 0})
               case settled of
                 -- Each coin's event rides with the die it stood in for, ahead
                 -- of that die's later rerolls: a die CR 706.6 ignores never
@@ -1730,7 +1730,7 @@ throwSettled runSubgame roll perDie = do
                 Right again
                   -- One die per unit and none ignored: nothing the reroll decides
                   -- waits on its dice's offers, so they join the roll's.
-                  | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && not (Throw.instead again) -> do
+                  | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && Throw.ignoredAtWill again == 0 && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
                       pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
@@ -2039,7 +2039,10 @@ throwSettled runSubgame roll perDie = do
                 gs <- State.get
                 answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing False (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
                 pure (Replacement.at dice answer (NonEmpty.head offered))
-        Dice.ignoreLowest (Throw.thrower settled) (\((total, _, _, _), _) -> if numbered then total else 0) (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (Monad.guard (not numbered) *> Just total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked)) (Throw.ignored settled) picked
+        let ignoring valueOf = Dice.ignoreLowest (Throw.thrower settled) valueOf (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked))
+        kept <- ignoring (\((total, _, _, _), _) -> if numbered then total else 0) (Throw.ignored settled) picked
+        -- CR 706.6: any of them, so all of one value and a tie the roller breaks.
+        ignoring (const 0) (Throw.ignoredAtWill settled) kept
       -- A die without when its rerolls were made, which only `asOption`
       -- reads: the board each came up on and the group it records under are
       -- what a card can tell, and two rerolls alike in both record alike.

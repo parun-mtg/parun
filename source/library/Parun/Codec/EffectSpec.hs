@@ -741,13 +741,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing))
+      (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing False))
       " {\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 3) Nothing Nothing Nothing Nothing))
+      (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 3) Nothing Nothing Nothing Nothing False))
       " {\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}} "
   -- No-Regrets Egret's "you may reveal No-Regrets Egret", which names itself
   -- through CR 113.7's reserved self slot.
@@ -839,7 +839,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.with = Nothing})
+      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Nothing})
       " {\"type\":\"Clash\",\"value\":{\"slot\":\"won\"}} "
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.
@@ -1304,7 +1304,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           ForEachNumber.MkForEachNumber
             { ForEachNumber.upTo = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
               ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"),
-              ForEachNumber.body = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "number"))) Nothing Nothing Nothing Nothing)),
+              ForEachNumber.body = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "number"))) Nothing Nothing Nothing Nothing False)),
               ForEachNumber.payGate = Nothing,
               ForEachNumber.individually = False
             }
@@ -1315,7 +1315,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (PlayerRef.Relative PlayerRelation.You)) (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing))) Seq.empty Nothing Nothing Seq.empty Nothing Set.empty))
+      (Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (PlayerRef.Relative PlayerRelation.You)) (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing False))) Seq.empty Nothing Nothing Seq.empty Nothing Set.empty))
       " {\"type\":\"Repeat\",\"value\":{\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}]}} "
   -- Grist, the Hunger Tide's +1: go again only while the process's tally says so.
   Spec.it s "RepeatIf" $
@@ -1325,7 +1325,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       ( Effect.RepeatIf
           RepeatIf.MkRepeatIf
-            { RepeatIf.process = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing)),
+            { RepeatIf.process = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing False)),
               RepeatIf.condition = Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "milled"))) Comparison.AtLeast (Quantity.Literal 1)),
               RepeatIf.ifHolds = Seq.empty,
               RepeatIf.across = Set.empty
@@ -1997,7 +1997,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just MoveDuration.UntilAPlayerPlaneswalks) Nothing Nothing Nothing))
+      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just (MoveDuration.UntilAPlayerPlaneswalks False)) Nothing Nothing Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"duration\":{\"type\":\"UntilAPlayerPlaneswalks\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
     -- Out of Time's count slot and Oubliette's phase-in status.
     CommonSpec.assertJsonCodec
@@ -2890,7 +2890,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Zombie) Nothing))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Zombie Color.Black) Nothing))
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Zombie\"}}} "
   -- CR 701.47c: Surrounded by Orcs names the Army it amassed in its next clause.
   Spec.it s "Amass, binding the amassed Army" $
@@ -2898,7 +2898,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Orc) (Just (SlotName.MkSlotName (Text.pack "army")))))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) (AmassKind.Army Subtype.Orc Color.Black) (Just (SlotName.MkSlotName (Text.pack "army")))))
       " {\"type\":\"Amass\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"kind\":{\"type\":\"Army\",\"value\":\"Orc\"},\"slot\":\"army\"}} "
   -- CR 701.47a: Azog, Moria's Ruin has the destroyed creature's controller amass.
   Spec.it s "Amass, by another player" $
@@ -2906,7 +2906,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Amass (Amass.MkAmass (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 2) (AmassKind.Army Subtype.Goblin) Nothing))
+      (Effect.Amass (Amass.MkAmass (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 2) (AmassKind.Army Subtype.Goblin Color.Black) Nothing))
       " {\"type\":\"Amass\",\"value\":{\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"kind\":{\"type\":\"Army\",\"value\":\"Goblin\"}}} "
   -- CR 701.71a: empower Jace N prints only the count.
   Spec.it s "Amass, empowering Jace" $
@@ -3257,7 +3257,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Vote (Vote.MkVote (PlayerRef.Relative PlayerRelation.You) (VoteChoices.Objects (VoteObjects.MkVoteObjects (Filter.HasCardType CardType.Creature) (SlotName.MkSlotName (Text.pack "elected")) False Nothing)) False False))
+      (Effect.Vote (Vote.MkVote (PlayerRef.Relative PlayerRelation.You) (VoteChoices.Objects (VoteObjects.MkVoteObjects (Filter.HasCardType CardType.Creature) (SlotName.MkSlotName (Text.pack "elected")) False Nothing Nothing)) False False))
       " {\"type\":\"Vote\",\"value\":{\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\"}}}} "
   -- CR 500.7: a slot read with an empty skip set, a self-scoped arm carrying
   -- CR 500.11's skip of one step, and a two-member set.

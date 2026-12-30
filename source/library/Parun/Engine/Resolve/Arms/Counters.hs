@@ -161,6 +161,7 @@ import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1679,7 +1680,7 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 --
 -- What is bound is the life the payer LOST, which a replacement can change (CR
 -- 614.6): docs/decisions/how-much-life-a-replaced-payment-pays.md.
--- Cost.spendEnergy runs no replacement, so energy paid is the amount chosen.
+-- Cost.spendPlayerCounters runs no replacement, so energy paid is the amount chosen.
 -- The Plague of Vermin scenarios with Ashiok, Wicked Manipulator and
 -- Bloodletter of Aclazotz prove it.
 --
@@ -1716,7 +1717,7 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
                 then pure 0
                 else fmap (\n -> maybe n (min n) have) (Game.choose ask)
             case resource of
-              PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
+              PaidResource.Energy -> chosen <$ Cost.spendPlayerCounters PlayerCounterKind.Energy payer chosen
               PaidResource.Life -> Event.payLife settle payer chosen
               PaidResource.Mana unit -> do
                 (went, answered) <- payMana payer unit chosen

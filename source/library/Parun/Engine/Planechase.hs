@@ -318,7 +318,7 @@ encounterTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> PlaneswalkedF
 encounterTop marker pid walked away = do
   turned <- turnUpTop marker pid
   Foldable.for_ turned $ \oid -> do
-    State.modify' MoveDuration.markPlaneswalked
+    State.modify' (MoveDuration.markPlaneswalked away)
     State.modify' (planeswalked pid oid away)
     State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
 
@@ -334,7 +334,7 @@ encounterAll marker pid cards walked away = do
   case turned of
     [] -> pure ()
     first : rest -> do
-      State.modify' MoveDuration.markPlaneswalked
+      State.modify' (MoveDuration.markPlaneswalked away)
       State.modify' (planeswalked pid first away)
       Foldable.for_ rest (\oid -> State.modify' (turnedUp pid oid Set.empty))
       State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
@@ -489,7 +489,7 @@ rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type
 rollFor throw cause pid = do
   planechase <- State.gets isPlanechase
   Monad.when planechase $ do
-    settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
+    settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = 0, Throw.instead = False}
     kept <- Throwing.together [throw settled]
     -- Exactly one: a die Ichor Elixir adds comes with an ignore (CR 706.6).
     Foldable.for_ (Maybe.listToMaybe (Foldable.concat kept)) $ \rolled -> do

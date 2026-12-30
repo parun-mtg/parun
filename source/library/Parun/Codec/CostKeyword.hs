@@ -4,6 +4,7 @@ module Parun.Codec.CostKeyword where
 
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.OwnPrice as OwnPrice
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -23,6 +24,7 @@ codec =
       Arm.payload "Encore" OwnPrice.codec CostKeyword.Encore (\x -> case x of CostKeyword.Encore y -> Just y; _ -> Nothing),
       Arm.nullary "Disguise" CostKeyword.Disguise,
       Arm.nullary "Blitz" CostKeyword.Blitz,
+      Arm.payload "Evoke" ManaCost.codec CostKeyword.Evoke (\x -> case x of CostKeyword.Evoke y -> Just y; _ -> Nothing),
       Arm.nullary "Harmonize" CostKeyword.Harmonize,
       Arm.nullary "Mayhem" CostKeyword.Mayhem,
       Arm.nullary "Replicate" CostKeyword.Replicate,
@@ -40,6 +42,7 @@ tagOf x = case x of
   CostKeyword.Encore {} -> "Encore"
   CostKeyword.Disguise -> "Disguise"
   CostKeyword.Blitz -> "Blitz"
+  CostKeyword.Evoke {} -> "Evoke"
   CostKeyword.Harmonize -> "Harmonize"
   CostKeyword.Mayhem -> "Mayhem"
   CostKeyword.Replicate -> "Replicate"

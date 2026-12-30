@@ -136,7 +136,8 @@ event context creature c =
         TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
           later <- event context creature begins
           rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
-          [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
+          (when_, here) <- (,) <$> ["When", "Whenever"] <*> ["to " <> self, "to this plane", "here"]
+          [later {opening = Text.pack (when_ <> " you planeswalk " <> here <> " and at ") <> rest, named = True}]
         -- CR 701.43d, after the option it is printed beside.
         TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Exert ActingPermanent.Self Nothing () Nothing (Just _)) Batching.EachOccurrence) -> [MkEvent (Text.pack "When you do") True Map.empty []]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
@@ -337,10 +338,11 @@ event context creature c =
         -- 701.31d), which its Oracle text picks; the event names the source, which
         -- the rest calls "it" (There Is No Refuge).
         TriggerCondition.TurnedUpOffDeck ActingPermanent.Self -> do
-          happens <- ["set " <> self <> " in motion", "encounter " <> self, "planeswalk to " <> self]
-          [MkEvent (Text.pack ("When you " <> happens)) True Map.empty []]
+          happens <- ["set " <> self <> " in motion", "encounter " <> self, "encounter this phenomenon", "planeswalk to " <> self, "planeswalk to this plane", "planeswalk here"]
+          when_ <- ["When", "Whenever"]
+          [MkEvent (Text.pack (when_ <> " you " <> happens)) True Map.empty []]
         -- CR 701.31d: "When you planeswalk away from [this plane]".
-        TriggerCondition.SelfPlaneswalkedAwayFrom -> [MkEvent (Text.pack ("When you planeswalk away from " <> self)) True Map.empty []]
+        TriggerCondition.SelfPlaneswalkedAwayFrom -> fmap (\from -> MkEvent (Text.pack ("When you planeswalk away from " <> from)) True Map.empty []) [self, "here"]
         -- CR 311.7: a plane's chaos ability. Free: "Whenever" or "When" (Bad Wolf
         -- Bay).
         TriggerCondition.ChaosEnsues -> fmap (\opening' -> other (opening' <> " chaos ensues") []) recurring

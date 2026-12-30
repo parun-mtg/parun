@@ -2213,6 +2213,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.toughness = PC.toughness snapshot,
       Filter.basePower = PC.basePower snapshot,
       Filter.baseToughness = PC.baseToughness snapshot,
+      Filter.printedPower = PC.printedPower snapshot,
+      Filter.printedToughness = PC.printedToughness snapshot,
       Filter.intensity = PC.intensity snapshot,
       -- CR 202.3 off the snapshot: the object's mana value at the event. No
       -- projection writes Nothing, since CR 202.3a gives even an object with no
@@ -2587,6 +2589,8 @@ overlaySnapshot deploy zone home lapsed snapshot live =
           Filter.toughness = Filter.toughness sampled,
           Filter.basePower = Filter.basePower sampled,
           Filter.baseToughness = Filter.baseToughness sampled,
+          Filter.printedPower = Filter.printedPower sampled,
+          Filter.printedToughness = Filter.printedToughness sampled,
           Filter.intensity = Filter.intensity sampled,
           Filter.manaValue = Filter.manaValue sampled,
           Filter.manaCost = Filter.manaCost sampled,

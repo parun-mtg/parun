@@ -2,6 +2,7 @@
 
 module Parun.Types.Filter where
 
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityTrait as AbilityTrait
@@ -109,6 +110,9 @@ data Filter keyword
   | -- | CR 123.6a: the object's names together have at least this many words,
     -- a blank not being one (Angelic Harold).
     NameWordsAtLeast Natural.Natural
+  | -- | CR 201.1: one of these letters, either case, is in one of the object's
+    -- names (Georgia Technical Institute).
+    NameHasLetter Text.Text
   | -- | CR 702.1: the object HAS this keyword ability. Membership of the WRITTEN
     -- instance, so `HasKeyword (Toxic 2)` asks about toxic 2 specifically and
     -- Quagmire's swampwalk does not reach islandwalk; HasKeywordFamily below is
@@ -462,8 +466,9 @@ data Filter keyword
     -- the cost of an activated ability of the SOURCE (Vodalian War Machine's
     -- "tapped this turn to pay for its abilities"), with Just, that keyword's
     -- (CR 702.171c: Giant Beaver's "target creature that saddled it this
-    -- turn"); read back off GameEvent.TappedToPay.
-    TappedToPaySourceThisTurn (Maybe KeywordFamily.KeywordFamily)
+    -- turn"); read back off GameEvent.TappedToPay. With a slot, of the object
+    -- it holds, a spell among them (Ultimate Team-Up).
+    TappedToPaySourceThisTurn (Maybe KeywordFamily.KeywordFamily) (Maybe SlotName.SlotName)
   | -- | CR 120.1 / 608.2i: the candidate, an object or a player, was DEALT
     -- DAMAGE earlier this turn, read off the GameEvent log and not
     -- Object.damage: a wither or infect source marks nothing (CR 120.3d). Just

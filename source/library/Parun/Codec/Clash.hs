@@ -18,4 +18,6 @@ codec =
     Clash.MkClash
       <$> Fields.required "slot" SlotName.codec Clash.slot
       <*> Fields.defaulted "opponent" Nothing (Common.maybe SlotName.codec) Clash.opponent
+      <*> Fields.defaulted "winner" Nothing (Common.maybe SlotName.codec) Clash.winner
+      <*> Fields.defaulted "winningCard" Nothing (Common.maybe SlotName.codec) Clash.winningCard
       <*> Fields.defaulted "with" Nothing (Common.maybe PlayerRef.codec) Clash.with

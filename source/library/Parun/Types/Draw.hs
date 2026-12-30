@@ -38,6 +38,10 @@ data Draw = MkDraw
     -- at whatever count a replacement left it, Soldevi Sage's "then discard one
     -- of them"; `slot` holds none of a resized instruction's
     -- (docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md).
-    among :: Maybe SlotName.SlotName
+    among :: Maybe SlotName.SlotName,
+    -- | CR 121.1: whether the cards come off the bottom of the library rather
+    -- than the top -- Finally! Left-Handed Magic Cards. River Song's
+    -- Parun.Types.PlayerEffect.DrawsFromBottom says it of every draw.
+    fromBottom :: Bool
   }
   deriving (Eq, Ord, Show)

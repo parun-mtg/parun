@@ -273,7 +273,7 @@ costMovesLibraryCard component = case component of
   CostComponent.TapPermanents {} -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
-  CostComponent.PayEnergy _ -> False
+  CostComponent.PayPlayerCounters _ _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   CostComponent.RemoveLoyaltyFromThis _ -> False
   CostComponent.RemoveCountersFromThis _ -> False
@@ -359,7 +359,7 @@ costFills component = case component of
   CostComponent.TapPermanents {} -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   CostComponent.RemoveCountersFromThis _ -> Nothing

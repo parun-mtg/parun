@@ -736,7 +736,11 @@ once =
           turnedUp "set " " in motion",
           turnedUp "planeswalk to " "",
           turnedUp "encounter " "",
-          Grammar.exactly ("you planeswalk away from " <> Reference.self) TriggerCondition.SelfPlaneswalkedAwayFrom
+          Grammar.exactly "you planeswalk here" (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self),
+          Grammar.exactly "you planeswalk to this plane" (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self),
+          Grammar.exactly "you encounter this phenomenon" (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self),
+          Grammar.exactly ("you planeswalk away from " <> Reference.self) TriggerCondition.SelfPlaneswalkedAwayFrom,
+          Grammar.exactly "you planeswalk away from here" TriggerCondition.SelfPlaneswalkedAwayFrom
         ]
 
 -- | "You unlock this door": the half whose text this is (CR 709.5h).

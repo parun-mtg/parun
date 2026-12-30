@@ -110,6 +110,18 @@ import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Quantity" $ do
+  Spec.it s "PlanarDieRollsThisTurn" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied TurnTally.PlanarDieRolls (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PlanarDieRollsThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "LettersInName counts one letter" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.LettersInName (Text.pack "T"))
+      " {\"type\":\"LettersInName\",\"value\":\"T\"} "
   Spec.it s "Literal" $
     CommonSpec.assertCodec
       s
