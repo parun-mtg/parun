@@ -64,9 +64,9 @@ subdirectory named for that spec.
   `Commander`, `Attraction Deck`, `Contraption Deck`, `Planar Deck`, `Scheme
   Deck`, `Conspiracies`, `Dungeons`, `Vanguard`, `Stickers`, `Draft Notes`
   and `Exiled with NAME`. An `Event team:` header puts the seat on that event
-  team (`Cloudspire` or `Speed Demons`). A list's own `Format:` header sets nothing: the
-  game's format is the optional top-level `format`, a `data/formats` file's
-  object inline. `settings` is a `GameSettings` object, the CR 800.2 options
+  team (`Cloudspire` or `Speed Demons`). A list's own `Format:` header sets
+  nothing: the game's format is the optional top-level `format`, a
+  `data/formats` file's object inline. `settings` is a `GameSettings` object, the CR 800.2 options
   played with, and every field must be spelled out: `plain`'s are `{ "brawl":
   false, "attackOption": "MultiplePlayers", "teams": {}, "sharedTeamTurns":
   false, "sharedTeamLife": false, "rangeOfInfluence": {}, "deployCreatures":

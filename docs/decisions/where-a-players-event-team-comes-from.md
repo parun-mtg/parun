@@ -14,8 +14,8 @@
   chosen.
 - **Rejected**: A property of the deck's cards: Winter's Demonmech's "you
   can't include this card in your deck if you're on Team Cloudspire" puts the
-  team ahead of the deck. A game-wide setting (`GameSettings`): the teams are a player's, and
-  two players in one game may be on different ones.
+  team ahead of the deck. A game-wide setting (`GameSettings`): the teams are
+  a player's, and two players in one game may be on different ones.
 - **Site**: `Parun.Types.Quantity.OnEventTeam`, read in
   `Parun.Engine.Quantity`, proved by the scenarios
   `now-this-is-aether-racing-deals-3-damage-for-team-cloudspire` and
