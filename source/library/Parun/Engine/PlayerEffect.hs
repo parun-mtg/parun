@@ -2152,10 +2152,11 @@ castBanContext pid source amount oid gs = amountFramed pid source amount oid gs 
 -- as the total is determined. ChangeSource reads it against the row's SOURCE
 -- (CR 113.7) with `targetPerspective`'s "you", or against the object paying
 -- where the row names no source. PaidFor reads it against the spell or
--- activation source `oid`, with the paying player `pid` as "you" (CR 109.5; Hum
--- of the Radix). Still framed by the row's source, so its choices reach the
--- count (CR 607.2d; Seal of the Guildpact). Parun.CostSpec proves both. A
--- negative or undeterminable count applies the change no times.
+-- activation source `oid`, with the paying player `pid` as "you" (CR 109.5;
+-- Parun.CostSpec's "Hum of the Radix" group). Still framed by the row's source,
+-- so its choices reach the count (CR 607.2d;
+-- data/scenarios/cost/cr-601-2f-607-2d-seal-of-the-guildpact-*). A negative or
+-- undeterminable count applies the change no times.
 perEachCount :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural
 perEachCount pid oid gs source countedAgainst quantity =
   let (context, against) = case countedAgainst of
