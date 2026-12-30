@@ -2642,6 +2642,64 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "awaken on a permanent" (read_ permanent "When ~ enters, draw a card. Awaken 4\8212{5}{U}") []
     Spec.assertEqWith s "bands with other, not quoted" (read_ permanent "Bands with other legendary creatures.") []
 
+  -- CR 100.2a, CR 119.7, CR 119.8, CR 702.11c, CR 702.16b, CR 702.18a, CR 732.1.
+  Spec.it s "reads players with hexproof or protection, deck limits and day as a card enters" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+        read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    Foldable.traverse_
+      (inWording permanent)
+      [ "You have hexproof.",
+        "You have shroud.",
+        "Players have protection from red.",
+        "You have protection from each of your opponents.",
+        "During your turn, you have hexproof.",
+        "You have hexproof as long as you control an artifact.",
+        "You and permanents you control have hexproof.",
+        "You and Humans you control have hexproof.",
+        "You and permanents you control have protection from multicolored.",
+        "During your turn, you and ~ have hexproof.",
+        "As long as ~ has a shield counter on it, you and other Heroes you control have hexproof.",
+        "Creatures you control have \"You have hexproof.\"",
+        "Hexproof from blue and from black",
+        "Creatures you control have flying and hexproof from blue and from black.",
+        "Your life total can't change.",
+        "When ~ enters, if you cast it, you gain protection from everything until your next turn.",
+        "When ~ enters, you gain protection from the color of your choice until end of turn.",
+        "When ~ enters, target opponent draws a card. Until your next turn, you and planeswalkers you control gain protection from that player.",
+        "{2}, {T}: You gain protection from everything until your next turn.",
+        "A deck can have any number of cards named ~.",
+        "A deck can have up to nine cards named ~.",
+        "If it's neither day nor night, it becomes day as ~ enters.",
+        "{T}: If it's night, it becomes day. Otherwise, it becomes night."
+      ]
+    Foldable.traverse_
+      (inWording permanent {Scope.choices = Set.fromList [Scope.CardName, Scope.CardType]})
+      [ "You have protection from the chosen card name.",
+        "You and creatures you control have protection from the chosen card type."
+      ]
+    Foldable.traverse_
+      (inWording spell)
+      [ "You gain shroud until end of turn.",
+        "Players gain hexproof until end of turn.",
+        "You and permanents you control gain hexproof until end of turn.",
+        "You and permanents you control gain hexproof from blue and from black until end of turn.",
+        "You and each permanent you control gain protection from the color of your choice until end of turn.",
+        "Until your next turn, your life total can't change and you gain protection from everything.",
+        "Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible."
+      ]
+    -- A player has no other keyword of a permanent's.
+    Foldable.for_
+      [ "You have flying.",
+        "You and creatures you control have flying.",
+        "You and creatures you control have hexproof and flying.",
+        "You gain flying until end of turn.",
+        "You and creatures you control gain hexproof and flying until end of turn.",
+        -- Which lasts for how long is left unsaid.
+        "You gain hexproof."
+      ]
+      (\text -> Spec.assertEqWith s text (read_ permanent text) [])
+
   Spec.it s "reads one-off wordings about combat" $ do
     let creature = Filter.HasCardType CardType.Creature
         permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
@@ -5229,7 +5287,7 @@ unsaid scope face passages =
       stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
       parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -5315,6 +5373,7 @@ held face =
     <> (Monad.guard (not (Foldable.null (Face.castingRestrictions face))) *> [Ability.Restricted (Face.castingRestrictions face)])
     <> fmap Ability.Permitted (Face.castingPermissions face)
     <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
+    <> fmap Ability.Limited (Foldable.toList (Face.deckLimit face))
     <> fmap Ability.Intense (Foldable.toList (Face.startingIntensity face))
     <> fmap Ability.Opening (Face.openingHandActions face)
     <> foldMap (defined face) (Face.characteristicPT face)
