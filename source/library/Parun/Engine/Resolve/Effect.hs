@@ -79,6 +79,7 @@ import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastDoor as CastDoor
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
@@ -139,6 +140,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferOutcome as OfferOutcome
+import qualified Parun.Types.OfferedCast as OfferedCast
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
@@ -353,7 +355,7 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- A forced cast its player could have announced without mana must be made (Wild
 -- Evocation's ruling of 2010-08-15), so once it stands reversed it is offered a
 -- last time with every announcement that adds mana withheld
--- (Cast.castSpellWith's `bare`): no sooner, since the player may yet mean to
+-- (OfferedCast.bare): no sooner, since the player may yet mean to
 -- pay. That asking also leaves out each answer the spell cannot be cast with,
 -- so a free gift its only target needs is promised
 -- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md). The
@@ -618,7 +620,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       let obligation = if excused then CastObligation.Optional else optionality
           cast = do
             stackBefore <- State.gets (TurnRegisters.stack . GameState.turn)
-            Cast.castSpellWith (performManaAbility runSubgame) False True bare obligation admitsAtValue applied (CastOffer.spending offer) caster oid name facing
+            let terms =
+                  OfferedCast.MkOfferedCast
+                    { OfferedCast.bare = bare,
+                      OfferedCast.obligation = obligation,
+                      OfferedCast.admits = admitsAtValue,
+                      OfferedCast.applied = applied,
+                      OfferedCast.spending = CastOffer.spending offer
+                    }
+            Cast.castSpellWith (performManaAbility runSubgame) (CastDoor.Offered terms) caster oid name facing
             -- CR 608.2g: the spell is the new topmost object. A cast that was
             -- reversed put nothing new on top.
             stackAfter <- State.gets (TurnRegisters.stack . GameState.turn)
