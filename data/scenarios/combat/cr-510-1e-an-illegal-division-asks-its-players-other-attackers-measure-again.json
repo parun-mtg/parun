@@ -1,0 +1,163 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Narod, the Beige Flower",
+            "ready": true
+          },
+          {
+            "card": "Doran, the Siege Tower",
+            "ready": true
+          },
+          {
+            "card": "Palace Guard",
+            "label": "guard",
+            "ready": true
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "dreadmaw",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "label": "mammoth",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 510.1e an illegal trample division returns alice to before she began assigning, so Palace Guard's measure is asked again too",
+  "note": "The Guard's 4 and the Dreadmaw's 3. The Dreadmaw's mana value and toughness are both 6, so its own measure is not asked.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$guard",
+          "$dreadmaw"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$mammoth": [
+            "$dreadmaw"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCombatDamageMeasure",
+          "with": "ManaValue"
+        }
+      },
+      "player": "alice",
+      "source": "$guard",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "AssignDamage": {
+          "$bob": 4,
+          "$mammoth": 2
+        }
+      },
+      "source": "$dreadmaw",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCombatDamageMeasure",
+          "with": "Toughness"
+        }
+      },
+      "player": "alice",
+      "source": "$guard",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$bob": 3,
+          "$mammoth": 3
+        }
+      },
+      "player": "alice",
+      "source": "$dreadmaw",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCombatDamageMeasure",
+          "with": "ManaValue"
+        }
+      },
+      "player": "bob",
+      "source": "$mammoth",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 13,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

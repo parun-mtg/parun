@@ -399,6 +399,12 @@ spec s =
             Spec.assertEqWith s "no notice" (Builder.notices opened) []
             Spec.assertEqWith s "the pool" (fmap fst (Builder.entriesOf [Text.pack "Name: Kamahl's Temper", Text.pack "1 Mountain"])) [mountain]
 
+          Spec.it s "keeps an event team header, noting one naming no team" $ do
+            let opened = Builder.open Nothing Text.empty (Text.pack "Event team: Speed Demons\nEvent team: Goblins\n1 Mountain\n") fresh
+            Spec.assertEqWith s "the list" (Builder.listText opened) (Text.pack "Event team: Speed Demons\n1 Mountain\n")
+            Spec.assertEqWith s "the notice" (Foldable.length (Builder.notices opened)) 1
+            Spec.assertEqWith s "the pool" (fmap fst (Builder.entriesOf [Text.pack "Event team: Speed Demons", Text.pack "1 Mountain"])) [mountain]
+
           Spec.it s "drops a line of no copies" $ do
             Spec.assertEq s (Builder.deck (Builder.open Nothing Text.empty (Text.pack "0 Island\n1 Mountain\n") fresh)) (Map.singleton mountain 1)
 

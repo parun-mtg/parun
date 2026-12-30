@@ -1014,7 +1014,7 @@ backFace card =
 --
 -- A Just is still only a candidate: CR 701.27g ignores the instruction when the
 -- permanent has already turned over since the asking ability was put on the
--- stack, which Parun.Engine.Resolve's alreadyTurnedFor asks.
+-- stack, which Parun.Engine.Resolve.Common.alreadyTurnedFor asks.
 --
 -- The successor in printed order, wrapping (docs/design.md section 2.11).
 turnedOver :: Maybe CardName.CardName -> Card.Card -> Maybe CardName.CardName

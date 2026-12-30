@@ -78,6 +78,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastAs as CastAs
+import qualified Parun.Types.CastDoor as CastDoor
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOrigin as CastOrigin
@@ -144,6 +145,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OfferedCast as OfferedCast
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -1068,7 +1070,7 @@ addsMana :: Cost.Type.Cost Keyword.Type.Keyword -> Bool
 addsMana = Foldable.any (\(ManaCost.MkManaCost symbols) -> Foldable.any (/= ManaSymbol.Generic 0) symbols) . Cost.Type.mana
 
 -- CR 601.2b: could casting `oid` as `candidates` be announced in a way that a
--- `bare` cast would not offer (castSpellWith) -- mana added, an optional cost
+-- `bare` cast would not offer (OfferedCast.bare) -- mana added, an optional cost
 -- paid or declined, or modes its instruction may not admit once settled?
 announcementNarrows :: PlayerId.PlayerId -> ObjectId.ObjectId -> [CandidateCost.CandidateCost] -> GameState.GameState -> Bool
 announcementNarrows pid oid candidates proposed =
@@ -1170,7 +1172,7 @@ withOptionalPayments face paid candidate =
 -- proves it. Unprinted: an Arcane spell with a buyback, an entwine or an
 -- optional cost its face prints would need them at those questions too.
 --
--- `reaches`, given for a `bare` cast alone (castSpellWith), says whether what
+-- `reaches`, given for a `bare` cast alone (OfferedCast.bare), says whether what
 -- is declared can still make a complete announcement, given the questions left.
 -- A cost no such announcement pays is not offered, and one every such
 -- announcement pays is declared unasked, there being nothing left to choose.
@@ -3016,9 +3018,7 @@ castWhileSearching portion perform pid = do
           -- half or facing the offer did not include is rejected even when the
           -- card's other one was offered (CR 709.3a, 708.4).
           Monad.when (Foldable.elem (oid, name, facing) options) $ do
-            -- Untimed: the permission IS the card's timing exception (its
-            -- ruling).
-            castSpellWith perform False False False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced pid oid name facing
+            castSpellWith perform CastDoor.WhileSearching pid oid name facing
             castWhileSearching portion perform pid
 
 -- CR 601.2's own order: 601.2a moves the card to the stack FIRST, so every read
@@ -3056,49 +3056,28 @@ castWhileSearching portion perform pid = do
 -- before the card is put onto the stack (CR 708.4), so they arrive with the
 -- proposal rather than being prompted for here.
 castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpell perform = castSpellWith perform True False False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced
+castSpell perform = castSpellWith perform CastDoor.InWindow
 
--- castSpell with CR 118.9's other source of an alternative cost: one "applied
--- to it from another effect" rather than listed in the spell's own text. A
--- non-empty `applied` REPLACES the candidate list (CR 118.9a, CR 118.9b): a
--- player casting a defeated Siege does not get to pay {2}{W} instead. The empty
--- list is CR 601.2b's own candidates, which is every cast the rules themselves
--- offer. A LIST because CR 118.9d keeps the face's additional costs, and one of
--- those may print a CHOICE of payments (Cost.choiceVariants).
+-- castSpell through any door. Whether an offered cast may be offered at all is
+-- `castableWhenOffered`'s question, asked by the caller that made the offer.
 --
--- Whether the cast may be offered at all is `castableWhenOffered`'s question,
--- asked by the caller that made the offer; `offerAdmits` is the one thing about
--- the offer re-checked here, the quality it states of the spell, which CR
--- 601.2e re-asks at the mana value cast.
+-- `offered` lets Cost.candidateCostsGiven price a card in a graveyard at all.
+-- It is passed to the SAME function the gate above priced the offer with, so
+-- the announcement cannot be offered a candidate the cast then refuses to find.
 --
--- `offered` is whether an EFFECT is what permits this cast (CR 601.3, 608.2g),
--- which is what lets Cost.candidateCostsGiven price a card in a graveyard at
--- all. It is passed to the SAME function the gate above priced the offer with,
--- so the announcement cannot be offered a candidate the cast then refuses to
--- find.
---
--- `obligation` is CR 608.2g's: whether an effect instructs the cast rather than
--- allows it (Scratch.mustCast).
---
--- `bare` withholds every announcement that would add mana to the cost, where
--- the spell can be cast without it (addsMana, castProposed): the last asking of
--- a cast an effect forces, whose player could otherwise leave it unmade by
--- announcing a kicker and tapping nothing
--- (Parun.Engine.Resolve.Effect.offerCastOnce). It also offers no modes and no
--- answer about a keyword's optional cost that would leave the spell unable to
--- be cast without a mana ability, where some other would not
--- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md).
---
--- `timed` says whether a window governs this cast at all: False for one an
--- effect offers (CR 608.2g) and for one made while searching
--- (castWhileSearching), so neither CR 601.3b's narrowing nor its CR 601.2e
--- re-check reaches them.
---
--- `widened` is CR 118.14's: how the caster may spend mana toward whatever cost
--- the two above settled on. castProposed joins it with the held permission's
--- rider for a cast made under that permission.
-castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> Bool -> CastObligation.CastObligation -> (CandidateCost.CandidateCost -> Integer -> Bool) -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform timed offered bare obligation offerAdmits applied widened pid oid name facing = Event.announcing $ do
+-- castProposed joins `spending` with the held permission's rider for a cast
+-- made under that permission.
+castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
+castSpellWith perform door pid oid name facing = Event.announcing $ do
+  let (timed, offer) = case door of
+        CastDoor.InWindow -> (True, Nothing)
+        CastDoor.WhileSearching -> (False, Nothing)
+        CastDoor.Offered terms -> (False, Just terms)
+      offered = Maybe.isJust offer
+      applied = foldMap OfferedCast.applied offer
+      bare = maybe False OfferedCast.bare offer
+      obligation = maybe CastObligation.Optional OfferedCast.obligation offer
+      spending = maybe ManaSpending.AsProduced OfferedCast.spending offer
   -- CR 601.3f, asked of the card while it is still face down, `faceDownGateOk`'s
   -- reason; `permissions` below is what reads it.
   looks <- State.gets (Exile.mayLookAt pid oid)
@@ -3295,7 +3274,7 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
           -- of the permission the cast is made under, of the effect applying
           -- its alternative cost, of the keyword ability offering that cost and
           -- of the quality a resolving offer states of
-          -- the spell (`offerAdmits`, True for any other cast), judged on the same
+          -- the spell (OfferedCast.admits), judged on the same
           -- proposal board candidateAllowed judged them on, and of a flash
           -- window where a window times the cast at all, the chosen candidate's.
           let refusedAt candidate permission lapsed x manaValue =
@@ -3304,11 +3283,11 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
                       || not (wayAdmits (Just x) pid oid proposed candidate permission)
                       || not (grantAdmits x pid oid proposed candidate)
                       || not (Cost.offeredAt x pid oid board candidate)
-                      || not (offerAdmits candidate manaValue)
+                      || not (Foldable.all (\terms -> OfferedCast.admits terms candidate manaValue) offer)
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).
-          Event.casting obligation pid sid (castProposed perform bare widened pid oid sid face castFrom preparedFor keywordsBefore candidates spent rowKeywords permissions (riders sid) (candidateAllowed pid oid proposed) (\x -> wayAdmits x pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
+          Event.casting obligation pid sid (castProposed perform bare spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent rowKeywords permissions (riders sid) (candidateAllowed pid oid proposed) (\x -> wayAdmits x pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
 
 -- CR 305.2a / 305.3: whether `pid` may play a land at all now. The per-PLAYER
 -- half of CR 116.2a's window, which CR 305.2b and 305.3 also hold a play made
@@ -3326,7 +3305,7 @@ landDropOpen effects pid gs =
 -- CR 116.2a / 305.1: `pid` plays the land `oid`, as the face `mName` names.
 -- Legality is the caller's.
 --
--- `offered` is castSpellWith's flag: a play an effect instructs during a
+-- `offered` is CastDoor.Offered's play: one an effect instructs during a
 -- resolution (CR 305.2a) is made under that effect, so it spends neither a CR
 -- 601.3 permission nor a one-shot flash grant, and nobody is asked which it is
 -- made under.

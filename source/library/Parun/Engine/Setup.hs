@@ -195,7 +195,8 @@ gameWith settings order =
               -- 702.131b, 702.195a) or, for ascend, a resolving spell (CR 702.131a),
               -- and this function produces neither.
               Player.designations = Set.empty,
-              -- A scenario's seat sets it (Parun.Scenario); nothing else does.
+              -- Which event team a player is on arrives with their deck --
+              -- createDeck below -- or a scenario's seat (Parun.Scenario).
               Player.eventTeam = Nothing,
               Player.commander = Set.empty,
               Player.commanderCasts = Map.empty,
@@ -472,7 +473,7 @@ createDeck pid deck = do
           -- reason and no object is minted for it either. CR 400.11c is what
           -- keeps anything else from reaching these until a card brings one in.
           let total = startingLifeOf (MatchScope.settings (GameState.match gs)) (Foldable.length (GameState.seating gs)) pid (Deck.commander deck) (Vanguard.lifeModifierOf pid gs + (if Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)) then 0 else Archenemy.lifeBonus))
-           in Map.adjust (\p -> p {Player.life = total, Player.startingLife = total, Player.dungeons = Set.fromList dungeonIds, Player.outsideTheGame = Map.fromList sideboardIds, Player.stickerSheets = Deck.stickerSheets deck, Player.draftNotes = Deck.draftNotes deck}) pid (GameState.players gs)
+           in Map.adjust (\p -> p {Player.life = total, Player.startingLife = total, Player.dungeons = Set.fromList dungeonIds, Player.outsideTheGame = Map.fromList sideboardIds, Player.stickerSheets = Deck.stickerSheets deck, Player.draftNotes = Deck.draftNotes deck, Player.eventTeam = Deck.eventTeam deck}) pid (GameState.players gs)
       }
   -- CR 718.2 / 901.4 / 904.4 and the Unstable FAQ: each supplementary deck
   -- begins in the command zone, and is neither in the library nor, below, in

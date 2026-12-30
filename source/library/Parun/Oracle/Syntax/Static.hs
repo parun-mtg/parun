@@ -1282,9 +1282,6 @@ part quotation number =
         (crews, saddles) = case number of
           Oracle.Filter.Singular -> ("crews", "saddles")
           Oracle.Filter.Plural -> ("crew", "saddle")
-        assigns = case number of
-          Oracle.Filter.Singular -> "assigns"
-          Oracle.Filter.Plural -> "assign"
         (attacks, blocks, stays, their, it) = case number of
           Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
           Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
@@ -1363,8 +1360,6 @@ part quotation number =
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             Grammar.before loses (changed Becoming.losing),
-            -- CR 510.1a.
-            Grammar.only (change (Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " toughness rather than " <> whose <> " power") (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))),
             Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
             Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
             Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
@@ -1449,14 +1444,15 @@ aiming =
           said (Set.singleton StackObjectKind.Spell) spells
         ]
 
--- | "Assigns combat damage equal to its toughness rather than its power" (CR
--- 510.1a).
+-- | "Assigns combat damage equal to its toughness rather than its power",
+-- "equal to its mana value" (CR 510.1a).
 sturdy :: Oracle.Filter.Number -> Grammar Modification
 sturdy number =
-  let words_ = case number of
-        Oracle.Filter.Singular -> "assigns combat damage equal to its toughness rather than its power"
-        Oracle.Filter.Plural -> "assign combat damage equal to their toughness rather than their power"
-   in Grammar.exactly words_ (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness)
+  let (assigns, whose) = case number of
+        Oracle.Filter.Singular -> ("assigns", "its")
+        Oracle.Filter.Plural -> ("assign", "their")
+      equal (word, measure) = Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " " <> word <> " rather than " <> whose <> " power") (Modification.AssignCombatDamage (CombatDamageAmount.EqualTo measure))
+   in Grammar.choice (fmap equal [("toughness", Measure.Toughness), ("mana value", Measure.ManaValue)])
 
 -- | "The chosen color", "the chosen type in addition to its other types": what
 -- the source chose as it entered (CR 105.3, CR 205.1b).

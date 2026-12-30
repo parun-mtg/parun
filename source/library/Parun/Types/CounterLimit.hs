@@ -8,7 +8,8 @@ import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 122.4 / 704.5r: "this permanent can't have more than N counters of a
 -- kind on it" (Rasputin Dreamweaver). It limits the permanent holding it, so it
--- carries no affected set; Parun.Engine.CounterLimit is its only reader.
+-- carries no affected set; Parun.Engine.CounterLimit is the only rules module
+-- that interprets it.
 data CounterLimit = MkCounterLimit
   { -- | The kind of counter limited (CR 122.1).
     kind :: CounterKind.CounterKind Keyword.Keyword,

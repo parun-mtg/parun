@@ -35,7 +35,8 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- leave every other payment open, ForNeither's included (Hydraulic Helper's
 -- "can't be spent to cast a nonartifact spell").
 --
--- Parun.Engine.Mana.admitsUnder is the one reader.
+-- Parun.Engine.Mana.admitsUnder is the one place it is judged against a
+-- payment.
 data ManaRestriction = MkManaRestriction
   { -- | CR 601.2h: the payment made while a spell is being cast. The filter is
     -- evaluated against that SPELL.

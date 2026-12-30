@@ -26,8 +26,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- prohibition is asked.
 --
 -- `expiry` decides when a Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a,
--- 611.2b). `timestamp` is stored for CR 613.7, and nothing observes it: two
--- prohibitions cannot conflict.
+-- 611.2b). `timestamp` is stored for CR 613.7. No rule observes it, since two
+-- prohibitions cannot conflict; Parun.Engine.PlayerView.ruleChanges reads it.
 --
 -- No CR 116.2d name: a stored row has outlived the ability that made it, so
 -- Parun.Engine.IgnoredAbility is never asked about one.

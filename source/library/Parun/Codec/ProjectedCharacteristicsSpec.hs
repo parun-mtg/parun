@@ -51,6 +51,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.OptionalCost as OptionalCost
@@ -139,7 +140,7 @@ testCharacteristics =
       -- wrong field would not round trip to the same JSON.
       PC.textChangedKeywords = Map.singleton Keyword.Trample 1,
       PC.rewordedKeywords = Map.singleton Keyword.Trample (Map.singleton Keyword.Flash 2),
-      PC.combatDamageAmount = Just CombatDamageAmount.EqualToToughness,
+      PC.combatDamageAmounts = Set.singleton (CombatDamageAmount.EqualTo Measure.Toughness),
       PC.combatDamageOptions = Map.singleton CombatDamageOption.ToDefendingCreature CombatDamageObligation.Optional,
       PC.controllerGrants = Set.singleton ControllerGrant.SpeedBeyondFour,
       PC.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
@@ -227,7 +228,7 @@ testCharacteristicsJson =
     <> "\"wordChanges\":[{\"from\":{\"type\":\"Spirit\"},\"to\":{\"type\":\"Elf\"}}],"
     <> "\"textChangedKeywords\":[{\"key\":{\"type\":\"Trample\"},\"value\":1}],"
     <> "\"rewordedKeywords\":[{\"key\":{\"type\":\"Trample\"},\"value\":[{\"key\":{\"type\":\"Flash\"},\"value\":2}]}],"
-    <> "\"combatDamageAmount\":\"EqualToToughness\","
+    <> "\"combatDamageAmounts\":[{\"EqualTo\":\"Toughness\"}],"
     <> "\"combatDamageOptions\":[{\"key\":\"ToDefendingCreature\",\"value\":\"Optional\"}],"
     <> "\"controllerGrants\":[\"SpeedBeyondFour\"],"
     <> "\"goadedBy\":[2],"
@@ -307,7 +308,7 @@ minimalCharacteristics =
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
       PC.rewordedKeywords = Map.empty,
-      PC.combatDamageAmount = Nothing,
+      PC.combatDamageAmounts = Set.empty,
       PC.combatDamageOptions = Map.empty,
       PC.controllerGrants = Set.empty,
       PC.goadedBy = Set.empty,

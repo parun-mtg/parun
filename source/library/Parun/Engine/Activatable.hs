@@ -683,13 +683,11 @@ ruleComponents ability =
 -- Cost.activationManaSourcesGiven, which is CR 605.3a's wider offer. No test
 -- asserts that sharing, by choice; see #578.
 --
--- `activatable` takes Snapshot.onDemand deliberately: its engine caller asks
--- about a handful of abilities, so the slower per-object projection costs
--- little, and it is an independent computation a differential test could hold
--- the threaded one against.
+-- `activatable` takes Snapshot.each: its engine caller asks about a handful of
+-- abilities, and so reads few of the permanents.
 activatable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatable pid srcId ability gs =
-  let (pools, sources) = onDemandPools pid gs
+  let (pools, sources) = freshPools pid gs
    in activatableGiven pools sources pid srcId ability gs
 
 activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
@@ -788,12 +786,12 @@ announceableGiven pools sources pid srcId ability gs =
 -- `announceableGiven` off the plain board, as `activatable` asks its gate.
 announceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
 announceable pid srcId ability gs =
-  let (pools, sources) = onDemandPools pid gs
+  let (pools, sources) = freshPools pid gs
    in announceableGiven pools sources pid srcId ability gs
 
 -- What activatableGiven and announceableGiven are handed for one ability, off
--- Snapshot.onDemand.
-onDemandPools :: PlayerId.PlayerId -> GameState.GameState -> (Target.Pools, Mana.Sources)
-onDemandPools pid gs =
-  let board = Snapshot.onDemand gs
+-- Snapshot.each.
+freshPools :: PlayerId.PlayerId -> GameState.GameState -> (Target.Pools, Mana.Sources)
+freshPools pid gs =
+  let board = Snapshot.each gs
    in (Target.poolsOf board gs, Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs)

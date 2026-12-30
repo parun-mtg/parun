@@ -3175,7 +3175,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (Foldable.any canAttachToSubjectOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a search's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the atom, and every card that does is
-    -- ACCEPTED here rather than skipped -- two saying "it" of their own source
+    -- ACCEPTED here rather than skipped -- three saying "it" of their own source
     -- and one saying "that creature" of a slot its trigger bound, which is the
     -- axis Parun.Types.Search.subject carries and this lint is blind to.
     assertAuthors
@@ -3186,7 +3186,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       canAttachToSubjectCounts
       [ ("Auratouched Mage", 1),
         ("Sovereigns of Lost Alara", 1),
-        ("Bruna, Light of Alabaster", 1) -- a graveyard and a hand, not a library
+        -- A graveyard and a hand, not a library.
+        ("Bruna, Light of Alabaster", 1),
+        ("Stormkeld Curator", 1)
       ]
     -- The unframed side has room to spare, so a Framing that had stopped marking
     -- searches would fail here rather than pass the sweep above by iterating over

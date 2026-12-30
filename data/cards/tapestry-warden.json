@@ -60,7 +60,9 @@
           "modifications": [
             {
               "type": "AssignCombatDamage",
-              "value": "EqualToToughness"
+              "value": {
+                "EqualTo": "Toughness"
+              }
             }
           ]
         },

@@ -1884,15 +1884,16 @@ permanentContext gs you slots source =
 -- without this list.
 --
 -- `slots` is matchesPermanent's: Parun.Engine.Cost hands over CR 601.2c's targets
--- (Cost.announcedSlots) and Parun.Engine.Resolve's edict its Context's, while the
--- as-enters offer has nothing to hand, no announcement being in flight there.
+-- (Cost.announcedSlots) and Parun.Engine.Resolve.Arms.Zones' edict its
+-- Context's, while the as-enters offer has nothing to hand, no announcement
+-- being in flight there.
 --
 -- `you` is matchesPermanent's: the payer of a cost or the controller of the
 -- entering permanent, who is also `pid` there, but the edict's CONTROLLER rather
 -- than its victim. data/scenarios/grim-hireling-sacrifices-x-treasures.json
 -- proves the cost reading.
 sacrificeCandidates :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.onDemand gs) you slots pid source filter_ gs
+sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.each gs) you slots pid source filter_ gs
 
 -- CR 614.12a: the permanents an as-enters sacrifice may take, sacrificeCandidates
 -- read on Projection.boardAsEntering's board, since the choice is made before
@@ -1904,7 +1905,7 @@ sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (
 sacrificeCandidatesOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidatesOnEntry pid entering filter_ gs =
   let board = Projection.boardAsEntering gs
-   in filter (\oid -> Set.member oid (GameState.battlefield board)) (sacrificeCandidatesGiven (Snapshot.onDemand board) (Just pid) Map.empty pid (Just entering) filter_ gs)
+   in filter (\oid -> Set.member oid (GameState.battlefield board)) (sacrificeCandidatesGiven (Snapshot.each board) (Just pid) Map.empty pid (Just entering) filter_ gs)
 
 -- The same pool read off a snapshot of `gs` the caller already took, which is
 -- what a gate asking it once per ability wants.
@@ -1918,7 +1919,7 @@ sacrificeCandidatesGiven board you slots pid source filter_ gs =
 -- draws from: Tyrant of Discord's 2012-05-01 ruling has a player who can't
 -- sacrifice still choose a permanent at random, and nothing sacrificed.
 sacrificePool :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-sacrificePool you slots pid source filter_ gs = sacrificePoolGiven (Snapshot.onDemand gs) you slots pid source filter_ gs
+sacrificePool you slots pid source filter_ gs = sacrificePoolGiven (Snapshot.each gs) you slots pid source filter_ gs
 
 -- CR 608.2d: the OfEachOtherCandidate operand compares against the permanents
 -- the edict would offer were it absent (Filter.amongCandidates).

@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Narod, the Beige Flower",
+            "ready": true
+          },
+          {
+            "card": "Doran, the Siege Tower",
+            "ready": true
+          },
+          {
+            "card": "Palace Guard",
+            "label": "guard",
+            "ready": true
+          },
+          {
+            "card": "Kraken Hatchling",
+            "label": "hatchling",
+            "ready": true
+          },
+          {
+            "card": "Giant Spider",
+            "label": "spider",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Under Narod, the Beige Flower and Doran, the Siege Tower, each attacker's controller chooses its mana value or its toughness, unasked where they agree",
+  "note": "Narod's ruling. Palace Guard is a 1/4 of mana value 3, Kraken Hatchling a 0/4 of 1 and Giant Spider a 2/4 of 4: 3, 4 and 4. The Spider's prompt would go unanswered.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$guard",
+          "$hatchling",
+          "$spider"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCombatDamageMeasure",
+          "with": "ManaValue"
+        }
+      },
+      "player": "alice",
+      "source": "$guard",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCombatDamageMeasure",
+          "with": "Toughness"
+        }
+      },
+      "player": "alice",
+      "source": "$hatchling",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 9,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

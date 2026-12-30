@@ -17,7 +17,7 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 -- haste, so CR 302.6's two halves are two waivers.
 --
 -- Gathered LIVE from the battlefield on every read and never captured.
--- Parun.Engine.RulePermission is the only module that reads it.
+-- Parun.Engine.RulePermission is the only rules module that interprets it.
 data RulePermission = MkRulePermission
   { -- | Which creatures it covers: Prison Barricade's own text is
     -- Affected.Matching Filter.IsSource.

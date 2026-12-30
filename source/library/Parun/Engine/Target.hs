@@ -951,8 +951,8 @@ graveyardRecipients context bindings scope gs =
   graveyardsOf (zoneScopePlayers (Count.reachOf context gs) (Filter.perspective context) bindings scope gs) gs
 
 -- The players a ZoneScope names, for a target pool and for
--- Parun.Engine.Resolve's ObjectRef.EachCardInGraveyard sweep (CR 608.2c; see
--- #1310).
+-- Parun.Engine.Resolve.Slots' ObjectRef.EachCardInGraveyard sweep (CR 608.2c;
+-- see #1310).
 --
 -- Every arm is cut to `reach`'s Players.table (CR 801.4 for a target pool, CR
 -- 801.10 at resolution); Scoped's playersInScope has already cut. `reach` is

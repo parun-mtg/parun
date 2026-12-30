@@ -131,10 +131,10 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
               Nothing
               Nothing
               False
-              (NonEmpty.singleton (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))
+              (NonEmpty.singleton (Modification.AssignCombatDamage (CombatDamageAmount.EqualTo Measure.Toughness)))
           )
       )
-      " {\"type\":\"Static\",\"value\":{\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"modifications\":[{\"type\":\"AssignCombatDamage\",\"value\":\"EqualToToughness\"}]}} "
+      " {\"type\":\"Static\",\"value\":{\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"modifications\":[{\"type\":\"AssignCombatDamage\",\"value\":{\"EqualTo\":\"Toughness\"}}]}} "
   -- Chomping Kavu's "This creature can't be blocked by creatures with power 2
   -- or less", as backup hands it over.
   Spec.it s "Rules" $

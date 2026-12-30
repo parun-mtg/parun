@@ -632,11 +632,11 @@ inWindow selector phase = selector == PhaseSelector.Step phase || wholePhaseOf p
 -- CR 500.5a is why the engine needs both grains: "until end of combat" expires
 -- at the end of the combat phase.
 --
--- Answers from the step alone, so Parun.Engine.Resolve's CR 725.1 and CR 725.2
--- arms sweep the phase they end themselves, having no last step to ask;
--- Engine.skipStep asks this of a step a CR 614.1b skip removed, since CR 725.2e
--- ends the phase even though its last step did not happen; and a phase skipped
--- whole never asks (CR 500.11, Engine.skipWholePhase).
+-- Answers from the step alone, so Parun.Engine.Resolve.Arms.Counters' CR 725.1
+-- and CR 725.2 arms sweep the phase they end themselves, having no last step to
+-- ask; Engine.skipStep asks this of a step a CR 614.1b skip removed, since CR
+-- 725.2e ends the phase even though its last step did not happen; and a phase
+-- skipped whole never asks (CR 500.11, Engine.skipWholePhase).
 phaseEndingAt :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 phaseEndingAt phase = if lastStepOf phase == Just phase then wholePhaseOf phase else Nothing
 

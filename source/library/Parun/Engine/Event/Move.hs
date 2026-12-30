@@ -214,7 +214,7 @@ castFromOutside caster oid requestedDest shown facing = do
   case Game.lookupObject oid gs of
     Nothing -> pure Seq.empty
     Just obj -> do
-      (resolved, _, _, _, _, _) <- Core.resolveZoneChange Nothing Nothing LibraryPosition.defaultValue False (ZoneChange.MkZoneChange oid oid (Object.zone obj) requestedDest)
+      (resolved, _, _) <- Core.resolveZoneChange Nothing Nothing LibraryPosition.defaultValue False (ZoneChange.MkZoneChange oid oid (Object.zone obj) requestedDest)
       case resolved of
         Nothing -> pure Seq.empty
         Just settled -> do

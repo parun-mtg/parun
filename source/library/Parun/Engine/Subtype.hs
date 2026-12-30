@@ -180,7 +180,7 @@ everyCreatureType = everyInFamily SubtypeFamily.CreatureType
 
 -- | CR 205.3: the card types whose subtype list this subtype belongs to, for CR
 -- 205.1a's removal clause and CR 205.3d's rejection clause
--- (Parun.Engine.Projection.correspondsTo).
+-- (Parun.Engine.Projection.View.correspondsTo).
 --
 -- A SET, because two families are shared: creatures and kindreds (CR 205.3m),
 -- instants and sorceries (CR 205.3k). A single answer would strip a Kindred

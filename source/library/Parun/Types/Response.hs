@@ -42,6 +42,7 @@ import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
@@ -490,6 +491,8 @@ data Response
     -- option allows (Exercises) or as those rules say (Declines). Distinct
     -- from ChoseDredge for its reason.
     ChoseCombatDamageOption OptionalDecision.OptionalDecision
+  | -- | CR 510.1a: the measure a creature assigned combat damage equal to.
+    ChoseCombatDamageMeasure Measure.Measure
   | -- | CR 614.1a: whether an optional substitution applied (Exercises) or the
     -- flip or roll stood (Declines). Distinct from ChoseDredge for its reason.
     ChoseSubstitute OptionalDecision.OptionalDecision

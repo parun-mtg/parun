@@ -32,6 +32,7 @@ import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
+import qualified Parun.Codec.Measure as Codec.Measure
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.OutsideCard as Codec.OutsideCard
 import qualified Parun.Codec.PaymentDecision as Codec.PaymentDecision
@@ -507,6 +508,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseColor {} -> viaCodec Codec.Color.codec
   Prompt.ChooseDesignation {} -> viaCodec Codec.Designation.codec
   Prompt.ChooseManaType {} -> viaCodec Codec.ManaType.codec
+  Prompt.ChooseCombatDamageMeasure {} -> viaCodec Codec.Measure.codec
   Prompt.ChooseCardType {} -> viaCodec Codec.CardType.codec
   Prompt.ChooseCardName {} -> viaCodec Codec.CardName.codec
   Prompt.ChooseGuess {} -> named [GuessAnswer.Holds, GuessAnswer.DoesNotHold]

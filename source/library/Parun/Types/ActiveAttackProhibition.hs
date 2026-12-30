@@ -32,8 +32,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- Parun.Engine.CombatRestriction.liveAttackProhibitions, which every reader
 -- must go through.
 --
--- `timestamp` is stored for CR 613.7, and nothing observes it: two prohibitions
--- cannot conflict.
+-- `timestamp` is stored for CR 613.7. No rule observes it, since two
+-- prohibitions cannot conflict; Parun.Engine.PlayerView.ruleChanges reads it.
 data ActiveAttackProhibition = MkActiveAttackProhibition
   { source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,

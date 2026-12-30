@@ -20,7 +20,7 @@ import qualified Parun.Types.TargetStance as TargetStance
 -- (Autumn's Veil) a Filter over the permanents the affected player controls.
 --
 -- Parun.Engine.TargetRestriction and Parun.Engine.PlayerEffect are the only
--- modules that may read it.
+-- rules modules that may interpret it.
 data TargetRestriction affected = MkTargetRestriction
   { -- | Which objects can't be targeted, re-derived every time it is asked (CR
     -- 611.3a), as Parun.Types.KeywordCostRestriction's set is.

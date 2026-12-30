@@ -25,8 +25,8 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 -- and CR 400.7 mints a fresh id on every zone change. What a CR 106.6
 -- restriction asks about the source is instead a VALUE stamped at production,
 -- by both producers: Parun.Engine.Production.manaOptionsOfGiven for a mana
--- ability paid inline (CR 605.3b), and Parun.Engine.Resolve's Effect.AddMana
--- arm for one that resolves (CR 605.4a, 605.5a). CR 106.13's transfer stamps
+-- ability paid inline (CR 605.3b), and Parun.Engine.Resolve.Arms.Damage.addMana
+-- for one that resolves (CR 605.4a, 605.5a). CR 106.13's transfer stamps
 -- nothing: it moves whole units between pools (Parun.Engine.Mana.moveMana).
 data ManaUnit = MkManaUnit
   { manaType :: ManaType.ManaType,
@@ -35,7 +35,7 @@ data ManaUnit = MkManaUnit
     -- Read off the ADDITION (Parun.Types.ManaAddition) rather than off the
     -- source, and by BOTH producers -- Parun.Engine.Production.manaOptionsOfGiven for
     -- a mana ability paid inline (Synthetic Lasting Spring) and
-    -- Parun.Engine.Resolve's Effect.AddMana arm for one that resolves off the
+    -- Parun.Engine.Resolve.Arms.Damage.addMana for one that resolves off the
     -- stack (Shizuko, Caller of Autumn).
     retention :: ManaRetention.ManaRetention,
     -- | CR 106.6: every restriction spending this mana must satisfy, empty for
@@ -44,9 +44,10 @@ data ManaUnit = MkManaUnit
     --
     -- Stamped off the ADDITION (Parun.Types.ManaAddition; CR 106.6a) by BOTH
     -- producers: Parun.Engine.Production.manaOptionsOfGiven for a mana ability
-    -- paid inline (Mishra's Workshop) and Parun.Engine.Resolve's Effect.AddMana
-    -- arm for one that resolves off the stack (Geosurge). A grant the mana was
-    -- taken under adds its own (Piracy, Parun.Engine.Mana.restrictUnit).
+    -- paid inline (Mishra's Workshop) and
+    -- Parun.Engine.Resolve.Arms.Damage.addMana for one that resolves off the
+    -- stack (Geosurge). A grant the mana was taken under adds its own (Piracy,
+    -- Parun.Engine.Mana.restrictUnit).
     --
     -- A SET, not one field per origin: units under equal restrictions are one
     -- option (data/scenarios' "CR 106.6 a Leyline Immersion unit and a Piracy

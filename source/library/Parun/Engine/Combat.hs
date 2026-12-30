@@ -462,7 +462,7 @@ attacksUntapped waived oid gs = Projection.hasKeyword Keyword.Vigilance oid gs |
 -- recovers from an absent snapshot, but an absent restriction set is a wrong
 -- answer, so canAttack computes one.
 canAttack :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canAttack pid oid gs = canAttackGiven (Snapshot.onDemand gs) (CombatRestriction.cantAttack [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
+canAttack pid oid gs = canAttackGiven (Snapshot.each gs) (CombatRestriction.cantAttack [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
 
 canAttackGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind))) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canAttackGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
@@ -1517,7 +1517,7 @@ forcedAttackDeclaration (_, best) =
 -- canBlockGiven/legalBlockersGiven are canAttackGiven's pair, hoisted for the
 -- same reason.
 canBlock :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canBlock pid oid gs = canBlockGiven (Snapshot.onDemand gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
+canBlock pid oid gs = canBlockGiven (Snapshot.each gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
 
 canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) a -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
@@ -1730,7 +1730,7 @@ pairAllowed candidates attackers blocker attacker gs =
   let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaivedBy shadowWaived candidates attackers gs
       unwalked = RulePermission.blockWaivedBy landwalkWaived candidates attackers gs
-   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
+   in pairAllowedGiven (Snapshot.each gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather. An

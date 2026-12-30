@@ -1443,8 +1443,8 @@ objectSlots =
 -- CR 603.3b: is QuantitySlot.slots the WHOLE of what evaluating this quantity
 -- reads off the resolving object's bindings? It is not wherever
 -- QuantitySlot.nestedRefs finds a read that names a slot -- a nested PlayerRef that reads one, or a scope that
--- names one outright. Resolve.slotsAreExhaustive is the sole caller and carries
--- the whole account.
+-- names one outright. Parun.Engine.Resolve.Slots.slotsAreExhaustive, the same
+-- question of a whole effect, carries the whole account.
 slotsAreExhaustive :: Quantity.Quantity -> Bool
 slotsAreExhaustive = Foldable.all (either playerRefIsSlotless (const False)) . QuantitySlot.nestedRefs
 

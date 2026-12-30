@@ -13,6 +13,9 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Damage as Damage
+import qualified Parun.Engine.Event.LoopOutcome as LoopOutcome
+import qualified Parun.Engine.Event.LoopProgress as LoopProgress
+import qualified Parun.Engine.Event.LoopScope as LoopScope
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Step as Step
 import qualified Parun.Engine.Game as Game
@@ -47,9 +50,11 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- source's damage to one recipient across the batch (Replacement.Tally).
 applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
 applyReplacementsReporting asOf batch allowances spent earlier event = do
-  (outcome, residue, prevented, _, _, _, _, applied) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing Nothing [] Map.empty event
-  let (added, dealt) = Either.partitionEithers residue
-  pure (fmap (\de -> (de, applied)) (Maybe.maybeToList (outcome >>= Replacement.asDamageEvent)) <> dealt, added, prevented)
+  let scope = LoopScope.MkLoopScope {LoopScope.settle = Settle.none, LoopScope.asOf = asOf, LoopScope.batch = batch, LoopScope.diverting = Nothing, LoopScope.allowances = allowances}
+  outcome <- Core.loop scope (LoopProgress.starting spent) {LoopProgress.prevented = earlier} event
+  let progress = LoopOutcome.progress outcome
+      (added, dealt) = Either.partitionEithers (LoopOutcome.residue outcome)
+  pure (fmap (\de -> (de, LoopProgress.applied progress)) (Maybe.maybeToList (LoopOutcome.event outcome >>= Replacement.asDamageEvent)) <> dealt, added, LoopProgress.prevented progress)
 
 -- CR 615: settle one proposed damage event. Empty means it does not happen; two
 -- or more is CR 614.9's counted redirection having moved part of it (Harm's

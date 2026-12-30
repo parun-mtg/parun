@@ -164,6 +164,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseLandOrNonland {} -> PromptKind.ChooseLandOrNonland
   Prompt.ChooseRedirect {} -> PromptKind.ChooseRedirect
   Prompt.ChooseCombatDamageOption {} -> PromptKind.ChooseCombatDamageOption
+  Prompt.ChooseCombatDamageMeasure {} -> PromptKind.ChooseCombatDamageMeasure
   Prompt.ChooseSubstitute {} -> PromptKind.ChooseSubstitute
   Prompt.ChoosePayLifeOnEntry {} -> PromptKind.ChoosePayLifeOnEntry
   Prompt.ChoosePutExiledOnEntry {} -> PromptKind.ChoosePutExiledOnEntry

@@ -1437,8 +1437,7 @@ markDamage oid n gs =
 eventsOf :: GameState.GameState -> [GameEvent.GameEvent]
 eventsOf = fmap LoggedEvent.event . Foldable.toList . (TurnRegisters.events . GameState.turn)
 
--- The damage events recorded so far this turn, in order. Replaces the
--- GameState.damageEvents list P4 folded into the one turn-scoped log.
+-- The damage events recorded so far this turn, in order.
 damageEventsOf :: GameState.GameState -> [DamageEvent.DamageEvent]
 damageEventsOf gs = Maybe.mapMaybe Event.damageOf (eventsOf gs)
 

@@ -283,12 +283,13 @@ viewOfCardLapsed lapsed face =
           -- is not an object, so no permanent's Object.attachedTo names it.
           Filter.attachedViews = [],
           Filter.attachedTo = Nothing,
-          -- CR 701.3a: only Parun.Engine.Resolve's AttachTarget arm fills this
-          -- field, and its candidates are battlefield permanents.
+          -- CR 701.3a: only Parun.Engine.Attach's hostsAmong and groupHostsFor
+          -- fill this field, and they overlay it onto viewOfObject.
           Filter.canHostSubject = False,
-          -- CR 701.3a's other side: only Parun.Engine.Resolve's Effect.Search arm
-          -- fills this field, and it overlays it onto viewOfObject rather than
-          -- reaching this builder, which holds a printed FACE and no board.
+          -- CR 701.3a's other side: only
+          -- Parun.Engine.Resolve.Arms.Damage.search fills this field, and it
+          -- overlays it onto viewOfObject rather than reaching this builder,
+          -- which holds a printed FACE and no board.
           Filter.canAttachToSubject = False,
           Filter.canEnterBattlefield = False,
           -- CR 111.6: "A token isn't a card." CR 704.5d already made a token in
@@ -829,14 +830,14 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- this builder does not know.
       -- Not narrowed to the battlefield the way `attachedToView` is.
       Filter.attachedTo = Game.lookupObject oid gs >>= Object.attachedTo,
-      -- CR 701.3a: filled only by Resolve's AttachTarget arm, the one place that
-      -- knows what is being moved.
+      -- CR 701.3a: filled only by Parun.Engine.Attach's hostsAmong and
+      -- groupHostsFor, which are told what is being moved.
       Filter.canHostSubject = False,
-      -- CR 701.3a's other side: filled only by Resolve's Effect.Search arm, the
-      -- one place that can resolve Parun.Types.Search.subject to the host the
-      -- instruction fixed. Overlaid onto this
-      -- builder's result rather than passed in, so a search pays for it only when
-      -- its filter names the atom.
+      -- CR 701.3a's other side: filled only by
+      -- Parun.Engine.Resolve.Arms.Damage.search, the one place that can resolve
+      -- Parun.Types.Search.subject to the host the instruction fixed. Overlaid
+      -- onto this builder's result rather than passed in, so a search pays for
+      -- it only when its filter names the atom.
       Filter.canAttachToSubject = False,
       Filter.canEnterBattlefield = False,
       -- CR 111.6 / 731.2d: read live off Object.source, since a merge can change
@@ -2069,7 +2070,7 @@ noCharacteristics =
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
       PC.rewordedKeywords = Map.empty,
-      PC.combatDamageAmount = Nothing,
+      PC.combatDamageAmounts = Set.empty,
       PC.combatDamageOptions = Map.empty,
       -- CR 702.184c: an ability on the stack grants nothing to its
       -- controller's station abilities of its own.
@@ -2296,7 +2297,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.textChangedKeywords = Map.empty,
               PC.rewordedKeywords = Map.empty,
               -- CR 613.1's starting point, before rules-changing effects.
-              PC.combatDamageAmount = Nothing,
+              PC.combatDamageAmounts = Set.empty,
               PC.combatDamageOptions = Map.empty,
               -- CR 613.1's starting point, before layer 6 has run:
               -- applyModification's GrantsController arm is the only writer.

@@ -232,16 +232,15 @@ battlefieldCandidates unswept =
         Just designated -> sampled (Projection.projectAll designated) designated
 
 -- The same sample over a board and grant list the caller already took of that
--- same `gs`. An empty board (Snapshot.onDemand's) is projected here whole, and
--- a permanent the board misses afresh (Projection.projectGiven).
+-- same `gs`, a permanent the board misses projected afresh
+-- (Projection.projectGiven).
 battlefieldCandidatesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidatesGiven pcs grants gs =
-  let projected = if Map.null pcs then Projection.projectAll gs else pcs
-   in Map.fromList
-        ( Maybe.mapMaybe
-            (\oid -> fmap (\ctrl -> (oid, BattlefieldCandidate.MkBattlefieldCandidate {BattlefieldCandidate.controller = ctrl, BattlefieldCandidate.characteristics = Projection.projectGiven projected oid gs, BattlefieldCandidate.attached = Game.attachments oid gs, BattlefieldCandidate.counters = Projection.countersOf oid gs})) (Projection.controllerOfGiven grants oid gs))
-            (Set.toAscList (GameState.battlefield gs))
-        )
+  Map.fromList
+    ( Maybe.mapMaybe
+        (\oid -> fmap (\ctrl -> (oid, BattlefieldCandidate.MkBattlefieldCandidate {BattlefieldCandidate.controller = ctrl, BattlefieldCandidate.characteristics = Projection.projectGiven pcs oid gs, BattlefieldCandidate.attached = Game.attachments oid gs, BattlefieldCandidate.counters = Projection.countersOf oid gs})) (Projection.controllerOfGiven grants oid gs))
+        (Set.toAscList (GameState.battlefield gs))
+    )
 
 -- CR 702.70a: a permanent's triggered abilities are its printed and granted
 -- ones plus those rule 702 mints from its keywords and rule 310.12b's Siege
@@ -3596,9 +3595,9 @@ delayedPending grouped gs =
       -- occurrences sharing one group are simultaneous (CR 608.2f), and "the
       -- controller of the delayed triggered ability chooses which event causes
       -- the ability to trigger". A batch of simultaneous occurrences is
-      -- producible: Parun.Engine.Resolve's life arms share one EventGroup
-      -- across the seats they name, which is what Synthetic Singular Cure reads
-      -- (data/scenarios/life-trigger's cr-603-7b-* cases).
+      -- producible: Parun.Engine.Resolve.Arms.Zones' life arms share one
+      -- EventGroup across the seats they name, which is what Synthetic Singular
+      -- Cure reads (data/scenarios/life-trigger's cr-603-7b-* cases).
       --
       -- That second sentence turns on "its trigger event occurs MORE THAN ONCE",
       -- so a batch-scoped condition reaches it only when one group holds two of

@@ -403,9 +403,11 @@ conjure settle resolving source controller legal chosen payload =
             -- proves the chosen half reaches the answer rather than the head of
             -- the offer.
             --
-            -- Not implemented: "X random cards" picking X DISTINCT cards (Giant
-            -- Secrets). Each pick here is independent, so one card can come up
-            -- twice (#3648).
+            -- "X random cards" of a spellbook are X DISTINCT cards, and past the
+            -- spellbook's size every card once
+            -- (docs/decisions/whether-one-conjure-of-x-random-spellbook-cards-can-repeat-a-card.md).
+            -- A one-card list is a card NAMED, conjured the whole count (Toralf's
+            -- Disciple).
             --
             -- A DUPLICATE names objects already in the game, so `selection`
             -- asks nothing. Each named object is duplicated in turn, the whole
@@ -439,6 +441,11 @@ conjure settle resolving source controller legal chosen payload =
                 CardSelection.AtRandom -> Game.drawAmong Prompt.RandomCard (NonEmpty.toList offered)
                 CardSelection.ByChoice -> Game.chooseAmong Prompt.ChooseConjuredCard conjuring (NonEmpty.toList offered)
             pickWritten written = fmap (\answer -> (answered written answer, Nothing)) (pickName (fmap Common.conjuredName written))
+            -- One pick per card, the names drawn ahead of the first arrival.
+            writtenPickers written count = case selection of
+              CardSelection.AtRandom
+                | not drafted && Foldable.length written > 1 -> fmap (\name -> pure (Just (answered written name, Nothing))) <$> Game.drawDistinct Prompt.RandomCard count (NonEmpty.toList (fmap Common.conjuredName written))
+              _ -> pure (List.genericReplicate count (fmap Just (pickWritten written)))
             -- A REFERENCE pick (CR 108.1) asks the interpreter which of the
             -- reference's cards the filter admits -- ONCE, off the pre-effect board
             -- like the count -- then puts the written road's question over their
@@ -464,7 +471,7 @@ conjure settle resolving source controller legal chosen payload =
             -- a prompt for a duplicate: the object was named before the conjure ran.
             -- the scenario data/scenarios/conjure/gyox-conjures-one-duplicate-*.json proves the count reaches exile.
             pickers n = case cards of
-              ConjureCards.Written written -> pure (replicate (Integer.toIntSaturating n) (fmap Just (pickWritten written)))
+              ConjureCards.Written written -> writtenPickers written (Integer.toNaturalSaturating n)
               ConjureCards.Duplicate ref -> pure (Foldable.concatMap (replicate (Integer.toIntSaturating n) . pure . Just) (duplicatesOf ref))
               ConjureCards.Reference from -> referencePickers from (Integer.toIntSaturating n)
             intoZone zone place n = fmap (Foldable.concatMap Maybe.catMaybes) (pickers n >>= traverse (\p -> p >>= traverse (\(card, copied) -> Event.conjure conjuring card copied zone LibraryPosition.defaultValue >>= \made -> made <$ Foldable.traverse_ place made) . Maybe.maybeToList))
@@ -493,9 +500,11 @@ conjure settle resolving source controller legal chosen payload =
                 ConjureDestination.Exile -> intoZone Zone.Exile (const (pure ())) n
                 -- One pick for the whole BATCH rather than one per card, which
                 -- is the card conjureOntoBattlefield mints every member of its
-                -- CR 614.12 entry loop from. A regression fence: nothing in
-                -- data/cards/ states a count above one over a spellbook
-                -- (#3648).
+                -- CR 614.12 entry loop from. Unprinted: several cards of a
+                -- spellbook conjured onto the battlefield, which would be a
+                -- pick each. Parun.EffectLintSpec's "no card conjures several
+                -- picked cards but random or drafted spellbook cards off the
+                -- battlefield" keeps it out of card data.
                 --
                 -- CR 110.5b's status (Foundry Groundbreaker's "tapped") reaches
                 -- the mint rather than a tap afterwards, which the permanent's

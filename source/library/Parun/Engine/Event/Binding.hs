@@ -1613,10 +1613,10 @@ attackCausers board atEvent gs bearer you condition event = case condition of
 -- ONE arrival is bound as a recipient (Binding.toObject), TWO OR MORE as a
 -- GROUP (Binding.toObjects), which Parun.Engine.Resolve.Slots.objectRefObjects
 -- reads ahead of the recipient path. An ObjectRef reads either, while a bare
--- SlotName read through Parun.Engine.Resolve's legalOne (Unstable Shapeshifter)
--- reads only the recipient; that reader hangs on a Matching Enters, which
--- cannot split. Only a battlefield DEPARTURE can (CR 713.8), and its readers
--- reach the whole group.
+-- SlotName read through Parun.Engine.Resolve.Slots.legalOne (Unstable
+-- Shapeshifter) reads only the recipient; that reader hangs on a Matching
+-- Enters, which cannot split. Only a battlefield DEPARTURE can (CR 713.8), and
+-- its readers reach the whole group.
 --
 -- No arrival here is a CR 903.9c command-zone component: that split happens
 -- only for a move to a hand or a library (CR 903.9b), and the arms above bind

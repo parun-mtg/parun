@@ -2416,6 +2416,9 @@ library
     Parun.Engine.Event.Library
     Parun.Engine.Event.Life
     Parun.Engine.Event.Limit
+    Parun.Engine.Event.LoopOutcome
+    Parun.Engine.Event.LoopProgress
+    Parun.Engine.Event.LoopScope
     Parun.Engine.Event.Match
     Parun.Engine.Event.Meld
     Parun.Engine.Event.Merge
@@ -3135,6 +3138,7 @@ library
     Parun.Types.CardTypeOffer
     Parun.Types.CarryOver
     Parun.Types.CastAs
+    Parun.Types.CastDoor
     Parun.Types.CastFrom
     Parun.Types.CastFromZone
     Parun.Types.Casting
@@ -3814,6 +3818,7 @@ library
     Parun.Types.ObjectView
     Parun.Types.Observer
     Parun.Types.OfferCast
+    Parun.Types.OfferedCast
     Parun.Types.OfferNamedCopy
     Parun.Types.OfferOutcome
     Parun.Types.OnePer

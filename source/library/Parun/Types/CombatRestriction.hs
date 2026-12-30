@@ -33,8 +33,8 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 -- Parun.Engine.CombatRestriction.inForce supplying CR 508.5's answer.
 --
 -- Open-half card data, classified rather than identified:
--- Parun.Engine.CombatRestriction is the only module that may case on it. Rule
--- 702 mints some of these from keywords
+-- Parun.Engine.CombatRestriction is the only rules module that may interpret
+-- it. Rule 702 mints some of these from keywords
 -- (Parun.Engine.Keyword.mintedCombatRestrictionsFor).
 --
 -- Gathered LIVE on every read, from the battlefield and the command zone (CR
