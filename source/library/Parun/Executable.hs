@@ -418,7 +418,7 @@ abilitiesOf card = do
   Just faces <- [Oracle.renderable card]
   face <- NonEmpty.toList faces
   wording : _ <- Oracle.faceAbilities face
-  pure (Normalise.normalise (Face.name face) wording, wording)
+  pure (Normalise.normalise (Face.typeLine face) (Face.name face) wording, wording)
 
 wholeName :: Card.Type.Card -> Text.Text
 wholeName = CardName.unwrap . CardName.join . fmap Face.name . Card.Type.faces

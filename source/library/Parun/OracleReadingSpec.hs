@@ -306,8 +306,8 @@ answer name card =
       disagreeing = fmap (Foldable.concatMap disagreement . zip3 (Foldable.toList (Card.faces card)) (Foldable.toList heard) . Foldable.toList) (Reading.renderingOf card heard)
       disagreement (face, passages, (called, each)) = do
         let text = Face.oracleText face
-        Monad.guard (maybe True (\t -> not (Oracle.wordedAs called t each)) text)
-        pure (fmap (Normalise.normalise called) text, fmap (Normalise.normalise called) (Oracle.renderFace (Reading.asRead passages face)))
+        Monad.guard (maybe True (\t -> not (Oracle.wordedAs face t each)) text)
+        pure (fmap (Normalise.normalise (Face.typeLine face) called) text, fmap (Normalise.normalise (Face.typeLine face) called) (Oracle.renderFace (Reading.asRead passages face)))
    in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq overload . seq (fmap Foldable.length disagreeing == Just 0) $
         MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, twoTexts = overload, disagreements = disagreeing}
 
