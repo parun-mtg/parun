@@ -2334,6 +2334,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- A conjure of a card by name asks the reference for it, and one it lacks
+  -- conjures nothing.
+  Spec.it s "every card a conjure names is in the pool" $ do
+    let names f = case f of
+          Filter.Type.HasName name -> [name]
+          Filter.Type.Or fs -> Foldable.concatMap names fs
+          _ -> []
+        conjures effect = case effect of
+          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> names (FromReference.filter from)
+          _ -> []
+        known = Set.fromList (Foldable.concatMap (fmap Face.name . Foldable.toList . Card.Type.faces . Printing.card . fst) pool)
+        asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
+    Spec.assertBool s (not (Foldable.null asked)) "no card conjures one by name"
+    Spec.assertEqWith s "conjured, but no pool card" (filter (not . Foldable.null . snd) (fmap (fmap (filter (\name -> Set.notMember name known))) asked)) []
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
   -- so it is one part over an Or. Parts sharing a card type are left alone:

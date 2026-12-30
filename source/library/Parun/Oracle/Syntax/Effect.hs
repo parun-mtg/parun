@@ -26,6 +26,7 @@ import qualified Parun.Oracle.Syntax.Combat as Combat
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Control as Control
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -47,6 +48,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Offer as Offer
 import qualified Parun.Oracle.Syntax.Paying as Paying
 import qualified Parun.Oracle.Syntax.Payment as Payment
+import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Player as Player
@@ -218,6 +220,8 @@ statements mood =
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
     <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
     <> [ Changing.change quotation mood,
+         Perpetual.change quotation mood,
+         Grammar.only Perpetual.intensifies,
          Changing.crowned quotation mood,
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
@@ -229,11 +233,13 @@ commands :: Mood.Mood -> [Grammar [Effect]]
 commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
-    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,
+    Grammar.only Conjuring.placed,
+    Grammar.only Perpetual.chosen,
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,

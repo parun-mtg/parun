@@ -4753,6 +4753,83 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
 
+  -- Digital-only, so Arena's own text is the authority: a card named or in a
+  -- spellbook is one of the reference's (CR 108.1) by its name.
+  Spec.it s "reads cards conjured, drafted and sought" $
+    Foldable.for_
+      [ "Conjure a card named Ornithopter into your hand.",
+        "Conjure a card named ~ into your graveyard.",
+        "Conjure four cards named Lightning Bolt into your library, then shuffle.",
+        "Conjure two cards named Mishra's Foundry onto the battlefield tapped.",
+        "Conjure a card named Ragavan, Nimble Pilferer onto the battlefield tapped and attacking.",
+        "Conjure a card named Flametongue Kavu into the top eight cards of your library at random.",
+        "Conjure a card named Calim, Djinn Emperor into your library seventh from the top.",
+        "Conjure a random creature card with mana value 3 onto the battlefield.",
+        "Conjure a duplicate of target creature card in an opponent's graveyard into your hand. The duplicate perpetually gains haste.",
+        "Conjure a duplicate of each of up to two target creatures into your hand. The duplicates perpetually get +1/+1.",
+        "Conjure a random card from ~'s spellbook into your hand. It perpetually gains prismatic.",
+        "Conjure a card of your choice from ~'s spellbook onto the battlefield.",
+        "Draft a card from ~'s spellbook.",
+        "Draft a card from ~'s spellbook and exile it. Until end of turn, you may cast that card.",
+        "Draft a card from ~'s spellbook twice, then put those cards onto the battlefield.",
+        "Target opponent conjures a card named Ornithopter into their hand.",
+        "Seek a nonland card.",
+        "Seek two creature cards with mana value 3 or less.",
+        "Seek a land card and put it onto the battlefield tapped.",
+        "Seek a card. Discard that card at the beginning of the next end step."
+      ]
+      (\text -> inWording Scope.empty {Scope.cited = drop 1 (Text.splitOn (Text.pack "named ") (Text.pack text)), Scope.title = Text.pack "Big Spender", Scope.spellbook = fmap (CardName.MkCardName . Text.pack) ["Gilded Lotus", "Golden Egg"]} text)
+
+  -- Said again only of the text it is in, which alone has the name.
+  Spec.it s "reads a spellbook with a name of its own as the source's" $ do
+    let scope = Scope.empty {Scope.spellbook = fmap (CardName.MkCardName . Text.pack) ["Gilded Lotus", "Golden Egg"]}
+        named = Text.pack "conjure a card of your choice from the planets spellbook onto the battlefield."
+        read_ = Ability.parse scope named
+    Spec.assertEqWith s "the source's" read_ (Ability.parse scope (Text.pack "conjure a card of your choice from ~'s spellbook onto the battlefield."))
+    Spec.assertBool s (Foldable.any (Foldable.elem named . fmap Text.toLower . Ability.render (Text.pack Reference.self) scope {Scope.wanted = Just named}) read_) "worded otherwise"
+
+  Spec.it s "reads nothing drafted from a spellbook not told of" $
+    Spec.assertEq s (Ability.parse Scope.empty (Text.pack "draft a card from ~'s spellbook.")) []
+
+  Spec.it s "reads what is changed perpetually" $
+    Foldable.for_
+      [ "Target creature perpetually gets -2/-0.",
+        "Target creature you control perpetually gets +1/+1 and gains reach and trample.",
+        "Target creature perpetually loses all abilities.",
+        "Creature cards in your graveyard perpetually get +1/+1.",
+        "Creatures you control and creature cards in your hand, library, and graveyard perpetually get +1/+1.",
+        "Nonland cards in your hand with mana value 3 or less perpetually gain \"This spell costs {1} less to cast.\"",
+        "Each permanent card in your hand perpetually becomes an artifact in addition to its other types.",
+        "A random land card in your library perpetually gains \"Whenever this land becomes tapped, draw a card.\"",
+        "All creature cards you own perpetually get +1/+0.",
+        "Choose a creature card in your hand. It perpetually gets +1/+1 and gains \"You may pay {W} rather than pay this spell's mana cost.\"",
+        "Return target creature to its owner's hand. It perpetually gets +1/+1.",
+        "Cards you own named ~ intensify.",
+        "Draw a card. You get a one-time boon with \"When you cast a creature spell, it perpetually gets +1/+0.\"",
+        "Target opponent gets a one-time boon with \"When you cast a noncreature spell, draw a card.\""
+      ]
+      ( \text -> do
+          -- A quoted ability's own object is called what it is.
+          let scope = Scope.empty {Scope.title = Text.pack "X"}
+              read_ = Ability.parse scope (Text.replace (Text.pack "this land") (Text.pack "~") (Text.replace (Text.pack "this spell") (Text.pack "~") (Text.toLower (Text.pack text))))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
+      )
+
+  -- CR 400.7: what a hand holds is another object than what was returned to it.
+  Spec.it s "reads a perpetual change of what was moved as of the card it became" $ do
+    let slots text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          e <- Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes m)
+          case e of
+            Effect.MoveToZone x -> [Left (MoveToZone.ref x, MoveToZone.slot x)]
+            Effect.ModifyTarget x -> [Right (ModifyTarget.ref x)]
+            _ -> []
+        became = SlotName.MkSlotName (Text.pack "moved")
+    Spec.assertEqWith s "returned" (slots "return target creature to its owner's hand. it perpetually gets +1/+1.") [Left (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), Just became), Right (ObjectRef.InSlot became)]
+    Spec.assertEqWith s "not moved" (slots "tap target creature. it perpetually gets +1/+1.") [Right (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))]
+    Spec.assertEqWith s "the source" (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "{r}: return ~ from your graveyard to the battlefield. ~ perpetually gets +1/+1.")) []
+
   -- CR 706.3a: what follows a line of a table is part of it until the next line.
   Spec.it s "reads a table of results by its lines" $ do
     let conditioned text = do
@@ -4887,7 +4964,7 @@ unsaid scope face passages =
       stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
       parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -4973,6 +5050,7 @@ held face =
     <> (Monad.guard (not (Foldable.null (Face.castingRestrictions face))) *> [Ability.Restricted (Face.castingRestrictions face)])
     <> fmap Ability.Permitted (Face.castingPermissions face)
     <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
+    <> fmap Ability.Intense (Foldable.toList (Face.startingIntensity face))
     <> fmap Ability.Opening (Face.openingHandActions face)
     <> foldMap (defined face) (Face.characteristicPT face)
 

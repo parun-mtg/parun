@@ -17,6 +17,8 @@
 # is no Magic card, so it is left out of everything. Run as
 #   jq -f script/ingest/candidates.jq _scratch/AtomicCards.json > _scratch/candidates.json
 def challenge: all(.printings[]; . == "TBTH" or . == "TFTH" or . == "TDAG");
+# The names a digital card conjures or drafts from, which its text does not say.
+def spellbook: if .relatedCards.spellbook then {spellbook: .relatedCards.spellbook} else {} end;
 def real: (map(select((.isFunny // false) == false)) | select(length > 0)) // .;
 def printed: {manaCost, colorIndicator, supertypes, types, subtypes, power, toughness, loyalty, defense, text};
 # The front faces of each melded permanent's pair, by the permanent.
@@ -34,7 +36,7 @@ def permanents: [.data[] | real | .[] | select(.layout == "meld" and .side == "b
     | real
     | select(all(.[]; (.isFunny // false) == false))
     | if length == 1 and (.[0].layout | IN("normal", "scheme", "planar", "leveler", "saga", "class", "case", "mutate", "prototype")) then
-        .[0] | {name} + printed + {printings}
+        .[0] | {name} + printed + spellbook + {printings}
       elif length == 1 and .[0].layout == "vanguard" then
         .[0] | {name} + printed + {hand, life, printings}
       elif length == 1 and .[0].layout == "meld" and .[0].side == "a" then

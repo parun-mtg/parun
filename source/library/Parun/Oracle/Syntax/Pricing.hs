@@ -151,6 +151,21 @@ own =
             swapped (Grammar.both each (Grammar.exactly "" Always))
           ]
 
+-- | "~ costs {1} less to cast", always, as only an ability given to a card is said.
+flat :: Grammar CostReduction.CostReduction
+flat =
+  let make (k, d) =
+        CostReduction.MkCostReduction
+          { CostReduction.amount = k,
+            CostReduction.components = [],
+            CostReduction.perEach = Quantity.Literal 1,
+            CostReduction.condition = Nothing,
+            CostReduction.whichTargets = Nothing,
+            CostReduction.noneTargeted = False,
+            CostReduction.direction = d
+          }
+   in Grammar.embed make (\r -> Just (CostReduction.amount r, CostReduction.direction r)) (Grammar.before (Reference.self <> " costs ") (Grammar.both amount (Grammar.after direction " to cast")))
+
 -- | The ability of that name.
 named :: AbilityName.AbilityName -> ActivationCriteria.ActivationCriteria Keyword.Keyword
 named name = anything {ActivationCriteria.whichAbility = Just name}

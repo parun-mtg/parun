@@ -15,6 +15,8 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
@@ -127,6 +129,8 @@ data Ability
     Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | The intensity Alchemy has it start with.
+    Intense Natural.Natural
   | -- | What it lets you do with it from your opening hand (CR 103.6).
     Opening (HandAction.HandAction Card.Card)
   | -- | Several, which one passage says.
@@ -279,6 +283,7 @@ unqualified =
       own ruled ruling Causing.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      Grammar.embed (Intense . Integer.toNaturalSaturating) (\a -> case a of Intense n -> Just (toInteger n); _ -> Nothing) (Grammar.before "Starting intensity " Grammar.digits),
       Grammar.embed Opening (\a -> case a of Opening h -> Just h; _ -> Nothing) handAction,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),
       -- "... sacrifice any number of creatures. ~ costs {2} less to cast for each

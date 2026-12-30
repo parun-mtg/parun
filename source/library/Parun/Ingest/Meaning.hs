@@ -114,6 +114,7 @@ said a =
         Ability.Restricted rs -> Value.array (List.sort (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
+        Ability.Intense n -> Value.array [Value.string "intensity", Value.integer (toInteger n)]
         Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h
         Ability.Joined _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Section _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
@@ -313,7 +314,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects", "ChoosePermanents", "ForEach", "Search"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "Conjure", "FlipCoin", "RollDie", "BindObjects", "ChoosePermanents", "ForEach", "Search"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
@@ -478,6 +479,12 @@ settled ps =
                 _ -> v
            in tagged "Or" (Value.array (List.sort (fmap another vs)))
         (Just "IsHostOfSource", Nothing) -> hosted
+        -- A card written out to be conjured is the one of its name.
+        (Just "Written", Just (Value.Array (Array.MkArray vs)))
+          | Just names <- traverse (fields Monad.>=> lookup "faces" Monad.>=> Maybe.listToMaybe . elements Monad.>=> fields Monad.>=> lookup "name") vs ->
+              tagged "Reference" . object . pure . (,) "filter" $ case fmap (tagged "HasName") names of
+                [f] -> f
+                fs -> settled [("type", Value.string "Or"), ("value", Value.array fs)]
         (Just "IsBound", Just v) | v == Value.string "self" -> source
         -- Every number is whole (CR 107.1).
         (Just "Compares", Just v)

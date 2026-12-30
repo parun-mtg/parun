@@ -363,7 +363,7 @@ readCards dataRoot candidatesPath out set shares requested =
               printed <- case set of
                 Nothing -> Right []
                 Just code -> fmap Foldable.concat (traverse (inSet code) records)
-              named <- traverse (\record -> fmap (\name -> (name, (,) <$> Ingest.melded record <*> Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
+              named <- traverse (\record -> fmap (\name -> (name, (,,) <$> Ingest.spellbook record <*> Ingest.melded record <*> Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
               -- Lazy, so that only the cards asked for are read.
               pure (known, Map.Lazy.fromList named, printed)
         case parsed of
@@ -436,11 +436,11 @@ sharing byWording card =
    in Text.unlines (name : fmap line (abilitiesOf card))
 
 -- One card read in full, with its file's bytes, or every reason it is not.
-readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text (Maybe Reading.Printed, (Layout.Layout, [Reading.Printed]))) -> Text.Text -> IO (Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString))
+readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text ([CardName.CardName], Maybe Reading.Printed, (Layout.Layout, [Reading.Printed]))) -> Text.Text -> IO (Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString))
 readOne known records name =
   let alone :: Either Text.Text a -> Either (NonEmpty.NonEmpty Text.Text) a
       alone = Bifunctor.first NonEmpty.singleton
-   in case alone (Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records)) >>= uncurry Reading.card >>= alone . Ingest.stamp known of
+   in case alone (Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records)) >>= (\(spellbook, pair, faces) -> Reading.cardFrom spellbook pair faces) >>= alone . Ingest.stamp known of
         Left reasons -> fmap Left (traverse Exception.evaluate reasons)
         Right card -> fmap (\bytes -> Right (card, bytes)) (Exception.evaluate (cardBytes card))
 

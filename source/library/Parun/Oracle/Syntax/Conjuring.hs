@@ -1,0 +1,332 @@
+{-# LANGUAGE Safe #-}
+
+-- Alchemy's cards out of nowhere and out of a library: conjured, drafted from a
+-- spellbook and sought, and what is done next with those. Digital-only, so
+-- Arena's own text is the authority.
+module Parun.Oracle.Syntax.Conjuring where
+
+import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty)
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Maybe as Maybe
+import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Attaching as Attaching
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Library as Library
+import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Pile as Pile
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FromReference as FromReference
+import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LibraryDepth as LibraryDepth
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.Zone as Zone
+
+type Grammar = Reference.Grammar
+
+type Effect = Pile.Effect
+
+-- | How many of which cards, and who or what picks them.
+type Conjured = (Quantity.Quantity, (ConjureCards.ConjureCards Card.Card, CardSelection.CardSelection))
+
+-- | What a player conjures, drafts or seeks, given their verb.
+performs :: (String -> String -> String) -> PlayerRef.PlayerRef -> [Grammar Effect]
+performs verb who = [conjures verb who, drafts verb who, seeks verb who]
+
+-- | Whom such an instruction is told to.
+actor :: Effect -> [PlayerRef.PlayerRef]
+actor e = case e of
+  Effect.Conjure c -> [Conjure.conjurer c]
+  Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m -> [RandomCard.player c]
+  _ -> []
+
+their :: PlayerRef.PlayerRef -> String -> String
+their who rest = (if who == Reference.you then "your " else "their ") <> rest
+
+conjuring :: PlayerRef.PlayerRef -> Bool -> (Conjured, ConjureDestination.ConjureDestination) -> Effect
+conjuring who drafted ((n, (cards, selection)), to) =
+  Effect.Conjure
+    Conjure.MkConjure
+      { Conjure.quantity = n,
+        Conjure.cards = cards,
+        Conjure.selection = selection,
+        Conjure.drafted = drafted,
+        Conjure.destination = to,
+        Conjure.slot = Nothing,
+        Conjure.conjurer = who
+      }
+
+conjured :: Effect -> Maybe (Conjured, ConjureDestination.ConjureDestination)
+conjured e = case e of
+  Effect.Conjure c -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
+  _ -> Nothing
+
+-- | "Conjure a card named Ornithopter into your hand", after which "it", "that
+-- card" and "the duplicate" are what was conjured.
+conjures :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
+conjures verb who =
+  named . Grammar.embed (conjuring who False) conjured . Grammar.before (verb "conjure" "conjures") $
+    Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
+
+-- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
+-- which is put into its drafter's hand.
+drafts :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
+drafts verb who =
+  let whole (n, cards) = ((n, (cards, CardSelection.ByChoice)), ConjureDestination.Hand)
+      match (c, to) = case c of
+        (n, (cards, CardSelection.ByChoice)) | to == ConjureDestination.Hand -> Just (n, cards)
+        _ -> Nothing
+      often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
+   in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
+        Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)
+
+-- | What was conjured, held where later words speak of it.
+named :: Grammar Effect -> Grammar Effect
+named =
+  let get e = case e of
+        Effect.Conjure c -> Conjure.slot c
+        _ -> Nothing
+      set slot e = case e of
+        Effect.Conjure c -> Effect.Conjure c {Conjure.slot = slot}
+        _ -> e
+      copied e = case fmap (fst . snd . fst) (conjured e) of
+        Just (ConjureCards.Duplicate _) -> True
+        _ -> False
+      calling e = fmap Text.pack ((Monad.guard (copied e) *> ["duplicate"]) <> ["card"])
+      -- Of targets, as many as were named.
+      numerous e s = case fmap fst (conjured e) of
+        Just (n, (ConjureCards.Duplicate (ObjectRef.InSlot _), _)) -> n /= Quantity.Literal 1 || Scope.plural s
+        Just (_, (ConjureCards.Duplicate _, _)) -> True
+        Just (n, _) -> n /= Quantity.Literal 1
+        Nothing -> False
+      banished slot e s = case fmap snd (conjured e) of
+        Just ConjureDestination.Exile -> s {Scope.exiled = Just (slot, numerous e s)}
+        _ -> s
+      there e = case fmap snd (conjured e) of
+        Just (ConjureDestination.Battlefield _) -> False
+        _ -> True
+   in Reference.filling "conjured" get set (\slot e s -> held slot (there e) (calling e) (numerous e s) (banished slot e s)) . Reference.forgetting
+
+-- | The scope once cards in a slot were named, and whether they are to be put
+-- elsewhere by the words after.
+held :: SlotName.SlotName -> Bool -> [Text.Text] -> Bool -> Scope.Scope -> Scope.Scope
+held slot loose words_ plural s = s {Scope.antecedent = [slot], Scope.called = words_, Scope.gathered = Nothing, Scope.plural = plural, Scope.loosed = Monad.guard loose *> Just slot, Scope.risen = Nothing, Scope.arrived = Nothing}
+
+-- | So many cards of the reference (CR 108.1), which is all a name alone tells of
+-- one.
+reference :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureCards.ConjureCards Card.Card
+reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n}
+
+-- | "A card named Ornithopter", "four cards named Lightning Bolt".
+called :: Grammar Conjured
+called =
+  Grammar.embed
+    (Bifunctor.second (\name -> (reference (Filter.HasName name) Nothing, Conjure.defaultSelection)))
+    (\(n, (cards, _)) -> case cards of ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just (n, name); _ -> Nothing)
+    (Grammar.both (Grammar.after (Number.counted "card" "cards") " named ") titled)
+
+-- | A card's name after "named", the source's own among them.
+titled :: Grammar CardName.CardName
+titled =
+  let own =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting [Reference.self],
+            Grammar.parse = \s t -> fmap (\((), after, rest) -> (CardName.MkCardName (Scope.title s), after, rest)) (Grammar.parse (Grammar.word Reference.self) s t),
+            Grammar.render = \s n -> Monad.guard (CardName.unwrap n == Scope.title s) *> [(Text.pack Reference.self, s)]
+          }
+   in Grammar.choice [own, Noun.title]
+
+-- | "A duplicate of that card", "X duplicates of it".
+duplicates :: Grammar Conjured
+duplicates =
+  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.source, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
+      inGraveyard = Grammar.choice [Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.Opponent Nothing " in an opponent's graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " in a graveyard" Oracle.Filter.Singular]
+      each = Grammar.choice [Grammar.before "each of " (Reference.targetPermanent Oracle.Filter.Plural), Reference.pronouns "each of those cards", Reference.pronouns "each of them"]
+   in Grammar.embed
+        (Bifunctor.second (\r -> (ConjureCards.Duplicate r, Conjure.defaultSelection)))
+        (\(n, (cards, _)) -> case cards of ConjureCards.Duplicate r -> Just (n, r); _ -> Nothing)
+        (Grammar.both (Grammar.after (Number.counted "duplicate" "duplicates") " of ") (Reference.inSlot (Grammar.choice [singular, each])))
+
+-- | "A random creature card with mana value X".
+picked :: Grammar Conjured
+picked =
+  let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)
+      asks f = Foldable.any (\g -> case g of Filter.Measures m -> Measures.operand m == Operand.EnclosingAmount; _ -> False) (Noun.conjuncts f)
+      described =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens phrase,
+            Grammar.parse = \s t -> do
+              let number = Maybe.fromMaybe (Quantity.InSlot Target.xSlot) (Monad.mplus (Scope.defined s) (Scope.variable s))
+              (f, inner, rest) <- Grammar.parse phrase s {Scope.limit = Just (Just number)} t
+              let amount = Monad.guard (asks f) *> Monad.join (Scope.limit inner)
+              Monad.guard (Maybe.isJust amount == asks f)
+              pure ((f, amount), inner {Scope.limit = Scope.limit s}, rest),
+            Grammar.render = \s (f, amount) -> fmap (fmap (\after -> after {Scope.limit = Scope.limit s})) (Grammar.render phrase s {Scope.limit = Just amount} f)
+          }
+   in Grammar.embed
+        (\(f, n) -> (Quantity.Literal 1, (reference f n, CardSelection.AtRandom)))
+        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just (FromReference.filter r, FromReference.amount r); _ -> Nothing)
+        (Grammar.before "a random " described)
+
+-- | Whether it is nothing but names.
+titles :: Filter.Filter Keyword.Keyword -> Bool
+titles f = case f of
+  Filter.HasName _ -> True
+  Filter.Or fs -> Foldable.all titles fs
+  _ -> False
+
+-- | "A random card from ~'s spellbook", "a card of your choice from ~'s
+-- spellbook".
+spellbound :: Grammar Conjured
+spellbound =
+  let from selection literal = Grammar.embed (\cards -> (Quantity.Literal 1, (cards, selection))) (Just . fst . snd) (Grammar.before literal spellbook)
+   in Grammar.choice [from CardSelection.AtRandom "a random card from ", from CardSelection.ByChoice "a card of your choice from "]
+
+-- | "~'s spellbook", or "the Planets Spellbook", whose cards no words tell.
+spellbook :: Grammar (ConjureCards.ConjureCards Card.Card)
+spellbook =
+  let listed s = foldMap pure (NonEmpty.nonEmpty (Scope.spellbook s))
+      g s = Grammar.choice (fmap (Grammar.exactly (Reference.self <> "'s spellbook") . among) (listed s))
+      (the_, noun) = (Text.pack "the ", Text.pack " spellbook")
+      -- What such a book is called, with the words after it.
+      entitled t = do
+        after <- foldMap pure (Text.stripPrefix the_ t)
+        let (name, rest) = Text.breakOn noun after
+        Monad.guard (not (Text.null rest) && Text.all (\c -> Char.isAlpha c || c == ' ') name && Foldable.length (Text.words name) < 4)
+        [(the_ <> name <> noun, Text.drop (Text.length noun) rest)]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting [Reference.self, "the "],
+          Grammar.parse = \s t ->
+            Grammar.parse (g s) s t <> do
+              (_, rest) <- Attempt.each (entitled t)
+              names <- Attempt.each (listed s)
+              pure (among names, s, rest),
+          Grammar.render = \s c ->
+            Grammar.render (g s) s c <> do
+              names <- listed s
+              wanted <- foldMap pure (Scope.wanted s)
+              Monad.guard (c == among names)
+              (title, _) <- take 1 (Foldable.concatMap (entitled . (the_ <>)) (drop 1 (Text.splitOn the_ wanted)))
+              [(title, s)]
+        }
+
+-- | One of the cards of these names.
+among :: NonEmpty CardName.CardName -> ConjureCards.ConjureCards Card.Card
+among names = flip reference Nothing $ case fmap Filter.HasName (NonEmpty.toList names) of
+  [f] -> f
+  fs -> Filter.Or fs
+
+-- | The names in the spellbook a face's abilities conjure or draft from.
+spellbooks :: Face.Face Card.Card -> [CardName.CardName]
+spellbooks face =
+  let titlesOf cards = case cards of
+        ConjureCards.Written written | Foldable.length written > 1 -> fmap (Face.name . NonEmpty.head . Card.faces) (NonEmpty.toList written)
+        ConjureCards.Reference r | Filter.Or fs <- FromReference.filter r -> Maybe.mapMaybe (\f -> case f of Filter.HasName name -> Just name; _ -> Nothing) fs
+        _ -> []
+      modals = Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap TriggeredAbility.modal (Foldable.toList (Face.delayedAbilities face))
+   in Foldable.fold . take 1 . filter (not . Foldable.null) $ do
+        m <- modals
+        e <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+        foldMap (pure . titlesOf . fst . snd . fst) (conjured e)
+
+-- | " into your hand", " onto the battlefield tapped", " into your library
+-- seventh from the top".
+destination :: PlayerRef.PlayerRef -> Grammar ConjureDestination.ConjureDestination
+destination who =
+  let entry tapped attacking host = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = tapped, ConjureEntry.attacking = attacking, ConjureEntry.attachedTo = host}
+      deep = Grammar.embed (ConjureDestination.Library . Just) (\d -> case d of ConjureDestination.Library x -> x; _ -> Nothing)
+      reach = Grammar.embed (LibraryDepth.AtRandomInTop . Integer.toNaturalSaturating) (\d -> case d of LibraryDepth.AtRandomInTop n -> Just (toInteger n); _ -> Nothing)
+      -- 'Library.nth' says how many are above it.
+      nth = Grammar.embed (LibraryDepth.FromTop . Integer.toNaturalSaturating . (+ 1)) (\d -> case d of LibraryDepth.FromTop n -> Just (toInteger n - 1); _ -> Nothing)
+   in Grammar.choice
+        [ Grammar.exactly (" into " <> their who "hand") ConjureDestination.Hand,
+          Grammar.exactly (" into " <> their who "graveyard") ConjureDestination.Graveyard,
+          Grammar.exactly " into exile" ConjureDestination.Exile,
+          Grammar.exactly " onto the battlefield" (entry TapState.Untapped False Nothing),
+          Grammar.exactly " onto the battlefield tapped" (entry TapState.Tapped False Nothing),
+          Grammar.exactly " onto the battlefield tapped and attacking" (entry TapState.Tapped True Nothing),
+          Grammar.embed (entry TapState.Untapped False . Just) (\d -> case d of ConjureDestination.Battlefield e -> ConjureEntry.attachedTo e; _ -> Nothing) (Grammar.before " onto the battlefield" Attaching.entering),
+          Grammar.exactly (" into " <> their who "library") (ConjureDestination.Library Nothing),
+          Grammar.exactly (" on top of " <> their who "library") (ConjureDestination.Library (Just (LibraryDepth.FromTop 1))),
+          deep (reach (Grammar.before " into the top " (Grammar.after Number.several (" cards of " <> their who "library at random")))),
+          deep (nth (Grammar.before (" into " <> their who "library ") Library.nth))
+        ]
+
+-- | "Seek a nonland card": one at random from the seeker's library, put into
+-- their hand, as its reminder text says.
+seeks :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
+seeks verb who =
+  let sought (n, f) = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+      found e = case e of
+        Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m, RandomCard.zone c == HiddenZone.Library -> Just (RandomCard.count c, RandomCard.filter c)
+        _ -> Nothing
+      make x = Pile.putting (sought x) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
+      described =
+        Grammar.choice
+          [ Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card),
+            Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+          ]
+      get e = case e of
+        Effect.MoveToZone m -> MoveToZone.slot m
+        _ -> Nothing
+      set slot e = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
+        _ -> e
+   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap fst (found e) /= Just (Quantity.Literal 1))) . Reference.forgetting $
+        Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
+
+-- | "Put it onto the battlefield tapped", "exile that card", "discard those
+-- cards", of what was sought or conjured last, which is not on the battlefield.
+placed :: Grammar Effect
+placed =
+  let loose s slot = Scope.loosed s == Just slot
+      card = Reference.inSlot . Grammar.admitting loose $ Grammar.choice [Reference.pronoun "it", Reference.that, Reference.pronouns "them", Reference.pronouns "those cards"]
+      match e = case e of
+        Effect.MoveToZone m | LibraryPlacement.Stated _ <- MoveToZone.placement m -> Just (MoveToZone.ref m)
+        _ -> Nothing
+      to literal opener place = Grammar.embed (\r -> Pile.putting r (place, (TapState.Untapped, LibraryPlacement.defaultValue))) match (Grammar.before opener (Grammar.after card literal))
+      discarded :: Grammar Effect
+      discarded = Grammar.embed (\r -> Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = r, TheseDiscard.discarded = Nothing})) (\e -> case e of Effect.Discard (Discard.These d) -> Just (TheseDiscard.cards d); _ -> Nothing) (Grammar.before "discard " card)
+      tapped = Grammar.embed (\r -> Pile.putting r (Zone.Battlefield, (TapState.Tapped, LibraryPlacement.defaultValue))) match (Grammar.before "put " (Grammar.after card " onto the battlefield tapped"))
+   in -- What it became is another object (CR 400.7).
+      Move.exiling . Reference.noting (\_ s -> s {Scope.loosed = Nothing}) . Reference.forgetting $
+        Grammar.choice [to " onto the battlefield" "put " Zone.Battlefield, tapped, to "" "exile " Zone.Exile, discarded, to " into your graveyard" "put " Zone.Graveyard]
