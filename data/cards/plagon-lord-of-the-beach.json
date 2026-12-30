@@ -34,7 +34,9 @@
                           },
                           "modification": {
                             "type": "AssignCombatDamage",
-                            "value": "EqualToToughness"
+                            "value": {
+                              "EqualTo": "Toughness"
+                            }
                           },
                           "ref": {
                             "type": "InSlot",

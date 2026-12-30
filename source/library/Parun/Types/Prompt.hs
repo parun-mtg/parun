@@ -64,6 +64,7 @@ import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
@@ -526,6 +527,10 @@ data Prompt r where
   -- combat damage as the option allows rather than as those rules say. Asked
   -- just before it assigns, wherever the option changes where its damage goes.
   ChooseCombatDamageOption :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CombatDamageOption.CombatDamageOption -> Prompt OptionalDecision.OptionalDecision
+  -- | CR 510.1a / Narod, the Beige Flower's ruling: which measure the creature
+  -- the ObjectId names assigns combat damage equal to, each with the damage it
+  -- comes to, asked just before it assigns where they come to different damage.
+  ChooseCombatDamageMeasure :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (Measure.Measure, Natural.Natural) -> Prompt Measure.Measure
   -- | CR 601.2c: per named slot of the object being cast, how many targets it
   -- takes and the legal recipients; only the slots AnnounceTargets settled
   -- are offered, so a declined CR 115.6 slot is absent. The PlayerId is the seat

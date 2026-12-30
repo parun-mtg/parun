@@ -183,6 +183,7 @@ response f answer = case answer of
   Response.ChoseLandOrNonland _ -> pure answer
   Response.ChoseRedirect _ -> pure answer
   Response.ChoseCombatDamageOption _ -> pure answer
+  Response.ChoseCombatDamageMeasure _ -> pure answer
   Response.ChoseSubstitute _ -> pure answer
   Response.ChoseTokenKind _ -> pure answer
   Response.ReversedManaAbilities _ -> pure answer

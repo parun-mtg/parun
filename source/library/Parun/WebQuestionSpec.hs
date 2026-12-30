@@ -130,6 +130,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
@@ -1408,6 +1409,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         content = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
     Spec.assertBool s (Text.isInfixOf (Text.pack "The Holodeck, from outside the game or the graveyard") content) "The Holodeck's, by both places"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Your Wish, in a graveyard, from outside the game") content) "Wish's, by outside the game"
+
+  -- Narod, the Beige Flower beside Doran, the Siege Tower.
+  Spec.it s "CR 510.1a a creature's measures are labelled by the damage each comes to" $ do
+    guard' <- S.printingOf s registry "Palace Guard"
+    let (oid, gs) = S.addPermanent guard' S.alice (Setup.emptyGame S.bothPlayers)
+        shown = Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseCombatDamageMeasure (Decider.MkDecider S.alice) S.alice oid ((Measure.Toughness, 4) :| [(Measure.ManaValue, 3)]))) Question.Web.blank
+        button label = Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack label) shown)
+    Spec.assertBool s (button "toughness (4)") "its toughness"
+    Spec.assertBool s (button "mana value (3)") "its mana value"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Palace Guard: choose what its combat damage is equal to.") (Html.content shown)) "the heading"
 
   -- Grave Endeavor's d10s under two Walls of Fortune: each offer names the die
   -- it reaches, and each result what tells it apart.

@@ -310,8 +310,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     --
     -- Not copiable, for wordChanges' reason and by the same construction.
     rewordedKeywords :: Map.Map Keyword.Keyword (Map.Map Keyword.Keyword Natural.Natural),
-    -- | CR 510.1a: the amount this creature assigns rather than its power's.
-    combatDamageAmount :: Maybe CombatDamageAmount.CombatDamageAmount,
+    -- | CR 510.1a: what effects say this creature assigns rather than its
+    -- power's amount. Parun.Engine.Projection.combatDamageAmountOf says which
+    -- holds.
+    combatDamageAmounts :: Set.Set CombatDamageAmount.CombatDamageAmount,
     -- | CR 510.1b-c: where this creature assigns its combat damage instead,
     -- and whether its controller may decline.
     combatDamageOptions :: Map.Map CombatDamageOption.CombatDamageOption CombatDamageObligation.CombatDamageObligation,

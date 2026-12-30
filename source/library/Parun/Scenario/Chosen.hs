@@ -21,6 +21,7 @@ import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
+import qualified Parun.Codec.Measure as Codec.Measure
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.PaymentDecision as Codec.PaymentDecision
 import qualified Parun.Codec.PlayerCounterKind as Codec.PlayerCounterKind
@@ -207,6 +208,7 @@ chosen namer thing response =
         Response.ChoseColor x -> word Codec.Color.codec x
         Response.ChoseDesignation x -> word Codec.Designation.codec x
         Response.ChoseManaType x -> word Codec.ManaType.codec x
+        Response.ChoseCombatDamageMeasure x -> word Codec.Measure.codec x
         Response.ChoseCardType x -> word Codec.CardType.codec x
         Response.ChoseCardName x -> word Codec.CardName.codec x
         Response.ChoseGuess x -> shown x

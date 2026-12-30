@@ -96,6 +96,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ProposeShortcut {} -> pure Nothing
   Prompt.ReviewShortcut {} -> pure Nothing
   Prompt.ChooseCombatDamageOption {} -> exercisesOrDeclines
+  Prompt.ChooseCombatDamageMeasure _ _ _ measures -> Generator.pick (fmap fst measures)
   Prompt.OrderTriggers _ _ entries -> order entries
   Prompt.OrderTimestamps _ _ objects -> order objects
   Prompt.OrderManaActivations _ _ objects -> order objects

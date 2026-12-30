@@ -35,6 +35,7 @@ import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
+import qualified Parun.Codec.Measure as Codec.Measure
 import qualified Parun.Codec.NumberFloor as Codec.NumberFloor
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.OutsideCard as Codec.OutsideCard
@@ -479,6 +480,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseColor _ _ source colors -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList colors)
   Prompt.ChooseDesignation _ _ source designations -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList designations)
   Prompt.ChooseManaType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
+  Prompt.ChooseCombatDamageMeasure _ _ source measures -> choosing namer prompt "options" (Just source) [("entries", R.Array (fmap (\(measure, amount) -> fields [("measure", Reply.encode (Reply.viaCodec Codec.Measure.codec) namer measure), ("amount", natural amount)]) (NonEmpty.toList measures)))] (fmap fst (NonEmpty.toList measures))
   Prompt.ChooseCardType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   -- Under @"slot"@, the target slot the opponent will announce (CR 601.7a).
   Prompt.ChooseOpponent _ _ source purpose players ->

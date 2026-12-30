@@ -2060,7 +2060,7 @@ noCharacteristics =
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
       PC.rewordedKeywords = Map.empty,
-      PC.combatDamageAmount = Nothing,
+      PC.combatDamageAmounts = Set.empty,
       PC.combatDamageOptions = Map.empty,
       -- CR 702.184c: an ability on the stack grants nothing to its
       -- controller's station abilities of its own.
@@ -2285,7 +2285,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.textChangedKeywords = Map.empty,
               PC.rewordedKeywords = Map.empty,
               -- CR 613.1's starting point, before rules-changing effects.
-              PC.combatDamageAmount = Nothing,
+              PC.combatDamageAmounts = Set.empty,
               PC.combatDamageOptions = Map.empty,
               -- CR 613.1's starting point, before layer 6 has run:
               -- applyModification's GrantsController arm is the only writer.

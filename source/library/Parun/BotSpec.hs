@@ -101,6 +101,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
@@ -625,6 +626,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "blights" (drawn (Prompt.ChooseBlight decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "bolsters" (drawn (Prompt.ChooseBolster decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
+    Spec.assertEqWith s "combat damage measures" (drawn (Prompt.ChooseCombatDamageMeasure decider S.alice oid ((Measure.Toughness, 5) :| [(Measure.ManaValue, 3)]))) (Set.fromList [Measure.Toughness, Measure.ManaValue])
     Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
     Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)

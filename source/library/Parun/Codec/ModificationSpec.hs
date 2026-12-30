@@ -47,6 +47,7 @@ import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -450,8 +451,8 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness)
-      " {\"type\":\"AssignCombatDamage\",\"value\":\"EqualToToughness\"} "
+      (Modification.AssignCombatDamage (CombatDamageAmount.EqualTo Measure.Toughness))
+      " {\"type\":\"AssignCombatDamage\",\"value\":{\"EqualTo\":\"Toughness\"}} "
   Spec.it s "AssignCombatDamageAs" $
     CommonSpec.assertCodec
       s

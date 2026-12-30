@@ -16,14 +16,15 @@
   and the other says no number is assigned.
 - **Rejected**: Last timestamp wins, under which a toughness effect arriving after
   the may would restore the damage the player traded away. The controller's
-  choice, Narod's ruling: its words reach this pair, so the rejection rests on
+  choice, Narod's ruling, which the engine follows between two measures
+  (toughness, mana value): its words reach this pair, so the rejection rests on
   scope alone. It is a playtest card's note, those notes assuming "basic game
   rules would be updated", and neither the CR nor a printed card's ruling gives
   the choice. Under it a player who took the may could force the discard and
   still deal toughness damage; adopting it means a prompt at CR 510.1, not this
   order.
-- **Site**: `Parun.Engine.Projection`'s `AssignCombatDamage` arm, by
-  `CombatDamageAmount`'s order, proved by the scenarios
+- **Site**: `Parun.Engine.Projection.combatDamageAmountOf` and
+  `combatDamageMeasures`, proved by the scenarios
   assigning-no-combat-damage-beats-an-older-toughness-marker and
   assigning-no-combat-damage-beats-a-newer-toughness-marker.
-- **Issue**: #5462.
+- **Issue**: #5462, #16223.

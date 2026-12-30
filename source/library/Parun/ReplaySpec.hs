@@ -81,6 +81,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
@@ -1616,6 +1617,12 @@ combatReplaySpec s =
             "the head"
             (Replay.defaultAnswer (Prompt.ChooseManaType decider S.alice oid (ManaType.Colored Color.White :| [ManaType.Colored Color.Blue])))
             (ManaType.Colored Color.White)
+        -- CR 510.1a: which measure a creature's combat damage is equal to is a
+        -- decision.
+        Spec.it s "ChooseCombatDamageMeasure round-trips through the transcript" $ do
+          let p = Prompt.ChooseCombatDamageMeasure decider S.alice oid ((Measure.Toughness, 5) :| [(Measure.ManaValue, 3)])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p Measure.ManaValue)) (Just Measure.ManaValue)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) Measure.Toughness
         -- CR 205.2a: Storage Matrix's chosen card type is a decision, so it has
         -- to survive a transcript like any other.
         Spec.it s "ChooseCardType round-trips through the transcript" $ do
