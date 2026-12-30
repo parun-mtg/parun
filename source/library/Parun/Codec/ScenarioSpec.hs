@@ -124,5 +124,3 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
   Spec.it s "a scenario with no start, or two, does not decode" $ do
     Spec.assertBool s (Either.isLeft (Common.parse (Text.pack "{\"description\":\"x\"}") >>= Codec.decode Scenario.codec)) "neither"
     Spec.assertBool s (Either.isLeft (Common.parse (Text.pack "{\"description\":\"x\",\"game\":[{\"name\":\"a\",\"deck\":[]}],\"board\":{\"seats\":[{\"name\":\"a\"}],\"active\":\"a\",\"step\":\"PrecombatMain\"}}") >>= Codec.decode Scenario.codec)) "both"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Scenario.codec

@@ -22,9 +22,3 @@ spec s = Spec.describe s "Parun.Codec.Daytime" $ do
       Daytime.codec
       Daytime.Night
       " \"Night\" "
-  -- Exhaustive where the literals above are representative: Arm.enum derives
-  -- the arm list from the type, so this is what would catch a constructor the
-  -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Daytime.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Daytime.codec

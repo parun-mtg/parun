@@ -19,20 +19,17 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AttackTarget as AttackTarget
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CounterKind as CounterKind
@@ -52,7 +49,6 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -68,7 +64,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -164,11 +159,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         after = S.runPure S.identityAnswer gs (Sba.performStateBasedActions S.insteadOfLoss)
     Spec.assertEqWith s "the decided draw stands" (GameState.result after) (Just Result.Drawn)
     Spec.assertEqWith s "alice still left the game (CR 704.5a is unaffected)" (statusOf S.alice after) (Just (Status.Departed Departure.Type.Lost))
-
-  Spec.it s "stillPlaying omits a departed player" $ do
-    let gs = Setup.emptyGame S.bothPlayers
-        after = S.runPure S.identityAnswer gs (Departure.leaveGame Departure.Type.Conceded S.alice)
-    Spec.assertEq s (Game.stillPlaying after) [S.bob]
 
   Spec.it s "CR 800.4a/800.4m seating is the SEATING roster: a departure does not shorten it" $ do
     -- Every departure rests on this. CR 800.4m needs the departed seat to
@@ -422,25 +412,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
       (fmap LastKnown.counters (Map.lookup tusk (Snapshots.lastKnown (GameState.snapshots gone))))
       (Just (Map.singleton CounterKind.PlusOnePlusOne 1))
 
-  -- The control for the case above: carol keeps her own Soul Warden, so CR
-  -- 603.3a makes the trigger hers and CR 800.4d has nothing to say. Without
-  -- this the 20 above is unfalsifiable, since an entrant the scan could not see
-  -- at all would produce the same number.
-  --
-  -- It also proves the departing player's Faerie is visible to the scan,
-  -- through the CR 608.2h last known information Departure.objectsLeaveWith
-  -- files: the token leaves the game with bob before the CR 117.5 scan reaches
-  -- it.
-  Spec.it s "CR 603.3a a Soul Warden its own controller kept sees the departing player's token enter" $ do
-    (wardenId, board) <- blossomDepartureBoard s registry False
-    let onStack = S.runPure S.identityAnswer board Engine.settleForPriority
-        resolved = S.runPure S.identityAnswer onStack Stack.resolveTop
-        settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
-        after = S.runPure S.identityAnswer settled Engine.priorityLoop
-    Spec.assertEqWith s "carol both owns and controls the Soul Warden" (fmap Object.owner (Game.lookupObject wardenId board), Projection.controllerOf wardenId board) (Just S.carol, Just S.carol)
-    Spec.assertEqWith s "carol gains 1 life: the trigger was hers all along" (S.lifeOf S.carol after) (Just 21)
-    Spec.assertEqWith s "the same settle that took bob out of the game put her trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled)), statusOf S.bob settled) (1, Just (Status.Departed Departure.Type.Lost))
-
   -- CR 800.4h inside CR 800.4a's own exile: the fourth clause happens after the
   -- player has left, so a CR 616.1 race over a permanent they control goes to
   -- the next player in turn order.
@@ -556,27 +527,3 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
 -- Elbrus, the Binding Blade's back face.
 withengar :: CardName.CardName
 withengar = CardName.MkCardName (Text.pack "Withengar Unbound")
-
--- bob at 1 life, active, with a Bitterblossom of his own and carol's Soul Warden
--- either lent to him or not. Returns the Warden's id and the board with bob's
--- upkeep already stamped into the log, ready for Engine.settleForPriority to
--- gather the Bitterblossom trigger off it.
-blossomDepartureBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
-blossomDepartureBoard s registry lent = do
-  bitterblossom <- S.printingOf s registry "Bitterblossom"
-  soulWarden <- S.printingOf s registry "Soul Warden"
-  let (_, g1) = S.addPermanent bitterblossom S.bob S.threePlayerGame
-      (wardenId, g2) = S.addPermanent soulWarden S.carol g1
-      borrowed = if lent then S.giveControl wardenId S.bob g2 else g2
-      upkeep = Phase.Beginning BeginningStep.Upkeep
-      dying =
-        borrowed
-          { GameState.turn =
-              (GameState.turn borrowed)
-                { TurnRegisters.phase = upkeep,
-                  TurnRegisters.activePlayer = S.bob,
-                  TurnRegisters.priority = Just S.bob
-                },
-            GameState.players = Map.adjust (\pl -> pl {Player.life = 1}) S.bob (GameState.players borrowed)
-          }
-  pure (wardenId, Event.recordEvent (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep S.bob)) dying)

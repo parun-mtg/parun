@@ -48,11 +48,7 @@
                       "slot": "exiled",
                       "zone": "Exile"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "OfferCast",
                     "value": {
@@ -99,11 +95,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -112,14 +104,8 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "EachCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "IsInZone",
-                            "value": "Exile"
-                          },
-                          "slot": "exiled"
-                        }
+                        "type": "InSlot",
+                        "value": "exiled"
                       },
                       "zone": "Library"
                     }

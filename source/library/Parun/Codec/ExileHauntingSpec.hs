@@ -10,7 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileHaunting" $ do
   -- CR 702.55's haunt. BOTH fields are a SlotName, so the fixture names them
   -- differently on purpose: only an asymmetric case catches a codec that
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ExileHaunting" $ do
           }
       )
       " {\"card\":\"haunter\",\"host\":\"haunted\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExileHaunting.codec

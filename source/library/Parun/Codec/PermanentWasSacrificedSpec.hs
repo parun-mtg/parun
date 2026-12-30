@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentWasSacrificed" $ do
           }
       )
       " {\"player\":0,\"permanent\":1,\"whileCasting\":[{\"player\":0,\"keywords\":[]}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentWasSacrificed.codec

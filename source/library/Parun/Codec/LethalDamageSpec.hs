@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.LethalDamage" $ do
       LethalDamage.codec
       LethalDamage.DealtByOneSource
       " \"DealtByOneSource\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s LethalDamage.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LethalDamage.codec

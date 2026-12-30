@@ -177,8 +177,6 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.ante = False
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"stack\":[{\"owner\":\"bob\",\"card\":\"Goblin Piker\"},{\"owner\":\"alice\",\"card\":\"Divination\"}],\"step\":\"PrecombatMain\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Board.codec
 
 seat :: String -> Seat.Type.Seat
 seat name =

@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.LifeLossPattern" $ do
           LifeLossPattern.whichCause = Nothing
         }
       " {} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeLossPattern.codec

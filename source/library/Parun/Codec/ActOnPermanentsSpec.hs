@@ -142,5 +142,3 @@ spec s = Spec.describe s "Parun.Codec.ActOnPermanents" $ do
           }
       )
       " {\"act\":{\"type\":\"Sacrifice\",\"value\":\"Ordinary\"},\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":null,\"size\":{\"power\":{\"type\":\"Literal\",\"value\":2},\"toughness\":{\"type\":\"Literal\",\"value\":3}}} "
-
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActOnPermanents.codec

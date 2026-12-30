@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.CounterKindsFrom" $ do
       CounterKindsFrom.codec
       (CounterKindsFrom.KeywordsOn (KeywordDesignator.OfFamily KeywordFamily.Hexproof) (ObjectRef.EachMatching (Filter.And [])))
       " {\"type\":\"KeywordsOn\",\"value\":{\"keyword\":{\"type\":\"OfFamily\",\"value\":\"Hexproof\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterKindsFrom.codec

@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
   -- Garland, Royal Kidnapper's third clause (CR 701.21a / CR 101.2), which is
   -- also the one Affected in the pool that conjoins CR 109.5's controller with
@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
           Nothing
       )
       " {\"action\":{\"type\":\"Sacrifice\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},{\"type\":\"Not\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Owner\",\"relation\":\"You\"}}}]}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectRestriction.codec

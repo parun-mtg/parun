@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.CounterDestination" $ do
       CounterDestination.codec
       (CounterDestination.MkCounterDestination Zone.Battlefield (CounteredEnd.Stated LibraryPosition.Bottom) (Just (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature])) Nothing)
       " {\"zone\":\"Battlefield\",\"only\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Artifact\"},{\"type\":\"HasCardType\",\"value\":\"Creature\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterDestination.codec

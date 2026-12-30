@@ -32,6 +32,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -39,6 +40,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -251,6 +253,9 @@ asWorded =
       -- "Tap target creature. If that land is an Island, that creature doesn't
       -- untap": the land is no creature, so the target is still the one.
       chosen_ slot s
+        -- "That Archer deals that much damage to that creature's controller": the
+        -- creature is still the one dealt damage.
+        | slot == Trigger.combatDamager = reading slot s
         | slot == Target.becameSlot, Just target <- Scope.creature s, Foldable.elem target (Scope.antecedent s) = reading slot s
         | otherwise = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
    in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
@@ -527,10 +532,12 @@ otherwise_ buried g =
 
 -- | The conjuncts with "third" among them: other than both targets before.
 third :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
-third g =
-  let both s = case Scope.targeted s of
-        [a, b] -> [fmap (Filter.Not . Filter.IsBound) [a, b]]
-        _ -> []
+third = besidesTargets 2
+
+-- | 'third' and its like, given how many targets were announced before.
+besidesTargets :: Int -> Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
+besidesTargets n g =
+  let both s = Monad.guard (Foldable.length (Scope.targeted s) == n) *> [fmap (Filter.Not . Filter.IsBound) (Scope.targeted s)]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
@@ -550,7 +557,8 @@ targetPermanent number =
       described = targeting creature
       phrase = Noun.phrase Noun.Permanent number
       whole = counted number (described phrase) (described (other phrase))
-      final = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before "a third target " (described (third phrase)))
+      ordinal literal rest = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before literal (described rest))
+      final = Grammar.choice [ordinal "a third target " (third phrase), Scope.rarely (ordinal "a second target " (besidesTargets 1 phrase))]
       -- "That land" or "that permanent", after "target land".
       typed f = case f of
         Filter.HasCardType t -> Just t
@@ -664,7 +672,7 @@ targetCardFrom relation = targetCardIn (ZoneScope.Scoped (PlayerScope.Related re
 -- | A target card in the graveyard of the player "that player" names.
 targetCardOfTheirs :: Oracle.Filter.Number -> Grammar SlotName.SlotName
 targetCardOfTheirs number =
-  let named s = Grammar.choice (foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from that player's graveyard" number]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from that player's graveyard" number]) (Scope.person s) <> foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from defending player's graveyard" number]) (Scope.defending s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
 
 -- | A target card in the graveyards given, after which it is "that card".
@@ -747,6 +755,16 @@ targetDamaged =
           ]
       )
 
+-- | "Target permanent or suspended card" (CR 702.62b), "target permanent with a
+-- time counter on it or suspended card".
+targetPermanentOrSuspended :: Grammar SlotName.SlotName
+targetPermanentOrSuspended =
+  let timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
+      suspended = Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]
+      slot f = TargetSlot.required (Pool.PermanentsAnd PermanentPartner.ExiledCards) (Just (Filter.Or [f, suspended]))
+      there = Filter.IsInZone Zone.Battlefield
+   in naming Oracle.Filter.Singular (announced (Grammar.choice [Grammar.exactly "target permanent or suspended card" (slot there), Grammar.exactly "target permanent with a time counter on it or suspended card" (slot (Filter.And [there, timed]))]))
+
 -- | "Target permanent or player".
 targetPermanentOrPlayer :: Grammar SlotName.SlotName
 targetPermanentOrPlayer = announced (Grammar.exactly "target permanent or player" (TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing))
@@ -824,7 +842,7 @@ gathering r s = case r of
 gathered :: [String] -> Grammar ObjectRef.ObjectRef
 gathered literals =
   let asked f = Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)
-      phrasings f = fmap Text.pack (filter (\w -> w /= "those creatures" || asked f) literals)
+      phrasings f = fmap Text.pack (filter (\w -> not (List.isSuffixOf "those creatures" w) || asked f) literals)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -926,7 +944,8 @@ bearer =
   Grammar.choice
     [ jointly,
       namesakes,
-      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", Scope.rarely (pronouns "each of those creatures"), targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      gathered ["each of them", "each of those creatures"],
       hosting,
       tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
       every "each " Oracle.Filter.Singular
@@ -1319,7 +1338,10 @@ namesakes =
 -- | "That creature", whichever of two events befell, or "the blocking creature",
 -- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
-jointly = jointlyAs id
+jointly =
+  let -- The source's host and whichever creature it fought.
+      both_ = ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreature")) :| fmap ObjectRef.InSlot [Trigger.thatAttacker, Trigger.thatBlocker])
+   in Grammar.choice [jointlyAs id, Grammar.admitting (\s _ -> Foldable.null (Scope.antecedent s) && Scope.joint s == [Trigger.thatAttacker, Trigger.thatBlocker]) (Grammar.exactly "both creatures" both_)]
 
 -- | 'jointly', given what its words are where they are possessive.
 jointlyAs :: (String -> String) -> Grammar ObjectRef.ObjectRef
@@ -1329,9 +1351,9 @@ jointlyAs worded_ =
         one -> one
       -- "It", where nothing else is.
       lone s = Foldable.length (Scope.joint s) > 1 && Foldable.null (Scope.antecedent s) && Maybe.isNothing (Scope.gathered s)
-      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]) <> (Monad.guard (Foldable.length (Scope.joint s) > 1) *> ["the other creature"]))
+      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]) <> (Monad.guard (Foldable.length (Scope.joint s) > 1) *> ("the other creature" : fmap (("that " <>) . Text.unpack) (filter (/= Text.pack "creature") (Scope.called s)))))
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting (fmap worded_ ["that creature", "the blocking creature", "the other creature", "it"]),
+        { Grammar.opens = Grammar.starting (fmap worded_ ["that ", "the blocking creature", "the other creature", "it"]),
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
             rest <- foldMap (\literal -> Attempt.strip literal t) (called s)

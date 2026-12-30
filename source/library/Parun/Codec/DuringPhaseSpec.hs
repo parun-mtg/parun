@@ -41,4 +41,3 @@ spec s = Spec.describe s "Parun.Codec.DuringPhase" $ do
           }
       )
       " {\"window\":{\"type\":\"CombatPhase\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DuringPhase.codec

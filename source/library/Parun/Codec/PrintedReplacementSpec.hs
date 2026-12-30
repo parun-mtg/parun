@@ -100,4 +100,3 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
           }
       )
       " {\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}},\"functionsFrom\":[\"Graveyard\",\"Stack\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

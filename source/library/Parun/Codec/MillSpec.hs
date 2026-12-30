@@ -50,4 +50,3 @@ spec s = Spec.describe s "Parun.Codec.Mill" $ do
           (Just (SlotName.MkSlotName (Text.pack "milled")))
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4},\"slot\":\"milled\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Mill.codec

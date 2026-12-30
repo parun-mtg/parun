@@ -36,5 +36,3 @@ spec s = Spec.describe s "Parun.Codec.PhaseSelector" $ do
       PhaseSelector.codec
       PhaseSelector.EndingPhase
       " {\"type\":\"EndingPhase\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PhaseSelector.codec

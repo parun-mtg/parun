@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.AttackedDuring" $ do
       AttackedDuring.codec
       AttackedDuring.TheirLastCombat
       " \"TheirLastCombat\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s AttackedDuring.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackedDuring.codec

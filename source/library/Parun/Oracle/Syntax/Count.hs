@@ -52,6 +52,7 @@ import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -388,7 +389,25 @@ countersOver number =
       kind = Grammar.choice [Grammar.exactly noun Quantity.ObjectCountersOfAnyKind, Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) (Grammar.after CounterWord.counterKind (" " <> noun))]
       total = aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing)
       held = Grammar.admitting (const (Foldable.any (\f -> Noun.isHeld f || whoseLast f) . Noun.conjuncts . Count.filter)) (objects Oracle.Filter.Plural)
-   in Grammar.choice (fmap (\joint -> total (Grammar.both (Grammar.after kind joint) held)) [" on ", " among "])
+      everywhere = sum_ (countersAmong Nothing, Quantity.Count (members Zone.Battlefield anyone (Filter.And [])) {Count.aggregation = Aggregation.Total Quantity.ObjectCountersOfAnyKind})
+   in Grammar.choice (Grammar.exactly (noun <> " among players and permanents") everywhere : fmap (\joint -> total (Grammar.both (Grammar.after kind joint) held)) [" on ", " among "])
+
+-- | The counters of a kind, or of any, that players have (CR 122.1).
+countersAmong :: Maybe PlayerCounterKind.PlayerCounterKind -> Quantity.Quantity
+countersAmong kind = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers anyone, Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind))}
+
+-- | "Counters among creatures you control", "different kinds of counters among
+-- creatures you control", after how many there are.
+heaped :: Grammar Quantity.Quantity
+heaped =
+  let held q = case q of
+        Quantity.Count c -> case Count.aggregation c of
+          Aggregation.Total (Quantity.ObjectCounters _) -> True
+          Aggregation.Total Quantity.ObjectCountersOfAnyKind -> True
+          Aggregation.Distinct DistinctOf.CounterKinds -> True
+          _ -> False
+        _ -> False
+   in Grammar.mentioning "counters among " (Grammar.admitting (const held) (counting Oracle.Filter.Plural))
 
 -- | "Card discarded this way", of what an instruction or a cost before did, in
 -- the words given of those it goes by, and what follows them.
@@ -701,6 +720,7 @@ term =
           Grammar.before "the amount of " (brought Scope.Whole),
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
           Grammar.before "the total number of " owning,
+          Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
           Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" commanded,
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),

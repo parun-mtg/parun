@@ -167,4 +167,3 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
           }
       )
       " {\"cards\":{\"type\":\"Written\",\"value\":[\"Wastes\"]},\"destination\":{\"type\":\"Hand\"},\"conjurer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"land\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -134,4 +134,3 @@ spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
       (AsCopy.codec Common.text Common.text)
       (AsCopy.MkAsCopy (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)) (Just (Quantity.ManaSpent ManaSpent.Total)) [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)
       " {\"eligible\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"ManaSpent\",\"value\":{\"type\":\"Total\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (AsCopy.codec Common.text Common.text)

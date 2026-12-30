@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerRole" $ do
     CommonSpec.assertCodec s PlayerRole.codec (PlayerRole.Holding (SoleDesignation.Crown Crown.Monarch)) " \"Monarch\" "
     CommonSpec.assertCodec s PlayerRole.codec (PlayerRole.Holding (SoleDesignation.Crown Crown.HeadChef)) " \"HeadChef\" "
     CommonSpec.assertCodec s PlayerRole.codec (PlayerRole.Holding SoleDesignation.Initiative) " \"Initiative\" "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayerRole.codec

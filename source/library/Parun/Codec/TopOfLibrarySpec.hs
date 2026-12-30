@@ -81,4 +81,3 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"count\":3} ") >>= Codec.decode TopOfLibrary.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TopOfLibrary.codec

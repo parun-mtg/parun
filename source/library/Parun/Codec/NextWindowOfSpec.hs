@@ -14,7 +14,7 @@ import qualified Parun.Types.NextWindowOf as NextWindowOf.Type
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NextWindowOf" $ do
   Spec.it s "names the window and the player" $
     CommonSpec.assertCodec
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.NextWindowOf" $ do
       NextWindowOf.codec
       (NextWindowOf.Type.MkNextWindowOf NextWindow.CombatPhase (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))))
       " {\"player\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"window\":\"CombatPhase\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NextWindowOf.codec

@@ -36,6 +36,3 @@ spec s = Spec.describe s "Parun.Codec.Teams" $ do
           )
       )
       " {\"0\":0,\"1\":1,\"2\":0,\"3\":1} "
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Teams.codec

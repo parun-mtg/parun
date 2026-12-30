@@ -30,12 +30,15 @@
                   {
                     "type": "Destroy",
                     "value": {
+                      "permanents": {
+                        "type": "Destroyed",
+                        "value": "destroyed"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "regenerability": "Regenerable",
-                      "slot": "destroyed"
+                      "regenerability": "Regenerable"
                     }
                   }
                 ]
@@ -46,8 +49,20 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "InSlot",
-                      "value": "destroyed"
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "destroyed"
+                        }
+                      }
                     },
                     "threshold": {
                       "type": "Literal",
@@ -86,25 +101,7 @@
                       "slot": "exiled",
                       "zone": "Exile"
                     }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "InSlot",
-                      "value": "destroyed"
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
-                "effects": [
+                  },
                   {
                     "type": "OfferCast",
                     "value": {

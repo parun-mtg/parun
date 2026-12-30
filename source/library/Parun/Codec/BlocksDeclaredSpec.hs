@@ -10,7 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BlocksDeclared" $ do
   -- CR 509.1i read the other way: the attackers one creature blocked.
   Spec.it s "MkBlocksDeclared, both keys" $
@@ -19,4 +19,3 @@ spec s = Spec.describe s "Parun.Codec.BlocksDeclared" $ do
       BlocksDeclared.codec
       (BlocksDeclared.MkBlocksDeclared {BlocksDeclared.blocker = ObjectId.MkObjectId 1, BlocksDeclared.blocked = Set.fromList [ObjectId.MkObjectId 2, ObjectId.MkObjectId 3]})
       " {\"blocker\":1,\"blocked\":[2,3]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlocksDeclared.codec

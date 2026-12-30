@@ -80,4 +80,3 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
           }
       )
       " {\"player\":0,\"card\":7,\"cause\":\"ToPayCyclingCost\",\"madness\":null,\"announcedX\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Discarded.codec

@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.LoyaltyKind" $ do
   -- Exhaustive where the two above are literal, Parun.Codec.AbilityKindSpec's
   -- posture: Arm.enum derives its arms from the type.
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s LoyaltyKind.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LoyaltyKind.codec

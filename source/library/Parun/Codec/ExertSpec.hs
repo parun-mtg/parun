@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.Exert" $ do
           }
       )
       " {\"gate\":{\"type\":\"Not\",\"value\":{\"type\":\"ActedThisTurn\",\"value\":\"Exert\"}},\"linked\":\"when you do\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

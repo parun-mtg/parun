@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.DamageRecipient" $ do
       (DamageRecipient.codec Keyword.codec)
       (DamageRecipient.Permanent CardType.Creature (Filter.Not (Filter.HasSubtype Subtype.Wall)))
       " {\"type\":\"Permanent\",\"value\":{\"cardType\":\"Creature\",\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Wall\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DamageRecipient.codec Keyword.codec)

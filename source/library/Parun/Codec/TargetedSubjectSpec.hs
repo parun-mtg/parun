@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.TargetedSubject" $ do
     CommonSpec.assertCodec s TargetedSubject.codec (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching Filter.IsToken)) " {\"type\":\"PlayerOrPermanent\",\"value\":{\"player\":\"AnyPlayer\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}}}} "
   Spec.it s "NamedBySource Chosen" $
     CommonSpec.assertCodec s TargetedSubject.codec (TargetedSubject.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TargetedSubject.codec

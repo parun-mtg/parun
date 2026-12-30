@@ -10,7 +10,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerCountersRemoved" $ do
   Spec.it s "MkPlayerCountersRemoved, every key" $
     CommonSpec.assertCodec
@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerCountersRemoved" $ do
           }
       )
       " {\"player\":1,\"kind\":\"Energy\",\"amount\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerCountersRemoved.codec

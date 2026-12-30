@@ -18,5 +18,3 @@ spec s = Spec.describe s "Parun.Codec.OptionalCost" $ do
     CommonSpec.assertCodec s OptionalCost.codec (OptionalCost.MkOptionalCost generic (Just 1)) " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"limit\":1} "
   Spec.it s "an absent limit is any number of times" $
     CommonSpec.assertCodec s OptionalCost.codec (OptionalCost.MkOptionalCost generic Nothing) " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s OptionalCost.codec

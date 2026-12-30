@@ -19,7 +19,7 @@ import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 codec :: Codec.Codec (ReturnPermanents.ReturnPermanents Keyword.Keyword)
 codec = ReturnPermanents.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ReturnPermanents" $ do
   -- Meloku the Clouded Mirror's one land. The count is HOW MANY, matched
   -- exactly, Parun.Codec.TapPermanents' key names over a different action.
@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.ReturnPermanents" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

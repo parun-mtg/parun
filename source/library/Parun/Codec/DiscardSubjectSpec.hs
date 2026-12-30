@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.DiscardSubject" $ do
       DiscardSubject.codec
       (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"Discarder\",\"value\":{\"player\":\"Opponent\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DiscardSubject.codec

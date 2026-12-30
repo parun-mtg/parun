@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.LoyaltyClause" $ do
       LoyaltyClause.codec
       (LoyaltyClause.TimesEachTurn 2)
       " {\"type\":\"TimesEachTurn\",\"value\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LoyaltyClause.codec

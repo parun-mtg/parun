@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Event where
 import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
@@ -22,6 +23,7 @@ import qualified Parun.Types.AttachmentEnd as AttachmentEnd
 import qualified Parun.Types.AttachmentTrigger as AttachmentTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
+import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Condition as Condition
@@ -33,10 +35,13 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -50,7 +55,11 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -89,6 +98,19 @@ leaving =
       own literal to_ except = gone (Befalling.about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> literal) (each to_ except LeavingPermanent.Self)))
       -- Of what was dealt damage so, by what this ability or its source did.
       deadOwned = Scope.rarely (single [] " dies under your control" [graveyard] [])
+      -- What an earlier instruction names ('Parun.Oracle.Syntax.Dealing.harming').
+      damaged = Filter.IsBound (SlotName.MkSlotName (Text.pack "damaged"))
+      -- CR 607.2c: what this source's other ability put there.
+      put = Filter.EnteredWithSource
+      with = " put onto the battlefield with " <> Reference.self
+      -- "The creature", the one there is, is described no further.
+      lone literal to_ f = gone (Befalling.about [Target.becameSlot] (Grammar.exactly ("the creature" <> with <> literal) (each to_ [] (LeavingPermanent.Matching f))))
+      -- CR 702.167a, CR 702.119a.
+      paying =
+        Grammar.choice
+          [ gone (Befalling.about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " is exiled from the battlefield while you're activating a craft ability") (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.destinations = Set.singleton exile, LeavesTrigger.whileActivating = Just (KeywordDesignator.OfFamily KeywordFamily.Craft)}))),
+            Befalling.about [Target.selfSlot] (Grammar.exactly ("you sacrifice " <> Reference.self <> " while casting a spell with emerge") (TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You Filter.IsSource) {SacrificeTrigger.whileCasting = Just (KeywordDesignator.OfFamily KeywordFamily.Emerge)}))
+          ]
    in Grammar.choice
         [ single [] " leaves the battlefield without dying" [] [graveyard],
           apart " leaves the battlefield without dying" [] [graveyard],
@@ -109,7 +131,13 @@ leaving =
           single [] " is returned to its owner's hand" [hand] [],
           whose " is returned to a player's hand" [hand],
           batched " are returned to hand" [hand] [],
-          deadOwned
+          deadOwned,
+          single [damaged] " dealt damage this way dies" [graveyard] [],
+          single [put] (with <> " dies") [graveyard] [],
+          single [put] (with <> " leaves the battlefield") [] [],
+          lone " dies" [graveyard] (Filter.And [Filter.HasCardType CardType.Creature, put]),
+          lone " leaves the battlefield" [] put,
+          paying
         ]
 
 -- | What the source is attached to, as an event holds it.
@@ -141,6 +169,7 @@ entering =
    in Grammar.choice
         [ single [Filter.IsTapped] " enters tapped",
           single [Filter.Not Filter.IsTapped] " enters untapped",
+          single [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Exile, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}] " enters from exile",
           single [Filter.HasCountersOfAnyKind] " enters with a counter on it",
           under (single [Subject.theirs] " enters under an opponent's control"),
           putting,
@@ -177,6 +206,19 @@ becoming =
           (Grammar.partial (\(f, g) -> Monad.guard (f == g) *> Just f) (\f -> Just (f, f)) (Grammar.both (Grammar.after (Cost.articled Noun.Permanent) " transforms or ") (Grammar.after (Cost.articled Noun.Permanent) " enters transformed")))
       own = Befalling.own
       its literal = Befalling.about [Target.selfSlot] . Grammar.exactly (Reference.self <> literal)
+      -- "That Mount or Vehicle".
+      ridden = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that Mount or Vehicle"], SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled"))]})
+      -- CR 115.1.
+      targeted relation kinds subject = TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = subject, BecomesTargetedTrigger.relation = relation, BecomesTargetedTrigger.kinds = kinds}
+      -- "A creature you control or a creature spell you control".
+      eitherZone =
+        Subject.nothing $
+          Grammar.exactly
+            "a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls"
+            ( case targeted PlayerRelation.Opponent (Set.fromList [minBound .. maxBound]) (TargetedSubject.Permanent (ActingPermanent.Matching (Filter.And [creature, Subject.yours]))) of
+                TriggerCondition.BecomesTargeted t -> TriggerCondition.BecomesTargeted t {BecomesTargetedTrigger.zones = Set.fromList [Zone.Battlefield, Zone.Stack]}
+                c -> c
+            )
       attaching end f g = TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (end f) AttachDirection.Attaches g)
    in Grammar.choice
         [ Subject.numbering (Subject.shaped [] (TriggerCondition.BecomesTapState . tapped Batching.OneOrMore TapState.Tapped . ActingPermanent.Matching) (Grammar.after Subject.many " become tapped")),
@@ -199,7 +241,9 @@ becoming =
           own "becomes saddled for the first time each turn" (designated Designation.Saddled Filter.IsSource),
           own "mentors a creature" TriggerCondition.AttachedCreatureMentors,
           own "enlists a creature" (TriggerCondition.Crews CrewRole.Enlister),
-          own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer) [KeywordFamily.Saddle, KeywordFamily.Crew])),
+          eitherZone,
+          Subject.nothing (Grammar.exactly "a player or permanent becomes the target of an ability you control" (targeted PlayerRelation.You (Set.fromList [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility]) (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching (Filter.And []))))),
+          ridden $ own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer) [KeywordFamily.Saddle, KeywordFamily.Crew])),
           doing "fights" PermanentAction.Fight,
           doing "mutates" PermanentAction.Mutate,
           doing "phases in" PermanentAction.PhaseIn,

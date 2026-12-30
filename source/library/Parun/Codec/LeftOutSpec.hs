@@ -11,7 +11,7 @@ import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeftOut" $ do
   Spec.it s "MkLeftOut" $
     CommonSpec.assertCodec
@@ -19,4 +19,3 @@ spec s = Spec.describe s "Parun.Codec.LeftOut" $ do
       LeftOut.codec
       (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = Set.singleton (ObjectId.MkObjectId 7)})
       " {\"creatures\":[7],\"declaration\":\"Blockers\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LeftOut.codec

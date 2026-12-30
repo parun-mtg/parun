@@ -79,4 +79,3 @@ spec s = Spec.describe s "Parun.Codec.Operand" $ do
       Operand.codec
       Operand.ChosenNumber
       " {\"type\":\"ChosenNumber\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Operand.codec

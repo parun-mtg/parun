@@ -11,7 +11,6 @@ module Parun.ShieldCounterSpec where
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Damage as Damage
@@ -27,7 +26,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
-import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -45,33 +43,12 @@ import qualified Parun.Types.Zone as Zone
 -- CR 122.1c: the replacement and the prevention effect one or more shield
 -- counters create, proven SEPARATELY: a shielded creature merely surviving
 -- cannot tell "the destruction was replaced" from "the damage was prevented".
--- So the destruction cases destroy without dealing damage (Doom Blade) and the
--- damage cases deal damage without an effect's destruction -- Lightning Bolt's
--- 3 kills a 2/1 only through CR 704.5g, which reaches the shield through
--- neither sentence.
+-- These are the prevention's cases; the replacement's, which destroy without
+-- dealing damage (Doom Blade), are scenarios in data/scenarios/shield-counter.
 shieldCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ do
-  let protectorName = CardName.MkCardName (Text.pack "Swooping Protector")
-      -- alice CASTS the bird rather than having it placed, so its counter arrives
-      -- through Event.addEnteringCounters (CR 306.5b's as-it-enters clause) into
-      -- the entry's own CR 616.1 pool, where a scaling replacement can reach it.
-      -- Four Plains pay the {3}{W}; `extra` seats the
-      -- lands whatever spell the case aims at the bird needs, and `scaler` seats a
-      -- counter-scaling permanent under a named player.
-      board extra scaler = do
-        plains <- S.printingOf s registry "Plains"
-        protector <- S.printingOf s registry "Swooping Protector"
-        extras <- traverse (S.printingOf s registry) extra
-        seat <- traverse (\(name, _) -> S.printingOf s registry name) scaler
-        let landed = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay plains 4) extras
-            seated = case (seat, scaler) of
-              (Just printing, Just (_, pid)) -> snd (S.addPermanent printing pid landed)
-              _ -> landed
-            (held, g1) = S.addHandCard protector S.alice seated
-            after = S.runPure S.identityAnswer g1 (S.cast S.alice held >> Stack.resolveTop)
-        pure (PreventionSpec.newestNamed protectorName after, after)
-      shields = PreventionSpec.countersOn CounterKind.Shield
-      -- One of alice's cards, cast at the bird from her hand and resolved.
+  let shields = PreventionSpec.countersOn CounterKind.Shield
+      -- One of alice's cards, cast at `victim` from her hand and resolved.
       castAt victim printing gs =
         let (held, g1) = S.addHandCard printing S.alice gs
          in S.runPure (PreventionSpec.raceAnswer victim victim) g1 (S.cast S.alice held >> Stack.resolveTop)
@@ -81,9 +58,9 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       -- alice's Palace Guard with `n` shield counters written onto it, bob's
       -- Spider-Punk beside it when `withPunk`, and two Mountains for the Bolt the
-      -- CR 615.12 cases below aim at it. A 1/4 rather than the bird because a
-      -- permanent that DIES to the unprevented damage reads 0 counters under
-      -- either reading of the rule (CR 122.2), which tells them apart not at all.
+      -- CR 615.12 cases below aim at it. A 1/4, because a permanent that
+      -- DIES to the unprevented damage reads 0 counters under either reading of
+      -- the rule (CR 122.2), which tells them apart not at all.
       guardBoard withPunk n = do
         mountain <- S.printingOf s registry "Mountain"
         guardPrinting <- S.printingOf s registry "Palace Guard"
@@ -91,58 +68,6 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         let (guard_, g1) = S.addPermanent guardPrinting S.alice (S.landsInPlay mountain 2)
             shielded = S.addCounter CounterKind.Shield n guard_ g1
         pure (guard_, if withPunk then snd (S.addPermanent punkPrinting S.bob shielded) else shielded)
-  -- CR 306.5b / 614.16: the counter accumulates into the entry's own CR 616.1
-  -- pool, so the two replacements that scale a placement reach it there. Three
-  -- DISTINCT counts off one card -- doubled, unreplaced and halved -- which is
-  -- what separates "the entry pool was used" from "the number was written onto
-  -- the object".
-  Spec.it s "CR 306.5b the shield counter the bird enters with reaches the entry's CR 616.1 pool" $ do
-    (doubledBird, doubled) <- board [] (Just ("Doubling Season", S.alice))
-    (plainBird, plain) <- board [] Nothing
-    (halvedBird, halved) <- board [] (Just ("Vorinclex, Monstrous Raider", S.bob))
-    case (doubledBird, plainBird, halvedBird) of
-      (Just twice, Just once, Just half) -> do
-        Spec.assertEqWith s "Doubling Season: twice one" (shields twice doubled) 2
-        Spec.assertEqWith s "unreplaced: the printed one" (shields once plain) 1
-        Spec.assertEqWith s "bob's praetor halves alice's placement, rounded down" (shields half halved) 0
-      _ -> Spec.assertFailure s "the bird did not reach the battlefield"
-  -- CR 122.1c's "as the result of an EFFECT", as a pair of boards differing in
-  -- nothing but the destruction's cause. Not through gameplay, because
-  -- reaching CR 704.5g against a SHIELDED permanent has to break the
-  -- prevention half first:
-  -- data/scenarios/shield-counter/cr-122-1c-a-rule-s-destruction-is-not-replaced-though-a-counter-is-still.json
-  -- is that route.
-  Spec.it s "CR 122.1c the counter does not save the bird from a rule's destruction" $ do
-    (bird, entered) <- board [] Nothing
-    case bird of
-      Nothing -> Spec.assertFailure s "the bird did not reach the battlefield"
-      Just oid -> do
-        let byEffect = S.runPure S.identityAnswer entered (Event.destroy Settle.none Regenerability.Regenerable [oid])
-            byRule = S.runPure S.identityAnswer entered (Event.destroyInBatch Settle.none entered DestructionCause.ByRule Regenerability.Regenerable [oid])
-        Spec.assertEqWith s "setup: one shield counter, on both boards" (shields oid entered) 1
-        Spec.assertBool s (Set.member oid (GameState.battlefield byEffect)) "an effect's destruction is replaced"
-        Spec.assertEqWith s "spending the counter" (shields oid byEffect) 0
-        Spec.assertBool s (not (Set.member oid (GameState.battlefield byRule))) "the rule's destruction is not"
-        -- CR 122.2: no assertion about the dead permanent's counters. They ceased to
-        -- exist with the incarnation that held them, so the id reads 0 whether the
-        -- shield was spent or ignored, which tells the two apart not at all.
-        Spec.assertEqWith s "and it reached its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice byRule)) 1
-  -- The gather's SHORT-CIRCUIT reads copiable rules text, and a shield counter is
-  -- on none of it: Projection.replacementsAffecting would answer [] for a board whose only
-  -- replacement is CR 122.1c's, so this case is what makes that disjunct
-  -- load-bearing rather than a fence. Every producer in the pool is itself an entry
-  -- replacement and so passes the short-circuit on its own printed text, which is
-  -- why the counter here is written on directly -- a Goblin Piker prints nothing at
-  -- all.
-  Spec.it s "CR 122.1c a shield on a permanent that prints no replacement is still gathered" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    doomBlade <- S.printingOf s registry "Doom Blade"
-    let (pikerId, g1) = S.addPermanent pikerPrinting S.alice (S.landsInPlay swamp 2)
-        shielded = S.addCounter CounterKind.Shield 1 pikerId g1
-        after = S.settleSba (castAt pikerId doomBlade shielded)
-    Spec.assertBool s (Set.member pikerId (GameState.battlefield after)) "the Piker survived the Doom Blade"
-    Spec.assertEqWith s "spending the counter" (shields pikerId after) 0
   -- CR 122.1c / 615.13: the pair's one prevention effect is applied once to
   -- simultaneous damage events, so one counter covers both and two lose one
   -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md).

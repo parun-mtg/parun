@@ -26,12 +26,14 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -63,6 +65,9 @@ data Searching = MkSearching
   }
   deriving (Eq, Ord, Show)
 
+-- | The counters a card found enters with (CR 122.6).
+type Laden = Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity
+
 -- | "Search your library for a basic land card, put it onto the battlefield
 -- tapped, then shuffle" (CR 701.23a, CR 701.24b), said of one player or of each
 -- of several who may.
@@ -81,7 +86,7 @@ buries person who =
       sought es = case es of
         [Effect.Search x, _, _] | own x -> Just (Effect.Search x {Search.slot = Nothing})
         _ -> Nothing
-      into verb your shuffling number = Grammar.choice (Monad.guard (shuffling == Own) *> [Grammar.partial (const (Just SearchDestination.Stay)) (\d -> Monad.guard (d == SearchDestination.Stay)) (inTurn [anyOf [", "] [" and "], Grammar.word (verb "put"), foundCards number, Grammar.word (" into " <> your <> " graveyard"), shuffled verb your shuffling])])
+      into verb your shuffling number = Grammar.choice (Monad.guard (shuffling == Own) *> [Grammar.partial (const (Just (SearchDestination.Stay, Map.empty))) (\d -> Monad.guard (d == (SearchDestination.Stay, Map.empty))) (inTurn [anyOf [", "] [" and "], Grammar.word (verb "put"), foundCards number, Grammar.word (" into " <> your <> " graveyard"), shuffled verb your shuffling])])
    in Grammar.partial (\e -> case e of Effect.Search x | own x -> Just (interred e); _ -> Nothing) (\es -> Monad.mfilter ((== es) . interred) (sought es)) (seeking person who into)
 
 -- | "Search your library for up to four land cards with different names and
@@ -90,7 +95,7 @@ buries person who =
 conceded :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 conceded person who =
   let slot = SlotName.MkSlotName (Text.pack "found")
-      shown _ _ shuffling number = Grammar.partial (const (Just SearchDestination.Reveal)) (\d -> Monad.guard (d == SearchDestination.Reveal)) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them"]))
+      shown _ _ shuffling number = Grammar.partial (const (Just (SearchDestination.Reveal, Map.empty))) (\d -> Monad.guard (d == (SearchDestination.Reveal, Map.empty))) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them"]))
       picks (chooser, n) = ObjectRef.ChosenCardFromAmong (Pile.amongst slot (HowMany.Exactly (Quantity.Literal n)) (Filter.And [])) {ChosenCardFromAmong.chooser = chooser}
       laid (zone, status) = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot) of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
@@ -117,7 +122,7 @@ conceded person who =
         Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
 
 -- | A search, given what becomes of the cards it finds.
-seeking :: Mood.Person -> PlayerRef.PlayerRef -> ((String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar SearchDestination.SearchDestination) -> Grammar Effect
+seeking :: Mood.Person -> PlayerRef.PlayerRef -> ((String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar (SearchDestination.SearchDestination, Laden)) -> Grammar Effect
 seeking person who becoming =
   let (searcher, own) = case who of
         PlayerRef.EachInSlot _ -> (who, PlayerRef.Candidate)
@@ -144,7 +149,7 @@ seeking person who becoming =
           (pure . searchedOf)
           (\owner -> Grammar.before " " (Grammar.choice (Grammar.exactly "library" alone {searchedOf = owner} : [among owner])))
       where_ = Grammar.choice (Grammar.before your (Grammar.choice (Grammar.exactly "library" alone : [among own])) : (Monad.guard (person == Mood.Imperative) *> [theirs]))
-      make s ((((many, isUpTo), f), (different, shared)), destination) =
+      make s ((((many, isUpTo), f), (different, shared)), (destination, carried)) =
         Effect.Search
           Search.MkSearch
             { Search.searcher = searching s,
@@ -156,7 +161,7 @@ seeking person who becoming =
               Search.descriptions = Seq.empty,
               Search.upTo = isUpTo,
               Search.destination = destination,
-              Search.counters = Map.empty,
+              Search.counters = carried,
               Search.under = Nothing,
               Search.subject = Nothing,
               Search.slot = Nothing,
@@ -171,7 +176,7 @@ seeking person who becoming =
               Search.sharing = shared
             }
       match e = case e of
-        Effect.Search x -> Just ((((Search.quantity x, Search.upTo x), Search.filter x), (Search.differentIn x, Search.sharing x)), Search.destination x)
+        Effect.Search x -> Just ((((Search.quantity x, Search.upTo x), Search.filter x), (Search.differentIn x, Search.sharing x)), (Search.destination x, Search.counters x))
         _ -> Nothing
       told e = case e of
         Effect.Search x -> [MkSearching {searching = Search.searcher x, searchedOf = Search.owner x, places = Search.zones x, eitherOf = Search.andOr x}]
@@ -257,7 +262,7 @@ data Shuffling
 
 -- | What becomes of the cards a search finds, their player's verbs as given:
 -- ", reveal it, put it into your hand, then shuffle".
-found :: (String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar SearchDestination.SearchDestination
+found :: (String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar (SearchDestination.SearchDestination, Laden)
 found verb your shuffling number =
   let it = foundCards number
       ends = shuffled verb your shuffling
@@ -269,7 +274,10 @@ found verb your shuffling number =
         Own -> [(Grammar.word ", ", ends), (Grammar.word " and ", shuffled verb your Apart), (Scope.rarely (anyOf [", ", " and ", ". "] []), Scope.rarely (Grammar.choice [ends, shuffled verb your Apart]))]
         _ -> [(anyOf [" and "] [", ", ". "], ends)]
       later = [(anyOf (if shuffling == Whichever then [", and "] else [", "]) [", ", ", and ", " and ", ". ", ", then "], ends)]
-      says words_ d = Grammar.partial (const (Just d)) (\x -> Monad.guard (x == d)) words_
+      says words_ d = Grammar.partial (const (Just (d, Map.empty))) (\x -> Monad.guard (x == (d, Map.empty))) words_
+      -- "Onto the battlefield with seven charge counters on it" (CR 122.6).
+      borne = Grammar.partial (\(n, kind) -> Just (Map.singleton kind n)) (\held -> case Map.toList held of [(kind, n)] -> Just (n, kind); _ -> Nothing) (Grammar.after (Grammar.choice [Syntax.Cost.tallied, Scope.rarely Syntax.Cost.further]) (if number == Oracle.Filter.Singular then " on it" else " on each of them"))
+      laden joints place d = Grammar.mentioning " counter" . Grammar.choice $ fmap (\(joint, end) -> Grammar.partial (\(((), held), ()) -> Just (d, held)) (\(x, held) -> Monad.guard (x == d && not (Map.null held)) *> Just (((), held), ())) (Grammar.both (Grammar.both (inTurn [joint, Grammar.word (verb "put"), it, Grammar.word (place <> " with ")]) borne) end)) joints
       nth = Foldable.concatMap (\n -> fmap (\w -> (Text.unpack w, SearchDestination.Top (Integer.toNaturalSaturating (n - 1)))) (Prose.ordinal n)) [2 .. 10]
       top place = inTurn [Grammar.word (", then " <> verb "shuffle" <> "and " <> verb "put"), it, Grammar.word place]
       hand = " into " <> your <> " hand"
@@ -277,6 +285,8 @@ found verb your shuffling number =
         [ says (put first hand) SearchDestination.Hand,
           says (inTurn [revealed, put later hand]) SearchDestination.RevealThenHand,
           says (put first (" onto the battlefield" <> control)) SearchDestination.Battlefield,
+          laden first (" onto the battlefield" <> control) SearchDestination.Battlefield,
+          laden first (" onto the battlefield tapped" <> control) SearchDestination.BattlefieldTapped,
           says (put first (" onto the battlefield tapped" <> control)) SearchDestination.BattlefieldTapped,
           says (inTurn [anyOf (if shuffling == Others then [" and ", ", "] else [", "]) [" and ", ", ", ". "], Grammar.word (verb "exile"), it, ends]) SearchDestination.Exile
         ]

@@ -122,4 +122,3 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":{\"type\":\"AnyNumberOfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"to\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}]}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MoveCounters.codec

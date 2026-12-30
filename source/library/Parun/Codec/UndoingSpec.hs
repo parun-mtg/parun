@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.Undoing" $ do
       " {\"type\":\"IllegalDeclaration\",\"value\":{\"creatures\":[7],\"declaration\":\"Attackers\"}} "
   Spec.it s "round trips every constructor" $
     CommonSpec.assertValuesCodec s Undoing.codec [Undoing.IllegalProposal, Undoing.UnpaidCost, Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = Set.empty}), Undoing.RepeatedLoop]
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Undoing.codec

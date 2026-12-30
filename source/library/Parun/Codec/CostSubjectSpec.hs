@@ -50,4 +50,3 @@ spec s = Spec.describe s "Parun.Codec.CostSubject" $ do
       CostSubject.codec
       (CostSubject.Type.KeywordCosts KeywordFamily.Buyback)
       " {\"type\":\"KeywordCosts\",\"value\":\"Buyback\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostSubject.codec

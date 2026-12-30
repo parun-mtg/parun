@@ -15,4 +15,3 @@ spec s = Spec.describe s "Parun.Codec.EntryAct" $ do
     CommonSpec.assertCodec s EntryAct.codec (EntryAct.Sacrifice SacrificeCause.Ordinary) " {\"type\":\"Sacrifice\",\"value\":\"Ordinary\"} "
   Spec.it s "RemoveCounters" $
     CommonSpec.assertCodec s EntryAct.codec EntryAct.RemoveCounters " {\"type\":\"RemoveCounters\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryAct.codec

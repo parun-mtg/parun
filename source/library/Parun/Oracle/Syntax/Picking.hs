@@ -81,6 +81,13 @@ described number =
 one :: Grammar ObjectRef.ObjectRef
 one = picking lone
 
+-- | "One of them", "either of them", of several named already, who are "them"
+-- still.
+among :: Grammar ObjectRef.ObjectRef
+among =
+  let which = Grammar.choice [Reference.pronouns "one of them", Scope.rarely (Reference.pronouns "either of them")]
+   in picking (Grammar.partial (\slot -> Just (HowMany.one, Filter.IsBound slot)) (\(n, f) -> case f of Filter.IsBound slot | n == HowMany.one -> Just slot; _ -> Nothing) which)
+
 -- | "Two lands you control", "up to two lands", "any number of other creatures
 -- you control".
 several :: Grammar ObjectRef.ObjectRef

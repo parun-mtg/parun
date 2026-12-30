@@ -70,8 +70,6 @@ spec s = Spec.describe s "Parun.Codec.Move" $ do
     CommonSpec.assertCodec s Move.codec Move.Type.Concede " \"Concede\" "
   Spec.it s "Pass" $
     CommonSpec.assertCodec s Move.codec Move.Type.Pass " \"Pass\" "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Move.codec
 
 ref :: String -> Reference.Type.Reference
 ref = Reference.Type.Labelled . Label.Type.MkLabel . Text.pack

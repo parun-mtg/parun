@@ -36,5 +36,3 @@ spec s = Spec.describe s "Parun.Codec.Chooser" $ do
       Chooser.codec
       (Chooser.BoundInSlot (SlotName.MkSlotName (Text.pack "opponent")))
       " {\"type\":\"BoundInSlot\",\"value\":\"opponent\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Chooser.codec

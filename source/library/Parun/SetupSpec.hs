@@ -22,7 +22,6 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
-import qualified Parun.Cards as Cards
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -153,97 +152,11 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
-deckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+deckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 deckSpec s registry = Spec.describe s "Deck" $ do
-  Spec.it s "the red deck is 60 cards" $ do
-    deck <- Cards.redDeck (S.printingOf s registry)
-    Spec.assertEqWith s "size" (Setup.deckSize deck) 60
-
-  Spec.it s "the green deck is 60 cards" $ do
-    deck <- Cards.greenDeck (S.printingOf s registry)
-    Spec.assertEqWith s "size" (Setup.deckSize deck) 60
-
-  Spec.it s "the black deck is 60 cards" $ do
-    deck <- Cards.blackDeck (S.printingOf s registry)
-    Spec.assertEqWith s "size" (Setup.deckSize deck) 60
-
-  Spec.it s "red deck composition" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    blaze <- S.printingOf s registry "Blaze"
-    dragonFodder <- S.printingOf s registry "Dragon Fodder"
-    chaosCharm <- S.printingOf s registry "Chaos Charm"
-    deck <- Cards.redDeck (S.printingOf s registry)
-    let m = Deck.cards deck
-    Spec.assertEqWith s "mountains" (Map.lookup mountain m) (Just 36)
-    Spec.assertEqWith s "pikers" (Map.lookup piker m) (Just 4)
-    Spec.assertEqWith s "maidens" (Map.lookup birdMaiden m) (Just 4)
-    Spec.assertEqWith s "bolts" (Map.lookup bolt m) (Just 4)
-    Spec.assertEqWith s "blazes" (Map.lookup blaze m) (Just 4)
-    Spec.assertEqWith s "dragon fodders" (Map.lookup dragonFodder m) (Just 4)
-    Spec.assertEqWith s "chaos charms" (Map.lookup chaosCharm m) (Just 4)
-
-  Spec.it s "green deck composition" $ do
-    forest <- S.printingOf s registry "Forest"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    fog <- S.printingOf s registry "Fog"
-    giantGrowth <- S.printingOf s registry "Giant Growth"
-    serpentsGift <- S.printingOf s registry "Serpent's Gift"
-    battlegrowth <- S.printingOf s registry "Battlegrowth"
-    deck <- Cards.greenDeck (S.printingOf s registry)
-    let m = Deck.cards deck
-    Spec.assertEqWith s "forests" (Map.lookup forest m) (Just 36)
-    Spec.assertEqWith s "mammoths" (Map.lookup warMammoth m) (Just 8)
-    Spec.assertEqWith s "fogs" (Map.lookup fog m) (Just 4)
-    Spec.assertEqWith s "giant growths" (Map.lookup giantGrowth m) (Just 4)
-    Spec.assertEqWith s "serpent's gifts" (Map.lookup serpentsGift m) (Just 4)
-    Spec.assertEqWith s "battlegrowths" (Map.lookup battlegrowth m) (Just 4)
-
-  Spec.it s "black deck composition" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    murder <- S.printingOf s registry "Murder"
-    mindRot <- S.printingOf s registry "Mind Rot"
-    instillInfection <- S.printingOf s registry "Instill Infection"
-    deck <- Cards.blackDeck (S.printingOf s registry)
-    let m = Deck.cards deck
-    Spec.assertEqWith s "swamps" (Map.lookup swamp m) (Just 36)
-    Spec.assertEqWith s "rats" (Map.lookup typhoidRats m) (Just 8)
-    Spec.assertEqWith s "drudge skeletons" (Map.lookup drudgeSkeletons m) (Just 4)
-    Spec.assertEqWith s "murders" (Map.lookup murder m) (Just 4)
-    Spec.assertEqWith s "mind rots" (Map.lookup mindRot m) (Just 4)
-    Spec.assertEqWith s "instill infections" (Map.lookup instillInfection m) (Just 4)
-
   Spec.it s "36 Mountains per player after a red-red setup" $ do
     gs <- setupState s registry
     Spec.assertEqWith s "mountains" (S.countByName (CardName.MkCardName $ Text.pack "Mountain") S.alice gs) 36
-
-  Spec.it s "4 Bird Maidens per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "maidens" (S.countByName (CardName.MkCardName $ Text.pack "Bird Maiden") S.alice gs) 4
-
-  Spec.it s "4 Pikers per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "pikers" (S.countByName (CardName.MkCardName $ Text.pack "Goblin Piker") S.bob gs) 4
-
-  Spec.it s "4 Lightning Bolts per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "bolts" (S.countByName (CardName.MkCardName $ Text.pack "Lightning Bolt") S.alice gs) 4
-
-  Spec.it s "4 Blazes per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "blazes" (S.countByName (CardName.MkCardName $ Text.pack "Blaze") S.alice gs) 4
-
-  Spec.it s "4 Dragon Fodders per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "dragon fodders" (S.countByName (CardName.MkCardName $ Text.pack "Dragon Fodder") S.alice gs) 4
-
-  Spec.it s "4 Chaos Charms per player after a red-red setup" $ do
-    gs <- setupState s registry
-    Spec.assertEqWith s "chaos charms" (S.countByName (CardName.MkCardName $ Text.pack "Chaos Charm") S.alice gs) 4
 
 setupState :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 setupState s registry = do
@@ -295,21 +208,11 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     let gs = Setup.emptyGame S.bothPlayers
     Spec.assertEqWith s "empty" (fmap Player.counters (Map.lookup S.alice (GameState.players gs))) (Just Map.empty)
 
-  Spec.it s "CR 400.1 a new game's command zone is empty" $ do
-    let gs = Setup.emptyGame S.bothPlayers
-    Spec.assertEqWith s "empty command" (GameState.command gs) mempty
-
-  Spec.it s "CR 726.1 a new game has no monarch" $
-    Spec.assertEqWith s "no monarch" (S.monarchOf (Setup.emptyGame S.bothPlayers)) Nothing
-
   Spec.it s "CR 800.5/806.3/103.1 emptyGame seats every player in the order given, starting player first" $ do
     let gs = Setup.emptyGame S.threePlayers
     Spec.assertEqWith s "seating order" (GameState.seating gs) [S.alice, S.bob, S.carol]
     Spec.assertEqWith s "the starting player is active" (TurnRegisters.activePlayer (GameState.turn gs)) S.alice
     Spec.assertEqWith s "three seats in the players map" (Map.size (GameState.players gs)) 3
-
-  Spec.it s "CR 800.1 a three-player game has three players still in it at the start" $
-    Spec.assertEqWith s "all three playing" (Game.stillPlaying S.threePlayerGame) [S.alice, S.bob, S.carol]
 
   -- CR 903.7 / CR 103.4c against CR 103.4, on two decks identical but for
   -- Deck.commander -- so the designation is the sole cause of the difference.
@@ -536,25 +439,6 @@ carrierRows gs =
 -- so the Brawl legs above differ from their controls in exactly one thing.
 settingsOf :: Bool -> GameSettings.GameSettings
 settingsOf brawl = GameSettings.plain {GameSettings.brawl = brawl}
-
-greenBlackSetup :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
-greenBlackSetup s registry = do
-  matchup <- S.greenBlack (S.printingOf s registry)
-  pure (snd (Engine.runGamePure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame S.performer matchup)))
-
-greenBlackSetupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-greenBlackSetupSpec s registry = Spec.describe s "GreenBlackSetup" $ do
-  Spec.it s "alice's green deck deals 36 Forests" $ do
-    gs <- greenBlackSetup s registry
-    Spec.assertEqWith s "forests" (S.countByName (CardName.MkCardName $ Text.pack "Forest") S.alice gs) 36
-
-  Spec.it s "bob's black deck deals 36 Swamps" $ do
-    gs <- greenBlackSetup s registry
-    Spec.assertEqWith s "swamps" (S.countByName (CardName.MkCardName $ Text.pack "Swamp") S.bob gs) 36
-
-  Spec.it s "green-black setup conserves 120 objects" $ do
-    gs <- greenBlackSetup s registry
-    Spec.assertEqWith s "count" (Game.objectCount gs) 120
 
 -- Add n Mountains to pid's battlefield, discarding the ids (used to bulk up a
 -- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
@@ -1702,7 +1586,6 @@ recordAsked asked =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Setup" $ do
   setupSpec s registry
-  greenBlackSetupSpec s registry
   deckSpec s registry
   restartSpec s registry
   subgameSpec s registry

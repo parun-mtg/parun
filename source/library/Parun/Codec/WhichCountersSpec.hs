@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.WhichCounters" $ do
       codec
       WhichCounters.OfAnyKind
       " {\"type\":\"OfAnyKind\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

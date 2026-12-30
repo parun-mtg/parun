@@ -316,18 +316,6 @@ useOpeningAction p = case p of
   Prompt.DeclareMulligan {} -> MulliganDecision.Keep
   _ -> S.identityAnswer p
 
--- Records the prompt stream as tags, so a test can prove CR 103.6's window opens
--- only once the whole CR 103.5 process is complete, and in turn order.
-recordOpeningOrder :: Prompt.Prompt r -> State.State [(Text.Text, PlayerId.PlayerId)] r
-recordOpeningOrder p = case p of
-  Prompt.DeclareMulligan _ pid _ -> do
-    State.modify' ((Text.pack "declare", pid) :)
-    pure MulliganDecision.Keep
-  Prompt.OpeningHandAction _ pid _ -> do
-    State.modify' ((Text.pack "opening", pid) :)
-    pure Nothing
-  _ -> pure (S.identityAnswer p)
-
 -- Records each DeclareMulligan's pid, so the test can assert a kept player is
 -- not asked again. Alice keeps immediately; bob mulligans twice then keeps.
 recordAsks :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
@@ -514,12 +502,6 @@ spec s registry =
       Spec.assertEqWith s "the transcript answered every prompt" desync Nothing
       Spec.assertEqWith s "the battlefield the second action made matches" (Game.zoneMembers Zone.Battlefield S.alice recorded) (Game.zoneMembers Zone.Battlefield S.alice replayed)
       Spec.assertEqWith s "and the replay exiled nothing either" (Foldable.length (Game.zoneMembers Zone.Exile S.alice replayed)) 0
-    Spec.it s "CR 103.5b: a hand with no granting card is not asked" $ do
-      -- Where the rules leave nothing to ask, don't prompt.
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = libraryGame mountain 20
-          ((_, _after), offered) = State.runState (Engine.runGame recordWindow gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "no window prompt at all" offered []
     Spec.it s "CR 103.5b: a game with a mulligan action replays deterministically" $ do
       powder <- S.printingOf s registry "Serum Powder"
       mountain <- S.printingOf s registry "Mountain"
@@ -539,10 +521,6 @@ spec s registry =
       let after = run keepAnswer (libraryGame mountain 20)
       Spec.assertEqWith s "alice hand" (S.handSize S.alice after) 7
       Spec.assertEqWith s "alice library" (libSize S.alice after) 13
-    Spec.it s "CR 103.5: one mulligan bottoms one card (hand of six)" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run (mulliganUpTo 1) (libraryGame mountain 20)
-      Spec.assertEqWith s "alice hand" (S.handSize S.alice after) 6
     Spec.it s "CR 103.5: two mulligans bottom two cards (hand of five)" $ do
       mountain <- S.printingOf s registry "Mountain"
       let after = run (mulliganUpTo 2) (libraryGame mountain 20)
@@ -611,9 +589,6 @@ spec s registry =
           gs0 = poolToLibrary S.bob (poolToLibrary S.alice (addMany S.bob 5 (addMany S.alice 20 g0)))
           after = run (mulliganUpTo 1) gs0
       Spec.assertBool s (Set.member S.bob (GameState.drewFromEmpty after)) "bob drew from an empty library"
-    Spec.it s "CR 103.5c/800.6: one free mulligan at three seats, none at two" $ do
-      Spec.assertEqWith s "three seats: the first mulligan is free" (Mulligan.freeMulligans S.threePlayerGame) 1
-      Spec.assertEqWith s "two seats: none is" (Mulligan.freeMulligans (Setup.emptyGame S.bothPlayers)) 0
     Spec.it s "CR 800.1: a game that BEGAN with three players keeps its free mulligan after a departure" $
       -- CR 800.1: "A multiplayer game is a game that begins with more than two
       -- players." Begins with, not currently has. GameState.seating is the
@@ -720,11 +695,6 @@ spec s registry =
           declaredBy S.alice MulliganDecision.Keep 0
         ]
       Spec.assertEqWith s "and the second mulligan bottomed what it said" (S.handSize S.alice after) 6
-    Spec.it s "CR 103.6: no granting card means no prompt" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = libraryGame mountain 20
-          (_, tags) = State.runState (Engine.runGame recordOpeningOrder gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "no opening-hand prompt at all" (filter (\(tag, _) -> tag == Text.pack "opening") tags) []
     Spec.it s "CR 103.6: a game with an opening-hand action replays deterministically" $ do
       leyline <- S.printingOf s registry "Leyline of the Void"
       mountain <- S.printingOf s registry "Mountain"

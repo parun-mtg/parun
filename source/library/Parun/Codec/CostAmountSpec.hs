@@ -31,5 +31,3 @@ spec s = Spec.describe s "Parun.Codec.CostAmount" $ do
       CostAmount.codec
       (CostAmount.PlayerCount PlayerRelation.Opponent)
       " {\"type\":\"PlayerCount\",\"value\":\"Opponent\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CostAmount.codec

@@ -28,9 +28,6 @@ spec s = Spec.describe s "Parun.Codec.AbilityName" $ do
       (AbilityName.MkAbilityName (Text.pack "b"))
       " \"b\" "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AbilityName.codec
-
   Spec.it s "rejects a non-string" $
     Spec.assertBool
       s

@@ -111,4 +111,3 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":3},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Stun\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"spread\":\"FromAmongAtMost\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

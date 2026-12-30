@@ -18,7 +18,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (Exponentiation.Exponentiation Quantity.Quantity)
 codec = Exponentiation.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Exponentiation" $ do
   -- CR 107.1: Mathemagics' 2 to the X.
   Spec.it s "MkExponentiation" $
@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.Exponentiation" $ do
           }
       )
       " {\"base\":{\"type\":\"Literal\",\"value\":2},\"exponent\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

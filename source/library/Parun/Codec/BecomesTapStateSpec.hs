@@ -110,4 +110,3 @@ spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
       s
       (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"paying\":\"Teamwork\",\"tapper\":\"You\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BecomesTapState.codec

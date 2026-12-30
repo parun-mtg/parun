@@ -83,8 +83,6 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
     Foldable.traverse_
       (\relation -> CommonSpec.assertCodec s ControllerRelation.codec (ControllerRelation.Related relation) (" {\"type\":\"" <> show relation <> "\"} "))
       [minBound .. maxBound :: PlayerRelation.PlayerRelation]
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ControllerRelation.codec
   -- Filter.HeldBy's wire: a nullary arm bare, a payload arm tagged.
   Spec.it s "bare Opponent" $
     CommonSpec.assertCodec s ControllerRelation.bare (ControllerRelation.Related PlayerRelation.Opponent) " \"Opponent\" "

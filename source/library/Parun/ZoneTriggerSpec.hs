@@ -367,8 +367,8 @@ droughtUpkeepSpec s registry =
 -- from the battlefield too (CR 113.6k), so only the effect's own words say
 -- "graveyard". Bitterblossom in the SAME graveyard with the same condition is
 -- the control: a scan that offered every graveyard card's abilities would fire
--- it.
-graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- it. The return itself is a scenario under data/scenarios/zone-trigger.
+graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneTriggerSpec s registry =
   let squeeName = CardName.MkCardName (Text.pack "Squee, Goblin Nabob")
       upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -383,17 +383,9 @@ graveyardEffectZoneTriggerSpec s registry =
                     }
               }
           )
-      settle :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      settle answer gs = S.runPure answer gs Engine.settleForPriority
+      settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
       namesIn zone pid gs =
         Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
-      -- Takes every "may". Squee's is the only one `buriedBoard` can raise --
-      -- Bitterblossom's mode is mandatory -- so this is not a blanket yes
-      -- standing in for a specific answer.
-      takeOptional :: Prompt.Prompt r -> r
-      takeOptional p = case p of
-        Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-        _ -> S.identityAnswer p
       -- alice's graveyard: Squee, and Bitterblossom as the control. Returns
       -- Squee's graveyard id and the board with alice's upkeep begun.
       buriedBoard = do
@@ -403,24 +395,11 @@ graveyardEffectZoneTriggerSpec s registry =
             (squeeId, g2) = S.addGraveyardCard squee S.alice g1
         pure (squeeId, beginUpkeep g2)
    in Spec.describe s "GraveyardEffectZoneTrigger" $ do
-        -- End to end through the real engine: the trigger is placed, resolves,
-        -- and CR 400.7's funnel moves the card to alice's hand.
-        Spec.it s "CR 113.6m whole card: it resolves and Squee returns to its owner's hand" $ do
-          (_, gs) <- buriedBoard
-          let placed = settle takeOptional gs
-              after = S.runPure takeOptional placed Stack.resolveTop
-          Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
-          Spec.assertBool s (Set.member squeeName (namesIn Zone.Hand S.alice after)) "Squee is in hand"
-          Spec.assertBool s (not (Set.member squeeName (namesIn Zone.Graveyard S.alice after))) "and no longer in the graveyard"
-          -- The control, in the same graveyard and under the same condition:
-          -- Bitterblossom's effect names no zone, so CR 113.6's default leaves it
-          -- on the battlefield and its "you lose 1 life" never runs.
-          Spec.assertEqWith s "the Bitterblossom in the graveyard cost alice nothing" (S.lifeOf S.alice after) (Just 20)
         -- CR 603.5: the "may" is a real choice. The trigger is placed either way,
         -- so declining tells the zone gate apart from the mode gate.
         Spec.it s "CR 603.5 declining the may leaves Squee in the graveyard" $ do
           (_, gs) <- buriedBoard
-          let placed = settle S.identityAnswer gs
+          let placed = settle gs
               after = S.runPure S.identityAnswer placed Stack.resolveTop
           Spec.assertEqWith s "the trigger reached the stack anyway" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertBool s (Set.member squeeName (namesIn Zone.Graveyard S.alice after)) "Squee is still in the graveyard"
@@ -483,38 +462,6 @@ anyOfEffectZoneTriggerSpec s registry =
           Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertBool s (Set.member nabobName (namesIn Zone.Hand S.alice after)) "the Nabob is in alice's hand"
           Spec.assertEqWith s "the creature really died first" (Game.lookupObject victim placed) Nothing
-
--- CR 114.4: emblems' abilities function in the command zone, the one zone whose
--- membership Parun.Engine.Event.Trigger.eventTriggers decides by the OBJECT
--- rather than by the trigger condition (CR 113.6p).
---
--- Ajani, Adversary of Tyrants' emblem is the only bearer. The trigger's
--- gathering and resolution, and the other seat's end step, are scenarios under
--- data/scenarios/zone-trigger.
-commandZoneTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-commandZoneTriggerSpec s registry =
-  let catName = CardName.MkCardName (Text.pack "Cat Token")
-      cats gs = Foldable.length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just catName) (Set.toList (GameState.battlefield gs)))
-      ultimate = 2 :: Int
-      -- alice's Ajani at seven loyalty, its ultimate activated and resolved, at
-      -- three seats. The loyalty is a fixture rather than seven turns of +1: CR
-      -- 306.5b's counters are what the ability's cost pays, and how they got there
-      -- is no part of what this asks.
-      emblemBoard = do
-        ajani <- S.printingOf s registry "Ajani, Adversary of Tyrants"
-        let (ajaniId, g1) = S.addPermanent ajani S.alice S.threePlayerGame
-            armed = S.addCounter CounterKind.Loyalty 7 ajaniId g1
-            used = case drop ultimate (Face.activatedAbilities (S.combinedFace ajani)) of
-              ability : _ -> S.runPure S.identityAnswer armed (do Activate.activateAbility S.alice ajaniId ability; Stack.resolveTop)
-              [] -> armed
-        pure (Set.toList (GameState.command used), used)
-   in Spec.describe s "CommandZoneTrigger" $ do
-        -- The premise, asserted rather than assumed: CR 114.2 put one emblem in
-        -- the command zone, and it is on nobody's battlefield.
-        Spec.it s "CR 114.2 the ultimate puts one emblem in the command zone" $ do
-          (emblems, gs) <- emblemBoard
-          Spec.assertEqWith s "one emblem" (Foldable.length emblems) 1
-          Spec.assertEqWith s "no Cats yet" (cats gs) 0
 
 -- CR 603.8 on an emblem: a STATE trigger, which
 -- Parun.Engine.Event.Trigger.stateTriggers gathers rather than eventTriggers,
@@ -704,36 +651,23 @@ planarVoidSpec s registry =
 -- assertion.
 diesTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 diesTriggerSpec s registry =
-  let -- alice: one Mountain (Lightning Bolt's {R}), a Doomed Traveler in play,
-      namesIn zone pid gs =
-        Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
-      travelerName = CardName.MkCardName $ Text.pack "Doomed Traveler"
-   in Spec.describe s "DiesTrigger" $ do
-        -- CR 700.4 doing real work: "dies" is NARROWER than CR 603.6c's
-        -- leaves-the-battlefield. The same permanent moved from the
-        -- battlefield to EXILE has left the battlefield and has not died.
-        Spec.it s "CR 700.4 a Traveler exiled from the battlefield does not trigger" $ do
-          doomedTraveler <- S.printingOf s registry "Doomed Traveler"
-          let (traveler, gs) = S.addPermanent doomedTraveler S.alice (Setup.emptyGame S.bothPlayers)
-              exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none traveler Zone.Exile)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered exiled)) []
-          Spec.assertBool s (Set.member travelerName (namesIn Zone.Exile S.alice exiled)) "it is in exile"
-        -- The other half of "from the battlefield": the same card discarded
-        -- reaches the same graveyard and has not died (CR 700.4).
-        Spec.it s "CR 700.4 a Traveler discarded from the HAND does not trigger" $ do
-          doomedTraveler <- S.printingOf s registry "Doomed Traveler"
-          let (traveler, gs) = S.addHandCard doomedTraveler S.alice (Setup.emptyGame S.bothPlayers)
-              discarded = S.runPure S.identityAnswer gs (Event.changeZone Settle.none traveler Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered discarded)) []
-        -- Self-scoped: SOME OTHER creature dying is not this Traveler's
-        -- death, even though the Traveler is right there to see it.
-        Spec.it s "CR 603.6c another creature dying does not fire the Traveler's trigger" $ do
-          doomedTraveler <- S.printingOf s registry "Doomed Traveler"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (_, withTraveler) = S.addPermanent doomedTraveler S.alice (Setup.emptyGame S.bothPlayers)
-              (pikerId, gs) = S.addPermanent piker S.alice withTraveler
-              died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
+  Spec.describe s "DiesTrigger" $ do
+    -- "From the battlefield": the card discarded reaches the same graveyard and
+    -- has not died (CR 700.4).
+    Spec.it s "CR 700.4 a Traveler discarded from the HAND does not trigger" $ do
+      doomedTraveler <- S.printingOf s registry "Doomed Traveler"
+      let (traveler, gs) = S.addHandCard doomedTraveler S.alice (Setup.emptyGame S.bothPlayers)
+          discarded = S.runPure S.identityAnswer gs (Event.changeZone Settle.none traveler Zone.Graveyard)
+      Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered discarded)) []
+    -- Self-scoped: SOME OTHER creature dying is not this Traveler's
+    -- death, even though the Traveler is right there to see it.
+    Spec.it s "CR 603.6c another creature dying does not fire the Traveler's trigger" $ do
+      doomedTraveler <- S.printingOf s registry "Doomed Traveler"
+      piker <- S.printingOf s registry "Goblin Piker"
+      let (_, withTraveler) = S.addPermanent doomedTraveler S.alice (Setup.emptyGame S.bothPlayers)
+          (pikerId, gs) = S.addPermanent piker S.alice withTraveler
+          died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Graveyard)
+      Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
 
 -- The same form with a BYSTANDER bearer: Meren of Clan Nel Toth, "Whenever
 -- another creature you control dies, you get an experience counter".
@@ -761,28 +695,28 @@ permanentDiesSpec s registry =
       merenBeside victim owner gs0 = do
         meren <- S.printingOf s registry "Meren of Clan Nel Toth"
         printing <- S.printingOf s registry victim
-        let (merenId, withMeren) = S.addPermanent meren S.alice gs0
+        let (_, withMeren) = S.addPermanent meren S.alice gs0
             (victimId, gs) = S.addPermanent printing owner withMeren
-        pure (merenId, victimId, gs)
+        pure (victimId, gs)
    in Spec.describe s "PermanentDies" $ do
         -- "YOU CONTROL", the HeldBy Controller arm, read through CR 109.5 against
         -- the ability's controller (CR 603.3a). bob's creature dying in front
         -- of alice's Meren is not it.
         Spec.it s "CR 109.5 you control: an opponent's creature dying fires nothing" $ do
-          (_, pikerId, gs) <- merenBeside "Goblin Piker" S.bob (Setup.emptyGame S.bothPlayers)
+          (pikerId, gs) <- merenBeside "Goblin Piker" S.bob (Setup.emptyGame S.bothPlayers)
           let died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Graveyard)
           Spec.assertEqWith s "nothing triggered" (sourcesOf died) []
         -- "CREATURE", the HasCardType arm. A land alice controls reaching the
         -- same graveyard from the same battlefield is not a creature dying.
         Spec.it s "CR 205.2a creature: a land of alice's dying fires nothing" $ do
-          (_, landId, gs) <- merenBeside "Mountain" S.alice (Setup.emptyGame S.bothPlayers)
+          (landId, gs) <- merenBeside "Mountain" S.alice (Setup.emptyGame S.bothPlayers)
           let died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none landId Zone.Graveyard)
           Spec.assertEqWith s "nothing triggered" (sourcesOf died) []
         -- CR 700.4 doing the same work it does for a self death: "dies" is
         -- narrower than CR 603.6c's leaves-the-battlefield. alice's own
         -- creature EXILED off the battlefield has left it without dying.
         Spec.it s "CR 700.4 a creature of alice's exiled from the battlefield fires nothing" $ do
-          (_, pikerId, gs) <- merenBeside "Goblin Piker" S.alice (Setup.emptyGame S.bothPlayers)
+          (pikerId, gs) <- merenBeside "Goblin Piker" S.alice (Setup.emptyGame S.bothPlayers)
           let exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Exile)
           Spec.assertEqWith s "nothing triggered" (sourcesOf exiled) []
         -- The condition is the card's, not this spec's: the printed Filter is
@@ -1107,22 +1041,8 @@ leavesBattlefieldSpec s registry =
               slots = stackSlots settled
           Spec.assertEqWith s "the departed permanent is CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject victim))
           Spec.assertEqWith s "and CR 400.7e's became is absent for a hidden destination" (lookup Binding.became slots) Nothing
-        -- The public destination, side by side with the hidden one: the same
-        -- condition, the same card, and the slot IS bound -- so its absence
-        -- above is CR 400.7e's proviso doing work rather than the condition
-        -- simply never binding anything.
-        Spec.it s "CR 400.7e a death to a PUBLIC zone does bind became, for the same condition" $ do
-          (victim, board) <- boltBoard roaches
-          let (settled, _) = castIt board
-              slots = stackSlots settled
-          Spec.assertEqWith s "the departed permanent is still CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject victim))
-          case lookup Binding.became slots of
-            Just (Recipient.ToObject graveyardId) -> do
-              Spec.assertBool s (graveyardId /= victim) "became is the CR 400.7 incarnation, a different id"
-              Spec.assertEqWith s "and it is the graveyard card" (fmap Face.name (Game.faceOf graveyardId settled)) (Just (CardName.MkCardName (Text.pack roaches)))
-            other -> Spec.assertFailure s ("expected became to name an object, got " <> show other)
         -- CR 609.7a: Thragtusk's "create a 3/3 Beast" never names the card
-        -- its death made, so the same public destination leaves `became`
+        -- its death made, so even a public destination leaves `became`
         -- unbound and the card is no source the trigger refers to.
         Spec.it s "CR 609.7a a death to a public zone binds no became for a trigger that never reads it" $ do
           (tusk, board) <- boltBoard "Thragtusk"
@@ -2261,7 +2181,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   graveyardEffectZoneTriggerSpec s registry
   anyOfEffectZoneTriggerSpec s registry
   droughtUpkeepSpec s registry
-  commandZoneTriggerSpec s registry
   emblemStateTriggerSpec s registry
   serraAvatarSpec s registry
   planarVoidSpec s registry

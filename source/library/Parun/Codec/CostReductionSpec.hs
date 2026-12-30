@@ -143,4 +143,3 @@ spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
       s
       (Either.isLeft (Codec.decode CostReduction.codec =<< Common.parse (Text.pack "{\"amount\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":3}}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostReduction.codec

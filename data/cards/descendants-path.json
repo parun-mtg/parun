@@ -56,12 +56,80 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       }
                     ]
                   },
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "shown"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "Shares",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "AnyPermanent",
+                                      "value": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "trait": {
+                                      "type": "CreatureType"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                },
+                                "zone": "Library"
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "OfferCast",
@@ -70,46 +138,8 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "Shares",
-                                    "value": {
-                                      "anchor": {
-                                        "type": "AnyPermanent",
-                                        "value": {
-                                          "type": "And",
-                                          "value": [
-                                            {
-                                              "type": "HasCardType",
-                                              "value": "Creature"
-                                            },
-                                            {
-                                              "type": "HeldBy",
-                                              "value": {
-                                                "holder": "Controller",
-                                                "relation": "You"
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "trait": {
-                                        "type": "CreatureType"
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              "slot": "revealed"
-                            }
+                            "type": "InSlot",
+                            "value": "shown"
                           }
                         }
                       }
@@ -120,13 +150,9 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "placement": {
-                            "type": "RandomOrder",
-                            "value": "Bottom"
-                          },
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "shown"
                           },
                           "zone": "Library"
                         }

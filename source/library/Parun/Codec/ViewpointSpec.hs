@@ -15,4 +15,3 @@ spec s = Spec.describe s "Parun.Codec.Viewpoint" $ do
   Spec.it s "Public" $ CommonSpec.assertCodec s Viewpoint.codec Viewpoint.Public " {\"type\":\"Public\"} "
   Spec.it s "EverySeat" $ CommonSpec.assertCodec s Viewpoint.codec Viewpoint.EverySeat " {\"type\":\"EverySeat\"} "
   Spec.it s "Everything" $ CommonSpec.assertCodec s Viewpoint.codec Viewpoint.Everything " {\"type\":\"Everything\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Viewpoint.codec

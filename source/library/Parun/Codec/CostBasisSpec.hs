@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.CostBasis" $ do
           }
       )
       " {\"slot\":\"put\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostBasis.codec

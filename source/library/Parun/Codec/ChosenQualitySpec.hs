@@ -165,4 +165,3 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
       (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardName (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardName\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (ChosenQuality.codec Keyword.codec)

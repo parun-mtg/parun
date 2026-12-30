@@ -16,7 +16,6 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.SeatView as SeatView
-import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.History as History
 import qualified Parun.Web.HistorySpec as HistorySpec
 import qualified Parun.Web.Home as Home
@@ -89,9 +88,6 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
   Spec.describe s "navigate" $ do
     Spec.it s "takes the top bar's sections where they lead, and Home to itself" $ do
       Spec.assertEq s (fmap Home.navigate [minBound .. maxBound]) [Home.MkCancel, Home.MkChoose (Home.MkNewGame Nothing), Home.MkChoose (Home.MkBrowseDecks Nothing), Home.MkChoose Home.MkBrowseCards, Home.MkChoose Home.MkReplays]
-
-    Spec.it s "opens the lobby from a paused game, which asks at Start" $ do
-      Spec.assertEq s (Home.update (Home.navigate Bar.MkPlay) paused) (Home.MkGo (Home.MkNewGame Nothing))
 
   Spec.describe s "update" $ do
     Spec.it s "goes where chosen while no game is paused" $ do

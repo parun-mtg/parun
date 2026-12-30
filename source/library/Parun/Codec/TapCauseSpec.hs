@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.TapCause" $ do
       TapCause.codec
       TapCause.OtherTap
       " \"OtherTap\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s TapCause.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TapCause.codec

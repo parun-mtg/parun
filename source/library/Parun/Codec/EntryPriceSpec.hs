@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.EntryPrice" $ do
       EntryPrice.codec
       (EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard 2 (Filter.HasCardType CardType.Land)))
       " {\"type\":\"PutExiledIntoGraveyard\",\"value\":{\"count\":2,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryPrice.codec

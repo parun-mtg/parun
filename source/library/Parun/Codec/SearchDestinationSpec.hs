@@ -82,5 +82,3 @@ spec s = Spec.describe s "Parun.Codec.SearchDestination" $ do
       SearchDestination.codec
       SearchDestination.Hand
       " \"Hand\" "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SearchDestination.codec

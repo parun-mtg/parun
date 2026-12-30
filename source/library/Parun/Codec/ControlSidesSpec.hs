@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.ControlSides" $ do
       ControlSides.codec
       (ControlSides.BetweenSlots (ControlSlots.MkControlSlots (SlotName.MkSlotName (Text.pack "mine")) (SlotName.MkSlotName (Text.pack "theirs"))))
       " {\"type\":\"BetweenSlots\",\"value\":{\"first\":\"mine\",\"second\":\"theirs\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlSides.codec

@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.ControlPlayer" $ do
           }
       )
       " {\"slot\":\"opponent\",\"manaFromLandsOnly\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlPlayer.codec

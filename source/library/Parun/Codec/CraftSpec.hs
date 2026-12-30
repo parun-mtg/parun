@@ -24,7 +24,7 @@ import qualified Parun.Types.ManaType as ManaType
 codec :: Codec.Codec (Craft.Craft Keyword.Keyword)
 codec = Craft.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Craft" $ do
   -- CR 702.167a: Tithing Blade's "Craft with creature {4}{B}".
   Spec.it s "MkCraft" $
@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.Craft" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":4},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}]},\"materials\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

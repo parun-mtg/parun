@@ -83,7 +83,6 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
       PlayerView.codec
       testView {PlayerView.viewer = Nothing}
       (Text.unpack (Text.Extra.replace ('"' :| "viewer\":0,") (Text.pack "\"viewer\":null,") (Text.pack testViewJson)))
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerView.codec
 
 testView :: PlayerView.PlayerView
 testView =

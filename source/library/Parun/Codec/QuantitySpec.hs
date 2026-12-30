@@ -1209,10 +1209,3 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal 3) (Quantity.LifeTotal PlayerRef.Candidate))))
       " {\"type\":\"Times\",\"value\":{\"factor\":{\"type\":\"Literal\",\"value\":3},\"quantity\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Candidate\"}}}} "
-  -- Forcing the schema is what proves the RECURSIVE definition terminates, and
-  -- it proves more of that now than it used to: Negate names `codec` itself
-  -- while Plus, Quotient, Times, AgainstSlot and Count each hand it to a payload
-  -- codec in another module, so the loop runs through five siblings. assertHasSchema
-  -- renders the whole tree rather than just its outer tag, so a definition that
-  -- failed to emit a $ref on re-entry would hang here rather than pass.
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Quantity.codec

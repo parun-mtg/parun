@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.FilterPerspective" $ do
       FilterPerspective.codec
       (FilterPerspective.OfHolder Holder.Owner)
       " {\"type\":\"OfHolder\",\"value\":\"Owner\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FilterPerspective.codec

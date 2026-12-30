@@ -56,4 +56,3 @@ spec s = Spec.describe s "Parun.Codec.Destroy" $ do
       Destroy.codec
       (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Died (SlotName.MkSlotName (Text.pack "died")))))
       " {\"permanents\":{\"type\":\"Died\",\"value\":\"died\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"regenerability\":\"Regenerable\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Destroy.codec

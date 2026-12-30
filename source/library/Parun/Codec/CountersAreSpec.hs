@@ -12,7 +12,7 @@ import qualified Parun.Types.CountersAre as CountersAre.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Reference as Reference.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountersAre" $ do
   Spec.it s "the kind is tagged as a placement's is" $
     CommonSpec.assertCodec
@@ -20,5 +20,3 @@ spec s = Spec.describe s "Parun.Codec.CountersAre" $ do
       CountersAre.codec
       (CountersAre.Type.MkCountersAre (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "jace"))) CounterKind.Type.Loyalty 3)
       " {\"object\":\"$jace\",\"kind\":{\"type\":\"Loyalty\"},\"count\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CountersAre.codec

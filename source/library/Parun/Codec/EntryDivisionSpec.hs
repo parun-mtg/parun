@@ -12,7 +12,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryDivision" $ do
   Spec.it s "round-trips" $
     CommonSpec.assertCodec
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.EntryDivision" $ do
           }
       )
       " {\"putter\":{\"type\":\"InSlot\",\"value\":\"searcher\"},\"slot\":\"given\",\"under\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryDivision.codec

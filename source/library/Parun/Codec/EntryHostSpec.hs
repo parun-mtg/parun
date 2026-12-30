@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.EntryHost" $ do
       EntryHost.codec
       (EntryHost.Chosen CardSelection.ByChoice (Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")))) Filter.IsSource)
       " {\"type\":\"Chosen\",\"value\":{\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"filter\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryHost.codec

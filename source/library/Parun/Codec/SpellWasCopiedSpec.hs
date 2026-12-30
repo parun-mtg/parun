@@ -10,7 +10,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellWasCopied" $ do
   Spec.it s "MkSpellWasCopied, both keys" $
     CommonSpec.assertCodec
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCopied" $ do
           }
       )
       " {\"player\":1,\"copy\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCopied.codec

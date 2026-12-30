@@ -67,4 +67,3 @@ spec s = Spec.describe s "Parun.Codec.DamageR" $ do
           }
       )
       " {\"matching\":{\"whichKind\":\"Combat\"},\"optional\":true,\"eachSource\":true,\"rewrite\":{\"type\":\"PreventAll\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DamageR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

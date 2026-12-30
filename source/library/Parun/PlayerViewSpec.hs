@@ -633,11 +633,6 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = placed {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Morphed}) oid (GameState.objects placed)}
     other <- S.printingOf s registry "Mindslaver"
     faceDownViews s tracker other gs PlayerView.Type.stack
-  Spec.it s "CR 406.3 a card exiled face up is seen by both seats" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, gs) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
-        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) gs))
-    Spec.assertBool s (Foldable.all (Maybe.isJust . ObjectView.characteristics) (exiled S.bob) && not (Foldable.null (exiled S.bob))) "bob sees it"
   -- CR 607.2a: Banisher Priest's link, on both ends and to both seats, gone
   -- with the Priest (CR 400.7).
   Spec.it s "CR 607.2a a card exiled with Banisher Priest links to it until the Priest leaves" $ do

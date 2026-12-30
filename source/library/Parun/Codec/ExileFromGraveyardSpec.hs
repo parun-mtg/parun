@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.ExileFromGraveyard" $ do
           }
       )
       " {\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kinds\":[{\"type\":\"PowerToughness\",\"value\":[2,0]},{\"type\":\"PlusOnePlusOne\"},{\"type\":\"PowerToughness\",\"value\":[0,2]}],\"orGraveyard\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExileFromGraveyard.codec

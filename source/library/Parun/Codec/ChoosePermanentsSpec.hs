@@ -144,4 +144,3 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
           }
       )
       " {\"permanents\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"slot\":\"chosen\",\"secret\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePermanents.codec

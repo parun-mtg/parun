@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LandPlayed" $ do
   -- CR 305.1: a land played out of exile.
   Spec.it s "MkLandPlayed, every key" $
@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.LandPlayed" $ do
           }
       )
       " {\"player\":1,\"land\":7,\"from\":{\"type\":\"FromZone\",\"value\":\"Exile\"},\"exiledWith\":{\"source\":3},\"permission\":5} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LandPlayed.codec

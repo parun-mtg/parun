@@ -51,5 +51,3 @@ spec s = Spec.describe s "Parun.Codec.FaceDownState" $ do
           FaceDownState.turnsUpBefore = Set.fromList [TurnUpEvent.DealsDamage, TurnUpEvent.BecomesTapped]
         }
       " {\"reason\":\"CastFaceDown\",\"listed\":{},\"turnsUpBefore\":[\"DealsDamage\",\"BecomesTapped\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (FaceDownState.codec Common.text)

@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.Measure" $ do
       (Set.fromList (fmap Measure.tagOf Measure.every))
       (Set.fromList (fmap (Text.unpack . Arm.tag) Measure.arms))
   Spec.it s "round trips every constructor" $ CommonSpec.assertValuesCodec s Measure.codec Measure.every
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Measure.codec

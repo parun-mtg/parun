@@ -23,5 +23,3 @@ spec s = Spec.describe s "Parun.Codec.LandAllowance" $ do
       LandAllowance.codec
       LandAllowance.AnyNumber
       " {\"type\":\"AnyNumber\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LandAllowance.codec

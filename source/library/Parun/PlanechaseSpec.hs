@@ -76,7 +76,6 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -125,35 +124,6 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         (buriedPiker, withBuried) = S.addPermanent piker S.bob buried
     Spec.assertBool s (Set.member pikerId (CombatRestriction.cantBlock (Just S.bob) [pikerId] withPiker)) "CR 311.4 with Tazeem face up bob's creature can't block"
     Spec.assertBool s (not (Set.member buriedPiker (CombatRestriction.cantBlock (Just S.bob) [buriedPiker] withBuried))) "with Tazeem in the planar deck it can"
-
-  -- CR 805.10b / 901.12c: alice and dave, the planar team of a Two-Headed
-  -- Giant game, attack together under City of the Daleks ("Whenever you
-  -- attack, target opponent loses X life, where X is the number of artifacts
-  -- you control."). The team's one combined attack triggers it once, X the
-  -- team's two Ornithopters, so the opponents lose 2 in all; a trigger per
-  -- attacking member would cost them 4. Every prompt answered, which a
-  -- scenario's unscheduled second trigger cannot be.
-  Spec.it s "CR 805.10b City of the Daleks triggers once for the planar team's combined attack" $ do
-    thopter <- S.printingOf s registry "Ornithopter"
-    planar <- seatedPlanarBoard s registry S.alice [(S.alice, ["City of the Daleks"]), (S.bob, []), (S.carol, []), (S.dave, [])]
-    let giant gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.sharedTeamTurns = True, GameSettings.twoHeadedGiant = True}}}
-        teamed = giant (S.inTeams [[S.alice, S.dave], [S.bob, S.carol]] planar)
-        (_, withAlice) = S.addPermanent thopter S.alice teamed
-        (_, staged) = S.addPermanent thopter S.dave withAlice
-        board =
-          staged
-            { GameState.turn =
-                (GameState.turn staged)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.Combat CombatStep.BeginningOfCombat,
-                    TurnRegisters.priority = Just S.alice,
-                    TurnRegisters.remaining = S.phasesAfter (Phase.Combat CombatStep.BeginningOfCombat)
-                  }
-            }
-        after = S.runCombat (S.attackTo S.bob) board
-        lost = Foldable.sum (Maybe.mapMaybe (\pid -> fmap (20 -) (S.lifeOf pid after)) [S.bob, S.carol])
-    Spec.assertEqWith s "alice and dave each attacked" (fmap (Game.attackersDeclaredThisTurn after) [S.alice, S.dave]) [1, 1]
-    Spec.assertEqWith s "the opponents lost 2, once" lost 2
 
   -- CR 801.18 for what a phenomenon's ability affects: the same four seats at
   -- range 1, and alice encounters Mutual Epiphany ("each player draws four

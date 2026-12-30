@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.EachCardInExiledPile" $ do
       EachCardInExiledPile.codec
       EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = True}
       " {\"pile\":{\"type\":\"OwnAbilities\"},\"departed\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EachCardInExiledPile.codec

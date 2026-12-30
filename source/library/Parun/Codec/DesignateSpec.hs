@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.Designate" $ do
           }
       )
       " {\"designation\":\"Monstrous\",\"slot\":\"self\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Designate.codec

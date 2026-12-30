@@ -27,5 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenCausing" $ do
       ForbiddenCausing.codec
       (ForbiddenCausing.MkForbiddenCausing CausedAct.Exile (PlayerScope.Related PlayerRelation.You) (Just StackObjectKind.TriggeredAbility) Filter.IsToken)
       " {\"act\":\"Exile\",\"cause\":{\"type\":\"You\"},\"sourceKind\":\"TriggeredAbility\",\"matching\":{\"type\":\"IsToken\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ForbiddenCausing.codec

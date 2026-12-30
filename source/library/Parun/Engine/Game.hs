@@ -1901,7 +1901,7 @@ resolveFace mName card = case mName of
   Nothing -> Card.combined card
   -- A name that does not resolve falls back to the combined view rather than
   -- failing. Every writer stores a name read from this card's own faces, which
-  -- Parun.EffectLintSpec's "a card's face names are pairwise distinct" makes unique,
+  -- Parun.EffectLintSpec's "no two cards own one name" makes unique,
   -- but for the card's FUSED view's, which the arm below is for, and a copy
   -- stamp's half, which resolveFaceFor answers before asking this.
   Just n -> case Card.faceNamed n card of

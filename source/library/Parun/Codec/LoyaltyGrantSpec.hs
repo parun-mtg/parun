@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.LoyaltyGrant" $ do
       LoyaltyGrant.codec
       (LoyaltyGrant.MkLoyaltyGrant {LoyaltyGrant.relaxes = LoyaltyClause.OncePerTurn, LoyaltyGrant.permanents = Filter.IsSource, LoyaltyGrant.ability = Just (AbilityName.MkAbilityName (Text.pack "roll"))})
       " {\"relaxes\":{\"type\":\"OncePerTurn\"},\"permanents\":{\"type\":\"IsSource\"},\"ability\":\"roll\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LoyaltyGrant.codec

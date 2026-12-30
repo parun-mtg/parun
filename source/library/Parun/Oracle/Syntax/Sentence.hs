@@ -54,9 +54,12 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotCount as SlotCount
+import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Zone as Zone
@@ -375,16 +378,22 @@ overall g =
       match es = case SharedAmount.unbind es of
         Just (q, counting) -> fmap ((,) q) (traverse (unscale q) counting)
         Nothing -> do
-          q <- Maybe.listToMaybe es >>= \e -> Monad.mplus (Maybe.listToMaybe (amount e)) (resizing e)
+          q <- Maybe.listToMaybe es >>= Maybe.listToMaybe . amount
           let one = case q of
                 Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal _) n)) -> n
                 _ -> q
           fmap ((,) one) (traverse (unscale one) es)
-      resizing e = case e of
-        Effect.ModifyTarget m | Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) <- ModifyTarget.modification m -> fmap snd (Count.unresized (p, t))
-        _ -> Nothing
       amount :: Effect -> [Quantity.Quantity]
-      amount = Const.getConst . SharedAmount.amounts (Const.Const . pure)
+      amount e = case e of
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> foldMap (pure . snd) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c))
+        Effect.TakeExtraTurn x -> [TakeExtraTurn.count x]
+        _ -> Const.getConst (SharedAmount.amounts (Const.Const . pure) e)
+      -- "For each five counters removed this way".
+      batched =
+        Grammar.embed
+          (\(n, q) -> Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = q, Quotient.divisor = Quantity.Literal n}))
+          (\q -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient _ m (Quantity.Literal n))) -> Just (n, m); _ -> Nothing)
+          (Grammar.both (Grammar.after Number.several " ") (Grammar.after (Count.counting Oracle.Filter.Plural) ", "))
       unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing}
       -- "That player" is none of several counted, but whoever was named before
       -- any objects are.
@@ -393,7 +402,7 @@ overall g =
         _ -> False
       nobody s = s {Scope.person = Nothing}
       body among = Reference.supposing (if among then nobody . unnamed else unnamed) g
-      each = Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents]
+      each = Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents, batched]
       of_ among = Grammar.both (Grammar.before "for each " (Grammar.admitting (const ((== among) . crowd)) each)) (body among)
    in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.choice (fmap of_ [False, True]))
 
@@ -406,7 +415,10 @@ scale q e =
         Quantity.Literal k | k > 1 -> Just (Count.times k q)
         _ -> Nothing
    in case e of
-        Effect.ModifyTarget m | Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) <- ModifyTarget.modification m -> fmap (\(power, toughness) -> Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness power toughness)}) (Count.resized id ((p, t), q))
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> do
+          (p, t) <- Count.resized id ((ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), q)
+          Just (Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)})
+        Effect.TakeExtraTurn x -> fmap (\n -> Effect.TakeExtraTurn x {TakeExtraTurn.count = n}) (times (TakeExtraTurn.count x))
         _ -> Monad.guard (scalable e) *> SharedAmount.amounts times e
 
 unscale :: Quantity.Quantity -> Effect -> Maybe Effect
@@ -415,7 +427,10 @@ unscale q e =
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) m)) | m == q -> Just (Quantity.Literal k)
         _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
    in case e of
-        Effect.ModifyTarget m | Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) <- ModifyTarget.modification m -> Count.unresized (p, t) >>= \((power, toughness), n) -> Monad.guard (n == q) *> Just (Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness power toughness)})
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> do
+          ((p, t), n) <- Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)
+          Monad.guard (n == q) *> Just (Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)})
+        Effect.TakeExtraTurn x -> fmap (\n -> Effect.TakeExtraTurn x {TakeExtraTurn.count = n}) (once (TakeExtraTurn.count x))
         _ -> Monad.guard (scalable e) *> SharedAmount.amounts once e
 
 scalable :: Effect -> Bool

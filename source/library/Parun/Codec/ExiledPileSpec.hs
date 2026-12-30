@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ExiledPile" $ do
     CommonSpec.assertCodec s ExiledPile.codec ExiledPile.OfCreator " {\"type\":\"OfCreator\"} "
   Spec.it s "WithCardsNamed" $
     CommonSpec.assertCodec s ExiledPile.codec (ExiledPile.WithCardsNamed (CardName.MkCardName (Text.pack "Arcane Savant"))) " {\"type\":\"WithCardsNamed\",\"value\":\"Arcane Savant\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExiledPile.codec

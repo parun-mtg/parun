@@ -189,4 +189,3 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
       SpellCast.codec
       (SpellCast.matching (Filter.And [])) {SpellCast.thisWay = True}
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"thisWay\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellCast.codec

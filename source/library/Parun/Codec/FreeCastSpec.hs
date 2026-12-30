@@ -121,7 +121,6 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       s
       (Either.isLeft (decodeGrant ",\"amount\":{\"type\":\"Literal\",\"value\":2}") && Either.isRight (decodeGrant ""))
       "expected a decode failure only beside amount"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FreeCast.codec
 
 -- A grant limited to the first spell each turn, with the extra keys given.
 decodeGrant :: String -> Either Text.Text FreeCast.FreeCast

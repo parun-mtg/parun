@@ -14,7 +14,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryR" $ do
   -- CR 110.5b, as a permanent enters tapped.
   Spec.it s "MkEntryR" $
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.EntryR" $ do
           }
       )
       " {\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"Tapped\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EntryR.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

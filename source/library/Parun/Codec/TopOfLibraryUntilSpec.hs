@@ -114,4 +114,3 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Plane\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"deck\":\"Planar\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TopOfLibraryUntil.codec

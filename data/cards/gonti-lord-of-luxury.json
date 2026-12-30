@@ -88,6 +88,15 @@
                         }
                       },
                       {
+                        "type": "GrantLookAtExiled",
+                        "value": {
+                          "cards": {
+                            "type": "InSlot",
+                            "value": "exiled"
+                          }
+                        }
+                      },
+                      {
                         "type": "MoveToZone",
                         "value": {
                           "placement": {
@@ -99,15 +108,6 @@
                             "value": "looked"
                           },
                           "zone": "Library"
-                        }
-                      },
-                      {
-                        "type": "GrantLookAtExiled",
-                        "value": {
-                          "cards": {
-                            "type": "InSlot",
-                            "value": "exiled"
-                          }
                         }
                       },
                       {

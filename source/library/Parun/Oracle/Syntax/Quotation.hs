@@ -11,6 +11,7 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -35,23 +36,28 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -63,6 +69,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -209,10 +216,13 @@ activated payload =
 -- when.
 activatedBeside :: Grammar a -> Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability, a)
 activatedBeside beside payload =
-  let make ((c, m), (x, (who, rs))) = ((costing c m) {ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
-      match (a, x) = ((ActivatedAbility.cost a, ActivatedAbility.modal a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
+  let make (((c, m), number), (x, (who, rs))) = ((costing c m) {ActivatedAbility.definedX = number, ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
+      match (a, x) = (((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.definedX a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
+      pile = AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
+      -- What X is where the ability says so after what it does (CR 107.3c).
+      defined = Grammar.choice (Grammar.exactly "" Nothing : fmap (\words_ -> Grammar.exactly (" X is the mana value of " <> words_ <> ".") (Just DefinedX.MkDefinedX {DefinedX.quantity = Quantity.AgainstExiledPile pile, DefinedX.choice = Nothing})) ["the exiled card", "that card"])
       checked (a, x) = Monad.guard (fst (make (match (a, x))) == a) *> Just (match (a, x))
-   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Befalling.about [Target.selfSlot] Cost.cost))) ": ") payload) (Grammar.both beside activating))
+   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Befalling.about [Target.selfSlot] Cost.cost))) ": ") payload) defined) (Grammar.both beside activating))
 
 -- | Who may activate it (CR 602.2) and when.
 activating :: Grammar (Activator.Activator, [ActivationRestriction.ActivationRestriction])
@@ -321,8 +331,24 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = Set.union zones (homes gate m), TriggeredAbility.limit = limit}
-      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), Set.difference (TriggeredAbility.functionsFrom t) (homes (TriggeredAbility.intervening t) (TriggeredAbility.modal t))), TriggeredAbility.modal t), TriggeredAbility.limit t)
+  let make ((((c, gate), zones), said), limit) = let m = parted limit said in (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = Set.union zones (homes gate m), TriggeredAbility.limit = limit}
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), Set.difference (TriggeredAbility.functionsFrom t) (homes (TriggeredAbility.intervening t) (TriggeredAbility.modal t))), joined (TriggeredAbility.limit t) (TriggeredAbility.modal t)), TriggeredAbility.limit t)
+      -- "Do this" is to cast the spell, not what becomes of it, which is done though
+      -- none was cast: the offer is a clause of its own.
+      parted limit m = case (limit, single m) of
+        (TriggerLimit.PerTurn (SpentOn.TakingInstruction _), Just (x, [c])) | o : rest@(_ : _) <- Foldable.toList (Clause.effects c), offers o, plainly c -> clausal m x [c {Clause.effects = Seq.singleton o}, c {Clause.effects = Seq.fromList rest}]
+        _ -> m
+      joined limit m = case (limit, single m) of
+        (TriggerLimit.PerTurn (SpentOn.TakingInstruction _), Just (x, [c, d])) | [o] <- Foldable.toList (Clause.effects c), offers o, plainly c, plainly d -> clausal m x [c {Clause.effects = Clause.effects c <> Clause.effects d}]
+        _ -> m
+      single m = case Foldable.toList (Modal.modes m) of
+        [x] -> Just (x, Foldable.toList (Mode.clauses x))
+        _ -> Nothing
+      clausal m x cs = m {Modal.modes = Seq.singleton x {Mode.clauses = Seq.fromList cs}}
+      plainly c = Clause.optionality c == Optionality.Mandatory && Maybe.isNothing (Clause.payGate c) && Maybe.isNothing (Clause.condition c) && Maybe.isNothing (Clause.ifTaken c)
+      offers e = case e of
+        Effect.OfferCast o -> OfferCast.optionality o == CastObligation.Optional
+        _ -> False
       -- Where a condition (CR 113.6b), or an offer to cast it (CR 113.6m), has the
       -- source be.
       homes gate m = Set.union (Foldable.fold (gate >>= whence)) (if Foldable.any (Foldable.any (Foldable.any offersSource . Clause.effects) . Mode.clauses) (Modal.modes m) then Set.singleton Zone.Graveyard else Set.empty)
@@ -339,8 +365,11 @@ triggered payload =
       ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
       -- "Do this" is of the first instruction, which may be declined (CR 603.2h).
       declinable t = case TriggeredAbility.limit t of
-        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Foldable.all (Foldable.any (\c -> Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c)) . take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Foldable.all (Foldable.any (\c -> Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c) || Foldable.any offers (sole c)) . take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
         _ -> True
+      sole c = case Foldable.toList (Clause.effects c) of
+        [e] -> Just e
+        _ -> Nothing
       whole = Grammar.admitting (\_ t -> ungated t && declinable t) (Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited))
       beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) Trigger.condition)) " during your turn, ") payload) limited))
       theirs =

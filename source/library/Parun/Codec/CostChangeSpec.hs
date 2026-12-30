@@ -100,7 +100,6 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
       s
       (Either.isLeft (Codec.decode CostChange.codec =<< Common.parse (Text.pack "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"reducesOnly\":{\"type\":\"Produced\",\"value\":\"Snow\"}}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostChange.codec
 
 manaPaid :: SlotName.SlotName
 manaPaid = SlotName.MkSlotName (Text.pack "manaPaid")

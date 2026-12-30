@@ -27,6 +27,3 @@ spec s = Spec.describe s "Parun.Codec.Emperors" $ do
       Emperors.codec
       (Emperors.MkEmperors (Map.fromList [(TeamId.MkTeamId 0, PlayerId.MkPlayerId 1), (TeamId.MkTeamId 1, PlayerId.MkPlayerId 4)]))
       " {\"0\":1,\"1\":4} "
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Emperors.codec

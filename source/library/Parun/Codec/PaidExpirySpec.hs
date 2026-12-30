@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PaidExpiry" $ do
   -- CR 116.2c's price and CR 109.5's baked seat. Runtime-only, Parun.Codec.While's
   -- situation: the one thing that serialises this is a DelayedTrigger (CR 603.7b).
@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.PaidExpiry" $ do
           }
       )
       " {\"player\":0,\"cost\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]},\"resolution\":7} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Codec.codec

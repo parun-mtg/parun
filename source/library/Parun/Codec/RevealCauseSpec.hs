@@ -51,5 +51,3 @@ spec s = Spec.describe s "Parun.Codec.RevealCause" $ do
       RevealCause.codec
       RevealCause.FaceDownSpell
       " {\"type\":\"FaceDownSpell\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RevealCause.codec

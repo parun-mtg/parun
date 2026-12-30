@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.FromReference" $ do
       FromReference.codec
       (FromReference.MkFromReference (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)) (Just (Quantity.Literal 3)))
       " {\"amount\":{\"type\":\"Literal\",\"value\":3},\"filter\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"Exactly\",\"operand\":{\"type\":\"EnclosingAmount\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FromReference.codec

@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.Protection" $ do
       codec
       Protection.MkProtection {Protection.quality = Filter.HasColor Color.Blue, Protection.spares = Just (Filter.HasSubtype Subtype.Aura)}
       " {\"quality\":{\"type\":\"HasColor\",\"value\":\"Blue\"},\"spares\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

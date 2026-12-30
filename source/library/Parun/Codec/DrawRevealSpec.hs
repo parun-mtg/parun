@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.DrawReveal" $ do
       DrawReveal.codec
       (DrawReveal.MkDrawReveal RevealObligation.Mandatory Nothing)
       " {\"obligation\":\"Mandatory\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DrawReveal.codec

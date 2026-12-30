@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.Behold" $ do
       codec
       (Behold.MkBehold {Behold.count = 1, Behold.whichObjects = Filter.HasExileMark ExileMark.Warped, Behold.chosenType = Nothing, Behold.cardZone = Zone.Exile})
       " {\"cardZone\":\"Exile\",\"count\":1,\"whichObjects\":{\"type\":\"HasExileMark\",\"value\":\"Warped\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

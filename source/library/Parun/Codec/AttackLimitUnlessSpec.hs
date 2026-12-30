@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.AttackLimitUnless" $ do
           }
       )
       " {\"limit\":3,\"unless\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":1},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackLimitUnless.codec

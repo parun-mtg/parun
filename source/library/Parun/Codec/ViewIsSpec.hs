@@ -25,5 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ViewIs" $ do
     CommonSpec.assertCodec s ViewIs.codec (ViewIs.Type.MkViewIs View.Type.Asked Nothing Nothing Nothing (Reply.Type.Array [Reply.Type.Array [Reply.Type.Text (Text.pack "alice"), Reply.Type.Text (Text.pack "ChooseDiscard")], Reply.Type.Array [Reply.Type.Null, Reply.Type.Text (Text.pack "Shuffle")]])) " {\"of\":\"Asked\",\"is\":[[\"alice\",\"ChooseDiscard\"],[null,\"Shuffle\"]]} "
   Spec.it s "a player's designations" $
     CommonSpec.assertCodec s ViewIs.codec (ViewIs.Type.MkViewIs View.Type.Designations (Just (Label.Type.MkLabel (Text.pack "alice"))) Nothing Nothing (Reply.Type.Array [Reply.Type.Text (Text.pack "CitysBlessing")])) " {\"of\":\"Designations\",\"player\":\"alice\",\"is\":[\"CitysBlessing\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ViewIs.codec

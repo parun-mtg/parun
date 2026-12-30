@@ -41,7 +41,7 @@ spec s = Spec.describe s "Parun.Json.Pair" $ do
       Spec.assertEq s (Zepto.parseMaybe (Pair.decode p) (Text.pack "\"a\"::1")) Nothing
 
     Spec.it s "fails with missing value" $ do
-      Spec.assertEq s (Zepto.parseMaybe (Pair.decode p) (Text.pack ":1")) Nothing
+      Spec.assertEq s (Zepto.parseMaybe (Pair.decode p) (Text.pack "\"a\":")) Nothing
 
   Spec.describe s "encode" $ do
     let b = Builder.integerDec

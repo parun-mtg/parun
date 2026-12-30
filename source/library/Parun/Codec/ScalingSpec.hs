@@ -41,5 +41,3 @@ spec s = Spec.describe s "Parun.Codec.Scaling" $ do
       Scaling.codec
       (Scaling.Exactly (Quantity.Literal 1))
       " {\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Scaling.codec

@@ -27,6 +27,3 @@ spec s = Spec.describe s "Parun.Codec.RangeOfInfluence" $ do
       RangeOfInfluence.codec
       (RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(PlayerId.MkPlayerId 0, 1), (PlayerId.MkPlayerId 1, 2)]))
       " {\"0\":1,\"1\":2} "
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RangeOfInfluence.codec

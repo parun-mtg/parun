@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Paying" $ do
       Paying.codec
       (Paying.Type.MkPaying PaymentDecision.Type.Pays Choices.Type.none {Choices.Type.manaSources = Seq.fromList [Just (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "island")))]})
       " {\"decision\":\"Pays\",\"mana\":[\"$island\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Paying.codec

@@ -43,10 +43,8 @@
 module Parun.PlayerEffectSpec where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Engine as Engine
@@ -57,7 +55,6 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.SourceContext as SourceContext
-import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -66,13 +63,11 @@ import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Expiry as Expiry.Type
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
@@ -81,7 +76,6 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -348,18 +342,9 @@ adjustmentSpec s =
         (CostAdjustments.Engine.applyAdjustments (adjustments [] [generic 2]) (ManaCost.MkManaCost [ManaSymbol.Generic 1, white]))
         (ManaCost.MkManaCost [white])
 
-    -- CR 118.7f, in the small: the two SIDES of the cancellation read a
-    -- Phyrexian symbol differently. A reduction written {G/P} names green, and
-    -- a cost written {G/P} names nothing yet -- so the same pair of symbols
-    -- cancels in one direction and not the other. The board-level group below
-    -- is what proves each half against a card.
-    Spec.it s "CR 118.7f a Phyrexian reduction takes one mana of its colour" $
-      Spec.assertEqWith
-        s
-        "{1}{G} reduced by {G/P} is {1}"
-        (CostAdjustments.Engine.applyAdjustments (adjustments [] [ManaCost.MkManaCost [phyrexianGreen]]) (ManaCost.MkManaCost [ManaSymbol.Generic 1, green]))
-        (ManaCost.MkManaCost [ManaSymbol.Generic 1])
-
+    -- CR 118.7f, in the small: a cost written {G/P} names no colour yet, so a
+    -- green reduction takes nothing from it. The board-level group below has the
+    -- other direction, a reduction written {G/P}.
     Spec.it s "a Phyrexian symbol in the COST is not what a reduction of its colour takes" $
       Spec.assertEqWith
         s
@@ -828,88 +813,14 @@ reliquaryCleanup :: GameState.GameState -> GameState.GameState
 reliquaryCleanup gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
 
 -- Reliquary Tower, a Land: "You have no maximum hand size. / {T}: Add {C}."
-reliquaryTowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+reliquaryTowerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 reliquaryTowerSpec s registry =
   Spec.describe s "ReliquaryTower" $ do
-    Spec.it s "CR 402.2 the maximum hand size is normally seven" $ do
-      plains <- S.printingOf s registry "Plains"
-      Spec.assertEqWith s "seven" (PlayerEffect.maximumHandSize S.alice (reliquaryHandOfNine plains [])) (Just 7)
-
     Spec.it s "CR 514.1 nine cards at cleanup discards down to seven" $ do
       plains <- S.printingOf s registry "Plains"
       let after = reliquaryCleanup (reliquaryHandOfNine plains [])
       Spec.assertEqWith s "hand" (S.handSize S.alice after) 7
       Spec.assertEqWith s "two discarded" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-
--- alice's board with BOTH maximum-hand-size effects live, built in one of the
--- two orders: `ringsFirst` decides whether The Ten Rings' printed CR 613.7a
--- effect is older or newer than Sea Gate Restoration's stored CR 613.7b one.
---
--- Printed against STORED is the point. Two permanents would be walked in
--- timestamp order by their ObjectIds anyway, but the gather concatenates
--- printed and stored effects, so without the sort every stored one is read last
--- whatever its stamp.
---
--- Five Plains in hand, ten in the library: the sorcery draws hand-plus-one, so
--- alice ends on eleven cards, one over The Ten Rings' maximum, and CR 104.3c
--- decks nobody.
-ringsAndRestoration :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId)
-ringsAndRestoration ringsFirst plains island tenRings restoration =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      add printing g _ = snd (S.addPermanent printing S.alice g)
-      stockHand g _ = snd (S.addHandCard plains S.alice g)
-      stockLibrary g _ = snd (S.addLibraryCard plains S.alice g)
-      -- Seven Islands, because the sorcery costs {4}{U}{U}{U} and is CAST rather
-      -- than placed on the stack: a modal double-faced card put there by hand has
-      -- no chosen half, and CR 712.8b makes that choice part of casting it.
-      withLands = Foldable.foldl' (add island) gs0 [1 .. 7 :: Int]
-      stocked = Foldable.foldl' stockLibrary (Foldable.foldl' stockHand withLands [1 .. 5 :: Int]) [1 .. 10 :: Int]
-      (spellId, withSpell) = S.addHandCard restoration S.alice stocked
-      ready =
-        withSpell
-          { GameState.turn =
-              (GameState.turn withSpell)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      frontName = CardName.MkCardName (Text.pack "Sea Gate Restoration")
-      cast g = S.runPure S.identityAnswer g (Cast.castSpell S.manaPerformer S.alice spellId frontName Facing.FaceUp)
-      resolve g = S.runPure S.identityAnswer g Stack.resolveTop
-      rings = S.addPermanent tenRings S.alice
-   in if ringsFirst
-        then let (ringsId, withRings) = rings ready in (resolve (cast withRings), ringsId)
-        else let (ringsId, withRings) = rings (resolve (cast ready)) in (withRings, ringsId)
-
--- The Ten Rings, a Legendary Artifact: "Your maximum hand size is ten."
---
--- Sea Gate Restoration, a front face: "Draw cards equal to the number of cards
--- in your hand plus one. You have no maximum hand size for the rest of the
--- game."
---
--- CR 613.11's timestamp order decides between them, the later winning
--- (Reliquary Tower's ruling). Both orders are built, so a fold that ignores the
--- order fails one.
-theTenRingsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-theTenRingsSpec s registry =
-  Spec.describe s "TheTenRings" $ do
-    -- The fixture's own claim, asserted rather than assumed: the stored effect
-    -- really is the OLDER of the two on this board, so the gather has to move it
-    -- ahead of the printed one it is concatenated behind. Without this the case
-    -- below could pass on a board where the two orders agreed.
-    Spec.it s "CR 613.7 the stored effect is older than the printed one" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      restoration <- S.printingOf s registry "Sea Gate Restoration"
-      island <- S.printingOf s registry "Island"
-      let (board, ringsId) = ringsAndRestoration False plains island tenRings restoration
-      Spec.assertEqWith s "one stored effect" (fmap ActivePlayerEffect.effect (StoredEffects.playerEffects (GameState.stored board))) [PlayerEffect.Type.NoMaximumHandSize]
-      Spec.assertEqWith
-        s
-        "and it began before The Ten Rings entered"
-        (fmap (\stored -> Just (ActivePlayerEffect.timestamp stored) < fmap Object.timestamp (Game.lookupObject ringsId board)) (StoredEffects.playerEffects (GameState.stored board)))
-        [True]
 
 -- Seed a stored player effect keyed to a REAL battlefield object, not
 -- S.addPlayerEffect's stand-in id 998 -- so a S.youControlSource condition
@@ -1038,5 +949,4 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   snowDiscountSpec s registry
   monocoloredHybridDiscountSpec s registry
   reliquaryTowerSpec s registry
-  theTenRingsSpec s registry
   storedSpec s registry

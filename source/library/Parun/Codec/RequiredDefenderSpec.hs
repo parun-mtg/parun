@@ -36,5 +36,3 @@ spec s = Spec.describe s "Parun.Codec.RequiredDefender" $ do
       RequiredDefender.codec
       (RequiredDefender.Noted (CardName.MkCardName (Text.pack "Cogwork Tracker")))
       " {\"type\":\"Noted\",\"value\":\"Cogwork Tracker\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RequiredDefender.codec

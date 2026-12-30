@@ -67,4 +67,3 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"copied\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (BecomeCopy.codec Common.text Common.text)

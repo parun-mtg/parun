@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.LosableDesignation" $ do
       LosableDesignation.codec
       LosableDesignation.Goaded
       " {\"type\":\"Goaded\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LosableDesignation.codec

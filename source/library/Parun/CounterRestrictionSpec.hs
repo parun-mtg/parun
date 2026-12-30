@@ -16,7 +16,8 @@
 --
 -- What makes the cases discriminating:
 --
--- \* A PAIRED BOARD for every refusal, differing in that one permanent. An
+-- \* A PAIRED BOARD for every refusal, here or in
+--   data/scenarios/counter-restriction, differing in that one permanent. An
 --   absence passes for free on a board where the placement never happened.
 -- \* Melira's spell is aimed at a creature of alice's and at one of bob's, and
 --   her -1/-1 case is paired with a +1/+1 case on THE SAME creature.
@@ -94,39 +95,37 @@ solemnitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Regi
 solemnitySpec s registry = Spec.describe s "Solemnity" $ do
   let -- alice: two Forests and three Plains, a Goblin Piker (2/1) settled on the
       -- battlefield, and Battlegrowth ({G} instant: put a +1/+1 counter on target
-      -- creature) plus Agent's Toolkit ({1}{G}{U}, which ENTERS with four
-      -- counters) in hand. `enchanted` says whether Solemnity is on the
-      -- battlefield, and is the ONLY difference between the two boards.
+      -- creature) in hand; bob holds Prologue to Phyresis. `enchanted`
+      -- says whether Solemnity is on the battlefield, and is the ONLY difference
+      -- between the two boards.
       board enchanted = do
         forest <- S.printingOf s registry "Forest"
         island <- S.printingOf s registry "Island"
         plains <- S.printingOf s registry "Plains"
         piker <- S.printingOf s registry "Goblin Piker"
         battlegrowth <- S.printingOf s registry "Battlegrowth"
-        toolkit <- S.printingOf s registry "Agent's Toolkit"
         prologue <- S.printingOf s registry "Prologue to Phyresis"
         solemnity <- S.printingOf s registry "Solemnity"
-        let base = S.landsFor forest S.alice 2 (S.landsFor island S.alice 2 (S.landsFor island S.bob 2 (S.landsInPlay plains 3)))
+        let base = S.landsFor forest S.alice 2 (S.landsFor island S.bob 2 (S.landsInPlay plains 3))
             (target, g1) = S.addPermanent piker S.alice base
             (heldGrowth, g2) = S.addHandCard battlegrowth S.alice g1
-            (heldToolkit, g3) = S.addHandCard toolkit S.alice g2
-            (heldPrologue, g4) = S.addHandCard prologue S.bob g3
-            g5 = stock plains S.bob g4
-            g6 = if enchanted then snd (S.addPermanent solemnity S.alice g5) else g5
-        pure (target, heldGrowth, heldToolkit, heldPrologue, g6)
+            (heldPrologue, g3) = S.addHandCard prologue S.bob g2
+            g4 = stock plains S.bob g3
+            g5 = if enchanted then snd (S.addPermanent solemnity S.alice g4) else g4
+        pure (target, heldGrowth, heldPrologue, g5)
   -- THE HEADLINE, and the case this unit exists for. CR 101.2: Battlegrowth
   -- "allows or directs" a counter onto the creature and Solemnity says it can't
   -- happen, so the "can't" takes precedence. The power and toughness are asserted
   -- beside the tally because CR 613.4c would otherwise show a counter that was
   -- written and then ignored.
   Spec.it s "CR 101.2 a +1/+1 counter can't be put on a creature" $ do
-    (target, heldGrowth, _, _, ready) <- board True
+    (target, heldGrowth, _, ready) <- board True
     let after = S.runPure (aiming target) ready (S.cast S.alice heldGrowth >> Stack.resolveTop)
     Spec.assertEqWith s "no counter, and the creature is still the 2/1 it was printed" (seenOn CounterKind.PlusOnePlusOne target after) (0, Just 2, Just 1)
   -- The same board without the enchantment. Differs in exactly that one
   -- permanent, which is what makes the refusal above the enchantment's doing.
   Spec.it s "and the same spell on the same board without it puts one on" $ do
-    (target, heldGrowth, _, _, ready) <- board False
+    (target, heldGrowth, _, ready) <- board False
     let after = S.runPure (aiming target) ready (S.cast S.alice heldGrowth >> Stack.resolveTop)
     Spec.assertEqWith s "one counter, and CR 613.4c shows it" (seenOn CounterKind.PlusOnePlusOne target after) (1, Just 3, Just 2)
   -- The card's FIRST line, which is the PLAYER axis: Solemnity names every player
@@ -134,87 +133,71 @@ solemnitySpec s registry = Spec.describe s "Solemnity" $ do
   -- Phyresis ({1}{U} instant: target opponent gets a poison counter, draw a card)
   -- at alice.
   Spec.it s "CR 101.2 players can't get counters" $ do
-    (_, _, _, heldPrologue, ready) <- board True
+    (_, _, heldPrologue, ready) <- board True
     let after = S.runPure S.identityAnswer ready (S.cast S.bob heldPrologue >> Stack.resolveTop)
     Spec.assertEqWith s "no poison counter" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 0
 
 meliraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 meliraSpec s registry = Spec.describe s "Melira, Sylvok Outcast" $ do
-  let -- alice: four Swamps, two Forests, two Mountains and two Islands, a Goblin
-      -- Piker (2/1) of her own, and four spells in hand. bob: two Islands, a
-      -- Goblin Piker of his own, and a Prologue to Phyresis of his own. Both
-      -- libraries hold three Plains, since three of those spells draw.
-      -- `outcast` says whether alice controls Melira, and is the ONLY
-      -- difference between the two boards.
-      --
-      -- Harnessed Lightning shows the kind axis on the PLAYER side: Melira
-      -- names poison, so an energy counter must still land.
-      board outcast = do
+  let -- alice: Melira, four Swamps, two Forests, a Goblin Piker (2/1) of her own,
+      -- and two spells in hand. bob: two Islands, a Goblin Piker of his own, and a
+      -- Prologue to Phyresis. Both libraries hold three Plains, since two of those
+      -- spells draw. The same Prologue without Melira is
+      -- data/scenarios/counter-restriction/and-the-same-spell-on-the-same-board-without-it-gives-one.json.
+      board = do
         forest <- S.printingOf s registry "Forest"
         island <- S.printingOf s registry "Island"
-        mountain <- S.printingOf s registry "Mountain"
         plains <- S.printingOf s registry "Plains"
         swamp <- S.printingOf s registry "Swamp"
         piker <- S.printingOf s registry "Goblin Piker"
         infection <- S.printingOf s registry "Instill Infection"
         battlegrowth <- S.printingOf s registry "Battlegrowth"
         prologue <- S.printingOf s registry "Prologue to Phyresis"
-        lightning <- S.printingOf s registry "Harnessed Lightning"
         melira <- S.printingOf s registry "Melira, Sylvok Outcast"
         let base =
               S.landsFor forest S.alice 2
-                . S.landsFor island S.alice 2
-                . S.landsFor mountain S.alice 2
                 . S.landsFor island S.bob 2
                 $ S.landsInPlay swamp 4
             (mine, g1) = S.addPermanent piker S.alice base
             (theirs, g2) = S.addPermanent piker S.bob g1
             (heldInfection, g3) = S.addHandCard infection S.alice g2
             (heldGrowth, g4) = S.addHandCard battlegrowth S.alice g3
-            (heldLightning, g5) = S.addHandCard lightning S.alice g4
-            (myPrologue, g6) = S.addHandCard prologue S.alice g5
-            (theirPrologue, g7) = S.addHandCard prologue S.bob g6
-            g8 = stock plains S.alice (stock plains S.bob g7)
-            g9 = if outcast then snd (S.addPermanent melira S.alice g8) else g8
-        pure ((mine, theirs), (heldInfection, heldGrowth, heldLightning, myPrologue, theirPrologue), g9)
+            (theirPrologue, g5) = S.addHandCard prologue S.bob g4
+            g6 = snd (S.addPermanent melira S.alice (stock plains S.alice (stock plains S.bob g5)))
+        pure ((mine, theirs), (heldInfection, heldGrowth, theirPrologue), g6)
   -- THE KIND SCOPING, as a pair of casts on ONE board and ONE creature. A
   -- prohibition that ignored Parun.Types.CounterRestriction's kind field would
   -- refuse both.
   Spec.it s "CR 101.2 a -1/-1 counter can't be put on a creature you control" $ do
-    ((mine, _), (heldInfection, _, _, _, _), ready) <- board True
+    ((mine, _), (heldInfection, _, _), ready) <- board
     let after = S.runPure (aiming mine) ready (S.cast S.alice heldInfection >> Stack.resolveTop)
     Spec.assertEqWith s "no -1/-1 counter, and the creature is still the 2/1 it was printed" (seenOn CounterKind.MinusOneMinusOne mine after) (0, Just 2, Just 1)
   Spec.it s "while a +1/+1 counter on that same creature still lands" $ do
-    ((mine, _), (_, heldGrowth, _, _, _), ready) <- board True
+    ((mine, _), (_, heldGrowth, _), ready) <- board
     let after = S.runPure (aiming mine) ready (S.cast S.alice heldGrowth >> Stack.resolveTop)
     Spec.assertEqWith s "one +1/+1 counter, and CR 613.4c shows it" (seenOn CounterKind.PlusOnePlusOne mine after) (1, Just 3, Just 2)
   -- THE CONTROLLER SCOPING. The same spell, the same board, a creature bob
   -- controls: "creatures YOU control" is a filter and not a wipe.
   Spec.it s "CR 101.2 a -1/-1 counter still lands on a creature an opponent controls" $ do
-    ((_, theirs), (heldInfection, _, _, _, _), ready) <- board True
+    ((_, theirs), (heldInfection, _, _), ready) <- board
     let after = S.runPure (aiming theirs) ready (S.cast S.alice heldInfection >> Stack.resolveTop)
     Spec.assertEqWith s "one -1/-1 counter, and CR 613.4c shows it" (seenOn CounterKind.MinusOneMinusOne theirs after) (1, Just 1, Just 0)
   -- The card's FIRST line, on the player axis, and the same two scopings again:
   -- Melira names one player ("you") and one kind (poison).
   Spec.it s "CR 101.2 you can't get poison counters" $ do
-    ((_, _), (_, _, _, _, theirPrologue), ready) <- board True
+    ((_, _), (_, _, theirPrologue), ready) <- board
     let after = S.runPure S.identityAnswer ready (S.cast S.bob theirPrologue >> Stack.resolveTop)
     Spec.assertEqWith s "Melira's controller got none" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 0
-  Spec.it s "and the same spell on the same board without her gives one" $ do
-    ((_, _), (_, _, _, _, theirPrologue), ready) <- board False
-    let after = S.runPure S.identityAnswer ready (S.cast S.bob theirPrologue >> Stack.resolveTop)
-    Spec.assertEqWith s "one poison counter" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 1
 
 moveSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 moveSpec s registry = Spec.describe s "CR 122.5 moving a counter" $ do
   let -- Agent's Toolkit ("whenever a creature you control enters, you may move a
       -- counter from this artifact onto that creature") already on the
       -- battlefield bearing ONE +1/+1 counter, alice holding a Goblin Piker to
-      -- make a creature enter, and Solemnity present or not. The counter is
-      -- placed by the fixture rather than by the card's own entry line, because
-      -- Solemnity would refuse that placement too and both boards must start with
-      -- the same counter on the artifact.
-      board enchanted = do
+      -- make a creature enter, and Solemnity. The counter is placed by the fixture
+      -- rather than by the card's own entry line, because Solemnity would refuse
+      -- that placement too.
+      board = do
         forest <- S.printingOf s registry "Forest"
         mountain <- S.printingOf s registry "Mountain"
         plains <- S.printingOf s registry "Plains"
@@ -225,7 +208,7 @@ moveSpec s registry = Spec.describe s "CR 122.5 moving a counter" $ do
             (artifact, g1) = S.addPermanent toolkit S.alice base
             g2 = S.addCounter CounterKind.PlusOnePlusOne 1 artifact g1
             (heldPiker, g3) = S.addHandCard piker S.alice g2
-            g4 = if enchanted then snd (S.addPermanent solemnity S.alice g3) else g3
+            g4 = snd (S.addPermanent solemnity S.alice g3)
         pure (artifact, heldPiker, g4)
       -- Cast the creature, let it enter, then let the artifact's trigger reach
       -- the stack and resolve. settleForPriority is where CR 704's state-based
@@ -243,7 +226,7 @@ moveSpec s registry = Spec.describe s "CR 122.5 moving a counter" $ do
   -- IS REMOVED FROM or put onto anything". The counter staying on the artifact is
   -- the whole assertion; a gate at the placement alone would have taken it off.
   Spec.it s "a destination that can't have counters put onto it moves nothing" $ do
-    built <- board True
+    built <- board
     case play built of
       (artifact, Just entered, after) -> do
         Spec.assertEqWith s "the counter is still on the artifact, not removed from it" (S.counterOf CounterKind.PlusOnePlusOne artifact after) 1

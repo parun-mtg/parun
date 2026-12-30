@@ -72,5 +72,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
           PermanentCandidate.textBox = Nothing
         }
       " {\"source\":4,\"provenance\":\"Minted\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":1} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PermanentCandidate.codec

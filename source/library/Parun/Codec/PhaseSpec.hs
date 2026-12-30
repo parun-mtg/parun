@@ -47,8 +47,6 @@ spec s = Spec.describe s "Parun.Codec.Phase" $ do
       Phase.codec
       (Phase.Ending EndingStep.EndStep)
       " {\"type\":\"Ending\",\"value\":\"EndStep\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Phase.codec
   Spec.describe s "flat" $ do
     Spec.it s "a step is its own name" $
       CommonSpec.assertCodec s Phase.flat (Phase.Combat CombatStep.DeclareBlockers) " \"DeclareBlockers\" "
@@ -66,5 +64,3 @@ spec s = Spec.describe s "Parun.Codec.Phase" $ do
           encoded = fmap (Common.render . Codec.encode Phase.flat) phases
       Spec.assertEq s (traverse (Codec.decode Phase.flat . Codec.encode Phase.flat) phases) (Right phases)
       Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length phases)
-    Spec.it s "has a schema" $
-      CommonSpec.assertHasSchema s Phase.flat

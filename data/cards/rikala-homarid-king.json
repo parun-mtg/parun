@@ -156,21 +156,22 @@
                     },
                     "effects": [
                       {
-                        "type": "RemoveCountersAmong",
+                        "type": "RemoveCounters",
                         "value": {
-                          "count": {
-                            "type": "All"
-                          },
-                          "from": {
-                            "type": "InSlot",
-                            "value": "self"
-                          },
                           "kind": {
-                            "type": "OfKind",
+                            "type": "Named",
+                            "value": "tide"
+                          },
+                          "quantity": {
+                            "type": "ObjectCounters",
                             "value": {
                               "type": "Named",
                               "value": "tide"
                             }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
                           }
                         }
                       }

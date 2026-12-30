@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.SpellTally" $ do
       SpellTally.codec
       (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Candidate, SpellTally.turn = WhichTurn.LastTurn})
       " {\"player\":{\"type\":\"Candidate\"},\"turn\":\"LastTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellTally.codec

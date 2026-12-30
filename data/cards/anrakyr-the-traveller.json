@@ -50,32 +50,36 @@
                             }
                           },
                           "ref": {
-                            "type": "EachCard",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Owner",
-                                    "relation": "You"
-                                  }
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "IsInZone",
-                                      "value": "Hand"
-                                    },
-                                    {
-                                      "type": "IsInZone",
-                                      "value": "Graveyard"
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "EachCardInHiddenZone",
+                                "value": {
+                                  "scope": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
                                     }
-                                  ]
+                                  },
+                                  "zone": "Hand"
                                 }
-                              ]
-                            }
+                              },
+                              {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
                           }
                         }
                       }

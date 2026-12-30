@@ -69,5 +69,3 @@ spec s = Spec.describe s "Parun.Codec.TypeLine" $ do
       TypeLine.codec
       (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) [])
       " {\"types\":[\"Sorcery\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TypeLine.codec

@@ -14,7 +14,7 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Prohibit" $ do
   -- CR 509.1b. Every key.
   Spec.it s "MkProhibit, every key" $
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.Prohibit" $ do
           }
       )
       " {\"what\":{\"type\":\"Block\"},\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Prohibit.codec

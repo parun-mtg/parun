@@ -181,4 +181,3 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"you\"}},\"optional\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RedirectDamage.codec

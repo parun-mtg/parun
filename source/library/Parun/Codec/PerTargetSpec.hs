@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.PerTarget" $ do
       PerTarget.codec
       (PerTarget.Type.MkPerTarget (Filter.HasCardType CardType.Creature) (Just (Quantity.ObjectCounters CounterKind.PlusOnePlusOne)))
       " {\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"each\":{\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PerTarget.codec

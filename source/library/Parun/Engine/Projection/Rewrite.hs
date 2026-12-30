@@ -230,13 +230,13 @@ manaRewrites pairs =
 -- traversal's positional match makes a new field a build error.
 --
 -- Proved, each by the test named: a Modification by Tidal Warrior and Presence
--- of Gond; a granted ability, an entry rider's keys, a floating replacement and
--- a counter kind by Parun.CounterspellSpec (Clavileño, Synthetic Warded
--- Homecoming, Moonmist, Synthetic Warding Sigil and Synthetic Erode the
--- Warding); a mana addition's count by rewriteManaAddition's scenario; the
--- shields' recipient, source and chosen-source Filters by
--- data/scenarios/prevention's CR 612.1 scenarios. Every other position is a
--- regression fence.
+-- of Gond; a floating replacement by Parun.CounterspellSpec (Moonmist); a
+-- granted ability, an entry rider's keys and a counter kind by
+-- data/scenarios/counterspell (Clavileño, Synthetic Warded Homecoming,
+-- Synthetic Warding Sigil and Synthetic Erode the Warding); a mana addition's
+-- count by rewriteManaAddition's scenario; the shields' recipient, source and
+-- chosen-source Filters by data/scenarios/prevention's CR 612.1 scenarios.
+-- Every other position is a regression fence.
 rewriteEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEffect pairs effect = case effect of
   -- CR 612.1: the new word a text changer names or forbids is text like any other.

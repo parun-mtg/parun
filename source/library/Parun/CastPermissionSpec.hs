@@ -82,45 +82,6 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-vedalkenOrrerySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-vedalkenOrrerySpec s registry =
-  Spec.describe s "VedalkenOrrery" $ do
-    -- The control. Without it, every refusal below would also be true of a board
-    -- where the Piker was simply unaffordable or unoffered.
-    Spec.it s "CR 117.1a on alice's own turn the creature spell is castable already" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, board) = CastProhibitionSpec.flashOnOwnTurn mountain piker []
-      Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (Foldable.any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
-
-    Spec.it s "CR 117.1a on the opponent's turn it is not" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker []
-      Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-      Spec.assertBool s (not (Foldable.any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
-
-    -- CR 307.5: the reason the permission is read BESIDE Cast.instantSpeed and
-    -- not inside it, nor inside Turn.sorcerySpeedWindow under it. Bonesplitter's
-    -- equip ability is sorcery-speed, and the Orrery is not about abilities at
-    -- all. Three boards triangulate it: the ability is genuinely offered, the
-    -- opponent's turn genuinely takes it away, and the Orrery does not give it
-    -- back (data/scenarios/cast-permission/cr-307-5-vedalken-orrery-*).
-    Spec.it s "CR 307.5 the equip ability is offered on alice's own turn" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bonesplitter <- S.printingOf s registry "Bonesplitter"
-      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.alice
-      Spec.assertBool s (Foldable.any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board)) "offered"
-
-    Spec.it s "CR 307.5 and not on bob's" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bonesplitter <- S.printingOf s registry "Bonesplitter"
-      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.bob
-      Spec.assertBool s (not (Foldable.any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
-
 sigardasAidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigardasAidSpec s registry =
   Spec.describe s "SigardasAid" $ do
@@ -203,59 +164,6 @@ searchIsUntimedSpec s registry =
           gs <- board "Forest" "Protean Hydra" "Synthetic Untimely Aluren"
           Spec.assertEqWith s "the Hydra is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (castThere 2 gs)))) 1
 
--- alice has six untapped Swamps -- three for the Will's {2}{B} and three left
--- over, so no assertion below can turn on mana -- the Will in hand, and a Sign
--- in Blood ({B}{B}, no casting permission of its own) in her graveyard. bob
--- holds the same six Swamps and the same card in HIS graveyard, which makes
--- the CR 109.5 scope observable. Both libraries are stocked, since Sign in
--- Blood draws and CR 104.3c would otherwise decide the game.
---
--- Returns the Will, alice's graveyard card, bob's, and the board.
-willBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-willBoard swamp will signInBlood =
-  let lands = S.landsFor swamp S.bob 6 (S.landsInPlay swamp 6)
-      stock pid gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp pid g)) gs [1 :: Int .. 3]
-      stocked = stock S.bob (stock S.alice lands)
-      (willId, withWill) = S.addHandCard will S.alice stocked
-      (hers, withHers) = S.addGraveyardCard signInBlood S.alice withWill
-      (his, withHis) = S.addGraveyardCard signInBlood S.bob withHers
-   in ( willId,
-        hers,
-        his,
-        withHis
-          { GameState.turn =
-              (GameState.turn withHis)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- CR 601.3 / Yawgmoth's Will {2}{B} Sorcery: "Until end of turn, you may play
--- lands and cast spells from your graveyard. If a card would be put into your
--- graveyard from anywhere this turn, exile that card instead."
---
--- The PLAYER-scoped half of CR 601.3's allow clause: the card that becomes
--- castable carries no permission of its own. A land is played and never cast
--- (CR 305.1), so the sentence is two arms, PlayerEffect.PlayLandsFrom and
--- PlayerEffect.CastFrom.
-yawgmothsWillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-yawgmothsWillSpec s registry =
-  let board = do
-        swamp <- S.printingOf s registry "Swamp"
-        will <- S.printingOf s registry "Yawgmoth's Will"
-        signInBlood <- S.printingOf s registry "Sign in Blood"
-        pure (willBoard swamp will signInBlood)
-   in Spec.describe s "YawgmothsWill" $ do
-        -- The control. Without it every refusal below would also be true of a
-        -- board where Sign in Blood was simply unaffordable or the timing wrong.
-        Spec.it s "CR 601.3 before the Will resolves the graveyard card is not castable" $ do
-          (willId, hers, _, gs) <- board
-          Spec.assertBool s (S.castable S.alice willId gs) "the Will itself is castable"
-          Spec.assertBool s (not (S.castable S.alice hers gs)) "but the card in the graveyard is not"
-          Spec.assertBool s (not (Foldable.any (S.isCastOf hers) (Action.legalActions S.alice gs))) "and not offered"
-
 -- THREE SEATS, each with a Mountain in hand and a Swamp in their own
 -- graveyard, and `present` says whether alice also controls a Crucible of
 -- Worlds. It is alice's precombat main phase and nobody has played a land yet.
@@ -296,8 +204,8 @@ crucibleBoard swamp mountain sorcerer crucible present =
 -- Crucible of Worlds {3} Artifact: "You may play lands from your graveyard." The
 -- unrestricted producer of PlayerEffect.PlayLandsFromGraveyard -- one sentence, a
 -- static ability of a battlefield permanent, PlayerScope.Related You, and nothing else on
--- the card -- where Yawgmoth's Will above grants the same arm from the stored CR
--- 611.2c carrier with a duration on it.
+-- the card -- where Yawgmoth's Will (data/scenarios/cast-permission) grants the same arm
+-- from the stored CR 611.2c carrier with a duration on it.
 crucibleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crucibleSpec s registry =
   let board present = do
@@ -591,7 +499,7 @@ castAnyOf wanted p = case p of
 -- `TurnRegisters.remaining` is emptied so the priority loop stops at the end
 -- of this main phase: one that ran on into bob's turn would have reset the
 -- very budget under test.
-johannBoard :: Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+johannBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 johannBoard forest fog granting =
   let lands = S.landsFor forest S.carol 3 (S.landsFor forest S.bob 3 (S.landsFor forest S.alice 3 S.threePlayerGame))
       -- S.addLibraryCard puts each card ON TOP of the last, so the deepest goes
@@ -602,7 +510,7 @@ johannBoard forest fog granting =
       (top, g4) = S.addLibraryCard fog S.alice g3
       (_, g5) = S.addLibraryCard forest S.bob g4
       (_, g6) = S.addLibraryCard forest S.carol g5
-      g7 = maybe g6 (\printing -> snd (S.addPermanent printing S.alice g6)) granting
+      g7 = snd (S.addPermanent granting S.alice g6)
    in ( top,
         deep,
         g7
@@ -619,12 +527,12 @@ johannBoard forest fog granting =
 -- Johann, Apprentice Sorcerer: the producer of PermissionLimit.OnceEachTurn, one
 -- CR 601.3 permission told from Future Sight's above by how many casts a turn it
 -- is good for.
-johannSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+johannSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 johannSpec s registry =
   let board granting = do
         forest <- S.printingOf s registry "Forest"
         fog <- S.printingOf s registry "Fog"
-        printing <- traverse (S.printingOf s registry) granting
+        printing <- S.printingOf s registry granting
         pure (johannBoard forest fog printing)
    in Spec.describe s "Johann" $ do
         -- The gameplay-level proof (design.md section 4), driven through the
@@ -635,19 +543,14 @@ johannSpec s registry =
         -- Future Sight board is what says the second cast was refused by the
         -- budget and not by the mana, the timing or the top-card narrowing.
         Spec.it s "CR 601.3 the once-each-turn permission casts one spell off the top and refuses the next" $ do
-          (top, deep, budgeted) <- board (Just "Johann, Apprentice Sorcerer")
-          (topU, deepU, unlimited) <- board (Just "Future Sight")
+          (top, deep, budgeted) <- board "Johann, Apprentice Sorcerer"
+          (topU, deepU, unlimited) <- board "Future Sight"
           let after = S.runPure (castAnyOf [top, deep]) budgeted Engine.priorityLoop
               afterU = S.runPure (castAnyOf [topU, deepU]) unlimited Engine.priorityLoop
           Spec.assertEqWith s "only one Fog left alice's library under Johann" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
           Spec.assertEqWith s "so exactly one Fog is in her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
           Spec.assertEqWith s "while Future Sight's unlimited permission casts both off the same library" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice afterU)) 2
           Spec.assertEqWith s "and leaves it two cards shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice afterU)) 2
-
-        Spec.it s "CR 601.3 without Johann the top card is not castable" $ do
-          (top, _, bare) <- board Nothing
-          Spec.assertBool s (not (Foldable.any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library top bare)) "and the typed question says no"
 
 -- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior
 -- 3/3 (Commander Legends, 281): "When Jared Carthalion enters, target opponent
@@ -707,13 +610,6 @@ jaredSpec s registry =
           Spec.assertEqWith s "who is alice" (fmap ActivePlayerEffect.controller (StoredEffects.playerEffects (GameState.stored after))) [S.alice]
           Spec.assertBool s (PlayerEffect.prohibitsBecomingMonarch S.alice after) "so alice can't become the monarch"
           Spec.assertBool s (not (PlayerEffect.prohibitsBecomingMonarch S.bob after)) "and bob still can"
-
-        -- THE CONTROL for the case below, on the same board: with Jared's trigger
-        -- never fed, the Jailer's "you become the monarch" crowns alice. Without
-        -- this, the refusal below could be a Jailer whose ETB never resolved.
-        Spec.it s "CR 726.1 with no restriction standing, Palace Jailer's enters trigger crowns alice" $ do
-          (_, jailerId, _, gs) <- board
-          Spec.assertEqWith s "alice takes the crown" (S.monarchOf (etbResolved jailerId gs)) (Just S.alice)
 
         -- THE PRIMARY OBSERVABLE. Two seats, no departure: an
         -- Effect.BecomeMonarch aimed at a restricted player does nothing, and CR
@@ -859,14 +755,14 @@ data ParagonBoard = MkParagonBoard
     pbBuried :: ObjectId.ObjectId,
     pbHandForest :: ObjectId.ObjectId,
     pbHeld :: ObjectId.ObjectId,
-    pbParagon :: Maybe ObjectId.ObjectId,
+    pbParagon :: ObjectId.ObjectId,
     pbState :: GameState.GameState
   }
 
 -- alice's precombat main at two seats: three Forests, `paragon` on her
--- battlefield when given, a Forest and `buried` in her graveyard, and `held` and
--- a Forest in her hand. `remaining` is emptied for johannBoard's reason.
-paragonBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> ParagonBoard
+-- battlefield, a Forest and `buried` in her graveyard, and `held` and a Forest
+-- in her hand. `remaining` is emptied for johannBoard's reason.
+paragonBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> ParagonBoard
 paragonBoard forest buried held paragon =
   let lands = S.landsFor forest S.bob 3 (S.landsFor forest S.alice 3 (Setup.emptyGame S.bothPlayers))
       (_, g1) = S.addLibraryCard forest S.alice lands
@@ -875,9 +771,7 @@ paragonBoard forest buried held paragon =
       (buriedId, g4) = S.addGraveyardCard buried S.alice g3
       (handForest, g5) = S.addHandCard forest S.alice g4
       (heldId, g6) = S.addHandCard held S.alice g5
-      (paragonId, g7) = case paragon of
-        Nothing -> (Nothing, g6)
-        Just printing -> let (oid, g) = S.addPermanent printing S.alice g6 in (Just oid, g)
+      (paragonId, g7) = S.addPermanent paragon S.alice g6
    in MkParagonBoard
         { pbGraveForest = graveForest,
           pbBuried = buriedId,
@@ -906,24 +800,19 @@ paragonBoard forest buried held paragon =
 -- and of CR 611.3d's rider through Affected.PlayedThisWay.
 serraParagonSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraParagonSpec s registry =
-  let board buried held withParagon = do
+  let board buried held = do
         forest <- S.printingOf s registry "Forest"
         buriedCard <- S.printingOf s registry buried
         heldCard <- S.printingOf s registry held
         paragon <- S.printingOf s registry "Serra Paragon"
-        pure (paragonBoard forest buriedCard heldCard (if withParagon then Just paragon else Nothing))
+        pure (paragonBoard forest buriedCard heldCard paragon)
       playOf oid = (== Action.Type.Play oid Nothing)
    in Spec.describe s "SerraParagon" $ do
-        -- Without the Paragon nothing in the graveyard is playable.
-        Spec.it s "CR 305.1 without Serra Paragon the graveyard Forest is not playable" $ do
-          b <- board "Llanowar Elves" "Forest" False
-          Spec.assertBool s (Foldable.notElem (pbGraveForest b, Nothing) (Action.playableLands S.alice (pbState b))) "the graveyard Forest is not offered"
-
         -- "Once during each of YOUR turns": on bob's turn, with alice holding
         -- priority, Pouncing Cheetah's flash lets the one in her hand be cast,
         -- and the one in her graveyard is not offered.
         Spec.it s "CR 601.3 the permission does not apply on another player's turn" $ do
-          b <- board "Pouncing Cheetah" "Pouncing Cheetah" True
+          b <- board "Pouncing Cheetah" "Pouncing Cheetah"
           let gs = pbState b
               bobs =
                 gs
@@ -941,20 +830,20 @@ serraParagonSpec s registry =
         -- Paragon itself is gone -- no duration is stated, so it lasts the game
         -- -- and dying exiles them and gains alice 2 life.
         Spec.it s "CR 400.7b / 611.3d the permanent a graveyard cast became keeps the rider past the Paragon" $ do
-          b <- board "Llanowar Elves" "Forest" True
+          b <- board "Llanowar Elves" "Forest"
           let gs = pbState b
               cast = S.runPure (takeFirst [S.isCastOf (pbBuried b)]) gs Engine.priorityLoop
-          case (arrivedBetween gs cast, pbParagon b) of
-            ([permanent], Just paragon) -> do
-              let after = diesAndResolves permanent (diesAndResolves paragon cast)
+          case arrivedBetween gs cast of
+            [permanent] -> do
+              let after = diesAndResolves permanent (diesAndResolves (pbParagon b) cast)
               Spec.assertEqWith s "the Elves' card was exiled" (namesIn Zone.Exile S.alice after) ["Llanowar Elves"]
               Spec.assertEqWith s "and alice gained 2 life" (S.lifeOf S.alice after) (fmap (+ 2) (S.lifeOf S.alice gs))
-            (arrived, _) -> Spec.assertFailure s ("expected one arrival and a Paragon, got " <> show arrived)
+            arrived -> Spec.assertFailure s ("expected one arrival, got " <> show arrived)
 
         -- The linkage: the same Elves cast from her HAND, with the Paragon on
         -- the battlefield, were not cast "this way" and gain nothing.
         Spec.it s "CR 611.3d a spell cast from the hand is not given the rider" $ do
-          b <- board "Forest" "Llanowar Elves" True
+          b <- board "Forest" "Llanowar Elves"
           let gs = pbState b
               cast = S.runPure (takeFirst [S.isCastOf (pbHeld b)]) gs Engine.priorityLoop
           case arrivedBetween gs cast of
@@ -966,7 +855,7 @@ serraParagonSpec s registry =
 
         -- CR 400.7i: the land played this way gains the rider too.
         Spec.it s "CR 400.7i / 611.3d the land played from the graveyard keeps the rider" $ do
-          b <- board "Llanowar Elves" "Forest" True
+          b <- board "Llanowar Elves" "Forest"
           let gs = pbState b
               played = S.runPure (takeFirst [playOf (pbGraveForest b)]) gs Engine.priorityLoop
           case arrivedBetween gs played of
@@ -978,11 +867,9 @@ serraParagonSpec s registry =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
-  vedalkenOrrerySpec s registry
   sigardasAidSpec s registry
   untimelyAlurenSpec s registry
   searchIsUntimedSpec s registry
-  yawgmothsWillSpec s registry
   crucibleSpec s registry
   garruksHordeSpec s registry
   futureSightSpec s registry

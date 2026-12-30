@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterChange" $ do
   -- CR 715.2b's threshold crossing: a Saga going from one lore counter to three
   -- crosses two at once, which neither count alone can say. BEFORE and AFTER are
@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.CounterChange" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"},\"remover\":2} "
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterChange.codec

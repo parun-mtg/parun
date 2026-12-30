@@ -300,9 +300,15 @@ altered quotation mood =
             -- "Has base power and toughness 4/4 until end of turn and gains trample
             -- until end of turn".
             twiceTimed = Grammar.whereSaid [" until end of turn and "] (Scope.rarely (Grammar.both (Grammar.exactly "" Duration.UntilEndOfTurn) (Grammar.admitting (const ((> 1) . Foldable.length . snd)) (told (Grammar.chunked (Grammar.word " and ") (Grammar.after (verbs number) " until end of turn"))))))
+            -- "That land is an Island in addition to its other types for as long as it
+            -- has a flood counter on it".
+            being = several_ (Becoming.described quotation Count.amount number)
+            told_ = Grammar.choice [told (Grammar.before "is " being), Grammar.both (Reference.inSlot (Reference.pronoun "it's ")) being]
+            standing = Grammar.partial (\(x, d) -> Just (d, x)) (\(d, x) -> Just (x, d)) (Grammar.both told_ Time.burdened)
          in Grammar.choice
               ( [Grammar.partial (\(x, d) -> Just (d, x)) (\(d, x) -> Just (x, d)) (Grammar.both (told (verbs number)) (Grammar.choice [Time.trailing, ending forGood])), twiceTimed]
                   <> (Monad.guard (mood == Mood.Stated) *> [Grammar.both Time.leading (ending (told (verbs number)))])
+                  <> (Monad.guard (mood == Mood.Stated && number == Oracle.Filter.Singular) *> [standing])
               )
       whole = Grammar.choice (fmap (\number -> Grammar.both (timed number) (Becoming.stillAfter number)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
       -- "They" after a group asked once are those it was.
@@ -314,7 +320,7 @@ altered quotation mood =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens whole,
             -- One of these is in all such words, and to look is cheaper than to read.
-            Grammar.parse = Grammar.parse (Grammar.whereSaid ["become", " base ", "lose", "protection from the color of your choice", "all creature types"] (Grammar.partial make (const Nothing) whole)),
+            Grammar.parse = Grammar.parse (Grammar.whereSaid ["become", " base ", "lose", "protection from the color of your choice", "all creature types", "for as long as it has "] (Grammar.partial make (const Nothing) whole)),
             Grammar.render = \s es -> take 24 $ do
               said@(_, final) <- filter ((== Just es) . make) (matches es)
               (t, after) <- Grammar.render whole s said

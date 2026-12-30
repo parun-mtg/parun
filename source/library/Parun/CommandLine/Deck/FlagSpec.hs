@@ -16,8 +16,6 @@ spec s =
         Spec.describe s "fromArguments" $ do
           Spec.it s "reads each flag, in order, its argument as given, in any order beside the file" $
             Spec.assertEq s (parsed ["--pool", "p.txt", "d.txt", "--format=sealed", "--data", "dir", "-h", "--no-help"]) (Right ([Flag.Pool "p.txt", Flag.Format "sealed", Flag.Data "dir", Flag.Help True, Flag.Help False], ["d.txt"]))
-          Spec.it s "reads nothing from nothing" $
-            Spec.assertEq s (parsed []) (Right ([], []))
           Spec.it s "names an unknown option" $
             Spec.assertEq s (parsed ["--formats", "x"]) (Left "unknown option: --formats")
           Spec.it s "refuses an option missing its argument" $

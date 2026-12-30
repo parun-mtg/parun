@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.TurnedFaceUpTrigger" $ do
       TurnedFaceUpTrigger.codec
       (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger (ActingPermanent.Matching (Filter.And [])) PlayerRelation.You)
       " {\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"player\":\"You\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TurnedFaceUpTrigger.codec

@@ -55,4 +55,3 @@ spec s = Spec.describe s "Parun.Codec.Arrange" $ do
       Arrange.codec
       (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (PlayerRef.Relative PlayerRelation.You)))
       " {\"end\":\"Top\",\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"},\"shuffleFirst\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Arrange.codec

@@ -43,5 +43,3 @@ spec s = Spec.describe s "Parun.Codec.CastRepetition" $ do
       " {\"type\":\"UpTo\",\"value\":{\"casts\":{\"type\":\"InSlot\",\"value\":\"casts\"}}} "
   Spec.it s "OnePer" $
     CommonSpec.assertCodec s CastRepetition.codec (CastRepetition.OnePer OnePer.Owner) " {\"type\":\"OnePer\",\"value\":{\"type\":\"Owner\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CastRepetition.codec

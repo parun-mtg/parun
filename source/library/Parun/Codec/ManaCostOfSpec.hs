@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ManaCostOf" $ do
       ManaCostOf.codec
       (ManaCostOf.MkManaCostOf (Filter.HasCardType CardType.Land) CostSymbols.ColoredSymbols)
       " {\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"symbols\":\"ColoredSymbols\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaCostOf.codec

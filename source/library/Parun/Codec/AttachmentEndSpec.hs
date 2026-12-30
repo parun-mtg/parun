@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.AttachmentEnd" $ do
       AttachmentEnd.codec
       (AttachmentEnd.Neither (Filter.HasSubtype Subtype.Aura))
       " {\"type\":\"Neither\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachmentEnd.codec

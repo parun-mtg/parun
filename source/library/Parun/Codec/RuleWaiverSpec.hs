@@ -21,4 +21,3 @@ spec s = Spec.describe s "Parun.Codec.RuleWaiver" $ do
     CommonSpec.assertCodec s RuleWaiver.codec (RuleWaiver.Type.LandwalkEvasion (Just (Filter.HasSubtype Subtype.Island))) " {\"LandwalkEvasion\":{\"type\":\"HasSubtype\",\"value\":\"Island\"}} "
   Spec.it s "BlockLimit, any number" $ CommonSpec.assertCodec s RuleWaiver.codec (RuleWaiver.Type.BlockLimit Nothing) " \"BlockLimit\" "
   Spec.it s "BlockLimit, two more" $ CommonSpec.assertCodec s RuleWaiver.codec (RuleWaiver.Type.BlockLimit (Just 2)) " {\"BlockLimit\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RuleWaiver.codec

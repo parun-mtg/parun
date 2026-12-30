@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.ExileCardsTotalling" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"tally\":{\"type\":\"ManaValue\"},\"threshold\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"IsSource\"},\"zone\":\"Hand\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

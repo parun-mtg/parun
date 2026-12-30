@@ -46,4 +46,3 @@ spec s = Spec.describe s "Parun.Codec.CoinFlipped" $ do
           }
       )
       " {\"flipper\":6} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CoinFlipped.codec

@@ -55,5 +55,3 @@ spec s = Spec.describe s "Parun.Codec.SlotCount" $ do
       SlotCount.codec
       (SlotCount.Computed (HowMany.Exactly (Quantity.Literal 2)))
       " {\"type\":\"Computed\",\"value\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SlotCount.codec

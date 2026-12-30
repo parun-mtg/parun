@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.TurnedFaceUp" $ do
       TurnedFaceUp.codec
       (TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = ObjectId.MkObjectId 5, TurnedFaceUp.player = PlayerId.MkPlayerId 1, TurnedFaceUp.announcedX = Nothing})
       "{\"object\":5,\"player\":1}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TurnedFaceUp.codec

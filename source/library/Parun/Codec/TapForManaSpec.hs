@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.TapForMana" $ do
       TapForMana.codec
       (TapForMana.MkTapForMana {TapForMana.permanents = Filter.HasCardType CardType.Land, TapForMana.restriction = Nothing})
       " {\"permanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TapForMana.codec

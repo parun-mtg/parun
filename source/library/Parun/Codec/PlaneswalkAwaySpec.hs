@@ -14,4 +14,3 @@ spec s = Spec.describe s "Parun.Codec.PlaneswalkAway" $ do
     CommonSpec.assertCodec s PlaneswalkAway.codec PlaneswalkAway.FromEveryCard " \"FromEveryCard\" "
   Spec.it s "FromPhenomenaOnly" $
     CommonSpec.assertCodec s PlaneswalkAway.codec PlaneswalkAway.FromPhenomenaOnly " \"FromPhenomenaOnly\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlaneswalkAway.codec

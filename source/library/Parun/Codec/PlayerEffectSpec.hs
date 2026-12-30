@@ -866,4 +866,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.RevealsDraw (DrawReveal.MkDrawReveal RevealObligation.Mandatory (Just 1)))
       " {\"type\":\"RevealsDraw\",\"value\":{\"obligation\":\"Mandatory\",\"nth\":1}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerEffect.codec

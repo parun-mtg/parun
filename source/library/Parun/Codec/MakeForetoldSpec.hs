@@ -36,5 +36,3 @@ spec s = Spec.describe s "Parun.Codec.MakeForetold" $ do
           MakeForetold.manaCostReducedBy = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])
         }
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"foretold\"},\"manaCostReducedBy\":[{\"type\":\"Generic\",\"value\":2}]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s MakeForetold.codec

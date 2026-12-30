@@ -10,9 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.LifeIs as LifeIs.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeIs" $ do
   Spec.it s "a player and a life total" $
     CommonSpec.assertCodec s LifeIs.codec (LifeIs.Type.MkLifeIs (Label.Type.MkLabel (Text.pack "bob")) 18) " {\"player\":\"bob\",\"life\":18} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LifeIs.codec

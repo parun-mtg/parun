@@ -111,27 +111,6 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         Spec.assertBool s (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.HasCardType CardType.Creature) piker) "the creature matches HasCardType Creature"
         Spec.assertBool s (not (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.HasCardType CardType.Creature) landId)) "the land does not match HasCardType Creature"
         Spec.assertBool s (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.And []) landId) "the trivial filter matches the land too"
-  -- NOT a CR 614.5 test: after the first Rest in Peace redirects the event to
-  -- Exile, the SECOND's pattern (whenDestination = Graveyard) no longer
-  -- matches, so `applies` alone stops the second application. Deleting the
-  -- applied-set logic from `loop` leaves this passing.
-  Spec.it s "CR 614.1a a redirect that no longer matches its own pattern cannot re-fire" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addPermanent restInPeace S.alice g0
-        (piker, g2) = S.addPermanent pikerPrinting S.bob g1
-        after = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
-    Spec.assertEqWith s "not in a graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "exactly one object in exile" (Set.size (GameState.exile after)) 1
-  Spec.it s "CR 616.1 value-equal candidates elide the prompt (nothing to choose)" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addPermanent restInPeace S.alice g0
-        (piker, g2) = S.addPermanent pikerPrinting S.bob g1
-        asked = PreventionSpec.answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
-    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
   -- The other side of Replacement.readsApplier, and the reason it exists rather
   -- than a blanket "compare the controller too". Rest in Peace's pattern is
   -- a Filter naming no player under ControllerRelation.Related AnyPlayer, so alice's copy

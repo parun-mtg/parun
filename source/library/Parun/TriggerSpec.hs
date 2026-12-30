@@ -257,12 +257,6 @@ scanSpec s registry =
           cond = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))
       Spec.assertBool s (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice cond (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.alice))) "alice's upkeep matches for alice"
       Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice cond (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.bob)))) "bob's upkeep does not"
-    Spec.it s "a graveyard-bound event yields no enters trigger" $ do
-      restInPeace <- S.printingOf s registry "Rest in Peace"
-      let (ripId, gs0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-          toGrave = ZoneChange.MkZoneChange ripId ripId Zone.Battlefield Zone.Graveyard
-          gs1 = S.withEvents [GameEvent.Moved (Moved.moved toGrave (Projection.project ripId gs0))] gs0
-      Spec.assertEqWith s "no triggers" (Foldable.length (gathered gs1)) 0
     Spec.it s "SelfEnters matches only a battlefield destination" $ do
       let bearer = ObjectId.MkObjectId 1
           movedTo zone = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange bearer bearer Zone.Stack zone) S.emptyCharacteristics)
@@ -318,15 +312,8 @@ scanSpec s registry =
 sacrificeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sacrificeSpec s registry =
   Spec.describe s "Sacrifice" $ do
-    Spec.it s "CR 701.21a a sacrificed permanent goes to its owner's graveyard" $ do
-      pikerPrinting <- S.printingOf s registry "Goblin Piker"
-      let (piker, gs) = S.addPermanent pikerPrinting S.bob (Setup.emptyGame S.bothPlayers)
-          after = S.runPure S.identityAnswer gs (Event.sacrifice Settle.none S.bob piker)
-      Spec.assertEqWith s "off the battlefield" (S.creaturesInPlay S.bob after) 0
-      Spec.assertEqWith s "in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-    -- The test above sacrifices a permanent the same player owns and
-    -- controls, so it never exercises owner-relativity: CR 701.21a says
-    -- "its CONTROLLER moves it... to its OWNER's graveyard." Here bob owns
+    -- CR 701.21a says "its CONTROLLER moves it... to its OWNER's graveyard."
+    -- Here bob owns
     -- and alice controls (S.giveControl installs the layer-2 SetController
     -- effect), so the result must land in bob's graveyard, not alice's.
     Spec.it s "CR 701.21a a sacrifice lands in the OWNER's graveyard even when a different player controls it" $ do

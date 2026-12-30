@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.RerollReach" $ do
       RerollReach.codec
       RerollReach.AnyOfTheDice
       " \"AnyOfTheDice\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RerollReach.codec

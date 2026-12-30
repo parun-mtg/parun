@@ -2,7 +2,7 @@
   "faces": [
     {
       "delayedAbilities": {
-        "counters and copies": {
+        "when you do": {
           "condition": {
             "type": "Reflexive"
           },
@@ -20,18 +20,14 @@
                           },
                           "quantity": {
                             "type": "InSlot",
-                            "value": "times"
+                            "value": "paid"
                           },
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
                           }
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -42,11 +38,7 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "OfferCast",
                         "value": {
@@ -74,7 +66,7 @@
                         "type": "UpTo",
                         "value": {
                           "type": "InSlot",
-                          "value": "times"
+                          "value": "paid"
                         }
                       }
                     },
@@ -182,7 +174,7 @@
                               }
                             ]
                           },
-                          "slot": "times"
+                          "slot": "paid"
                         }
                       }
                     ]
@@ -194,7 +186,7 @@
                         "comparison": "AtLeast",
                         "measured": {
                           "type": "InSlot",
-                          "value": "times"
+                          "value": "paid"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -206,7 +198,7 @@
                       {
                         "type": "ArmDelayedTrigger",
                         "value": {
-                          "name": "counters and copies"
+                          "name": "when you do"
                         }
                       }
                     ]

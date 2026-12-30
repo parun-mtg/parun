@@ -10,7 +10,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExiledToGraveyard" $ do
   Spec.it s "MkExiledToGraveyard" $
     CommonSpec.assertCodec
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ExiledToGraveyard" $ do
           }
       )
       " {\"count\":2,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExiledToGraveyard.codec

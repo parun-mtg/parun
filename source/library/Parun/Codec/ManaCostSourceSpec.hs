@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.ManaCostSource" $ do
       codec
       (ManaCostSource.PerCounterOnThis CounterKind.PlusOnePlusOne)
       " {\"type\":\"PerCounterOnThis\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

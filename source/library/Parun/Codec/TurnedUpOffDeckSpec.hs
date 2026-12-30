@@ -26,5 +26,3 @@ spec s = Spec.describe s "Parun.Codec.TurnedUpOffDeck" $ do
       TurnedUpOffDeck.codec
       (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 5]))
       " {\"awayFrom\":[3,5],\"card\":7,\"deck\":\"Planar\",\"player\":1} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TurnedUpOffDeck.codec

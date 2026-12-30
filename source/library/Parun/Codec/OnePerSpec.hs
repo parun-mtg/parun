@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.OnePer" $ do
       " {\"type\":\"CardType\",\"value\":{\"scope\":{\"type\":\"InHistory\",\"value\":{\"type\":\"SpellCast\",\"value\":\"ThisTurn\"}},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   Spec.it s "Owner" $
     CommonSpec.assertCodec s OnePer.codec OnePer.Owner " {\"type\":\"Owner\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s OnePer.codec

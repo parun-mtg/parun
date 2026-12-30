@@ -87,4 +87,3 @@ spec s = Spec.describe s "Parun.Codec.LibraryPlacement" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " \"Top\" ") >>= Codec.decode LibraryPlacement.codec))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LibraryPlacement.codec

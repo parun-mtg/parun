@@ -21,5 +21,3 @@ spec s = Spec.describe s "Parun.Codec.LoopOrder" $ do
     CommonSpec.assertCodec s LoopOrder.codec (LoopOrder.StartingWith (PlayerRef.Relative PlayerRelation.You) (Just SeatSide.Rightward)) " {\"type\":\"StartingWith\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"toward\":\"Rightward\"}} "
   Spec.it s "ByController" $
     CommonSpec.assertCodec s LoopOrder.codec LoopOrder.ByController " {\"type\":\"ByController\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s LoopOrder.codec

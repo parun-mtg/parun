@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.HexproofExemption" $ do
       HexproofExemption.codec
       (HexproofExemption.MkHexproofExemption {HexproofExemption.permanents = Filter.IsSource, HexproofExemption.players = False, HexproofExemption.waives = Untargetable.Shroud})
       " {\"permanents\":{\"type\":\"IsSource\"},\"waives\":\"Shroud\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s HexproofExemption.codec

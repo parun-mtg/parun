@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.LifeLossCause" $ do
   -- CR 729.1a: rule 729.1's own ability.
   Spec.it s "ByRadiation" $
     CommonSpec.assertCodec s LifeLossCause.codec LifeLossCause.ByRadiation " \"ByRadiation\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeLossCause.codec

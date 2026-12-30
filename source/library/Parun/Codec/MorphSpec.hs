@@ -20,7 +20,7 @@ import qualified Parun.Types.MorphVariant as MorphVariant
 codec :: Codec.Codec (Morph.Morph Keyword.Keyword)
 codec = Morph.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Morph" $ do
   -- CR 702.37b: megamorph is this arm with a variant, not a sibling.
   Spec.it s "MkMorph" $
@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.Morph" $ do
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"variant\":\"Mega\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

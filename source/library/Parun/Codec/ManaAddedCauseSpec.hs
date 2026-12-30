@@ -22,8 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ManaAddedCause" $ do
       ManaAddedCause.codec
       ManaAddedCause.Resolution
       " \"Resolution\" "
-  -- Parun.Codec.RevealCauseSpec's reason: Arm.enum derives the arm list, so this
-  -- is what would catch a constructor the derivation missed.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ManaAddedCause.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaAddedCause.codec

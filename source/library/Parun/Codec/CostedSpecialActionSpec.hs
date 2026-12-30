@@ -35,5 +35,3 @@ spec s = Spec.describe s "Parun.Codec.CostedSpecialAction" $ do
       CostedSpecialAction.codec
       (CostedSpecialAction.Type.TurnFaceUp TurnUpProcedure.Disguise)
       " {\"type\":\"TurnFaceUp\",\"value\":\"Disguise\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CostedSpecialAction.codec

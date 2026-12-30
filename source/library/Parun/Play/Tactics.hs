@@ -2,11 +2,13 @@
 {-# LANGUAGE Safe #-}
 
 -- | Rules of thumb for the prompts the search bot (Parun.Play.Search) does
--- not search, cheap enough to answer every seat's in a playout: combat, and
--- which card or permanent is worth most. They read what every player may see
--- (CR 400.2) and the chooser's own hand, by generic characteristics, never by
--- an effect's identity. A heuristic, not a rule: nothing in the rules core
--- reads it. Parun.TacticsSpec's boards are the proof.
+-- not search, cheap enough to answer every seat's in a playout: combat,
+-- which card or permanent is worth most, and which colour or subtype suits a
+-- deck. They read what every player may see
+-- (CR 400.2), the chooser's own hand and which cards their own library holds,
+-- never in what order, by generic characteristics, never by an effect's
+-- identity. A heuristic, not a rule: nothing in the rules core reads it.
+-- Parun.TacticsSpec's boards are the proof.
 module Parun.Play.Tactics where
 
 import qualified Control.Monad as Monad
@@ -25,40 +27,54 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Polarity as Polarity
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
+import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Polarity as Polarity.Type
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Subtype as Subtype.Type
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
@@ -96,6 +112,20 @@ judged asked =
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
           -- With no greatest, as much as any player has life.
           Prompt.ChooseX _ _ oid _ least greatest | paidInMana oid gs -> Just (XDecision.Announces (Maybe.fromMaybe (Foldable.foldl' max least (fmap (Integer.toNaturalSaturating . Player.life) (GameState.players gs))) greatest))
+          -- From the command zone it can be cast again (CR 903.8).
+          Prompt.ReturnCommander {} -> Just CommandZoneDecision.Returns
+          Prompt.ChooseColor _ pid oid colors -> chosenColor pid oid colors gs
+          Prompt.ChooseManaType _ pid oid types -> chosenManaType pid oid types gs
+          Prompt.ChooseSubtype _ pid oid family among -> chosenSubtype pid oid family (filter (Subtype.offered family among) [minBound ..]) gs
+          Prompt.ChooseLibraryEnd _ pid oid _ -> Just (if fmap Object.owner (Game.lookupObject oid gs) == Just pid && wants pid gs oid then LibraryPosition.Top else LibraryPosition.Bottom)
+          Prompt.ChooseDamageSource _ pid _ candidates -> menacing pid candidates gs
+          Prompt.ChooseDefender _ _ players -> Just (Foldable.minimumBy (Ord.comparing (\player -> lifeOf player gs)) players)
+          Prompt.ChooseRingBearer _ _ candidates -> Just (dearest candidates gs)
+          Prompt.ChooseAmass _ _ _ candidates -> Just (dearest candidates gs)
+          Prompt.ChooseEncode _ _ _ candidates -> Just (Just (dearest candidates gs))
+          Prompt.ChooseBehold _ _ _ candidates -> Just (Foldable.minimumBy (Ord.comparing (worthOf gs)) candidates)
+          -- Offered cheapest first.
+          Prompt.ChooseReducedCost _ _ _ totals -> Just (NonEmpty.head totals)
           Prompt.OrderTriggers _ _ entries -> Just (resolving entries)
           Prompt.OrderCostComponents _ _ parts -> Just (movingLast (fmap snd parts))
           _ -> Nothing
@@ -119,6 +149,112 @@ resolving :: [TriggerEntry.TriggerEntry] -> [Natural.Type.Natural]
 resolving entries =
   let adding = Foldable.any Polarity.adds . Modal.allEffects . TriggeredAbility.modal . TriggerEntry.ability
    in fmap fst (List.sortOn (adding . snd) (zip [0 ..] entries))
+
+-- | The colour `pid` chooses for `oid`, by what its face does with the choice:
+-- the one they 'need' where it adds mana of it, their opponents' where it
+-- harms what has it and their own where it helps (Polarity.chosenPolarity);
+-- Nothing where it does none of these, or no card has an offered colour.
+chosenColor :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Color.Color -> GameState.GameState -> Maybe Color.Color
+chosenColor pid oid colors gs = do
+  face <- Game.faceOf oid gs
+  let tallied tally = foremost (\color -> Map.findWithDefault 0 color tally) colors
+  if Polarity.addsChosen face
+    then foremost (need pid gs) colors
+    else
+      Polarity.chosenPolarity face >>= \polarity -> case polarity of
+        Polarity.Type.Harms -> tallied (opposingColors pid gs)
+        Polarity.Type.Helps -> tallied (ownTally pid (foldMap CardColors.cardColors . flip Game.cardOf gs) PC.colors gs)
+
+-- | The type of mana `pid` chooses for `oid`: the colour they 'need', or their
+-- opponents' where it is the quality a ward is from (CR 105.2c), colorless
+-- never being either.
+chosenManaType :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaType.ManaType -> GameState.GameState -> Maybe ManaType.ManaType
+chosenManaType pid oid types gs = do
+  colors <- NonEmpty.nonEmpty (Maybe.mapMaybe ManaSymbolText.colorOfManaType (NonEmpty.toList types))
+  fmap ManaType.Colored $ case Game.faceOf oid gs >>= Polarity.chosenPolarity of
+    Just Polarity.Type.Harms -> foremost (\color -> Map.findWithDefault 0 color (opposingColors pid gs)) colors
+    _ -> foremost (need pid gs) colors
+
+-- | The subtype of the family `pid` chooses for `oid`, of those offered: the
+-- basic land type making the colour they 'need' (CR 305.6); the creature type
+-- most of their cards share, or, where the face harms what has it
+-- (Polarity.chosenPolarity), most creatures on the battlefield have on their
+-- opponents' side over their own. Nothing for another family.
+chosenSubtype :: PlayerId.PlayerId -> ObjectId.ObjectId -> SubtypeFamily.SubtypeFamily -> [Subtype.Type.Subtype] -> GameState.GameState -> Maybe Subtype.Type.Subtype
+chosenSubtype pid oid family subtypes gs = do
+  offered <- NonEmpty.nonEmpty subtypes
+  let tallied tally = foremost (\subtype -> Map.findWithDefault 0 subtype tally) offered
+      printed = foldMap (foldMap (Set.fromList . TypeLine.subtypes . Face.typeLine) . Card.faces) . flip Game.cardOf gs
+  case family of
+    SubtypeFamily.BasicLandType -> foremost (maybe 0 (need pid gs) . (ManaSymbolText.colorOfManaType Monad.<=< Subtype.subtypeMana)) offered
+    SubtypeFamily.CreatureType -> case Game.faceOf oid gs >>= Polarity.chosenPolarity of
+      Just Polarity.Type.Harms -> tallied (Map.unionsWith (+) (fmap (\(owner, _, pc) -> Map.fromSet (const (if owner == Just pid then -1 else 1)) (PC.subtypes pc)) (standing gs)))
+      _ -> tallied (ownTally pid printed PC.subtypes gs)
+    _ -> Nothing
+
+-- | The option scoring highest, Nothing where none scores above zero.
+foremost :: (a -> Rational) -> NonEmpty.NonEmpty a -> Maybe a
+foremost score options =
+  let (most, best) = Foldable.maximumBy (Ord.comparing fst) (fmap (\option -> (score option, option)) options)
+   in if most > 0 then Just best else Nothing
+
+-- | How far `pid` is short of a colour of mana: the symbols of it in the costs
+-- of the cards they may yet cast ('castable'), over one more than the
+-- permanents they control that make it.
+need :: PlayerId.PlayerId -> GameState.GameState -> Color.Color -> Rational
+need pid gs =
+  let board = Projection.projectAll gs
+      symbols oid = do
+        face <- foldMap (Foldable.toList . Card.faces) (Game.cardOf oid gs)
+        symbol <- foldMap ManaCost.unwrap (Face.manaCost face)
+        ManaSymbolText.symbolColors symbol
+      owed = Map.fromListWith (+) (Foldable.concatMap (\(weight, oid) -> fmap (\color -> (color, weight)) (symbols oid)) (castable pid gs))
+      making oid = Set.fromList (Maybe.mapMaybe (ManaSymbolText.colorOfManaType . ManaUnit.manaType) (Foldable.concatMap Production.yieldUnits (Production.manaOptionsOfGiven board oid gs)))
+      made = Map.fromListWith (+) (Foldable.concatMap (\(owner, oid, _) -> if owner == Just pid then fmap (\color -> (color, 1)) (Set.toList (making oid)) else []) (standing gs))
+   in \color -> Map.findWithDefault 0 color owed / (1 + Map.findWithDefault 0 color made)
+
+-- | The cards `pid` may yet cast: those in their hand and command zone, each
+-- counting for three, and those in their library.
+castable :: PlayerId.PlayerId -> GameState.GameState -> [(Rational, ObjectId.ObjectId)]
+castable pid gs =
+  let zoned weight zone = fmap ((,) weight) (Game.zoneMembers zone pid gs)
+   in zoned 3 Zone.Hand <> zoned 3 Zone.Command <> zoned 1 Zone.Library
+
+-- | How many of `pid`'s cards have each quality: those 'castable', read as
+-- printed, and the permanents they control, each counting for three.
+ownTally :: (Ord a) => PlayerId.PlayerId -> (ObjectId.ObjectId -> Set.Set a) -> (PC.ProjectedCharacteristics -> Set.Set a) -> GameState.GameState -> Map.Map a Rational
+ownTally pid printed projected gs =
+  Map.unionsWith
+    (+)
+    ( fmap (\(weight, oid) -> Map.fromSet (const weight) (printed oid)) (castable pid gs)
+        <> fmap (\(owner, _, pc) -> if owner == Just pid then Map.fromSet (const 3) (projected pc) else Map.empty) (standing gs)
+    )
+
+-- | What `pid`'s opponents have of each colour: a point and its 'worth' for
+-- each permanent, and more than any for a spell on the stack, about to do its
+-- worst.
+opposingColors :: PlayerId.PlayerId -> GameState.GameState -> Map.Map Color.Color Rational
+opposingColors pid gs =
+  let opposing = maybe False (/= pid)
+      permanents = fmap (\(owner, _, pc) -> (owner, toRational (1 + worth pc), pc)) (standing gs)
+      spells = fmap (\oid -> (Projection.View.controllerOf oid gs, 1000, Projection.project oid gs)) (TurnRegisters.stack (GameState.turn gs))
+   in Map.unionsWith (+) (fmap (\(_, weight, pc) -> Map.fromSet (const weight) (PC.colors pc)) (filter (\(owner, _, _) -> opposing owner) (permanents <> spells)))
+
+-- | Each permanent as projected, beside its controller.
+standing :: GameState.GameState -> [(Maybe PlayerId.PlayerId, ObjectId.ObjectId, PC.ProjectedCharacteristics)]
+standing gs =
+  let grants = Projection.View.controlGrants gs
+   in fmap (\(oid, pc) -> (Projection.View.controllerOfGiven grants oid gs, oid, pc)) (Map.toList (Projection.projectAll gs))
+
+-- | The source of damage `pid` guards against (CR 609.7a), of those an opponent
+-- controls: a spell or ability on the stack first, then an attacker, then the
+-- one worth most.
+menacing :: PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
+menacing pid candidates gs =
+  let attacking = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
+      stacked oid = Foldable.elem oid (TurnRegisters.stack (GameState.turn gs))
+      opposing oid = maybe False (/= pid) (Projection.View.controllerOf oid gs)
+   in fmap (Foldable.maximumBy (Ord.comparing (\oid -> (stacked oid, Map.member oid attacking, worthOf gs oid)))) (NonEmpty.nonEmpty (NonEmpty.filter opposing candidates))
 
 -- | The life total below which a player's life is guarded.
 frail :: Integer

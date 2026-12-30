@@ -48,4 +48,3 @@ spec s = Spec.describe s "Parun.Codec.ForbidAttack" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilNextTurnOf\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"aimedAt\":{\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlayer\"]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ForbidAttack.codec

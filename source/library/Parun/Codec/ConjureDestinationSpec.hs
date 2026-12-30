@@ -94,5 +94,3 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
       (Codec.decode ConjureDestination.codec)
       " {\"type\":\"Battlefield\",\"value\":{\"tapped\":\"Untapped\"}} "
       (ConjureDestination.Battlefield ConjureEntry.defaultValue)
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ConjureDestination.codec

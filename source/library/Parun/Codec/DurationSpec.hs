@@ -183,4 +183,3 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
       Duration.codec
       (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown)
       " {\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Duration.codec

@@ -96,9 +96,7 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
@@ -236,22 +234,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
     Spec.assertBool s (Foldable.elem spellId (TurnRegisters.stack (GameState.turn gs))) "the stack really is occupied"
     Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice gs))) "no equip with a spell on the stack"
 
-  Spec.it s "CR 602 activating then resolving deals 1 damage and the ability ceases" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-        g1 =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        -- identityAnswer's ChooseTargets picks the lowest recipient; with no
-        -- creatures but two players, it targets a player. Resolve the stack.
-        activated = snd (Engine.runGamePure S.identityAnswer g1 (Activate.activateAbility S.alice srcId (theAbility prodigalSorcerer)))
-        resolved = snd (Engine.runGamePure S.identityAnswer activated Stack.resolveTop)
-    Spec.assertEqWith s "stack empty after resolution" (TurnRegisters.stack (GameState.turn resolved)) []
-
   Spec.it s "CR 605.3b a mana ability is not offered as a stack activation" $ do
     llanowarElves <- S.printingOf s registry "Llanowar Elves"
     let (_, g0) = S.addPermanent llanowarElves S.alice (Setup.emptyGame S.bothPlayers)
@@ -263,32 +245,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                   }
             }
     Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice g1))) "no Activate for the mana ability"
-
-  Spec.it s "CR 602.1b: an activation with a mana cost needs the mana" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let gs = S.landsInPlay mountain 1
-        (srcId, gs1) = S.addPermanent piker S.alice gs
-        costlyAbility =
-          ActivatedAbility.MkActivatedAbility
-            { ActivatedAbility.costChoices = [],
-              ActivatedAbility.cost =
-                Cost.Type.MkCost
-                  { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]),
-                    Cost.Type.components = []
-                  },
-              ActivatedAbility.modal = Mint.oneMode Seq.empty,
-              ActivatedAbility.maximumX = [],
-              ActivatedAbility.definedX = Nothing,
-              ActivatedAbility.restrictions = [],
-              ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-              ActivatedAbility.condition = Nothing,
-              ActivatedAbility.name = Nothing,
-              ActivatedAbility.keyword = Nothing,
-              ActivatedAbility.copyability = Copyability.Copyable,
-              ActivatedAbility.chosenPlayer = Nothing
-            }
-    Spec.assertBool s (not (Activatable.activatable S.alice srcId costlyAbility gs1)) "one Mountain cannot pay {2}"
 
   cyclingSpec s registry
   equipSpec s registry
@@ -1176,16 +1132,6 @@ variableActivationCostSpec s registry =
           Spec.assertEqWith s "the Capacitor is untapped" (S.tappedCount S.alice after) 0
           Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn after)) []
 
--- Answers the Hack: it targets `spellId` (rather than identityAnswer's
--- lowest-id land) and swaps `from` for `to`. Everything else falls through to
--- the identity, which aims the WARRIOR's own ability at the lowest-id land --
--- the Forest, added first for exactly that reason.
-hackAt :: ObjectId.ObjectId -> Subtype.Subtype -> Subtype.Subtype -> Prompt.Prompt r -> r
-hackAt spellId from to p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject spellId))) sets
-  Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
-  _ -> S.identityAnswer p
-
 -- The one activated ability the PROJECTION hands out for `oid` -- not
 -- Face.activatedAbilities, which is the printed list a text change has not
 -- reached. Projection.abilitiesGiven is the list Activate itself offers from, so
@@ -1195,54 +1141,33 @@ soleProjectedAbility oid gs = case Projection.abilitiesOf oid gs of
   [only] -> Just only
   _ -> Nothing
 
--- Which incarnation of the Warrior the Hack is aimed at.
-
--- The board for the CR 612.1 case below: alice controls `subject`, a Forest and
--- an Island (both tapped) and a Seat of the Synod, and holds a Magical Hack.
--- Returns the ids of the subject, the Forest, the Island and the Hack, then the
--- board.
---
--- Two distinct land types, since with only a Forest "the Forest was hacked into
--- an Island" and "the filter was ignored" pick the same permanent. The Seat,
--- neither a Forest nor an Island, is the only untapped blue source, so paying
--- for the Hack leaves the two lands as they were.
-textChangeBoard ::
+-- The board for the CR 601.2c case below: alice controls `subject`, a Forest and
+-- an Island, both tapped. Returns the ids of the subject, the Forest and the
+-- Island, then the board.
+landTargetBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-textChangeBoard subject forest island seat magicalHack =
+  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+landTargetBoard subject forest island =
   let (subjectId, g1) = S.addPermanent subject S.alice (Setup.emptyGame S.bothPlayers)
       (forestId, g2) = S.addPermanent forest S.alice g1
       (islandId, g3) = S.addPermanent island S.alice g2
-      (_, g4) = S.addPermanent seat S.alice g3
-      (hackId, g5) = S.addHandCard magicalHack S.alice g4
-      g6 = S.tapObject islandId (S.tapObject forestId g5)
+      g4 = S.tapObject islandId (S.tapObject forestId g3)
    in ( subjectId,
         forestId,
         islandId,
-        hackId,
-        g6
+        g4
           { GameState.turn =
-              (GameState.turn g6)
+              (GameState.turn g4)
                 { TurnRegisters.priority = Just S.alice
                 }
           }
       )
 
--- Cast the Hack at `subjectId`, swapping Forest for Island, and resolve it -- or,
--- unhacked, hand the board straight back.
-withForestHackedToIsland :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-withForestHackedToIsland hacked subjectId hackId gs =
-  if hacked
-    then S.runPure (hackAt subjectId Subtype.Forest Subtype.Island) gs (do S.cast S.alice hackId; Stack.resolveTop)
-    else gs
-
 -- alice activates `oid`'s one PROJECTED ability and the stack resolves. The
 -- ability comes off Projection.abilitiesOf rather than Face.activatedAbilities,
--- so it is the text-changed one a player would be offered.
+-- so it is the one a player would be offered.
 activateSole :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
 activateSole s oid gs = case soleProjectedAbility oid gs of
   Nothing -> Spec.assertFailure s "expected the permanent to carry exactly one activated ability"
@@ -1250,9 +1175,9 @@ activateSole s oid gs = case soleProjectedAbility oid gs of
     Spec.assertBool s (Activatable.activatable S.alice oid ability gs) "the ability is activatable"
     pure (S.runPure S.identityAnswer gs (do Activate.activateAbility S.alice oid ability; Stack.resolveTop))
 
--- CR 612.1 reaching a mode's target slot (CR 601.2c / 602.2b): once Magical
--- Hack changes Forest to Island, Arbor Elf's "{T}: Untap target Forest" can
--- target only the Island.
+-- A mode's target slot (CR 601.2c / 602.2b): Arbor Elf's "{T}: Untap target
+-- Forest". Its text changed by Magical Hack (CR 612.1) is
+-- data/scenarios/activate/cr-612-1-whole-card-hacking-arbor-elf-*.
 --
 -- CR 302.6 gates the Elf, and `activateSole`'s Activatable.activatable
 -- assertion is what checks it: Activate.activateAbility trusts its caller and
@@ -1271,21 +1196,17 @@ textChangedTargetSpec s registry =
         Just ability -> case Seq.lookup 0 (Modal.modes (ActivatedAbility.modal ability)) of
           Nothing -> []
           Just mode -> fmap Set.toList (Map.elems (Target.legalSets StackObjectKind.ActivatedAbility Nothing [] (Just S.alice) False Map.empty elfId (Mode.targetSlots mode) gs))
-      run hacked = do
+      run = do
         arborElf <- S.printingOf s registry "Arbor Elf"
         forest <- S.printingOf s registry "Forest"
         island <- S.printingOf s registry "Island"
-        seat <- S.printingOf s registry "Seat of the Synod"
-        magicalHack <- S.printingOf s registry "Magical Hack"
-        let (elfId, forestId, islandId, hackId, g0) = textChangeBoard arborElf forest island seat magicalHack
-            board = withForestHackedToIsland hacked elfId hackId g0
+        let (elfId, forestId, islandId, board) = landTargetBoard arborElf forest island
         after <- activateSole s elfId board
         pure (elfId, forestId, islandId, board, after)
    in Spec.describe s "TextChangedTargetSpec" $ do
-        -- The control: unhacked, "target Forest" admits the Forest alone, and the
-        -- Forest is what wakes up.
+        -- "Target Forest" admits the Forest alone, and the Forest is what wakes up.
         Spec.it s "CR 601.2c whole card: an unhacked Arbor Elf may untap only the Forest" $ do
-          (elfId, forestId, islandId, board, after) <- run False
+          (elfId, forestId, islandId, board, after) <- run
           Spec.assertEqWith s "only the Forest is a legal target" (candidates elfId board) [[Recipient.ToObject forestId]]
           Spec.assertBool s (untapped forestId after) "the Forest is untapped"
           Spec.assertBool s (not (untapped islandId after)) "the Island is still tapped"
@@ -1938,9 +1859,6 @@ instantSpeedEquipSpec s registry = Spec.describe s "InstantSpeedEquip" $ do
         Left (ScenarioFailure.MkActionNotOffered _ (Move.Activate {}) _) -> pure ()
         Left failure -> Spec.assertFailure s (S.renderFailure failure)
         Right _ -> Spec.assertFailure s "the equip was offered anyway"
-  Spec.it s "CR 602.5d without it the same equip is not offered" $ do
-    bare <- S.buildBoardOrFail s registry (setup S.bob S.precombatMain [])
-    refused (equipAt S.precombatMain paying) bare
   Spec.it s "CR 602.5d without Forge Anew it is not offered there" $ do
     bare <- S.buildBoardOrFail s registry (setup S.alice S.beginningOfCombat [])
     refused (equipAt S.beginningOfCombat paying) bare

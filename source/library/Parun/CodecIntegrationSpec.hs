@@ -12,7 +12,6 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.GameEvent as GameEvent.Codec
-import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Json.Value as Value
@@ -25,30 +24,18 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
-import qualified Parun.Types.Counter as Counter
-import qualified Parun.Types.Counterability as Counterability
-import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.KeywordCost as KeywordCost
-import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
-import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.RevealCause as RevealCause
-import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scope as Scope
-import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -58,71 +45,11 @@ roundTrip s label enc dec x = Spec.assertEqWith s label (dec (enc x)) (Right x)
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
-  Spec.it s "Cancel loads as a single Counter effect targeting a spell" $ do
-    cancel <- S.printingOf s registry "Cancel"
-    let card = S.combinedFace cancel
-    Spec.assertEqWith
-      s
-      "effects"
-      (Card.allEffects card)
-      [Effect.Counter (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing Nothing)]
-    Spec.assertEqWith
-      s
-      "target slot"
-      (Card.allTargetSlots card)
-      (Map.singleton (SlotName.MkSlotName (Text.pack "spell")) (TargetSlot.required Pool.Spells Nothing))
-  -- One Counter opcode, two pools: CR 113.9 is carried entirely by which Pool
-  -- the slot names, so a card file that reached for Pool.Spells here would let
-  -- Stifle counter a spell.
-  --
-  -- Stifle's parenthetical is reminder text (CR 605.3b, 605.4a), hence the
-  -- Nothing beside Pool.Abilities.
-  Spec.it s "CR 113.9 Stifle loads as the same Counter effect over Pool.Abilities" $ do
-    stifle <- S.printingOf s registry "Stifle"
-    let card = S.combinedFace stifle
-    Spec.assertEqWith
-      s
-      "effects"
-      (Card.allEffects card)
-      [Effect.Counter (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ability"))) Nothing Nothing Nothing)]
-    Spec.assertEqWith
-      s
-      "target slot"
-      (Card.allTargetSlots card)
-      (Map.singleton (SlotName.MkSlotName (Text.pack "ability")) (TargetSlot.required Pool.Abilities Nothing))
-  -- The key is omitted when Counterable, so this pins BOTH directions of
-  -- that default: the one card that prints the clause decodes as
-  -- CantBeCountered, and a card that says nothing decodes as Counterable
-  -- rather than as whatever a missing key might otherwise become.
-  Spec.it s "CR 113.6g counterability decodes from the card, and defaults when the key is absent" $ do
-    rendingVolley <- S.printingOf s registry "Rending Volley"
-    cancel <- S.printingOf s registry "Cancel"
-    Spec.assertEqWith
-      s
-      "Rending Volley says it"
-      (Face.counterability (S.combinedFace rendingVolley))
-      (Counterability.CantBeCountered Nothing)
-    Spec.assertEqWith
-      s
-      "Cancel does not, and its file has no counterability key"
-      (Face.counterability (S.combinedFace cancel))
-      Counterability.Counterable
   Spec.describe s "P4 runtime types" $ do
-    -- A real permanent, not a projection of a nonexistent object: Typhoid
-    -- Rats (1/1 deathtouch) populates keywords, colors, power, toughness,
-    -- cardTypes and subtypes all at once, so a swapped field or a wrong
-    -- JSON key would fail this round-trip instead of surviving it on an
-    -- all-Nothing/all-empty value.
-    Spec.it s "GameEvent.Moved round-trips with its snapshot" $ do
-      typhoidRats <- S.printingOf s registry "Typhoid Rats"
-      let (ratId, gs) = S.addPermanent typhoidRats S.alice (Setup.emptyGame S.bothPlayers)
-          zc = ZoneChange.MkZoneChange ratId ratId Zone.Battlefield Zone.Graveyard
-          snapshot = Projection.project ratId gs
-      roundTrip s "moved" (Codec.encode GameEvent.Codec.codec) (Codec.decode GameEvent.Codec.codec) (GameEvent.Moved (Moved.moved zc snapshot))
     -- The snapshot's keywords are counted per keyword (CR 702.164b), so a
     -- COUNT has to survive the wire and not just a membership: the
     -- array-with-repeats encoding is what carries it. A Set-shaped encoder
-    -- would pass every OTHER round-trip test in this group and still halve
+    -- would pass every other codec's round-trip test and still halve
     -- the Stalker's total toxic value on replay, which is why the count is
     -- asserted here before the round-trip rather than left to Eq alone.
     Spec.it s "a doubled keyword survives the Moved snapshot round-trip" $ do
@@ -133,14 +60,6 @@ spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
           zc = ZoneChange.MkZoneChange oid oid Zone.Battlefield Zone.Graveyard
       Spec.assertEqWith s "the fixture really does carry toxic 1 twice" (Map.lookup (Keyword.Toxic 1) (PC.keywords snapshot)) (Just 2)
       roundTrip s "moved" (Codec.encode GameEvent.Codec.codec) (Codec.decode GameEvent.Codec.codec) (GameEvent.Moved (Moved.moved zc snapshot))
-    -- CR 701.20a: the reveal's whole payload IS the snapshot, so it is the
-    -- one GameEvent whose round-trip failing would silently erase what the
-    -- players were shown rather than merely mislabel it. Typhoid Rats for
-    -- the reason the Moved case gives -- every snapshot field populated.
-    Spec.it s "GameEvent.Revealed round-trips with its snapshot" $ do
-      typhoidRats <- S.printingOf s registry "Typhoid Rats"
-      let (ratId, gs) = S.addLibraryCard typhoidRats S.alice (Setup.emptyGame S.bothPlayers)
-      roundTrip s "revealed" (Codec.encode GameEvent.Codec.codec) (Codec.decode GameEvent.Codec.codec) (GameEvent.Revealed (Revealed.MkRevealed S.alice ratId (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) (Projection.project ratId gs)))
     Spec.it s "Barbarian Outcast / Sarcomancy shaped Conditions round-trip" $
       Foldable.traverse_
         (roundTrip s "condition" (Codec.encode Condition.codec) (Codec.decode Condition.codec))

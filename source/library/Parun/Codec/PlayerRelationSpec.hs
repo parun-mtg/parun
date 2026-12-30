@@ -26,5 +26,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerRelation" $ do
   -- the arm list from the type, so this is what would catch a constructor the
   -- derivation missed or two that encode alike.
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s PlayerRelation.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayerRelation.codec

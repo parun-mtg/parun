@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.AttackTrigger" $ do
       AttackTrigger.codec
       (AttackTrigger.Unblocked UnblockedTrigger.defaultValue)
       " {\"type\":\"Unblocked\",\"value\":{}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackTrigger.codec

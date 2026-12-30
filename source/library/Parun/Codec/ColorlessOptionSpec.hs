@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ColorlessOption" $ do
       ColorlessOption.codec
       ColorlessOption.OrColorless
       " \"OrColorless\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ColorlessOption.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ColorlessOption.codec

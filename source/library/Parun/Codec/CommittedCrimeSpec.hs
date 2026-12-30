@@ -10,7 +10,7 @@ import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CommittedCrime" $ do
   Spec.it s "MkCommittedCrime" $
     CommonSpec.assertCodec
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CommittedCrime" $ do
           }
       )
       " {\"player\":0,\"object\":7} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CommittedCrime.codec

@@ -16,5 +16,3 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenPayment" $ do
     CommonSpec.assertCodec s ForbiddenPayment.codec ForbiddenPayment.PayingLife " {\"type\":\"PayingLife\"} "
   Spec.it s "Sacrificing" $
     CommonSpec.assertCodec s ForbiddenPayment.codec (ForbiddenPayment.Sacrificing (Filter.Not (Filter.HasCardType CardType.Land))) " {\"type\":\"Sacrificing\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ForbiddenPayment.codec

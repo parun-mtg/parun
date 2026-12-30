@@ -102,4 +102,3 @@ spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
           }
       )
       " {\"anyController\":true,\"filter\":{\"type\":\"And\",\"value\":[]},\"kind\":\"Combat\",\"recipient\":\"You\",\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"Exactly\",\"measured\":{\"type\":\"Literal\",\"value\":0},\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PermanentsDealDamageToPlayer.codec

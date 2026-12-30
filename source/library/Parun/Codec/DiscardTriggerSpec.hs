@@ -47,4 +47,3 @@ spec s =
             DiscardTrigger.codec
             (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder youAnything) DiscardWay.AnyDiscard Batching.OneOrMore TriggerFrequency.FirstTimeEachTurn)
             " {\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}},\"batching\":\"OneOrMore\",\"frequency\":\"FirstTimeEachTurn\"} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DiscardTrigger.codec

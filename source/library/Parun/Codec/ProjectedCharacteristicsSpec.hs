@@ -79,8 +79,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- Nothing; `minimalCharacteristics` below is its counterpart with everything
 -- but the two required keys defaulted.
 --
--- This layer sits above Parun.Registry, so round trips over an engine-built
--- snapshot are in Parun.CodecIntegrationSpec.
+-- This layer sits above Parun.Registry, so the round trip over an engine-built
+-- snapshot is in Parun.CodecIntegrationSpec.
 
 -- | A synthetic snapshot, not any real card's projection: its supertype and
 -- subtype are chosen to exercise every collection field.

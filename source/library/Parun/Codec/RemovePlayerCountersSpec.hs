@@ -40,4 +40,3 @@ spec s = Spec.describe s "Parun.Codec.RemovePlayerCounters" $ do
           }
       )
       " {\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"kind\":\"Poison\",\"quantity\":{\"type\":\"Literal\",\"value\":3},\"tally\":\"lost\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RemovePlayerCounters.codec

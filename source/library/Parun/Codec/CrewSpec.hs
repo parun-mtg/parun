@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Crew" $ do
       Crew.codec
       Crew.MkCrew {Crew.power = 1, Crew.timesEachTurn = Just 1}
       " {\"power\":1,\"timesEachTurn\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Crew.codec

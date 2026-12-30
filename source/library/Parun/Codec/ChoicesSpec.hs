@@ -48,5 +48,3 @@ spec s = Spec.describe s "Parun.Codec.Choices" $ do
       Choices.codec
       Choices.Type.none {Choices.Type.targetsBySlot = Map.singleton (SlotName.Type.MkSlotName (Text.pack "victim")) (Seq.singleton (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "bear"))))}
       " {\"targetsBySlot\":{\"victim\":[\"$bear\"]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Choices.codec

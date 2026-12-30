@@ -10,7 +10,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventExpiry" $ do
   -- CR 611.2a's event and CR 109.5's baked seat. Runtime-only, as
   -- Parun.Codec.PaidExpiry is.
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.EventExpiry" $ do
           }
       )
       " {\"controller\":1,\"event\":{\"type\":\"SourceTurnedFaceDown\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Codec.codec

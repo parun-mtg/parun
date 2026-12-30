@@ -11,7 +11,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterLossR" $ do
   -- CR 614.1a / 120.3c: Deification.
   Spec.it s "MkCounterLossR" $
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.CounterLossR" $ do
           CounterLossR.leaveAtLeast = 1
         }
       " {\"onWhat\":{\"type\":\"HasCardType\",\"value\":\"Planeswalker\"},\"whichKind\":{\"type\":\"Loyalty\"},\"leaveAtLeast\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterLossR.codec

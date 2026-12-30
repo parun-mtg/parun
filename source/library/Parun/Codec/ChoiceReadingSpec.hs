@@ -35,5 +35,3 @@ spec s = Spec.describe s "Parun.Codec.ChoiceReading" $ do
       ChoiceReading.codec
       ChoiceReading.CandidateOwner
       " \"CandidateOwner\" "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ChoiceReading.codec

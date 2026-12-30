@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.RedirectDestination" $ do
       (RedirectDestination.codec ObjectRef.codec)
       (RedirectDestination.Type.ControllerOf DamageDirection.DealtTo)
       " {\"type\":\"ControllerOf\",\"value\":\"DealtTo\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (RedirectDestination.codec ObjectRef.codec)

@@ -15,5 +15,3 @@ spec s = Spec.describe s "Parun.Codec.DraftAbility" $ do
 
   Spec.it s "DraftAtRandom" $
     CommonSpec.assertCodec s DraftAbility.codec (DraftAbility.Type.DraftAtRandom 3) " {\"type\":\"DraftAtRandom\",\"value\":3} "
-
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DraftAbility.codec

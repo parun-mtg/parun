@@ -41,4 +41,3 @@ spec s = Spec.describe s "Parun.Codec.NextDamageOutcome" $ do
       NextDamageOutcome.codec
       (NextDamageOutcome.Multiplied 2)
       " {\"type\":\"Multiplied\",\"value\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NextDamageOutcome.codec

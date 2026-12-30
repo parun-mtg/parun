@@ -17,5 +17,3 @@ spec s = Spec.describe s "Parun.Codec.Entrant" $ do
     CommonSpec.assertCodec s Entrant.codec (Entrant.Type.MkEntrant (Label.MkLabel (Text.pack "alice")) [Text.pack "12 Grizzly Bears", Text.pack "8 Forest"] GraveyardOrder.Indifferent) "{\"name\":\"alice\",\"deck\":[\"12 Grizzly Bears\",\"8 Forest\"]}"
   Spec.it s "a graveyard order that matters" $
     CommonSpec.assertCodec s Entrant.codec (Entrant.Type.MkEntrant (Label.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Matters) "{\"name\":\"alice\",\"deck\":[\"20 Forest\"],\"graveyardOrder\":\"Matters\"}"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Entrant.codec

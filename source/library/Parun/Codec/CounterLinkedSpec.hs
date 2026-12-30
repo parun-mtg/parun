@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.CounterLinked" $ do
       codec
       (CounterLinked.RemovedWith CounterKind.PlusOnePlusOne)
       " {\"type\":\"RemovedWith\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

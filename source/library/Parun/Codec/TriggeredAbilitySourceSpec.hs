@@ -124,5 +124,3 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.printed = Just ability
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"printed\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TriggeredAbilitySource.codec

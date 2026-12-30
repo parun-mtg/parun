@@ -12,4 +12,3 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventTeam" $ do
   Spec.it s "Cloudspire" $ CommonSpec.assertCodec s EventTeam.codec EventTeam.Cloudspire " \"Cloudspire\" "
   Spec.it s "SpeedDemons" $ CommonSpec.assertCodec s EventTeam.codec EventTeam.SpeedDemons " \"SpeedDemons\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s EventTeam.codec

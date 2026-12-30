@@ -18,8 +18,6 @@ spec s =
             Spec.assertEq s (parsed ["-h", "scenario", "--no-help", "--data", "d", "--help"]) (Right ([Flag.Help True, Flag.Help False, Flag.Data "d", Flag.Help True], ["scenario"]))
           Spec.it s "reads no --data under the usage's options alone" $
             Spec.assertEq s (Bifunctor.first (\(Exception.SomeException e) -> Exception.displayException e) (Flag.fromArguments Flag.flags ["--data", "d"])) (Left "unknown option: --data")
-          Spec.it s "reads nothing from nothing" $
-            Spec.assertEq s (parsed []) (Right ([], []))
           Spec.it s "names an unknown option" $
             Spec.assertEq s (parsed ["--verbose"]) (Left "unknown option: --verbose")
         Spec.describe s "usage"

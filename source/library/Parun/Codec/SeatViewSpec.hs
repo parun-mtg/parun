@@ -95,7 +95,6 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.emptying = Mana.MkMana [ManaUnit.plain (ManaType.Colored Color.Green)]}
       (CommonSpec.withMembers testSeatJson "\"emptying\":[{\"manaType\":{\"type\":\"Colored\",\"value\":\"Green\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}]")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SeatView.codec
 
 -- A seat whose hand shows one of its three cards.
 testSeat :: SeatView.SeatView

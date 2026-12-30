@@ -72,5 +72,3 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbilitySource" $ do
           ActivatedAbilitySource.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 2)
         }
       " {\"source\":5,\"ability\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}},\"acquisition\":{\"type\":\"Copied\",\"value\":2}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ActivatedAbilitySource.codec

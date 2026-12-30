@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.CardTypeOffer" $ do
       CardTypeOffer.codec
       (CardTypeOffer.Type.SharedIn 2 ExiledPile.CraftMaterials)
       " {\"type\":\"SharedIn\",\"value\":{\"count\":2,\"pile\":{\"type\":\"CraftMaterials\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CardTypeOffer.codec

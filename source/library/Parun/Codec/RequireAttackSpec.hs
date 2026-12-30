@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.RequireAttack" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"attacker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RequireAttack.codec

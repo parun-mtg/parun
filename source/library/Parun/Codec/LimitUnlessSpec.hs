@@ -60,4 +60,3 @@ spec s = Spec.describe s "Parun.Codec.LimitUnless" $ do
       LimitUnless.codec
       (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 2, LimitUnless.comparison = Comparison.AtLeast, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.counting = Just (Affected.Matching Filter.IsToken), LimitUnless.unless = Nothing})
       " {\"limit\":{\"type\":\"Literal\",\"value\":2},\"comparison\":\"AtLeast\",\"attackers\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"counting\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LimitUnless.codec

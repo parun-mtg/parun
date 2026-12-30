@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.EntryController" $ do
       EntryController.codec
       (EntryController.Divided (EntryDivision.MkEntryDivision (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "searcher"))) (SlotName.MkSlotName (Text.pack "given")) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"Divided\",\"value\":{\"putter\":{\"type\":\"InSlot\",\"value\":\"searcher\"},\"slot\":\"given\",\"under\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryController.codec

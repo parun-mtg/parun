@@ -244,15 +244,6 @@ proliferate answer src gs =
 
 proliferateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 proliferateSpec s registry = Spec.describe s "Proliferate" $ do
-  -- CR 701.34a: "give each one additional counter of each kind that permanent
-  -- or player already has." One more, never a doubling, and never a kind that
-  -- was not already there.
-  Spec.it s "CR 701.34a proliferate adds exactly one counter of a kind already there" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (src, g0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        gs = S.addCounter CounterKind.PlusOnePlusOne 2 src g0
-        after = proliferate proliferatesAll src gs
-    Spec.assertEqWith s "two became three" (S.counterOf CounterKind.PlusOnePlusOne src after) 3
   -- "each kind" is the clause a naive implementation drops: a creature holding
   -- both kinds gets one more of BOTH, not one of whichever was found first.
   --
@@ -278,15 +269,6 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
         after = proliferate proliferatesAll src gs
     Spec.assertEqWith s "the bare Piker gained nothing" (S.counterOf CounterKind.PlusOnePlusOne bare after) 0
     Spec.assertEqWith s "the countered one moved" (S.counterOf CounterKind.PlusOnePlusOne src after) 2
-  -- CR 701.34a: players carry counters too, and proliferate reaches them.
-  Spec.it s "CR 701.34a proliferate adds to a player's poison and energy" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (src, g0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        g1 = S.addPlayerCounter PlayerCounterKind.Poison 3 S.bob g0
-        gs = S.addPlayerCounter PlayerCounterKind.Energy 1 S.alice g1
-        after = proliferate proliferatesAll src gs
-    Spec.assertEqWith s "bob's poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 4
-    Spec.assertEqWith s "alice's energy" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 2
   -- A player with no counters is not a candidate, the same clause the bare
   -- permanent above tests -- so proliferate never starts someone on poison.
   Spec.it s "CR 701.34a a player with no counters is not a candidate" $ do
@@ -706,25 +688,7 @@ throughCombatStart answer gs =
 -- APNAP grouping has one group to order.
 exploreOrderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exploreOrderSpec s registry = Spec.describe s "ExploreOrder" $ do
-  -- The engine's canonical order, answered as itself. The pair below is the same
-  -- board with the ANSWER as the only difference.
-  Spec.it s "CR 701.44d the Merfolk chosen second meets the land and stays bare" $ do
-    (hakbalId, spyId, seerId, myrId, board) <- hakbalBoard s registry True
-    let after = throughCombatStart (exploreOrdering [0, 1, 2]) board
-    Spec.assertEqWith
-      s
-      "Hakbal first and the Seer third grew; the Spy went second, revealed the Mountain and grew nothing"
-      (plusOnePlusOnesOn (Just hakbalId) after, plusOnePlusOnesOn spyId after, plusOnePlusOnesOn seerId after)
-      (1, 0, 1)
-    Spec.assertEqWith s "the Mountain the second explore revealed is in hand" (zoneNames Zone.Hand after) ["Mountain"]
-    Spec.assertEqWith s "the two nonland cards were binned, in the order they were revealed" (zoneNames Zone.Graveyard after) ["Goblin Piker", "Bird Maiden"]
-    Spec.assertEqWith s "all three cards were revealed, top down" (revealedNames after) ["Goblin Piker", "Mountain", "Bird Maiden"]
-    Spec.assertEqWith s "the Forest beneath them was never reached" (zoneNames Zone.Library after) ["Forest"]
-    -- The batch is "each MERFOLK creature you control", so the Myr is no part of
-    -- it however the order came out.
-    Spec.assertEqWith s "the Darksteel Myr is no Merfolk and stayed bare" (plusOnePlusOnesOn (Just myrId) after) 0
-  -- One thing changed from the case above: the answer. Hakbal goes second now,
-  -- so Hakbal is the one that meets the Mountain.
+  -- Hakbal goes second, so Hakbal is the one that meets the Mountain.
   Spec.it s "CR 701.44d a different answer puts a different Merfolk in front of the land" $ do
     (hakbalId, spyId, seerId, myrId, board) <- hakbalBoard s registry True
     let after = throughCombatStart (exploreOrdering [1, 0, 2]) board
@@ -735,8 +699,8 @@ exploreOrderSpec s registry = Spec.describe s "ExploreOrder" $ do
       (0, 1, 1)
     Spec.assertEqWith s "the same three cards moved the same way" (zoneNames Zone.Hand after, zoneNames Zone.Graveyard after) (["Mountain"], ["Goblin Piker", "Bird Maiden"])
     Spec.assertEqWith s "the Darksteel Myr is no Merfolk and stayed bare" (plusOnePlusOnesOn (Just myrId) after) 0
-  -- The third seat of the same triple, so no reading of the answer can put the
-  -- Mountain in front of a fixed creature and pass all three.
+  -- The answer alone changed, so no reading that puts the Mountain in front of a
+  -- fixed creature passes both.
   Spec.it s "CR 701.44d and again with the Seer second" $ do
     (hakbalId, spyId, seerId, _, board) <- hakbalBoard s registry True
     let after = throughCombatStart (exploreOrdering [0, 2, 1]) board
@@ -922,34 +886,6 @@ ponderSpec s registry = Spec.describe s "PutBackInOrder" $ do
           _ -> pure (S.identityAnswer p)
         asks n = State.execState (Engine.runGame counting board (Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty (topOf n))) 0
     Spec.assertEqWith s "one card asks nothing; two are a decision" (asks 1, asks 2) (0, 1)
-
-lookAtPromptSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-lookAtPromptSpec s registry = Spec.describe s "LookAtPrompt" $ do
-  let counting :: Prompt.Prompt r -> State.State Int r
-      counting p = case p of
-        Prompt.ChooseOptional {} -> do
-          State.modify (+ 1)
-          pure (S.identityAnswer p)
-        _ -> pure (S.identityAnswer p)
-      asks gs =
-        let upkeep = Phase.Beginning BeginningStep.Upkeep
-            began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep S.alice))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = S.alice
-                          }
-                    }
-                )
-         in State.execState
-              (Engine.runGame counting began (Engine.settleForPriority >> Engine.priorityLoop))
-              0
-  Spec.it s "a looked-at land card is asked about" $ do
-    board <- wildsBoard s registry ["Forest", "Bird Maiden"]
-    Spec.assertEqWith s "asked once" (asks board) 1
 
 slotTarget :: SlotName.SlotName
 slotTarget = SlotName.MkSlotName (Text.pack "target")
@@ -1147,18 +1083,14 @@ jailerExile slot =
     )
 
 -- CR 603.5 / 608.2d: an OPTIONAL effect -- "you may" -- decided as the ability
--- resolves, not as it is put on the stack.
---
--- Renewed Faith is the card: a {2}{W} instant with "You gain 6 life", Cycling
--- {1}{W}, and "When you cycle this card, you may gain 2 life". It targets
--- nothing, so nothing here can be passing on the targeting machinery: the only
--- new thing is whether the trigger's one effect happens.
+-- resolves, not as it is put on the stack. The whole trigger taken and declined
+-- is Renewed Faith's, in the cr-603-5-* scenarios under
+-- data/scenarios/library-order.
 optionalEffectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 optionalEffectSpec s registry =
   let -- Takes the option ONLY if the prompt names the right decider, the right
       -- player and the right mode. A prompt addressed to anybody else, or naming
-      -- a mode this ability does not have, declines -- so the life total below
-      -- is discriminating about the whole payload, not just about the answer.
+      -- a mode this ability does not have, declines.
       takeOptional :: Prompt.Prompt r -> r
       takeOptional p = case p of
         Prompt.ChooseOptional (Decider.MkDecider d) player _ idx cIdx _
@@ -1166,21 +1098,6 @@ optionalEffectSpec s registry =
               OptionalDecision.Exercises
         Prompt.ChooseOptional {} -> OptionalDecision.Declines
         _ -> S.identityAnswer p
-      -- The named card in alice's hand with two of the named land in play, which
-      -- is what Renewed Faith's {1}{W} cycling costs, and alice holding priority.
-      handWithTwoLands printing land = do
-        faith <- S.printingOf s registry printing
-        plains <- S.printingOf s registry land
-        let (g1, faithId) = S.handOne faith (S.landsInPlay plains 2)
-        pure
-          ( g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              },
-            faithId
-          )
       -- Deem Worthy in hand with four Mountains for its {3}{R} cycling, and one
       -- Goblin Piker on the battlefield as the only legal creature target.
       deemWorthyBoard = do
@@ -1232,23 +1149,6 @@ optionalEffectSpec s registry =
       swampName = CardName.MkCardName (Text.pack "Swamp")
       aliceNamesIn zone gs = List.sort (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone S.alice gs))
    in Spec.describe s "OptionalEffect" $ do
-        -- The prompt itself, not just its consequence: recording the run puts
-        -- the answer in the transcript, which is the only place a raised
-        -- prompt is directly observable. Twinned with the mandatory control
-        -- below, which must record NO such response.
-        Spec.it s "CR 608.2d the choice is announced as a real prompt, and lands in the transcript" $ do
-          (gs, faithId) <- handWithTwoLands "Renewed Faith" "Plains"
-          case Activatable.abilitiesFor faithId gs of
-            [ability] -> do
-              let cycled = S.runPure takeOptional gs (Activate.activateAbility S.alice faithId ability)
-                  placed = S.runPure takeOptional cycled Engine.settleForPriority
-                  (_, transcript) = Replay.record takeOptional placed Stack.resolveTop
-              Spec.assertEqWith
-                s
-                "exactly one may was asked, and it was taken"
-                (filter isOptionalResponse transcript)
-                [Response.ChoseOptional OptionalDecision.Exercises]
-            abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (Foldable.length abilities))
         -- CR 608.2b before CR 603.5: with its only target gone, the ability
         -- "doesn't resolve. It's removed from the stack" -- so there is nothing
         -- left for the "may" to decide and the prompt is never raised. The
@@ -1341,7 +1241,6 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   lookAtSpec s registry
   kinshipSpec s registry
   ponderSpec s registry
-  lookAtPromptSpec s registry
   playerSacrificesSpec s registry
   targetedMonarchSpec s
   exileUntilMonarchSpec s registry

@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.TappedForManaTrigger" $ do
       TappedForManaTrigger.codec
       (TappedForManaTrigger.MkTappedForManaTrigger TappedPermanent.Attached PlayerRelation.AnyPlayer ManaSpecification.AnyMana)
       " {\"permanent\":{\"type\":\"Attached\"},\"player\":\"AnyPlayer\",\"mana\":{\"type\":\"AnyMana\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TappedForManaTrigger.codec

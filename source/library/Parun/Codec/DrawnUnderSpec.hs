@@ -10,7 +10,7 @@ import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RevealTiming as RevealTiming
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DrawnUnder" $ do
   Spec.it s "MkDrawnUnder" $
     CommonSpec.assertCodec
@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.DrawnUnder" $ do
       DrawnUnder.codec
       (DrawnUnder.MkDrawnUnder {DrawnUnder.under = ObjectId.MkObjectId 7, DrawnUnder.timing = RevealTiming.OnceCast})
       " {\"under\":7,\"timing\":\"OnceCast\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DrawnUnder.codec

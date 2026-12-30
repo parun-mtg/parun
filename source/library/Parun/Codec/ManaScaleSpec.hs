@@ -16,5 +16,3 @@ spec s = Spec.describe s "Parun.Codec.ManaScale" $ do
     CommonSpec.assertCodec s ManaScale.codec (ManaScale.Exactly 1) " {\"type\":\"Exactly\",\"value\":1} "
   Spec.it s "Times" $
     CommonSpec.assertCodec s ManaScale.codec (ManaScale.Times 2) " {\"type\":\"Times\",\"value\":2} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaScale.codec

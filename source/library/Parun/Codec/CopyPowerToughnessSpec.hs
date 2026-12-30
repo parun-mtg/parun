@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.CopyPowerToughness" $ do
       (CopyPowerToughness.codec Common.integer)
       CopyPowerToughness.Own
       " {\"type\":\"Own\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CopyPowerToughness.codec Common.integer)

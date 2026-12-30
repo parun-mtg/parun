@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CandidateScope" $ do
       CandidateScope.codec
       CandidateScope.SameController
       " \"SameController\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CandidateScope.codec

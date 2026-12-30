@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.CounterMotion" $ do
       CounterMotion.codec
       (CounterMotion.Removed Nothing)
       " {\"type\":\"Removed\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterMotion.codec

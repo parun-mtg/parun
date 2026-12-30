@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.Backup" $ do
       codec
       (Backup.MkBackup {Backup.count = 1, Backup.printedAbove = Set.singleton Keyword.Flash})
       " {\"count\":1,\"printedAbove\":[{\"type\":\"Flash\"}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

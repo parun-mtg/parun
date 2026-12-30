@@ -30,6 +30,8 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Voting as Voting
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundReading as BoundReading
@@ -72,9 +74,18 @@ asked =
       Reference.sourceAlone Condition.resolving
     ]
 
--- | An "if" of the spell names it, so that "it" after is the spell.
+-- | An "if" of the spell names it, so that "it" after is the spell, and one of
+-- counters those.
 naming :: Grammar Condition.Type.Condition -> Grammar Condition.Type.Condition
-naming = Comparing.parting . Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scope.permanent s) && Condition.ofSpell c})
+naming =
+  let counters c = case c of
+        Condition.Type.Compares (Compares.MkCompares q _ _) -> case q of
+          Quantity.ObjectCounters kind -> Just (Target.selfSlot, kind)
+          Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind)) -> Just (slot, kind)
+          Quantity.Count n | Scope.Type.OverBound _ slot <- Count.Type.scope n, Aggregation.Total (Quantity.ObjectCounters kind) <- Count.Type.aggregation n -> Just (slot, kind)
+          _ -> Nothing
+        _ -> Nothing
+   in Comparing.parting . Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scope.permanent s) && Condition.ofSpell c, Scope.numbered = counters c})
 
 -- | What an "if" before the clause at the place given may ask. Of a triggered
 -- ability's first words it would be its own (CR 603.4), but not after "choose

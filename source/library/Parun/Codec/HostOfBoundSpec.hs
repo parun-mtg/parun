@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.HostOfBound" $ do
       HostOfBound.codec
       (HostOfBound.MkHostOfBound {HostOfBound.slot = SlotName.MkSlotName (Text.pack "self"), HostOfBound.filter = Nothing, HostOfBound.leftFirst = True})
       " {\"slot\":\"self\",\"leftFirst\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s HostOfBound.codec

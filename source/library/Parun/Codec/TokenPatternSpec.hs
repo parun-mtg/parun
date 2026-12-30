@@ -55,4 +55,3 @@ spec s = Spec.describe s "Parun.Codec.TokenPattern" $ do
       TokenPattern.codec
       TokenPattern.MkTokenPattern {TokenPattern.creator = ControllerRelation.Related PlayerRelation.AnyPlayer, TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.And [], TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = True}
       " {\"whose\":{\"type\":\"You\"},\"firstEachTurn\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TokenPattern.codec

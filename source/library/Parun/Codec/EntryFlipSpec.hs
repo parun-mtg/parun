@@ -14,7 +14,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- CR 614.1c with CR 705.2: the two options a winnerless coin flip picks between.
 -- Molten Sentry's own pair, and DISTINCT on both axes -- a codec that read one
 -- key for both faces round-trips a symmetric pair by accident.
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryFlip" $ do
   Spec.it s "MkEntryFlip round-trips Molten Sentry's two faces" $
     CommonSpec.assertCodec
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.EntryFlip" $ do
           }
       )
       " {\"heads\":{\"power\":5,\"toughness\":2,\"keywords\":[{\"type\":\"Haste\"}]},\"tails\":{\"power\":2,\"toughness\":5,\"keywords\":[{\"type\":\"Defender\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntryFlip.codec

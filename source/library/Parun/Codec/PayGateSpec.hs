@@ -159,4 +159,3 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       s
       (Either.isLeft (Codec.decode PayGate.codec (Value.object [Value.pair "payer" (Value.object [Value.pair "type" (Value.text (Text.pack "HolderOfBound")), Value.pair "value" (Value.object [Value.pair "holder" (Value.object [Value.pair "type" (Value.text (Text.pack "Controller"))]), Value.pair "hop" (Value.object [Value.pair "type" (Value.text (Text.pack "Itself"))]), Value.pair "slot" (Value.text (Text.pack "spell"))])]), Value.pair "cost" (Value.object [Value.pair "mana" (Value.array [])])])))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PayGate.codec

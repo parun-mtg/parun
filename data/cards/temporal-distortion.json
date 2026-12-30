@@ -109,25 +109,11 @@
                           "from": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCounters",
-                                  "value": {
-                                    "kind": {
-                                      "type": "Named",
-                                      "value": "hourglass"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "HeldByBound",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "slot": "thatPlayer"
-                                  }
-                                }
-                              ]
+                              "type": "HeldByBound",
+                              "value": {
+                                "holder": "Controller",
+                                "slot": "thatPlayer"
+                              }
                             }
                           },
                           "kind": {

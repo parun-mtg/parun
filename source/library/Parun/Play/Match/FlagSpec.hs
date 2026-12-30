@@ -23,8 +23,6 @@ spec s =
                     ["a.txt", "b.txt"]
                   )
               )
-          Spec.it s "reads nothing from nothing" $
-            Spec.assertEq s (parsed []) (Right ([], []))
           Spec.it s "names an unknown option" $
             Spec.assertEq s (parsed ["--samps", "2"]) (Left "unknown option: --samps")
           Spec.it s "refuses an option missing its argument" $

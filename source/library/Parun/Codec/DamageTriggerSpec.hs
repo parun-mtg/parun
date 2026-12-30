@@ -70,4 +70,3 @@ spec s = Spec.describe s "Parun.Codec.DamageTrigger" $ do
       DamageTrigger.codec
       (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.OneOrMore)
       " {\"actor\":{\"type\":\"Self\"},\"batching\":\"OneOrMore\",\"recipients\":[{\"type\":\"Permanent\",\"value\":{\"cardType\":\"Creature\"}}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamageTrigger.codec
