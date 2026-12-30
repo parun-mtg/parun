@@ -246,7 +246,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Under Filter.zeroMissingPowerToughness an OBJECT lacking power or
         -- toughness reads CR 107.2's 0 instead (One with the Stars' ruling of
         -- 2020-01-24); no object, or a player, still reads Nothing
-        -- (data/scenarios/condition).
+        -- (data/scenarios/condition's Yorvo pair).
         --
         -- CR 107.3c: a keyword whose X its text defines adds that X as counted
         -- now, against the same object, to the printed total
@@ -309,7 +309,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- A holder that no longer exists is read off
         -- GameState.detachedBindings, CR 730.5's resumed resolution: a wish
         -- inside the subgame took the spell's own card
-        -- (Parun.OutsideTheGameSpec).
+        -- (Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case).
         Quantity.InSlot slot ->
           let boundOn holder = Binding.signedAmountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
            in Foldable.asum [boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), mOid >>= boundOn, Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))]
@@ -373,8 +373,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- (Game.linkedPile) and SUM (CR 607.3).
         --
         -- The membership test is the relation, not a zone sweep
-        -- (data/scenarios/power-toughness). Game.linkedPile's GameState.exile
-        -- intersection is a REGRESSION FENCE (CR 400.7).
+        -- (data/scenarios/power-toughness's "Phyrexian Ingester gets").
+        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE
+        -- (CR 400.7).
         --
         -- An empty pile is 0; a member that cannot answer makes the whole read
         -- Nothing.
@@ -487,13 +488,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   CrownMoment.Now -> Turn.holderOf designation gs
                   CrownMoment.AsTurnBegan -> Turn.holderAsTurnBegan designation gs
              in Just (if Foldable.any (\pid -> holder == Just pid) pids then 1 else 0)
-        -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
-        -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
-        -- entry still stored is unfired. Summed over the named seats.
+        -- Tenacious Pup's ruling: a boon is a delayed trigger that goes away as it
+        -- fires for the last time (DelayedTrigger.expiry Nothing), so every
+        -- marked entry still stored is one boon, whatever uses it has left.
+        -- Summed over the named seats.
         Quantity.Boons ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids ->
-            let held entry = DelayedTrigger.kind entry == DelayedKind.OneTimeBoon && Foldable.elem (DelayedTrigger.controller entry) pids
+            let isBoon entry = case DelayedTrigger.kind entry of
+                  DelayedKind.Boon _ -> True
+                  DelayedKind.Ordinary -> False
+                held entry = isBoon entry && Foldable.elem (DelayedTrigger.controller entry) pids
              in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the neither-state (Nothing) answers 0.
         Quantity.HasDaytime daytime -> Just (if GameState.daytime gs == Just daytime then 1 else 0)

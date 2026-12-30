@@ -96,6 +96,7 @@ import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
@@ -1549,7 +1550,7 @@ effectChildren c effect = case effect of
   Effect.GainControl (GainControl.MkGainControl duration ref named to) -> fmap Effect.GainControl (GainControl.MkGainControl <$> onDuration c duration <*> onObjectRef c ref <*> traverse (onSlot c) named <*> onPlayer c to)
   Effect.ExchangeControl sides -> fmap Effect.ExchangeControl (controlSidesChildren c sides)
   Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name onset duration ability boon) ->
-    fmap Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name <$> onOnset c onset <*> traverse (onDuration c) duration <*> traverse (onAbility c) ability <*> traverse (onPlayer c) boon)
+    fmap Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name <$> onOnset c onset <*> traverse (onDuration c) duration <*> traverse (onAbility c) ability <*> traverse (\b -> (\pid -> b {Boon.player = pid}) <$> onPlayer c (Boon.player b)) boon)
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players playerEffect) ->
     fmap Effect.AffectPlayers (AffectPlayers.MkAffectPlayers <$> onDuration c duration <*> affectedPlayersChildren (onPlayer c) players <*> onPlayerEffect c playerEffect)
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker arity) ->

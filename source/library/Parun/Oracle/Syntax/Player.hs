@@ -44,6 +44,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -442,7 +443,7 @@ actor e = case e of
   Effect.MoveToZone m | who@(_ : _) <- atop (MoveToZone.ref m) <> Return.putting (MoveToZone.ref m) -> who
   Effect.ShuffleIntoLibrary x -> Foldable.toList (ShuffleIntoLibrary.library x)
   Effect.Cloak x -> [Cloak.player x]
-  Effect.ArmDelayedTrigger a -> foldMap pure (ArmDelayedTrigger.boon a)
+  Effect.ArmDelayedTrigger a -> foldMap (pure . Boon.player) (ArmDelayedTrigger.boon a)
   _ | who@(_ : _) <- Conjuring.actor e -> who
   _ -> Hand.actor e
 

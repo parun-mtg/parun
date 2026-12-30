@@ -45,13 +45,17 @@ data LastKnown = MkLastKnown
   { characteristics :: !ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 110.2 / 613.1b: the PROJECTED controller as it left, who gets its trigger (CR 603.3a).
     controller :: !PlayerId.PlayerId,
-    -- | CR 108.3: who OWNED it as it ceased. (data/scenarios/condition)
+    -- | CR 108.3: who OWNED it as it ceased.
+    --
+    -- (data/scenarios/condition's "the entrant killed between the two checks")
     owner :: !PlayerId.PlayerId,
     -- | CR 608.2h: the same Object.source the live object carried.
     source :: !Source.Source,
     -- | CR 122.1: its counters, which `characteristics` folds into power and toughness (CR 613.4c).
     counters :: !(Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural),
-    -- | CR 123.1: the stickers that were on it, which are not copiable. (Parun.StickerSpec)
+    -- | CR 123.1: the stickers that were on it, which are not copiable.
+    --
+    -- (data/scenarios/sticker/cr-608-2h-balls-of-fire-destroyed-in-response-still-deals-bob-1-for-otter.json)
     stickers :: !(Seq.Seq StickerPlacement.StickerPlacement),
     -- | CR 707.2: the COPIABLE values as the object left.
     --
@@ -68,11 +72,16 @@ data LastKnown = MkLastKnown
     -- On the HOST because the SBA batch that kills it buries an Aura
     -- (CR 704.5m) and clears an Equipment's link (CR 704.5n) before CR 117.5
     -- places any trigger, and the Equipment, still standing, files no record of
-    -- its own. (Parun.ZoneTriggerSpec, data/scenarios/aura)
+    -- its own.
+    -- (data/scenarios/leaves-trigger/cr-704-5f-the-printed-1-1-kills-the-equipped-creature-and-the-trigger-still-fires.json,
+    -- data/scenarios/aura's Rhuk, Hexgold
+    -- Nabber scenario)
     attached :: !(Map.Map ObjectId.ObjectId ObjectSnapshot.ObjectSnapshot),
-    -- | CR 303.4b: the object or player it was attached to as it left. (data/scenarios/aura)
+    -- | CR 303.4b: the object or player it was attached to as it left.
+    --
+    -- (data/scenarios/aura's Bewitching Leechcraft scenario)
     host :: !(Maybe Recipient.Recipient),
-    -- | CR 607.2d: the choices made for it. (Parun.EntryReplacementSpec)
+    -- | CR 607.2d: the choices made for it. (Parun.EntryReplacementSpec's Stuffy Doll case)
     chosen :: !ObjectChoices.ObjectChoices,
     -- | CR 607.5: the acquisition of the abilities it had as it left.
     acquisition :: !Acquisition.Acquisition,
@@ -80,7 +89,9 @@ data LastKnown = MkLastKnown
     attacking :: !Bool,
     -- | CR 506.5 / 506.6 / 608.2h: among which attackers it was attacking alone as it left.
     attackingAlone :: !(Set.Set AloneAmong.AloneAmong),
-    -- | CR 702.49c: WHAT it was attacking as it left, if anything (CR 506.4c). (Parun.BattleSpec)
+    -- | CR 702.49c: WHAT it was attacking as it left, if anything (CR 506.4c).
+    --
+    -- (data/scenarios/battle/cr-506-4c-whole-cards-a-ninja-returning-a-piker-whose-siege-was-stolen-attacks-not.json)
     attackTarget :: !(Maybe AttackTarget.AttackTarget),
     -- | CR 509.1g: the attackers it was blocking as it left; Nothing when it was not blocking.
     --
@@ -140,7 +151,7 @@ data LastKnown = MkLastKnown
     -- | CR 611.3a / 608.2h: its granted abilities' "as long as" clauses that failed as it left.
     --
     -- `characteristics` carries each ability with its clause unasked.
-    -- (data/scenarios/zone-trigger)
+    -- (data/scenarios/zone-trigger's Synthetic Hollow Audit pair)
     lapsedGrants :: !(Set.Set Condition.Condition),
     -- | CR 110.5: was it tapped as it left; a status, so no characteristic (CR 109.3).
     tapped :: !Bool,
@@ -154,9 +165,13 @@ data LastKnown = MkLastKnown
     --
     -- (data/scenarios/counter-keyword-trigger/cr-608-2h-hydra-broodmaster-destroyed-in-response-still-makes-two-2-2-hydras.json)
     designationValues :: !(Map.Map Designation.Designation Natural.Natural),
-    -- | CR 701.15b / 608.2h: Object.goadedBy as it left, not PC.goadedBy. (data/scenarios/goad)
+    -- | CR 701.15b / 608.2h: Object.goadedBy as it left, not PC.goadedBy.
+    --
+    -- (data/scenarios/goad's Baeloth Barrityl scenario)
     goadedBy :: !(Set.Set PlayerId.PlayerId),
-    -- | CR 903.3 / 608.2h: was it a commander. (data/scenarios/archenemy)
+    -- | CR 903.3 / 608.2h: was it a commander.
+    --
+    -- (data/scenarios/archenemy's My Champion Stands Supreme scenario)
     commander :: !Bool,
     -- | CR 400.7d / 702.82b: what its bindings recorded of costs paid and creatures devoured.
     record :: !(Map.Map SlotName.SlotName Binding.Binding),

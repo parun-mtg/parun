@@ -24,11 +24,11 @@ data RulePermission = MkRulePermission
     waives :: RuleWaiver.RuleWaiver,
     -- | CR 508.1b: what an attack it lets may be aimed at, by CR 109.5's "you"; Nothing is any.
     --
-    -- (Parun.FilterPositionLintSpec)
+    -- (Parun.FilterPositionLintSpec's "no card writes an against on a waiver")
     against :: Maybe AimedAt.AimedAt,
     -- | CR 509.1a: which attackers it lets be blocked, in the blocker's context; Nothing is any.
     --
-    -- (Parun.FilterPositionLintSpec)
+    -- (Parun.FilterPositionLintSpec's "no card writes an attackers filter")
     attackers :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)

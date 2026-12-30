@@ -68,12 +68,14 @@ counters =
   let more kind ref slot = putting kind ((if slot == Target.selfSlot then id else Count.against slot) (Quantity.ObjectCounters kind)) ref
       make (kind, ref) = case ref of
         ObjectRef.InSlot slot -> more kind ref slot
-        _ -> Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more kind (ObjectRef.InSlot each) each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+        _ -> apiece kind ref
+      apiece kind ref = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more kind (ObjectRef.InSlot each) each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
       match e = case e of
         Effect.PutCounters p -> Just (PutCounters.kind p, PutCounters.ref p)
         Effect.ForEach f | [Effect.PutCounters p] <- Foldable.toList (ForEach.body f) -> Just (PutCounters.kind p, ForEach.ref f)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "the number of " (Grammar.both (Grammar.after CounterWord.counterKind " counters on ") bearer))
+      on = Grammar.before "the number of " . Grammar.both (Grammar.after CounterWord.counterKind " counters on ")
+   in Grammar.choice [Grammar.embed make match (on bearer), Grammar.embed (uncurry apiece) match (on (Reference.inSlot Reference.laden))]
 
 putting :: CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef -> Effect
 putting kind n ref =

@@ -58,6 +58,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
@@ -235,7 +236,7 @@ arm resolution targets controller source duration gs =
           fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading source targets controller gs payer)
         -- CR 611.2a: Parun.Engine.PlayerEffect's spentByCast, spentByLandPlay and
         -- adaptIgnoringCounters end this, as does a delayed trigger's own firing
-        -- (`firesOnce`). They read only a player effect on PlayerEffect.castUse's or
+        -- (`usesLeft`). They read only a player effect on PlayerEffect.castUse's or
         -- adaptUse's axes or a delayed trigger, so Parun.EffectLintSpec refuses
         -- the duration on every other carrier and axis.
         Duration.UntilUsed slot -> Just (Expiry.WhenUsed slot)
@@ -592,14 +593,19 @@ endsAt gs moment source expiry =
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield) ->
           moment == Settle && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
 
--- CR 603.7b: does a delayed trigger from `source` under this stated duration
--- trigger only once? Firing is the use a Used expiry waits for (Chandra, the
--- Firebrand's 2011-09-22 ruling). A price (CR 116.2c) states no duration.
-firesOnce :: GameState.GameState -> ObjectId.ObjectId -> Maybe Expiry.Expiry -> Bool
-firesOnce gs source expiry = case expiry of
-  Nothing -> True
-  Just (Expiry.WhenPaid _) -> True
-  Just stated -> endsAt gs Used source stated
+-- CR 603.7b: how many more times a delayed trigger triggers, Nothing for no
+-- limit. With no stated duration it is once, or the uses a boon has left, and
+-- firing is the use a Used expiry waits for (Chandra, the Firebrand's
+-- 2011-09-22 ruling). A price (CR 116.2c) states no duration.
+usesLeft :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> Maybe Natural.Natural
+usesLeft gs entry =
+  let counted = case DelayedTrigger.kind entry of
+        DelayedKind.Ordinary -> 1
+        DelayedKind.Boon uses -> uses
+   in case DelayedTrigger.expiry entry of
+        Nothing -> Just counted
+        Just (Expiry.WhenPaid _) -> Just counted
+        Just stated -> if endsAt gs Used (DelayedTrigger.source entry) stated then Just counted else Nothing
 
 -- CR 611.2a: end every stored row whose expiry ends at this moment.
 sweep :: Moment -> GameState.GameState -> GameState.GameState

@@ -293,7 +293,7 @@ data Face card = MkFace
     -- | CR 103.6 / 103.6a: opening-hand actions, taken once the whole mulligan process is complete.
     --
     -- This window reveals each card at most once (CR 103.6b;
-    -- Parun.MulliganSpec).
+    -- Parun.MulliganSpec's "a card revealed first may still begin").
     openingHandActions :: [HandAction.HandAction card],
     -- | CR 902.7 / 315.5a: actions taken unasked from the command zone as the game begins.
     --

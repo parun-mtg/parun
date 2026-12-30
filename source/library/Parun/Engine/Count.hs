@@ -280,8 +280,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- BoundReading.BeforeMove swaps each arrival for the id it departed as,
         -- which orLastKnown reads by CR 608.2h, whatever zone a CR 614 redirect
         -- used instead (Flood of Tears' ruling, 2019-07-12;
-        -- Parun.PlanechaseSpec for the last-known read). A member no move arrived
-        -- as is already its own departure.
+        -- Parun.PlanechaseSpec's Grand Ossuary case for the last-known read). A
+        -- member no move arrived as is already its own departure.
         Scope.OverBound reading slot ->
           let ids = boundRead gs reading (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotObjects context)))
               kept = Maybe.mapMaybe (\oid -> if boundMember gs aggregation predicate oid then fmap ((,) (Just oid)) (keep predicate context (orLastKnown viewOf gs oid)) else Nothing) ids
@@ -796,9 +796,9 @@ aggregate quantityOf evaluated aggregation members =
         -- two share one. Single-named members contribute one per distinct name;
         -- a member with several names is tried in and out of the group, since
         -- taking it spends all of them. The single-named count is proved
-        -- (Parun.ConditionSpec); the several-names branch is a regression
-        -- fence, since no card in data/cards counts names over objects that can
-        -- have two.
+        -- (Parun.ConditionSpec's The Necrobloom case); the several-names branch
+        -- is a regression fence, since no card in data/cards counts names over
+        -- objects that can have two.
         Aggregation.DistinctNames ->
           let named = filter (not . Set.null) (fmap (Filter.names . snd) members)
               (single, multiple) = List.partition ((== 1) . Set.size) named
@@ -830,8 +830,9 @@ aggregate quantityOf evaluated aggregation members =
 -- A controller or owner is read off the caller's view since CR 613.1b makes
 -- control a layer-2 question.
 --
--- A departed seat stays out (CR 800.4a; data/scenarios/count), though through
--- Scope.InZone one named outright reads departedHoldings.
+-- A departed seat stays out (CR 800.4a; data/scenarios/count's "a player who
+-- has conceded is not one"), though through Scope.InZone one named outright
+-- reads departedHoldings.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
@@ -927,8 +928,9 @@ withSourceSlot context = case Filter.source context of
 -- The context's slots come first, being the only read that answers for an
 -- ability: CR 113.7 makes Filter.source its source permanent, while its targets
 -- and bindings are stamped on the ability object on the stack
--- (Parun.CountSpec). The source's own bindings are the fallback, for a static
--- ability's projection and for a spell, whose source is its stack object.
+-- (data/scenarios/count/cr-603-4-ebony-owl-netsuke-reads-the-hand-of-the-player-the-trigger-bound.json).
+-- The source's own bindings are the fallback, for a static ability's projection
+-- and for a spell, whose source is its stack object.
 --
 -- A floating replacement's condition never takes the fallback for a slot its
 -- row captured: framedBySlots keys Parun.Types.ActiveReplacement.slots here.
@@ -1110,7 +1112,8 @@ snapshotView viewOf context gs shape event = case event of
           -- Immortal bring to the stack (CR 122.2). The view records none.
           --
           -- CR 108.3's owner comes from Game.ownerWithLastKnown and is not
-          -- `caster` again (Parun.CountSpec).
+          -- `caster` again
+          -- (data/scenarios/count/cr-108-3-a-resolved-spell-cast-off-an-opponent-s-card-was-a.json).
           EventShape.SpellCast _ -> Just castView
           EventShape.MovedBetween {} -> Nothing
           EventShape.MovedFrom {} -> Nothing
@@ -1380,8 +1383,9 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.CardArrived zc -> case shape of
     -- CR 713.8e: the arrived card, since the record filed under the departed id
     -- would give each component the melded permanent's characteristics
-    -- (Parun.CountSpec; data/scenarios/meld/'s CR 713.8e Case of the Gorgon's
-    -- Kiss case for the melded half).
+    -- (data/scenarios/count/cr-400-7-a-crewed-vehicle-that-dies-is-an-artifact-card-put-into-a-graveyard-not.json;
+    -- data/scenarios/meld/'s CR 713.8e Case of the Gorgon's Kiss case for the
+    -- melded half).
     --
     -- The departed record is the fallback for an arrival with no object to
     -- read, a token that ceased to exist (CR 111.7).
@@ -1566,9 +1570,10 @@ viewOfRecipient peers gs r = case Recipient.playerOf r of
 --
 -- The activated abilities are the snapshot's less those whose CR 604.2 grant
 -- did not function in the zone it left, given its CR 113.6p home
--- (LastKnown.home; Parun.VanguardSpec), or whose clause had lapsed
--- (LastKnown.lapsedGrants). The zone half is otherwise a regression fence,
--- since no card asks it of an object that left anywhere but the battlefield.
+-- (LastKnown.home; Parun.VanguardSpec's Synthetic Steward Avatar case), or
+-- whose clause had lapsed (LastKnown.lapsedGrants). The zone half is otherwise
+-- a regression fence, since no card asks it of an object that left anywhere but
+-- the battlefield.
 --
 -- Every other object field is the snapshot's blank, a zone among them.
 lastKnownView :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> LastKnown.LastKnown -> Filter.View
@@ -1649,7 +1654,8 @@ lastKnownView peers oid gs lastKnown =
           Filter.manaSpentTagColors = Filter.spentTagColors (LastKnown.manaSpent lastKnown),
           Filter.manaSpent = LastKnown.manaSpent lastKnown,
           Filter.manaSpentOnX = Maybe.fromMaybe (Mana.MkMana []) (LastKnown.manaSpentOnX lastKnown),
-          -- CR 608.2h: the stickers it had as it left (Parun.StickerSpec).
+          -- CR 608.2h: the stickers it had as it left
+          -- (data/scenarios/sticker/cr-608-2h-balls-of-fire-destroyed-in-response-still-deals-bob-1-for-otter.json).
           Filter.stickers = Game.stickerContents (LastKnown.stickers lastKnown) gs,
           -- CR 719.3d: the copiable record or the object's own. A regression
           -- fence: no card asks it of a departed object.
@@ -2046,7 +2052,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.names = PC.names snapshot,
       Filter.countsAsNamedFor = PC.countsAsNamedFor snapshot,
       Filter.cardTypes = PC.cardTypes snapshot,
-      -- CR 205.4a (Parun.CountSpec).
+      -- CR 205.4a
+      -- (data/scenarios/count/cr-700-6-a-legendary-spell-cast-this-turn-is-historic-and.json).
       Filter.supertypes = PC.supertypes snapshot,
       Filter.colors = PC.colors snapshot,
       -- Not the snapshot's: a departed source's damage colours are read against
@@ -2071,7 +2078,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.controller = mController,
       -- CR 108.3: the caller's to supply, off CR 608.2h's record or, for a
       -- cast, off Game.ownerWithLastKnown, since a spell still on the stack has
-      -- no record (Parun.CountSpec).
+      -- no record
+      -- (data/scenarios/count/cr-108-3-a-spell-still-on-the-stack-is-read-off-the-object-not-off-a-record.json).
       Filter.owner = mOwner,
       -- CR 400.1: the object has since moved or ceased to exist, so IsInZone is
       -- vacuously False against a snapshot.
@@ -2194,7 +2202,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for
-      -- a cast (Parun.CountSpec).
+      -- a cast (Parun.CountSpec's Synthetic Charnel Tally case).
       Filter.counters = counters,
       -- CR 123.1: lastKnownView supplies a departed object's from CR 608.2h's
       -- record.

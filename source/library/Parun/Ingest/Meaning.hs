@@ -97,6 +97,7 @@ said a =
         Ability.Keywords ks -> Value.array (List.sort (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
+        Ability.Priced costs m -> Value.array (Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m : fmap (Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) costs)
         Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x {ActivatedAbility.name = fmap (const Ability.itself) (ActivatedAbility.name x)}
         Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
         Ability.Static x -> Value.string (show (partsOf x))

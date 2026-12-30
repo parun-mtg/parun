@@ -44,7 +44,9 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- Two writers: Parun.Engine.Keyword's minters, for an ability a keyword
     -- STATES (CR 702.6a), and the card, for a keyword that ADDS RULES to one it
     -- prints (CR 702.177a). Parun.Engine.Keyword.addsRulesToPrintedAbility is
-    -- the line (Parun.CardSpec, Parun.ActivateSpec).
+    -- the line (Parun.CardSpec's "no card claims a keyword minted",
+    -- Parun.ActivateSpec's "a printed twin of
+    -- rule 702.6a's ability").
     keyword :: Maybe Keyword.Keyword,
     -- | CR 113.6g: whether an effect may copy this ability once it is on the stack.
     copyability :: Copyability.Copyability,

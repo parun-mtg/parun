@@ -62,7 +62,8 @@ data Modification ability
     --
     -- Expanded as the ability resolves into one GainKeyword or GainAbility per
     -- copiable ability (CR 702.165d), so this arm never reaches
-    -- Parun.Engine.Projection (Parun.KeywordTriggerSpec).
+    -- Parun.Engine.Projection (data/scenarios/keyword-trigger's CR 702.165a
+    -- scenarios).
     GainAbilitiesOfSource (Set.Set Keyword.Keyword)
   | -- | Layer 6, CR 613.1f / 702.1c: gains each designated keyword one of the named objects has.
     GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)

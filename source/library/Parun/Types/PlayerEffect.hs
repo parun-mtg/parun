@@ -77,7 +77,7 @@ data PlayerEffect
   | -- | CR 305.2: this player may play this many more lands each turn.
     --
     -- A printed "on each of your turns" needs no restriction (CR 305.3;
-    -- data/scenarios/game).
+    -- data/scenarios/game's "flash does not let a land be played").
     PlayAdditionalLands LandAllowance.LandAllowance
   | -- | CR 402.2: this player has no maximum hand size.
     NoMaximumHandSize
@@ -110,7 +110,7 @@ data PlayerEffect
     --
     -- CR 702.16e's prevention reaches the player through
     -- Parun.Engine.PlayerEffect.protectionCarriers
-    -- (data/scenarios/cast-prohibition).
+    -- (data/scenarios/cast-prohibition's CR 702.16e scenarios).
     HasProtectionFrom (Filter.Filter Keyword.Keyword)
   | -- | CR 601.3b: this player may cast a matching spell as though it had flash.
     --
@@ -145,7 +145,9 @@ data PlayerEffect
     --
     -- Parun.CardSpec lints the pool for a narrowed PlayerScope, which is what
     -- makes Parun.Engine.PlayerEffect.unpreventable's board-wide fold exact.
-    -- (Parun.ReplacementSpec, data/scenarios/prevention)
+    -- (data/scenarios/damage-replacement/cr-615-7-combat-damage-from-a-creature-the-beast-s-controller-does-not-control-is-prevented.json,
+    -- data/scenarios/prevention's "the clause reaches
+    -- the creature the resolution named")
     DamageCantBePrevented DamagePattern.DamagePattern
   | -- | CR 614.17 / 613.11: damage matching the pattern can't be redirected.
     DamageCantBeRedirected DamagePattern.DamagePattern
@@ -222,7 +224,7 @@ data PlayerEffect
   | -- | CR 305.1: this player may play lands from the zone the reference names.
     --
     -- A library reference means its TOP CARD (Parun.Engine.Cast.pileCandidates;
-    -- Parun.CastPermissionSpec).
+    -- Parun.CastPermissionSpec's FutureSight group).
     PlayLandsFrom InZone.InZone
   | -- | CR 305.1 / 707.2: may play a matching card from hand as a copy of a random reference card.
     --

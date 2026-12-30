@@ -21,7 +21,7 @@ import qualified Parun.Types.TapState as TapState
 -- The objects are the ones `ref` names as the effect resolves. "A card exiled
 -- with [this object]" reaches cards exiled later too (CR 611.2c) and is a
 -- Parun.Types.CastFromZone over PermissionPool.InExiledPile
--- (Parun.EffectLintSpec).
+-- (Parun.EffectLintSpec's "no card grants a play over the cards").
 --
 -- `spending` (CR 118.14) and `alternativeCost` (CR 118.9) ride the grant, so
 -- the card cast under some other permission pays its printed cost.

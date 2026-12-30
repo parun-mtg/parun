@@ -82,6 +82,42 @@
                       },
                       "slot": "countered"
                     }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "PutCounters",
+                          "value": {
+                            "kind": {
+                              "type": "PlusOnePlusOne"
+                            },
+                            "quantity": {
+                              "type": "AgainstSlot",
+                              "value": {
+                                "quantity": {
+                                  "type": "ObjectCounters",
+                                  "value": {
+                                    "type": "PlusOnePlusOne"
+                                  }
+                                },
+                                "slot": "creature"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "creature"
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "countered"
+                      },
+                      "slot": "creature"
+                    }
                   }
                 ]
               },
@@ -124,10 +160,6 @@
                               "value": "Creature"
                             },
                             {
-                              "type": "IsInZone",
-                              "value": "Battlefield"
-                            },
-                            {
                               "type": "HeldBy",
                               "value": {
                                 "holder": "Controller",
@@ -139,11 +171,7 @@
                       },
                       "slot": "countered"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "ForEach",
                     "value": {

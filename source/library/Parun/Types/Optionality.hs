@@ -16,7 +16,7 @@ data Optionality
   | -- | CR 603.5: who is asked, in APNAP order (CR 608.2e), those who accept being "they".
     --
     -- The MayPass is AllSeatsFirst, CR 608.2e's order, unless a ruling says
-    -- otherwise (Parun.VoteSpec,
+    -- otherwise (Parun.VoteSpec's "each seat with no votes decides",
     -- data/scenarios/sin-prodder-stops-asking-once-an-opponent-accepts.json).
     Optional PlayerRef.PlayerRef MayPass.MayPass
   deriving (Eq, Ord, Show)

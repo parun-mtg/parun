@@ -76,6 +76,7 @@ import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -594,8 +595,9 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachMatching filter_ -> filterSlotsOf filter_
   -- The scope is reported because a card whose only use of a target slot is the
   -- scope would otherwise declare a target nothing reads; the Filter's, because
-  -- one may name its target slot only there (Parun.AbilitySlotLintSpec). The
-  -- Filter reads of most arms below are regression fences.
+  -- one may name its target slot only there (Parun.AbilitySlotLintSpec's "every
+  -- slot an activated ability reads"). The Filter reads of most arms below are
+  -- regression fences.
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard scope filter_) -> joinTwo (zoneScopeSlots scope) (filterSlotsOf filter_)
   ObjectRef.EachCardInYourHand -> Map.empty
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
@@ -898,7 +900,7 @@ effectPlayerRefs effect = case effect of
   Effect.GainControl (GainControl.MkGainControl _ _ _ to) -> [to]
   Effect.ExchangeControl {} -> []
   Effect.ArmDelayedTrigger arm ->
-    foldMap durationPlayerRefs (ArmDelayedTrigger.duration arm) <> Maybe.maybeToList (ArmDelayedTrigger.boon arm) <> case ArmDelayedTrigger.onset arm of
+    foldMap durationPlayerRefs (ArmDelayedTrigger.duration arm) <> fmap Boon.player (Maybe.maybeToList (ArmDelayedTrigger.boon arm)) <> case ArmDelayedTrigger.onset arm of
       Onset.FromNextTurnOf ref -> Maybe.maybeToList ref
       Onset.Immediately -> []
       Onset.FromThatExtraTurn -> []
@@ -1680,7 +1682,7 @@ replacementRowSlots re =
 -- The reserved slots the REPLACED event binds for a row's nested effects, so no
 -- read of the installing resolution:
 -- Parun.Engine.Resolve.Effect.runDamageRewriteEffect publishes a damage row's
--- amount (Parun.AbilitySlotLintSpec).
+-- amount (Parun.AbilitySlotLintSpec's "no dangling triggered-ability slot").
 replacedEventSlots :: ReplacementEffect.ReplacementEffect card ability effect -> Set.Set SlotName.SlotName
 replacedEventSlots re = case re of
   ReplacementEffect.DamageR _ -> Set.singleton Binding.eventAmount
@@ -1757,7 +1759,8 @@ overRelations f re =
 --
 -- No wildcard: an arm that comes to nest a program must answer here, or its
 -- reads go undeclared: a slot unannounced at cast (CR 601.2c) and uncaptured at
--- install (CR 609.7a; data/scenarios/damage-replacement/).
+-- install (CR 609.7a;
+-- data/scenarios/damage-replacement/cr-614-1a-the-instead-effect-destroys-a-second-target-the-pattern-never-names.json).
 replacementRowEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRowEffects re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entryRewriteEffects rewrite
@@ -2655,7 +2658,7 @@ boundSlots effect = case effect of
   -- those of a resized instruction.
   Effect.Draw (Draw.MkDraw _ _ mSlot mDrawers mCounted mAmong _) -> foldMap (foldMap Set.singleton) [mSlot, mDrawers, mCounted, mAmong]
   -- CR 701.9a's cards "discarded this way", as CR 400.7's incarnations
-  -- (Parun.CardSpec).
+  -- (Parun.CardSpec's "no dangling or unused slots").
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded _) -> foldMap Set.singleton mDiscarded
     Discard.These (TheseDiscard.MkTheseDiscard _ mDiscarded) -> foldMap Set.singleton mDiscarded
@@ -2862,7 +2865,7 @@ battlefieldMatching resolution gs filter_ =
       -- CR 603.2's player slots baked in: Filter.matches answers
       -- Filter.HeldByBound False wherever the Context binds its slot to no one
       -- player, so an unbaked "that player controls" sweeps nobody
-      -- (data/scenarios/card-trigger/).
+      -- (data/scenarios/card-trigger's Total War scenarios).
       baked = Filter.bakeBound (Binding.playerSlots (slotBindings (Resolution.resolving resolution) gs)) Map.empty Map.empty (const Nothing) filter_
       grants = Projection.controlGrants gs
       -- CR 801.10 / 801.5a: only permanents in the controller's range, or every
@@ -3018,7 +3021,7 @@ objectRefObjects resolution gs ref = case ref of
   -- (CR 701.23a), so no shuffle.
   --
   -- effectContext and not Filter.contextFor, or a filter reading a slot is
-  -- vacuously False here (data/scenarios/resolve).
+  -- vacuously False here (data/scenarios/resolve's Hour of Glory scenarios).
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden scope mFilter) ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         inZone = case hidden of
@@ -3053,7 +3056,8 @@ objectRefObjects resolution gs ref = case ref of
   -- the slot that instruction bound instead (CR 400.7j, 608.2c).
   --
   -- A named pile is the cards that one ability exiled: another exiling ability
-  -- of the same object is not read (Parun.ResolveSpec).
+  -- of the same object is not read (Parun.ResolveSpec's "Synthetic Split
+  -- Reliquary returns only").
   --
   -- The top card is the pile's first, linkedPile answering in arrival order,
   -- which a shuffled move takes from Prompt.Shuffle (CR 701.24a;
@@ -3305,7 +3309,7 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
 --
 -- Of the target half, only the recipients CR 608.2b left legal. A slot naming
 -- several legal objects names all of them (Binding.objectsBySlot;
--- data/scenarios/target).
+-- data/scenarios/target/cr-601-2c-command-the-dreadhorde-deals-the-total-mana-value-of-both-targets.json).
 --
 -- The groups and the amounts come in beside `legal` rather than through it: a
 -- group is a definition and never a target (CR 115.10a), so they are read live
@@ -3390,7 +3394,8 @@ slotBindings = resolvingBindings
 --
 -- A target is one: `legal` already omits a target CR 608.2b found illegal, so a
 -- slot's object that is gone now was moved by an earlier instruction of this
--- same resolution (data/scenarios/resolve).
+-- same resolution
+-- (data/scenarios/resolve/cr-608-2h-swords-to-plowshares-gains-the-exiled-creature-s-power.json).
 --
 -- So are Binding.sacrificedPermanent (CR 601.2h), Binding.departedPermanent
 -- (CR 603.10a), and a member of a group the resolution has bound so far.
@@ -3449,7 +3454,8 @@ targetSlotSlots slot =
         -- CR 202.3's computed bound. Reporting it catches a card whose bound
         -- names an amount its condition does not supply
         -- (Parun.Engine.Event.Binding.eventBindingSlots;
-        -- Parun.AbilitySlotLintSpec).
+        -- Parun.AbilitySlotLintSpec's "the lint itself catches a computed
+        -- bound").
         maybe Map.empty quantitySlots (TargetSlot.amount slot),
         -- CR 601.2c's computed COUNT.
         maybe Map.empty quantitySlots (SlotCount.quantity (TargetSlot.count slot)),
