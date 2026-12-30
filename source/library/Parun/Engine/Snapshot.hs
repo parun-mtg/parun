@@ -28,11 +28,12 @@ import qualified Parun.Types.RowSource as RowSource
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
 -- asks no projection question pays for no projection. Built by `given`,
--- `whole`, `each` or `onDemand` only, which keep the derived fields agreeing
--- with the first two.
+-- `whole` or `each` only, which keep the derived fields agreeing with the first
+-- two.
 data Snapshot = MkSnapshot
-  { -- Every object's characteristics, or empty to project each object on
-    -- demand (Projection.projectGiven's fallback).
+  { -- Every permanent's characteristics, each perhaps a thunk (`each`) but none
+    -- left out: Mana.sweepGiven walks this map and takes a missing key for no
+    -- permanent.
     projected :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     -- Every object off the battlefield, each projected against one gather
     -- when first read (Projection.projectOffBoard, #6472).
@@ -83,14 +84,9 @@ whole :: GameState.GameState -> Snapshot
 whole gs = let (pcs, offBoard_) = Projection.projectBoard gs in given pcs offBoard_ (Projection.controlGrants gs) gs
 
 -- `whole`, each permanent projected when first read and then kept: for a caller
--- that may ask about few of them, or about one of them often.
+-- that may ask about few of them, one alone included, or about one often.
 each :: GameState.GameState -> Snapshot
 each gs = let (pcs, offBoard_) = Projection.projectEach gs in given pcs offBoard_ (Projection.controlGrants gs) gs
-
--- Each object projected only when asked about: for a caller asking about one
--- object, where projecting the rest would be waste.
-onDemand :: GameState.GameState -> Snapshot
-onDemand gs = given Map.empty (Projection.projectOffBoard gs) (Projection.controlGrants gs) gs
 
 -- `pid`'s CR 613.10 / 613.11 player rows off the snapshot of `gs`, gathered on
 -- the spot for a player it does not list.

@@ -1162,13 +1162,12 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- Rule 724.7's other half, where the mana must be spent, is the payment's
       -- (Cost.payManaWindowThen, and Cost.reverseAmong for a cast taken back).
       --
-      -- The types are the PROJECTED ones (CR 613). Projected here where the
-      -- caller handed in no board (Cost.tapForManaWith's gate), or a land's
-      -- mana ability costing mana could not be paid for; the scenario
+      -- The types are the PROJECTED ones (CR 613), or a land's mana ability
+      -- costing mana could not be paid for; the scenario
       -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
       -- proves it.
       landsOnly = Decide.landManaOnly pid gs
-      isLand oid = Set.member CardType.Land (PC.cardTypes (Maybe.fromMaybe (Projection.project oid gs) (Map.lookup oid pcs)))
+      isLand oid = Set.member CardType.Land (foldMap PC.cardTypes (Map.lookup oid pcs))
    in filter (\oid -> isSource oid && (not landsOnly || (isLand oid && Set.member oid mine))) (own <> others <> offBoard)
 
 -- | CR 602.2's candidates manaSourcesGiven asks of their routes, and the board

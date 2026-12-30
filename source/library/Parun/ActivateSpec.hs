@@ -1385,12 +1385,11 @@ activationsIn =
 -- through the unhoisted path and demands the same reply.
 hoistDifferentialSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hoistDifferentialSpec s registry = do
-  -- Activatable.activatable passes Snapshot.onDemand, so the plain
-  -- side really does project each object for itself through
-  -- Projection.projectGiven's per-object fallback while the threaded side reads
-  -- the pre-projected board. It is still a REGRESSION FENCE and not a proof,
-  -- since both sides read the same GameState -- the proof is the snapshot
-  -- argument at Projection.projectGiven.
+  -- Activatable.activatable takes a snapshot of its own per question
+  -- (Snapshot.each), while the threaded side reads one snapshot for them all.
+  -- It is still a REGRESSION FENCE and not a proof, since both sides read the
+  -- same GameState -- the proof is the snapshot argument at
+  -- Projection.projectGiven.
   Spec.it s "the threaded board answers what the unthreaded one answers" $ do
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let board = hoistBoardOf sorcerer 8
