@@ -2,15 +2,8 @@
 
 module Parun.Types.LoyaltyKind where
 
--- | CR 606.2's classification of one activated ability, as a cost adjustment
--- has to ask it: Carth the Lion's "Planeswalkers' loyalty abilities you
--- activate cost an additional [+1] to activate".
---
--- Beside AbilityKind rather than a third arm of it, because the two rules cut
--- across each other: a loyalty ability is a non-mana ability under CR 605.1a.
---
--- Read at two scales: which kind an ability is, and which kind an adjustment or
--- a filter applies to (Parun.Types.ActivationCriteria.whichLoyalty).
+-- | CR 606.2: whether an activated ability is a loyalty ability, or which kind
+-- an adjustment or a filter applies to.
 data LoyaltyKind
   = -- | CR 606.2: a loyalty symbol in the ability's cost.
     LoyaltyAbility

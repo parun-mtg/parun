@@ -83,9 +83,8 @@ roomAt :: RoomIndex.RoomIndex -> Seq.Seq (DungeonRoom.DungeonRoom Card.Type.Card
 roomAt room = Seq.lookup (Natural.toIntSaturating (RoomIndex.unwrap room))
 
 -- | CR 309.6: is this the bottommost room of a card with this many rooms? The
--- LAST one, which is what "bottommost" names -- Parun.Types.RoomIndex argues why
--- position rather than the absence of arrows is the handle, and Parun.CardSpec's
--- lint holds the two together by requiring the last room to be the only exitless
+-- LAST one, which is what "bottommost" names. Parun.CardSpec's lint holds
+-- position and the absence of arrows together by requiring the last room to be the only exitless
 -- one.
 isBottommost :: Seq.Seq a -> RoomIndex.RoomIndex -> Bool
 isBottommost rooms room = RoomIndex.unwrap room + 1 == Natural.length rooms

@@ -9,8 +9,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 -- their controller's next `steps` untap steps.
 data DoesNotUntapNext = MkDoesNotUntapNext
   { ref :: ObjectRef.ObjectRef,
-    -- | 1 for "next untap step" (Elvish Hunter), 2 for "next two untap steps"
-    -- (Telekinesis).
+    -- | 1 for "next untap step", 2 for "next two untap steps".
     steps :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

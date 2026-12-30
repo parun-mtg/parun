@@ -8,28 +8,21 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | CR 106.6's third shape as card data: a delayed triggered ability (CR
--- 603.7a) that triggers when the mana is spent to cast a spell (Pyromancer's
--- Goggles) or to activate an ability (Sunken Palace).
+-- | CR 106.6: a delayed triggered ability (CR 603.7a) that triggers when the
+-- mana is spent to cast a spell or to activate an ability.
 --
--- The ability by NAME, because Parun.Types.Effect is first-order, so the
--- payload lives in Parun.Types.Face.delayedAbilities. Its effects read "that
--- spell" as Parun.Engine.Binding.castSpell and "that ability" as
--- Parun.Engine.Binding.thatAbility.
+-- `ability` names one of Parun.Types.Face.delayedAbilities, whose effects read
+-- "that spell" as Parun.Engine.Binding.castSpell and "that ability" as
+-- thatAbility.
 data WhenSpent = MkWhenSpent
-  { -- | Which spells spending the mana to cast fires it, matched against the spell
-    -- as Parun.Types.ManaRider's condition is, but as it becomes cast (CR 601.2i).
+  { -- | Which spells spending the mana to cast fires it, matched as one becomes cast (CR 601.2i).
     casts :: Filter.Filter Keyword.Keyword,
-    -- | CR 602.2b: whether spending the mana to activate an ability, of any
-    -- source, fires it too.
+    -- | CR 602.2b: whether spending the mana to activate an ability, of any source, fires it too.
     activations :: Bool,
-    -- | CR 109.5: who has to spend the mana, relative to the ability's
-    -- controller: You for Sunken Palace's "when you spend this mana",
-    -- AnyPlayer for Pyromancer's Goggles' "when that mana is spent".
+    -- | CR 109.5: who has to spend the mana, relative to the ability's controller.
     spender :: PlayerRelation.PlayerRelation,
     ability :: AbilityName.AbilityName,
-    -- | CR 603.7b's stated duration, "this turn" (The Unluckiest Planeswalker),
-    -- counted from the mana's production. Nothing waits as long as the mana does.
+    -- | CR 603.7b: the stated duration, from the mana's production; Nothing is as long as the mana.
     duration :: Maybe Duration.Duration
   }
   deriving (Eq, Ord, Show)

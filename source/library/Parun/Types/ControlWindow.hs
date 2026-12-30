@@ -7,7 +7,6 @@ module Parun.Types.ControlWindow where
 data ControlWindow
   = -- | CR 702.30a: since the beginning of that player's last upkeep.
     SinceLastUpkeep
-  | -- | CR 110.2 / 608.2i: this turn, an entry under that player's control
-    -- included (Erg Raiders' ruling).
+  | -- | CR 110.2 / 608.2i: this turn, an entry under that player's control included.
     ThisTurn
   deriving (Bounded, Enum, Eq, Ord, Show)

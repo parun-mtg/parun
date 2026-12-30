@@ -6,26 +6,16 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 726 (Palace Jailer): one object exiled "until an opponent becomes the
--- monarch", and what the game must remember to know when that has happened.
---
--- The card's rulings make this an EVENT, not a state: the creature does not
--- return just because an opponent already is the monarch, so the question is
--- whether the crown has CHANGED HANDS to an opponent since the exile resolved.
+-- monarch", which its rulings make an event and not a state: an opponent who
+-- already is the monarch doesn't return it.
 data MonarchWatch = MkMonarchWatch
-  { -- | The effect's controller. Whose opponents are being watched for -- fixed
-    -- when the exile resolves, and it outlives both its source permanent and the
-    -- controller's own departure from the game.
+  { -- | The effect's controller, fixed as the exile resolves, whose opponents are watched for.
     controller :: PlayerId.PlayerId,
-    -- | The event group of the first crowning of an opponent of `controller`
-    -- since the exile resolved, Nothing before one. The group is CR 610.3d's:
-    -- the returns one crowning creates are one event. Written by
-    -- Parun.Engine.Monarch.crown and read by
-    -- Parun.Engine.MoveDuration.returnDue once the event is over.
+    -- | The event group of the first crowning of an opponent since then (CR 610.3d), if any.
     --
-    -- A recorded EVENT rather than a remembered holder, which cannot tell an
-    -- unmoved crown from one that moved away and came back:
-    -- data/scenarios/library-order/'s "a crown that goes to an opponent and
-    -- back inside one resolution still frees the prisoner" (see #208).
+    -- An event, since a remembered holder can't tell an unmoved crown from one
+    -- that left and came back
+    -- (data/scenarios/library-order/cr-726-a-crown-that-goes-to-an-opponent-and-back-inside-one-resolution-still-fre.json).
     due :: Maybe EventGroup.EventGroup
   }
   deriving (Eq, Ord, Show)

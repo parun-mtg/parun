@@ -10,19 +10,14 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 -- characteristic-defining P/T (CR 707.9d;
 -- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md).
 --
--- PARAMETRIC in the number: a Quantity where a resolving effect writes it (CR
--- 608.2h), and an Integer once settled, and in an entry replacement (CR
--- 614.12a), which has no resolution to measure one in.
+-- A Quantity where a resolving effect writes it (CR 608.2h), and an Integer
+-- once settled, and in an entry replacement (CR 614.12a), which has no
+-- resolution to measure one in.
 data CopyPowerToughness count
-  = -- | CR 707.9b: these numbers ("except it's 7/7", Saw in Half's "half
-    -- that creature's power").
+  = -- | CR 707.9b: these numbers.
     Numbers (SetPowerToughness.SetPowerToughness count)
-  | -- | CR 707.9a / 604.3a(2): a characteristic-defining ability setting them,
-    -- applied in layer 7a (Colossal Clone Master's "it has 'This creature's
-    -- power and toughness are each equal to ...'").
+  | -- | CR 707.9a / 604.3a(2): a characteristic-defining ability setting them, in layer 7a.
     Defined CharacteristicPT.CharacteristicPT
-  | -- | CR 707.9b: the copying object's own copiable numbers, read before it
-    -- copies (Hulking Metamorph's "equal to this creature's power and
-    -- toughness").
+  | -- | CR 707.9b: the copying object's own copiable numbers, read before it copies.
     Own
   deriving (Eq, Ord, Show)

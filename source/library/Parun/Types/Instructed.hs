@@ -10,9 +10,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- this turn.
 data Instructed = MkInstructed
   { act :: InstructedAct.InstructedAct,
-    -- | Who did it, not necessarily the controller (CR 700.2e). Nothing where
-    -- one of several players did and nobody was asked which, there being only
-    -- one way to do it.
+    -- | Who did it, not necessarily the controller (CR 700.2e).
+    --
+    -- Nothing where one of several players did and nobody was asked which,
+    -- there being only one way to do it.
     player :: Maybe PlayerId.PlayerId,
     -- | The spell or ability, as it was on the stack.
     object :: ObjectId.ObjectId

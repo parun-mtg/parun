@@ -6,7 +6,6 @@ module Parun.Types.RevealTiming where
 data RevealTiming
   = -- | CR 121.9: as the card was drawn.
     AsDrawn
-  | -- | CR 121.8: once the spell being cast became cast, or the ability being
-    -- activated became activated, the card having been kept face down.
+  | -- | CR 121.8: once the spell became cast or the ability activated, face down until then.
     OnceCast
   deriving (Bounded, Enum, Eq, Ord, Show)

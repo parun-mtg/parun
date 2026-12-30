@@ -11,12 +11,10 @@ import qualified Parun.Types.RiderClause as RiderClause
 -- rule-702 keyword is written on, of a matching permanent, past that clause of
 -- the keyword's rider.
 data KeywordRiderGrant = MkKeywordRiderGrant
-  { -- | Which abilities, compared against
-    -- Parun.Types.ActivatedAbility.keyword.
+  { -- | Which abilities, compared against Parun.Types.ActivatedAbility.keyword.
     abilities :: KeywordDesignator.KeywordDesignator Keyword.Keyword,
     relaxes :: RiderClause.RiderClause,
-    -- | Which permanents, asked from the effect's source, so a holder relation
-    -- of `You` is "creatures you control".
+    -- | Which permanents, asked from the effect's source.
     permanents :: Filter.Filter Keyword.Keyword
   }
   deriving (Eq, Ord, Show)

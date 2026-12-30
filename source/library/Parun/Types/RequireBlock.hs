@@ -7,25 +7,17 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 
--- | CR 509.1c's requirement that the blockers named block the attackers named,
--- for this duration. The resolution-created twin of
--- Parun.Types.BlockRequirement.
+-- | CR 509.1c's requirement that the blockers named block the attackers named, for this duration.
 --
--- The fields are named because BOTH sides name creatures and are NOT
--- interchangeable: a card file that swapped them would otherwise decode into a
--- requirement pointing the wrong way.
+-- BOTH sides name creatures and are NOT interchangeable: values swapped between
+-- them would still decode.
 data RequireBlock = MkRequireBlock
   { duration :: Duration.Duration,
-    -- | Named for a creature a ref picks at resolution (Lineprancers), Matching
-    -- for CR 611.2c's class re-read at each declaration (Alluring Scent).
+    -- | CR 611.2c: Named is read once at resolution, Matching re-read as blocks are declared.
     blocker :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef,
-    -- | The attacker to be blocked. Nothing names none, "blocks this turn if
-    -- able" (Predatory Rampage); Matching is a class CR 611.2c keeps live
-    -- (Joraga Invocation).
+    -- | The attacker to be blocked; Nothing is any, and Matching a class CR 611.2c keeps live.
     attacker :: Maybe (RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef),
-    -- | Parun.Types.BlockRequirement's `arity`: AnySubject is "must be blocked
-    -- if able", one requirement per attacker that any one blocker obeys
-    -- (Irresistible Prey).
+    -- | AnySubject is "must be blocked if able": one requirement each that any one blocker obeys.
     arity :: RequirementArity.RequirementArity
   }
   deriving (Eq, Ord, Show)

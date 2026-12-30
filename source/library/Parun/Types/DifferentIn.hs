@@ -2,9 +2,7 @@
 
 module Parun.Types.DifferentIn where
 
--- | A characteristic no two members of a chosen group may share: cards a search
--- finds (CR 701.23a), targets of a slot, permanents a cost sacrifices, and the
--- like.
+-- | A characteristic no two members of a chosen group may share.
 data DifferentIn
   = -- | Gifts Ungiven's "with different names" (CR 201.2b).
     Names

@@ -2,8 +2,7 @@
 
 module Parun.Types.ControlSpan where
 
--- | Which stretch of the controlled player's time a scheduled control covers:
--- the axis Parun.Types.ControlPlayerNext is parameterized on.
+-- | Which stretch of the controlled player's time a scheduled control covers.
 data ControlSpan
   = -- | CR 724.1: the next turn that player takes (Mindslaver).
     NextTurn

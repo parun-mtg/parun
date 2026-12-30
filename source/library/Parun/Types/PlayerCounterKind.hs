@@ -3,34 +3,24 @@
 module Parun.Types.PlayerCounterKind where
 
 -- | CR 122.1: the kinds of counter a PLAYER can have. Its own type, so that "a
--- +1/+1 counter on a player" is unrepresentable. Constructors are ordered by
--- rule number.
+-- +1/+1 counter on a player" is unrepresentable. Ordered by rule number.
 --
--- A new constructor owes data/cards/aetheric-amplifier.json an entry: its "each
--- kind of counter you have" (CR 701.10e) is one PlayerCountersPart per kind. It
--- owes data/cards/suncleanser.json and data/cards/final-act.json one too: their
--- "loses all counters" is one RemovePlayerCounters per kind.
+-- A new constructor owes data/cards/aetheric-amplifier.json,
+-- data/cards/suncleanser.json and data/cards/final-act.json an entry each:
+-- their "each kind of counter" (CR 701.10e) and "loses all counters" are
+-- written out one per kind.
 data PlayerCounterKind
   = Energy -- CR 107.14
   | Ticket -- CR 107.17
   | Poison -- CR 122.1f
-  | -- | CR 122.1i. The one player counter the rules attach a whole ABILITY to:
-    -- "one or more rad counters on a player cause a triggered ability to trigger
-    -- at the beginning of that player's precombat main phase", whose text rule
-    -- 729.1 writes out and Parun.Engine.Rad mints. So unlike Experience below,
-    -- this constructor is not vocabulary alone -- the closed half reads it,
-    -- exactly as it reads Poison for CR 704.5c.
+  | -- | CR 122.1i: read by the closed half, for CR 729.1's triggered ability (Parun.Engine.Rad).
     Rad
-  | -- | CR 122.1: read by no rule, only by card text. Last, having no rule number
-    -- to sort by.
+  | -- | CR 122.1: read by no rule, only by card text.
     Experience
-  | -- | CR 122.1's bare first sentence, Experience's posture: vocabulary only,
-    -- read by nothing but card text -- Raiders' Allegiance's point counters.
+  | -- | CR 122.1: read by no rule, only by card text.
     Point
-  | -- | CR 122.1's bare first sentence, Experience's posture: Miss Highwater's
-    -- contract counters.
+  | -- | CR 122.1: read by no rule, only by card text.
     Contract
-  | -- | The Merch Booth's \10070, which its text gets and spends: a counter as
-    -- energy is one (CR 107.14).
+  | -- | CR 122.1: The Merch Booth's symbol, got and spent as energy is (CR 107.14).
     Merch
   deriving (Bounded, Enum, Eq, Ord, Show)

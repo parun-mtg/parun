@@ -9,12 +9,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- | The payload of Parun.Types.Effect's Tap arm (CR 701.26a).
 data Tap = MkTap
   { ref :: ObjectRef.ObjectRef,
-    -- | Where the permanents this tap turned sideways are bound, as a group --
-    -- Master of the Wild Hunt's "each Wolf tapped this way". Nothing is bound
-    -- when nothing was tapped.
+    -- | Where the permanents this tapped are bound, as a group; nothing is bound if none were.
     tapped :: Maybe SlotName.SlotName,
-    -- | CR 608.2c: Just the player the instruction tells to tap, Power Sink's
-    -- "they tap"; Nothing for the resolving spell or ability's controller.
+    -- | CR 608.2c: the player told to tap; Nothing for the resolving object's controller.
     tapper :: Maybe PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

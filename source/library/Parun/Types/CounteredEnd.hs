@@ -9,8 +9,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 data CounteredEnd
   = -- | The end the card states -- Memory Lapse's "on top".
     Stated LibraryPosition.LibraryPosition
-  | -- | The countering spell's controller chooses -- Hinder's "your choice of
-    -- the top or bottom".
+  | -- | The countering spell's controller chooses the top or the bottom.
     CounteringPlayerChooses
   deriving (Eq, Ord, Show)
 

@@ -11,51 +11,35 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 111.1's token creation: WHO creates them, how many, of what card,
+-- | CR 111.1's token creation: who creates them, how many, of what card,
 -- entering how, and under what name the rest of the instruction list may read
 -- them.
---
--- Parametric in @card@ for 'Parun.Types.Effect.Effect'\'s reason; @ability@ is
--- the riders' (EntryRiders).
 data Create card ability = MkCreate
   { quantity :: Quantity.Quantity,
     card :: card,
-    -- | CR 110.5b's default is no riders at all, which is most tokens, so the
-    -- key is elided rather than written.
+    -- | How the tokens enter; no riders is CR 110.5b's default.
     riders :: EntryRiders.EntryRiders Quantity.Quantity ability,
-    -- | The slot the created tokens are bound to, when a later effect in the
-    -- same list reads them. Absent when nothing does.
+    -- | The slot the created tokens are bound to, for a later effect in the same list to read.
     slot :: Maybe SlotName.SlotName,
-    -- | CR 111.2: who creates the tokens, and so owns them. CR 109.5's "you" is
-    -- the default, elided in the codec. A reference naming SEVERAL players
-    -- creates the tokens for each of them, in APNAP order (CR 608.2f); one
-    -- naming nobody creates none (CR 101.3).
+    -- | CR 111.2: who creates, so owns, the tokens; several each do, in APNAP order (CR 608.2f).
     creator :: PlayerRef.PlayerRef,
     -- | CR 607.2c: does another ability of the source refer to these tokens?
-    -- Parun.Types.CreateCopy's `linked`. Tetravus' scenarios prove it.
+    --
+    -- (data/scenarios/tetravus-*.json)
     linked :: Bool,
-    -- | CR 701.16a: the instruction says "investigate", not "create a Clue
-    -- token"; Parun.CardSpec pins it to the Oracle text.
+    -- | CR 701.16a: the instruction says "investigate" (pinned to Oracle text by Parun.CardSpec).
     investigate :: Bool,
-    -- | The die each token IS, showing the number this settles to off the
-    -- pre-effect board (CR 608.2h) -- Pippa, Duchess of Dice's "it becomes a
-    -- green Die creature token", whose rulings have the token represented by the
-    -- die just rolled. Nothing for every other token.
+    -- | The die each token IS, its number settled off the pre-effect board (CR 608.2h).
     die :: Maybe (ShownDie.ShownDie Quantity.Quantity),
-    -- | CR 111.3: the objects whose triggered abilities join the token's
-    -- effect-defined text, read as the effect executes (The Book of Vile
-    -- Darkness's "all triggered abilities of the exiled cards", copiable values
-    -- by its ruling). Nothing for every other token.
+    -- | CR 111.3: the objects whose triggered abilities join the token's, read as this executes.
     triggeredAbilitiesOf :: Maybe ObjectRef.ObjectRef,
-    -- | CR 608.2c: the instruction makes one token and is performed `quantity`
-    -- times, each its own creation: "incubate 2 twice" (CR 701.53a), Glissa,
-    -- Herald of Predation. `investigate` says so by itself. ForEach's
-    -- `individually`, for a count
-    -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
+    -- | CR 608.2c: the instruction is performed `quantity` times, each its own creation.
+    --
+    -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md)
     individually :: Bool,
-    -- | CR 608.2f: the other kinds of token this one instruction makes, in the
-    -- same action, by the same creators and under the same riders (Bestial
-    -- Menace). A second "create" is its own Create
+    -- | CR 608.2f: the other kinds of token this one instruction makes, in the same action.
+    --
+    -- A second "create" is its own Create
     -- (docs/decisions/whether-two-create-instructions-joined-by-and-are-one-creation.md).
     --
     -- Unprinted: further kinds beside `investigate`, `individually`, `die`,

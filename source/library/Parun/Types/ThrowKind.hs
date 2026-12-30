@@ -4,8 +4,7 @@ module Parun.Types.ThrowKind where
 
 import qualified Numeric.Natural as Natural
 
--- | What a Parun.Types.Throw throws: CR 705.1's coins, CR 706.1's dice or CR
--- 901.3a's planar die.
+-- | What a Parun.Types.Throw throws.
 data ThrowKind
   = -- | CR 705.1: coins.
     Coins

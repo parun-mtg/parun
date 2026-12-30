@@ -7,11 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
 
--- | CR 809.2: each team's emperor. Empty is every game that is not the Emperor
--- variant.
---
--- Keyed by TEAM, because CR 809.2 gives each team exactly one emperor; a map
--- from team cannot name two.
+-- | CR 809.2: each team's emperor. Empty is every game that is not the Emperor variant.
 newtype Emperors = MkEmperors
   { unwrap :: Map.Map TeamId.TeamId PlayerId.PlayerId
   }

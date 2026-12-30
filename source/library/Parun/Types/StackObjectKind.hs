@@ -2,21 +2,14 @@
 
 module Parun.Types.StackObjectKind where
 
--- | Which of CR 601.2c's announcement roads put an object on the stack: a spell
--- (CR 112.1), an activated ability (CR 113.3b, 602.2b), or a triggered ability
--- (CR 113.3c, 603.3d).
---
--- Recorded on Parun.Types.BecameTarget rather than re-derived:
--- Parun.Engine.Event's matcher has no GameState, and the targeting object can
--- leave the stack before anything reads the event.
---
--- Not a Bool: @Spell@ says which limb of the rule is in play.
+-- | Which of CR 601.2c's announcement roads put an object on the stack.
+-- Recorded on Parun.Types.BecameTarget, since the targeting object can leave
+-- the stack before anything reads the event.
 data StackObjectKind
-  = -- | CR 112.1: "A spell is a card on the stack." Parun.Engine.Cast's
-    -- announcement.
+  = -- | CR 112.1: a spell.
     Spell
-  | -- | CR 113.3b's activated ability -- Parun.Engine.Activate's announcement.
+  | -- | CR 113.3b: an activated ability.
     ActivatedAbility
-  | -- | CR 113.3c's triggered ability -- Parun.Engine.Engine's announcement.
+  | -- | CR 113.3c: a triggered ability.
     TriggeredAbility
   deriving (Bounded, Enum, Eq, Ord, Show)

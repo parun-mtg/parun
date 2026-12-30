@@ -12,25 +12,18 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WhichCounters as WhichCounters
 
--- | CR 603.2 over CR 122.6's placement or a removal: which kind (or any, CR
--- 122.1), a player's kind on the Left (CR 107.14's energy), which way, on what, whether the count must cross a threshold, and
--- per counter, per permanent or per batch (CR 603.2c), whether only the
--- holder's first such placement this turn counts, and on whose turn.
+-- | CR 603.2 over CR 122.6's placement or a removal of counters. A player's
+-- kind is on the Left (CR 107.14's energy).
 data CounterTrigger = MkCounterTrigger
   { kind :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Keyword),
     motion :: CounterMotion.CounterMotion,
     holder :: CounterHolder.CounterHolder,
-    -- | The count crossing N the way the counters moved: CR 715.2b's "was less
-    -- than N and became at least N" going on, CR 310.12b's last counter (N = 0)
-    -- coming off. Nothing reads no count.
+    -- | The count crossing N as the counters moved (CR 715.2b, CR 310.12b); Nothing reads none.
     threshold :: Maybe Natural.Natural,
     grouping :: CounterGrouping.CounterGrouping,
-    -- | FirstTimeEachTurn: only the first event this turn that put counters of
-    -- the trigger's kind on the holder, counted per holder (Stalwart
-    -- Successor's any kind, U.S.S. Enterprise-D, Galaxy-Class's charge).
+    -- | FirstTimeEachTurn: only the holder's first event this turn putting the kind on it.
     frequency :: TriggerFrequency.TriggerFrequency,
-    -- | CR 102.1: whose turn the counters must move during (Brotherhood
-    -- Scribe's "during your turn").
+    -- | CR 102.1: whose turn the counters must move during.
     scope :: TurnScope.TurnScope
   }
   deriving (Eq, Ord, Show)

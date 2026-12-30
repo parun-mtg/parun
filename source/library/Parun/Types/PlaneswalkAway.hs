@@ -6,7 +6,6 @@ module Parun.Types.PlaneswalkAway where
 data PlaneswalkAway
   = -- | CR 701.31b: every face-up plane and phenomenon card.
     FromEveryCard
-  | -- | Norn's Seedcore's "except don't planeswalk away from any plane": the
-    -- face-up phenomena only.
+  | -- | "Except don't planeswalk away from any plane": face-up phenomena only (Norn's Seedcore).
     FromPhenomenaOnly
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -6,8 +6,8 @@ module Parun.Types.NextWindow where
 data NextWindow
   = -- | "during that player's next turn" (Wall of Dust).
     Turn
-  | -- | CR 502.3: "during their next untap step" (Exhaustion).
+  | -- | CR 502.3: "during their next untap step".
     UntapStep
-  | -- | CR 506.1: "during its controller's next combat phase" (Sizzling Soloist).
+  | -- | CR 506.1: "during its controller's next combat phase".
     CombatPhase
   deriving (Bounded, Enum, Eq, Ord, Show)

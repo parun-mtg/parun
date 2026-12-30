@@ -10,7 +10,6 @@ import qualified Parun.Types.SlotName as SlotName
 data GateX
   = -- | CR 107.3c: the value the text defines.
     Defined Quantity.Quantity
-  | -- | CR 107.3f: the value the payer names, bound under the slot, capped by
-    -- the quantity and by what they can pay (CR 118.3).
+  | -- | CR 107.3f: the value the payer names, up to the quantity and what they can pay (CR 118.3).
     Chosen SlotName.SlotName (Maybe Quantity.Quantity)
   deriving (Eq, Ord, Show)

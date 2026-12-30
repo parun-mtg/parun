@@ -7,6 +7,6 @@ module Parun.Types.CoEntering where
 data CoEntering
   = -- | Arsenal Thresher's and Port Town's rulings: the hand as it stood before the move.
     Revealable
-  | -- | CR 702.38a: amplify's "any other cards that are entering the battlefield at the same time".
+  | -- | CR 702.38a: a card entering the battlefield at the same time can't be revealed (amplify).
     Unrevealable
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -13,7 +13,7 @@ import qualified Parun.Types.ReplacedEvent as ReplacedEvent
 data RuleChange
   = -- | It is under a stored prohibition (CR 101.2).
     Prohibited Prohibition.Prohibition
-  | -- | It can't attack (CR 508.1c), or not what is aimed at, one player's row each unless only some permanents are barred.
+  | -- | It can't attack (CR 508.1c), or not what is aimed at.
     CannotAttack (Maybe AimedAt.AimedAt)
   | -- | It must attack (CR 508.1d), and what, where the effect names one.
     MustAttack (Maybe AttackTarget.AttackTarget)
@@ -21,6 +21,6 @@ data RuleChange
     MustBlock (Maybe ObjectId.ObjectId)
   | -- | It must be blocked (CR 509.1c), and by which creature, where the effect names one.
     MustBeBlocked (Maybe ObjectId.ObjectId)
-  | -- | An event of it is watched for by a waiting replacement or prevention effect (CR 614.1, 615.1).
+  | -- | A waiting replacement or prevention effect watches for an event of it (CR 614.1, 615.1).
     Replaced ReplacedEvent.ReplacedEvent
   deriving (Eq, Ord, Show)

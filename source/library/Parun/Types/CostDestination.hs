@@ -2,9 +2,7 @@
 
 module Parun.Types.CostDestination where
 
--- | Where a cost moving cards puts them: Parun.Types.MoveCardsFromGraveyard's
--- and Parun.Types.MoveCardsFromHand's cards, and Parun.Types.MoveThisFrom's
--- object.
+-- | Where a cost moving cards puts them.
 data CostDestination
   = -- | CR 406.2 / Headless Skaab: exile them.
     Exile

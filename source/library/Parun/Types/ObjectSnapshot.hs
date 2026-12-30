@@ -9,25 +9,20 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Zone as Zone
 
--- | One object as it stood at a recorded moment, so a later Filter is asked of
--- the object as it WAS (CR 608.2i) rather than of whatever it has since become.
--- The id is kept because ids are never reused: Filter.IsSource asks about the
--- same incarnation (CR 400.7).
+-- | CR 608.2i: one object as it stood at a recorded moment, for a later Filter.
+-- Ids are never reused, so Filter.IsSource asks about the same incarnation
+-- (CR 400.7).
 data ObjectSnapshot = MkObjectSnapshot
   { object :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | CR 108.4: Nothing for a card in a zone that gives it no controller --
-    -- a cycling card in a hand.
+    -- | CR 108.4: Nothing for a card in a zone that gives it no controller.
     controller :: Maybe PlayerId.PlayerId,
     owner :: PlayerId.PlayerId,
     -- | CR 400.1: the zone it was in, which CR 109.2's "a creature" asks.
     zone :: Zone.Zone,
-    -- | CR 113.6 / 113.6p: where its abilities that state no zone functioned
-    -- (Parun.Engine.Vanguard.homeZoneOf).
+    -- | CR 113.6 / 113.6p: where its abilities that state no zone functioned.
     home :: Zone.Zone,
-    -- | CR 611.3a: the "as long as" clauses of its granted activated abilities
-    -- that did not hold in that zone, which `characteristics` carries
-    -- unasked (Parun.Engine.Projection.View.lapsedGrantsOf).
+    -- | CR 611.3a: its granted abilities' unmet "as long as" clauses, still in `characteristics`.
     lapsedGrants :: Set.Set Condition.Condition
   }
   deriving (Eq, Ord, Show)

@@ -14,11 +14,9 @@ import qualified Parun.Types.Zone as Zone
 data EntersTrigger = MkEntersTrigger
   { permanent :: ActingPermanent.ActingPermanent,
     batching :: Batching.Batching,
-    -- | CR 111.13: the origins an entry does not count from -- the stack, for
-    -- "whenever you create a token".
+    -- | CR 111.13: origins that don't count: the stack, for "whenever you create a token".
     excluding :: Set.Set Zone.Zone,
-    -- | CR 712.11a: only a permanent that "enters transformed"
-    -- (Moved.enteredTransformed).
+    -- | CR 712.11a: only a permanent that "enters transformed".
     transformed :: Bool
   }
   deriving (Eq, Ord, Show)

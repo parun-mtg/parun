@@ -17,20 +17,15 @@ newtype Expansion = UnsafeMkExpansion
   }
   deriving (Eq, Ord, Show)
 
--- | The names CR 206.3 says were originally printed in an expansion, or Nothing
--- for a code the rule does not name. Nothing rather than an empty set: an
--- unresolved code is broken card data, which Parun.Codec.Expansion.make refuses
+-- | The names CR 206.3 says were originally printed in an expansion. Nothing is
+-- a code the rule does not name, which Parun.Codec.Expansion.make refuses
 -- rather than answering "matches nothing".
 names :: Expansion -> Maybe (Set.Set CardName.CardName)
 names expansion = Map.lookup expansion catalog
 
--- | CR 206.3a-c's sets, and the only copy. It sits beside the type because the
--- codec and the engine, which both read it, share only this layer.
---
--- Spelled as Oracle spells the names, because these are compared against
--- PROJECTED names: ASCII apostrophes, and accents where Oracle has them
--- ("Ifh-Biff Efreet"), an unavoidable exception to the style guide's ASCII
--- preference.
+-- | CR 206.3a-c's sets. Spelled as Oracle spells the names, because these are
+-- compared against projected names: ASCII apostrophes, and accents where Oracle
+-- has them.
 catalog :: Map.Map Expansion (Set.Set CardName.CardName)
 catalog =
   Map.fromList
@@ -328,7 +323,5 @@ catalog =
       )
     ]
 
--- | 'catalog' reads as the rule's own lists this way; spelling
--- 'CardName.MkCardName' beside each of the names would not.
 fromNames :: [String] -> Set.Set CardName.CardName
 fromNames = Set.fromList . fmap (CardName.MkCardName . Text.pack)

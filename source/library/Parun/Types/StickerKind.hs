@@ -2,8 +2,7 @@
 
 module Parun.Types.StickerKind where
 
--- | CR 123.1: the four kinds of sticker. A classification the closed half
--- cases on, CounterKind's standing; Ord is load-bearing (Set keys).
+-- | CR 123.1: the four kinds of sticker.
 data StickerKind
   = -- | CR 123.6.
     Name

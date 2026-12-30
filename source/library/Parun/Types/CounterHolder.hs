@@ -10,9 +10,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 data CounterHolder
   = -- | The bearer, compared by id (CR 715.2b's "this Saga").
     Self
-  | -- | A permanent the Filter admits, judged with last known information (CR
-    -- 608.2h) and the putter at "thatPutter" (CR 122.6a), and with a relation
-    -- also a player it admits (CR 122.1; All Will Be One's "a permanent or
-    -- player").
+  | -- | A matching permanent, by last known information (CR 608.2h), or a player so related.
     Permanent (Filter.Filter Keyword.Keyword) (Maybe PlayerRelation.PlayerRelation)
   deriving (Eq, Ord, Show)

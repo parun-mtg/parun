@@ -13,12 +13,12 @@ import qualified Parun.Types.PlayerId as PlayerId
 data PastTurn = MkPastTurn
   { -- | CR 102.1 / 805.4: whose turn it was, in Turn.activePlayers' order.
     activePlayers :: ![PlayerId.PlayerId],
-    -- | CR 608.2i: the turn's whole log (TurnRegisters.events), oldest first, the
-    -- first turn's opening with what came before it (CR 103.8).
+    -- | CR 608.2i: the turn's log, oldest first, the first turn's opening with what came before it.
     events :: !(Seq.Seq LoggedEvent.LoggedEvent),
-    -- | CR 121.1: how many cards each player drew during the turn
-    -- (TurnRegisters.drawsThisTurn), CR 103.5's opening hands not among them,
-    -- though the log holds their GameEvent.Drew.
+    -- | CR 121.1: how many cards each player drew during the turn, less CR 103.5's opening hands.
+    --
+    -- The log can't be counted instead: it holds the opening hands'
+    -- GameEvent.Drew.
     draws :: !(Map.Map PlayerId.PlayerId Natural.Natural)
   }
   deriving (Eq, Ord, Show)

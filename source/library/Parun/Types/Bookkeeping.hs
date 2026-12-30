@@ -28,65 +28,48 @@ import qualified Parun.Types.Undoing as Undoing
 data Bookkeeping = MkBookkeeping
   { nextObjectId :: !ObjectId.ObjectId,
     nextPrintingId :: !PrintingId.PrintingId,
-    -- | CR 613.7: the monotonic source of timestamps for objects and stored
-    -- continuous effects. See Timestamp.
+    -- | CR 613.7: the monotonic source of timestamps for objects and stored continuous effects.
     nextTimestamp :: !Timestamp.Timestamp,
-    -- | The group Event.recordEvent stamps on the next event; advanced per
-    -- record except inside an Event.simultaneously bracket. Not reset at turn
-    -- handoff.
+    -- | The next event's group, advanced per record outside Event.simultaneously and never reset.
     nextEventGroup :: !EventGroup.EventGroup,
-    -- | How deep the Event.simultaneously brackets are nested; the outermost
-    -- bracket's group wins.
+    -- | How deep the Event.simultaneously brackets are nested; the outermost's group wins.
     eventGroupDepth :: !Natural.Natural,
-    -- | Every printing this game knows, by the id the objects carry.
-    -- Append-only and never collected.
+    -- | Every printing this game knows, by the id the objects carry. Append-only.
     printings :: !KnownPrintings.KnownPrintings,
-    -- | `printings` read backwards, so Parun.Engine.Game.intern answers with the
-    -- id a printing already has.
+    -- | `printings` read backwards, so that interning answers with the id a printing already has.
     printingIds :: !(Map.Map Printing.Printing PrintingId.PrintingId),
-    -- | CR 108.1: the printings the Oracle card reference answered a chosen
-    -- name with (Prompt.LookUpCard), part of the names CR 612.7 enumerates.
+    -- | CR 108.1: the printings a chosen name was looked up as, for CR 612.7's enumeration.
     lookedUp :: !(Set.Set PrintingId.PrintingId),
-    -- | CR 612.7 / 108.1: the face names the Oracle card reference answered each
-    -- name grant's filter with (Prompt.ReferenceNames), asked once per filter.
+    -- | CR 612.7 / 108.1: the face names answered for each name grant's filter, asked once each.
     referenceNames :: !(Map.Map (Filter.Filter Keyword.Keyword) (Set.Set CardName.CardName)),
-    -- | CR 108.1: the cards, interned, the Oracle card reference answered each
-    -- play-as-copy permission's filter with (Prompt.ReferenceCards), asked
-    -- once per filter (Parun.Engine.Cast.learnPlayAsCopyCards).
+    -- | CR 108.1: the interned cards the reference gave each play-as-copy filter, asked once each.
     referenceCards :: !(Map.Map (Filter.Filter Keyword.Keyword) (Map.Map CardName.CardName PrintingId.PrintingId)),
-    -- | CR 104.4b: how long the game has run since a player was last asked
-    -- anything (Parun.Engine.Game.choose), conceding excepted (CR 104.3a), or
-    -- since CR 801.16 last drew a loop's players.
+    -- | CR 104.4b: how long the game has run since a player was last asked anything.
+    --
+    -- Conceding excepted (CR 104.3a); CR 801.16's draw of a loop's players
+    -- restarts it too.
     sinceQuestion :: !LoopTally.LoopTally,
-    -- | CR 104.4b: sinceQuestion, but a question that only asked for a required
-    -- ordering (CR 603.3b, 613.7m), or offered an "unless" payment that was
-    -- declined (CR 733.6), does not restart it.
+    -- | CR 104.4b: sinceQuestion, but not restarted by a question that settled nothing.
+    --
+    -- Those are a required ordering (CR 603.3b, 613.7m) and an "unless" payment
+    -- declined (CR 733.6).
     sinceChoice :: !LoopTally.LoopTally,
-    -- | CR 733.3: Nothing outside a Parun.Types.RepeatIf; inside one, its run's
-    -- picks and refusals (Parun.Engine.Resolve.Arms.Zones.repeatIf), a pick
-    -- recorded before the move it names is tried.
+    -- | CR 733.3: inside a Parun.Types.RepeatIf, its run's picks and refusals; Nothing outside one.
+    --
+    -- A pick is recorded before the move it names is tried.
     repeatPicks :: !(Maybe RepeatPicks.RepeatPicks),
-    -- | CR 734.1: why each player's action at priority or combat declaration
-    -- was last reversed, since that player last chose an action at priority
-    -- (Parun.Engine.Engine.priorityLoop) or made a declaration
-    -- (Parun.Engine.Combat). Parun.Engine.PlayerView shows a seat its own.
+    -- | CR 734.1: why each player's action was last reversed, until they next act or declare.
     undone :: !(Map.Map PlayerId.PlayerId Undoing.Undoing),
-    -- | CR 603.12: how many draw or mill instructions have done fewer than the
-    -- number they named. It only rises, so one instruction's shortfall is a
-    -- difference across it (Parun.Engine.Resolve.Common.instructionDone).
+    -- | CR 603.12: how many draws or mills fell short; only rises, so one's is a difference.
     fellShort :: !Natural.Natural,
-    -- | CR 121.1: whether the draw under way takes the bottom card of the
-    -- library (Parun.Types.Draw's fromBottom).
+    -- | CR 121.1: whether the draw under way takes the library's bottom card (Draw.fromBottom).
     drawingFromBottom :: !Bool,
-    -- | CR 608.2c: the names each resolving object's object loops left their
-    -- members under as a group (Parun.Engine.Resolve.Arms.Zones.forEach),
-    -- which the loop writes whether or not its body did anything, so
+    -- | CR 608.2c: the names each resolving object's loops left their members under as a group.
+    --
+    -- Written whether or not the body did anything, so
     -- Parun.Engine.Resolve.Common.happenedBetween discounts those slots.
     loopGroups :: !(Map.Map ObjectId.ObjectId (Set.Set SlotName.SlotName)),
-    -- | CR 101.4: whether static abilities reverse the turn order (Topsy
-    -- Turvy), sampled (Parun.Engine.PlayerEffect.sampleTurnOrder) for
-    -- Parun.Engine.Turn.turnOrder, which sits below the gather of static
-    -- abilities.
+    -- | CR 101.4: whether static abilities reverse the turn order, sampled for Parun.Engine.Turn.
     turnOrderReversedByStatic :: !Bool
   }
   deriving (Eq, Ord, Show)

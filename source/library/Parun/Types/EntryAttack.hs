@@ -8,15 +8,10 @@ import qualified Parun.Types.SlotName as SlotName
 data EntryAttack
   = -- | CR 508.4: its controller chooses as it enters.
     Chosen
-  | -- | CR 508.4's parenthetical: whatever the object in the slot was attacking
-    -- (CR 702.49c).
+  | -- | CR 508.4: whatever the object in the slot was attacking (CR 702.49c).
     SameAs SlotName.SlotName
-  | -- | CR 702.116a: Chosen narrowed to one seat -- "that player or a planeswalker
-    -- they control", where the slot holds the player. A RESTRICTION and not a
-    -- specification: the controller still chooses (CR 508.4), among the subjects
-    -- CR 508.4 already allows that belong to that one player.
+  | -- | CR 702.116a: its controller chooses among the slot's player and what is theirs (CR 508.4).
     UnderPlayer SlotName.SlotName
-  | -- | CR 508.4's parenthetical: the player in the slot, and nothing else of
-    -- theirs.
+  | -- | CR 508.4: the player in the slot, and nothing else of theirs.
     ThatPlayer SlotName.SlotName
   deriving (Eq, Ord, Show)

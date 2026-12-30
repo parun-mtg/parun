@@ -12,12 +12,9 @@ import qualified Parun.Types.SlotName as SlotName
 data GainControl = MkGainControl
   { duration :: Duration.Duration,
     ref :: ObjectRef.ObjectRef,
-    -- | Where a later instruction finds the objects this one affected (CR
-    -- 608.2c): Mob Rule's "Untap those creatures."
+    -- | Where a later instruction finds the objects this one affected (CR 608.2c).
     slot :: Maybe SlotName.SlotName,
-    -- | The new controller, who must be exactly one player: the effect's
-    -- controller for Zealous Conscripts, an opponent for Jinxed Idol, a
-    -- teammate for CR 804.2's deploy.
+    -- | The new controller, who must be exactly one player.
     to :: PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

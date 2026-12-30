@@ -9,20 +9,12 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- control it enters under (CR 110.2a). Into exile, who the effect instructs to
 -- exile the card (Object.exiledBy).
 data EntryController
-  = -- | CR 110.2a: the player the effect instructs puts it there, under their
-    -- control -- the resolving controller by default (Relative You), Endless
-    -- Whispers' "that player puts" and Thieves' Auction's "each player ... puts".
+  = -- | CR 110.2a: the player instructed, by default the resolving controller, under their control.
     Instructed PlayerRef.PlayerRef
-  | -- | CR 110.2a: each object's owner puts it there, under their control --
-    -- Living Death's and Show and Tell's "each player ... puts".
+  | -- | CR 110.2a: each object's owner puts it there, under their control.
     EachOwner
-  | -- | CR 110.2a's "unless the effect states otherwise": the resolving
-    -- controller puts it there, under the named player's control, or with
-    -- Nothing its owner's -- Verdant Mastery's "under an opponent's control",
-    -- undying's "under its owner's control".
+  | -- | CR 110.2a: put there by the resolving controller, under this player or, Nothing, its owner.
     Stated (Maybe PlayerRef.PlayerRef)
-  | -- | CR 110.2a: one player puts every object there, some under a stated
-    -- player's control and the rest under their own -- Rootweaver Druid's "one
-    -- of those cards ... under your control and the rest ... under their control".
+  | -- | CR 110.2a: one player puts every object there, some of them under another's control.
     Divided EntryDivision.EntryDivision
   deriving (Eq, Ord, Show)

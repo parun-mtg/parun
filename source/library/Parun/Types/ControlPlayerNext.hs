@@ -12,8 +12,7 @@ import qualified Parun.Types.SlotName as SlotName
 data ControlPlayerNext = MkControlPlayerNext
   { slot :: SlotName.SlotName,
     during :: ControlSpan.ControlSpan,
-    -- | The controlling player, who must be exactly one player: the effect's
-    -- controller for Mindslaver, the other target for Cruel Entertainment.
+    -- | The controlling player, who must be exactly one player.
     decider :: PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

@@ -12,9 +12,7 @@ import qualified Parun.Types.StepOccurrence as StepOccurrence
 data StepOfSeats = MkStepOfSeats
   { step :: Phase.Phase,
     seats :: Set.Set PlayerId.PlayerId,
-    -- | Nothing: the step's beginning ends it. Just o: the END of a later
-    -- occurrence of it than o does (StepEdge.Ends), o being the one current as
-    -- the duration began.
+    -- | Nothing: the step's beginning ends it. Just o: the end of a later occurrence than o does.
     endsAfter :: Maybe StepOccurrence.StepOccurrence
   }
   deriving (Eq, Ord, Show)

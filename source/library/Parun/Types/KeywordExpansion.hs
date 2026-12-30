@@ -19,22 +19,17 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- thing minted. Parun.Engine.Keyword.expansionOf is the one exhaustive answer,
 -- and the rosters there read one field each.
 --
--- The fields are LAZY, so a reader of one field never builds the others: an
--- arm is a record update of 'mempty', and a field it does not name stays a
--- thunk.
+-- The fields are LAZY, so a reader of one field never builds the others.
 data KeywordExpansion = MkKeywordExpansion
-  { -- | CR 603: the triggered abilities the keyword, held that many times,
-    -- states (CR 113.2c: one per instance unless its rule says otherwise).
+  { -- | CR 603: the triggered abilities the keyword states, held that many times (CR 113.2c).
     triggered :: Natural.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 602.1 / 113.6b: the activated abilities it states from a hand.
     fromHand :: [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 602.1 / 113.6b: the activated abilities it states from a graveyard.
     fromGraveyard :: [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
-    -- | CR 602.1: the activated abilities it states, held that many times, on
-    -- the battlefield.
+    -- | CR 602.1: the activated abilities it states on the battlefield, held that many times.
     onBattlefield :: Natural.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
-    -- | CR 601.3: the casting permissions it grants the face of those card
-    -- types.
+    -- | CR 601.3: the casting permissions it grants the face of those card types.
     permissions :: Set.Set CardType.CardType -> [CastingPermission.CastingPermission],
     -- | CR 614: the replacement effects it states, held that many times.
     replacements :: Natural.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))],
@@ -59,8 +54,7 @@ instance Semigroup KeywordExpansion where
         attachRestrictions = attachRestrictions left <> attachRestrictions right
       }
 
--- | A keyword that mints nothing, the answer for every field an arm leaves
--- unnamed.
+-- | A keyword that mints nothing.
 instance Monoid KeywordExpansion where
   mempty =
     MkKeywordExpansion

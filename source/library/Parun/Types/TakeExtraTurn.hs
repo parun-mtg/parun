@@ -9,10 +9,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 500.7: the players the PlayerRef names each take `count` extra turns,
--- every one skipping the phases named. The codec elides a `count` of one.
---
--- Construct with BRACE syntax everywhere: positional construction absorbs a new
--- field in argument order with nothing red (#2009, #2021).
+-- each skipping the phases named.
 data TakeExtraTurn = MkTakeExtraTurn
   { player :: PlayerRef.PlayerRef,
     skips :: Set.Set PhaseSelector.PhaseSelector,

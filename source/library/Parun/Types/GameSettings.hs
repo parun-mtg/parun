@@ -8,96 +8,48 @@ import qualified Parun.Types.Format as Format
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Teams as Teams
 
--- | CR 800.2: the options a game was started with. A RECORD of options and not
--- a sum of format names, because a named format is a preset over these fields
--- (CR 903.12a).
---
--- Settled before the game begins and never written afterwards. A subgame (CR
--- 730) and a restarted game (CR 728) each carry their own copy.
+-- | CR 800.2: the options a game was started with; a named format is a preset
+-- over them (CR 903.12a). Never written once the game begins. A subgame
+-- (CR 730) and a restarted game (CR 728) each carry their own copy.
 data GameSettings = MkGameSettings
-  { -- | CR 903.12a: whether this is a Brawl game. Four rules read it -- CR
-    -- 903.12c's designation (Parun.Engine.Commander.soleCommander), CR 903.12f's
-    -- starting life, CR 903.12g's free first mulligan, and CR 903.12h's removal
-    -- of CR 704.6c's state-based action. Deck construction is the Brawl rule
-    -- family's (Parun.Legality), which judges the commander as though this
-    -- were set.
+  { -- | CR 903.12a: whether this is a Brawl game; its deck construction is Parun.Legality's.
     brawl :: Bool,
-    -- | CR 806.2b: which of the three attack options this game uses, if any;
-    -- 'AttackOption.MultiplePlayers' by default ('plain').
-    --
-    -- Nothing is CR 507.1's free choice among every opponent, which CR 806.2b
-    -- forbids at three or more seats. At two the default coincides with it.
+    -- | CR 806.2b: the attack option in use; Nothing (CR 507.1) is for two seats alone.
     attackOption :: Maybe AttackOption.AttackOption,
-    -- | CR 808.1: which team each player is on, so that CR 102.3 can take a
-    -- player's teammates out of their opponents. Teams.none by default
-    -- ('plain'), CR 102.4's game that is not played between teams.
+    -- | CR 808.1: which team each player is on; Teams.none is a game not between teams (CR 102.4).
     teams :: Teams.Teams,
-    -- | CR 805.1: whether each team takes its turns together, every member of
-    -- the active team being an active player (CR 805.4a, 805.9). Off by
-    -- default ('plain'), on in an Archenemy game
-    -- (Parun.Engine.Archenemy.setUp, CR 904.2), and read through
-    -- Parun.Engine.Turn.sharesTurn. CR 805.1's adjacent seating is
-    -- Parun.Engine.Seating.misseated's.
+    -- | CR 805.1: whether each team takes its turns together (Parun.Engine.Turn.sharesTurn).
     sharedTeamTurns :: Bool,
-    -- | CR 810.4 / 904.13b: whether each team shares one life total. Off by
-    -- default ('plain'); Parun.Engine.Game.lifeSharers reads it.
+    -- | CR 810.4 / 904.13b: whether each team shares one life total (Game.lifeSharers).
     sharedTeamLife :: Bool,
-    -- | CR 801.2a: each player's range of influence.
-    -- 'RangeOfInfluence.unlimited' by default ('plain'), since
-    -- CR 801.1 makes a limited range an option. Read through
-    -- Parun.Engine.Game.inRangeOf.
+    -- | CR 801.2a: each player's range of influence, read through Parun.Engine.Game.inRangeOf.
     rangeOfInfluence :: RangeOfInfluence.RangeOfInfluence,
-    -- | CR 804.2: whether each creature has "{T}: Target teammate gains control
-    -- of this creature. Activate only as a sorcery." Off by default
-    -- ('plain'), and read through Parun.Engine.Deploy.
+    -- | CR 804.2: whether each creature has the deploy ability (Parun.Engine.Deploy).
     deployCreatures :: Bool,
-    -- | CR 809.2: each team's emperor. Emperors.none by default ('plain');
-    -- Parun.Engine.Emperor.setUp writes it with the rest of CR 809.3's options,
-    -- and Parun.Engine.Departure reads it for CR 809.5b and 809.5c.
+    -- | CR 809.2: each team's emperor; Emperors.none outside that variant.
     emperors :: Emperors.Emperors,
-    -- | CR 810: whether this is a Two-Headed Giant game. Read through
-    -- Parun.Engine.Engine.skipsDraw for CR 810.6's skipped first draw, and
-    -- Parun.Engine.Departure.teamFallsWith for CR 810.8a / 810.8b's team loss,
-    -- Parun.Engine.Game.counterSharers for CR 810.10's shared poison and
-    -- Parun.Engine.Sba.poisonThreshold for CR 704.6b's. The variant's other
-    -- options are their own fields: a caller sets teams (CR 810.1),
-    -- sharedTeamTurns (CR 810.2) and sharedTeamLife (CR 810.4) beside it.
+    -- | CR 810: whether this is a Two-Headed Giant game.
+    --
+    -- The variant's other options are their own fields: a caller sets teams
+    -- (CR 810.1), sharedTeamTurns (CR 810.2) and sharedTeamLife (CR 810.4)
+    -- beside it.
     twoHeadedGiant :: Bool,
-    -- | CR 811: whether this is an Alternating Teams game. Read through
-    -- Parun.Engine.Combat.attackableOpponents for CR 811.4's attack limit, which
-    -- filters whatever the attack option above allows (CR 811.2b), and
-    -- Parun.Engine.Visibility.reviewsHandOf for CR 811.5's.
-    -- Parun.Engine.AlternatingTeams.setUp writes it with teams (CR 811.1) over a
-    -- seating it checks (CR 811.3).
+    -- | CR 811: whether this is an Alternating Teams game (Parun.Engine.AlternatingTeams.setUp).
     alternatingTeams :: Bool,
-    -- | CR 807: whether this is a Grand Melee game. Off by default ('plain');
-    -- Parun.Engine.GrandMelee.setUp writes it with CR 807.2's options and
-    -- hands out CR 807.4's turn markers (GameState.turnMarkers), and
-    -- Parun.Engine.GrandMelee.eligible reads it for CR 807.5a.
+    -- | CR 807: whether this is a Grand Melee game (Parun.Engine.GrandMelee.setUp).
     grandMelee :: Bool,
-    -- | CR 407.1: whether this game is played for ante. Off by default
-    -- ('plain'); read by Parun.Engine.Setup's CR 407.2 step and
-    -- Parun.Engine.Ante.barred (CR 407.3).
+    -- | CR 407.1: whether this game is played for ante.
     ante :: Bool,
-    -- | CR 901.15: whether a Planechase game uses one communal planar deck. Off
-    -- by default ('plain'); read by Parun.Engine.Plane.planarDeckHolder,
-    -- Parun.Engine.Planechase and Parun.Engine.Setup, and by
-    -- Parun.Legality.checkGame for CR 901.15a's deck construction.
+    -- | CR 901.15: whether a Planechase game uses one communal planar deck.
     singlePlanarDeck :: Bool,
-    -- | CR 100.2: the format the decks were built for, or Nothing for a game
-    -- under no format's construction rules. Nothing by default ('plain'); read
-    -- by Parun.Engine.Companion for CR 702.139a's minimum deck size, and by
-    -- Parun.Engine.Commander.deckBuildingPartner for CR 903.13f(3).
+    -- | CR 100.2: the format the decks were built for; Nothing is no format's construction rules.
     format :: Maybe Format.Format
   }
   deriving (Eq, Ord, Show)
 
--- | CR 800.2 / CR 103: a game with no option in use, which is what rule 103
--- describes on its own. CR 802.1 is the attack option in use by default: at two
--- seats it coincides exactly with CR 506.2, and at three or more CR 806.2b
--- requires one of the three and this is the one that needs no seating to be
--- agreed. CR 102.4 / CR 808.1: and a game not played between teams, which every
--- variant but CR 808's, CR 809's, CR 810's and CR 811's is.
+-- | CR 800.2 / CR 103: a game with no option in use. CR 802.1 is the default
+-- attack option: at two seats it coincides with CR 506.2, and at three or more,
+-- where CR 806.2b requires one of the three, it alone needs no seating agreed.
 plain :: GameSettings
 plain =
   MkGameSettings

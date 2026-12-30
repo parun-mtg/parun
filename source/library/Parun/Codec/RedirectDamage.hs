@@ -20,10 +20,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.Uses as Uses.Type
 
--- | A bare object keyed by the record's field names. Naming them is the point:
--- 'RedirectDamage.from' and 'RedirectDamage.to' are both an ObjectRef, so a
--- positional payload would let a card file redirect the damage backwards and
--- still decode.
+-- | A bare object keyed by the record's field names.
 codec :: Codec.Codec RedirectDamage.RedirectDamage
 codec =
   Fields.object $

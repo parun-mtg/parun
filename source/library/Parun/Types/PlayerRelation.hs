@@ -7,44 +7,34 @@ import qualified Parun.Types.Teams as Teams
 
 -- | How a player a card names stands to the perspective the evaluation carries
 -- (the source's controller when targeting; the effect's controller for a
--- continuous effect). CR 109.5 fixes "you"; Opponent is CR 102.3's every
--- player not on the perspective's team, which is every other player in a
--- game with no teams (CR 102.4, CR 806.1).
+-- continuous effect). CR 109.5 fixes "you"; Opponent is CR 102.3's every player
+-- not on the perspective's team, which with no teams is every other player
+-- (CR 102.4, CR 806.1).
 --
--- The ONE player-relation vocabulary: Parun.Types.ControllerRelation and
--- Parun.Types.PlayerScope carry it as their Related arm, and every judge of
--- either goes through 'holds' below.
+-- The ONE player-relation vocabulary: every judge of it goes through 'holds'
+-- below.
 data PlayerRelation
   = You
   | Opponent
-  | -- | CR 102.1's bare "a player" -- every player in the game, the
-    -- perspective INCLUDED (The Master of Lake-town). The only arm that is
-    -- 'perspectiveFree'.
+  | -- | CR 102.1: every player in the game, the perspective INCLUDED.
     --
     -- Not a licence to name a DEPARTED seat: a caller folding a player SET
     -- answers off Game.stillPlaying.
     AnyPlayer
-  | -- | CR 102.3's teammates: the OTHER players on the perspective's team, so
-    -- never the perspective itself and nobody in CR 102.4's game without teams.
-    -- CR 804.2's "target teammate" (Parun.Engine.Deploy).
+  | -- | CR 102.3's teammates: never the perspective itself, and nobody in a game without teams.
     Teammate
-  | -- | CR 102.4's "your team": you and/or your teammates, which in a game not
-    -- played between teams is just you. Pir, Imaginative Rascal's "a permanent
-    -- your team controls"; the scenario
-    -- data/scenarios/team/cr-102-4-a-your-team-replacement-reaches-a-teammate-s-permanent-and-not-an-opponent-s.json
-    -- proves it.
+  | -- | CR 102.4's "your team": you and/or your teammates, just you in a game not between teams.
+    --
+    -- (data/scenarios/team/cr-102-4-a-your-team-replacement-reaches-a-teammate-s-permanent-and-not-an-opponent-s.json)
     YourTeam
-  | -- | CR 102.1's players other than the perspective, teammates among them: Run
-    -- Away Together's "controlled by different players".
+  | -- | CR 102.1: every player other than the perspective, teammates among them.
     AnotherPlayer
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | Does @candidate@ stand in this relation to @you@, the perspective? Beside
--- the type because it reads no game state beyond the roster of teams (CR
--- 808.1), and callers on both sides of the module graph need it.
+-- | Does @candidate@ stand in this relation to @you@, the perspective?
 --
--- A departed candidate is judged like any other -- a trigger on "an opponent
--- loses the game" has to recognise the loser -- so narrowing to the players
+-- A departed candidate is judged like any other, since a trigger on "an
+-- opponent loses the game" has to recognise the loser; narrowing to the players
 -- still in the game is a set-folding caller's job.
 holds :: Teams.Teams -> PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 holds teams relation you candidate = case relation of
@@ -55,17 +45,14 @@ holds teams relation you candidate = case relation of
   YourTeam -> candidate == you || Teams.sameTeam teams you candidate
   AnotherPlayer -> candidate /= you
 
--- | CR 901.12c: the relation a planar ability's "you" reads as in a
--- Two-Headed Giant game -- YourTeam for You, every other arm as it is.
+-- | CR 901.12c: the relation a planar ability's "you" reads as in a Two-Headed Giant game.
 asPlanarTeam :: PlayerRelation -> PlayerRelation
 asPlanarTeam relation = case relation of
   You -> YourTeam
   _ -> relation
 
--- | Does this relation hold whoever the perspective is -- so that a reader with
--- no CR 109.5 "you" to supply can still answer it? Only AnyPlayer, which asks
--- the perspective nothing. Parun.TargetSpec's "CR 702.18a shroud stops a
--- casterless targeting and CR 702.11c hexproof does not" proves it.
+-- | Does this relation hold whoever the perspective is, so that a reader with
+-- no CR 109.5 "you" to supply can still answer it? (Parun.TargetSpec)
 perspectiveFree :: PlayerRelation -> Bool
 perspectiveFree relation = case relation of
   You -> False
@@ -77,7 +64,7 @@ perspectiveFree relation = case relation of
 
 -- | 'holds' where either player may be absent: CR 109.5's "you" with nobody to
 -- be, or a candidate naming no player. Only a 'perspectiveFree' relation holds
--- then; every other arm compares the two and has nothing to compare.
+-- then.
 holdsFor :: Teams.Teams -> PlayerRelation -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Bool
 holdsFor teams relation you candidate = case (you, candidate) of
   (Just y, Just c) -> holds teams relation y c

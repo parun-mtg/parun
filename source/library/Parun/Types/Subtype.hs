@@ -530,8 +530,7 @@ data Subtype
   | Yeti
   | Zombie
   | Zubera
-  | -- CR 205.3n
-    -- Note that "Spacecraft" is already defined as an artifact subtype.
+  | -- CR 205.3n, less Spacecraft, which is an artifact subtype above.
     TheAbyss
   | Alara
   | AlfavaMetraxis
@@ -636,17 +635,11 @@ data Subtype
     Undercity
   | -- CR 205.3q
     Siege
-  -- Enum and Bounded so a family can be enumerated rather than restated: CR
-  -- 702.73a's "every creature type" needs the whole of CR 205.3m, and
-  -- Parun.Engine.Subtype.everyCreatureType sieves the enumeration through the
-  -- classification that already owns the list. A second hand-kept copy of CR
-  -- 205.3m would be free to drift from the first.
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | CR 205.3: a subtype's word as a type line prints it, punctuation and
--- spaces included ("Urza's", "Power-Plant", "Time Lord"), Oracle's straight
--- apostrophe for the CR's curly one. Parun.SubtypeSpec holds every word to its
--- CR 205.3 list.
+-- | CR 205.3: a subtype's word as a type line prints it ("Urza's", "Time
+-- Lord"), with Oracle's straight apostrophe for the CR's curly one
+-- (Parun.SubtypeSpec).
 subtypeWord :: Subtype -> Text.Text
 subtypeWord subtype = case subtype of
   -- CR 205.3g: the artifact types.
@@ -911,10 +904,10 @@ subtypeWord subtype = case subtype of
   -- constructor reaches the show.
   _ -> Maybe.fromMaybe (Text.pack (show subtype)) (creatureTypeWord subtype)
 
--- | CR 205.3m's list, carrying each creature type's PRINTED word, and Nothing
--- for a subtype of any other family. CR 612.2a needs the word, a token's NAME
--- being text. Parun.Engine.Subtype.isCreatureType reads this, so the two
--- cannot drift.
+-- | CR 205.3m: each creature type's printed word, which a token's name needs
+-- (CR 612.2a), and Nothing for any other subtype.
+-- Parun.Engine.Subtype.isCreatureType reads this, so an arm here makes a
+-- creature type.
 creatureTypeWord :: Subtype -> Maybe Text.Text
 creatureTypeWord subtype = case subtype of
   Advisor -> Just (Text.pack "Advisor")

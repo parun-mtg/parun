@@ -5,8 +5,8 @@ module Parun.Types.SearchPlace where
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.23a / 701.23j: one of the places a printed "and/or" lets a searcher
--- look through -- a zone, or the cards they own outside the game, which CR
--- 400.11 says is not a zone.
+-- look through: a zone, or the cards they own outside the game, which is not
+-- one (CR 400.11).
 data SearchPlace
   = -- | A zone the search names (CR 701.23a).
     InZone Zone.Zone

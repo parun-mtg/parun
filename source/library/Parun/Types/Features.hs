@@ -10,19 +10,15 @@ data Features = MkFeatures
     life :: Integer,
     -- | CR 402.1: the cards in the player's hand.
     hand :: Integer,
-    -- | CR 208.1: the total power of the creatures the player controls,
-    -- each counted at no less than 0.
+    -- | CR 208.1: the total power of the player's creatures, each counted at no less than 0.
     power :: Integer,
-    -- | CR 208.1: the total toughness of the creatures the player controls,
-    -- each counted at no less than 0.
+    -- | CR 208.1: the total toughness of the player's creatures, each counted at no less than 0.
     toughness :: Integer,
     -- | CR 305: the lands the player controls.
     lands :: Integer,
-    -- | CR 110.1: the permanents the player controls, lands and creatures
-    -- included.
+    -- | CR 110.1: the permanents the player controls, lands and creatures included.
     permanents :: Integer,
-    -- | CR 605.1: the nonland permanents giving the player mana turn after turn
-    -- (Parun.Play.Search.Evaluation.manaSourcesFor).
+    -- | CR 605.1: the nonland permanents giving the player mana turn after turn.
     manaSources :: Integer
   }
   deriving (Eq, Show)

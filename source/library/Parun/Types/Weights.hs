@@ -6,8 +6,7 @@ import qualified Parun.Types.Features as Features
 
 -- | What the search bot (Parun.Play.Search) values in a position it cuts a
 -- playout off at: its own features weighted by `ours`, less the strongest
--- opponent's weighted by `theirs`. Read from a file (Parun.Weights) for a
--- persona or a tuning run.
+-- opponent's weighted by `theirs`.
 data Weights = MkWeights
   { ours :: Features.Features,
     theirs :: Features.Features

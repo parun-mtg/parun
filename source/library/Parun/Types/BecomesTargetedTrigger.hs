@@ -18,56 +18,29 @@ import qualified Parun.Types.Zone as Zone
 -- announcement road, per target or per batch (CR 603.2c), whether only the
 -- first such targeting this turn counts, and whether only a keyword's ability
 -- (CR 702.165a's backup) or an object a Filter admits does.
---
--- Fields rather than constructors: every one narrows one rule 601.2c
--- announcement and they differ only in how far.
 data BecomesTargetedTrigger = MkBecomesTargetedTrigger
-  { -- | The targets the condition watches: the bearer (CR 702.21a's ward), a
-    -- permanent the Filter admits, read off CR 603.10's sample of the
-    -- battlefield at the announcement (Event.becameTarget) or, under `zones`,
-    -- a spell on the stack, a player (Dormant
-    -- Gomazoa's "you"), or either (Leyline of Combustion, Loki, God of
-    -- Mischief).
+  { -- | Which targets it watches, a permanent read off CR 603.10's sample of the battlefield.
     subject :: TargetedSubject.TargetedSubject,
-    -- | How the TARGETING object's controller (CR 405.4, recorded on
-    -- Parun.Types.BecameTarget) stands to CR 109.5's "you". AnyPlayer is
-    -- Venerated Rotpriest's unnarrowed "a spell"; Opponent is ward's, Diffusion
-    -- Sliver's and Amulet of Safekeeping's.
+    -- | How the TARGETING object's controller (CR 405.4) stands to CR 109.5's "you".
     relation :: PlayerRelation.PlayerRelation,
-    -- | Which of CR 601.2c's announcement roads. Every kind is "a spell or
-    -- ability"; Spell alone is Dormant Gomazoa's, so Ravenous Rats' targeted
-    -- discard does not untap it; ActivatedAbility alone is Professor Hojo's;
-    -- both abilities are Loki, God of Mischief's "an ability" (CR 113.3).
+    -- | Which of CR 601.2c's announcement roads; every kind is "a spell or ability".
     kinds :: Set.Set StackObjectKind.StackObjectKind,
-    -- | Once per targeted permanent (Venerated Rotpriest) or once for the whole
-    -- announcement (Professor Hojo's "one or more").
+    -- | Once per target, or once for the whole announcement.
     batching :: Batching.Batching,
-    -- | Where a Matching subject's object target is read (CR 115.1): the
-    -- battlefield, or the stack too for Surrak, Elusive Hunter's "or a
-    -- creature spell you control", or every zone for Psychic Battle's any
-    -- target. A Self subject compares ids and ignores it.
+    -- | CR 115.1: the zones a Matching subject's object is read in; a Self subject ignores it.
     zones :: Set.Set Zone.Zone,
-    -- | FirstTimeEachTurn: only the first time this turn the target became the
-    -- target of a spell or ability the other fields admit, counted per object
-    -- (valiant, CR 207.2c).
+    -- | CR 207.2c: whether only an object's first admitted targeting each turn counts.
     frequency :: TriggerFrequency.TriggerFrequency,
-    -- | CR 702.165a: Just narrows the targeting object to an ability a keyword
-    -- of this family represents, whoever bears it (Mirror-Shield Hoplite's "a
-    -- backup ability"); Nothing admits any spell or ability.
+    -- | CR 702.165a: only an ability a keyword of this family represents; Nothing is any source.
     sourceKeyword :: Maybe KeywordFamily.KeywordFamily,
-    -- | CR 115.1b: Just narrows the targeting object to one the Filter admits,
-    -- read as it stood when it became a target (Brine Comber's "an Aura
-    -- spell"); Nothing admits any spell or ability. The targeting object is the
-    -- stack object, so an ability's CR 113.7 source is read through
-    -- Filter.FromSource (Skophos Maze-Warden's "an ability of a land").
+    -- | CR 115.1b: only a targeting object the Filter admits, as it stood then; Nothing admits any.
+    --
+    -- That is the stack object, so an ability's CR 113.7 source is read through
+    -- Filter.FromSource.
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 115.7: Just exempts a target a change made, where the Filter admits
-    -- the change's source (Psychic Battle's "changing targets this way doesn't
-    -- trigger abilities of permanents named Psychic Battle"); Nothing exempts
-    -- none.
+    -- | CR 115.7: exempts a target changed by a source the Filter admits; Nothing exempts none.
     exceptChangedBy :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | True admits only a target a player chose (BecameTarget.chosen):
-    -- Psychic Battle's "whenever a player chooses one or more targets".
+    -- | Whether only a target a player chose counts (BecameTarget.chosen).
     chosenOnly :: Bool
   }
   deriving (Eq, Ord, Show)

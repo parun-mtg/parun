@@ -8,7 +8,6 @@ module Parun.Types.LearnMode where
 data LearnMode
   = -- | Rule 701.48a's first two sentences: discard a card, then draw a card.
     DiscardAndDraw
-  | -- | Rule 701.48a's third sentence: reveal a Lesson card this player owns
-    -- from outside the game and put it into their hand.
+  | -- | Rule 701.48a's third sentence: a Lesson card from outside the game to hand.
     TakeLesson
   deriving (Bounded, Enum, Eq, Ord, Show)

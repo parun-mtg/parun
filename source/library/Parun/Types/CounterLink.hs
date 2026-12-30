@@ -9,7 +9,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 
 -- | CR 607.1 / 607.5: an effect of `source`'s abilities acquired as
 -- `acquisition` moved counters on an object, and which way.
--- Parun.Types.EntryLink's shape, plus what moved.
 data CounterLink = MkCounterLink
   { source :: !ObjectId.ObjectId,
     acquisition :: !Acquisition.Acquisition,

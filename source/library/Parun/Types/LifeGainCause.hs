@@ -2,14 +2,10 @@
 
 module Parun.Types.LifeGainCause where
 
--- | CR 119.10 / 609.1: which life gains a Parun.Types.LifeGainR row narrows to
--- by what caused them, read against the event's Parun.Types.Cause.
+-- | CR 119.10 / 609.1: which life gains a Parun.Types.LifeGainR row admits, by what caused them.
 data LifeGainCause
-  = -- | CR 119.10: any gain, whatever caused it (Boon Reflection's "if you would
-    -- gain life").
+  = -- | CR 119.10: any gain, whatever caused it.
     AnyCause
-  | -- | CR 609.1: a gain caused by a spell or ability the gaining player
-    -- controls (Rain of Gore); never a combat damage lifelink gain, which no
-    -- spell or ability causes.
+  | -- | CR 609.1: a gain caused by a spell or ability the gainer controls, never combat lifelink.
     ByOwnSpellOrAbility
   deriving (Bounded, Enum, Eq, Ord, Show)

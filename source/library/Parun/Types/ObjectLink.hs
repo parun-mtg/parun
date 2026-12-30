@@ -4,10 +4,9 @@ module Parun.Types.ObjectLink where
 
 import qualified Parun.Types.ObjectId as ObjectId
 
--- | A relation from an object a seat sees to another object, carried on the
--- dependent end only (Parun.Types.ObjectView.links), but for a pairing, which
--- each end carries. Every relation keyed by an ObjectId that a player tracks
--- is a constructor here.
+-- | A relation from an object a seat sees to another, carried on the dependent
+-- end only (Parun.Types.ObjectView.links), but for a pairing, which each end
+-- carries.
 data ObjectLink
   = -- | CR 607.2a: exiled with that permanent, by one of its abilities.
     ExiledWith ObjectId.ObjectId

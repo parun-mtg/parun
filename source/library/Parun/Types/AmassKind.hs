@@ -10,8 +10,7 @@ import qualified Parun.Types.Subtype as Subtype
 data AmassKind
   = -- | CR 701.47a: "amass [subtype] N", +1\/+1 counters on an Army creature.
     --
-    -- The colour is the created token's, black in that rule (The Sphere's "a
-    -- 0/0 red Fan Army creature token").
+    -- The colour is the created token's, black in that rule.
     Army Subtype.Subtype Color.Color
   | -- | CR 701.71a: "empower Jace N", loyalty counters on a Jace planeswalker token.
     EmpowerJace

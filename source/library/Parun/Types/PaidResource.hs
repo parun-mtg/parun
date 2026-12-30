@@ -6,11 +6,10 @@ import qualified Parun.Types.ManaCost as ManaCost
 
 -- | What an Effect.PayAny's "pay any amount of" spends.
 data PaidResource
-  = -- | CR 107.14: energy counters (Harnessed Lightning).
+  = -- | CR 107.14: energy counters.
     Energy
-  | -- | CR 119.4: life (Maralen of the Mornsong Avatar).
+  | -- | CR 119.4: life.
     Life
-  | -- | CR 107.4: mana, each unit paying this cost whole: Liege of the
-    -- Hollows' {1}, Leyline Tyrant's {R}, Intrepid Adversary's {1}{W}.
+  | -- | CR 107.4: mana, each unit paying this cost whole (Intrepid Adversary).
     Mana ManaCost.ManaCost
   deriving (Eq, Ord, Show)

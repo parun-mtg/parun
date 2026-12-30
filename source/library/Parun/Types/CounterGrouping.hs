@@ -6,10 +6,8 @@ module Parun.Types.CounterGrouping where
 data CounterGrouping
   = -- | "Whenever a counter is removed": once per counter.
     EachCounter
-  | -- | "Whenever one or more counters are put on a creature": once per
-    -- permanent.
+  | -- | "Whenever one or more counters are put on a creature": once per permanent.
     EachPermanent
-  | -- | "Whenever one or more counters are put on one or more creatures": once
-    -- per batch.
+  | -- | "Whenever one or more counters are put on one or more creatures": once per batch.
     EachBatch
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -21,33 +21,23 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- constructor is not casing on an effect's identity.
 --
 -- THIS is where the ability knot is tied: every arm instantiates its ability
--- variable at this very type, so a granted ability may itself grant one. Every
--- module on the path -- Effect, ModifyTarget, Clause, Mode, Modal,
--- ActivatedAbility, TriggeredAbility, StaticAbility -- stays parametric so that
+-- variable at this very type. Every module on the path stays parametric so that
 -- none has to import this one.
 data GrantedAbility card
   = Activated (ActivatedAbility.ActivatedAbility card (GrantedAbility card))
   | Triggered (TriggeredAbility.TriggeredAbility card (GrantedAbility card))
   | -- | CR 113.3d.
     Static (StaticAbility.StaticAbility (GrantedAbility card))
-  | -- | CR 613.11: rule-affecting static abilities, Chomping Kavu's "can't be
-    -- blocked by creatures with power 2 or less".
+  | -- | CR 613.11: rule-affecting static abilities.
     Rules RuleAbilities.RuleAbilities
   | -- | CR 113.3d / 614.1a: a static ability whose effect is a replacement effect.
     Replacement (PrintedReplacement.PrintedReplacement card (GrantedAbility card) (Effect.Effect card (GrantedAbility card)))
-  | -- | CR 113.3d / 613.10 / 613.11: a static ability that affects players, Nerd
-    -- Rage's
-    -- "You have no maximum hand size".
+  | -- | CR 113.3d / 613.10 / 613.11: a static ability that affects players.
     Player PlayerStaticAbility.PlayerStaticAbility
-  | -- | CR 113.3d / 601.2f: a static ability reducing its own object's cost to
-    -- cast, Richlau, Headmaster's "This spell costs {1} less to cast".
+  | -- | CR 113.3d / 601.2f: a static ability reducing its own object's cost to cast.
     SelfCostReduction CostReduction.CostReduction
-  | -- | CR 113.6d / 118.9: an alternative cost its own object may be cast for,
-    -- Mine Security's perpetual "You may pay {0} rather than pay this spell's
-    -- mana cost".
+  | -- | CR 113.6d / 118.9: an alternative cost its own object may be cast for.
     SelfAlternativeCost AlternativeCost.AlternativeCost
-  | -- | CR 113.6d / 609.4b: a permission about the mana spent to cast its own
-    -- object, Tome of the Infinite's perpetual "You may spend mana as though it
-    -- were mana of any color to cast this spell".
+  | -- | CR 113.6d / 609.4b: a permission about the mana spent to cast its own object.
     SelfSpendManaAsThough SpendManaAsThough.SpendManaAsThough
   deriving (Eq, Ord, Show)

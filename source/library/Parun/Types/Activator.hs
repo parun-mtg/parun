@@ -5,12 +5,7 @@ module Parun.Types.Activator where
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | CR 602.1b: which players an activated ability's own activation instructions
--- let activate it; CR 602.2's "unless the object specifically says otherwise".
---
--- A separate axis from Parun.Types.ActivationRestriction, CR 602.5's "activate
--- only ..." rider. They compose: Detention Vortex's "Only your opponents may
--- activate this ability and only as a sorcery" narrows both who and when.
+-- | CR 602.1b: which players an activated ability's own activation instructions let activate it.
 data Activator
   = -- | The players in this relation to CR 602.2's default activator, its `You`.
     Related PlayerRelation.PlayerRelation

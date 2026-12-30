@@ -10,17 +10,9 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- | CR 404.1 with no choice in it: whose graveyards randomness reaches, what it
 -- may name there, and how many cards it names.
 
--- Parun.Types.ChosenCardInGraveyard's record with the CHOOSER struck out,
--- randomness standing in its place.
---
--- The FILTER narrows the candidates handed to Prompt.RandomObject:
--- Ghoulraiser's "a Zombie card at random" is one pick among the Zombies, not a
--- pick that may miss.
---
--- The COUNT is per graveyard and counts DISTINCT cards (Make a Wish's "two
--- cards at random"), Parun.Engine.Resolve.Common.randomCardsInGraveyard
--- dropping each card it names before asking again. A graveyard holding fewer
--- matches gives what it has (CR 609.3).
+-- The filter narrows the candidates BEFORE the pick, so the pick never misses.
+-- The count is per graveyard and of DISTINCT cards; one holding fewer matches
+-- gives what it has (CR 609.3).
 data RandomCardInGraveyard = MkRandomCardInGraveyard
   { players :: ZoneScope.ZoneScope,
     filter :: Filter.Filter Keyword.Keyword,

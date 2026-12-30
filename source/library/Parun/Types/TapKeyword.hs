@@ -2,10 +2,7 @@
 
 module Parun.Types.TapKeyword where
 
--- | A keyword ability whose cost taps creatures and counts their power, which
--- Parun.Types.Modification's TapsCounting names. Not
--- Parun.Types.KeywordFamily, which has no constructor for a nullary keyword
--- such as station.
+-- | A keyword ability whose cost taps creatures and counts their power.
 data TapKeyword
   = -- | CR 702.122a: crew N.
     Crew

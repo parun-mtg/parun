@@ -2,9 +2,7 @@
 
 module Parun.Types.LimitedAct where
 
--- | Which act Parun.Types.ForbiddenAct's MoreThanEachTurn counts against its
--- limit, each read off its own register of the turn by
--- Parun.Engine.PlayerEffect.prohibitsMore.
+-- | Which act Parun.Types.ForbiddenAct's MoreThanEachTurn counts against its limit.
 data LimitedAct
   = -- | CR 121.2b: drawing a card.
     Draw

@@ -13,22 +13,13 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 -- (Parun.Types.ActivationProhibition and its siblings) is gathered live off
 -- one.
 --
--- Hurr Jackal's is @Prohibit Regenerate UntilEndOfTurn (Named (InSlot
--- target))@, and Bad Wolf Bay's @Prohibit (EnterFrom Exile) UntilEndOfTurn
--- (Matching IsCard)@.
---
--- Teferi, Timeless Voyager's "they can't phase in" is written BEFORE its
--- PhaseOut: a Named ref reads the battlefield, which they have left once that
--- has resolved. The reversed order is not observable.
---
--- No CR 605.1a kind for Activate and no CR 509.1b "unless" gate for Block: no
--- printing of the sentence states one.
+-- "They can't phase in" is written BEFORE its PhaseOut (Teferi, Timeless
+-- Voyager): a Named ref reads the battlefield, which they have left once that
+-- has resolved.
 data Prohibit = MkProhibit
   { what :: Prohibition.Prohibition,
     duration :: Duration.Duration,
-    -- | Named for the permanents a ref picks at resolution (Hurr Jackal), Matching
-    -- for CR 611.2c's class re-read whenever the prohibition is asked
-    -- (Exhaustion).
+    -- | Named for what a ref picks at resolution; Matching for a class re-read at each asking.
     affected :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef
   }
   deriving (Eq, Ord, Show)

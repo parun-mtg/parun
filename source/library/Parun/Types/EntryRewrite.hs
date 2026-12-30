@@ -28,165 +28,95 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- | CR 614.1c-d: how an entry replacement modifies the entry.
 --
 -- AsCopy, ChoiceOf, ChoiceByCoinFlip and ActOnPermanents's size write into the
--- object's COPIABLE snapshot (CR 707.2, CR 707.9b). CR 707.5: a copied "as
--- [this] enters" ability takes effect, so a Clone of a Primal Plasma runs the
--- COPIED choice rather than skipping it.
---
--- Parametric in the EFFECT, which RunEffects carries, since neither module may
--- name the other, and in the ABILITY for Parun.Types.CopyException's
--- GainAbility.
+-- object's copiable snapshot (CR 707.2, CR 707.9b). A copied "as [this] enters"
+-- ability takes effect (CR 707.5).
 --
 -- ActOnPermanents, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
--- PayToEnter SPEND something. Each is paid inside the entry loop that made it,
--- so the next member of a batch cannot choose what an earlier one already
--- spent (CR 614.13a). Only PayToEnter's fixed sacrifice can be left owing what
--- it cannot pay, so its arm carries CR 614.12b's forward check
--- (Parun.Engine.Event.Core). CR 614.13a's separate exclusion is
--- Parun.Engine.Replacement.graveyardCandidates's.
+-- PayToEnter spend something. Each is paid inside the entry loop that made it,
+-- so the next member of a batch cannot choose what an earlier one already spent
+-- (CR 614.13a). Only PayToEnter's fixed sacrifice can be left owing what it
+-- cannot pay, so its arm carries CR 614.12b's forward check
+-- (Parun.Engine.Event.Core).
 data EntryRewrite ability effect
-  = -- | CR 707.5 / 614.1c / Clone, Vesuva: "you may have this permanent enter as a
-    -- copy of ...", the payload carrying which permanents the printed noun phrase
-    -- admits, CR 707.9's exceptions, and CR 707.9e's additional counters;
-    -- Metamorphic Alteration's choice of what its host is a copy of; and another
-    -- permanent's mandatory one (Essence of the Wild).
+  = -- | CR 707.5 / 614.1c: the permanent may or must enter as a copy, with CR 707.9's exceptions.
     AsCopy (AsCopy.AsCopy ability effect)
-  | -- | CR 208.2b / 614.1c / Primal Plasma, Displaced Dinosaurs: the controller
-    -- chooses one of these entry options as it enters, unasked where there is one.
+  | -- | CR 208.2b / 614.1c: its controller chooses one of these options, unasked at one.
     ChoiceOf [EntryOption.EntryOption]
-  | -- | CR 614.1c decided by CR 705.2's winnerless flip / Molten Sentry: the arm
-    -- above's options, picked by a coin rather than by the controller.
+  | -- | CR 614.1c / 705.2: one of two such options, picked by a winnerless coin flip.
     ChoiceByCoinFlip EntryFlip.EntryFlip
-  | -- | CR 614.1c / Painter's Servant, Callous Oppressor: a player in this relation to the controller, picked by the controller, chooses this quality as this enters.
+  | -- | CR 614.1c: a player in this relation, picked by the controller, chooses this quality.
     ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
-  | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation to them, other than the earlier choices', written to ObjectChoices.players at the ordinal, replacing it and every later one (Stuffy Doll, Sower of Discord), in secret where the Bool says so (Guardian Archon).
+  | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation, secretly for True.
+    --
+    -- Never an earlier choice's player. Written to ObjectChoices.players at the
+    -- ordinal, replacing it and every later one.
     --
     -- Unprinted: a later choice in secret, which Parun.Codec.EntryRewrite spells no tag for.
     ChoosePlayer ChoiceOrdinal.ChoiceOrdinal PlayerRelation.PlayerRelation Bool
-  | -- | CR 614.1c with CR 201.4a / Null Chamber: this object's controller and one
-    -- opponent each choose a card name matching the Filter, both written to
-    -- ObjectChoices.names.
+  | -- | CR 614.1c / 201.4a: the controller and one opponent each choose a name matching the Filter.
     --
-    -- The Filter is carried and passed to the prompt so the answerer can obey it;
-    -- Parun.Interpreter.policingCardNames is what judges the answer.
+    -- The Filter is only carried to the prompt;
+    -- Parun.Interpreter.policingCardNames judges the answers.
     ChooseCardNames (Filter.Filter Keyword.Keyword)
-  | -- | CR 614.1c / Barkhide Troll: "[This permanent] enters with ..." counters,
-    -- printed or minted (CR 306.5b's loyalty, CR 310.4b's defense, CR 715.3a's
-    -- lore counter).
+  | -- | CR 614.1c: enters with counters, printed or minted (CR 306.5b, 310.4b, 715.3a).
     WithCounters WithCounters.WithCounters
-  | -- | CR 614.1c / Boot Nipper, Grimdancer: "[This permanent] enters with your
-    -- choice of ..." counters, its controller picking the kinds as it enters.
+  | -- | CR 614.1c: enters with counters of kinds its controller picks.
     ChoiceOfCounters ChoiceOfCounters.ChoiceOfCounters
-  | -- | CR 614.1c / 122.1 / Blue, Loyal Raptor: "enters with a counter of that kind"
-    -- for each kind of counter among the permanents matching the Filter.
+  | -- | CR 614.1c / 122.1: enters with a counter of each kind found among matching permanents.
     WithCounterOfEachKind (Filter.Filter Keyword.Keyword)
-  | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters]
-    -- ... and with [keywords or quoted abilities]" or "as a [creature type]",
-    -- one printed sentence as ONE row -- a WithCounters row beside it would be
-    -- a second replacement effect CR 616.1 offers an order for.
+  | -- | CR 614.1c: enters with keywords, abilities or creature types, and counters, as one row.
     --
     -- The grant is a stored CR 611.2 continuous effect lasting the rest of the
-    -- game, NOT part of the copiable snapshot: CR 707.2 makes an "as . . .
-    -- enters" ability copiable only where it SETS POWER AND TOUGHNESS.
-    -- data/scenarios/replacement's "CR 707.2 a token copy of the kicked
-    -- Squadron has neither the flying nor the counters" proves the two apart.
+    -- game, never part of the copiable snapshot (CR 707.2;
+    -- data/scenarios/replacement/cr-707-2-a-token-copy-of-the-kicked-squadron-has-neither-the-flying-nor-the-coun.json).
     --
-    -- Parun.ReplacementSpec's Degavolver group proves a quoted ability, and the
-    -- scenario
-    -- master-biomancer-other-creatures-enter-with-counters-equal-to-its-power-and-as-mutants
-    -- a creature type.
+    -- (Parun.ReplacementSpec;
+    -- data/scenarios/master-biomancer-other-creatures-enter-with-counters-equal-to-its-power-and-as-mutants.json)
     EntersWith (EntersWith.EntersWith ability)
-  | -- | CR 616.1b: the object enters under the control of a player in this
-    -- relation to the effect's source's controller, chosen by that controller
-    -- and written to Object.enteredUnder -- You for Gather Specimens, Opponent
-    -- for Captive Audience.
+  | -- | CR 616.1b: enters under a player in this relation, chosen by the source's controller.
     UnderControlOf PlayerRelation.PlayerRelation
-  | -- | CR 614.1c / 614.13a / Shimatsu the Bloodcloaked: sacrifice any number
-    -- of permanents matching the Filter as this enters, or each of them (CR
-    -- 614.1a, Sheltered Valley), or remove every counter from them (Sin,
-    -- Unending Cataclysm). The count buys the counters the payload's
-    -- CounterKind names, is read back through a characteristic-defining
-    -- ability (Wood Elemental), or sets the entering permanent's size
-    -- (Dracoplasm).
-    --
-    -- CR 702.82a's devour is minted into this shape by
-    -- Parun.Engine.Keyword.mintedReplacementsFor.
+  | -- | CR 614.1c / 614.13a: sacrifice permanents or remove their counters, for counters or a size.
     ActOnPermanents ActOnPermanents.ActOnPermanents
-  | -- | CR 614.1a / 614.12 / Heart of Yavimaya, Mox Diamond: sacrifice permanents
-    -- or discard cards, a fixed count, or be put into its owner's graveyard instead of entering.
+  | -- | CR 614.1a / 614.12: pay a fixed sacrifice or discard, or go to the graveyard instead.
     PayToEnter PayToEnter.PayToEnter
-  | -- | CR 614.1c / 614.13 / Living Lore, Sutured Ghoul, Dermotaxi: exile cards
-    -- out of a graveyard as this enters, linked to it by CR 614.14.
+  | -- | CR 614.1c / 614.13: exile cards out of a graveyard, linked to it by CR 614.14.
     ExileFromGraveyard ExileFromGraveyard.ExileFromGraveyard
-  | -- | CR 614.1c / 301.5e / Grifter's Blade: as this enters, its controller
-    -- chooses a permanent matching the Filter, and it enters attached to that
-    -- permanent.
+  | -- | CR 614.1c / 301.5e: enters attached to a matching permanent its controller chooses.
     EntersAttachedTo (Filter.Filter Keyword.Keyword)
-  | -- | CR 702.136a via CR 614.1c: riot, minted from the projection rather than
-    -- written by a card.
+  | -- | CR 702.136a: riot, minted from the projection.
     Riot
-  | -- | CR 702.155b / 715.3b via CR 614.1c: read ahead's pair of intrinsic
-    -- abilities, minted by Parun.Engine.Saga.entryReplacementsOf because rule 715.3b
-    -- REPLACES CR 715.3a's lore-counter ability rather than adding to it.
+  | -- | CR 702.155b / 715.3b: read ahead, which replaces CR 715.3a's lore counter ability.
     ReadAhead
-  | -- | CR 702.98a via CR 614.1c: unleash's first static ability, minted from the
-    -- projection -- riot's arm with the declining half deleted.
+  | -- | CR 702.98a: unleash's first static ability, minted from the projection.
     Unleash
-  | -- | CR 702.44a via CR 614.1c: sunburst, minted from the projection.
-    -- Nullary because its number and its counter kind are both read off the
-    -- ENTERING object where the row applies (Parun.Engine.Event.Core): the
-    -- colors of mana spent (CR 702.44b) and whether it is entering as a
-    -- creature.
+  | -- | CR 702.44a: sunburst, its number (CR 702.44b) and counter kind read off the entrant.
     Sunburst
-  | -- | CR 702.43a / 702.44c via CR 614.1c: Modular--Sunburst's entry, a +1/+1
-    -- counter for each color of mana spent to cast it, whatever its card types.
+  | -- | CR 702.43a / 702.44c: Modular--Sunburst's entry, +1/+1 counters whatever its card types.
     ModularSunburst
-  | -- | CR 702.54a via CR 614.1c: bloodthirst N, minted from the projection, with
-    -- Nothing standing for CR 702.54b's "bloodthirst X".
+  | -- | CR 702.54a: bloodthirst N, or CR 702.54b's "bloodthirst X" for Nothing.
     Bloodthirst (Maybe Natural.Natural)
-  | -- | CR 614.1c / 702.38a / Arsenal Thresher: reveal any number of matching
-    -- cards from hand as this enters, for +1/+1 counters per card revealed.
-    -- Amplify's row is minted from the projection (Parun.Engine.Keyword).
+  | -- | CR 614.1c / 702.38a: reveal any number of matching cards from hand for +1/+1 counters.
     RevealAnyNumber RevealAnyNumber.RevealAnyNumber
-  | -- | CR 702.104a via CR 614.1c: tribute N, minted from the projection. An
-    -- opponent the entering permanent's controller chooses decides whether
-    -- the N counters go on. The answer is stamped on Object.tributePaid
-    -- rather than read back off the counters (CR 702.104b).
+  | -- | CR 702.104a: tribute N; ask Object.tributePaid, never the counters (CR 702.104b).
     Tribute Natural.Natural
-  | -- | CR 702.150a via CR 614.1c: compleated, minted from the projection. The
-    -- payload is the number of Phyrexian mana symbols life was paid for (CR
-    -- 118.13a), rule 702.150a's "two" being the rule's own.
+  | -- | CR 702.150a: compleated, for this many Phyrexian symbols life was paid for (CR 118.13a).
     Compleated Natural.Natural
-  | -- | CR 614.1d / 110.5b / Zof Bloodbog, Spelunking: enters with this tap status.
+  | -- | CR 614.1d / 110.5b: enters with this tap status.
     EntersTapState TapState.TapState
-  | -- | CR 723.3a / 614.1d / Pompous Battlemage: "This creature enters prepared".
+  | -- | CR 723.3a / 614.1d: "This creature enters prepared".
     Prepared
-  | -- | CR 614.1a / 614.12 / 508.4 / Kira Nerys, Firebrand: enters attacking,
-    -- its controller choosing what it attacks.
+  | -- | CR 614.1a / 508.4: enters attacking, its controller choosing what it attacks.
     EntersAttacking
-  | -- | CR 614.1c / Razorgrass Field, Rustic Clachan: "you may [price]. If you
-    -- don't, it enters tapped" -- the arm above's rewrite with a price on
-    -- avoiding it, or on counters it buys (Dragon's Disciple).
+  | -- | CR 614.1c: pay the price or enter tapped, or pay it for counters.
     OrTapped OrTapped.OrTapped
-  | -- | CR 614.1c / 119.4 / 607.2g / Phyrexian Processor: pay any amount of
-    -- life as this enters, at most the Quantity (Nameless Race), written to
-    -- ObjectChoices.number.
+  | -- | CR 614.1c / 119.4: pay any life up to the Quantity, into ObjectChoices.number (CR 607.2g).
     PayAnyLife (Maybe Quantity.Quantity)
-  | -- | CR 702.145b via CR 614.1d: daybound's static ability making a permanent
-    -- enter transformed, ranked its own CR 616.1d bucket. Collected on every entry
-    -- and not only the stack's, which is what lets Parun.MeldSpec's "CR 701.27h a
-    -- melded permanent that entered with its back face up is still not one" reach
-    -- it from exile.
+  | -- | CR 702.145b: daybound's entering transformed, ranked its own CR 616.1d bucket.
+    --
+    -- Collected on every entry and not only the stack's (Parun.MeldSpec).
     EntersTransformed
-  | -- | CR 614.1c / Multiversal Passage: one ability's several entry rewrites
-    -- ("choose a basic land type. Then you may pay 2 life"), applied in printed
-    -- order as ONE replacement effect, so the first cannot remove the rest. True
-    -- where the controller may decline them all (Mariposa Military Base, The Mimeoplasm).
+  | -- | CR 614.1c: one replacement's rewrites in order; True lets its controller decline them all.
     InOrder Bool (NonEmpty.NonEmpty (EntryRewrite ability effect))
-  | -- | CR 614.1c / Monstrous War-Leech: "As [this permanent] enters, [do
-    -- something]", or CR 614.1a / Land Equilibrium: "instead puts [it] onto the
-    -- battlefield then [does something]" -- the one arm that RUNS effects, in
-    -- printed order, through StoredEffects.pendingEntryEffects, which
-    -- Parun.Engine.Resolve.Effect.runEntryEffects drains: as the rewrite applies
-    -- for EntryRun.AsEnters (CR 616.1f), after the entry for the other.
+  | -- | CR 614.1c / 614.1a: run these effects as it enters or once it has, as the EntryRun says.
     RunEffects EntryRun.EntryRun (Seq.Seq effect)
   deriving (Eq, Ord, Show)

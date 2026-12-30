@@ -12,31 +12,16 @@ import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 509.1b's PAIRWISE restriction: which attackers are restricted, which
 -- blockers are barred from them, and that rule's "unless" gate.
-
--- Its own record rather than [[AffectedUnless]] plus a field, because the two
--- creature-naming halves are not interchangeable: 'affected' is the set of
--- attackers restricted and 'blockers' describes what may not block them. That
--- asymmetry is also why the second key is spelled @blockers@ and not a second
--- @affected@.
 data CantBeBlockedBy = MkCantBeBlockedBy
   { affected :: Affected.Affected,
     blockers :: Filter.Filter Keyword.Keyword,
     -- | CR 109.5: the object 'blockers' is read from. Counterpart unless written.
     frame :: PairwiseFrame.PairwiseFrame,
-    -- | Nothing is the unconditional restriction. Elided rather than written
-    -- null.
+    -- | Nothing is the unconditional restriction.
     unless :: Maybe Condition.Condition,
-    -- | CR 116.2d: the name this face gives the ability stating the
-    -- restriction, so that face's own SpecialAction.IgnoreThisUntilEndOfTurn
-    -- can say WHICH effect a payment ignores; joined to it by the dataflow lint
-    -- in Parun.AbilitySlotLintSpec. Nothing for every printing: whether a
-    -- restriction can be NAMED is independent of its shape, so the field is on
-    -- every arm.
+    -- | CR 116.2d: the stating ability's name, by which a payment ignores it.
     name :: Maybe AbilityName.AbilityName,
-    -- | CR 509.1b with CR 109.5: the number an EnclosingAmount operand in
-    -- 'affected' or 'blockers' compares against, read for the SOURCE -- Kraken
-    -- of the Straits' "the number of Islands you control".
-    -- Parun.Types.AffectedUnless's `amount` on the pairwise arm.
+    -- | CR 509.1b: what either side's EnclosingAmount compares to, read for the SOURCE (CR 109.5).
     amount :: Maybe Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

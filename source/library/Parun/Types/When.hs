@@ -13,8 +13,7 @@ data When = MkWhen
     turn :: Natural.Natural,
     phase :: Phase.Phase,
     player :: Label.Label,
-    -- | How many games enclose the one asking (CR 730.1a): 0 for the main
-    -- game, 1 for its subgame.
+    -- | How many games enclose the one asking (CR 730.1a): 0 for the main game, 1 for its subgame.
     depth :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

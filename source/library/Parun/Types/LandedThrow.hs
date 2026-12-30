@@ -11,11 +11,9 @@ import qualified Parun.Types.ThrownBeside as ThrownBeside
 data LandedThrow a = MkLandedThrow
   { -- | The thrower and what the coins or dice show now.
     showing :: ThrownBeside.ThrownBeside,
-    -- | CR 706.2b's first step and its coin twin: offer to throw each again
-    -- until no offer is left, answering whether one was taken.
+    -- | CR 706.2b: offer to throw each again until no offer is left; answers whether one was taken.
     offers :: Game.Game (Bool, LandedThrow a),
-    -- | Choose what is kept (Krark's Thumb, CR 706.4) and ignored (CR 706.6);
-    -- then, within, CR 706.2b's second step, the events and the answer.
+    -- | Choose what is kept (CR 706.4) and ignored (CR 706.6); within, CR 706.2b's second step.
     keep :: Game.Game (ThrownBeside.ThrownBeside, Game.Game (ThrownBeside.ThrownBeside, a))
   }
 

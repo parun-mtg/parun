@@ -1,11 +1,9 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 108.2: a card. Its printed characteristics live on its FACES; this type
--- is the container and the layout that says how they combine.
+-- | CR 108.2: a card. Its printed characteristics live on its FACES.
 --
--- The knot is tied here rather than in Parun.Types.Face so that a token-defining
--- effect keeps naming a whole card (CR 707.8a), and so no `Modal Card` in the
--- codebase has to change.
+-- The knot is tied here rather than in Parun.Types.Face so that a
+-- token-defining effect keeps naming a whole card (CR 707.8a).
 module Parun.Types.Card where
 
 import qualified Data.List.NonEmpty as NonEmpty
@@ -13,18 +11,14 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Layout as Layout
 
 data Card = MkCard
-  { -- | CR 709-723: how this card's faces combine. Normal for every card with
-    -- exactly one face.
+  { -- | CR 709-723: how this card's faces combine; Normal for every card with exactly one face.
     layout :: Layout.Layout,
-    -- | CR 709.2 / 716.2c: one CARD, however many faces it prints. NonEmpty
-    -- because Parun.Engine.Card.combined must be TOTAL.
+    -- | CR 709.2 / 716.2c: one CARD's faces, in printed order.
     --
-    -- Printed order, which positional rules read (CR 709.5, CR 710.1a, CR
-    -- 712.6a), though a face is REFERRED to by name.
+    -- Positional rules read that order (CR 709.5, CR 710.1a, CR 712.6a), though
+    -- a face is REFERRED to by name.
     faces :: NonEmpty.NonEmpty (Face.Face Card),
-    -- | A synthetic test card, which no printing carries (docs/design.md
-    -- section 6) and so is outside the Oracle card reference
-    -- (Parun.Registry.referenceCard). The rules never read it.
+    -- | A synthetic test card, outside the Oracle card reference; the rules never read this.
     synthetic :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -6,24 +6,16 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TokenKinds as TokenKinds
 
--- | What Parun.Types.TokenR's `plus` puts into a token creation (CR 614.1a): a
--- lot of this card in the SAME creation event, beside the matched tokens or in
--- their place.
---
--- Parametric in @card@ for Parun.Types.TokenR's reason.
+-- | CR 614.1a: what Parun.Types.TokenR's `plus` puts into the same creation
+-- event, beside the matched tokens or in their place.
 data TokenPlus card
-  = -- | "those tokens plus a 1/1 white Soldier creature token" (Queen Allenal of
-    -- Ruadach): one more token for the whole event.
+  = -- | One more token for the whole event (Queen Allenal of Ruadach).
     One card
-  | -- | "those tokens plus that many 1/1 green Squirrel creature tokens"
-    -- (Chatterfang, Squirrel General): one more per matched token.
+  | -- | One more per matched token (Chatterfang, Squirrel General).
     ThatMany card
-  | -- | "that many 5/5 red Dragon creature tokens with flying are created
-    -- instead" (Draconic Visitor): the matched tokens' lots become these cards'.
+  | -- | The matched tokens' lots become these cards' (Draconic Visitor).
     Instead (TokenKinds.TokenKinds card)
-  | -- | "that many tokens that are copies of equipped creature" instead
-    -- (Mirrormind Crown, CR 707.2): Instead, over a copy of the permanent this
-    -- names in place of a written card.
+  | -- | CR 707.2: Instead, over a copy of the permanent this names in place of a written card.
     InsteadCopies (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)
 

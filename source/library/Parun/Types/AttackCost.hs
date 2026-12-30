@@ -7,46 +7,27 @@ import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PerCreature as PerCreature
 
--- | CR 508.1c / CR 508.1h: one printed COST TO ATTACK (Ghostly Prison), which
--- CR 508.1c classifies as a RESTRICTION and CR 508.1d makes optional to pay.
--- Parun.Types.BlockRequirement's header argues why neither
--- Parun.Types.StaticAbility nor Parun.Types.PlayerStaticAbility can hold one.
+-- | CR 508.1c / CR 508.1h: one printed COST TO ATTACK, a RESTRICTION that
+-- CR 508.1d makes optional to pay.
 --
--- Not an arm of Parun.Types.CombatRestriction:
--- Parun.Engine.CombatRestriction.cantAttack returns the creatures that may not
--- attack AT ALL, which CR 508.1a's candidate list drops, and a creature under a
--- Ghostly Prison CAN attack once CR 508.1j's payment is made.
+-- Not an arm of Parun.Types.CombatRestriction, whose creatures may not attack
+-- AT ALL: a taxed one can once CR 508.1j's payment is made.
 --
--- The "YOU" is the source's controller (CR 109.5). WHAT that player's "you"
--- covers is the `scope` field below, and Parun.Engine.AttackCost charges an
--- attack exactly when its CR 508.1b announcement falls inside it.
---
--- A resolution installs one for a duration through Parun.Types.PlayerEffect's
--- CostToAttack (Forbidding Spirit): the scope is then judged against the player
--- the row applies to, and its "you" is the row's controller.
+-- "You" is the source's controller (CR 109.5). For one a resolution installs
+-- through Parun.Types.PlayerEffect's CostToAttack, `scope` is judged against
+-- the player the row applies to, and "you" is the row's controller.
 --
 -- Gathered LIVE from the battlefield on every read, except that
--- Parun.Engine.Combat computes the total once from the finished declaration (CR
--- 508.1h's "locked in").
+-- Parun.Engine.Combat computes the total once from the finished declaration
+-- (CR 508.1h's "locked in").
 data AttackCost = MkAttackCost
-  { -- | Which creatures the cost is on, Ghostly Prison's "creatures". An
-    -- Affected, and not a bare Filter: the set is re-derived every time it is
-    -- asked. Every printing in the pool matches every creature.
+  { -- | Which creatures the cost is on, re-derived every time it is asked.
     subject :: Affected.Affected,
-    -- | What ONE taxed attacker costs, Ghostly Prison's "{2} for each creature
-    -- they control that's attacking you", repeated once per taxed attacker in
-    -- CR 508.1h's total. A whole cost and not only mana: Exalted Dragon's
-    -- "you sacrifice a land" is a share too. Paid by
-    -- Parun.Engine.Cost.payToll (CR 508.1i, 508.1j).
+    -- | CR 508.1h: what ONE taxed attacker costs, any cost and not only mana (CR 508.1i, 508.1j).
     perAttacker :: PerCreature.PerCreature,
-    -- | Which attacks the cost is on -- CR 508.1b's announcement judged against
-    -- the source's controller. Ghostly Prison protects that player alone,
-    -- Onakke Oathkeeper their planeswalkers alone, Sphere of Safety both. See
-    -- Parun.Types.AttackCostScope.
+    -- | Which attacks the cost is on, CR 508.1b's announcement judged against "you".
     scope :: AttackCostScope.AttackCostScope,
-    -- | CR 611.3a's "as long as" -- Archangel of Tithes' "as long as this
-    -- creature is untapped". Nothing is the ungated cost. Parun.Types.AttackRequirement's
-    -- `while`, with its polarity: a gate that holds puts the cost in force.
+    -- | CR 611.3a's "as long as": the cost is in force while it holds. Nothing is the ungated cost.
     while :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

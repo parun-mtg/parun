@@ -12,14 +12,12 @@ import qualified Parun.Types.Timestamp as Timestamp
 data CopyCoverage
   = -- | CR 611.2c: the objects the effect named as it began, fixed thereafter.
     These (Set.Set ObjectId.ObjectId)
-  | -- | CR 611.3a / 303.4m / 301.5f: whatever the row's source is attached to
-    -- while it is on the battlefield, read live. The map holds each object a
-    -- later copy effect took over (CR 613.7), with the source's timestamp at
-    -- that moment: a re-attachment restamps the source (CR 613.7e), and the row
-    -- covers that object again.
+  | -- | CR 611.3a / 303.4m / 301.5f: whatever the row's source is attached to, read live.
+    --
+    -- The map holds each object a later copy effect took over (CR 613.7), with
+    -- the source's timestamp then: a re-attachment restamps the source
+    -- (CR 613.7e), and the row covers that object again.
     SourceHost (Map.Map ObjectId.ObjectId Timestamp.Timestamp)
-  | -- | CR 611.3a / 613.7e: this object while the row's source stays attached
-    -- to it under the row's own timestamp -- one attachment of a SourceHost
-    -- row, carved off it by a merge (CR 731.2a).
+  | -- | CR 611.3a / 613.7e: this object while the source stays attached under the row's timestamp.
     Attachment ObjectId.ObjectId
   deriving (Eq, Ord, Show)

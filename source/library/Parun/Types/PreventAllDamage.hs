@@ -15,84 +15,53 @@ import qualified Parun.Types.RiderObligation as RiderObligation
 -- | CR 615.1 / 615.3's UNBOUNDED prevention shield: over whom, of what kind,
 -- for how long, and CR 615.5's additional effect riding it.
 
--- Parun.Types.PreventNextDamage with the Quantity removed.
---
--- Parametric in the EFFECT rather than in the card, for
--- Parun.Types.PreventNextDamage's reason: Parun.Types.Effect holds this record and
+-- Parametric in the EFFECT because Parun.Types.Effect holds this record and
 -- this record holds effects, so naming Effect here would need an hs-boot file.
--- The parameter is instantiated at `Effect card` where the arm is declared.
 data PreventAllDamage effect = MkPreventAllDamage
   { duration :: Duration.Duration,
-    -- | PRINTED, not assumed -- Inkshield says "all COMBAT damage", where
-    -- Selfless Squire says only "damage". Nothing is a shield naming no kind,
-    -- taking combat and noncombat alike, and is elided rather than written null.
+    -- | The kind the shield names; Nothing takes combat and noncombat damage alike.
     kind :: Maybe DamageKind.DamageKind,
-    -- | The objects or players this RESOLUTION names (Selfless Squire's "you"),
-    -- swept as the effect is created. Nothing for a shield that DESCRIBES its
-    -- recipients in @whatRecipient@ below instead.
+    -- | What this RESOLUTION names, swept as the effect is created; Nothing if described below.
     --
     -- A card writing both has them read together: beside DealtTo each recipient
     -- this names gets its own row, which also asks the description; beside
     -- DealtBy this names the SOURCE. A shield writing NEITHER covers EVERY
-    -- recipient (Pay No Heed) and must name a source (Parun.CardSpec's
+    -- recipient and must name a source (Parun.CardSpec's
     -- shieldNamingNothingOffends).
     ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 611.2c's LIVE description of the objects one shared shield covers: a
-    -- permanent that BECOMES a Dog you control afterwards is covered by Pack
-    -- Leader's "to Dogs you control", and one that stops being one is not. An
-    -- @EachMatching@ ref above would be swept once instead.
+    -- | CR 611.2c's LIVE description of the objects one shared shield covers, never swept.
     --
-    -- Read on BOTH sides of @direction@. Beside DealtBy this description and
-    -- @ref@ are the event's two ends, which Synthetic Selective Muzzle proves.
-    -- Beside DealtTo it narrows each recipient @ref@ names.
+    -- Beside DealtBy this description and @ref@ are the event's two ends;
+    -- beside DealtTo it narrows each recipient @ref@ names.
+    -- (data/scenarios/prevention/cr-615-1-the-shield-covers-only-the-recipients-the-card-describes.json)
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | The PLAYER half of that same description (Comeuppance's "dealt to you")
-    -- as CR 109.5's relation, DISJOINED with @whatRecipient@ on the one row
-    -- this installs. One row rather than two because the rider runs per
-    -- application (Parun.Engine.Resolve.Effect.preventionRuns): one source
-    -- hitting you and your planeswalker at once is one application of
-    -- Comeuppance's shield, and Parun.DamageReplacementSpec's Comeuppance group
-    -- proves the rider runs once for it. Read on the DealtTo side only, like
-    -- @chosenSource@.
+    -- | The PLAYER half of that description, CR 109.5's relation, DISJOINED with @whatRecipient@.
+    --
+    -- One row rather than two because the rider runs per application
+    -- (Parun.Engine.Resolve.Effect.preventionRuns): one source hitting you and
+    -- your planeswalker at once is one (Parun.DamageReplacementSpec). Read on
+    -- the DealtTo side only.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
-    -- | Which SIDE of the damage event the objects @ref@ names sit on -- the
-    -- recipients (Inkshield, Selfless Squire) or the SOURCE (Dovin, Hand of
-    -- Control's "and dealt by target permanent"). DealtTo for every shield that
-    -- names only a recipient, so the key is elided rather than written on all
-    -- but the by-direction.
+    -- | Which SIDE of the damage event @ref@ names: the recipients, or the SOURCE ("dealt by").
     direction :: DamageDirection.DamageDirection,
-    -- | CR 609.7a's "by a source of your choice" (Auriok Replica), as the
-    -- PROPERTIES the chosen source must have. Nothing names no source
-    -- (Inkshield) and watches every one; `Just`, the trivial `And []` included,
-    -- has the shield's controller choose ONE as the effect is created, which
-    -- Parun.Engine.Resolve bakes into Parun.Types.DamagePattern.whichSource.
+    -- | CR 609.7a's "by a source of your choice", as what it must be; Nothing for no choice.
     --
-    -- The Filter also goes into DamagePattern.whatSource, so CR 609.7b's
-    -- recheck happens at the damage event (CR 615.9).
+    -- `Just`, the trivial `And []` included, has the shield's controller choose
+    -- ONE as the effect is created, baked into
+    -- Parun.Types.DamagePattern.whichSource. The Filter also goes into
+    -- DamagePattern.whatSource, so CR 609.7b's recheck happens at the damage
+    -- event (CR 615.9).
     --
-    -- A DealtBy @direction@ beside a `Just` here is a contradiction, that
-    -- direction already naming the source (Dovin, Hand of Control);
-    -- Parun.Engine.Resolve asks the choice only on the DealtTo side.
+    -- Asked only on the DealtTo side, DealtBy already naming the source.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 609.7b's property-named source: the shield watches every source with
-    -- these characteristics, and NOBODY is asked to choose one (Scarecrow's "by
-    -- creatures with flying").
+    -- | CR 609.7b's property-named source, which NOBODY chooses; `And []` for any.
     --
-    -- `And []` for a shield saying nothing about its source, and the key is
-    -- then elided. Evaluated at the damage event rather than here, which is
-    -- what makes CR 609.7b's recheck fall out.
-    --
-    -- Read on BOTH sides of @direction@, unlike @chosenSource@.
+    -- Evaluated at the damage event rather than here, which is CR 609.7b's
+    -- recheck. Read on BOTH sides of @direction@, unlike @chosenSource@.
     whatSource :: Filter.Filter Keyword.Keyword,
-    -- | CR 615.5's additional effect -- Brace for Impact's "for each 1 damage
-    -- prevented this way, put a +1/+1 counter on that creature". Unlike CR
-    -- 615.7's countdown shield this one has no amount to spend, so "the damage
-    -- prevented this way" is per APPLICATION rather than a running total. Empty
-    -- for a shield with no such clause, so the key is elided rather than written
-    -- as an empty array.
+    -- | CR 615.5's additional effect; "the damage prevented this way" is per APPLICATION, no total.
     riders :: Seq.Seq effect,
-    -- | Whether @riders@ is instructed or allowed (CR 615.5, 608.2d) --
-    -- Channel Harm's "you may". Mandatory is elided.
+    -- | Whether @riders@ is instructed or allowed (CR 615.5, 608.2d).
     riderObligation :: RiderObligation.RiderObligation
   }
   deriving (Eq, Ord, Show)

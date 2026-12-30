@@ -8,9 +8,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- | What Parun.Types.ForbiddenAct's PayToCastOrActivate says a player can't
 -- pay toward a cast or an activation (CR 601.2h, 602.2b).
 data ForbiddenPayment
-  = -- | CR 119.4b / Karn's Sylex: paying life.
+  = -- | CR 119.4b: paying life.
     PayingLife
-  | -- | CR 701.21a / Yasharn, Implacable Earth: sacrificing a permanent the
-    -- Filter admits.
+  | -- | CR 701.21a: sacrificing a permanent the Filter admits.
     Sacrificing (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

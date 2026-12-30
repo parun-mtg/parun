@@ -18,118 +18,74 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.While as While
 
 -- | CR 611.2: how long a stored effect lasts, as the game remembers it, with
--- every seat concrete. Never appears in card JSON, only Parun.Engine.Expiry.arm
--- making one, but it has a runtime codec, since a CR 603.7b delayed ability can
--- state a duration.
+-- every seat concrete. Never in card JSON, only Parun.Engine.Expiry.arm making
+-- one, but it has a runtime codec, since a CR 603.7b delayed ability can state
+-- a duration.
 --
 -- Apart from the printed Parun.Types.Duration so that a printed arm cannot leak
--- into a stored effect, where it would match no sweep and last forever. Only
--- Parun.Engine.Expiry may case on this, a client's wording of it aside
--- (Parun.Play.Wording.lasting).
+-- into a stored effect, where it would match no sweep and last forever.
 data Expiry
-  = -- | CR 514.2: "all 'until end of turn' and 'this turn' effects end" during
-    -- the cleanup step.
+  = -- | CR 514.2: ends during the cleanup step, as "until end of turn" and "this turn" effects do.
     AtCleanup
   | -- | CR 611.2a: "lasts until the end of the game". No sweep ends it.
     Never
-  | -- | Alchemy's "perpetually", stored: Never's lifetime, plus the identity
-    -- Parun.Engine.Event.Carry.perpetuate keys on to re-anchor across CR 400.7.
-    -- Carries Bookkeeping.nextEventGroup as the effect began, which orders it
-    -- against a sight of the card (Parun.Engine.PlayerView.knownHand).
+  | -- | Alchemy's "perpetually", with the group it began in: Never, re-anchored across CR 400.7.
     Perpetual EventGroup.EventGroup
-  | -- | CR 611.2b: "for as long as ...". The PlayerId is CR 109.5's "you",
-    -- baked in by Parun.Engine.Expiry.arm. Once the condition stops holding the
-    -- effect is deleted, and a condition that becomes true again does not bring
-    -- it back.
+  | -- | CR 611.2b: "for as long as ..."; once the condition stops holding, it is gone for good.
     --
-    -- The condition is baked at the same moment
-    -- (Parun.Engine.Condition.bakeBound): a PlayerRef naming one of the
-    -- resolution's slots becomes PlayerRef.Specific, or HolderOfObject for a
-    -- slot holding an object, since the sweep that re-reads this has no
-    -- resolution to read a slot off.
+    -- The condition is baked at arming (Parun.Engine.Condition.bakeBound),
+    -- since the sweep that re-reads it has no resolution to read a slot off.
     While While.While
-  | -- | CR 611.2a: Duration.UntilNextTurnOf, as a concrete player. Ends as that
-    -- player's turn begins.
+  | -- | CR 611.2a: Duration.UntilNextTurnOf for this player: ends as that player's turn begins.
     AtTurnOf PlayerId.PlayerId
-  | -- | CR 611.2a: Duration.UntilNextStepOf, as concrete players. Ends as that
-    -- step of any of their turns next begins, before anything triggered then is
-    -- put on the stack (CR 117.3a), or next ends (CR 500.5); every seat is "the
-    -- next end step".
-    AtStepOf StepOfSeats.StepOfSeats
-  | -- | CR 611.2a: AtStepOf with its seat not yet known: "until its controller's
-    -- next untap step" (Orcish Farmer), read as the step begins. It tracks the
-    -- permanent and not its controller (Elvish Hunter's ruling).
-    AtStepOfControllerOf StepOfControllerOf.StepOfControllerOf
-  | -- | CR 611.2a: "until the end of your next turn", as a concrete player and
-    -- the turn the duration began on; with no player, as the next turn ends
-    -- (Peace Talks).
+  | -- | CR 611.2a / 500.5: ends as that step of any of these players' turns next begins or ends.
     --
-    -- Carries the turn number so that a duration beginning during that player's
+    -- Swept before anything triggered then is put on the stack (CR 117.3a).
+    AtStepOf StepOfSeats.StepOfSeats
+  | -- | CR 611.2a: AtStepOf for whoever controls the permanent as the step begins.
+    AtStepOfControllerOf StepOfControllerOf.StepOfControllerOf
+  | -- | CR 611.2a: ends with this player's next turn, or with no player as the next turn ends.
+    --
+    -- Carries the turn it began on, so that one beginning during that player's
     -- own turn does not mistake it for their next one.
     AtEndOfTurnOf AfterTurn.AfterTurn
-  | -- | CR 611.2a: "during that player's next turn" -- a WINDOW rather than a
-    -- deadline: ends where AtEndOfTurnOf above ends, and does nothing until
-    -- that turn is under way.
+  | -- | CR 611.2a: a window, doing nothing until that player's next turn and ending with it.
     --
-    -- Its stored row is inert for part of its life, so a reader must ask
-    -- Parun.Engine.Expiry.begun and not only whether it has ended. Only some
-    -- carriers do -- StoredEffects' attackProhibitions, attackRequirements,
-    -- playerEffects, replacements and objectProhibitions, and
-    -- Object.playPermissions -- so Parun.EffectLintSpec's windowOffends refuses
-    -- a card writing one elsewhere.
+    -- A reader must ask Parun.Engine.Expiry.begun and not only whether it has
+    -- ended. Only some carriers do, so Parun.EffectLintSpec's windowOffends
+    -- refuses a card writing one elsewhere.
     DuringTurnOf AfterTurn.AfterTurn
-  | -- | CR 611.2a: Duration.DuringNextOf's untap step, stored -- a WINDOW, open while
-    -- this player's untap step is under way and ended as it ends. A third arm
-    -- whose stored row is inert for part of its life (Parun.Engine.Expiry.begun).
+  | -- | CR 611.2a: a window (Parun.Engine.Expiry.begun) open during this player's untap step.
     DuringUntapStepOf PlayerId.PlayerId
-  | -- | CR 611.2a: DuringTurnOf with its seat not yet known -- "during its
-    -- controller's next turn", open on any later turn while that object's
-    -- current controller is active, pinned to DuringTurnOf once such a turn's
-    -- declare attackers step ends (Parun.Engine.Expiry.pinAfterDeclareAttackers),
-    -- and ended as such a turn ends if it had none.
-    -- Wall of Dust and Gideon, Battle-Forged are the producers.
+  | -- | CR 611.2a: DuringTurnOf with its seat not yet known: this object's controller's next turn.
+    --
+    -- Open on any later turn while the object's current controller is active,
+    -- pinned once such a turn's declare attackers step ends, and ended with a
+    -- turn that had none.
     DuringTurnOfControllerOf AfterObjectTurn.AfterObjectTurn
-  | -- | CR 611.2a / 506.1: Duration.DuringNextOf's combat phase of this object's
-    -- controller, stored; inert until Parun.Engine.Expiry.reachCombatPhase pins it.
+  | -- | CR 611.2a / 506.1: the next combat phase of this object's controller, inert until pinned.
     DuringCombatPhaseOfControllerOf ObjectId.ObjectId
-  | -- | CR 611.2a / 500.7: Duration.DuringThatExtraTurn, stored as the
-    -- ExtraTurn.createdAt of the turn it names. A window like DuringTurnOf
-    -- above, inert until that turn is under way (Parun.Engine.Expiry.begun), and
-    -- meaningful only on a carrier that asks `begun`: StoredEffects.playerEffects
-    -- is where both producers (Alchemist's Gambit, All in Good Time) store it.
+  | -- | CR 611.2a / 500.7: a window, the extra turn with this ExtraTurn.createdAt.
+    --
+    -- Meaningful only on a carrier that asks Parun.Engine.Expiry.begun.
     DuringExtraTurn Timestamp.Timestamp
-  | -- | CR 611.2a / 500.8: Duration.DuringThatCombatPhase, stored as the number
-    -- of combat phases the turn's schedule holds BEHIND the one it names --
-    -- Parun.Engine.Turn.addedCombatPhase says why that names it. Inert
-    -- (Parun.Engine.Expiry.begun) until Parun.Engine.Expiry.reachCombatPhase
-    -- pins it to AtEndOf as that phase begins.
+  | -- | CR 611.2a / 500.8: the added combat phase with this many behind it in the turn's schedule.
+    --
+    -- Inert until Parun.Engine.Expiry.reachCombatPhase pins it to AtEndOf as
+    -- that phase begins.
     DuringAddedCombatPhase Natural.Natural
-  | -- | CR 500.5: expires as this step or phase ends. Matched by equality
-    -- against the ending window, so the end of combat step's own end does not
-    -- reach an AtEndOf CombatPhase entry (CR 500.5a). Only the CombatPhase arm
-    -- has a printed producer today.
+  | -- | CR 500.5 / 500.5a: ends with this window by equality: a step's end is not its phase's.
     AtEndOf PhaseSelector.PhaseSelector
   | -- | CR 500.5a / 611.2a: Duration.UntilEndOfCombatOnYourNextTurn, stored.
     AtEndOfCombatOn AfterTurn.AfterTurn
-  | -- | CR 611.2a / 116.2c: ends when a player pays this cost, the stored
-    -- counterpart of Duration.UntilPaid. No sweep ends it. Apart from Never
-    -- because Parun.Engine.EndEffect finds the stored effects one payment ends
-    -- by this arm plus the effect's source; every effect one resolution stored
-    -- carries the same PaidExpiry.resolution.
+  | -- | CR 611.2a / 116.2c: ends when a player pays this cost. No sweep ends it.
     --
-    -- Carries the COST the offer quotes and charges, and the SEAT CR 109.5's
-    -- "you" names, baked at arming time: a Licid taken by Confiscate after it
-    -- animated itself tells that from the source's current controller.
+    -- Apart from Never because Parun.Engine.EndEffect finds the effects one
+    -- payment ends by this arm plus the source. The seat is CR 109.5's "you",
+    -- baked at arming: the source's controller may have changed.
     WhenPaid PaidExpiry.PaidExpiry
-  | -- | CR 611.2a / Quicken, Scout's Warning: ends the moment the effect it
-    -- carries is exercised, not at a moment the clock could name. Also ends at
-    -- cleanup like AtCleanup, since every printed producer also says "this
-    -- turn"; Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay, an adapt
-    -- (adaptIgnoringCounters) and a delayed trigger's firing (Parun.Engine.Expiry.firesOnce) end it early.
-    -- The slot is Duration.UntilUsed's, carried to the use that binds it.
+  | -- | CR 611.2a: ends once the effect it carries is used, or at cleanup; the slot is UntilUsed's.
     WhenUsed (Maybe SlotName.SlotName)
-  | -- | CR 611.2a: Duration.UntilEvent, stored. Ends when its event happens,
-    -- and never resumes: a Vesuvan Shapeshifter turned face up again by other
-    -- means does not bring its effect back.
+  | -- | CR 611.2a: Duration.UntilEvent, stored: ends when its event happens, never to resume.
     OnEvent EventExpiry.EventExpiry
   deriving (Eq, Ord, Show)
