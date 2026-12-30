@@ -141,6 +141,30 @@
                             "type": "UntilEndOfTurn"
                           },
                           "effect": {
+                            "type": "PlayLandsFrom",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Library"
+                            }
+                          },
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "AffectPlayers",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "effect": {
                             "type": "CastFrom",
                             "value": {
                               "from": {
@@ -153,8 +177,7 @@
                               "matching": {
                                 "type": "And",
                                 "value": []
-                              },
-                              "verb": "Play"
+                              }
                             }
                           },
                           "players": {

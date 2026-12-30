@@ -78,7 +78,7 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       }
                     ]
@@ -106,14 +106,8 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "slot": "revealed"
-                            }
+                            "type": "InSlot",
+                            "value": "shown"
                           }
                         }
                       }
@@ -126,8 +120,9 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "shown"
                           },
+                          "slot": "put",
                           "zone": "Hand"
                         }
                       }

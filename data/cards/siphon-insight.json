@@ -92,6 +92,15 @@
                     }
                   },
                   {
+                    "type": "GrantLookAtExiled",
+                    "value": {
+                      "cards": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      }
+                    }
+                  },
+                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
@@ -99,15 +108,6 @@
                         "value": "looked"
                       },
                       "zone": "Library"
-                    }
-                  },
-                  {
-                    "type": "GrantLookAtExiled",
-                    "value": {
-                      "cards": {
-                        "type": "InSlot",
-                        "value": "exiled"
-                      }
                     }
                   },
                   {

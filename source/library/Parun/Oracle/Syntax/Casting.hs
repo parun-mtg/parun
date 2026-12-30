@@ -21,6 +21,8 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -44,6 +46,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -57,10 +60,12 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameOutcome as GameOutcome
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandAllowance as LandAllowance
+import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaValuePayment as ManaValuePayment
@@ -96,6 +101,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZonePermission as ZonePermission
 
@@ -352,31 +358,70 @@ places = Grammar.choice [Grammar.exactly " from the top of your library" (InZone
 casts :: Grammar CastFromZone.CastFromZone -> Grammar [PlayerEffect.PlayerEffect]
 casts = Grammar.embed (pure . PlayerEffect.CastFrom) (\es -> case es of [PlayerEffect.CastFrom c] -> Just c; _ -> Nothing)
 
+-- | What a sentence after says of the spells cast so.
+data Ending
+  = Plainly
+  | -- | The permanent each becomes enters with counters (CR 614.1c).
+    Laden WithCounters.WithCounters
+  | -- | It enters tapped.
+    Tapped
+  | -- | It is exiled rather than put into the graveyard of whoever that is.
+    Away PlayerRelation.PlayerRelation
+  | -- | It is cast for that rather than its mana cost (CR 118.9).
+    Priced PermissionCost.PermissionCost
+  deriving (Eq, Show)
+
+-- | A rule with what is said of it in a sentence after.
+ended :: Grammar Ending -> Grammar CastFromZone.CastFromZone -> Grammar CastFromZone.CastFromZone
+ended endings g =
+  let make (c, ending) = case ending of
+        Plainly -> c
+        Laden counters -> c {CastFromZone.entersWith = Just counters}
+        Tapped -> c {CastFromZone.spellEnters = TapState.Tapped}
+        Away whose -> c {CastFromZone.exiledInstead = Just whose}
+        Priced price -> c {CastFromZone.alternativeCost = Just price}
+      match c
+        | Just counters <- CastFromZone.entersWith c = (c {CastFromZone.entersWith = Nothing}, Laden counters)
+        | Just whose <- CastFromZone.exiledInstead c = (c {CastFromZone.exiledInstead = Nothing}, Away whose)
+        | CastFromZone.spellEnters c == TapState.Tapped = (c {CastFromZone.spellEnters = TapState.Untapped}, Tapped)
+        | Just price <- CastFromZone.alternativeCost c = (c {CastFromZone.alternativeCost = Nothing}, Priced price)
+        | otherwise = (c, Plainly)
+   in Grammar.embed make (Just . match) (Grammar.both g endings)
+
+-- | A price said after, or none.
+lived :: Grammar Ending
+lived = Grammar.choice [Grammar.exactly "" Plainly, Grammar.embed Priced (\e -> case e of Priced price -> Just price; _ -> Nothing) Pile.inLife]
+
+-- | A rule with what mana may be spent under it (CR 118.14, CR 609.4b).
+funded :: Grammar CastFromZone.CastFromZone -> Grammar CastFromZone.CastFromZone
+funded g = Grammar.embed (\(c, how) -> c {CastFromZone.spending = how}) (\c -> Just (c {CastFromZone.spending = ManaSpending.AsProduced}, CastFromZone.spending c)) (Grammar.both g Pile.spendable)
+
 -- | What is paid besides (CR 118.8), and what becomes of the spells: "by
 -- sacrificing a creature in addition to paying their other costs. If a spell cast
 -- this way would be put into your graveyard, exile it instead".
 termed :: Oracle.Filter.Number -> Grammar CastFromZone.CastFromZone -> Grammar CastFromZone.CastFromZone
 termed number g =
-  let make ((c, more), (counters, away)) = c {CastFromZone.additionalCosts = besides (filter (/= Filter.Not Filter.IsSource)) more, CastFromZone.entersWith = counters, CastFromZone.exiledInstead = away}
-      match c = ((c {CastFromZone.additionalCosts = [], CastFromZone.entersWith = Nothing, CastFromZone.exiledInstead = Nothing}, besides (Filter.Not Filter.IsSource :) (CastFromZone.additionalCosts c)), (CastFromZone.entersWith c, CastFromZone.exiledInstead c))
+  let make (c, more) = c {CastFromZone.additionalCosts = besides (filter (/= Filter.Not Filter.IsSource)) more}
+      match c = (c {CastFromZone.additionalCosts = []}, besides (Filter.Not Filter.IsSource :) (CastFromZone.additionalCosts c))
       -- "Three other cards" are other than the spell, no longer there as costs are
       -- paid (CR 601.2a, CR 601.2h).
       besides change = fmap (\cost -> case cost of CostComponent.MoveCardsFromGraveyard m -> CostComponent.MoveCardsFromGraveyard m {MoveCardsFromGraveyard.whichCards = Noun.conjunction (change (filter (/= Filter.And []) (Noun.conjuncts (MoveCardsFromGraveyard.whichCards m))))}; _ -> cost)
       whose = if number == Oracle.Filter.Plural then "their" else "its"
       costs = Grammar.before " by " (Grammar.choice [Grammar.after components (" in addition to paying " <> whose <> " other costs"), Scope.rarely (Grammar.after components (" in addition to " <> whose <> " other costs"))])
-      laden = Grammar.partial (\r -> case r of EntryRewrite.WithCounters x -> Just (Just x); _ -> Nothing) (fmap EntryRewrite.WithCounters) Static.laden
+      laden = Grammar.partial (\r -> case r of EntryRewrite.WithCounters x -> Just (Laden x); _ -> Nothing) (\e -> case e of Laden x -> Just (EntryRewrite.WithCounters x); _ -> Nothing) Static.laden
       entering =
         Grammar.choice $
           [Grammar.before ". if you do, it enters with " laden]
-            <> fmap (\kind -> Scope.rarely (Grammar.before (". if you cast a spell this way, that " <> kind <> " enters with ") laden)) ["creature", "artifact", "permanent"]
+            <> fmap (\kind -> Scope.rarely (Grammar.before (". if you cast a spell this way, that " <> kind <> " enters with ") laden)) ["creature", "artifact", "artifact creature", "permanent"]
       ending =
         Grammar.choice
-          [ Grammar.exactly "" (Nothing, Nothing),
-            Grammar.partial (\x -> Just (x, Nothing)) (\(x, away) -> Monad.guard (Maybe.isNothing away) *> Just x) entering,
-            Grammar.exactly ". if a spell cast this way would be put into your graveyard, exile it instead" (Nothing, Just PlayerRelation.You),
-            Grammar.exactly ". if a spell cast this way would be put into a graveyard, exile it instead" (Nothing, Just PlayerRelation.AnyPlayer)
+          [ lived,
+            entering,
+            Grammar.exactly ". if you cast a spell this way, that artifact enters tapped" Tapped,
+            Grammar.exactly ". if a spell cast this way would be put into your graveyard, exile it instead" (Away PlayerRelation.You),
+            Grammar.exactly ". if a spell cast this way would be put into a graveyard, exile it instead" (Away PlayerRelation.AnyPlayer)
           ]
-   in Grammar.embed make (Just . match) (Grammar.both (Grammar.both g (Grammar.choice [Grammar.exactly "" [], costs])) ending)
+   in ended ending (Grammar.embed make (Just . match) (Grammar.both g (Grammar.choice [Grammar.exactly "" [], costs])))
 
 -- | What you may cast or play from another zone, after "you may ": "play lands
 -- and cast spells from the top of your library" is two things (CR 305.1, CR
@@ -385,7 +430,25 @@ played :: Grammar [PlayerEffect.PlayerEffect]
 played =
   let castings = Grammar.embed (\(f, zone) -> opened zone f) (\c -> fmap ((,) (CastFromZone.matching c)) (CastFromZone.from c))
       lands = Grammar.embed (pure . PlayerEffect.PlayLandsFrom) (\es -> case es of [PlayerEffect.PlayLandsFrom zone] -> Just zone; _ -> Nothing)
-      both = Grammar.embed (\(f, zone) -> [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom (opened zone f)]) (\es -> case es of [PlayerEffect.PlayLandsFrom _, PlayerEffect.CastFrom c] -> fmap ((,) (CastFromZone.matching c)) (CastFromZone.from c); _ -> Nothing)
+      both =
+        Grammar.partial
+          (\c -> fmap (\zone -> [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom c]) (CastFromZone.from c))
+          (\es -> case es of [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom c] -> Monad.guard (CastFromZone.from c == Just zone) *> Just c; _ -> Nothing)
+          . ended lived
+          . castings
+      -- "If you cast a spell this way, you may cast it as though it had flash".
+      hasty =
+        Grammar.partial
+          (\c -> fmap (\zone -> [PlayerEffect.CastFrom c, PlayerEffect.CastAsThoughItHadFlash (within zone c) Nothing]) (CastFromZone.from c))
+          (\es -> case es of [PlayerEffect.CastFrom c, PlayerEffect.CastAsThoughItHadFlash f Nothing] -> Monad.guard (fmap (\zone -> within zone c) (CastFromZone.from c) == Just f) *> Just c; _ -> Nothing)
+      within zone c = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts (CastFromZone.matching c)) <> [Filter.IsInZone (InZone.zone zone)])
+      -- "You may cast cards exiled with ~ and you may cast them as though they had
+      -- flash".
+      hastily =
+        Grammar.partial
+          (\c -> Just [PlayerEffect.CastFrom c, PlayerEffect.CastAsThoughItHadFlash Exiled.linked Nothing])
+          (\es -> case es of [PlayerEffect.CastFrom c, PlayerEffect.CastAsThoughItHadFlash f Nothing] | f == Exiled.linked -> Just c; _ -> Nothing)
+          (funded (Grammar.exactly ("cast cards exiled with " <> Reference.self <> " and you may cast them as though they had flash") (banished (Filter.And []))))
       -- Lands of a kind, and spells of the same kind.
       kindred =
         Grammar.partial
@@ -411,8 +474,58 @@ played =
           both (Grammar.before "play lands and cast " (Grammar.both spells places)),
           Scope.rarely (both (everything (Grammar.both (Grammar.word "play cards") places))),
           casts (Grammar.choice [kindred, forests]),
-          casts (termed Oracle.Filter.Plural linked)
+          casts (termed Oracle.Filter.Plural (funded linked)),
+          casts (funded stowed),
+          casts (termed Oracle.Filter.Plural (Grammar.choice (fmap (\(how, words_) -> Grammar.exactly ("play lands and cast spells from among cards in your graveyard " <> words_ <> " this turn") (strewn how) {CastFromZone.verb = PermissionVerb.Play}) departures))),
+          hasty (Grammar.after (castings (Grammar.before "cast " (Grammar.both spells places))) ". if you cast a spell this way, you may cast it as though it had flash"),
+          hastily
         ]
+
+-- | Cards of your graveyard, by how they left your library this turn.
+strewn :: LibraryDeparture.LibraryDeparture -> CastFromZone.CastFromZone
+strewn how = opened (InZone.MkInZone Zone.Graveyard Reference.you) (Filter.LeftLibraryThisTurn how)
+
+departures :: [(LibraryDeparture.LibraryDeparture, String)]
+departures = [(LibraryDeparture.Surveilled, "you've surveilled"), (LibraryDeparture.Milled, "that were milled")]
+
+-- | "Play lands and cast noncreature spells from among cards you exiled that
+-- have fetch counters on them": cards in exile, by the counters on them.
+stowed :: Grammar CastFromZone.CastFromZone
+stowed =
+  let exile = InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)
+      land = Filter.HasCardType CardType.Land
+      none = Filter.And []
+      make ((verb, f), ((pool, whose), counters)) =
+        let kind = if verb == PermissionVerb.Play && f /= none then [Filter.Or [land, f]] else filter (/= none) (Noun.conjuncts f)
+         in (opened exile (Noun.conjunction (counters : whose <> kind))) {CastFromZone.verb = verb, CastFromZone.pool = pool}
+      match c = do
+        let (counters, others) = List.partition isCounters (Noun.conjuncts (CastFromZone.matching c))
+            (whose, kind) = List.partition (\f -> Foldable.elem f [Exiled.owned, theirs, Filter.Not Exiled.owned]) others
+        borne <- case counters of [f] -> Just f; _ -> Nothing
+        f <- case (CastFromZone.verb c, kind) of
+          (PermissionVerb.Play, [Filter.Or [l, g]]) | l == land -> Just g
+          (PermissionVerb.Play, _ : _) -> Nothing
+          _ -> Just (Noun.conjunction kind)
+        let read_ = ((CastFromZone.verb c, f), ((CastFromZone.pool c, whose), borne))
+        Monad.guard (plain (make read_) == plain c) *> Just read_
+      plain c = c {CastFromZone.matching = Filter.And (List.sort (Noun.conjuncts (CastFromZone.matching c)))}
+      isCounters f = case f of Filter.HasCounters {} -> True; _ -> False
+      theirs = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent)
+      held pool whose before_ after_ = Grammar.both (Grammar.exactly before_ (pool, whose)) (Grammar.after (CounterWord.borne Oracle.Filter.Plural) after_)
+      cards =
+        Grammar.choice
+          [ held PermissionPool.EveryCard [Exiled.owned] "cards you own in exile with " "",
+            held PermissionPool.EveryCard [theirs] "cards in exile your opponents own with " "",
+            held PermissionPool.EveryCard [Filter.Not Exiled.owned] "cards you don't own with " " from exile",
+            held PermissionPool.ExiledByYou [] "cards you exiled that have " ""
+          ]
+      deed verb = Grammar.partial (\f -> Just (verb, f)) (\(v, f) -> Monad.guard (v == verb) *> Just f)
+   in Grammar.partial (Just . make) match $
+        Grammar.choice
+          [ Grammar.both (deed PermissionVerb.Play (Grammar.before "play lands and cast " (Grammar.after spells " from among "))) cards,
+            Grammar.both (deed PermissionVerb.Cast (Grammar.before "cast " (Grammar.after spells " from among "))) cards,
+            Grammar.both (deed PermissionVerb.Play (Grammar.exactly "play " none)) cards
+          ]
 
 -- | "Cast a creature spell from among cards exiled with ~ without paying its mana
 -- cost", "cast a creature spell from your graveyard", one alone.
@@ -470,7 +583,37 @@ once =
       verbed verb = Grammar.partial (\f -> Just (verb, f)) (\(v, f) -> Monad.guard (v == verb) *> Just f)
       isLand f = Foldable.elem (Filter.HasCardType CardType.Land) (Noun.conjuncts f)
       taken = Grammar.choice [verbed PermissionVerb.Cast (Grammar.before "cast " (Cost.articled Noun.Spell)), verbed PermissionVerb.Play (Grammar.before "play " (Grammar.admitting (const isLand) (Cost.articled Noun.Permanent)))]
-   in casts (termed Oracle.Filter.Singular (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))))
+      -- "With mana value less than or equal to the number of quest counters on ~".
+      bounded =
+        Grammar.partial
+          (\(c, q) -> Just c {CastFromZone.matching = under (CastFromZone.matching c), CastFromZone.amount = Just q})
+          (\c -> do q <- CastFromZone.amount c; f <- unbound (CastFromZone.matching c); Just (c {CastFromZone.matching = f, CastFromZone.amount = Nothing}, q))
+          (Grammar.both (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))) (Grammar.before " with mana value less than or equal to " Count.amount))
+      limiting = Grammar.embed (\(limit, c) -> c {CastFromZone.limit = limit}) (\c -> Just (CastFromZone.limit c, c {CastFromZone.limit = PermissionLimit.Unlimited})) . Grammar.both limits
+      milled = Grammar.choice (fmap (\(how, words_) -> Grammar.exactly ("cast a spell from among cards in your graveyard " <> words_ <> " this turn") (strewn how)) departures)
+      -- Whose ability exiled it, not whose card it is (CR 109.5).
+      kept =
+        Grammar.partial
+          (\f -> Just (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) f) {CastFromZone.verb = PermissionVerb.Play, CastFromZone.pool = PermissionPool.ExiledByYou})
+          (\c -> Monad.guard (CastFromZone.verb c == PermissionVerb.Play && CastFromZone.pool c == PermissionPool.ExiledByYou) *> Just (CastFromZone.matching c))
+          (Grammar.before "play a card from exile with " (Grammar.after (CounterWord.borne Oracle.Filter.Singular) " if it was exiled by an ability you controlled"))
+   in casts . Grammar.choice $
+        [ termed Oracle.Filter.Singular (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))),
+          bounded,
+          limiting milled,
+          limiting (funded kept)
+        ]
+
+-- | Spells whose mana value is no more than the number the rule holds, and those
+-- spells without the bound.
+under :: Noun.Conjunct -> Noun.Conjunct
+under f = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> [noMore])
+
+unbound :: Noun.Conjunct -> Maybe Noun.Conjunct
+unbound f = Monad.guard (Foldable.elem noMore (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete noMore (Noun.conjuncts f)))
+
+noMore :: Noun.Conjunct
+noMore = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)
 
 -- | Spells cast as though they had flash (CR 601.3b), given the words after
 -- them.
@@ -481,7 +624,20 @@ hastened late = Grammar.embed (\f -> [PlayerEffect.CastAsThoughItHadFlash f Noth
 -- pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast", "you
 -- may cast spells from your hand without paying their mana costs".
 unpriced :: Grammar [PlayerEffect.PlayerEffect]
-unpriced = Grammar.choice [waived (Grammar.both (Grammar.exactly "you may " PermissionLimit.Unlimited) (Grammar.choice [traded Oracle.Filter.Plural, gratis Oracle.Filter.Plural])), waived (Grammar.both limits (Grammar.choice [traded Oracle.Filter.Singular, gratis Oracle.Filter.Singular]))]
+unpriced =
+  let -- "A spell you cast with mana value X or less, where X is ...".
+      bounded =
+        Grammar.partial
+          (\(c, q) -> Just c {FreeCast.spells = under (FreeCast.spells c), FreeCast.amount = Just q})
+          (\c -> do q <- FreeCast.amount c; f <- unbound (FreeCast.spells c); Just (c {FreeCast.spells = f, FreeCast.amount = Nothing}, q))
+          (Grammar.both (traded Oracle.Filter.Singular) (Grammar.before " with mana value X or less, where X is " Count.amount))
+      -- What you cast that way is yours to cast from there (CR 601.3).
+      either_ = Filter.And [Filter.Or (fmap Filter.IsInZone [Zone.Hand, Zone.Library]), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)]
+      wherever = Grammar.exactly "cast a spell from your hand or the top of your library without paying its mana cost" (waiving either_)
+   in Grammar.choice
+        [ waived (Grammar.both (Grammar.exactly "you may " PermissionLimit.Unlimited) (Grammar.choice [traded Oracle.Filter.Plural, gratis Oracle.Filter.Plural])),
+          waived (Grammar.both limits (Grammar.choice [traded Oracle.Filter.Singular, gratis Oracle.Filter.Singular, bounded, wherever]))
+        ]
 
 -- | How often one is, in the words opening the sentence.
 limits :: Grammar PermissionLimit.PermissionLimit
@@ -554,9 +710,7 @@ rules =
         [] -> Nothing
       of_ :: PlayerRelation.PlayerRelation -> Grammar [PlayerEffect.PlayerEffect] -> Grammar (PlayerRelation.PlayerRelation, [PlayerEffect.PlayerEffect])
       of_ relation = Grammar.partial (\es -> Just (relation, es)) (\(who, es) -> Monad.guard (who == relation) *> Just es)
-      shown = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = Audience.ThatPlayer, Shows.matching = Nothing}
       extra = [PlayerEffect.PlayAdditionalLands (LandAllowance.Additional (Quantity.Literal 1))]
-      looked = Grammar.partial (Just . (shown :)) (\es -> case es of e : rest@(_ : _) | e == shown -> Just rest; _ -> Nothing)
       said =
         Grammar.choice
           [ of_ PlayerRelation.You (Grammar.before "you may " (Grammar.choice [played, hastened ""])),
@@ -567,7 +721,7 @@ rules =
             of_ PlayerRelation.You (Grammar.exactly "you may play an additional land on each of your turns" extra),
             of_ PlayerRelation.AnyPlayer (Grammar.exactly "each player may play an additional land on each of their turns" extra),
             of_ PlayerRelation.AnyPlayer (Scope.rarely (Grammar.exactly "each player may play an additional land during each of their turns" extra)),
-            of_ PlayerRelation.You (looked (Grammar.choice [Grammar.before "you may look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "you may look at the top card of your library any time and you may " played)]))
+            of_ PlayerRelation.You (Grammar.before "you may " looked)
           ]
       held = Grammar.before "as long as " Condition.condition
       opening = Grammar.choice [Pricing.turns, held, together (Grammar.both (Grammar.after Pricing.turns ", ") (Grammar.choice [held, Scope.rarely (Grammar.before "if " Condition.condition)]))]
@@ -594,6 +748,14 @@ rules =
           Grammar.exactly "you can't lose the game and your opponents can't win the game" [Static.binding PlayerRelation.You (PlayerEffect.Precluded GameOutcome.Lose), Static.binding PlayerRelation.Opponent (PlayerEffect.Precluded GameOutcome.Win)]
         ]
 
+-- | "Look at the top card of your library any time, and you may cast spells from
+-- the top of your library".
+looked :: Grammar [PlayerEffect.PlayerEffect]
+looked =
+  let shown = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = Audience.ThatPlayer, Shows.matching = Nothing}
+   in Grammar.partial (Just . (shown :)) (\es -> case es of e : rest@(_ : _) | e == shown -> Just rest; _ -> Nothing) $
+        Grammar.choice [Grammar.before "look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "look at the top card of your library any time and you may " played)]
+
 -- | What an instruction lets you do for the rest of the turn (CR 611.2a): "you
 -- may play an additional land this turn".
 allowed :: Grammar [PlayerEffect.PlayerEffect]
@@ -604,5 +766,5 @@ allowed =
    in Grammar.choice
         [ Grammar.before "you may " (Grammar.choice [extra (Grammar.before "play " (Grammar.after lands " this turn")), hastened " this turn", Grammar.after played " this turn"]),
           Grammar.before "you may " (lent (Grammar.both (Grammar.after lone " this turn") Pile.spendable)),
-          Grammar.before "until end of turn, you may " (Grammar.choice [played, hastened "", lone, waived (Grammar.both (Grammar.exactly "" PermissionLimit.Unlimited) (gratis Oracle.Filter.Plural))])
+          Grammar.before "until end of turn, you may " (Grammar.choice [played, looked, hastened "", lone, waived (Grammar.both (Grammar.exactly "" PermissionLimit.Unlimited) (gratis Oracle.Filter.Plural))])
         ]

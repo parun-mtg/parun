@@ -38,6 +38,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
@@ -65,6 +66,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -75,11 +77,13 @@ import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StepEdge as StepEdge
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
@@ -286,7 +290,7 @@ held =
    in Grammar.choice $
         said Oracle.Filter.Singular ([Reference.pronoun "it", Reference.pronoun "that card"] <> others Reference.pronoun ["the card", "the revealed card"])
           <> said Oracle.Filter.Plural ([Reference.pronouns "those cards", Reference.pronouns "them"] <> others Reference.pronouns ["the revealed cards"])
-          <> [lone "that card", Scope.rarely (lone "the revealed card"), found]
+          <> [lone "that card", Scope.rarely (lone "the revealed card"), Scope.rarely (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled) (lone "the exiled card")), found]
 
 -- | "That card", the one the cards went on until, or "those cards", several.
 found :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
@@ -342,6 +346,7 @@ entire =
           Scope.rarely (all_ Scope.Revealed "the cards revealed this way"),
           Scope.rarely (all_ Scope.Revealed "those cards"),
           all_ Scope.Exiled "the exiled cards",
+          Scope.rarely (all_ Scope.Exiled "those exiled cards"),
           Scope.rarely (all_ Scope.Exiled "all cards exiled this way"),
           Scope.rarely (all_ Scope.Exiled "cards exiled this way")
         ]
@@ -439,6 +444,11 @@ rest_ =
         let being what = from (\pile () -> Monad.guard (remains pile && agrees pile) *> what pile) (\pile r -> Monad.guard (remains pile && agrees pile && Just r == what pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
          in Grammar.choice [being remaining, Reference.laxly (being (Just . all_))]
       revealed literal = Scope.rarely (left literal ((== Scope.Revealed) . Scope.act))
+      -- A card cast is a new object (CR 400.7), so none of them is it, and the one
+      -- the cards went on until is among them if it was not.
+      uncast act literal =
+        let whole pile = Monad.guard (Scope.parted pile && Scope.act pile == act && Scope.left pile /= Just 0) *> Just (all_ pile)
+         in Scope.rarely (from (\pile () -> whole pile) (\pile r -> Monad.guard (Just r == whole pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal))
       lone pile = Scope.left pile == Just 1
    in Reference.forgetting . Grammar.choice $
         [ left "the other" lone,
@@ -449,6 +459,10 @@ rest_ =
           revealed "the rest of the revealed cards",
           revealed "the rest of the cards revealed this way",
           revealed "the other cards revealed this way",
+          uncast Scope.Exiled "the exiled cards not cast this way",
+          uncast Scope.Exiled "the exiled cards that weren't cast this way",
+          uncast Scope.Exiled "all cards exiled this way that weren't cast",
+          uncast Scope.Revealed "all revealed cards not cast this way",
           Scope.rarely (left "one of them" lone),
           Scope.rarely (left "one" lone)
         ]
@@ -489,7 +503,7 @@ destination number =
                Scope.rarely (Grammar.exactly " on the bottom in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)))
              ]
       theirsTo = do
-        (whose, isHeard) <- [("their", id), ("that player's", Scope.rarely)]
+        (whose, isHeard) <- [("their", id), ("that player's", Scope.rarely), ("that", Scope.rarely)]
         fmap isHeard $
           [ Grammar.exactly (" into " <> whose <> " graveyard") (plainly Zone.Graveyard),
             Grammar.exactly (" on the bottom of " <> whose <> " library in a random order") (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom))
@@ -678,6 +692,16 @@ put = putAs "put "
 -- | "Puts those cards into their graveyard", said of whose library it was.
 puts :: Grammar [Effect]
 puts = Grammar.admitting (\s _ -> fmap Scope.whose (Scope.pile s) /= Just Reference.you) (putAs "puts " Told)
+
+-- | "That player puts the rest on the bottom of their library in a random
+-- order", "that player shuffles", said of whose library it was.
+tidied :: Grammar [Effect]
+tidied =
+  let whom s = Monad.mfilter (/= Reference.you) (fmap Scope.whose (Scope.pile s))
+      shuffled :: Grammar PlayerRef.PlayerRef -> Grammar [Effect]
+      shuffled = Grammar.embed (pure . Effect.Shuffle) (\es -> case es of [Effect.Shuffle who] -> Just who; _ -> Nothing)
+      worded s = Grammar.choice (Grammar.before "that player " puts : foldMap (\who -> [shuffled (Grammar.exactly "that player shuffles" who), Scope.rarely (shuffled (Grammar.exactly "the player shuffles" who))]) (whom s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player ", "the player "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s es -> Grammar.render (worded s) s es}
 
 putAs :: String -> Manner -> Grammar [Effect]
 putAs verb manner =
@@ -1030,7 +1054,18 @@ permitted =
       ungated e = case e of
         Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing}, c)
         _ -> Nothing
-   in Grammar.choice [whole shaped, whole suited, gated, during]
+      living = Grammar.partial (\(e, cost) -> Just (granting (\g -> g {GrantPlayFromExile.alternativeCost = Just cost}) e)) (\e -> case e of Effect.GrantPlayFromExile g | Just cost <- GrantPlayFromExile.alternativeCost g -> Just (granting (\h -> h {GrantPlayFromExile.alternativeCost = Nothing}) e, cost); _ -> Nothing) (Grammar.both (whole shaped) inLife)
+      -- The source, exiled to pay the cost (CR 400.7j).
+      itself = Grammar.exactly ("you may cast " <> Reference.self <> " for as long as it remains exiled") (permission Duration.Indefinite PermissionVerb.Cast (ObjectRef.InSlot Target.exiledSlot) ManaSpending.AsProduced)
+      -- The source, which has died, where you own the card (CR 716.3).
+      adventuring = Grammar.exactly "you may cast it from your graveyard as an Adventure until the end of your next turn" (granting (\g -> g {GrantPlayFromExile.zone = GrantZone.Graveyard}) (permission Duration.UntilEndOfYourNextTurn PermissionVerb.CastAsAdventure (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong Target.becameSlot (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))) ManaSpending.AsProduced))
+   in Grammar.choice [whole shaped, whole suited, gated, during, living, itself, Grammar.admitting (\s _ -> Scope.departed s == Just Target.becameSlot || Foldable.elem Target.becameSlot (Scope.antecedent s)) adventuring]
+
+-- | What is paid for a spell cast so, said in a sentence of its own (CR 118.9).
+inLife :: Grammar PermissionCost.PermissionCost
+inLife =
+  let said who whose rather = Grammar.exactly (". if you cast a spell this way, " <> who <> "pay life equal to " <> whose <> " mana value rather than " <> rather <> " its mana cost") (PermissionCost.PayManaValue ManaValuePayment.Life)
+   in Grammar.choice [said "" "its" "pay", Scope.rarely (said "" "its" "paying"), Scope.rarely (said "you " "its" "paying"), Scope.rarely (said "" "that spell's" "pay")]
 
 -- | What mana may be spent to cast what "that spell" is (CR 118.14, CR 609.4b).
 spendable :: Grammar ManaSpending.ManaSpending
@@ -1043,6 +1078,8 @@ spendable =
             : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
               <> colored ", and you may spend mana as though it were mana of any color to cast "
               <> worded (ManaSpending.AnyColor (ManaFilter.OfType ManaType.Colorless)) ", and you may spend colorless mana as though it were mana of any color to cast "
+              <> worded (ManaSpending.AnyColor (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow))) ", and you may spend mana from snow sources as though it were mana of any color to cast "
+              <> fmap (Scope.rarely . uncurry Grammar.exactly) separately
               <> fmap Scope.rarely (colored " and you may spend mana as though it were mana of any color to cast " <> worded ManaSpending.AnyType " and mana of any type can be spent to cast " <> worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
         )
 
@@ -1059,3 +1096,14 @@ putting ref (zone, (tapped, placement)) =
         MoveToZone.duration = Nothing,
         MoveToZone.piling = Piling.Unpiled
       }
+
+-- | The same in a sentence of its own.
+separately :: [(String, ManaSpending.ManaSpending)]
+separately =
+  [ (". if you cast a spell this way, you may spend mana as though it were mana of any color to cast it", ManaSpending.AnyColor ManaFilter.Any),
+    (". if you cast a spell this way, you may spend mana as though it were mana of any type to cast it", ManaSpending.AnyType),
+    (". if you cast a spell this way, mana of any type can be spent to cast it", ManaSpending.AnyType),
+    (". mana of any type can be spent to cast spells this way", ManaSpending.AnyType),
+    (". mana of any type can be spent to cast a spell this way", ManaSpending.AnyType),
+    (". mana of any type can be spent to cast those spells", ManaSpending.AnyType)
+  ]

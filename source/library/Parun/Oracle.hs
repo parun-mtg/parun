@@ -714,6 +714,8 @@ lacking f a =
         Ability.Entering x -> fmap (\xs -> f {Face.replacementEffects = xs}) (less x (Face.replacementEffects f))
         Ability.Costing x -> fmap (\xs -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = xs}}) (less x (CastingCosts.costReductions (Face.castingCosts f)))
         Ability.Rule x -> fmap (\xs -> f {Face.playerAbilities = xs}) (less x (Face.playerAbilities f))
+        Ability.Permitted x -> fmap (\xs -> f {Face.castingPermissions = xs}) (less x (Face.castingPermissions f))
+        Ability.Restricted xs -> fmap (\ys -> f {Face.castingRestrictions = ys}) (Foldable.foldlM (flip less) (Face.castingRestrictions f) xs)
         _ -> Nothing
 
 -- | For each constructor that only abilities with no wording hold (read off

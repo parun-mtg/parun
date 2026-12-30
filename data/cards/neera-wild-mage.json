@@ -104,19 +104,9 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "OfferCast",
                         "value": {
@@ -133,21 +123,11 @@
                                   "value": "Land"
                                 }
                               },
-                              "slot": "revealed"
+                              "slot": "shown"
                             }
                           }
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -157,7 +137,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "shown"
                           },
                           "zone": "Library"
                         }

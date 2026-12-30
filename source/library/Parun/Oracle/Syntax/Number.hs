@@ -82,7 +82,7 @@ literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> 
 
 -- | A number of things past one spelled out: "two", "three".
 several :: Grammar.Grammar s Integer
-several = Grammar.spelled ((Text.pack "one hundred", 100) : (Text.pack "100", 100) : (Text.pack "200", 200) : (Text.pack "thirty", 30) : fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
+several = Grammar.spelled ((Text.pack "one hundred", 100) : (Text.pack "100", 100) : (Text.pack "200", 200) : (Text.pack "thirty", 30) : (Text.pack "fifty", 50) : fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
 
 -- | So many of a noun, given in both numbers: "a card", "two cards", "X cards".
 counted :: String -> String -> Grammar Quantity.Quantity
@@ -98,7 +98,7 @@ manifold = Grammar.choice [thatMuch "that many", literal several, x, doubled (Gr
 
 -- | So many of a symbol: "{E}{E}", "eight {E}".
 symbols :: String -> Grammar.Grammar s Integer
-symbols one = Grammar.spelled (fmap (\n -> (Prose.symbols (Text.pack one) n, n)) [1 .. 20])
+symbols one = Grammar.spelled (fmap (\n -> (Prose.symbols (Text.pack one) n, n)) ([1 .. 20] <> [50]))
 
 -- | A change to power and toughness (CR 208): "+2/+0", "-1/-1", "+X/+X". A zero
 -- takes the other half's sign.
