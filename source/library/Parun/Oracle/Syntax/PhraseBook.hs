@@ -45,7 +45,8 @@ data Meaning
     Amount Quantity.Quantity
   | -- | A condition, after its "if" or "as long as".
     Asked Condition.Condition
-  | -- | What is said of an object after its noun, one conjunct of its filter.
+  | -- | What is said of an object after its noun, one conjunct of its filter: one
+    -- that is no disjunction is worded only once Noun.isQualifier knows it.
     Described (Filter.Filter Keyword.Keyword)
   | -- | An event, after its "when" or "whenever".
     Happens TriggerCondition.TriggerCondition
@@ -104,16 +105,7 @@ conditions :: Grammar.Grammar Scope.Scope Condition.Condition
 conditions = offered (\m -> case m of Asked c -> Just c; _ -> Nothing)
 
 descriptions :: Grammar.Grammar Scope.Scope (Filter.Filter Keyword.Keyword)
-descriptions = offered described
-
--- | Whether an entry is what says a filter's conjunct.
-describes :: Filter.Filter Keyword.Keyword -> Bool
-describes = flip Set.member (Set.fromList (Maybe.mapMaybe (described . meaning) entries))
-
-described :: Meaning -> Maybe (Filter.Filter Keyword.Keyword)
-described m = case m of
-  Described f -> Just f
-  _ -> Nothing
+descriptions = offered (\m -> case m of Described f -> Just f; _ -> Nothing)
 
 events :: Grammar.Grammar Scope.Scope TriggerCondition.TriggerCondition
 events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)

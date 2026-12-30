@@ -471,7 +471,7 @@ isHeld f = case f of
 
 isQualifier :: Conjunct -> Bool
 isQualifier f = case f of
-  _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) || PhraseBook.describes f -> True
+  _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) -> True
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.HasKeywordFamily _ -> True
