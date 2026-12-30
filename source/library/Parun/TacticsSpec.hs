@@ -214,13 +214,13 @@ spec s registry =
       Spec.assertEqWith s "her seventh Forest" (fmap (\oid -> Tactics.judged (Asked.MkAsked [] (fst flooded) (Prompt.ChooseLibraryEnd (Decider.MkDecider S.alice) S.alice oid 0))) (snd flooded)) [Just LibraryPosition.Bottom]
 
     Spec.it s "CR 609.7a the source guarded against is the opponent's worth most, and an attacker before it" $ do
-      (gs, mine, his) <- facing s registry ["Craw Wurm"] ["Grizzly Bears", "Air Elemental"] (20, 20)
+      (gs, mine, his) <- facing s registry ["Grizzly Bears", "Wall of Frost"] ["Grizzly Bears", "Air Elemental"] (20, 20)
       (world, _, _, _, _) <- maybe (Spec.assertFailure s "no declaration of blockers") pure (SearchSpec.untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
       candidates <- maybe (Spec.assertFailure s "no candidates") pure (NonEmpty.nonEmpty (mine <> his))
       let asking pid board some = Tactics.judged (Asked.MkAsked [] board (Prompt.ChooseDamageSource (Decider.MkDecider pid) pid (NonEmpty.head some) some))
       Spec.assertEqWith s "the Air Elemental" (asking S.alice gs candidates) (Just (his !! 1))
       Spec.assertEqWith s "nothing where all are her own" (asking S.alice gs (NonEmpty.head candidates :| [])) Nothing
-      Spec.assertEqWith s "the attacking Wurm" (asking S.bob world candidates) (Just (NonEmpty.head candidates))
+      Spec.assertEqWith s "the attacking Bears before the Wall" (asking S.bob world candidates) (Just (NonEmpty.head candidates))
 
     Spec.it s "CR 507.1 the defending player is the one with least life, CR 701.54a and 701.47a the creature marked the one worth most, CR 701.4a the one beheld the one worth least" $ do
       (gs, mine, _) <- facing s registry ["Grizzly Bears", "Craw Wurm", "Hill Giant"] [] (20, 7)
