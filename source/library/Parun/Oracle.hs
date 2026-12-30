@@ -241,6 +241,7 @@ scopeOf face =
           Scope.spellbook = Conjuring.spellbooks face,
           Scope.above = printedAbove,
           Scope.offers = offered,
+          Scope.overloaded = Foldable.any (Text.isPrefixOf (Text.pack "overload ") . Text.strip) (Text.lines lowered),
           Scope.extra = Maybe.listToMaybe optional,
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
@@ -346,6 +347,8 @@ passagesBy named face =
       -- A mode is part of the ability it is a mode of (CR 700.2).
       bulleted ts = case ts of
         -- So is a line of a table of results (CR 706.3a).
+        -- Nothing is said between "tiered" and its modes (CR 702.183a).
+        t : rest@(_ : _) | t == Text.pack "tiered" -> t : bulleted rest
         t : next : rest | (Text.isPrefixOf (Text.pack "\8226") next && not (anchored next)) || Chance.tabled t next -> bulleted ((t <> Text.pack " " <> next) : rest)
         t : rest -> t : bulleted rest
         [] -> []
@@ -494,10 +497,13 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
-      spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [spellText]
+      spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [if priced then worded (Ability.spelling face) else spellText]
+      priced = case Ability.spelling face of
+        Ability.Priced _ _ -> True
+        _ -> False
       -- Awaken adds to what the spell does, so the two are worded as one (CR
       -- 702.113a).
       awakened = do
@@ -533,7 +539,7 @@ describedBy heard named =
          in case Text.splitOn (Text.pack " ") t of
               first : others | Text.isInfixOf (Text.pack " | ") t -> Text.concat (first : zipWith (curry row) others (fmap (<> Text.pack " ") (drop 1 others) <> [Text.empty]))
               _ -> t
-      bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")
+      bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ") . Text.replace (Text.pack " + {") (Text.pack "\n+ {")
       -- The slot a cost counts goes by card data's own name, not the one read.
       costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> offering (Ability.Costing r) (Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r))
       -- A rule in no sentence read: only a face with no text has it said alone.

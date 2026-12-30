@@ -35,24 +35,18 @@ import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Viewpoint as Viewpoint
 
--- | A prompt whose seat has an answerer goes to it; every other prompt, chance
--- included, goes to the fallback.
 bySeat :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) m) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m
 bySeat seats fallback = Answerer.MkAnswerer $ \asked ->
   let answerer = Maybe.fromMaybe fallback (AskedOf.deciderOf (Asked.prompt asked) >>= (\x -> Map.lookup x seats))
    in Answerer.unwrap answerer asked
 
--- | CR 400.2 / 724.4: a prompt some seat decides goes to `answerer` as that
--- seat may see it, never the whole game; every other prompt, chance
--- included, goes to the fallback. Parun.PlayerViewSpec's "CR 400.2 a seat
--- answers from its own view" is the proof.
+-- | CR 400.2 / 724.4: a seat answers from the game as it may see it, never the
+-- whole (Parun.PlayerViewSpec's "CR 400.2 a seat answers from its own view").
 seated :: Answerer.Answerer (Asked.Asked PlayerView.Type.PlayerView) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m
 seated answerer fallback = Answerer.MkAnswerer $ \asked -> case AskedOf.deciderOf (Asked.prompt asked) of
   Just seat -> Answerer.unwrap answerer (Asked.mapGames (PlayerView.viewFor (Viewpoint.Seat seat)) asked)
   Nothing -> Answerer.unwrap fallback asked
 
--- | Every observer's before, in order, then the answer, then every observer's
--- after, in order.
 ask :: (Monad m) => [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Asked.Asked GameState.GameState r -> m r
 ask observers answerer asked = do
   Foldable.traverse_ (\observer -> Observer.before observer asked) observers
@@ -64,17 +58,15 @@ ask observers answerer asked = do
 -- (Program.foldProgramM), or some asked again (Program.foldProgramResuming).
 type Fold m = forall a. (forall r. Asked.Asked GameState.GameState r -> m r) -> Program.Program (Asked.Asked GameState.GameState) a -> m a
 
--- | A whole game, from setup to its result, its prompts answered through
--- `fold`, each player in `orders` starting at that graveyard order (CR 404.3)
--- and every other at Indifferent, under the host's `limits`, its log opening
--- on the player `picked` at random to choose the starting player, if one was
--- (CR 103.1).
+-- | A whole game, from setup to its result: each player in `orders` starting at
+-- that graveyard order (CR 404.3) and every other at Indifferent, and the log
+-- opening on the player `picked` at random to choose the starting player, if one
+-- was (CR 103.1).
 match :: (Monad m) => Fold m -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> GameSettings.GameSettings -> Limits.Limits -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Result.Result, GameState.GameState)
 match fold observers answerer settings limits orders picked matchup =
   fold (ask observers answerer) (State.runStateT (Engine.playFrom matchup) (pickedToChoose picked (Map.foldrWithKey Game.setGraveyardOrder (Limit.under limits (Setup.gameWith settings (fmap fst matchup))) orders)))
 
--- | CR 103.1: the game's log opening on the player picked at random to
--- choose the starting player, if one was.
+-- | CR 103.1.
 pickedToChoose :: Maybe PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 pickedToChoose = maybe id (Event.recordEvent . GameEvent.PickedToChooseStarter)
 

@@ -24,10 +24,9 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- CR 702.122d / 702.196b with CR 101.2: which of `candidates` an effect in
 -- force right now says can't pay `part` of its keyword's cost.
 --
--- Parun.Engine.ObjectRestriction.restricted's body, gate for gate: CR 305.7 and
--- CR 613.1f ability losses are asked of the SOURCE, CR 612.1's word swap is
--- applied to its affected set, and by CR 613.11 the set is read against the
--- FULL projection.
+-- CR 305.7 and CR 613.1f ability losses are asked of the SOURCE, CR 612.1's word
+-- swap is applied to its affected set, and by CR 613.11 the set is read against
+-- the FULL projection.
 prohibited :: KeywordCostPart.KeywordCostPart -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 prohibited part candidates gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -46,7 +45,7 @@ prohibited part candidates gs =
           gs
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
-      -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
+      -- word swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
       ofPart = filter ((== part) . KeywordCostRestriction.part) . RuleAbilities.keywordCostRestrictions
       fromGrant source = Foldable.concatMap (fromRestriction source []) (ofPart (grantedRules source))

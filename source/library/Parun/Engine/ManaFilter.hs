@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 106.1: the one place a Parun.Types.ManaFilter is interpreted. A predicate
--- over one unit of mana, the mana-side counterpart of
--- Parun.Engine.Filter.matches -- and, like it, identity-blind: it never learns
--- which effect or card asked.
+-- over one unit of mana, identity-blind: it never learns which effect or card
+-- asked.
 module Parun.Engine.ManaFilter where
 
 import qualified Data.Foldable as Foldable
@@ -30,11 +29,10 @@ matchesMade filter_ tags manaType = case filter_ of
 matchesType :: ManaFilter.ManaFilter -> ManaType.ManaType -> Bool
 matchesType filter_ = matchesMade filter_ Set.empty
 
--- | The same question about a unit in a pool.
 matches :: ManaFilter.ManaFilter -> ManaUnit.ManaUnit -> Bool
 matches filter_ unit = matchesMade filter_ (ManaUnit.tags unit) (ManaUnit.manaType unit)
 
--- | CR 614.1a: a unit under a ManaR outcome's retypes, applied in order, each
--- rewriting it where its filter admits it as it stands by then.
+-- | CR 614.1a: retypes applied in order, each rewriting the unit where its
+-- filter admits it as it stands by then.
 retype :: [(ManaFilter.ManaFilter, ManaType.ManaType)] -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 retype retypes unit = Foldable.foldl' (\u (which, manaType) -> if matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes

@@ -179,7 +179,6 @@ viewFor viewpoint gs =
           PlayerView.undone = viewer >>= \pid -> Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
         }
 
--- | The player who is "you" in a view, if one is.
 viewerOf :: Viewpoint.Viewpoint -> Maybe PlayerId.PlayerId
 viewerOf viewpoint = case viewpoint of
   Viewpoint.Seat pid -> Just pid
@@ -829,8 +828,7 @@ componentName gs component = case ShownComponent.face component of
     MergeComponent.OfCard card | Just duplicate <- ComponentCard.duplicate card -> Set.lookupMin (ProjectedCharacteristics.names duplicate)
     other -> fmap (Face.name . NonEmpty.head . Card.faces) (Game.cardOfPrinting (Game.printingOfComponent other) gs)
 
--- | The physical cards of a merged permanent's component, a melded one's two
--- (CR 713.8).
+-- | A melded component's cards are two (CR 713.8).
 printedCards :: GameState.GameState -> ShownComponent.ShownComponent -> Seq.Seq PrintedCard.PrintedCard
 printedCards gs = printedIn gs . Game.cardComponentsOf . ShownComponent.component
 

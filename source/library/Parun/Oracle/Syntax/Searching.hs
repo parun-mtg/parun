@@ -383,7 +383,8 @@ shuffled :: (String -> String) -> String -> Shuffling -> Grammar ()
 shuffled verb your shuffling =
   let shuffle = List.dropWhileEnd (== ' ') (verb "shuffle")
    in case shuffling of
-        Own -> anyOf [", then " <> shuffle, ", then " <> shuffle <> " " <> your <> " library"] []
+        -- "Put it into your hand, shuffle, then discard a card at random".
+        Own -> anyOf [", then " <> shuffle, ", then " <> shuffle <> " " <> your <> " library"] [", " <> shuffle]
         Apart -> anyOf (". then " <> shuffle : (Monad.guard (your == "their") *> [". then each player who searched their library this way shuffles"])) []
         Others -> anyOf [". then that player shuffles"] [", then that player shuffles", ". then the player shuffles", ", then the player shuffles"]
         Whichever -> anyOf [". if you search your library this way, shuffle"] []

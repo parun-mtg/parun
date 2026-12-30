@@ -44,9 +44,8 @@ setUp gs =
             }
       }
 
--- | CR 807.4a / 807.4b: one marker for each full four players, the first to
--- the starting player (the active player) and each next one four seats to the
--- left, numbered in that order; the first marker's turn is the game's first.
+-- | CR 807.4a / 807.4b: the first marker to the starting player (the active
+-- player) and each next one four seats to the left, numbered in that order.
 -- Nothing outside the variant. Parun.Engine.Setup calls it again once CR
 -- 103.1's starting player is settled.
 handOut :: GameState.GameState -> GameState.GameState
@@ -75,10 +74,7 @@ handOut gs
 markersFor :: Natural.Type.Natural -> Natural.Type.Natural
 markersFor players = max 1 (div players 4)
 
--- | CR 807.5a: whether a player gets priority for the stack of
--- GameState.turn -- its marker (the active player's), or the
--- controller of an object on that stack, is within their range of
--- influence. Everyone outside the variant.
+-- | CR 807.5a, for the stack of GameState.turn. Everyone outside the variant.
 eligible :: GameState.GameState -> PlayerId.PlayerId -> Bool
 eligible gs pid =
   not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs)))
@@ -93,11 +89,11 @@ seatsLeftOf pid gs =
   let order = GameState.seating gs
    in drop 1 (dropWhile (/= pid) order) <> takeWhile (/= pid) order
 
--- The still-playing players to `pid`'s left, nearest first, `pid` excluded.
+-- Nearest first, `pid` excluded.
 leftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 leftOf pid gs = filter (\x -> Foldable.elem x (Game.stillPlaying gs)) (seatsLeftOf pid gs)
 
--- The still-playing players to `pid`'s right, nearest first, `pid` excluded.
+-- Nearest first, `pid` excluded.
 rightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 rightOf pid gs = reverse (leftOf pid gs)
 
@@ -119,8 +115,7 @@ overMarker n f gs = gs {GameState.turnMarkers = fmap (\m -> if TurnMarker.number
 markerNumbered :: Natural.Type.Natural -> GameState.GameState -> Maybe TurnMarker.TurnMarker
 markerNumbered n gs = Foldable.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs)
 
--- CR 807.4c: the marker goes to the player on its holder's left, whose turn
--- under it is still to come.
+-- CR 807.4c. The next holder's turn under it is still to come.
 passLeft :: TurnMarker.TurnMarker -> GameState.GameState -> GameState.GameState
 passLeft marker gs = case leftOf (TurnMarker.holder marker) gs of
   next : _ -> overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.holder = next, TurnMarker.underWay = False, TurnMarker.owesTurn = True, TurnMarker.lapsed = False}) gs

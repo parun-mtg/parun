@@ -35,9 +35,9 @@ setUp teams gs =
 -- | CR 811.1 / 811.3: two or more teams of equal size covering the table,
 -- seated so that no one is next to a teammate and each team is equally spaced
 -- out. With @n@ teams that is the seating repeating every @n@ seats round the
--- table, CR 811.3's example's A1, B1, C1, A2, B2, C2: a repeat that wraps cleanly
--- forces every team into each run of @n@ seats once, so equal sizes and no
--- teammate beside you follow. Every seat must be on a team.
+-- table: a repeat that wraps cleanly forces every team into each run of @n@
+-- seats once, so equal sizes and no teammate beside you follow. Every seat must
+-- be on a team.
 seated :: Teams.Teams -> [PlayerId.PlayerId] -> Bool
 seated teams seats = case traverse (Teams.teamOf teams) seats of
   Nothing -> False

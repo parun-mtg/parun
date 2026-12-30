@@ -209,18 +209,16 @@ runGameAsked answer gs game = Program.foldProgramM answer (State.runStateT game 
 runGameAskedPure :: (forall r. Asked.Asked GameState.GameState r -> r) -> GameState.GameState -> Game.Type.Game a -> (a, GameState.GameState)
 runGameAskedPure answer gs game = Program.foldProgram answer (State.runStateT game gs)
 
--- The seam for an answerer that does not care which game it is in.
 runGame :: (Monad m) => (forall r. Prompt.Prompt r -> m r) -> GameState.GameState -> Game.Type.Game a -> m (a, GameState.GameState)
 runGame answer = runGameAsked (answer . Asked.prompt)
 
 runGamePure :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Game.Type.Game a -> (a, GameState.GameState)
 runGamePure answer = runGameAskedPure (answer . Asked.prompt)
 
--- One entry point from matchup to played game: the player list is DERIVED from it,
--- so a matchup player without a Player record is unrepresentable. CR 800.2 /
--- 806.2: the options are settled before the game begins, so they are an
--- argument here.
--- Parun.Engine.Driver.match is the same, for an answerer that runs in a monad.
+-- The player list is DERIVED from the matchup, so a matchup player without a
+-- Player record is unrepresentable. CR 800.2 / 806.2: the options are settled
+-- before the game begins. Parun.Engine.Driver.match is the same, for an
+-- answerer that runs in a monad.
 runMatchPure :: (forall r. Prompt.Prompt r -> r) -> GameSettings.GameSettings -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Result.Result, GameState.GameState)
 runMatchPure answer settings matchup =
   runGamePure answer (Setup.gameWith settings (fmap fst matchup)) (playFrom matchup)
@@ -234,13 +232,10 @@ nextInOrder order pid = case dropWhile (/= pid) order of
     h : _ -> h
     [] -> pid
 
--- CR 800.4a (last sentence): priority passes to the next player in turn order
--- who's still in the game. The seat is looked up in the FULL turn order
--- (Turn.turnOrder; GameState.seating is never shortened), so a player who has
--- ALREADY departed still has a position from which to find their successor -- which is how
--- priorityLoop's concede arm calls this. Total. Deliberately NOT shared with
--- Game.heirOnDeparture (CR 726.4 / 727.4), which anchors on the ACTIVE seat,
--- excludes it, and must return a Maybe.
+-- CR 800.4a (last sentence). The seat is looked up in the FULL turn order
+-- (Turn.turnOrder), so a player who has ALREADY departed still has a position
+-- from which to find their successor. NOT Game.heirOnDeparture (CR 726.4 /
+-- 727.4), which anchors on the ACTIVE seat and excludes it.
 nextStillPlaying :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 nextStillPlaying gs pid =
   let order = Turn.turnOrder gs
@@ -251,15 +246,11 @@ nextStillPlaying gs pid =
         h : _ -> h
         [] -> pid
 
--- CR 800.4j: where a departed active player would receive priority, the next
--- player in turn order does instead. TurnRegisters.activePlayer still names
--- that seat, CR 800.4m's durations and CR 101.4's APNAP anchor both referencing
--- it.
---
--- CR 805.5b: a departed active player's still-playing teammate is asked first.
---
--- CR 807.5a: a Grand Melee game passes over a player without priority for the
--- stack (GrandMelee.eligible), as passPriorityFrom does.
+-- CR 800.4j: a departed active player's priority goes to the next player in
+-- turn order. TurnRegisters.activePlayer still names that seat, CR 800.4m's
+-- durations and CR 101.4's APNAP anchor both referencing it. CR 805.5b: a
+-- still-playing teammate is asked first. CR 807.5a: a Grand Melee game passes
+-- over a player without priority for the stack.
 priorityHolder :: GameState.GameState -> PlayerId.PlayerId
 priorityHolder gs =
   case filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs) of
@@ -275,11 +266,10 @@ priorityHolder gs =
           }
         (TurnRegisters.activePlayer (GameState.turn gs))
 
--- CR 117.3d / 805.5: who is asked after `pid` passes or leaves, given who has
--- passed in succession. Each still-playing teammate who has not yet passed is
--- asked before priority moves on to the next player in turn order off the team
--- (CR 805.5b). CR 807.5a: never to a player without priority for the stack
--- (GrandMelee.eligible).
+-- CR 117.3d / 805.5: who is asked after `pid` passes or leaves. Each
+-- still-playing teammate who has not yet passed is asked before priority moves
+-- off the team (CR 805.5b). CR 807.5a: never a player without priority for the
+-- stack (GrandMelee.eligible).
 passPriorityFrom :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 passPriorityFrom gs pid =
   let playing = Game.stillPlaying gs
@@ -292,13 +282,10 @@ passPriorityFrom gs pid =
           p : _ -> p
           [] -> nextStillPlaying gs pid
 
--- CR 502.3's untap. An effect that keeps a permanent from untapping takes it
--- out of the set below (Parun.Engine.UntapRestriction, CR 101.2). A stun
--- counter does not: it replaces the untap event (CR 122.1d, 614.6;
--- Event.proposeUntap).
+-- CR 502.3's untap. A stun counter keeps nothing out of the set below: it
+-- replaces the untap event (CR 122.1d, 614.6; Event.proposeUntap).
 --
--- UntapRestriction.gathered reads the printed statics and the stored rows. The
--- two carriers on the victim both apply and END here (CR 701.43b), and name
+-- The two carriers on the victim both apply and END here (CR 701.43b), and name
 -- different seats. Object.doesNotUntapFor is worded for the controller's own
 -- untap steps, so it counts down on the active player's `begun` permanents, one
 -- that phases out in the step included
@@ -306,16 +293,12 @@ passPriorityFrom gs pid =
 -- Object.exertedBy says "YOUR next untap step" (CR 701.43a), so each active
 -- player is dropped from EVERY permanent, one that changed hands included.
 --
--- The active player then determines the rest: first a card type to confine the
--- untap to (UntapHold.OfChosenType), then the elective holds
--- (UntapHold.Elective), then the caps (UntapHold.AtMost),
--- UntapRestriction.settle keeping every cap. Only a tapped permanent nothing
--- else holds back is offered; a stunned one is, its stun counter (CR 122.1d)
--- taking the untap only once they have chosen it, so it counts against a cap: a
--- replacement watches an event that would happen (CR 614.1), and a cap's
--- "can't" decides first which untaps would (CR 101.2). Asked only where the
--- answer matters: a cap the offered permanents already fit, with nothing
--- elective among them, leaves every one to untap.
+-- The active player then determines the rest (determineUntap). Only a tapped
+-- permanent nothing else holds back is offered; a stunned one is, and counts
+-- against a cap: a replacement watches an event that would happen (CR 614.1),
+-- and a cap's "can't" decides first which untaps would (CR 101.2). Asked only
+-- where the answer matters: a cap the offered permanents already fit, with
+-- nothing elective among them, leaves every one to untap.
 --
 -- Every active player determines before any untaps (CR 805.4, 805.6). What a
 -- UntapHold.DuringOthersSteps rule untaps of a non-active player's permanents
@@ -356,12 +339,10 @@ untapAll settle begun actives = do
         pure oid
       unexert obj = obj {Object.exertedBy = Foldable.foldr Set.delete (Object.exertedBy obj) actives}
       unmark obj = obj {Object.returnsDuringUntap = Foldable.foldr Set.delete (Object.returnsDuringUntap obj) actives}
-  -- CR 502.3: DETERMINE which permanents untap (Event.proposeUntap: rule
-  -- 701.26b's guard plus the CR 614 loop, where stun counters are spent), then
-  -- untap the survivors in one write, so none is upright while another is still
-  -- being decided. Not Event.untap per permanent, which writes as it goes. The
-  -- BecameUntapped records share one Event.simultaneously bracket, for the
-  -- survivors alone (CR 603.2e).
+  -- CR 502.3: DETERMINE which permanents untap (CR 701.26b's guard plus the CR
+  -- 614 loop), then untap the survivors in one write, so none is upright while
+  -- another is still being decided. Not Event.untap per permanent, which writes
+  -- as it goes.
   survivors <- Monad.filterM Event.proposeUntap untapping
   Event.simultaneously $ do
     State.modify' $ \live ->
@@ -383,7 +364,7 @@ untapAll settle begun actives = do
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose
   -- settle would otherwise file it, and a BecomesTapState's `while` reads the
-  -- step off it (The Ninth Doctor).
+  -- step off it.
   State.modify' Trigger.fileBoards
 
 -- CR 502.3: the permanents `pid` controls that an Object.doesNotUntapFor holds.
@@ -457,13 +438,10 @@ determineUntap pid = do
     _ -> pure allowed
   pure (untapping, held)
 
--- CR 302.6: permanents the active player controls as their turn begins are no
--- longer summoning sick (`openTurn`).
--- The record names `pid`, so it answers CR 302.6 only for `pid`, and it iterates
--- `Projection.controls`, so it settles for whoever CURRENTLY controls the
--- permanent: Control Magic grants control indefinitely, so the creature can still
--- be the thief's at their own turn. A phased-out permanent `pid` controlled as it
--- phased out is settled too, CR 702.26d keeping it under that control.
+-- CR 302.6, for `pid` alone. It iterates `Projection.controls`, so it settles
+-- for whoever CURRENTLY controls the permanent. A phased-out permanent `pid`
+-- controlled as it phased out is settled too, CR 702.26d keeping it under that
+-- control.
 settleAll :: PlayerId.PlayerId -> Game.Type.Game ()
 settleAll pid = do
   gs <- State.get
@@ -487,11 +465,10 @@ openTurn = do
       -- "has played none" has one representation.
       gs {GameState.landsPlayed = Map.delete pid (GameState.landsPlayed gs)}
 
--- CR 702.30a's clock, one seat at a time: `pid`'s upkeep is beginning, so an
--- open window of theirs moves on one place and one that has already run its
--- upkeep is dropped. Only `pid`'s: CR 702.30a measures the window in the
--- upkeeps of the player whose control it asks about. Dropped rather than marked
--- spent, `Event.sampleControl` opening a window only on an ARRIVAL (see
+-- CR 702.30a's clock as `pid`'s upkeep begins, `pid`'s alone: the rule measures
+-- the window in the upkeeps of the player whose control it asks about. A window
+-- that has run its upkeep is dropped rather than marked spent,
+-- `Event.sampleControl` opening one only on an ARRIVAL (see
 -- Parun.Types.ControlClock). A phased-out permanent's clock runs on (CR
 -- 702.26d; Old Fogey's ruling of 2020-02-29).
 advanceControlClock :: PlayerId.PlayerId -> Game.Type.Game ()
@@ -503,16 +480,12 @@ advanceControlClock pid = do
       tick obj = obj {Object.controlClock = Map.update step pid (Object.controlClock obj)}
   State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs) <> Map.keys (GameState.phasedOut gs))}
 
--- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. The choice is
--- the player's: trimming front-of-hand would be the engine choosing what to
--- pitch. The answer is filtered to cards actually in hand and capped at the
--- excess, so a misbehaving interpreter cannot discard someone else's card or
--- overshoot; one that returns too few simply discards too few.
+-- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. Which cards
+-- is the player's choice.
 discardToHandSize :: PlayerId.PlayerId -> Game.Type.Game ()
 discardToHandSize pid = do
   gs <- State.get
-  -- CR 402.2, not CR 103.5: the maximum hand size is its own rule and its own
-  -- seven, and an effect may remove it entirely (Reliquary Tower).
+  -- CR 402.2: Nothing where an effect removes the maximum.
   case PlayerEffect.maximumHandSize pid gs of
     Nothing -> pure ()
     Just limit -> do
@@ -521,23 +494,21 @@ discardToHandSize pid = do
       Monad.when (excess > 0) $ do
         let decider = Decide.deciderFor pid gs
         chosen <- Game.choose (Prompt.ChooseDiscard decider pid held (Int.toNaturalSaturating excess) Seq.empty)
-        -- Filtered, deduplicated and completed from the hand, the CR 701.9b
-        -- discard's posture: a short answer still discards down (CR 514.1).
+        -- Filtered, deduplicated and completed from the hand: a short answer
+        -- still discards down (CR 514.1).
         let valid = ListUtils.nubOrd (filter (\x -> Foldable.elem x held) chosen)
             filler = filter (\x -> Foldable.notElem x valid) held
             toDiscard = take excess (valid <> filler)
-        -- CR 701.9a, through the shared discard funnel, so it records a discard
-        -- for a rule 701.9a trigger -- then a trigger waiting during the cleanup
-        -- step, CR 514.3a's condition (`cleanupException`).
-        -- One event group: rule 514.1's discard is one action.
+        -- The CR 701.9a funnel, so a trigger on the discard is waiting during
+        -- the cleanup step, CR 514.3a's condition (`cleanupException`). One
+        -- event group: CR 514.1's discard is one action.
         Event.simultaneously (Foldable.traverse_ (Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary pid) toDiscard)
 
--- CR 103.8a, 103.8b / 810.6, 103.8c / 800.7: whether the first turn's draw step
--- is skipped. CR 800.1 makes a multiplayer game one that BEGINS with more than
--- two players, and seating is the permanent roster, so a three-player game down
--- to two survivors still does not skip. The whole step is skipped (CR 500.11),
--- not just its draw: runStep asks this ahead of the replacement system. Every
--- draw step of that turn, a CR 500.8 added one included
+-- CR 103.8a, 103.8b / 810.6, 103.8c / 800.7. Counted on seating, the permanent
+-- roster: CR 800.1 makes a multiplayer game one that BEGINS with more than two
+-- players. The whole step is skipped (CR 500.11), not just its draw: enterStep
+-- asks this ahead of the replacement system. Every draw step of that turn, a CR
+-- 500.8 added one included
 -- (docs/decisions/whether-an-added-draw-step-on-the-first-turn-is-skipped.md).
 skipsDraw :: GameState.GameState -> Bool
 skipsDraw gs =
@@ -554,16 +525,12 @@ runTurnBasedActions phase = do
   -- so the turn-based actions the rules assign to THE ACTIVE PLAYER (CR 703.4c,
   -- 703.4d, 703.4i, 703.4n) have no subject. Declare blockers (CR 703.4j)
   -- belongs to the defending player and CR 703.4p's sweep is the GAME's action,
-  -- so neither is guarded.
+  -- so neither is guarded; nor is CR 703.4h's choice of defending player, which
+  -- CR 800.4h reassigns (Combat.designateDefenders).
   --
-  -- CR 703.4h's choice of defending player is the one CR 800.4h reassigns,
-  -- which Combat.designateDefenders does, so the beginning of combat arm below
-  -- takes no guard. The other choices on that list are made from an empty set.
-  --
-  -- CR 805.4 / 805.9: under the shared team turns option every member of the
-  -- active team is an active player, so each still playing (`live`) takes the
-  -- actions that are the active player's own. The draws come in the order the
-  -- team likes (CR 805.6a, Event.inDrawOrder).
+  -- CR 805.4 / 805.9: each active player still playing (`live`) takes the
+  -- actions that are the active player's own, the draws in the order the team
+  -- likes (CR 805.6a, Event.inDrawOrder).
   --
   -- CR 805.6 lets the team order its members' untap and discard choices; seat
   -- order stands in, since each chooses only among their own objects and the
@@ -572,10 +539,8 @@ runTurnBasedActions phase = do
   live <- State.gets (\gs -> filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
   case phase of
     Phase.Beginning BeginningStep.Untap -> do
-      -- CR 502.1 / 703.4a: phasing, immediately after the step begins. Inside the
-      -- CR 800.4j guard, rule 502.1 ranging over what THE ACTIVE PLAYER controls;
-      -- a row keyed to a player who left EARLIER never reaches it, CR 800.4k
-      -- giving that seat no turn, so CR 702.26n's reschedule is at the walk.
+      -- CR 502.1 / 703.4a: phasing, for each active player still playing. CR
+      -- 702.26n's reschedule for one who left is at the walk (wouldHaveBegun).
       --
       -- What Object.doesNotUntapFor holds is read before it, a permanent phased
       -- out in this step having reached it.
@@ -586,32 +551,27 @@ runTurnBasedActions phase = do
       Settle.observed (Resolve.settleWith playSubgame)
       -- CR 603.8: each of rule 502's turn-based actions leaves a board.
       State.modify' Trigger.fileBoards
-      -- CR 502.2 / 703.4b: the day/night check, second in the step and BEFORE the
-      -- untap itself (CR 502.3 / 703.4c). Outside the CR 800.4j guard, rule 703.4b
-      -- making it the GAME's action.
+      -- CR 502.2 / 703.4b: the day/night check, BEFORE the untap itself (CR
+      -- 502.3 / 703.4c) and outside the CR 800.4j guard, being the GAME's action.
       _ <- Daytime.untapCheck
       -- CR 701.27i: what an "as this transforms" rewrite queued runs while the
-      -- permanent transforms, so a Curse of Leeches is attached before the
-      -- upkeep's triggers and CR 704.5m look.
+      -- permanent transforms, before the upkeep's triggers and CR 704.5m look.
       Resolve.runReplacementEffects playSubgame
       State.modify' Trigger.fileBoards
       untapAll (Resolve.settleWith playSubgame) begun live
       -- CR 614.6: what a run-effects untap rewrite queued is the modified event,
-      -- so it happens in this step, before the upkeep's first CR 704.3 check
-      -- (Edge of Malacol's counters on a phased-in 0/0).
+      -- so it happens in this step, before the upkeep's first CR 704.3 check.
       Resolve.runReplacementEffects playSubgame
-    -- CR 805.4b: each player on the active team draws.
     -- CR 503.1 gives the upkeep no turn-based action; the Unstable FAQ adds the
-    -- crank (CR 701.45a leaving it out of the rules), the active player's, so
-    -- it takes the CR 800.4j guard. The Gatherer rulings gate it on
-    -- controlling a Contraption; Clock of DOOOOOOOOOOOOM!'s crank has no gate.
+    -- crank (CR 701.45a leaving it out of the rules), the active player's. The
+    -- Gatherer rulings gate it on controlling a Contraption.
     Phase.Beginning BeginningStep.Upkeep -> Foldable.for_ live $ \pid -> do
       gs <- State.get
       Monad.when (Attraction.controlsSubtype Subtype.Contraption pid gs) (Contraption.crank pid)
-    -- CR 504.1 / 121.2c: the active players' turn-based draws, then the draws a
-    -- static ability gives each other player during this step, in turn order
-    -- (Teferi, Who Slows the Sunset's emblem, whose ruling puts its draw after
-    -- the active player's with no priority between). Each row's draw is an
+    -- CR 504.1 / 805.4b / 121.2c: the active players' turn-based draws, then the
+    -- draws a static ability gives each other player during this step, in turn
+    -- order (Teferi, Who Slows the Sunset's emblem, whose ruling puts its draw
+    -- after the active player's with no priority between). Each row's draw is an
     -- instruction of its own (CR 121.2a), counted when that player's turn to
     -- draw comes.
     Phase.Beginning BeginningStep.DrawStep -> do
@@ -625,26 +585,23 @@ runTurnBasedActions phase = do
                 n <- State.gets (PlayerEffect.drawStepDraws pid)
                 Monad.replicateM_ (Natural.toIntSaturating n) (Event.drawForTurn settle DrawKind.Other pid)
       Monad.void (Event.inDrawOrder (live <> others) draw)
-    -- CR 703.4h: choose the defending player. The active player's action (CR
-    -- 507.1), and the one item on the list CR 800.4h hands to another seat rather
-    -- than dropping, so it is NOT guarded here -- designateDefenders asks
-    -- Game.ruleChooser who makes the choice.
+    -- CR 703.4h / 507.1. NOT guarded: CR 800.4h hands a departed player's choice
+    -- to another seat rather than dropping it.
     Phase.Combat CombatStep.BeginningOfCombat -> Combat.designateDefenders
     -- CR 805.10b: the active team declares one combined attack, which its
     -- primary player makes (CR 805.2).
     Phase.Combat CombatStep.DeclareAttackers -> Monad.unless (Foldable.null live) (Combat.declareAttackers performManaAbility primary)
     Phase.Combat CombatStep.DeclareBlockers -> Combat.declareBlockers performManaAbility
     Phase.Combat CombatStep.CombatDamage -> do
-      -- CR 510.4: deal this step's damage; if it was the first-strike step,
-      -- splice a second combat damage step in after it. CR 510.3's between-steps
-      -- priority and its SBA check come free from the step machinery.
+      -- CR 510.4: after the first-strike step, splice a second combat damage step
+      -- in. CR 510.3's between-steps priority and its SBA check come from the
+      -- step machinery.
       needSecond <- Damage.dealCombatDamage (Resolve.settleWith playSubgame)
       -- CR 614.1a: what a run-effects rewrite put in a replaced event's place
-      -- runs HERE, before the step's SBA check and before the riders below.
+      -- runs HERE, before the step's SBA check and the riders below.
       Resolve.runReplacementEffects playSubgame
-      -- CR 615.5's "immediately afterward": a shield this wave spent runs its
-      -- additional effect HERE, before the step's SBA check, so Test of Faith's
-      -- +1/+1 counters are on the blocker before CR 704.5g asks about lethality.
+      -- CR 615.5's "immediately afterward": before the step's SBA check, so CR
+      -- 704.5g sees what the additional effect did.
       Resolve.runPreventionRiders playSubgame
       Monad.when needSecond $
         State.modify'
@@ -656,11 +613,8 @@ runTurnBasedActions phase = do
                       }
                 }
           )
-    -- CR 505.4 / 703.4f / 715.3c: a lore counter onto each Saga its controller
-    -- has with chapter abilities. A turn-based action, not a trigger, which is why
-    -- it lives here and not in the gatherer; the active player's, so it takes the
-    -- CR 800.4j guard. Then CR 703.4g / 718.4's roll to visit, by each of those
-    -- players who controls an Attraction.
+    -- CR 505.4 / 703.4f / 715.3c, then CR 703.4g / 718.4's roll to visit, by
+    -- each active player who controls an Attraction.
     Phase.PrecombatMain -> do
       -- CR 703.4e / 904.9: first, each archenemy sets a scheme in motion.
       Foldable.for_ live $ \pid -> do
@@ -673,33 +627,29 @@ runTurnBasedActions phase = do
     -- CR 513.1 gives the end step no turn-based action; bedtime story moves CR
     -- 715.3c's here for its Sagas (Saga.loreStepOf).
     Phase.Ending EndingStep.EndStep -> Foldable.traverse_ (advanceSagas phase) live
-    -- CR 511.1: the end of combat step has no turn-based actions, so no arm here.
-    -- CR 511.3's removal from combat is an end-of-STEP action; runStep does it.
+    -- CR 511.1: the end of combat step has no turn-based actions, so no arm here;
+    -- CR 511.3's removal from combat is endPhase's.
     Phase.Ending EndingStep.Cleanup -> do
       Foldable.traverse_ discardToHandSize live
       -- CR 603.8: the discard is over before CR 514.2's effects end.
       State.modify' Trigger.fileBoards
-      -- CR 514.2's second action. NOT guarded: CR 703.4p is the game's action,
-      -- so it runs with no active player. Mana.endManaRetention only ENDS the
-      -- retention; this step's CR 500.5 sweep takes the mana. This is the one
-      -- reachable CR 603.3a window that Snapshots.battlefieldWhenTriggered
-      -- closes: the discard above has fired a rule 701.9a trigger, CR 514.3a
-      -- does not place it until after this line, and an "until end of turn"
-      -- control effect ending here would otherwise credit it to whoever got the
-      -- permanent back.
+      -- CR 514.2's second action. NOT guarded: CR 703.4p is the game's action.
+      -- This is the one reachable CR 603.3a window that
+      -- Snapshots.battlefieldWhenTriggered closes: the discard above has fired a
+      -- CR 701.9a trigger, CR 514.3a does not place it until after this line, and
+      -- an "until end of turn" control effect ending here would otherwise credit
+      -- it to whoever got the permanent back.
       cleanupSecondAction
     _ -> pure ()
 
--- CR 505.4 / 703.4f / 715.3c's ACTION half: one lore counter onto each Saga
--- this player controls that has one or more chapter abilities and whose
--- Saga.loreStepOf is `phase`. Here rather than in Parun.Engine.Saga, which sits
--- below Parun.Engine.Event.Core in the import graph. Through Event.putCounters,
--- which records the event CR 715.2b's chapter abilities are gathered from.
+-- CR 505.4 / 703.4f / 715.3c, for the Sagas whose Saga.loreStepOf is `phase`.
+-- Here rather than in Parun.Engine.Saga, which sits below
+-- Parun.Engine.Event.Core in the import graph.
 --
 -- ByRule: CR 614.16's replacement effects reach only a placement by a resolving
 -- spell or ability, so Doubling Season does NOT advance a Saga two chapters a
 -- turn. The player it carries is CR 715.3c's "that player", so a clause naming
--- a PLAYER (Vorinclex) does reach this placement.
+-- a PLAYER does reach this placement.
 --
 -- One event over the player's Sagas: CR 703.4f is one action.
 advanceSagas :: Phase.Phase -> PlayerId.PlayerId -> Game.Type.Game ()
@@ -709,21 +659,18 @@ advanceSagas phase pid = do
   Event.simultaneously $
     Foldable.traverse_ (\oid -> Event.putCounters (CounterCause.ByRule pid) oid CounterKind.Lore 1) (Saga.advancing phase (\oid -> Projection.controllerOf oid gs) pid pcs gs)
 
--- CR 603.3: put each triggered ability that fired since the last placement on
--- the stack, in APNAP order (CR 603.3b), with each controller choosing the
--- order among their own. In two parts, in the rule's own order: first every
--- trigger whose condition isn't another ability triggering, then the rest. Both
--- come out of ONE gathered batch, the sourceless inherent abilities included,
--- split by `reacts`.
+-- CR 603.3b, in two parts, in the rule's own order: first every trigger whose
+-- condition isn't another ability triggering, then the rest. Both come out of
+-- ONE gathered batch, the sourceless inherent abilities included, split by
+-- `reacts`.
 --
 -- CR 800.4d's second sentence needs no separate filter: `orderPending`
--- restricts every group to a still-playing controller, proved by
--- data/scenarios/trigger/cr-800-4d-a-departed-player-s-tidal-wave-delayed-ability-is-not-put-on-the-stack.json
--- for a delayed ability and by data/scenarios/departure's "CR 603.3a/800.4d a
+-- restricts every group to a still-playing controller
+-- (data/scenarios/trigger/cr-800-4d-a-departed-player-s-tidal-wave-delayed-ability-is-not-put-on-the-stack.json
+-- for a delayed ability, data/scenarios/departure's "CR 603.3a/800.4d a
 -- borrowed permanent's trigger is the departing player's, so it is never put on
--- the stack" for an object's.
--- Its FIRST sentence and CR 800.4b's SECOND are enforced at the head of
--- `Event.createTokens`.
+-- the stack" for an object's). Its FIRST sentence and CR 800.4b's SECOND are
+-- enforced at the head of `Event.createTokens`.
 placePendingTriggers :: Game.Type.Game Bool
 placePendingTriggers = placePendingTriggersGiven Nothing
 
@@ -738,23 +685,20 @@ placePendingTriggersGiven given = do
       logged = Event.unscannedGrouped gs
       -- CR 726.2, 727.2, 702.179d, 729.1, 901.8 and 309.4c: these inherent
       -- triggers hang on no object's face, so Event.gatherTriggers cannot find
-      -- them. Gathered from the SAME snapshot, before the watermark bump, and
-      -- merged into the one batch below: placed after the ordered batch, they
-      -- would resolve first by the engine's choice rather than the player's.
+      -- them. Gathered from the SAME snapshot and merged into the one batch
+      -- below: placed after the ordered batch, they would resolve first by the
+      -- engine's choice rather than the player's.
       sourceless board = Monarch.abilities board <> Initiative.abilities board <> Speed.abilities board <> Rad.abilities board <> Planechase.abilities board
       inherent = Trigger.inherentTriggers (\board -> fmap (\(pid, ability) -> (TriggerSource.Sourceless, pid, ability)) (sourceless board) <> Dungeon.abilities board) logged gs
-  -- The CR 603.10a look-back in Event.eventTriggers, over the same grouped
-  -- snapshot inherentTriggers took.
   -- Not in the `let` because it can ASK -- CR 603.7b's second sentence is a
   -- question for the controller of a delayed entry that matched two simultaneous
   -- occurrences -- and it is asked BEFORE the watermark below moves, so the game
   -- the question carries is the one the batch occurred in.
   (pending, surviving) <- Event.gatherTriggers given logged gs
-  -- MODIFY rather than put the snapshot back: the gather above may have asked a
+  -- MODIFY rather than put `gs` back: the gather above may have asked a
   -- question, and Game.choose restarts Bookkeeping.sinceQuestion, which CR
-  -- 104.4b's mandatory-loop watchdog reads. Putting `gs` would drop that. Nothing
-  -- else can have moved -- the gather records no events -- so every field below
-  -- reads the same value either way.
+  -- 104.4b's mandatory-loop watchdog reads. Nothing else can have moved, the
+  -- gather recording no events.
   State.modify' $ \g ->
     g
       { GameState.turn =
@@ -778,55 +722,53 @@ placePendingTriggersGiven given = do
             },
         GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = surviving}
       }
-  -- CR 605.4a: a triggered mana ability doesn't go on the stack. Dropped HERE
-  -- because one gather serves every trigger watching the event;
+  -- CR 605.4a: a triggered mana ability doesn't go on the stack.
   -- Parun.Engine.Cost.applyManaTriggers has already applied these off the
   -- events that fired them, reading the same classifier.
   --
   -- Only `pending` is filtered: CR 605.1b's conditions are all EVENT conditions
   -- (ManaAbility.triggersFromMana), so no state trigger and neither inherent
-  -- gather above can produce one. A delayed entry can (Molten Tide), and
-  -- applyManaTriggers has applied it too.
+  -- gather above can produce one. A delayed entry can, and applyManaTriggers
+  -- has applied it too.
   --
   -- CR 605.5a: the EVENT that fired it decides too, so a trigger watching mana
-  -- added by an ability that resolved (Caged Sun off Crumbling Vestige) is no
-  -- mana ability and is placed here like any other.
+  -- added by an ability that resolved is no mana ability and is placed here.
   gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (Snapshots.boardAfterEvent (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
-  -- CR 603.3b's two sentences, run one after the other rather than ordered
-  -- together and placed at the end: the rule's first sentence PUTS its abilities
-  -- on the stack before its second is reached, which is observable both in the
-  -- ordering prompt and in CR 603.3d's target choices.
+  -- CR 603.3b's two sentences, one after the other rather than ordered together:
+  -- the first PUTS its abilities on the stack before the second is reached,
+  -- which is observable both in the ordering prompt and in CR 603.3d's target
+  -- choices.
   first <- orderPending (filter (not . reacts) gathered)
   Foldable.traverse_ placeChosen first
   second <- orderPending (filter reacts gathered)
   Foldable.traverse_ placeChosen second
   pure (not (Foldable.null first) || not (Foldable.null second))
 
--- CR 603.3b's classification, asked of one pending trigger: is the condition that
--- fired it another ability triggering? Read off the EVENT that fired it rather
--- than off the ability's conditions, since an ability with several (CR 603.1b) is
--- sorted by the one that matched -- proved by Parun.TriggerSpec's "CR 603.3b an
--- ability with two trigger conditions is placed by the one that fired". A
--- trigger with no event (a state trigger, a reflexive one, a batch-wide
--- inherent gather) fired off no ability triggering, so belongs to the first pass.
+-- CR 603.3b: is the condition that fired this trigger another ability
+-- triggering? Read off the EVENT that fired it rather than the ability's
+-- conditions, since an ability with several (CR 603.1b) is sorted by the one
+-- that matched (Parun.TriggerSpec's "CR 603.3b an ability with two trigger
+-- conditions is placed by the one that fired"). A trigger with no event (a state
+-- trigger, a reflexive one, a batch-wide inherent gather) belongs to the first
+-- pass.
 reacts :: PendingTrigger.PendingTrigger -> Bool
 reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty.head <=< PendingTrigger.firedBy)
 
 -- CR 603.3b: an ability that triggers off another ability triggering is part of
 -- the SAME batch, so it is gathered before any of the batch goes on the stack:
 -- record a GameEvent.AbilityTriggered for every trigger gathered so far, scan
--- those new events, and repeat until a round finds nothing. EVENT triggers and
--- the CR 603.7 delayed store are scanned; state triggers are not, matching no
--- event. No bound on the rounds is needed: what the one condition of this class
--- (TriggerCondition.AbilityWatch) watches never itself triggered off an ability
--- triggering. Every round is filtered by `Event.withinTriggerLimit` first, the
--- ONE place a "triggers only once" rider is spent.
+-- those new events, and repeat until a round finds nothing. State triggers are
+-- not scanned, matching no event. No bound on the rounds is needed: what the one
+-- condition of this class (TriggerCondition.AbilityWatch) watches never itself
+-- triggered off an ability triggering. Every round is filtered by
+-- `Event.withinTriggerLimit` first, the ONE place a "triggers only once" rider
+-- is spent.
 --
 -- The delayed store is re-run over the round's records ALONE, so an entry is
 -- spent (CR 603.7b) only by a record it matched, and one that matched none
--- survives for a later round -- proved by data/scenarios/trigger's "CR 603.7b a
--- non-final chapter triggering leaves the one-shot entry armed". Its CR 603.12
--- reflexive entries fired at the batch's first gather, which spent them.
+-- survives for a later round (data/scenarios/trigger's "CR 603.7b a non-final
+-- chapter triggering leaves the one-shot entry armed"). Its CR 603.12 reflexive
+-- entries fired at the batch's first gather, which spent them.
 --
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
 -- for `recordTriggered` past their clearing, and `boards` the games those
@@ -842,13 +784,11 @@ reactions samples boards incoming = do
       -- record below can name it; placeOne spends it.
       batch <- traverse reserve limited
       -- One CR 704.3 event group EACH, not one `Event.simultaneously` bracket
-      -- around the lot: a batch is "the abilities that have triggered since the
-      -- last time a player received priority" (CR 603.3b), which can have
-      -- triggered off different events at different moments.
+      -- around the lot: a batch (CR 603.3b) can have triggered off different
+      -- events at different moments.
       State.modify' (\g -> Foldable.foldl' (flip (recordTriggered samples boards before)) g batch)
-      -- The per-GAME rider's own record, written beside the log because the log
-      -- is cleared at the turn handoff. Only that rider's bearers are stored, so
-      -- the record stays the size of the rider's use rather than the game's.
+      -- The per-GAME rider's own record, the log being cleared at the turn
+      -- handoff. Only that rider's bearers are stored.
       State.modify' (\g -> g {GameState.history = (GameState.history g) {History.triggeredThisGame = History.triggeredThisGame (GameState.history g) <> Seq.fromList (Maybe.mapMaybe (perGameRecord before) batch)}})
       -- The boards the batch's events left are put back for the gather, which
       -- reads an entrant as it entered (CR 603.6a, Event.Match.atEntry).
@@ -881,11 +821,12 @@ reactions samples boards incoming = do
 -- CR 603.2 / 603.10: write `triggeredEvent`'s record, filed over the boards the
 -- event that fired the ability left, since the ability triggered then and not
 -- when this batch is gathered: a watcher state-based actions have since buried
--- saw it, and one that entered since did not. Proved by data/scenarios's
--- aboleth-spawn-copies-an-ability-triggered-by-the-entry-that-killed-it and
--- strict-proctor-ignores-an-ability-that-triggered-before-it-entered, and for
--- `boards`, which CR 603.2d's count reads,
--- roaming-throne-makes-aboleth-spawn-trigger-twice-for-the-entry-that-killed-it.
+-- saw it
+-- (data/scenarios/aboleth-spawn-copies-an-ability-triggered-by-the-entry-that-killed-it.json),
+-- and one that entered since did not
+-- (data/scenarios/strict-proctor-ignores-an-ability-that-triggered-before-it-entered.json).
+-- `boards` is what CR 603.2d's count reads
+-- (data/scenarios/roaming-throne-makes-aboleth-spawn-trigger-twice-for-the-entry-that-killed-it.json).
 -- The live board answers for an ability no event fired (a state trigger, a
 -- reflexive one).
 recordTriggered :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameState.GameState -> GameState.GameState
@@ -897,13 +838,11 @@ recordTriggered samples boards before pending gs =
         Nothing -> Event.recordEvent event filed
         Just sample -> Event.recordEventOver sample event filed
 
--- CR 603.3b's record of one ability triggering: what it hangs on (CR 113.7), its
--- controller as it triggered (CR 603.3a) and WHICH ABILITY it is. Every pending
--- trigger gets one, a SOURCELESS inherent ability included -- the record names a
--- Parun.Types.TriggerSource, so there is no id it lacks. Its attackers are read
--- off the firing event's CR 603.10 sample, as the trigger matched them, and its
--- entrants off the firing event, every member of it for a batch-scoped
--- condition (CR 603.2c).
+-- CR 603.3b's record of one ability triggering. Every pending trigger gets one,
+-- a SOURCELESS inherent ability included. Its attackers are read off the firing
+-- event's CR 603.10 sample, as the trigger matched them, and its entrants off
+-- the firing event, every member of it for a batch-scoped condition (CR
+-- 603.2c).
 triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
 triggeredEvent samples boards gs pending =
   let -- CR 603.6a: the permanent whose entering one member of the firing event
@@ -966,8 +905,8 @@ perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability p
 -- order the turns take units (runMarkedUnit); otherwise on the worked turn's
 -- (docs/decisions/which-stack-a-grand-melee-trigger-goes-on.md). One put on a
 -- parked stack restarts that stack's passes (CR 117.4). An object on a parked
--- stack causes nothing. Parun.GrandMeleeSpec's "CR 807.5b a trigger's
--- controller with priority for several stacks chooses one" proves it.
+-- stack causes nothing (Parun.GrandMeleeSpec's "CR 807.5b a trigger's
+-- controller with priority for several stacks chooses one").
 placeChosen :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeChosen pending = do
   gs <- State.get
@@ -992,10 +931,9 @@ placeChosen pending = do
             else placeOne pending
     _ -> placeOne pending
 
--- Put one triggered ability from the ordered batch on the stack. What it hangs
--- on decides how: an ability BORNE by an object goes through placeBorne, where
--- every step is keyed to that object -- CR 113.7's reserved source binding, and
--- the fillableModes/legalSets pair. A sourceless ability has no such object.
+-- An ability BORNE by an object goes through placeBorne, where every step is
+-- keyed to that object: CR 113.7's reserved source binding, and the
+-- fillableModes/legalSets pair.
 placeOne :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeOne pending = Game.byStackObject $ do
   -- CR 801.16: the ability is an object its controller controls, and a
@@ -1009,12 +947,10 @@ placeOne pending = Game.byStackObject $ do
     TriggerSource.Sourceless -> placeSourceless pending
     TriggerSource.OfObject srcId -> placeBorne srcId pending
 
--- Put one sourceless triggered ability on the stack.
---
--- Single mode, no targets, so no prompt: the rule behind each fixes its
--- ability's full text. An inherent ability with a real choice in it would have
--- to prompt here. The chosen modes ride under the reserved chosenModes slot,
--- which Stack.resolveTop's OfInherentTrigger arm reads.
+-- No prompt: the rule behind each sourceless ability fixes its full text, a
+-- single mode with no targets. An inherent ability with a real choice in it
+-- would have to prompt here. The chosen modes ride under the reserved
+-- chosenModes slot, which Parun.Engine.Stack's OfInherentTrigger arm reads.
 placeSourceless :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeSourceless pending = do
   gs <- State.get
@@ -1044,13 +980,11 @@ placeSourceless pending = do
           }
   State.put (Game.putOnStack (PendingTrigger.since pending) abilId gs2 {GameState.objects = Map.insert abilId obj (GameState.objects gs2)})
 
--- Put one object-borne triggered ability on the stack as a fresh OfTrigger
--- object, choosing its mode(s) and their targets as it is placed (CR 603.3d). A
--- mode choice is forced and unprompted when the fillable modes are no more than
--- the selection demands (CR 700.2b). CR 603.3c/700.2b: if no mode is chosen,
--- the ability is removed from the stack -- the trigger-only half of the rule, a
--- SPELL that can't choose a mode never being offered for casting (CR 700.2a).
--- The guard precedes the mode prompt.
+-- CR 603.3d, as a fresh OfTrigger object. A mode choice is forced and
+-- unprompted when the fillable modes are no more than the selection demands
+-- (CR 700.2b). CR 603.3c/700.2b: if no mode is chosen, the ability is removed
+-- from the stack -- the trigger-only half of the rule, a SPELL that can't choose
+-- a mode never being offered for casting (CR 700.2a).
 placeBorne :: ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeBorne srcId pending = do
   gs <- State.get
@@ -1061,57 +995,47 @@ placeBorne srcId pending = do
       decider = Decide.deciderFor controller gs
       -- CR 603.2/603.3d: the event's own bindings are known before a target is
       -- chosen, so a slot saying "that player controls" is baked before either
-      -- the mode gate or the target prompt reads it. Baked HERE and not stored:
-      -- the stack object keeps the printed ability, and CR 608.2b's re-check
-      -- bakes again from the same bindings.
+      -- the mode gate or the target prompt reads it. NOT stored: the stack
+      -- object keeps the printed ability, and CR 608.2b's re-check bakes again.
       modal = Target.bakeModal (Binding.playerSlots (PendingTrigger.bindings pending)) (TriggeredAbility.modal ability)
       -- A slot that reads a bound OBJECT ("the same name as that spell") or a
-      -- CR 202.3 bound computed from the event's own amount cannot be baked. So
-      -- the whole environment is handed to the matcher, for the mode gate as
-      -- well as the target prompt, both of which would otherwise see an empty
-      -- map and admit nothing.
+      -- CR 202.3 bound computed from the event's own amount cannot be baked, so
+      -- the mode gate and the target prompt are both handed the whole
+      -- environment; an empty map would admit nothing.
       bound = PendingTrigger.bindings pending
       -- CR 601.2c's number of targets, at the value of X this ability reads:
-      -- zero for almost every trigger.
+      -- zero for almost every trigger. A slot counted by a COMPUTED number needs
+      -- none of this, its Quantity being read off the board against `srcId`.
       --
       -- CR 107.3m: an object's enters-the-battlefield triggered ability reads
-      -- the X announced for the spell that became it, while the permanent's
-      -- other abilities keep reading zero. Object.announcedX carries it across
-      -- the move, and is Nothing where no cast X stands behind the permanent.
-      -- Parun.VariableEffectSpec's "CR 107.3m a trigger's target count reads
-      -- the X announced for the spell that became the permanent" is the proof,
-      -- and Parun.CardSpec's CR 603.3d lint admits an announced-X count on
-      -- exactly this shape of ability.
-      --
-      -- A slot counted by a COMPUTED number needs none of this: its Quantity is
-      -- read off the board against `srcId`.
+      -- the X announced for the spell that became it, the permanent's other
+      -- abilities still reading zero (Parun.VariableEffectSpec's "CR 107.3m a
+      -- trigger's target count reads the X announced for the spell that became
+      -- the permanent"). Parun.CardSpec's CR 603.3d lint admits an announced-X
+      -- count on exactly this shape of ability.
       --
       -- CR 702.37f, 702.168e: a turned-face-up ability reads the X chosen for
-      -- the special action, which Parun.Engine.Event.Binding.eventBindings
-      -- binds off the event. The scenario
-      -- data/scenarios/face-down/cr-702-168e-aurelia-s-vindicator-exiles-up-to-the-x-paid-to-turn-it-face-up.json
-      -- is the proof.
+      -- the special action, bound off the event
+      -- (data/scenarios/face-down/cr-702-168e-aurelia-s-vindicator-exiles-up-to-the-x-paid-to-turn-it-face-up.json).
       --
       -- CR 107.3i: a "when you cast this spell" ability reads the X the spell
       -- announced, off the spell's own bindings. Read again as the ability
       -- resolves (Stack.rereadCastX).
       --
       -- CR 107.3e: a "when you cycle this card" ability reads the X announced
-      -- for the cycling cost, bound off the discard.
-      -- data/scenarios/rampaging-war-mammoth-* are the proof.
+      -- for the cycling cost, bound off the discard
+      -- (data/scenarios/rampaging-war-mammoth-cycled-for-two-destroys-up-to-two-artifacts-before-the-draw.json).
       inheritedX = case TriggeredAbility.condition ability of
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Game.announcedXOf srcId gs
         TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger ActingPermanent.Self _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ _ _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
         _ -> 0
-      -- CR 107.3m: an enters-the-battlefield triggered ability's effects read
-      -- the X announced for the spell that became its source, as its target
-      -- count does (inheritedX), and 0 where no cast X stands behind the
-      -- permanent; CR 107.3i's cast trigger reads the spell's. Nothing for
-      -- every other trigger, so a delayed ability's captured X (CR 107.3n) is
-      -- not overwritten. data/scenarios' Genesis Hydra case proves the cast
-      -- trigger's.
+      -- CR 107.3m / 107.3i: the X these two abilities' effects read, as their
+      -- target count does (inheritedX;
+      -- data/scenarios/genesis-hydra-reveals-x-and-puts-a-permanent-of-mana-value-x-or-less-onto-the-battlefield.json).
+      -- Nothing for every other trigger, so a delayed ability's captured X (CR
+      -- 107.3n) is not overwritten.
       enteredX = case TriggeredAbility.condition ability of
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Just inheritedX
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just inheritedX
@@ -1119,15 +1043,15 @@ placeBorne srcId pending = do
       -- CR 700.2b: a mode an earlier choice bars "can't be chosen", like an
       -- unfillable one, so CR 603.3c removes an ability left with none. A
       -- source gone before placement answers from its last known information
-      -- (CR 113.7a), which data/scenarios' demonic-pact-dying-before-its-trigger-is-placed-still-bars-its-chosen-mode
-      -- proves. ThisTurn bars a mode stamped with this turn's number, so a
-      -- cleanup step's trigger (CR 514.3a) still sees it, as data/scenarios'
-      -- monument-to-endurance-offers-each-mode-once-a-turn-and-again-next-turn
-      -- proves.
+      -- (CR 113.7a;
+      -- data/scenarios/demonic-pact-dying-before-its-trigger-is-placed-still-bars-its-chosen-mode.json).
+      -- ThisTurn bars a mode stamped with this turn's number, so a cleanup
+      -- step's trigger (CR 514.3a) still sees it
+      -- (data/scenarios/monument-to-endurance-offers-each-mode-once-a-turn-and-again-next-turn.json).
       remembered = Target.rememberedModes memoryKey modal srcId gs
       -- CR 612.1 / 607.5: a text change rewrites the ability, not which ability
-      -- it is, and an ability copied again is a new one, which data/scenarios/copy's
-      -- cr-607-5-a-silent-hallcreeper-copying-another-has-every-mode-again proves.
+      -- it is, and an ability copied again is a new one
+      -- (data/scenarios/copy/cr-607-5-a-silent-hallcreeper-copying-another-has-every-mode-again.json).
       memoryKey = fmap StackedAbility.Triggered (Projection.triggeredAbilityKey srcId gs ability)
       -- Unprinted: an enters trigger's target filter reading CR 107.3m's X
       -- through Operand.AmountInSlot, which this gate, judging `bound` without
@@ -1137,10 +1061,8 @@ placeBorne srcId pending = do
       legal = Set.difference (Target.fillableModes StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) bound srcId Map.empty modal gs) remembered
       -- CR 603.3c: the instruction as the modes are announced, with its
       -- condition and its computed ceiling read then (Modal.settle). The ceiling
-      -- reads the X inherited above, so The Ruinous Wrecking Crew's "choose up to
-      -- X" counts the X its spell announced, which
-      -- data/scenarios/the-ruinous-wrecking-crew-chooses-up-to-the-x-its-spell-announced.json
-      -- proves.
+      -- reads the X inherited above
+      -- (data/scenarios/the-ruinous-wrecking-crew-chooses-up-to-the-x-its-spell-announced.json).
       seed = Map.unionWith Binding.mergeBinding (Binding.fromChoices Map.empty enteredX Seq.empty) bound
       selection =
         Modal.settle
@@ -1170,8 +1092,8 @@ placeBorne srcId pending = do
           ts
   State.put (Game.putOnStack (PendingTrigger.since pending) abilId gs2 {GameState.objects = Map.insert abilId obj (GameState.objects gs2)})
   -- CR 701.20a: a card whose reveal caused this ability to trigger stays revealed
-  -- until the ability leaves the stack. Proven by the scenario
-  -- cr-702-94b-lasting-reveal-the-miracle-card-stays-revealed-while-its-trigger-is-on-the-stack.
+  -- until the ability leaves the stack
+  -- (data/scenarios/event-trigger/cr-702-94b-lasting-reveal-the-miracle-card-stays-revealed-while-its-trigger-is-on-the-stack.json).
   Foldable.for_ (foldMap (fmap LoggedEvent.event . NonEmpty.toList) (PendingTrigger.firedBy pending)) $ \event -> case event of
     GameEvent.Revealed revealed -> Foldable.traverse_ (Event.stampReveal (RevealWindow.WhileOnStack abilId)) (Event.revealedObjects revealed gs2)
     _ -> pure ()
@@ -1180,14 +1102,13 @@ placeBorne srcId pending = do
   --
   -- Where a mode's targets read another mode's, a selection whose modes'
   -- targets admit no announcement together "can't be chosen" either
-  -- (Target.announceableSelections): Shadrix Silverquill's pairs when every
-  -- mode can target only one player. It is asked of the selections, so one left
+  -- (Target.announceableSelections). It is asked of the selections, so one left
   -- forces it and none removes the ability.
   --
   -- An answer Modal.selectionSatisfiedBy refuses is RE-ASKED, for the reason
-  -- the target announcement below gives: a trigger has no `before` for CR
-  -- 601.2e's rewind. Bounded the same way, keyed on the answer narrowed to
-  -- `legal` and cut one past the most the instruction allows, a finite set.
+  -- the target announcement below gives. Bounded the same way, keyed on the
+  -- answer narrowed to `legal` and cut one past the most the instruction allows,
+  -- a finite set.
   let announceable = Target.announceableSelections StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) controller seed srcId modal legal selection gs
       askModes rejected = do
         answer <- fmap Seq.sort (Game.choose (Prompt.ChooseModes decider controller abilId legal selection))
@@ -1225,21 +1146,17 @@ placeBorne srcId pending = do
       Monad.when (Modal.drawsModes selection) $
         State.modify' (Event.recordAct PlayerAction.ChooseModeAtRandom controller)
       -- Remembered as chosen, before targets: a mode chosen for an instance
-      -- that never resolves still counts (Demonic Pact's rulings), which
-      -- data/scenarios' demonic-pact-counts-a-mode-chosen-for-a-countered-trigger
-      -- proves.
+      -- that never resolves still counts (Demonic Pact's rulings;
+      -- data/scenarios/demonic-pact-counts-a-mode-chosen-for-a-countered-trigger.json).
       State.modify' (Target.rememberModes memoryKey modal srcId chosenModes)
-      -- CR 603.3d: targets for the chosen mode(s) only, chosen as the ability is
-      -- placed. A mode with no target slots asks nothing. Offered, announced
-      -- and judged against `seed`, so a slot's bound reads the X CR 107.3m
-      -- inherits (Dune Drifter's "mana value X or less"), which
-      -- data/scenarios/dune-drifter-returns-a-card-up-to-the-x-its-spell-announced.json
-      -- proves.
+      -- CR 603.3d: targets for the chosen mode(s) only. Offered, announced and
+      -- judged against `seed`, so a slot's bound reads the X CR 107.3m inherits
+      -- (data/scenarios/dune-drifter-returns-a-card-up-to-the-x-its-spell-announced.json).
       let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
           sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
           -- CR 603.3d: an answer whose slots read each other is judged WHOLE,
           -- as a cast's is (Target.selectionLegal); membership in `sets` alone
-          -- would admit one Dinosaur in both of Itzquinth's slots.
+          -- would admit one object in both of two such slots.
           --
           -- RE-ASKED rather than reversed: CR 603.3d imports rules 601.2c-d and
           -- not 601.2e. `rejected` bounds the recursion, since a pure decider
@@ -1248,9 +1165,9 @@ placeBorne srcId pending = do
           --
           -- Keyed on the answer NARROWED TO THE OFFER, which makes the
           -- recursion terminate: an interpreter naming a fresh object id every
-          -- call never repeats. TargetSpec's "CR 603.3d an announcement outside
+          -- call never repeats (TargetSpec's "CR 603.3d an announcement outside
           -- the offer, made afresh each time, is refused rather than asked
-          -- forever" is the proof.
+          -- forever").
           --
           -- The KEY only. Judging the narrowed answer would silently drop an
           -- unoffered target instead of asking again (CR 601.2c), and would
@@ -1278,34 +1195,30 @@ placeBorne srcId pending = do
         Nothing -> State.modify' (Game.cease abilId)
         Just (chosen, seats) -> do
           -- CR 603.3d / 601.2d: the division among the targets just fixed, of a
-          -- total that may be the X CR 107.3m inherits (Broodlord), which
-          -- data/scenarios/broodlord-distributes-the-x-its-spell-announced-among-other-creatures.json
-          -- proves.
+          -- total that may be the X CR 107.3m inherits
+          -- (data/scenarios/broodlord-distributes-the-x-its-spell-announced-among-other-creatures.json).
           announcedDivisions <- Target.announceDivision (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
           case announcedDivisions of
             Nothing -> State.modify' (Game.cease abilId)
             Just divisions -> do
               -- CR 113.7: the ability's SOURCE is bound under the reserved slot
-              -- as it is placed, so "this creature" resolves as an ordinary
-              -- slot read even after the source has left. CR 603.7c: a delayed
-              -- ability's CAPTURED environment rides alongside the choices made
-              -- now, and the two DO collide, the captured one carrying the
-              -- arming spell's OWN reserved slots. Binding.mergeBinding is
-              -- left-biased per FIELD, so placement-time bindings must be the
-              -- LEFT argument; backwards, the arming spell's mode or X wins.
-              -- unionWith, not Map.union, which would drop the whole captured
-              -- entry.
+              -- as it is placed, so it resolves as an ordinary slot read even
+              -- after the source has left. CR 603.7c: a delayed ability's
+              -- CAPTURED environment rides alongside the choices made now, and
+              -- the two DO collide, the captured one carrying the arming spell's
+              -- OWN reserved slots. Binding.mergeBinding is left-biased per
+              -- FIELD, so placement-time bindings must be the LEFT argument;
+              -- backwards, the arming spell's mode or X wins. unionWith, not
+              -- Map.union, which would drop the whole captured entry.
               --
-              -- CR 702.165d: the source's copiable values are stamped too, as a
-              -- backup ability is put on the stack, off its last known
-              -- information when it is gone (CR 113.7a).
+              -- CR 702.165d: the source's copiable values are stamped too, off
+              -- its last known information when it is gone (CR 113.7a).
               --
-              -- The thisAbility slot is stamped as well, over the captured
-              -- environment, whose thisAbility names the ability that armed a
-              -- delayed trigger rather than the trigger itself.
+              -- The thisAbility slot is stamped OVER the captured environment,
+              -- whose thisAbility names the ability that armed a delayed trigger
+              -- rather than the trigger itself.
               --
-              -- CR 201.5a / 608.2h: a granted ability's granter too, as
-              -- Activate.activateAbility binds it (Referent.granterReferredTo).
+              -- CR 201.5a / 608.2h: a granted ability's granter too.
               --
               -- Unprinted: a triggered target slot whose Filter reads the seat
               -- announcing it (SlotChooser.slot) would need that seat stamped
@@ -1315,26 +1228,22 @@ placeBorne srcId pending = do
               -- card data.
               let placedSource = maybe (Projection.copiableCharacteristics srcId gs) LastKnown.copiable (Game.lastKnownOf srcId gs)
               State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = maybe id Binding.setGranter (Referent.granterReferredTo (PendingTrigger.delayed pending) (Right (PendingTrigger.ability pending))) (Binding.setThisAbility abilId (Binding.setPlacedSourceCopy placedSource (Binding.setYou controller (Binding.setTriggerSource srcId (Map.unionWith Binding.mergeBinding (Target.stampDefendingPlayers srcId slots chosen g (Binding.setDivisions divisions (Binding.fromChoices chosen enteredX chosenModes))) (PendingTrigger.bindings pending))))))}) abilId (GameState.objects g)})
-              -- CR 601.2c through CR 603.3d: each chosen object became a target, which
-              -- is what CR 702.21a's ward watches. Raised only on an announcement the
-              -- joint check accepted, so a re-asked answer never made anything a
-              -- target.
+              -- CR 601.2c through CR 603.3d, which CR 702.21a's ward watches.
+              -- Raised only on an announcement the joint check accepted, so a
+              -- re-asked answer never made anything a target.
               announced <- State.get
               Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing (Target.playerChose slots chosen) chosen
               Event.selectedAtRandom announced (Target.drewTargets slots seats chosen)
-              -- CR 700.13: and putting it on the stack may be a crime.
+              -- CR 700.13: putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
-              -- CR 603.3: the ability is on the stack, its targets announced, which
-              -- Grip of Chaos's "a spell or ability is put onto the stack" watches
-              -- (TriggerCondition.PutOntoStack). placeSourceless records none: no
-              -- inherent ability targets, and Grip's is the one printing.
+              -- CR 603.3: what TriggerCondition.PutOntoStack watches.
+              -- placeSourceless records none: no inherent ability targets, and
+              -- the one printing, Grip of Chaos, asks for a single target.
               State.modify' (Event.recordEvent (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack controller abilId)))
 
--- CR 101.4 / 603.3b: the players who control a pending trigger, active player
--- first and then the rest in turn order, grouped by controller because the
--- within-controller ORDER is itself a choice. A departed seat is not in the APNAP
--- order at all (CR 101.4 with CR 102.1) and CR 800.4d keeps its triggers off the
--- stack; seating being the permanent roster, the filter below enforces both.
+-- CR 101.4 / 603.3b. Grouped by controller because the within-controller ORDER
+-- is itself a choice. Seating being the permanent roster, the filter below is
+-- what drops a departed seat, keeping its triggers off the stack (CR 800.4d).
 apnapPlayers :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId.PlayerId]
 apnapPlayers gs pending =
   let rotated = Game.apnapOrder gs
@@ -1342,12 +1251,12 @@ apnapPlayers gs pending =
       controls pid = Foldable.elem pid playing && Foldable.any (\pt -> PendingTrigger.controller pt == pid) pending
    in filter controls rotated
 
--- CR 603.3b: APNAP across controllers, and within one controller's set, that
--- player's chosen order. Asked only when they control two or more.
+-- CR 603.3b. Within one controller's set the order is asked only when they
+-- control two or more.
 --
 -- CR 805.7: under the shared team turns option a whole team's triggers are one
--- set, in any order its players choose, interleaved. CR 805.2 makes the team's
--- primary player the one asked, since a disagreement is theirs to settle.
+-- set, interleaved in any order. CR 805.2 makes the team's primary player the
+-- one asked, since a disagreement is theirs to settle.
 orderPending :: [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 orderPending pending = do
   gs <- State.get
@@ -1367,10 +1276,9 @@ orderFor gs pending team = do
     _ -> pure mine
 
 -- CR 603.3b: is every permutation of this batch the same game, so that the
--- prompt is a question with one answer? EQUAL entries are NOT enough, and that
--- is the trap: CR 603.2c fires one trigger per entrant, so Aether Flash
--- watching two creatures enter contributes two EQUAL entries whose bindings
--- name different creatures, and CR 117.3b hands priority back between the two
+-- prompt is a question with one answer? EQUAL entries are NOT enough: CR
+-- 603.2c fires one trigger per entrant, so two EQUAL entries can have bindings
+-- naming different creatures, and CR 117.3b hands priority back between the two
 -- resolutions. So the ability must also be order-inert: nothing about it may be
 -- decided as it is placed, and nothing it does may read what a sibling has
 -- already done.
@@ -1400,11 +1308,9 @@ orderInert ability =
               && Foldable.all Resolve.slotsAreExhaustive (Mode.allEffects mode)
           _ -> False
 
--- What one pending trigger looks like to the player asked for CR 603.3b's order:
--- its source and WHICH ABILITY it is. Passing the ability THROUGH is not the
--- rules core reading it -- nothing here cases on what the ability does. Its
--- name is shown as written (Binding.asWritten), so two granters' grants of one
--- rider ability are equal entries, as their words are.
+-- CR 603.3b's order prompt, one entry. The name is shown as written
+-- (Binding.asWritten), so two granters' grants of one rider ability are equal
+-- entries, as their words are.
 entryOf :: PendingTrigger.PendingTrigger -> TriggerEntry.TriggerEntry
 entryOf pending =
   let ability = PendingTrigger.ability pending
@@ -1443,18 +1349,17 @@ settleHanding = snd <$> performSettleHanding
 -- effects, perform state-based actions, then -- on a pass that performed none
 -- -- put triggered abilities on the stack, repeating until none of the three
 -- does anything. Every pass also samples derived state for each rule that
--- stores what a projection answers live.
+-- stores what a projection answers live. Answers whether it acted or placed a
+-- trigger, for `cleanupException` (CR 514.3a).
 --
 -- CR 704.3 makes this the coarsest moment anything outside a resolution could
 -- observe CR 611.2b's condition, so settling here (and after each instruction,
 -- Resolve.Effect.applyEffectWith) is indistinguishable from checking
 -- continuously. The sweep runs FIRST: a "for as long as you control this"
--- effect ending changes control, and CR 704.5j's legend rule must see that. It
--- REPORTS whether it acted or placed a trigger, which is what
--- `cleanupException` (CR 514.3a) asks about.
+-- effect ending changes control, and CR 704.5j's legend rule must see that.
 --
 -- Ends by closing CR 701.20a's window for a revealed card whose ability was not
--- put on the stack: a player would receive priority now.
+-- put on the stack.
 --
 -- In Grand Melee the log scanned is the worked turn's (placeChosen;
 -- docs/decisions/which-stack-a-grand-melee-trigger-goes-on.md).
@@ -1480,8 +1385,7 @@ settlePasses = do
   -- a name grant's whole reference.
   learnReferenceNames
   -- CR 614.1c: an as-enters rewrite that ran an effect queued it, Event being
-  -- unable to run one. Drained FIRST, so the effects land before the SBA pass --
-  -- Monstrous War-Leech's mill decides what CR 704.5f then reads.
+  -- unable to run one. Drained before the SBA pass, which reads what it did.
   Resolve.runEntryEffects playSubgame (const True)
   -- A fence: Resolve.applyEffectWith drains every shuffle a search left.
   Common.runPendingShuffles
@@ -1490,22 +1394,19 @@ settlePasses = do
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = Seq.empty}})
   swept <- Expiry.sweepConditional Nothing
   State.modify' (WaitingPeriod.sample Nothing)
-  -- CR 610.3's second one-shot effect, Palace Jailer's and Banisher Priest's
-  -- alike: a return zone change is not something an Expiry sweep can perform.
+  -- CR 610.3's second one-shot effect: a return zone change is not something an
+  -- Expiry sweep can perform.
   returned <- MoveDuration.returnDue (Resolve.settleWith playSubgame)
   -- CR 610.4's second one-shot effect, the phasing twin of the return above.
   phasedIn <- State.state Phasing.phaseInDue
-  -- CR 800.4c, checked here for CR 704.3's reason and not because it is a
-  -- state-based action -- that rule says it is not. AFTER the two above, each
-  -- of which can be what ends a control-changing effect: the conditional sweep
-  -- drops a CR 611.2b duration outright, and a return moves a permanent a
-  -- CR 613.1b grant is derived from. Before the SBA pass, so CR 704.5m reads the
-  -- board the exile leaves rather than an Aura still attached to a permanent
-  -- that has gone.
+  -- CR 800.4c, checked here for CR 704.3's reason though it is no state-based
+  -- action. AFTER the two above, each of which can end a control-changing
+  -- effect: the conditional sweep drops a CR 611.2b duration, and a return moves
+  -- a permanent a CR 613.1b grant is derived from. Before the SBA pass, so CR
+  -- 704.5m reads the board the exile leaves.
   orphaned <- Departure.exileOrphanedByEndedControl
-  -- CR 702.145c/d/f/g, which are not state-based actions but are checked here
-  -- for CR 704.3's reason. Before the SBA pass, since turning a permanent over
-  -- changes its power and toughness.
+  -- CR 702.145c/d/f/g, checked here for CR 704.3's reason. Before the SBA pass,
+  -- since turning a permanent over changes its power and toughness.
   --
   -- One whole-board projection serves it and the two passes after it, each
   -- reprojecting only once a pass before it has written; a pass reporting False
@@ -1516,13 +1417,12 @@ settlePasses = do
   -- CR 701.27i: the sweep's "as this transforms" effects, before CR 704.5m.
   Monad.when dayNight (Resolve.runReplacementEffects playSubgame)
   board1 <- if dayNight then State.gets Projection.projectBoard else pure board0
-  -- CR 702.131b / 702.195a, checked here for CR 704.3's reason and not because
-  -- they are state-based actions -- rule 704.5 lists neither. Before the SBA pass,
-  -- since a mark granted here turns on the "as long as you have" clauses that read
-  -- it. CR 702.131d / 702.195c's trigger check is Trigger.battlefieldCandidates'.
+  -- CR 702.131b / 702.195a, checked here for CR 704.3's reason. Before the SBA
+  -- pass, since a mark granted here turns on the "as long as you have" clauses
+  -- that read it.
   designated <- PlayerDesignation.settle (fst board1)
   -- Also before the SBA pass: a permanent that just became world must be stamped
-  -- before CR 704.5k reads the clock. No reason to loop.
+  -- before CR 704.5k reads the clock. It makes no work, so it does not loop.
   board2 <- if designated then State.gets Projection.projectBoard else pure board1
   projected <- State.get
   Sba.sampleWorldSince (fst board2)
@@ -1534,36 +1434,28 @@ settlePasses = do
   -- it mints has to be scanned, so it runs before placePendingTriggers and joins
   -- the recursion guard below.
   sampledControl <- Event.sampleControl
-  -- CR 406.3's continuing look, sampled off the control the line above just
-  -- read and for the same reason it is sampled: nothing announces a control change a
-  -- grant could hang on. Stamp-only, so its position among the passes does not
-  -- matter -- a change any later step here makes is seen on the next pass, and a
-  -- pass on which nothing acted is one on which control did not move.
+  -- CR 406.3's continuing look, sampled because nothing announces a control
+  -- change a grant could hang on. Stamp-only, so its position among the passes
+  -- does not matter: a change any later step here makes is seen on the next
+  -- pass, and a pass on which nothing acted is one on which control did not move.
   State.modify' Exile.accrueLookers
-  -- CR 401.6's revealed top card and CR 400.2's cards seen in a hand, sampled
-  -- for accrueLookers' reason: nothing announces that a card stops being shown.
-  -- Stamp-only, so its position does not matter either.
+  -- CR 401.6's revealed top card and CR 400.2's cards seen in a hand: nothing
+  -- announces that a card stops being shown. Stamp-only, as above.
   State.modify' Event.settleShown
-  -- CR 702.95e, checked here for CR 704.3's reason and not because it is a
-  -- state-based action -- rule 704.5 lists it nowhere, rule 702.95a giving the
-  -- pairing its own duration. BEFORE the SBA pass, unlike the three samples
-  -- below: a pairing ending turns off the continuous effects that read it, so a
-  -- creature that was only alive at its paired size must die on THIS pass rather
-  -- than survive to the next. Inside the recursion guard for the same reason as
-  -- PlayerDesignation.settle -- an ending makes work.
+  -- CR 702.95e, checked here for CR 704.3's reason. BEFORE the SBA pass: a
+  -- pairing ending turns off the continuous effects that read it, so a creature
+  -- that was only alive at its paired size must die on THIS pass. Inside the
+  -- recursion guard, an ending making work.
   unpaired <- Soulbond.endWhenBroken
-  -- CR 702.158b, checked here for CR 704.3's reason and not because it is a
-  -- state-based action: a sector lasts "until no player controls" a space
-  -- sculptor. Before the SBA pass, so CR 704.5u assigns afresh on THIS pass when
-  -- a sculptor is still on the battlefield, and inside the recursion guard for
-  -- Soulbond's reason.
+  -- CR 702.158b, checked here for CR 704.3's reason. Before the SBA pass, so CR
+  -- 704.5u assigns afresh on THIS pass when a sculptor is still on the
+  -- battlefield, and inside the recursion guard likewise.
   unsectored <- SpaceSculptor.settle
   checking <- State.get
   let standing = not unpaired && not unsectored && projectsLike projected checking
   (acted, judged) <- Sba.performStateBasedActionsGiven (if standing then Just board2 else Nothing) (Resolve.runDamageRewriteEffect playSubgame)
-  -- CR 614.1a: a loss the pass replaced (Lich's Mirror) ran its effects inside
-  -- the pass (its `instead`); anything else queued runs HERE, before the
-  -- triggers are placed.
+  -- CR 614.1a: a loss the pass replaced ran its effects inside the pass (its
+  -- `instead`); anything else queued runs HERE, before the triggers are placed.
   unqueued <- State.gets (Seq.null . StoredEffects.pendingReplacementEffects . GameState.stored)
   Resolve.runReplacementEffects playSubgame
   scanning <- State.get
@@ -1572,25 +1464,24 @@ settlePasses = do
   -- nothing.
   let readable = not acted && unqueued && readsLike (Snapshot.state judged) scanning
   -- CR 704.3: triggers wait for a check that performs no state-based action, so
-  -- a pass that acted repeats the check first. Proved by the scenario "CR 704.3
-  -- triggers from two state-based action passes go on the stack together".
+  -- a pass that acted repeats the check first (data/scenarios/trigger's "CR
+  -- 704.3 triggers from two state-based action passes go on the stack
+  -- together").
   placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just judged else Nothing)
   fighting <- State.gets (TurnRegisters.combat . GameState.turn)
-  -- Last, because all three read state this settle can still change -- CONTROL
-  -- for all three, and CARD TYPES for the CR 506.4 scan. Outside the recursion
-  -- guard on purpose: none makes further work, and all must run even on a pass
-  -- where nothing fired, the only pass the settle stops on. Clearing the
-  -- Ring-bearer after the SBA pass is no missed check: both readers of the mark
-  -- ask CR 701.54e's "under your control" alongside it. Order among the three
-  -- does not matter.
+  -- Last, because all three read state this settle can still change: CONTROL,
+  -- and CARD TYPES for the CR 506.4 scan. Outside the recursion guard on
+  -- purpose: none makes further work, and all must run even on a pass where
+  -- nothing fired, the only pass the settle stops on. Clearing the Ring-bearer
+  -- after the SBA pass is no missed check: both readers of the mark ask CR
+  -- 701.54e's "under your control" alongside it.
   State.modify' Combat.removeChanged
   fought <- State.gets (TurnRegisters.combat . GameState.turn)
   resickened <- Summoning.checkControlContinuity
   unmarked <- Ring.endOnControlChange
   -- CR 104.4b inside the recursion too: a pass that keeps acting with nobody
   -- asked anything is a loop of its own -- a borrowed Lich's Mirror replacing
-  -- the same loss every pass, which its ruling calls a draw. A game that has
-  -- ended settles no further.
+  -- the same loss every pass, which its ruling calls a draw.
   Departure.checkAfterPass
   ended <- State.gets (Maybe.isJust . GameState.result)
   settled <- State.get
@@ -1685,10 +1576,8 @@ grantAfterAction before p = do
   after <- State.get
   grantAfterSettle (if Shortcut.reversedWhole before after p then TurnRegisters.passed (GameState.turn before) else Set.empty) p
 
--- Ask the priority holder for an action until every still-playing player has
--- passed in succession (CR 117.4). A full round of passes resolves the top of the
--- stack and hands priority back to the active player; only an EMPTY stack ends
--- the step.
+-- CR 117.4: ask the priority holder for an action until every still-playing
+-- player has passed in succession on an EMPTY stack.
 priorityLoop :: Game.Type.Game ()
 priorityLoop = do
   handed <- openPriorityWindow
@@ -1773,9 +1662,9 @@ openPriorityWindow = crossing $ do
 -- One priority decision: ask the holder for an action and carry it out, the
 -- window staying open with the trail it leaves or closing (CR 117.4).
 --
--- settleForPriority (CR 117.5) runs once as the window opens and after each
--- resolution or board-changing action, never after a bare priority pass, which
--- leaves the game state untouched.
+-- The settle (CR 117.5) runs once as the window opens and after each resolution
+-- or board-changing action, never after a bare priority pass, which leaves the
+-- game state untouched.
 --
 -- A bare pass that leaves the window open hands on the menu's snapshot, and any
 -- other answer the snapshot its settle handed on (settleHanding); the next
@@ -1860,8 +1749,7 @@ unrecordedDecision now handed trail = do
   finished <- State.gets (Maybe.isJust . GameState.result)
   restarted <- State.gets GameState.restartSignal
   case restarted of
-    -- CR 728.4: a restart resolved under this loop, so the game it was
-    -- running has ended (CR 728.1) and been rebuilt. Stop without granting
+    -- CR 728.4: a restart resolved under this loop. Stop without granting
     -- priority and without touching TurnRegisters.priority, which the rebuild
     -- already set to Nothing.
     RestartSignal.Restarted -> pure (PriorityWindow.Closed, Nothing)
@@ -1895,16 +1783,13 @@ unrecordedDecision now handed trail = do
                     Concession.Concedes -> pure False
                   case concession of
                     Concession.Concedes -> do
-                      -- CR 104.3a: leaves the game IMMEDIATELY. Not a
-                      -- state-based action (CR 104.3b), so it does not wait
-                      -- for a settle and nothing goes on the stack.
+                      -- CR 104.3a: leaves the game IMMEDIATELY, so it does not
+                      -- wait for a settle.
                       Departure.leaveGame Departure.Type.Conceded p
                       -- CR 800.4a: priority passes to the next still-playing
-                      -- player; nextStillPlaying looks `p` up in the full
-                      -- seating order, so it works after leaveGame has run. The
-                      -- pass count restarts
+                      -- player. The pass count restarts
                       -- (docs/decisions/whether-a-concession-restarts-the-pass-count.md).
-                      -- CR 117.5: the departure changed the board, so the next
+                      -- CR 117.5: the departure changed the board, so that
                       -- player's priority waits on a settle.
                       next <-
                         State.gets
@@ -1941,14 +1826,12 @@ unrecordedDecision now handed trail = do
                           -- CR 104.4b: a menu that is only Pass offers no optional
                           -- action, so it does not break a loop of mandatory actions --
                           -- still ASKED, just not RECORDED as a choice. Asked of
-                          -- legalMenu's probe, not the menu's length: the menu is lazy,
-                          -- and forcing its spine at every grant cost a 70% slowdown on
-                          -- Parun.ReplaySpec. CR 733.3: a fragmented loop narrows the
-                          -- named player's menu, and refuses the completions an
-                          -- activation on it may not repeat, asked only where the raw
-                          -- menu offered a choice, so a Pass-only grant pays nothing
-                          -- for it. Narrowed to Pass alone, the menu goes the way any
-                          -- Pass-only menu does.
+                          -- legalMenu's probe, NOT the menu's length: the menu is lazy,
+                          -- and forcing its spine at every grant is slow. CR 733.3: a
+                          -- fragmented loop narrows the named player's menu, and refuses
+                          -- the completions an activation on it may not repeat, asked
+                          -- only where the raw menu offered a choice, so a Pass-only
+                          -- grant pays nothing for it.
                           here = Fragmented.digest gs
                           settled = if offersAChoice then Fragmented.settle here trail else trail
                           (looping, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
@@ -1987,10 +1870,9 @@ unrecordedDecision now handed trail = do
                       -- reversed is news only until they choose the next.
                       Game.clearUndoing p
                       -- FILTERED, NOT TRUSTED: everything Action.legalActions
-                      -- computed is enforced here, acting on an unoffered
-                      -- answer making all of it advisory. Rejecting to Pass
-                      -- keeps the loop total and cannot wedge the game; to the
-                      -- menu's first entry where Pass is refused (CR 733.2c).
+                      -- computed is enforced here. Rejecting to Pass keeps the
+                      -- loop total; to the menu's first entry where Pass is
+                      -- refused (CR 733.2c).
                       let chosen
                             | Foldable.elem answered menu = answered
                             | answered == Action.Type.RepeatPass && not (Foldable.null repeatable) = answered
@@ -2000,9 +1882,8 @@ unrecordedDecision now handed trail = do
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
                           trail' = if offersAChoice then Fragmented.record here p chosen settled else trail
                       State.modify' (Event.keepOutsideFind (Action.playedObject chosen))
-                      -- CR 117.4 / 805.5b: every team has passed in
-                      -- succession once every still-playing player has, a
-                      -- team passing only when all its players do.
+                      -- CR 117.4 / 805.5b: a team passes only when all its
+                      -- players do.
                       let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
                           everyone = Foldable.all (\x -> Set.member x passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
                       case chosen of
@@ -2034,8 +1915,8 @@ unrecordedDecision now handed trail = do
                                           }
                                     )
                               _ -> do
-                                -- CR 117.3b: nobody holds priority from
-                                -- the last pass until after resolution.
+                                -- CR 117.3b: nobody holds priority until after
+                                -- resolution.
                                 State.modify'
                                   ( \g ->
                                       g
@@ -2049,14 +1930,11 @@ unrecordedDecision now handed trail = do
                                 ended <- State.gets (TurnRegisters.endTurnSignal . GameState.turn)
                                 case ended of
                                   -- CR 725.1f / CR 725.2f: an effect ended the turn, or the
-                                  -- combat phase, as that object resolved, so no player gets
-                                  -- priority for the rest of this process. Returning BEFORE
-                                  -- settleForPriority is the point: both rules put the
-                                  -- abilities that triggered during the process onto the stack
-                                  -- at the step CR 725.1d or CR 725.2d jumped to, and settling
-                                  -- here would place them now. That rule has already ended this
-                                  -- step, so endStep sweeps it exactly as it would a step that
-                                  -- ended by itself.
+                                  -- combat phase, as that object resolved. Returning BEFORE
+                                  -- the settle is the point: both rules put the abilities
+                                  -- that triggered during the process onto the stack at the
+                                  -- step CR 725.1d or CR 725.2d jumped to, and settling here
+                                  -- would place them now.
                                   EndTurnSignal.Ended ->
                                     (PriorityWindow.Closed, Nothing)
                                       <$ State.modify'
@@ -2102,8 +1980,6 @@ unrecordedDecision now handed trail = do
                                             }
                                       }
                                 )
-                              -- A bare pass that leaves the window open hands
-                              -- the menu's snapshot on.
                               pure (PriorityWindow.Open trail', Just snapshot)
                         Action.Type.Play oid mName -> do
                           -- CR 116.2a: the special action, made under a
@@ -2111,18 +1987,15 @@ unrecordedDecision now handed trail = do
                           Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         Action.Type.Cast oid name facing -> do
-                          -- CR 611.2a's spend is Cast.castSpellWith's own, so the two
-                          -- other doors into a cast -- a search's CR 601.3 offer and
-                          -- Parun.Engine.Resolve.Effect.offerCast -- spend the
-                          -- same grant this one does.
+                          -- CR 611.2a's spend of the permission is
+                          -- Cast.castSpellWith's own.
                           --
                           -- CR 733.3: completed as the state it leaves, the spell's
                           -- announcement and payment on it (Fragmented.paid), and
                           -- reversed as an illegal action (CR 734.1) where a fragmented
-                          -- loop has already completed it so here -- the
-                          -- ActivateManaAbility arm's shape, and its exclusion of a
-                          -- cast that touched a library. data/scenarios/fragmented's
-                          -- Blinking Spirit scenarios prove the refusal.
+                          -- loop has already completed it so here, unless the cast
+                          -- touched a library
+                          -- (data/scenarios/fragmented/cr-733-3-a-loop-that-moves-a-card-recurs-under-the-card-s-new-identity.json).
                           pre <- State.get
                           Game.byStackObject (Cast.castSpell performManaAbility p oid name facing)
                           post <- State.get
@@ -2138,56 +2011,45 @@ unrecordedDecision now handed trail = do
                               spentRow r = Foldable.notElem r (StoredEffects.copyCasts (GameState.stored cast))
                           Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility playSubgame)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
-                        -- CR 116.2b / 702.37e / 701.40b: a special action, so
-                        -- nothing goes on the stack and no player gets a
-                        -- window to respond. Priority is retained and the
-                        -- pass count restarts, CR 117.4's "passing in
-                        -- succession" meaning without actions in between.
-                        -- Every special action runs in CR 401.5's window
-                        -- (Event.takingSpecialAction).
+                        -- CR 116.2b / 702.37e / 701.40b. Every special action
+                        -- runs in CR 401.5's window
+                        -- (Event.takingSpecialAction), its player retaining
+                        -- priority (CR 116.3).
                         Action.Type.TurnFaceUp oid procedure -> do
                           Event.takingSpecialAction $ FaceDown.turnFaceUp performManaAbility p procedure oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2m / 709.5e: a special action too, the TurnFaceUp
-                        -- arm's shape. What CR 709.5h's trigger sees is the
-                        -- DESIGNATION, which settleForPriority gathers like any
+                        -- CR 116.2m / 709.5e. What CR 709.5h's trigger sees is
+                        -- the DESIGNATION, which the settle gathers like any
                         -- other.
                         Action.Type.Unlock oid half -> do
                           Event.takingSpecialAction $ Room.unlock performManaAbility p oid half
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2e: a special action too, the TurnFaceUp arm's
-                        -- shape. The discard goes through the CR 701.9a funnel rather
-                        -- than a zone move, so an ability that triggers on a discard
-                        -- sees it -- Ordinary and not ToPayCyclingCost, CR 702.29c's
-                        -- cause being a cycling ability's cost.
+                        -- CR 116.2e. Through the CR 701.9a funnel rather than a
+                        -- zone move, so an ability that triggers on a discard
+                        -- sees it. Ordinary and NOT ToPayCyclingCost, CR
+                        -- 702.29c's cause being a cycling ability's cost.
                         Action.Type.DiscardFromHand oid -> do
                           Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2k / 702.170b: a special action too, the
-                        -- TurnFaceUp arm's shape.
+                        -- CR 116.2k / 702.170b.
                         Action.Type.Plot oid cost -> do
                           Event.takingSpecialAction $ Plot.plot performManaAbility p oid cost
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2h / 702.143b: a special action too.
+                        -- CR 116.2h / 702.143b.
                         Action.Type.Foretell oid -> do
                           Event.takingSpecialAction $ Foretell.foretell performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2f / 702.62a: a special action too, and
-                        -- the one whose window is the card's own
-                        -- castability rather than a phase.
+                        -- CR 116.2f / 702.62a.
                         Action.Type.Suspend oid -> do
                           Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2g / 702.139a: a special action too, and the one
-                        -- that takes no object -- Player.companion names the card,
-                        -- outside the game having no object to name it with (CR
-                        -- 400.11).
+                        -- CR 116.2g / 702.139a. Takes no object: Player.companion
+                        -- names the card, a card outside the game having no
+                        -- object to name it with (CR 400.11).
                         Action.Type.PutCompanionIntoHand -> do
                           Event.takingSpecialAction $ Companion.take performManaAbility p
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2i / 901.9: a special action too, and one
-                        -- that takes no object; CR 901.9a-c give the roller
-                        -- priority afterwards whatever the die shows.
+                        -- CR 116.2i / 901.9.
                         Action.Type.RollPlanarDie -> do
                           Event.takingSpecialAction $ Planechase.roll performManaAbility p
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
@@ -2197,19 +2059,17 @@ unrecordedDecision now handed trail = do
                         Action.Type.RerollShownDie stated die -> do
                           Resolve.rerollShownDieWith playSubgame p stated die
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2j / 702.106c: a special action too.
+                        -- CR 116.2j / 702.106c.
                         Action.Type.TurnConspiracyFaceUp oid -> do
                           Event.takingSpecialAction $ Conspiracy.turnFaceUp p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2c: a special action too, and the one whose
-                        -- permission came from a resolution rather than from printed
-                        -- text. CR 613.1's next projection is what makes the ending
-                        -- visible; nothing is undone.
+                        -- CR 116.2c: ending an effect. CR 613.1's next
+                        -- projection is what makes the ending visible; nothing
+                        -- is undone.
                         Action.Type.EndEffect _ resolution -> do
                           Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2c: a special action too, whose payment
-                        -- leaves the offer in place.
+                        -- CR 116.2c: a payment that leaves the offer in place.
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
@@ -2224,13 +2084,11 @@ unrecordedDecision now handed trail = do
                         Action.Type.PayLifeForMana life mana -> do
                           _ <- Event.takingSpecialAction (Cost.payLifeForMana performManaAbility p life mana)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2d: a special action too.
+                        -- CR 116.2d.
                         Action.Type.Ignore oid name -> do
                           Event.takingSpecialAction $ Ignore.ignore performManaAbility p oid name
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 605.3a's first window, and CR 605.3b's immediacy: the
-                        -- ability does not go on the stack, so activating it is over
-                        -- by the time this returns. Cost.tapForMana is the same
+                        -- CR 605.3a's first window. Cost.tapForMana is the same
                         -- activation CR 605.3a's other two windows take, so this arm
                         -- decides only WHEN it may happen, and notes one whose cost
                         -- went unpaid as reversed (CR 734.1).
@@ -2238,14 +2096,14 @@ unrecordedDecision now handed trail = do
                         -- CR 733.3: completed as the state it leaves
                         -- (Fragmented.paid), and reversed as an illegal action (CR
                         -- 734.1) where a fragmented loop has already completed it so
-                        -- here. One that touched a library is never refused, since CR
+                        -- here
+                        -- (data/scenarios/fragmented/cr-733-3-a-mana-ability-is-refused-as-the-state-it-leaves.json).
+                        -- One that touched a library is never refused, since CR
                         -- 734.1's last sentence forbids reversing it. One that
                         -- activated another mana ability to pay its cost is never
                         -- refused either, a deliberate under-detection: the loop is
                         -- caught a step later. Both exclusions are a REGRESSION
                         -- FENCE: no test loops such a mana ability.
-                        -- data/scenarios/fragmented's Freed from the Real scenarios
-                        -- prove the refusal.
                         --
                         -- Compared by the state it leaves, so a tap for another
                         -- colour is not refused, though CR 605.3b and 608.2d make the
@@ -2267,11 +2125,10 @@ unrecordedDecision now handed trail = do
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                 else do
                   -- CR 800.4a (last sentence): `p` departed in the settle
-                  -- before its grant -- e.g. paying a life cost inside
-                  -- settleForPriority (CR 119.4) -- before being asked
-                  -- anything. Departure.depart does not touch
-                  -- TurnRegisters.priority, so the granted `Just p` would
-                  -- otherwise survive to the Concede prompt.
+                  -- before its grant, before being asked anything.
+                  -- Departure.depart does not touch TurnRegisters.priority, so
+                  -- the granted `Just p` would otherwise survive to the
+                  -- Concede prompt.
                   State.modify'
                     ( \g ->
                         g
@@ -2304,8 +2161,8 @@ sharesSnapshot taken offering =
 -- turn order whether they concede, right after `p` is and before `p`'s action,
 -- so a concession made while `p` decides takes effect at once: a host takes
 -- it back to the conceder's question (Parun.Play.Command.rewinding). Grand
--- Melee's players without priority (CR 807.5a) are asked here too. Asked of
--- the TRUE player, as the holder is. Whether any left.
+-- Melee's players without priority (CR 807.5a) are asked here too. Whether any
+-- left.
 offerConcessions :: PlayerId.PlayerId -> Game.Type.Game Bool
 offerConcessions p = do
   gs <- State.get
@@ -2320,13 +2177,13 @@ offerConcessions p = do
           Concession.Concedes -> True <$ Departure.leaveGame Departure.Type.Conceded other
           Concession.Continues -> pure False
 
--- CR 500.7 / 800.4k / 800.4m: this turn is over, so begin the next one
--- (takeNextTurn). A turn a departed player would begin does not begin (CR
--- 800.4k), but CR 800.4m's durations last until it WOULD have begun, so
--- Expiry.dropAtTurnOf fires at every departed seat the walk passes and at every
--- extra turn popped; under CR 805.4 a departed seat whose team plays on waits
--- for its team's turn. Phasing.orphanSchedule (CR 702.26n) fires at both places
--- only where the turn does not begin.
+-- CR 500.7 / 800.4k / 800.4m: this turn is over, so begin the next one. A turn
+-- a departed player would begin does not begin (CR 800.4k), but CR 800.4m's
+-- durations last until it WOULD have begun, so Expiry.dropAtTurnOf fires at
+-- every departed seat the walk passes and at every extra turn popped; under CR
+-- 805.4 a departed seat whose team plays on waits for its team's turn.
+-- Phasing.orphanSchedule (CR 702.26n) fires at both places only where the turn
+-- does not begin.
 --
 -- CR 500.11 / 614.10: a turn a skip takes is NOT CR 800.4k's turn that doesn't
 -- begin: none of the "would have begun" sweeps run for it, so "until your next
@@ -2335,24 +2192,19 @@ offerConcessions p = do
 handoffTurn :: Game.Type.Game ()
 handoffTurn = takeNextTurn
 
--- CR 500.7 / 103.1: the seat the ordinary turn order resumes from, read through
--- one function so the two callers cannot drift -- the active player, unless an
--- extra turn is under way, when it is the seat that turn was inserted after.
+-- CR 500.7 / 103.1: the seat the ordinary turn order resumes from -- the active
+-- player, unless an extra turn is under way, when it is the seat that turn was
+-- inserted after.
 turnAnchorOf :: GameState.GameState -> PlayerId.PlayerId
 turnAnchorOf gs = Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (TurnRegisters.turnAnchor (GameState.turn gs))
 
 -- CR 500.7: every extra turn joins GameState.extraTurns only during the turn it
--- follows (dueExtraTurns), so popping the HEAD here, before the seating order
--- is consulted, is "directly after". The anchor does NOT move (see
--- TurnRegisters.turnAnchor): the turn that would have followed still follows,
--- observable only when the taker is not the active player. CR 800.4k: a
+-- follows (dueExtraTurns), so popping the HEAD in takeOrdinaryTurn, before the
+-- seating order is consulted, is "directly after". The anchor does NOT move
+-- (see TurnRegisters.turnAnchor): the turn that would have followed still
+-- follows, observable only when the taker is not the active player. CR 800.4k: a
 -- departed taker's entry is still SPENT, and both "would have begun" rules
 -- still fire -- under CR 805.4 only once the taker's whole team has left.
---
--- CR 805.8: under the shared team turns option the taker's team takes the extra
--- turn, which beginTurnOf's CR 805.4 answer gives it, an arm here being needed
--- only for a departed taker (takeOrdinaryTurn's teammate). One effect's entries
--- are already one per team (Parun.Engine.Resolve.Effect's TakeExtraTurn arm).
 --
 -- CR 807.4: a Grand Melee game's markers decide instead (takeMarkedTurn).
 --
@@ -2367,7 +2219,6 @@ takeNextTurn = do
   markers <- State.gets GameState.turnMarkers
   if Foldable.null markers then takeOrdinaryTurn else takeMarkedTurn
 
--- takeNextTurn without turn markers.
 takeOrdinaryTurn :: Game.Type.Game ()
 takeOrdinaryTurn = do
   gs <- State.get
@@ -2376,7 +2227,7 @@ takeOrdinaryTurn = do
     entry : rest -> do
       let pid = ExtraTurn.taker entry
           -- The entry is spent whether it begins, is skipped, or is CR
-          -- 800.4k's, and the ordinary rotation resumes from the same seat.
+          -- 800.4k's.
           popped =
             gs
               { GameState.extraTurns = rest,
@@ -2386,37 +2237,32 @@ takeOrdinaryTurn = do
                     }
               }
       State.put popped
-      -- CR 805.4 / 805.8: under the shared team turns option the extra turn is
-      -- the taker's team's, so a departed taker's teammate still playing begins
-      -- it, and CR 800.4k spends it only once the whole team has left.
+      -- CR 805.4 / 805.8: the extra turn is the taker's team's, so a departed
+      -- taker's teammate still playing begins it, and CR 800.4k spends it only
+      -- once the whole team has left.
       let playing = Game.stillPlayingInOrder popped
           takerOf = if Foldable.elem pid playing then Just pid else Foldable.find (Turn.sharesTurn popped pid) playing
       case takerOf of
         Just taker -> do
-          -- CR 614.10a: Magosi, the Waterveil's ruling makes a pending extra
-          -- turn "your next turn" whatever order the effects resolved in, so
-          -- it is asked here before the seating order is.
+          -- CR 614.10a: a pending extra turn is "your next turn" whatever order
+          -- the effects resolved in (Magosi, the Waterveil's ruling), so it is
+          -- asked here before the seating order is.
           begins <- Event.beginsPhase (SkipWindow.WholeTurn TurnKind.ExtraTurn) taker
           if begins
             then -- CR 500.11: this turn's OWN skips (Savor the Moment) come
-            -- into being as it begins, and only on this branch -- neither a
-            -- skipped entry nor the CR 800.4k entry below belongs to a turn
-            -- that begins. Nothing of this turn has started yet, so CR 614.10
-            -- is not yet in the way.
+            -- into being as it begins, and only on this branch. Nothing of this
+            -- turn has started yet, so CR 614.10 is not yet in the way.
               State.modify' (Replacement.installTurnSkips entry . beginTurn (Just (ExtraTurn.createdAt entry)) taker . dropAtTurnOfTeam taker)
             else takeOrdinaryTurn
         Nothing -> do
-          -- CR 702.26n, as on walkToNextTurn's departed-seat branch below: this
-          -- entry is a turn `pid` would have begun, so a row keyed to them is
-          -- rescheduled here too. No board reaches it, an extra turn for a
-          -- departed player needing a phased-out permanent besides, so it is
-          -- the rule written out at its second site rather than a proved one.
+          -- CR 702.26n: this entry is a turn `pid` would have begun, so a row
+          -- keyed to them is rescheduled here too. No board reaches it, an extra
+          -- turn for a departed player needing a phased-out permanent besides.
           State.modify' (wouldHaveBegun pid)
           takeOrdinaryTurn
 
 -- CR 807.4c-d / 807.4g / 807.4i-j: the worked marker's turn has ended. It is
--- closed, and the marker kept, passed or removed (GrandMelee.passTurn); then
--- every marker whose holder can begin begins its turn (beginReady). An extra
+-- closed, and the marker kept, passed or removed (GrandMelee.passTurn). An extra
 -- turn whose taker has left is spent.
 takeMarkedTurn :: Game.Type.Game ()
 takeMarkedTurn = do
@@ -2550,8 +2396,8 @@ chooseStack n order = do
 
 -- The worked turn's next unit, or with `alone` the rest of its step. A
 -- window's trail is kept on its turn between units (TurnRegisters.loopTrail),
--- so a CR 733.3 loop on one stack is seen across them;
--- Parun.GrandMeleeSpec's "CR 733.3" case is the proof.
+-- so a CR 733.3 loop on one stack is seen across them (Parun.GrandMeleeSpec's
+-- "CR 733.3 a fragmented loop is seen across Grand Melee units").
 runUnit :: Bool -> Game.Type.Game ()
 runUnit alone =
   let resumeAt resume =
@@ -2614,7 +2460,7 @@ wouldHaveBegun pid gs = expireLastTurn pid (Phasing.orphanSchedule pid (Expiry.d
 -- skip may land on the seat the walk began from. A mandatory skip spends a
 -- Uses.Once row (Parun.EffectLintSpec's "no card skips a turn without limit");
 -- an optional one ends on a decline, which CR 733.3 forces in a loop
--- (Parun.Engine.Event's PhaseR arm).
+-- (Parun.Engine.Event.Core's PhaseR arm).
 walkToNextTurn :: Int -> PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game ()
 walkToNextTurn seatsLeft anchor seat = do
   gs <- State.get
@@ -2644,10 +2490,9 @@ walkToNextTurn seatsLeft anchor seat = do
                   )
               else walkToNextTurn (Foldable.length (GameState.seating gs)) next next
           else do
-            -- CR 702.26n beside CR 800.4m: a row keyed to a seat this
-            -- walk passes is rescheduled and phases in at the untap step of
-            -- whichever seat the walk lands on. A seat that begins a turn is
-            -- nobody's orphan.
+            -- CR 702.26n beside CR 800.4m: a row keyed to a seat this walk
+            -- passes is rescheduled and phases in at the untap step of
+            -- whichever seat the walk lands on.
             State.modify' (wouldHaveBegun next)
             walkToNextTurn (seatsLeft - 1) anchor next
 
@@ -2656,17 +2501,14 @@ walkToNextTurn seatsLeft anchor seat = do
 expireLastTurn :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 expireLastTurn pid gs = gs {GameState.history = (GameState.history gs) {History.expiredLastTurns = Set.insert pid (History.expiredLastTurns (GameState.history gs))}}
 
--- CR 611.2a's sweep for a turn that begins: every player who takes it, which
--- under CR 805.4 is the whole team. A departed teammate's turn is one that
--- would have begun (CR 800.4m).
+-- CR 611.2a's sweep for a turn that begins: every player who takes it (CR
+-- 805.4). A departed teammate's turn is one that would have begun (CR 800.4m).
 dropAtTurnOfTeam :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 dropAtTurnOfTeam pid gs =
   let playing = Game.stillPlaying gs
       sweepSeat g seat = if Foldable.elem seat playing then Expiry.dropAtTurnOf seat g else wouldHaveBegun seat g
    in Foldable.foldl' sweepSeat gs (filter (Turn.sharesTurn gs pid) (GameState.seating gs))
 
--- The turn actually begins for `pid`, split out so the CR 800.4k seat walk has
--- exactly one place to land.
 beginTurnOf :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 beginTurnOf = beginTurn Nothing
 
@@ -2691,13 +2533,12 @@ closeTurn gs =
           -- unbegunRegisters set its position.
           GameState.turn =
             (Turn.clearTallies (GameState.turn gs))
-              { -- The outgoing turn's; runStep files the next one's.
+              { -- The outgoing turn's; enterStep files the next one's (fileTurnBegan).
                 TurnRegisters.asTurnBegan = Nothing,
-                -- CR 608.2i is why a log exists at all. It does not say how far back;
-                -- the ONE-turn scope is this engine's choice, and a "this game"
-                -- question about casts or damage reads pastTurns below instead.
-                -- Cleared here and never at cleanup -- cleanup is still part of
-                -- this turn, and CR 514.1's discard is itself an event of it.
+                -- CR 608.2i does not say how far back it looks; the ONE-turn scope
+                -- is this engine's choice, a "this game" question reading pastTurns
+                -- below instead. Cleared here and NOT at cleanup, which is still
+                -- part of this turn (CR 514.1's discard is itself an event of it).
                 TurnRegisters.events = Seq.empty,
                 -- Its watermarks, which no stack object outlives a turn to read.
                 TurnRegisters.stackedIn = Map.empty,
@@ -2709,10 +2550,8 @@ closeTurn gs =
           -- Cleared with the log it describes: the settle Engine.advance runs
           -- immediately before this leaves nothing unscanned.
           -- Snapshots.lastKnown is deliberately NOT cleared alongside them: CR
-          -- 608.2h's last known information is the substitute identity of an
-          -- object that no longer exists rather than history, and a delayed
+          -- 608.2h's last known information is not history, and a delayed
           -- ability's source (CR 603.7d) outlives the turn it was armed in.
-          -- Setup clears it where a NEW game begins.
           GameState.snapshots =
             (GameState.snapshots gs)
               { Snapshots.boardAfterEvent = Map.empty,
@@ -2770,18 +2609,13 @@ newTurn extra pid gs =
                   TurnRegisters.phasesReversed = reversed,
                   TurnRegisters.turnResume = TurnResume.AtStepStart
                 },
-            -- CR 500.7: the turn is one of each taker's turns of the game, and
-            -- one of their extra turns if an effect created it.
             GameState.turnsBegun = Turn.countTurnBegun (maybe TurnKind.AnyTurn (const TurnKind.ExtraTurn) extra) takers (GameState.turnsBegun gs),
             -- CR 801.2c: who is in range is fixed as each turn begins, so the
             -- seats emptied during the outgoing turn close up here.
             GameState.departedThisTurn = Set.empty,
-            -- CR 724.1: REPLACING the whole map every turn is what ends a prior
-            -- control at the next turn's start, each taker's pending control
-            -- for the turn being promoted over it below. Replacing is also what
-            -- retires a CR 724.2 row a resolution somehow left behind; no
-            -- resolution spans a turn boundary, so that is a belt on top of
-            -- Parun.Engine.Stack's braces.
+            -- CR 724.1: a prior control ends at the next turn's start, but for
+            -- the players taking a parked turn. promoteControl puts each
+            -- taker's pending control for the turn over it.
             GameState.control = Map.filterWithKey (\p _ -> elsewhere p) (GameState.control gs)
           }
 
@@ -2817,9 +2651,6 @@ promoteControl duration takers gs =
       waiting = Map.mapMaybeWithKey (\p rows -> if Foldable.elem p takers then NonEmpty.nonEmpty (NonEmpty.filter (not . due) rows) else Just rows) (GameState.pendingControl gs)
    in (Foldable.foldl' promoted gs takers) {GameState.pendingControl = waiting}
 
--- Consume the schedule: the next step becomes current. An empty schedule means
--- the turn is over, so hand off. The turn is data, and this is the only thing
--- that reads its order.
 advance :: Game.Type.Game ()
 advance = do
   gs <- State.get
@@ -2837,15 +2668,15 @@ advance = do
     -- step's turn-based actions emitted is scanned BEFORE handoffTurn clears the
     -- log -- an unscanned event discarded at handoff is a lost trigger -- and so
     -- CR 704.3 catches a state-based action those same actions raised. Usually
-    -- redundant, the cleanup step's own CR 514.3a check having settled already;
-    -- kept because the schedule can empty at a step that is NOT the cleanup step,
-    -- CR 500.11's skip over an ending phase dropping it with the rest.
+    -- redundant after the cleanup step's own CR 514.3a check; the schedule can
+    -- empty at a step that is NOT the cleanup step, CR 500.11's skip over an
+    -- ending phase dropping it with the rest.
     Seq.EmptyL -> do
       settleForPriority
       handoffTurn
 
--- One step: turn-based actions, then priority (if the step grants it), then
--- state-based actions, then move on. Bails out as soon as the game has a result.
+-- One step: turn-based actions, then state-based actions and priority (if the
+-- step grants it), then its end. Bails out as soon as the game has a result.
 --
 -- CR 807.4b: a Grand Melee game's turns run at once, so there it is one unit
 -- of one running turn (runMarkedUnit), and Driver.drive's budget counts units.
@@ -2869,16 +2700,14 @@ enterStep = crossing $ do
   -- step opens on is the board as the turn began, whatever skips that step (CR
   -- 500.11) and however many untap steps CR 500.8 adds to the turn.
   State.modify' fileTurnBegan
-  -- CR 728.4: the effect that restarts the game finishes resolving just before the
-  -- first turn's untap step, so if the previous step unwound on a restart, this is
-  -- that untap step. Lower the signal first.
+  -- CR 728.4: if the previous step unwound on a restart, this is the first turn's
+  -- untap step. Lower the signal first.
   State.modify' (\gs -> gs {GameState.restartSignal = RestartSignal.Playing})
   -- CR 725.1d / CR 725.2d: if the previous step unwound because an effect ended
-  -- the turn or the combat phase, this is the step that rule jumped to -- the
-  -- cleanup step for one, the following phase for the other. Lower that signal
-  -- too, so this step's own settle and priority round happen normally, which is
-  -- where CR 725.1f and CR 725.2f put the abilities that triggered during the
-  -- process.
+  -- the turn or the combat phase, this is the step that rule jumped to. Lower
+  -- that signal too, so this step's own settle and priority round happen
+  -- normally, which is where CR 725.1f and CR 725.2f put the abilities that
+  -- triggered during the process.
   State.modify'
     ( \gs ->
         gs
@@ -2891,15 +2720,13 @@ enterStep = crossing $ do
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   active <- State.gets (TurnRegisters.activePlayer . GameState.turn)
   -- CR 614.1b, 500.11: "skip" is a replacement effect, so the question is asked
-  -- of the replacement system, and a `False` answer means the whole of
-  -- `runStepThatBegan` never runs. Asked HERE because `advance` has written the
-  -- step into TurnRegisters.phase but recorded no event and granted no
-  -- priority: the step is scheduled, not started (CR 614.10).
+  -- of the replacement system. Asked HERE because `advance` has written the step
+  -- into TurnRegisters.phase but recorded no event and granted no priority: the
+  -- step is scheduled, not started (CR 614.10).
   --
   -- TWO questions, in CR 500.1's own order: `Turn.phaseBeginningNow` answers
   -- Just only at a stepped phase's FIRST step, and a main phase raises only the
-  -- step question (CR 505.2). Both are asked even when the phase says yes --
-  -- Stasis skipping an untap step must still take it in an unskipped phase.
+  -- step question (CR 505.2). Both are asked even when the phase says yes.
   --
   -- Asked of `active` alone even under the shared team turns option: CR 805.8
   -- makes a teammate's skip the team's, which Replacement.applies answers.
@@ -2907,17 +2734,15 @@ enterStep = crossing $ do
   phaseBegins <- case beginning of
     Nothing -> pure True
     Just selector -> Event.beginsPhase (SkipWindow.PartOfTurn selector) active
-  -- CR 500.8: "during that combat phase" opens or ends here, where its phase is
-  -- reached and the skip has been answered.
-  -- So does "at the beginning of that combat".
+  -- CR 500.8: "during that combat phase" and "at the beginning of that combat"
+  -- open or end here, where the phase is reached and the skip has been answered.
   Monad.when (beginning == Just PhaseSelector.CombatPhase) (State.modify' (Event.reachCombatPhase phaseBegins . Expiry.reachCombatPhase phaseBegins))
   if not phaseBegins
     then Nothing <$ skipWholePhase phase
     else do
       -- CR 724.1b / 614.10a: a control waiting for a combat phase takes hold as
-      -- one of that player's begins, a skipped phase never reaching this line.
-      -- Scenario
-      -- secret-of-bloodbending-waits-past-a-skipped-combat-phase proves the wait.
+      -- one of that player's begins, a skipped phase never reaching this line
+      -- (data/scenarios/secret-of-bloodbending-waits-past-a-skipped-combat-phase.json).
       Monad.when (beginning == Just PhaseSelector.CombatPhase) $
         State.modify' (\gs -> promoteControl ControlDuration.UntilCombatEnds (Turn.activePlayers gs) gs)
       -- CR 103.8a's skip is the rules', not an effect's, so it is asked FIRST: a
@@ -2955,19 +2780,15 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
 -- CR 500.11: proceed past a SKIPPED PHASE, so the rest of its steps leave the
 -- schedule. Positional, via Turn.dropRestOfPhase, not a filter: CR 500.8 lets a
 -- second combat phase be added later in the same turn. Nothing about the
--- skipped phase is announced -- CR 614.6 makes a replaced event one that never
--- happens, and CR 500.6's triggers hang off the CR 603.2b step records this
--- path never reaches.
+-- skipped phase is announced: CR 614.6 makes a replaced event one that never
+-- happens.
 --
 -- TurnRegisters.combat is left ALONE: every writer that ADDS to it runs inside
--- a combat step, so a skipped phase strands nothing.
--- (Combat.clearAttackedThisStep does run outside one, at every step's end, but
--- a clearer cannot strand anything.) The phase that BEGAN and then lost its
--- last step to a skip is `skipStep`'s case, not this one.
+-- a combat step, so a skipped phase strands nothing. The phase that BEGAN and
+-- then lost its last step to a skip is `skipStep`'s case, not this one.
 --
--- The ENDING phase is the one whose skip still owes something, and
--- `cleanupSecondAction` says what: the phase never happened, but the turn it
--- was the last of ends all the same.
+-- The ENDING phase's skip still owes `cleanupSecondAction`, the turn ending all
+-- the same.
 skipWholePhase :: Phase.Phase -> Game.Type.Game ()
 skipWholePhase phase = do
   State.modify'
@@ -2982,28 +2803,24 @@ skipWholePhase phase = do
   Monad.when (Turn.wholePhaseOf phase == Just PhaseSelector.EndingPhase) cleanupSecondAction
   advance
 
--- CR 514.2's second turn-based action, whole: marked damage is removed and
--- every "until end of turn" and "this turn" effect ends, SIMULTANEOUSLY, so the
--- order of the sweeps is unobservable (CR 703.4p).
+-- CR 514.2's second turn-based action, whole, SIMULTANEOUS, so the order of the
+-- sweeps is unobservable (CR 703.4p).
 --
 -- Shared by the cleanup step and by CR 500.11's skip of the whole ending phase:
 -- CR 611.2a states the duration as the TURN, which is over whether or not its
--- cleanup step ran. CR 725.1d skips nothing here, routing an ended turn THROUGH
--- the cleanup step.
+-- cleanup step ran.
 --
 -- The damage goes too by reading
--- (docs/synthetic-readings/whether-a-skipped-ending-phase-removes-marked-damage.md),
--- pinned by scenario
--- cr-514-2-a-pumped-creature-with-damage-marked-on-it-neither-dies-to-its-own-shrinking.
+-- (docs/synthetic-readings/whether-a-skipped-ending-phase-removes-marked-damage.md;
+-- data/scenarios/expiry/cr-514-2-a-pumped-creature-with-damage-marked-on-it-neither-dies-to-its-own-shrinking.json).
 --
 -- CR 514.1's discard to hand size is NOT here: it is a separate action of the
 -- cleanup step, so CR 614.10a takes it with the skipped step.
 --
 -- CR 500.5's pool empty is not run either, no step having ended. The mana
 -- Mana.endManaRetention hands back is ordinary, so the next step or phase that
--- ends takes it before anyone can spend it. Scenario
--- cr-514-2-retained-mana-is-not-spendable-once-the-skipped-turn-is-over proves
--- that.
+-- ends takes it before anyone can spend it
+-- (data/scenarios/expiry/cr-514-2-retained-mana-is-not-spendable-once-the-skipped-turn-is-over.json).
 --
 -- In Grand Melee, every permanent and pool, other turns running or not: CR
 -- 514.2's "all" and CR 500.5's "a player's mana pool" name no marker.
@@ -3018,24 +2835,26 @@ cleanupSecondAction = Event.simultaneously $ do
   Monad.void Event.sampleControl
   State.modify' Mana.endManaRetention
 
--- CR 614.1b / CR 500.11: THIS STEP is skipped. Nothing step-grain happens: no
--- CR 603.2b record, no turn-based actions, no priority, and none of
--- runStepThatBegan's end-of-STEP sweeps.
+-- CR 614.1b / CR 500.11: THIS STEP is skipped, so nothing step-grain happens:
+-- no CR 603.2b record, no turn-based actions, no priority, no end-of-STEP
+-- sweeps.
 --
 -- A phase whose LAST step is skipped is still a phase the game LEAVES (CR
 -- 725.2e), so `endPhase`'s work is owed: otherwise an "until end of combat"
 -- effect never wears off and TurnRegisters.combat is never emptied.
 --
--- No CR 704.3 check: that rule keys the sweep to a player receiving priority,
--- and a skipped step grants none. The next step's own check catches whatever
--- the sweeps here raised.
+-- No CR 704.3 check: a skipped step grants no player priority. The next step's
+-- own check catches whatever the sweeps here raised.
 skipStep :: Phase.Phase -> Game.Type.Game ()
 skipStep phase = do
   Foldable.traverse_ endPhase (Turn.phaseEndingAt phase)
   advance
 
--- CR 500.5 whole, read on the PHASE grain, plus CR 511.3's removal from combat:
--- exactly what the game owes as it LEAVES a phase, wherever it leaves from.
+-- CR 500.5 on the PHASE grain, plus CR 511.3's removal from combat: what the
+-- game owes as a phase's last step ends or is skipped. A phase an effect ends
+-- before its last step (CR 725.1d, 725.2d) does not come here:
+-- Resolve.Arms.Counters' endTurn and endCombatPhase run its expiries and
+-- removal themselves.
 --
 -- Takes the window that is ENDING and not the step, so the two sweeps below
 -- test equality against the phase Turn.phaseEndingAt named and against nothing
@@ -3043,44 +2862,26 @@ skipStep phase = do
 -- of combat step ends AS A STEP).
 --
 -- The pool empty is INSIDE this rather than after it: CR 500.5's mana emptying
--- is ONE action for a step and phase that end together, so runStepThatBegan
--- runs it only for a step whose phase does not end. Emptying twice around
--- Combat.clearCombat would not be idempotent -- Mana.emptyManaPools reads
+-- is ONE action for a step and phase that end together, so endStep runs it only
+-- for a step whose phase does not end. Emptying twice around Combat.clearCombat
+-- would not be idempotent -- Mana.emptyManaPools reads
 -- Parun.Engine.PlayerEffect.keepsUnspentMana, whose "as long as" gate (CR
 -- 611.3a) is a live read of the board.
---
--- Phase-generic rather than combat-shaped, deliberately: Turn.phaseEndingAt is
--- CR 500.5's own grain and answers on every stepped phase -- Turn.lastStepOf
--- makes the draw step the beginning phase's last, and Fatigue skips exactly
--- that -- so a beginning-phase-scoped duration would be swept here the day one
--- exists. Only CR 511.3 is combat-shaped, that rule naming the combat phase.
 endPhase :: PhaseSelector.PhaseSelector -> Game.Type.Game ()
 endPhase ending = do
   State.modify' (Expiry.dropAtEndOf ending)
   -- CR 500.5a's UNIT-axis half: a mana unit's "until end of combat" retention
   -- (ManaRetention.UntilEndOfCombat) is not a stored effect, so the Expiry sweep
-  -- above cannot see it. Beside that sweep and ahead of every caller's pool
-  -- empty, which is CR 500.5's own order -- ending it AFTER emptyManaPools would
-  -- carry the mana one boundary too far.
+  -- above cannot see it.
   State.modify' (Mana.endRetentionAtEndOf ending)
-  -- CR 703.4q, 500.5: the pool empties AFTER the expiries above. The ordering
-  -- against a retention that ENDS at this same boundary is observable: one
-  -- swept afterwards would keep the pool across a boundary it no longer covers.
-  -- WHICH mana empties, and any life loss charged for it, is
-  -- Mana.emptyManaPools'.
+  -- CR 703.4q, 500.5: the pool empties AFTER both expiries above, or a retention
+  -- ending at this boundary would carry the mana across it.
   Mana.emptyManaPools (Resolve.settleWith playSubgame)
-  -- CR 511.3: creatures, battles and planeswalkers are removed from combat at
-  -- the END of the end of combat step, not in runTurnBasedActions: creatures
-  -- stay attacking for the whole step, including the priority round where an
-  -- instant may still read them (Kill Shot).
-  --
-  -- Keyed to the ending PHASE, which also covers a combat phase an effect ends
-  -- part-way through (CR 725.2d).
+  -- CR 511.3, at the END of the end of combat step and not in
+  -- runTurnBasedActions: creatures stay attacking for the whole step, its
+  -- priority round included.
   Monad.when (ending == PhaseSelector.CombatPhase) (State.modify' Combat.clearCombat)
 
--- The body of a step that was not skipped, split out only so `runStep`'s CR
--- 614.1b check reads as a guard rather than as a nesting level: the step's
--- start, its priority window if it grants one, then its end.
 runStepThatBegan :: Phase.Phase -> Game.Type.Game ()
 runStepThatBegan phase = startStep phase >>= finishBegunStep
 
@@ -3118,9 +2919,8 @@ startStep phase = crossing $ do
   -- CR 104.4b: a loop may run through turns or steps rather than the stack.
   State.modify' (\gs -> Game.overBookkeeping (LoopTally.stepBegan phase (Set.fromList (Game.allStacks gs))) gs)
   -- CR 603.2b: the step began. Recorded BEFORE the step's turn-based actions,
-  -- so the first priority boundary of this step scans it. No player receives
-  -- priority during the untap step (CR 502.4), so an ability that triggers then
-  -- is held until upkeep, where CR 503.1a puts it on the stack first.
+  -- so the first priority boundary of this step scans it; the untap step has
+  -- none (CR 502.4), so its triggers are held until upkeep (CR 503.1a).
   --
   -- One beginning, naming the active player, however many share the turn: CR
   -- 805.4d's once-per-player fan-out is the trigger scan's
@@ -3131,108 +2931,89 @@ startStep phase = crossing $ do
   Monad.when (phase /= Phase.Beginning BeginningStep.Upkeep) $
     State.modify' (\gs -> Event.closeReveal (RevealWindow.DuringUpkeep (TurnRegisters.turnNumber (GameState.turn gs))) gs)
   -- CR 614.10b: an action a skip put after it is the first thing that happens
-  -- during the next step, phase or turn to actually occur, which begins here
-  -- (Time Vault's ruling: "before anything else happens in the next turn").
+  -- during the next step, phase or turn to actually occur (Time Vault's ruling:
+  -- "before anything else happens in the next turn").
   skipped <- State.gets (StoredEffects.pendingSkipEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingSkipEffects = Seq.empty}})
   Foldable.traverse_ (Resolve.runDamageRewriteEffect playSubgame . PendingSkipEffect.pending) skipped
-  -- CR 702.30a's clock, advanced HERE and not in `runTurnBasedActions`: CR 503.1
-  -- gives the upkeep step no turn-based actions, and this is bookkeeping rather
-  -- than one of CR 703.4's list in any case. It must run
-  -- before the first priority boundary of this step, which is what gathers the
-  -- beginning-of-upkeep triggers CR 603.4 then reads the clock for. The sample
-  -- first, because no player receives priority during the untap step (CR 502.4),
-  -- so a permanent that arrived there has no Gained entry yet.
+  -- CR 702.30a's clock, advanced HERE and not in `runTurnBasedActions`, CR 503.1
+  -- giving the upkeep step no turn-based actions. It must run before the first
+  -- priority boundary of this step, which gathers the beginning-of-upkeep
+  -- triggers CR 603.4 then reads the clock for. The sample first, because no
+  -- player receives priority during the untap step (CR 502.4), so a permanent
+  -- that arrived there has no Gained entry yet.
   Monad.when (phase == Phase.Beginning BeginningStep.Upkeep) $ do
     _ <- Event.sampleControl
     State.gets Turn.activePlayers >>= Foldable.traverse_ advanceControlClock
-  -- CR 611.2a: "until the beginning of your next upkeep" and "until
-  -- your next end step" end here, before this step's first priority boundary
-  -- puts its triggers on the stack (CR 117.3a), for every active player (CR
-  -- 805.4). After the upkeep's control sample above. A skipped step (CR
-  -- 500.11) never begins, so the duration runs on to the next one that does.
+  -- CR 611.2a: "until the beginning of your next upkeep" and "until your next
+  -- end step" end here, before this step's first priority boundary puts its
+  -- triggers on the stack (CR 117.3a). After the upkeep's control sample above.
   State.gets Turn.activePlayers >>= Foldable.traverse_ (State.modify' . Expiry.sweep . Expiry.StepOf . StepBegan.MkStepBegan phase)
   runTurnBasedActions phase
   afterTurnBasedActions phase
 
--- Everything a step does between its turn-based actions and its priority
--- window: startStep's answer.
+-- startStep's answer, once the turn-based actions are done.
 afterTurnBasedActions :: Phase.Phase -> Game.Type.Game (Maybe Bool)
 afterTurnBasedActions phase = do
-  -- Asked BEFORE the CR 704.3 check below. For every step but one the order is
-  -- free -- this line is pure there -- and for the cleanup step it is forced: CR
-  -- 704.3's last sentence keys that step's outcome to the step's FIRST check, so
-  -- nothing may act ahead of CR 514.3a's. Running the ordinary check first buries
-  -- the creature CR 514.2 just dropped to zero toughness (CR 704.5f), and CR
-  -- 514.3a then finds a settled board and grants nothing.
+  -- Asked BEFORE the CR 704.3 check below: CR 704.3's last sentence keys the
+  -- cleanup step's outcome to the step's FIRST check, so nothing may act ahead
+  -- of CR 514.3a's. Running the ordinary check first buries the creature CR
+  -- 514.2 just dropped to zero toughness (CR 704.5f), and CR 514.3a then finds a
+  -- settled board and grants nothing. For every other step this line is pure.
   grants <- grantsPriorityNow phase
   -- CR 704.3, the step's own check, taken as the settle a player is about to
-  -- get priority after, so CR 603.8 reads the board a turn-based action (combat
-  -- damage) left before the check buries anything (Trigger.holdBoard). Nothing
-  -- is left for a cleanup step that grants, since `grantsPriorityNow` has just
-  -- settled it to a fixpoint. A step that grants none checks nothing: CR 704.3
-  -- checks only where a player would get priority, and the cleanup step's first
-  -- check is `cleanupException`'s. So a state the untap step leaves (CR 502.4)
-  -- is the upkeep settle's first board, which is how CR 603.8 sees it;
-  -- data/scenarios/trigger's Teferi's Curse scenario proves it.
+  -- get priority after, so CR 603.8 reads the board a turn-based action left
+  -- before the check buries anything (Trigger.holdBoard). Nothing is left for a
+  -- cleanup step that grants, since `grantsPriorityNow` has just settled it to a
+  -- fixpoint. A step that grants none checks nothing. So a state the untap step
+  -- leaves (CR 502.4) is the upkeep settle's first board, which is how CR 603.8
+  -- sees it
+  -- (data/scenarios/trigger/cr-603-8-a-state-trigger-matched-in-the-untap-step-triggers-in-upkeep.json).
   Monad.when grants (Monad.void performSettle)
   finished <- State.gets (Maybe.isJust . GameState.result)
   pure (if finished then Nothing else Just grants)
 
--- Everything a step does after its priority window, as it ends.
 endStep :: Phase.Phase -> Game.Type.Game ()
 endStep phase = do
   restarted <- State.gets GameState.restartSignal
   case restarted of
     -- CR 728.4: a restart replaced the game during this step's priority round.
-    -- Unwind. `advance` in particular MUST NOT run -- it would pop the FRESH
-    -- schedule and skip turn 1's untap step entirely.
+    -- `advance` in particular MUST NOT run -- it would pop the FRESH schedule
+    -- and skip turn 1's untap step entirely.
     RestartSignal.Restarted -> pure ()
     RestartSignal.Playing -> do
-      -- CR 500.5, whole and in its own order: as a step or phase ends, effects
-      -- lasting until the end of it expire, then any unspent mana empties. TWO
-      -- windows end here, not one, and CR 500.5a is why: an "until end of
-      -- combat" effect expires at the end of the combat PHASE, not at the
-      -- beginning of the end of combat step (CR 511.2), so such an animation is
-      -- live for the whole of that step. The step is swept before the phase, CR
-      -- 500.1 nesting the one inside the other; nothing observes the order.
+      -- CR 500.5, in its own order: expiries, then unspent mana empties. TWO
+      -- windows end here, the step's and then its phase's: an "until end of
+      -- combat" effect expires at the end of the combat PHASE (CR 500.5a), so it
+      -- is live for the whole of the end of combat step.
       State.modify' (Expiry.dropAtEndOf (PhaseSelector.Step phase))
-      -- Everything the ending PHASE owes -- CR 500.5's phase-grain expiries, CR
-      -- 703.4q's pool and CR 511.3's removal from combat -- shared with
-      -- skipStep so that the two roads out of a phase cannot drift apart. It
-      -- carries CR 500.5's pool empty, which is why the DEFAULT is the arm that
-      -- runs it here: a step whose phase ends with it empties the pool once, in
-      -- the rule's own "Then" position.
+      -- Shared with skipStep so that the two roads out of a phase cannot drift
+      -- apart. endPhase carries CR 500.5's pool empty, which is why the DEFAULT
+      -- is the arm that runs it here: once, for a step whose phase goes on.
       maybe (Mana.emptyManaPools (Resolve.settleWith playSubgame)) endPhase (Turn.phaseEndingAt phase)
-      -- CR 508.6 read on CR 500.1's span: the step-scoped half of the attack
-      -- record ends with the step, so this runs at EVERY step's end and not
-      -- just at combat's. See Parun.Engine.Combat.clearAttackedThisStep for why
-      -- the wider reach is the point rather than laziness.
+      -- CR 508.6 on CR 500.1's span: at EVERY step's end, not just combat's
+      -- (Parun.Engine.Combat.clearAttackedThisStep).
       State.modify' Combat.clearAttackedThisStep
-      -- CR 508.8: drop the two combat steps that have nothing to do if nobody
-      -- attacked. Asked as the declare attackers step ENDS, not when its
-      -- turn-based action finishes, because the rule's second clause -- put onto
-      -- the battlefield attacking -- can only happen in the priority round this
-      -- line sits after (Hanweir Garrison). NOT guarded by `live`: a turn
-      -- with no active player declares no attackers, CR 508.8's own condition.
+      -- CR 508.8, asked as the declare attackers step ENDS, not when its
+      -- turn-based action finishes: a creature can be put onto the battlefield
+      -- attacking in the priority round between. NOT guarded by a living active
+      -- player: a turn without one declares no attackers, CR 508.8's own
+      -- condition.
       Monad.when (phase == Phase.Combat CombatStep.DeclareAttackers) (State.modify' Combat.skipEmptyCombat)
       -- No CR 704.3 check as the step ends: no player gets priority here, so a
       -- state this step's end leaves waits for the next step's settle, which
-      -- keeps its board for CR 603.8. The Teferi's Curse scenario proves it as
-      -- the untap step ends.
+      -- keeps its board for CR 603.8.
       stillFinished <- State.gets (Maybe.isJust . GameState.result)
       Monad.unless stillFinished advance
 
--- Whether THIS step grants a priority round. Every step but one answers from the
--- phase alone (Turn.grantsPriority); the cleanup step's answer is CR 514.3
--- qualified by CR 514.3a's exception, a question about the board.
+-- The cleanup step's answer is CR 514.3 qualified by CR 514.3a's exception, a
+-- question about the board.
 grantsPriorityNow :: Phase.Phase -> Game.Type.Game Bool
 grantsPriorityNow phase = case phase of
   Phase.Ending EndingStep.Cleanup -> cleanupException
   _ -> pure (Turn.grantsPriority phase)
 
--- CR 514.3a: `performSettle` is CR 117.5's loop and reports whether it
--- performed or placed anything; checking and performing in ONE act is
+-- CR 514.3a: checking and performing in ONE act (`performSettle`) is
 -- indistinguishable from the rule's order.
 --
 -- WHY THIS TERMINATES, given that a cleanup step can schedule another one: the
@@ -3244,9 +3025,8 @@ cleanupException :: Game.Type.Game Bool
 cleanupException = do
   fired <- performSettle
   Monad.when fired $
-    -- Scheduled HERE, before the priority round, exactly as CR 510.4's second
-    -- combat damage step is -- indistinguishable either way, CR 500.8's phase
-    -- splice landing behind this step regardless.
+    -- Scheduled HERE, before the priority round, which is indistinguishable, CR
+    -- 500.8's phase splice landing behind this step regardless.
     State.modify'
       ( \gs ->
           gs
@@ -3258,15 +3038,12 @@ cleanupException = do
       )
   pure fired
 
--- Ordinarily terminates because libraries are finite, each turn draws at most
--- one card, and drawing from an empty library is a loss (CR 704.5b). A skipped
--- DRAW step suspends that argument, exactly as a real Stasis lock suspends a
--- real game.
+-- Ordinarily terminates because drawing from an empty library is a loss (CR
+-- 704.5b); a skipped DRAW step suspends that argument.
 --
 -- `checkMandatoryLoop` is a HEURISTIC backstop rather than a bound: a game two
--- players CAN still act in is left alone, so a Stasis lock is not ended by it
--- either. `Parun.GameSpec`'s "a mandatory loop (CR 104.4b)" group holds both
--- halves.
+-- players CAN still act in is left alone (`Parun.GameSpec`'s "a mandatory loop
+-- (CR 104.4b)" group).
 playGame :: Game.Type.Game Result.Result
 playGame =
   let loop = do
@@ -3291,60 +3068,49 @@ playGame =
 -- Setup.subgameStateFrom hands the subgame a SNAPSHOT of them,
 -- Event.bringInFrom records which crossed, and their departures are applied to
 -- the parent below, once the subgame has ended -- exact rather than late, since
--- CR 730.1a discontinued the main game throughout. Setup.applyCrossings carries
--- that argument in full.
---
--- A conspiracy stays in the main game: CR 730.2's "no other cards ... are
--- moved".
+-- CR 730.1a discontinued the main game throughout (Setup.applyCrossings).
 playSubgame :: Game.Type.Game Result.Result
 playSubgame = do
   parent <- State.get
-  -- CR 730.2: randomly determine which player goes first. The engine asks; the
-  -- interpreter rolls. Only the players still in the main game are in the subgame
-  -- (CR 730.4). Not asked when the answer is forced.
+  -- CR 730.2: randomly determine which player goes first, among the players
+  -- still in the main game (CR 730.4). Not asked when the answer is forced.
   starter <- Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn parent)) <$> Game.drawAmong Prompt.RandomFirstPlayer (Game.stillPlayingInOrder parent)
-  -- CR 100.6a: the match's subgame tally, raised BEFORE the subgame is built
-  -- so the subgame it counts is inside its own answer (Shahrazad and Sindbad's
-  -- "if there haven't been any subgames this match" is false inside the subgame
-  -- it started), and raised on the PARENT, which is the state the main game
-  -- resumes from under CR 730.5.
+  -- CR 100.6a: the match's subgame tally, raised BEFORE the subgame is built so
+  -- the subgame it counts is inside its own answer (Shahrazad and Sindbad's "if
+  -- there haven't been any subgames this match"), and on the PARENT, which is
+  -- the state the main game resumes from under CR 730.5.
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
   let sub0 = Setup.subgameStateFrom starter counted
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is
   -- pushed onto the tag -- once per level a nested question climbs (CR 730.6).
-  -- The CR 730.2 roll above is deliberately NOT wrapped: it is asked before the
-  -- subgame's state exists, in the main game.
+  -- The CR 730.2 roll above is deliberately NOT wrapped, being asked in the main
+  -- game.
   (result, finalSub) <-
     Trans.lift
       ( Program.mapProgram
           (Asked.under parent)
           (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction playSubgame) Set.empty >> playGame) sub0)
       )
-  -- CR 730.4a. This frame is the only one holding both games, so the departures
-  -- are applied here.
-  --
-  -- BEFORE the funnel, and the order is load-bearing: applyCrossings' `filed`
-  -- takes CR 608.2h last known information by projecting the crossed object
-  -- against the running board, and funnelBack rebuilds every library, so
-  -- swapped it would file the wrong power/toughness for a
+  -- CR 730.4a. BEFORE the funnel, and the order is load-bearing: applyCrossings
+  -- files CR 608.2h last known information (Event.leaveTheGame) by projecting the
+  -- crossed object against the running board, and funnelBack rebuilds every
+  -- library, so swapped it would file the wrong power/toughness for a
   -- characteristic-defining ability that counts cards in a LIBRARY (CR 604.3).
   -- funnelBack minting for a parent id would also resurrect a crossed card. No
   -- test catches the swap.
   State.modify' (Setup.applyCrossings finalSub)
   State.modify' (Setup.funnelBack finalSub)
   State.modify' (Setup.followHome counted)
-  -- CR 730.5: each player who was IN the subgame takes the traditional cards they
-  -- own back to their main-game library and shuffles.
+  -- CR 730.5, for each player who was IN the subgame.
   seated <- State.gets Game.stillPlayingInOrder
   Foldable.for_ seated Event.shuffleLibrary
   -- CR 730.5a: and their supplementary decks.
   Foldable.for_ seated (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   pure result
 
--- CR 405.6c / 605.4a: the mana-ability performer every payment the live loop
--- drives takes, with playSubgame as its runner.
+-- CR 405.6c / 605.4a, with playSubgame as the runner.
 performManaAbility :: ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility = Resolve.performManaAbility playSubgame
 

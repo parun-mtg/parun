@@ -33,10 +33,8 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapPermanents as TapPermanents
 
--- CR 601.2b: substitute the value announced for one variable into every
--- component carrying it. X's mana half is Parun.Engine.Cost.substituteX's; a
--- count announced beside it (March of Wretched Sorrow's cards exiled) has no
--- other half.
+-- CR 601.2b, over the components: X's mana half is
+-- Parun.Engine.Cost.substituteX's.
 substituteAnnounced :: SlotName.SlotName -> Natural.Natural -> Cost.Cost keyword -> Cost.Cost keyword
 substituteAnnounced slot n cost =
   let fixAt amount = if amount == CostAmount.Announced slot then CostAmount.Fixed n else amount
@@ -44,8 +42,7 @@ substituteAnnounced slot n cost =
    in cost {Cost.components = fmap (fixCriteria . Identity.runIdentity . traverseAmount (Identity.Identity . fixAt)) (Cost.components cost)}
 
 -- CR 107.3a / 601.2b: every comparison a component's criteria make against the
--- value announced under this slot (Sidisi, Regent of the Mire's "a creature you
--- control with mana value X"), as a traversal of the operand. Not one of
+-- value announced under this slot, as a traversal of the operand. Not one of
 -- `traverseAmount`'s amounts: the variable stands in a Filter there, as
 -- Operand.AmountInSlot, not as a CostAmount.
 --
@@ -59,11 +56,9 @@ traverseCriterionReads slot f =
         _ -> Children.filterChildren (Children.descending filterReads) predicate
    in Children.costComponentChildren Children.costLeaves {Children.costFilter = filterReads}
 
--- The comparisons `traverseCriterionReads` finds against this slot's value.
 criterionReads :: SlotName.SlotName -> CostComponent.CostComponent keyword -> [Measures.Measures]
 criterionReads slot = Const.getConst . traverseCriterionReads slot (Const.Const . pure)
 
--- `criterionReads` of X.
 criterionReadsOfX :: CostComponent.CostComponent keyword -> [Measures.Measures]
 criterionReadsOfX = criterionReads Binding.variableX
 
@@ -72,16 +67,14 @@ criterionReadsOfX = criterionReads Binding.variableX
 -- substituteX and componentHasVariable cannot disagree about it. A criterion's
 -- X is `traverseCriterionReads`'.
 --
--- EXHAUSTIVE with no wildcard, this module's posture for every CostComponent
--- match: a new component owes an answer here, and -Werror is what makes it.
+-- EXHAUSTIVE with no wildcard: a new component owes an answer here.
 traverseAmount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> CostComponent.CostComponent keyword -> f (CostComponent.CostComponent keyword)
 traverseAmount f component = case component of
   CostComponent.PayLife amount -> CostComponent.PayLife <$> f amount
   CostComponent.PayPlayerCounters kind amount -> CostComponent.PayPlayerCounters kind <$> f amount
   CostComponent.RemoveLoyaltyFromThis amount -> CostComponent.RemoveLoyaltyFromThis <$> f amount
   CostComponent.Blight blight -> (\amount -> CostComponent.Blight blight {BlightCost.amount = amount}) <$> f (BlightCost.amount blight)
-  -- The announcement fixes CR 701.67b's ceiling exactly as it fixes the {X}
-  -- that licence scopes.
+  -- CR 701.67b.
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> f amount
   CostComponent.Sacrifice sacrifice -> (\count -> CostComponent.Sacrifice sacrifice {Sacrifice.count = count}) <$> traverseCount f (Sacrifice.count sacrifice)
   CostComponent.RemoveCounters remove -> (\amount -> CostComponent.RemoveCounters remove {CountersFromPermanents.count = amount}) <$> traverseCount f (CountersFromPermanents.count remove)
@@ -102,11 +95,10 @@ traverseAmount f component = case component of
   CostComponent.PutCardFromHandOntoBattlefield _ -> pure component
   CostComponent.AddLoyaltyToThis _ -> pure component
   CostComponent.RemoveCountersFromThis counters -> (\amount -> CostComponent.RemoveCountersFromThis counters {CountersOnThis.count = amount}) <$> f (CountersOnThis.count counters)
-  -- Krumar Initiate's "endures X" (CR 107.3a, 701.63a).
+  -- CR 107.3a, 701.63a.
   CostComponent.PutCountersOnThis counters -> (\amount -> CostComponent.PutCountersOnThis counters {CountersOnThis.count = amount}) <$> f (CountersOnThis.count counters)
   CostComponent.PutCountersOnPayer _ -> pure component
-  -- Nullary: CR 701.61a states no number at all, so there is nothing for CR
-  -- 601.2b to announce.
+  -- CR 701.61a states no number.
   CostComponent.Forage _ -> pure component
   CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
@@ -120,7 +112,7 @@ traverseAmount f component = case component of
   CostComponent.TapInsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.OneInstruction _ -> pure component
-  -- Chorus of the Conclave's "any amount of mana" (CR 601.2b).
+  -- CR 601.2b: "any amount of mana".
   CostComponent.PayManaCostOf (ManaCostSource.Amount amount) -> CostComponent.PayManaCostOf . ManaCostSource.Amount <$> f amount
   CostComponent.PayManaCostOf _ -> pure component
   CostComponent.MoveThisFrom _ -> pure component
@@ -128,9 +120,9 @@ traverseAmount f component = case component of
   CostComponent.ExileMaterials {} -> pure component
   CostComponent.ExileTopFromGraveyard _ -> pure component
   CostComponent.PutExiledIntoGraveyard _ -> pure component
-  -- Incinerator of the Guilty's "collect evidence X" (CR 107.3f, 701.59a).
+  -- CR 107.3f, 701.59a.
   CostComponent.CollectEvidence role amount -> CostComponent.CollectEvidence role <$> f amount
-  -- Fabrication Foundry's "total mana value X" (CR 107.3a).
+  -- CR 107.3a.
   CostComponent.ExileCardsTotalling exile -> (\amount -> CostComponent.ExileCardsTotalling exile {ExileCardsTotalling.threshold = amount}) <$> f (ExileCardsTotalling.threshold exile)
   -- CR 601.2f's computed amount, not CR 601.2b's X: fixComputed reads it once the
   -- targets exist.
@@ -144,14 +136,12 @@ traverseAmount f component = case component of
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
 
--- `traverseAmount` into an ObjectCount: Every names no amount to announce.
 traverseCount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
 traverseCount f count = case count of
   ObjectCount.Exactly amount -> ObjectCount.Exactly <$> f amount
   ObjectCount.Every -> pure ObjectCount.Every
 
 -- Parun.Engine.Cost.substituteX's predicate half, read off the same two
--- traversals: a component this answers False for is one no announcement will
--- ever substitute.
+-- traversals.
 componentHasVariable :: CostComponent.CostComponent keyword -> Bool
 componentHasVariable component = Monoid.getAny (Const.getConst (traverseAmount (Const.Const . Monoid.Any . (== CostAmount.Announced Binding.variableX)) component)) || not (Foldable.null (criterionReadsOfX component))

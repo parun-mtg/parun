@@ -80,8 +80,10 @@
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "boon": {
-                            "type": "InSlot",
-                            "value": "target"
+                            "player": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
                           },
                           "name": "loch larent boon"
                         }

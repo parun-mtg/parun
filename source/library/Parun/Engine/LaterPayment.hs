@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 116.2c: the special action a Parun.Types.LaterPayment leaves its controller.
--- The offer and the payment; running what was paid for is
--- Parun.Engine.Resolve.Effect.runLaterPayment's, this module being below it.
+-- Running what was paid for is Parun.Engine.Resolve.Effect.runLaterPayment's,
+-- this module being below it.
 module Parun.Engine.LaterPayment where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -20,10 +20,9 @@ import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 
--- What this player may pay for right now, each as its source and its row, in
--- store order. No conjunct for priority, legalActions being asked only of its
+-- In store order. No conjunct for priority, legalActions being asked only of its
 -- holder (CR 116.2c), and none for the cost's CR 601.2f adjustments, a special
--- action being neither a cast nor an activation (EndEffect.canEnd's reason).
+-- action being neither a cast nor an activation.
 payable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Timestamp.Timestamp)]
 payable pid gs =
   fmap (\row -> (sourceOf row, ActiveLaterPayment.createdAt row)) (filter (\row -> (PreventionRider.controller (ActiveLaterPayment.payoff row) == pid) && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (sourceOf row) (ActiveLaterPayment.cost row) gs) (StoredEffects.laterPayments (GameState.stored gs)))
@@ -31,8 +30,8 @@ payable pid gs =
 sourceOf :: ActiveLaterPayment.ActiveLaterPayment -> ObjectId.ObjectId
 sourceOf = PreventionRider.source . ActiveLaterPayment.payoff
 
--- CR 116.2c: pay this row's cost, answering what to run if it was paid. A payment
--- that fails restores the state from before it, EndEffect.endEffect's posture.
+-- CR 116.2c: answers what to run if the row's cost was paid. A payment that fails
+-- restores the state from before it.
 pay :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Timestamp.Timestamp -> Game.Game (Maybe PreventionRider.PreventionRider)
 pay perform pid createdAt = do
   before <- State.get

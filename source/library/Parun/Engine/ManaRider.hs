@@ -2,8 +2,7 @@
 
 -- | The interpreter for CR 106.6's additional effects
 -- (Parun.Types.ManaRiderEffect), kept in a module of its own so that the sites
--- that ASK a rider's question never learn its arms --
--- Parun.Engine.PlayerEffect.cantBeCountered's arrangement, and for its reason.
+-- that ASK a rider's question never learn its arms.
 --
 -- Below Parun.Engine.Event.Core deliberately: Parun.Engine.Mana, the module that
 -- STAMPS a rider onto a unit, imports Event, so the reader cannot live there.
@@ -37,9 +36,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StoredEffects as StoredEffects
 
--- | CR 106.6 through CR 101.2: does a rider on the mana that PAID for this
--- object stop it from being countered (Boseiju, Who Shelters All)? ANY unit
--- suffices (CR 106.6a).
+-- | CR 106.6 through CR 101.2. ANY unit suffices (CR 106.6a).
 --
 -- Read off CR 400.7d's record (Parun.Types.Object.manaSpent) rather than a
 -- stored effect per unit, as `granted` below does. The two agree because this
@@ -58,20 +55,19 @@ uncounterable oid gs = case Game.lookupObject oid gs of
 -- | CR 106.6a: the CR 611.2 effects that spending mana creates, one per
 -- matching UNIT and each with its own timestamp (CR 613.7). An
 -- EntersWithCounters rider takes the same road as a CR 614.1d replacement row
--- instead: two Guildmages' Forum mana give two counters.
+-- instead.
 --
 -- The effect names the paid-for object as CR 611.2c's fixed set of one and
 -- rides CR 400.7a onto the permanent that spell becomes
--- (Parun.Engine.Event.Carry.carryOver), or CR 702.140f onto the permanent a
--- mutating spell merges with (Parun.Engine.Event.Carry.referTo). The Generator
--- Servant scenarios under data/scenarios/mana-source/ and
--- data/scenarios/mutate/ prove both.
+-- (Parun.Engine.Event.Carry.carryOver;
+-- data/scenarios/mana-source/cr-106-6a-the-creature-the-servant-s-mana-paid-for-attacks-the-turn-it-arrives.json),
+-- or CR 702.140f onto the permanent a mutating spell merges with
+-- (Parun.Engine.Event.Carry.referTo;
+-- data/scenarios/mutate/cr-702-140f-haste-generator-servant-s-mana-gave-a-mutating-spell-lets-the-merged.json).
 --
 -- `source` is the object being paid for and not the mana's own source, which
 -- Parun.Types.ManaUnit does not carry. Nothing here reads it: an AtCleanup or
 -- Never expiry consults no source, nor does an Affected.TheseObjects set.
---
--- CantBeCountered does NOT come this way; `uncounterable` above says why.
 granted :: ObjectId.ObjectId -> Mana.Mana -> GameState.GameState -> GameState.GameState
 granted oid spent gs =
   let grantOf unit = do
@@ -84,18 +80,17 @@ granted oid spent gs =
         pure grant
       mint g = either (mintGrant g) (mintEntry g)
       -- CR 614.1d / 614.12: one floating EntryR row naming the spell, which
-      -- Parun.Engine.Event.Carry.reenter follows onto the permanent it becomes, as
-      -- Parun.Engine.Cast.installPermissionEntry's does. A spell that never
-      -- enters (countered, or a mutating spell merging, CR 702.140c) leaves the
-      -- row unread. No controller is mintGrant's unreachable case below.
+      -- Parun.Engine.Event.Carry.reenter follows onto the permanent it becomes. A
+      -- spell that never enters (countered, or a mutating spell merging, CR
+      -- 702.140c) leaves the row unread. No controller is mintGrant's unreachable
+      -- case below.
       mintEntry g counters = case Projection.controllerOf oid g of
         Nothing -> g
         Just controller -> snd (Replacement.replacementRow oid controller Binding.castSpell oid (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) g)
       mintGrant g (keyword, duration) = case Projection.controllerOf oid g of
         -- No controller is no CR 109.5 "you" to arm a duration against.
-        -- Unreachable on this road -- the paid-for object is on the stack, and
-        -- controllerOf falls back to its owner -- and written out because arm is
-        -- total over Duration.
+        -- Unreachable: the paid-for object is on the stack, and controllerOf
+        -- falls back to its owner.
         Nothing -> g
         Just controller -> case Expiry.arm Nothing Map.empty controller oid duration g of
           -- A duration that reads a slot does not arm: the payment binds none,
@@ -115,8 +110,6 @@ granted oid spent gs =
              in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}
    in Foldable.foldl' mint gs (Maybe.mapMaybe grantOf (Mana.unwrap spent))
 
--- Both roads' shared half: does this rider's printed "if that mana is spent on
--- ..." clause hold of the object the mana paid for?
 matchesCondition :: ObjectId.ObjectId -> GameState.GameState -> ManaRider.ManaRider -> Bool
 matchesCondition oid gs rider = spentOnMatches (Projection.controllerOf oid gs) oid gs (ManaRider.condition rider)
 
@@ -125,10 +118,9 @@ matchesCondition oid gs rider = spentOnMatches (Projection.controllerOf oid gs) 
 --
 -- Matched against the object's own view under `you`'s perspective: the object's
 -- CONTROLLER for a rider, the spend trigger's controller for a spend trigger
--- (CR 603.7e). The clause names no source and binds no slot. Framed by that
--- player's commanders (Path of Ancestry), on the board the caller hands over: a
--- rider's as the payment is recorded (CR 601.2h), a spend trigger's as the
--- spell becomes cast (CR 601.2i).
+-- (CR 603.7e). The clause names no source and binds no slot. On the board the
+-- caller hands over: a rider's as the payment is recorded (CR 601.2h), a spend
+-- trigger's as the spell becomes cast (CR 601.2i).
 spentOnMatches :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Bool
 spentOnMatches you oid gs =
   Filter.matches

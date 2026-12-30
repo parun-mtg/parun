@@ -1,10 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 611.2c: reading a stored, resolution-generated row's subject -- a
--- Parun.Types.RestrictedCreatures -- against the objects a rule is asking
--- about. The one reader of that type's two arms, so every stored carrier that
--- holds one (attack and block requirements, attack restrictions, object
--- prohibitions) answers CR 611.2c the same way.
+-- CR 611.2c: reading a stored row's subject. The one reader of
+-- Parun.Types.RestrictedCreatures' two arms, so every stored carrier that holds
+-- one answers CR 611.2c the same way.
 module Parun.Engine.RestrictedCreatures where
 
 import qualified Data.Foldable as Foldable
@@ -20,9 +18,8 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.StoredEffects as StoredEffects
 
--- Which of `candidates` a stored row's subject covers. A Named row is the id
--- the resolution froze; a Matching row is CR 611.2c's class, re-read against
--- the LIVE board each time.
+-- A Named row is the id the resolution froze; a Matching row is CR 611.2c's
+-- class, re-read against the LIVE board each time.
 --
 -- CR 109.5's "you" in the Filter is the STORED controller: the source may be a
 -- sorcery in a graveyard by now, with no controller to project.
@@ -33,10 +30,9 @@ covered controller source affected candidates gs = case affected of
     let context = Projection.sourceContext gs (Just controller) source
      in filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) f) candidates
 
--- CR 611.2a / 613.11: the `candidates` a stored prohibition of this kind
--- covers right now (StoredEffects.objectProhibitions). A row whose window has not
--- begun covers nothing yet (Expiry.begun): Exhaustion's "during their next
--- untap step" is stored as the sorcery resolves.
+-- CR 611.2a / 613.11. A row whose window has not begun covers nothing yet
+-- (Expiry.begun): "during their next untap step" is stored as the sorcery
+-- resolves.
 prohibited :: Prohibition.Prohibition -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 prohibited what candidates gs =
   let live row = ActiveObjectProhibition.what row == what && Expiry.begun gs (ActiveObjectProhibition.expiry row)

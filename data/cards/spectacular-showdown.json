@@ -92,6 +92,13 @@
                       },
                       "slot": "countered"
                     }
+                  },
+                  {
+                    "type": "Goad",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "countered"
+                    }
                   }
                 ]
               },
@@ -130,26 +137,13 @@
                       "ref": {
                         "type": "EachMatching",
                         "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "IsInZone",
-                              "value": "Battlefield"
-                            }
-                          ]
+                          "type": "HasCardType",
+                          "value": "Creature"
                         }
                       },
                       "slot": "countered"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "Goad",
                     "value": {

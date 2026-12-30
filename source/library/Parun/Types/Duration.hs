@@ -61,7 +61,7 @@ data Duration
   | -- | CR 611.2a: until a player pays this cost, by CR 116.2c's special action.
     --
     -- On a delayed trigger this is no stated duration (CR 603.7b), so the
-    -- ability still fires once (Parun.Engine.Expiry.firesOnce).
+    -- ability still fires once (Parun.Engine.Expiry.usesLeft).
     UntilPaid UntilPaid.UntilPaid
   | -- | CR 611.2a: "the next ... this turn", until used; the slot binds the spell that uses it up.
     UntilUsed (Maybe SlotName.SlotName)

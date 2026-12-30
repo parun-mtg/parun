@@ -62,13 +62,8 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- | CR 903.3 \/ CR 702.124: the cards this deck may designate as its
--- commanders. One is rule 903.3's. Two must fit one limb of rule 702.124: both
--- have partner (702.124h), both have the SAME partner variant (702.124i), each
--- names the other (702.124j), one has "choose a Background" and the other is a
--- legendary Background enchantment (702.124k), or one has "Doctor's companion"
--- and the other is a legendary Time Lord Doctor with no other creature types
--- (702.124m).
+-- | CR 903.3 \/ CR 702.124: one card is rule 903.3's; two must fit one limb of
+-- rule 702.124 (702.124h, i, j, k, m).
 --
 -- Read off the FRONT FACE's printed keywords and type line rather than through
 -- the projection: a partner ability functions before the game begins (CR
@@ -77,21 +72,17 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- More than two is empty (CR 702.124g). The limbs are separate disjuncts
 -- because different partner abilities cannot be combined (CR 702.124f).
 --
--- A legendary Background enchantment card named ALONE designates nothing (CR
--- 702.124k). That arm is FIRST, ahead of `soleCommander`, so a Background that
--- also said it could be your commander (CR 903.3a) would still be refused. A
--- Doctor named alone is a commander like any other, rule 702.124m having no
--- such clause.
+-- A lone Background's arm is FIRST, ahead of `soleCommander`, so one that also
+-- said it could be your commander (CR 903.3a) would still be refused (CR
+-- 702.124k).
 --
 -- Empty is also what an ILLEGAL pair gets: Parun.Legality's Commander rule
 -- family refuses such a deck, but Parun.Engine.Setup has no channel to refuse
--- one, so a pair rule 702.124 does not allow designates neither card and starts
--- no commander in the command zone.
+-- one.
 --
--- CR 903.3's own restriction on the card is asked of the ONE-card case alone,
--- by `soleCommander`: each partner ability has its own requirements (CR
--- 702.124a), so the planeswalkers Rowan Kenrith and Will Kenrith are a legal
--- pair.
+-- CR 903.3's own restriction on the card is asked of the ONE-card case alone:
+-- each partner ability has its own requirements (CR 702.124a), so two
+-- planeswalkers can be a legal pair.
 --
 -- A multiset because CR 903.13e lets a Commander Draft deck designate two of
 -- one card; CR 903.13f(3)'s partner is `deckBuildingPartner`'s.
@@ -130,10 +121,8 @@ deckBuildingPartner settings printing =
                && Set.size (colorIdentity printing) <= 1
            )
 
--- | CR 903.3's requirement of a deck's one commander, or CR 903.3a's card whose
--- own ability says it can be your commander. Brawl adds a planeswalker card (CR
--- 903.12c), which is why this takes the settings. A card this refuses is
--- designated as nothing and starts nowhere.
+-- | CR 903.3's requirement of a deck's one commander, or CR 903.3a's. Brawl adds
+-- a planeswalker card (CR 903.12c).
 --
 -- The Vehicle and Spacecraft clauses, (b) and (c), are REGRESSION FENCES and
 -- not proved: neither has a legendary printing in the corpus (Dawnsire, Sunstar
@@ -148,9 +137,7 @@ soleCommander settings printing =
            || Face.canBeYourCommander (Card.frontFace (Printing.card printing))
        )
 
--- | CR 903.3(c)'s "with one or more power\/toughness boxes", which excludes The
--- Eternity Elevator, a legendary Spacecraft printing none.
---
+-- | CR 903.3(c)'s "with one or more power\/toughness boxes".
 -- Reads a station symbol's Modification.SetBasePowerToughness beside
 -- Face.power, because CR 722.1 puts the box inside a striation and CR 722.2b
 -- makes it a static ability, leaving Face.power empty (CR 722.2c).
@@ -165,11 +152,9 @@ hasPowerToughnessBox printing =
 
 -- | CR 903.3(a)'s "a creature card", asked of the card as it is in the COMMAND
 -- ZONE rather than of its printed type line, because CR 113.6c functions an
--- ability stating which zones it does NOT function in before the game begins.
--- Grist, the Hunger Tide ("as long as Grist isn't on the battlefield, it's a
--- 1\/1 Insect creature") is the printing that tells the readings apart, and
--- data/scenarios/commander's "CR 903.3 a legendary planeswalker that is a
--- creature card off the battlefield is designated" is the proof.
+-- ability stating which zones it does NOT function in before the game begins
+-- (data/scenarios/commander's "CR 903.3 a legendary planeswalker that is a
+-- creature card off the battlefield is designated").
 --
 -- The command zone stands in for "before the game begins" because
 -- Parun.Types.StaticAbility.functionsFrom cannot tell rule 113.6b's positive
@@ -193,9 +178,8 @@ creatureCard printing =
    in Set.member CardType.Creature (printedTypes printing)
         || Foldable.elem CardType.Creature added
 
--- | CR 903.3(b) and CR 903.3(c)'s card kinds: a card type and one of its
--- subtypes, both off the printed front face for the reason `designations` gives.
---
+-- | CR 903.3(b) and CR 903.3(c)'s card kinds, off the printed front face for the
+-- reason `designations` gives.
 -- The card TYPE is asked beside the subtype because CR 205.3g makes Vehicle and
 -- Spacecraft artifact types, and CR 205.3n prints Spacecraft as a planar type as
 -- well -- a subtype on its own would not tell the two apart.
@@ -204,23 +188,18 @@ hasType cardType subtype printing =
   Set.member cardType (printedTypes printing)
     && Foldable.elem subtype (TypeLine.subtypes (Face.typeLine (Card.frontFace (Printing.card printing))))
 
--- | The card types printed on this card's front face, for the reason
--- `designations` gives.
 printedTypes :: Printing.Printing -> Set.Set CardType.CardType
 printedTypes printing = TypeLine.types (Face.typeLine (Card.frontFace (Printing.card printing)))
 
--- | CR 702.124h's requirement of one card of a pair.
+-- | CR 702.124h.
 hasPartner :: Printing.Printing -> Bool
 hasPartner = printedKeyword Keyword.Partner
 
--- | CR 702.124i's requirement of the pair: the same partner—[text] ability on
--- both. An intersection rather than one ability each, for CR 702.124g: a card
--- with two partner abilities may use either.
+-- | CR 702.124i. An intersection rather than one ability each, for CR 702.124g: a
+-- card with two partner abilities may use either.
 sharesPartnerText :: Printing.Printing -> Printing.Printing -> Bool
 sharesPartnerText a b = not (Set.null (Set.intersection (partnerTexts a) (partnerTexts b)))
 
--- | The partner—[text] abilities printed on this card's front face, for the
--- reason `designations` gives.
 partnerTexts :: Printing.Printing -> Set.Set PartnerText.PartnerText
 partnerTexts printing =
   Set.fromList
@@ -229,14 +208,10 @@ partnerTexts printing =
         pure text
     )
 
--- | CR 702.124j's requirement of the pair. Both memberships, because the rule
--- asks it of EACH card; every printed pair names both ways, so the two are
--- proved only as a conjunction.
---
--- Ley Weaver and Lore Weaver name each other and are not legendary, so they are
--- the pair the legendary conjunct alone refuses. data/scenarios/commander's "CR
--- 702.124j: Ley Weaver and Lore Weaver name each other but are not legendary,
--- so neither is designated" is the proof.
+-- | CR 702.124j. Both memberships, because the rule asks it of EACH card; every
+-- printed pair names both ways, so the two are proved only as a conjunction.
+-- The legendary conjunct is proved by data/scenarios/commander's "CR 702.124j:
+-- Ley Weaver and Lore Weaver name each other but are not legendary".
 namesEachOther :: Printing.Printing -> Printing.Printing -> Bool
 namesEachOther a b =
   legendary a
@@ -244,9 +219,7 @@ namesEachOther a b =
     && Set.member (printedName b) (partnerWithNames a)
     && Set.member (printedName a) (partnerWithNames b)
 
--- | The names this card's front face has a partner with ability for, for the
--- reason `designations` gives. A set because CR 702.124g lets one card carry
--- more than one partner ability.
+-- | A set because CR 702.124g lets one card carry more than one partner ability.
 partnerWithNames :: Printing.Printing -> Set.Set CardName.CardName
 partnerWithNames printing =
   Set.fromList
@@ -255,26 +228,21 @@ partnerWithNames printing =
         pure name
     )
 
--- | CR 702.124j's "[name]", matched against the printed front face's name -- CR
--- 201.2a's identity, and the same face every other limb here reads.
+-- | CR 702.124j's "[name]", CR 201.2a's identity.
 printedName :: Printing.Printing -> CardName.CardName
 printedName = Face.name . Card.frontFace . Printing.card
 
--- | CR 702.124j's "two LEGENDARY cards". Narrower than `legendaryCreature`,
--- which CR 702.124m's limb needs: rule 702.124j asks only for a legendary card.
+-- | CR 702.124j's "two LEGENDARY cards", creatures or not.
 legendary :: Printing.Printing -> Bool
 legendary printing =
   Set.member Supertype.Legendary (TypeLine.supertypes (Face.typeLine (Card.frontFace (Printing.card printing))))
 
--- | CR 702.124k's requirement of the card that names the other.
+-- | CR 702.124k.
 choosesBackground :: Printing.Printing -> Bool
 choosesBackground = printedKeyword Keyword.ChooseABackground
 
--- | CR 702.124k's requirement of the card that is named: "a legendary Background
--- enchantment card". All three of legendary, enchantment and Background, since
--- rule 702.124k names all three -- Faceless One is the printing that would tell
--- an enchantment CREATURE apart, and it is legal because rule 702.124k asks for
--- an enchantment card and not for a card that is ONLY an enchantment.
+-- | CR 702.124k's "a legendary Background enchantment card", which an
+-- enchantment CREATURE is too.
 isBackground :: Printing.Printing -> Bool
 isBackground printing =
   let face = Card.frontFace (Printing.card printing)
@@ -283,9 +251,7 @@ isBackground printing =
         && Set.member CardType.Enchantment (TypeLine.types typeLine)
         && Foldable.elem Subtype.Background (TypeLine.subtypes typeLine)
 
--- | CR 702.124m's requirement of the card that names the other: "this card",
--- which rule 702.124m also has be a legendary creature card, since it designates
--- "two legendary creature cards".
+-- | CR 702.124m, whose pair are both legendary creature cards.
 isDoctorsCompanion :: Printing.Printing -> Bool
 isDoctorsCompanion printing = legendaryCreature printing && printedKeyword Keyword.DoctorsCompanion printing
 
@@ -300,9 +266,8 @@ isTheDoctor printing =
       creatureTypes = Set.filter Subtype.Engine.isCreatureType (Set.fromList (TypeLine.subtypes (Face.typeLine face)))
    in legendaryCreature printing && creatureTypes == Set.fromList [Subtype.TimeLord, Subtype.Doctor]
 
--- | CR 702.124m's "two legendary CREATURE cards", which both halves of that
--- rule's pair must be. Rule 702.124h asks only for a legendary card and rule
--- 702.124k for a legendary enchantment, so neither limb above shares this.
+-- | CR 702.124m's "two legendary CREATURE cards". Neither rule 702.124h's limb
+-- nor rule 702.124k's shares this.
 legendaryCreature :: Printing.Printing -> Bool
 legendaryCreature printing =
   legendary printing
@@ -314,9 +279,8 @@ printedKeyword :: Keyword.Keyword -> Printing.Printing -> Bool
 printedKeyword keyword printing =
   Set.member keyword (Face.keywordSet (Card.frontFace (Printing.card printing)))
 
--- | CR 903.3: record that this card is a commander of this player's. Called
--- once per designation by Parun.Engine.Setup.createDeck, with the identity of
--- the card it put into the command zone, and by `promote`.
+-- | CR 903.3, called once per designation with the identity of the card put into
+-- the command zone, and by `promote`.
 designate :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameState -> GameState.GameState
 designate pid identity gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) pid (GameState.players gs)}
@@ -334,9 +298,9 @@ promote oid gs = case Game.lookupObject oid gs of
 forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
 
--- | CR 903.11 / 903.12a: is this a Commander game? Brawl is one, and otherwise
--- a designated commander stands in for the variant, `Parun.Engine.Setup.startingLife`'s
--- reason, one promoted during the game too
+-- | CR 903.11 / 903.12a: Brawl is one, and otherwise a designated commander
+-- stands in for the variant, `Parun.Engine.Setup.startingLife`'s reason, one
+-- promoted during the game too
 -- (docs/decisions/whether-promoting-a-commander-makes-a-commander-game.md). A
 -- subgame keeps the designations, so a subgame of a Commander game is one:
 -- docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
@@ -345,31 +309,25 @@ isCommanderGame gs =
   GameSettings.brawl (MatchScope.settings (GameState.match gs))
     || not (Foldable.all (Set.null . Player.commander) (GameState.players gs))
 
--- | CR 903.3: is this object a commander?
---
--- Neither the controller nor the current owner is asked: CR 903.3 makes the
--- designation an attribute of the card, so a stolen commander is still one,
--- and so is one whose owner an ante card changed (CR 108.3, 407.3). The rules
--- that act on it name "its owner" themselves (CR 903.8, 903.9).
+-- | CR 903.3. Neither the controller nor the current owner is asked: the
+-- designation is an attribute of the card, so a stolen commander is still one,
+-- and so is one whose owner an ante card changed (CR 108.3, 407.3).
 isCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 
 -- | CR 903.3's designation, read off the cards representing this object: the
--- printing and identity of each designated one, none for an object that is no
--- commander. The identity keys CR 903.8's and CR 903.10a's tallies.
+-- printing and identity of each designated one.
 --
 -- Matches on the card's IDENTITY, under whichever player it is a commander of
--- (`designatorOf`). Another copy of the printing, or a copy
--- effect's object, which carries no identity (CR 707.10), is not the commander.
--- data/scenarios/commander's "CR 903.3 a second copy of the commander's card is
--- not a commander" proves the first.
+-- (`designatorOf`). Another copy of the printing, or a copy effect's object,
+-- which carries no identity (CR 707.10), is not the commander
+-- (data/scenarios/commander's "CR 903.3 a second copy of the commander's card is
+-- not a commander").
 --
 -- CARDS in the plural for CR 903.9c's melded or merged permanent, read through
 -- Game.componentsOf, a classifier over Source and never a case on
 -- Source.OfMeld. Several for a permanent melded from both of a player's
--- commanders (CR 903.3b): it is each of them. The component cards are what
--- `commandZoneComponents` singles out, and a melded commander's combat damage
--- lands under each card that is a commander (CR 903.10a).
+-- commanders (CR 903.3b): it is each of them.
 commanderCardsOf :: ObjectId.ObjectId -> GameState.GameState -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
 commanderCardsOf oid gs = do
   obj <- Maybe.maybeToList (Game.lookupObject oid gs)
@@ -385,10 +343,8 @@ designatorOf :: CardIdentity.CardIdentity -> GameState.GameState -> Maybe Player
 designatorOf identity gs = fmap fst (Foldable.find (Set.member identity . Player.commander . snd) (Map.toList (GameState.players gs)))
 
 -- | CR 903.9c: the cards of a melded or merged permanent split off to the
--- command zone when its owner accepts CR 903.9b's offer -- "the card that
--- represents it and is a commander" -- or none when the whole object moves
--- instead: a single card, or a permanent every component of which is a
--- commander, both of which go
+-- command zone, or none when the whole object moves instead: a single card, or a
+-- permanent every component of which is a commander, both of which go
 -- (docs/decisions/how-many-commanders-brisela-puts-into-the-command-zone.md).
 commandZoneComponents :: ObjectId.ObjectId -> GameState.GameState -> [PrintingId.PrintingId]
 commandZoneComponents oid gs =
@@ -405,8 +361,7 @@ designatedName identity gs =
         fmap printedName (Game.printingOf printingId gs)
    in Foldable.asum (fmap named (Map.keys (GameState.objects gs)))
 
--- | CR 903.10a: the combat damage each commander has dealt this player, by the
--- player whose commander it is (CR 903.3) and its name.
+-- | CR 903.10a, by the player whose commander each is (CR 903.3) and its name.
 commanderDamageTo :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Type.Natural)
 commanderDamageTo pid gs =
   let tally = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))
@@ -419,11 +374,9 @@ commanderDamageTo pid gs =
             pure (whose, Map.singleton name amount)
         )
 
--- | CR 903.3e: the objects that are this player's commanders, in every zone of
--- the game, by `commanderCardsOf`'s reading: a commander card, or the melded or
--- merged permanent one is part of. Several for a partner pair (CR 702.124c).
--- A phased-out one is among them, for `commanderColorIdentity` (CR 903.4a); a
--- reader of its current characteristics drops it (CR 702.26b).
+-- | CR 903.3e: the objects that are this player's commanders, in every zone, a
+-- phased-out one among them for `commanderColorIdentity` (CR 903.4a); a reader
+-- of its current characteristics drops it (CR 702.26b).
 commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 commandersOf pid gs =
   let mine identity = maybe False (Set.member identity . Player.commander) (Map.lookup pid (GameState.players gs))
@@ -433,20 +386,15 @@ commandersOf pid gs =
         Monad.guard (Foldable.any (mine . snd) (commanderCardsOf oid gs))
         pure oid
 
--- | CR 903.4 / 702.124c: the combined colour identity of this player's
--- commanders, or Nothing without one, which CR 903.4f leaves undefined.
---
--- Read off each designated card's printing, so a colour an effect gave the
--- commander is not in it (CR 903.4a).
+-- | CR 903.4 / 702.124c, or Nothing without a commander, which CR 903.4f leaves
+-- undefined. Read off each designated card's printing, so a colour an effect
+-- gave the commander is not in it (CR 903.4a).
 commanderColorIdentity :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Set.Set Color.Color)
 commanderColorIdentity pid gs = case Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs) of
   [] -> Nothing
   cards -> Just (foldMap (maybe Set.empty colorIdentity . (\x -> Game.printingOf x gs) . fst) cards)
 
--- | CR 903.4: a card's colour identity, the colours of the mana symbols in its
--- mana cost and rules text, of its colour indicator and of its colour-defining
--- ability, unless that says otherwise (CharacteristicColors.outsideIdentity),
--- over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
+-- | CR 903.4, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
 -- (CR 207.5) and the colour chosen for it as a commander (CR 903.4b).
 colorIdentity :: Printing.Printing -> Set.Set Color.Color
@@ -473,17 +421,14 @@ definedColors chosen defined =
 chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
 chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Game.printingOf printingId gs >>= Printing.chosenColor) (commanderCardsOf oid gs))
 
--- | CR 903.10a / CR 704.6c: whether this player has been dealt 21 or more
--- combat damage by the same commander. Parun.Engine.Sba.losesNow reads it: Sba
--- owns WHEN a state-based action is checked, not what each one means.
+-- | CR 903.10a / CR 704.6c.
 --
 -- The MAXIMUM over the tally and never its sum, the rule's "by the SAME
--- commander" (CR 702.124d). data/scenarios/commander's "CR 702.124d two
--- partners dealing eleven each kill nobody" is the proof.
+-- commander" (data/scenarios/commander's "CR 702.124d two partners dealing
+-- eleven each kill nobody").
 --
--- CR 903.12h removes the rule outright in a Brawl game, so the option is tested
--- before the tally. The tally itself is still kept, so a card that reads it
--- still can.
+-- CR 903.12h removes the rule outright in a Brawl game. The tally itself is
+-- still kept, so a card that reads it still can.
 lethalDamage :: PlayerId.PlayerId -> GameState.GameState -> Bool
 lethalDamage pid gs
   | GameSettings.brawl (MatchScope.settings (GameState.match gs)) = False
@@ -491,47 +436,30 @@ lethalDamage pid gs
       Nothing -> False
       Just player -> Foldable.any (>= 21) (Map.elems (Player.commanderDamage player))
 
--- | CR 903.8: how many times over `pid` owes the commander tax to cast `oid` --
--- the previous times they cast it from the command zone this game.
--- Parun.Engine.Cost.commanderTax says what each one costs.
---
--- Zero when the object is not a commander, when its owner is not the caster, or
--- when it has never been cast from there -- so every ordinary spell in every
--- ordinary game gets 0 and the tax costs nothing to ask about.
+-- | CR 903.8: how many times over `pid` owes the commander tax to cast `oid`.
 taxedCasts :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 taxedCasts pid oid gs
   | not (canCastFromCommandZone pid oid gs) = 0
-  -- Rule 903.8 taxes casting it FROM THE COMMAND ZONE, so the object has to be
-  -- there NOW. Without this the tax would follow the card everywhere: a commander
-  -- returned to its owner's hand and cast from there is cast for its printed cost,
-  -- and so is one flickered back onto the battlefield. It also keeps every
-  -- ACTIVATED ability off the tax, since Parun.Engine.Cost.total is asked about
-  -- those too and a commander on the battlefield is not in the command zone.
+  -- The object has to be in the command zone NOW, or the tax would follow a
+  -- commander cast from its owner's hand. Parun.Engine.Cost.total asks this about
+  -- ACTIVATED abilities too, which a commander on the battlefield owes no tax on.
   | not (Set.member oid (GameState.command gs)) = 0
-  -- CR 702.124d: "when casting a commander with partner, ignore how many times
-  -- your other commander has been cast", so the count is the one kept against
-  -- THIS designation, the only one a card in the command zone has.
+  -- CR 702.124d: the count is the one kept against THIS designation, the only one
+  -- a card in the command zone has.
   | otherwise = Foldable.sum (fmap (\(_, identity) -> castCount pid identity gs) (commanderCardsOf oid gs))
 
--- | CR 903.8's permission half: may this player cast this object from the command
--- zone? Only its OWNER may, and only if it is a commander -- rule 903.8 says "a
--- player may cast a commander they own from the command zone", and nothing else
--- in the pool is castable from there at all.
+-- | CR 903.8's permission half: only a commander's OWNER may.
 canCastFromCommandZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canCastFromCommandZone pid oid gs =
   isCommander oid gs && fmap Object.owner (Game.lookupObject oid gs) == Just pid
 
--- | CR 903.8's "each previous time the player casting it has cast IT from the
--- command zone that game", asked of one designation: CR 702.124d has a partner deck's other
--- commander ignore this one's casts.
+-- | CR 903.8, asked of one designation (CR 702.124d).
 castCount :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameState -> Natural.Type.Natural
 castCount pid identity gs =
   maybe 0 (Map.findWithDefault 0 identity . Player.commanderCasts) (Map.lookup pid (GameState.players gs))
 
--- | CR 903.8: how many times the commander this object is has been cast from
--- the command zone this game, the cast in progress included once recorded;
--- 0 for an object that is no commander. Summed over every player's tally,
--- though only the owner can cast it from there.
+-- | CR 903.8, the cast in progress included once recorded. Summed over every
+-- player's tally, though only the owner can cast it from there.
 timesCastFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 timesCastFromCommandZone oid gs = Foldable.sum $ do
   (_, identity) <- commanderCardsOf oid gs
@@ -545,31 +473,20 @@ timesCastFromCommandZone oid gs = Foldable.sum $ do
 -- keeps a declining owner from being asked again. The watermark is
 -- TurnRegisters.damageScannedThrough, which is not a damage-only mark despite
 -- its name: it is how far the STATE-BASED ACTION CHECK has consumed the event
--- log, the boundary CR 704.5h reads too.
+-- log.
 --
--- Keyed off the move's ARRIVALS, because those are the incarnations now sitting
--- in the graveyard; ZoneChange.departed named the one that left the battlefield
--- and no longer exists.
---
--- Moved.arrivals and not ZoneChange.object alone: a melded permanent's
--- departure puts TWO cards into the zone (CR 713.8), and the commander may be
--- either. CR 903.9c governs only the CR 903.9b replacement. `isCommander` then
--- keeps exactly the commander card.
---
--- NOT a replacement effect but a state-based action, so it is classified in
--- Parun.Engine.Sba. Its sibling CR 903.9b -- hand and library, which IS a
--- replacement -- is `commandZoneOffer` below, asked from the zone-change
--- funnel.
+-- Keyed off Moved.arrivals: the object ZoneChange.departed names no longer
+-- exists, and ZoneChange.object alone misses one of the TWO cards a melded
+-- permanent's departure puts into the zone (CR 713.8). CR 903.9c governs only
+-- the CR 903.9b replacement, `commandZoneOffer` below.
 --
 -- GameEvent.ArrivedUnseen too: CR 702.26n's exile of a phased-out commander
 -- records no Moved (CR 702.26b), but the card arriving in exile is a new,
--- phased-in object (CR 400.7) that CR 903.9a asks about all the same.
--- data/scenarios/commander/cr-903-9a-a-phased-out-commander-exiled-by-a-departure-is-offered-the-command-zone.json
--- is the proof.
+-- phased-in object (CR 400.7) that CR 903.9a asks about all the same
+-- (data/scenarios/commander/cr-903-9a-a-phased-out-commander-exiled-by-a-departure-is-offered-the-command-zone.json).
 --
--- Takes the unscanned events rather than reading them off the state, which
--- keeps this module free of Parun.Engine.Event.Core: that module imports this
--- one for rule 903.9b's half.
+-- Takes the unscanned events rather than reading them off the state, because
+-- Parun.Engine.Event.Record, which reads them, imports this module.
 returnable :: [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 returnable events gs =
   let arrivals = Foldable.concatMap arrivalsOf events
@@ -586,23 +503,20 @@ returnable events gs =
         _ -> Nothing
    in Maybe.mapMaybe offer (ListUtils.nubOrd arrivals)
 
--- | CR 903.9b's CONDITION half -- the owner to ask, or Nothing when the rule
--- has nothing to say about this move.
+-- | CR 903.9b's CONDITION half: the owner to ask.
 -- Parun.Engine.Event.CommandZone.offerCommandZone is the question, and reads CR
 -- 903.9c's melded or merged commander.
 --
 -- Asked of ZoneChange.departed, the id that still exists: the proposed event
--- has not moved anything yet. `returnable` above takes the opposite id because
--- rule 903.9a asks about an object that has ALREADY arrived.
+-- has not moved anything yet.
 --
 -- No owner check on the destination: an object headed for any hand or library
 -- goes to its OWNER's (CR 400.3).
 --
 -- CR 903.9b's exception to CR 614.5 needs nothing here: this is asked once per
 -- proposed zone change, and CR 608.2f's batch reaches the funnel one member at
--- a time, in its owners' turn order (Event.inAskingOrder). Proved, over
--- Evacuation, by
--- data/scenarios/commander/cr-903-9b-the-offer-applies-once-per-commander-in-the-same-event.json.
+-- a time, in its owners' turn order (Event.inAskingOrder)
+-- (data/scenarios/commander/cr-903-9b-the-offer-applies-once-per-commander-in-the-same-event.json).
 commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
   | Foldable.notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
@@ -613,10 +527,8 @@ commandZoneOffer zc gs
 -- Parun.Engine.Cast only when the spell left the COMMAND ZONE.
 --
 -- Counted against THIS commander (CR 702.124d), which is why it takes an object
--- rather than the player alone. The object is the SPELL on the stack (CR
--- 601.2a): the designation is the card's identity, which Object.newIncarnation
--- keeps across CR 400.7, so the spell answers `commanderCardsOf` as the card in
--- the command zone did.
+-- rather than the player alone: the SPELL on the stack (CR 601.2a), whose
+-- identity Object.newIncarnation kept across CR 400.7.
 recordCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordCast pid oid gs =
   let count p (_, identity) = p {Player.commanderCasts = Map.insertWith (+) identity 1 (Player.commanderCasts p)}

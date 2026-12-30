@@ -5,8 +5,7 @@
 -- confine it to a card type they choose, or untap a permanent in another
 -- player's untap step. No layer of Parun.Engine.Projection rewrites them.
 --
--- The only reader of Parun.Types.UntapRestriction. Its caller asks for a set of
--- ids and never learns which card produced it.
+-- Its caller asks for a set of ids and never learns which card produced it.
 --
 -- Every hold but one names the untap step's turn-based action and nothing else,
 -- so an Effect.Untap during the turn (CR 701.26b) is untouched by it.
@@ -48,14 +47,13 @@ import qualified Parun.Types.UntapScope as UntapScope
 
 -- CR 502.3 with CR 101.2: each restriction in force right now over
 -- `candidates`, by its `hold`, with the candidates it names. One entry per
--- restriction rather than a union, because a cap counts its own set: Static Orb
--- and Winter Orb each hold, neither adding to the other.
+-- restriction rather than a union, because a cap counts its own set.
 --
--- Parun.Engine.ObjectRestriction.restricted's body, gate for gate: CR 305.7's
+-- Parun.Engine.ObjectRestriction.restrictedWhere's body, gate for gate: CR 305.7's
 -- and CR 613.1f's ability losses are asked of the source, CR 612.1's word swap
--- is applied to its affected set, and CR 613.11 is why the set is read against
--- the full projection. CR 611.3a's "as long as" (`while`) is asked once per
--- restriction, with the same word swap. `pcs` is `gs`'s whole-board projection.
+-- is applied to its affected set and to CR 611.3a's "as long as" (`while`), and
+-- CR 613.11 is why the set is read against the full projection. `pcs` is `gs`'s
+-- whole-board projection.
 gathered :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
 gathered pcs candidates gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -77,7 +75,6 @@ gathered pcs candidates gs =
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs) of
-        -- Every permanent in almost every game.
         [] -> []
         restrictions ->
           if Projection.liveAfterLayers anySetter source gs
@@ -96,8 +93,8 @@ gathered pcs candidates gs =
       -- CR 502.3: the step is every active player's (CR 805.4), so it is in
       -- the relation only when each of them is. "Each other player's" is then
       -- never a step its controller shares, "each opponent's" never a
-      -- teammate's (CR 102.3), and "each player's" (Horizon Boughs, whose
-      -- planar controller is active, CR 901.6) every step.
+      -- teammate's (CR 102.3), and "each player's" (a plane's, whose controller
+      -- is active, CR 901.6) every step.
       othersStep source restriction = case UntapRestriction.hold restriction of
         UntapHold.DuringOthersSteps relation ->
           maybe
@@ -111,15 +108,12 @@ gathered pcs candidates gs =
              in [(UntapRestriction.hold restriction, Set.fromList (filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates))]
         | otherwise = []
       -- CR 611.2b: a stored row is in force from the moment its window opens
-      -- (Expiry.begun) until Expiry's sweep drops it. Every one is a "can't":
-      -- of the untap step's untap, or of every untap (Spider-Woman, Secret
-      -- Agent; CR 701.26b).
+      -- (Expiry.begun) until Expiry's sweep drops it.
       stored scope = RestrictedCreatures.prohibited (Prohibition.Untap scope) candidates gs
-      -- CR 114.4: an emblem's abilities function in the command zone (Teferi,
-      -- Who Slows the Sunset's). CombatRestriction.gathered's command-zone
-      -- branch, gate for gate: CR 113.6p's list rather than the whole zone, and
-      -- no liveness gate or CR 612.1 word swap, nothing in the pool reaching an
-      -- object there.
+      -- CR 114.4: an emblem's abilities function in the command zone.
+      -- CombatRestriction.gathered's command-zone branch, gate for gate: CR
+      -- 113.6p's list rather than the whole zone, and no liveness gate or CR
+      -- 612.1 word swap, nothing in the pool reaching an object there.
       fromCommandZone source
         | Vanguard.functionsFromCommandZone source gs = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
@@ -158,9 +152,7 @@ settle caps elective offered chosen =
    in Foldable.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
 
 -- CR 701.26b with CR 101.2: does an effect in force say `oid` can't become
--- untapped (UntapHold.Never: Blossombind, a stored row's
--- UntapScope.AnyUntap, or a stun counter that can't be removed)? Asked by
--- Parun.Engine.Event's untap funnel, so the untap step, Effect.Untap and CR
--- 107.6's untap symbol all see it.
+-- untapped? Asked by Parun.Engine.Event's untap funnel, so the untap step,
+-- Effect.Untap and CR 107.6's untap symbol all see it.
 cantBecomeUntapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBecomeUntapped oid gs = Foldable.any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered (Projection.projectAll gs) [oid] gs)

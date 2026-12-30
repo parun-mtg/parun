@@ -6239,7 +6239,7 @@ ownPowerToughnessOffends card =
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
 -- Parun.Engine.PlayerEffect's spending functions end early, on a stored player
 -- effect castUse, manaCostUse or adaptUse answers for, and a delayed trigger's
--- firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it would
+-- firing (CR 603.7b, Parun.Engine.Expiry.usesLeft). Anywhere else it would
 -- last until cleanup, so it offends. Counted against the ENCODED face, so a
 -- carrier cardAuthoredEffects misses is an offence rather than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool

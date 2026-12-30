@@ -30,9 +30,7 @@ import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
--- CR 702.95c / 702.95d: pair `one` with `other` under `under`, unless either is
--- no longer a creature on the battlefield under that player's control, or
--- either is already paired. A failure writes nothing at all rather than half a
+-- CR 702.95c / 702.95d. A failure writes nothing at all rather than half a
 -- pairing. A no-op for an id naming nothing, and for `one == other`.
 --
 -- The triggers' intervening "if" (CR 603.4) already asks the `paired` test; it
@@ -53,24 +51,18 @@ pair under one other gs =
         else gs {GameState.objects = mark other one (mark one other (GameState.objects gs))}
 
 -- CR 702.95b read backwards: drop this permanent's half of a pairing. Only ever
--- CLEARS, Parun.Engine.Ring.endOnControlChange's posture -- no rule restores a
--- pairing that CR 702.95e, or a phasing out, has ended.
+-- CLEARS: no rule restores a pairing that has ended.
 unpair :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 
--- CR 702.95e: a paired creature becomes unpaired when another player gains
--- control of either, when either stops being a creature, or when either leaves
--- the battlefield. Reports whether it acted, so that what runs it loops again
--- (CR 704.3).
---
--- The scenario
--- cr-702-95e-solar-tide-spares-the-druids-familiar-its-first-instruction-unpaired
--- proves a pairing ends between two instructions of one resolution.
+-- CR 702.95e, between two instructions of one resolution too
+-- (cr-702-95e-solar-tide-spares-the-druids-familiar-its-first-instruction-unpaired).
+-- Reports whether it acted, so that what runs it loops again (CR 704.3).
 --
 -- "Another player gains control" is a comparison against `under`, the seat the
 -- pairing was made under, and not against the partner's controller: an effect
--- that takes BOTH creatures at once (Insurrection) leaves the two controllers
--- equal and the pairing ended.
+-- that takes BOTH creatures at once leaves the two controllers equal and the
+-- pairing ended.
 --
 -- The leaver arrives unpaired by Object.newIncarnation (CR 400.7); this clears
 -- the row of the creature left behind. The projection is forced only if any

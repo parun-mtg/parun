@@ -86,6 +86,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -1157,7 +1158,7 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
           -- Expiry.arm reporting that a printed one never STARTED (CR 611.2b).
           let (kind, holders) = case boon of
                 Nothing -> (DelayedKind.Ordinary, Just (Resolution.controller resolution))
-                Just ref -> (DelayedKind.OneTimeBoon, Common.oneSeat resolution gs ref)
+                Just (Boon.MkBoon ref uses) -> (DelayedKind.Boon uses, Common.oneSeat resolution gs ref)
               -- CR 113.2c / 707.9a: "this ability" is the one resolving, in
               -- what the entry can arm by name too.
               settling = Common.settlingThisAbility (Resolution.resolving resolution) gs
