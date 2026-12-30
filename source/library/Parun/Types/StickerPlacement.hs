@@ -11,8 +11,7 @@ data StickerPlacement = MkStickerPlacement
   { sticker :: StickerRef.StickerRef,
     -- | CR 613.7k.
     timestamp :: Timestamp.Timestamp,
-    -- | CR 123.6b-c: a name sticker's position, the number of words before it
-    -- as it was placed; Nothing for the other kinds.
+    -- | CR 123.6b-c: how many words precede a name sticker as placed; Nothing for the other kinds.
     position :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

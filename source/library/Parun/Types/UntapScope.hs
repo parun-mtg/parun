@@ -7,8 +7,7 @@ module Parun.Types.UntapScope where
 data UntapScope
   = -- | Only the untap during its controller's untap step (CR 502.3).
     UntapStep
-  | -- | Every untap in the step the prohibition's duration names, whoever
-    -- controls the permanent (Blinding Beam): CR 502.3's and Seedborn Muse's.
+  | -- | CR 502.3: every untap in the step the duration names, whoever controls the permanent.
     WholeUntapStep
   | -- | Every untap, by any means (CR 101.2, 701.26b).
     AnyUntap

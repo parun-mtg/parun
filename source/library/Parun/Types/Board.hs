@@ -27,8 +27,7 @@ data Board = MkBoard
     crowns :: Map.Map Crown.Crown Label.Label,
     -- | CR 727.1: the seat that has the initiative.
     initiative :: Maybe Label.Label,
-    -- | CR 806.2b: the attack option the game uses; Nothing is CR 507.1's
-    -- choice among every opponent.
+    -- | CR 806.2b: the attack option the game uses; Nothing is CR 507.1's choice of any opponent.
     attackOption :: Maybe AttackOption.AttackOption,
     -- | CR 903.12a: whether the game is Brawl.
     brawl :: Bool,

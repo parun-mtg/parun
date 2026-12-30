@@ -11,7 +11,6 @@ data ShownCards
     TopOfLibrary
   | -- | CR 708.5: each face-down creature the player controls.
     FaceDownCreatures
-  | -- | CR 406.3 / 607.2a: each card the player owns that the source's own
-    -- abilities exiled (Grimoire Thief).
+  | -- | CR 406.3 / 607.2a: each card the player owns that the source's own abilities exiled.
     ExiledWithSource
   deriving (Bounded, Enum, Eq, Ord, Show)

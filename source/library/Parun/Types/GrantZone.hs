@@ -9,7 +9,6 @@ data GrantZone
     Exile
   | -- | CR 404: Jace, Telepath Unbound's "from your graveyard".
     Graveyard
-  | -- | CR 701.17c: whichever public zone a milled card moved to -- Ark of
-    -- Hunger's "mill a card. You may play that card".
+  | -- | CR 701.17c: whichever public zone a milled card moved to.
     AnyPublic
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -9,26 +9,18 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | The payload of Parun.Types.ReplacementEffect's DrawR arm: whose card draws
--- are intercepted (CR 121.6 / 614.11), which spell or ability's draws (CR
--- 609.1), and what happens instead. No amount: CR 121.2 has broken every
--- instruction into individual draws before a replacement sees one.
+-- are intercepted (CR 121.6 / 614.11), which spell or ability's (CR 609.1), and
+-- what happens instead. No amount: a replacement sees individual draws
+-- (CR 121.2).
 data DrawR effect = MkDrawR
   { whose :: ControllerRelation.ControllerRelation,
-    -- | CR 504.1 / 614.1a: Chains of Mephistopheles' "except the first one they
-    -- draw in each of their draw steps" -- the row does not apply to the
-    -- drawer's own Parun.Types.DrawKind TurnBased draw.
+    -- | CR 504.1 / 614.1a: skips the drawer's own Parun.Types.DrawKind TurnBased draw.
     exceptFirstInDrawStep :: Bool,
-    -- | CR 614.1a: Reed Richards, Smartest Man's "the first time you would draw
-    -- a card each turn", spent by any draw of the drawer's this turn that
-    -- `exceptFirstInDrawStep` does not except.
+    -- | CR 614.1a: only the first draw each turn, one `exceptFirstInDrawStep` excepts not counting.
     firstEachTurn :: Bool,
-    -- | CR 702.29a: Just narrows the draw to one an ability a keyword of this
-    -- family represents causes (Unpredictable Cyclone's "a cycling ability");
-    -- Nothing admits any draw, caused or not.
+    -- | CR 702.29a: the keyword family whose ability must cause the draw; Nothing admits any.
     sourceKeyword :: Maybe KeywordFamily.KeywordFamily,
-    -- | CR 113.7: Just narrows the draw to one caused by a spell or ability
-    -- whose source the Filter admits, read off its last known information
-    -- (Unpredictable Cyclone's "of another nonland card"); Nothing admits any.
+    -- | CR 113.7: what the causing object's source must match, as last known; Nothing admits any.
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword),
     rewrite :: DrawRewrite.DrawRewrite effect
   }

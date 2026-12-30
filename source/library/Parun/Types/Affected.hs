@@ -11,71 +11,40 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | What a continuous effect applies to. CR 611.2c: a resolution effect's set
--- is LOCKED when it begins (TheseObjects), so a creature that left and returned
--- is a new id the effect no longer names, unless
--- Parun.Engine.Event.Carry.perpetuate re-anchors it (Alchemy's "perpetually",
--- CR 713.8c's two). Every other arm is DYNAMIC, re-derived each projection: a
--- static ability's set, and a resolution effect's that modifies no
--- characteristic and no controller (The Kingpin of Crime).
+-- is LOCKED when it begins (TheseObjects), unless
+-- Parun.Engine.Event.Carry.perpetuate re-anchors it. Every other arm is
+-- DYNAMIC, re-derived each projection: a static ability's set, and a resolution
+-- effect's that modifies no characteristic and no controller.
 --
--- The one crossing is StaticAbility.lingers:
--- Parun.Engine.Projection.frozenStaticParts resolves a dynamic set to a
--- TheseObjects as the permanent leaves
+-- A StaticAbility.lingers set is the one crossing, fixed as its permanent
+-- leaves
 -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
 data Affected
   = -- | CR 611.2c: a fixed id set, NOT a predicate.
     TheseObjects (Set.Set ObjectId.ObjectId)
-  | -- | Dynamic: any object matching the Filter, re-derived each projection
-    -- against the PARTIAL projection accumulated so far, so it reads each axis as
-    -- of whichever layers have already applied (CR 613) -- a layer-4 type change
-    -- is visible to a later layer. A card's own "each other" text is
-    -- Filter.Not Filter.IsSource inside the Filter rather than a separate field.
+  | -- | CR 613: any object matching, read each projection against the PARTIAL projection so far.
     Matching (Filter.Filter Keyword.Keyword)
-  | -- | Matching, without the battlefield gate: every matching OBJECT in every
-    -- zone -- Painter's Servant's "all cards that aren't on the battlefield,
-    -- spells, and permanents". A separate arm because Bad Moon's "black
-    -- creatures get +1/+1" must not reach a creature card in a graveyard.
+  | -- | Matching without the battlefield gate: every matching OBJECT in every zone (CR 109.1).
     --
-    -- A card scoped to fewer kinds of thing says so in its Filter: Painter's
-    -- writes Not (Or [IsAbility, IsEmblem]) (CR 109.1), and Parun.ColorSpec's
-    -- Koth and Synthetic Prismatic Silence cases prove each exclusion.
-    -- Parun.ProjectionSpec's Maskwood Nexus pair proves the reach inside the CR
-    -- 613 fold.
+    -- Abilities and emblems too, so a card scoped to fewer kinds of thing
+    -- excludes them in its Filter (Parun.ColorSpec, Parun.ProjectionSpec).
     MatchingAnywhere (Filter.Filter Keyword.Keyword)
-  | -- | Matching with the battlefield gate INVERTED: any object matching the
-    -- Filter in any other zone, the stack included -- Teferi, Mage of Zhalfir's
-    -- "creature cards you own that aren't on the battlefield". Maskwood Nexus,
-    -- which prints the same words beside "creatures you control", is one
-    -- MatchingAnywhere.
+  | -- | Matching in every zone but the battlefield, the stack included.
     --
-    -- Given an ordinal, only the spell that is, or is being cast as, the turn's
-    -- nth cast matching the Filter, on a turn the scope admits, as
-    -- Parun.Types.CostModifier.onlyNth reads (TARDIS Bay).
-    --
-    -- Given an amount, the number the Filter's EnclosingAmount operand compares
-    -- against, read for the SOURCE at each projection (CR 611.3a; Abaddon the
-    -- Despoiler).
+    -- Given an ordinal, only the turn's nth matching cast, on a turn the scope
+    -- admits. The amount is what the Filter's EnclosingAmount compares against,
+    -- read for the SOURCE at each projection (CR 611.3a).
     MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal) (Maybe Quantity.Quantity)
-  | -- | CR 303.4m: the object this ability's SOURCE is attached to --
-    -- "enchanted creature" -- and EMPTY when it is unattached, re-derived from
-    -- the source's own state.
+  | -- | CR 303.4m: the object this ability's SOURCE is attached to; EMPTY when it is unattached.
     --
-    -- An Aura's "enchanted [object]" is this bare atom whatever its object
-    -- names, its enchant ability carrying the word's narrowing. "Equipped
-    -- creature" and "fortified land" ARE typed (CR 301.5f, 301.6): @Matching
-    -- (And [HasCardType Creature, HasAttached IsSource])@ -- unless the ability
-    -- also changes control, name or text, whose set is asked below layer 4 (CR
-    -- 613.6), before a host is a creature by a type change, so it is this bare
-    -- atom (Psychic Paper). Parun.FilterPositionLintSpec's
-    -- earlyTypedHostOffends keeps the typed form out of such an ability.
+    -- "Equipped creature" and "fortified land" are a typed Matching instead
+    -- (CR 301.5f, 301.6), unless the ability also changes control, name or
+    -- text, whose set is asked below layer 4 (CR 613.6).
     --
-    -- Proven by data/scenarios/aura's "CR 613.1b/704.5m Control Magic keeps a
-    -- crewed Vehicle and loses it the instant the crew wears off".
+    -- (Parun.FilterPositionLintSpec, data/scenarios/aura)
     Attached
-  | -- | CR 303.4b / 303.4m: the objects matching the Filter that the ENCHANTED
-    -- PLAYER controls -- Curse of Death's Hold's "creatures enchanted player
-    -- controls". EMPTY when the source is unattached or attached to an object.
+  | -- | CR 303.4b / 303.4m: the matching objects the ENCHANTED PLAYER controls; EMPTY without one.
     AttachedPlayerControls (Filter.Filter Keyword.Keyword)
-  | -- | CR 611.3d: the card the source's own permission was used for, for this long (Serra Paragon).
+  | -- | CR 611.3d: the card the source's own permission was used for, for this long.
     PlayedThisWay Duration.Duration
   deriving (Eq, Ord, Show)

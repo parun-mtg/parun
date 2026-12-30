@@ -11,17 +11,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- of a quality as a spell or ability resolves, and whose choice it is.
 data ChooseQuality = MkChooseQuality
   { quality :: ChosenQuality.ChosenQuality Keyword.Keyword,
-    -- | CR 607.2d: whether another ability of the source refers to the choice
-    -- (Shapeshifter's "the last chosen number"), or a later resolution of this
-    -- one does (The Toymaker's Trap's "that hasn't been chosen"), which then
-    -- stands until the next one. Otherwise it is the resolving ability's own "of your choice"
-    -- and ends with the resolution (Distorting Lens).
+    -- | CR 607.2d: kept for a linked ability or a later resolution, or else ends with this one.
     linked :: Bool,
-    -- | A secret choice (A Killer Among Us's ruling): the chooser is
-    -- recorded on the source (PlayerChoice.SecretChooser), so that only they
-    -- can reveal it (CostComponent.RevealSecretChoice, GuessSubject.SecretNumber). EachPlayer's are each
-    -- hidden from the other choosers until all have chosen, then revealed at once
-    -- (Menacing Ogre, Expert-Level Safe, Prisoner's Dilemma).
+    -- | Secret: its SecretChooser alone can reveal it; EachPlayer's are revealed once all chose.
     secret :: Bool,
     -- | Whose choice it is.
     --
@@ -30,8 +22,7 @@ data ChooseQuality = MkChooseQuality
     -- first or Distinct; a Distinct word in secret; or a number in the
     -- open. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser,
-    -- | CR 205.3m: confines a choice of a subtype to those the objects in that
-    -- slot have (Volo's Journal's "one of its creature types").
+    -- | CR 205.3m: confines a subtype choice to those the objects in that slot have.
     --
     -- Unprinted: beside any other quality. Parun.Codec.ChooseQuality refuses it.
     among :: Maybe SlotName.SlotName

@@ -41,295 +41,137 @@ import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
 
--- | Continuous-effect specifications, classified by layer, distinct from
--- Effect. Within the RULES CORE, Parun.Engine.Projection is the sole module
--- that may case on a constructor. GainAbility carries a whole open-half
--- ability, and nothing cases on that beyond CR 113.3's ability KIND.
---
--- Parametric in `ability` for GainAbility's sake: naming an ability here would
--- be a module cycle, an ActivatedAbility carrying Effects and
--- Parun.Types.Effect carrying these. Parun.Types.GrantedAbility ties the knot.
+-- | Continuous-effect specifications, classified by layer. `ability` is always
+-- Parun.Types.GrantedAbility: naming it here would be a module cycle.
 data Modification ability
-  = GainKeyword Keyword.Keyword -- layer 6 (Serpent's Gift)
-  | -- | layer 6, CR 613.1f / CR 202.1a: this object gains the keyword, priced at
-    -- its own mana cost (Varolz, the Scar-Striped's scavenge), or at its mana
-    -- value where the payload says so.
+  = GainKeyword Keyword.Keyword -- layer 6
+  | -- | Layer 6, CR 613.1f / CR 202.1a: gains the keyword, priced at its own mana cost or value.
     GainKeywordAtManaCost CostKeyword.CostKeyword
-  | -- | Layer 6, CR 613.1f / CR 702.5a: this object gains an enchant ability --
-    -- "becomes an Aura enchantment WITH ENCHANT CREATURE".
+  | -- | Layer 6, CR 613.1f / CR 702.5a: gains an enchant ability beside any it has (CR 702.5c).
     --
-    -- A whole TargetSlot, Parun.Types.Face.enchant's shape, since CR 702.5d's
-    -- enchant-player Auras need the Pool axis. APPENDED to the printed
-    -- instances (CR 702.5c, Parun.Engine.Card.foldEnchant), which keeps a
-    -- granted one off the copiable values (CR 707.2).
-    --
-    -- Its Filter is judged against the same context a printed enchant's is
-    -- (Parun.Engine.Target.admittedGiven): IsBound and Shares Name Bound answer
-    -- False where the announcement bound nothing, but ControllerRelatesToBound
-    -- widens instead, so Parun.CardSpec's Framing keeps that one out of both
-    -- slots.
+    -- With no announcement to bind, ControllerRelatesToBound widens its filter;
+    -- Parun.CardSpec's Framing keeps that out.
     GainEnchant TargetSlot.TargetSlot
-  | -- | layer 6, CR 613.1f / CR 702.5a: this object loses every enchant instance
-    -- equal to this one (Animate Dead's "loses 'enchant creature card in a
-    -- graveyard'").
+  | -- | Layer 6, CR 613.1f / CR 702.5a: loses every enchant instance equal to this one.
     LoseEnchant TargetSlot.TargetSlot
-  | -- | layer 6, CR 613.1f / 601.3: this object gains a permission to be cast
-    -- (a granted Panglacial Wurm clause).
+  | -- | Layer 6, CR 613.1f / 601.3: gains a permission to be cast.
     GainCastingPermission CastingPermission.CastingPermission
-  | -- | Layer 6, CR 613.1f: this object gains a whole quoted ability, authored
-    -- on the granting card (Presence of Gond) or stored by a resolution through
-    -- Parun.Types.ModifyTarget (Retraction Helix).
-    --
-    -- It becomes an ability OF THE RECEIVING OBJECT: that object is its source
-    -- (CR 113.7), and that object's controller activates it (CR 303.4e, 602.2)
-    -- or controls the trigger (CR 603.3a). The granting permanent supplies only
-    -- the text, the timestamp (CR 613.7a), and its id to a cost, an effect or a
-    -- condition naming it (Binding.grantingPermanent).
-    --
-    -- One arm rather than one per ability kind, which would need a type
-    -- variable apiece at every position; the sum is Parun.Types.GrantedAbility.
+  | -- | Layer 6, CR 613.1f: gains a whole quoted ability, the gaining object its source (CR 113.7).
     GainAbility ability
-  | -- | Layer 6, CR 613.1f / 702.165a: this object gains the non-backup
-    -- abilities of THIS effect's SOURCE, the grant backup's minted trigger
-    -- makes. The payload is the keywords the card prints ABOVE the backup line
-    -- (Parun.Types.Backup's printedAbove), which "printed below this one" keeps
-    -- out.
+  | -- | Layer 6, CR 613.1f / 702.165a: gains the source's abilities below backup, so not these.
     --
-    -- EXPANDED AS THE ABILITY RESOLVES, by Parun.Engine.Resolve.Effect's
-    -- ModifyTarget arm, into one GainKeyword or GainAbility per ability the
-    -- source's COPIABLE characteristics (CR 707.2) carried as the ability was
-    -- put on the stack (CR 702.165d, Parun.Engine.Engine's placeBorne). So this
-    -- arm never reaches Parun.Engine.Projection, and the grant outlives the
-    -- source.
-    --
-    -- The copiable values are CR 702.165b and 702.165c together: a copy of a
-    -- card with backup grants what it copied, and an ability an effect gave the
-    -- creature is not granted. Parun.KeywordTriggerSpec's Backup group proves
-    -- both halves.
+    -- Expanded as the ability resolves into one GainKeyword or GainAbility per
+    -- copiable ability (CR 702.165d), so this arm never reaches
+    -- Parun.Engine.Projection (Parun.KeywordTriggerSpec).
     GainAbilitiesOfSource (Set.Set Keyword.Keyword)
-  | -- | layer 6, CR 613.1f / 702.1c: this object gains every keyword the
-    -- designator names that one of the objects named, and matched by the
-    -- Filter, has (Concerted Effort's "the same is true for landwalk, protection").
+  | -- | Layer 6, CR 613.1f / 702.1c: gains each designated keyword one of the named objects has.
     GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)
-  | -- | layer 6, CR 613.1f: this object has each activated ability of each
-    -- card the payload names, in exile (Locus of Enlightenment, Mairsil, the
-    -- Pretender) or atop a library (Conspicuous Snoop), each carrying the
-    -- payload's extra restrictions, and each triggered ability where the
-    -- payload says so (Koh, the Face Stealer).
+  | -- | Layer 6, CR 613.1f: has the activated (and maybe triggered) abilities of each card named.
     GainCardAbilities CardAbilities.CardAbilities
-  | -- | layer 6, CR 613.1f / 702.1d: this object has a keyword's activated
-    -- abilities, recorded as the keyword, that a resolving lend took.
+  | -- | Layer 6, CR 613.1f / 702.1d: has a keyword's activated abilities, as a lend took them.
     GainLentKeyword LentKeyword.LentKeyword
-  | -- | layer 6, CR 613.1f / 123.7a: this object has the abilities printed on
-    -- the ability stickers on each object the Filter matches, read off the
-    -- stickers (Pin Collection, Clandestine Chameleon).
+  | -- | Layer 6, CR 613.1f / 123.7a: has the abilities on each matched object's ability stickers.
     GainAbilitiesOfStickers (Filter.Filter Keyword.Keyword)
-  | -- | layer 6, CR 613.1f: this object loses its abilities of the kind named
-    -- (CR 605.1), every one where none is (Humility; Blood Sun:
-    -- NonManaAbility).
+  | -- | Layer 6, CR 613.1f: loses its abilities of this kind (CR 605.1), every one under Nothing.
     --
     -- Unprinted: losing only the mana abilities; Parun.FilterPositionLintSpec's
     -- "CR 613.1f no card loses only its mana abilities" keeps it out of card
     -- data.
     LoseAllAbilities (Maybe AbilityKind.AbilityKind)
-  | -- | Layer 6, CR 613.1f: this object loses the abilities carrying this name
-    -- -- a Licid's "this creature loses this ability". A NAME and not an index,
-    -- so the removal survives a card whose list of abilities is reordered.
-    --
-    -- It reaches every carrier of a name: an activated, a triggered or a static
-    -- ability, a PrintedReplacement, and the rule and player abilities CR
-    -- 116.2d's ignore names (AffectedUnless.name, PlayerStaticAbility.name,
-    -- ActivationProhibition.name; Projection.namedAbilityRemoval).
+  | -- | Layer 6, CR 613.1f: loses every ability of this name, rule and player abilities included.
     LoseNamedAbility AbilityName.AbilityName
-  | -- | layer 6, CR 613.1f: this object loses this rule-702 keyword -- Sky
-    -- Tether's "loses flying".
-    --
-    -- A WRITTEN Keyword rather than a KeywordFamily, every printing that
-    -- removes a single keyword naming the instance, payload and all; the arm
-    -- below reaches every written instance of a family at once. Protection is
-    -- matched by its quality, not its whole payload
-    -- (Parun.Engine.Keyword.leftAfterLosing).
+  | -- | Layer 6, CR 613.1f: loses this keyword, payload and all; protection, by its quality.
     LoseKeyword Keyword.Keyword
-  | -- | layer 6, CR 613.1f / 702.14a: this object loses every keyword of one
-    -- FAMILY, Hammerheim's "target creature loses all landwalk abilities".
+  | -- | Layer 6, CR 613.1f / 702.14a: loses every keyword of one family.
     --
     -- Unprinted: a removal scoped to every keyword an object has at once, which
     -- names no family. Modular Monstrosity's "loses all keyword abilities" is
     -- the one printing, an Unstable card out of scope.
     LoseKeywordFamily KeywordFamily.KeywordFamily
-  | -- | layer 6, CR 613.1f / 113.11: this object loses this keyword and can't
-    -- have it (Archetype of Courage); a family where CR 702.11d makes the
-    -- variants the ability too (Arcane Lighthouse).
+  | -- | Layer 6, CR 613.1f / 113.11: loses this keyword, or family (CR 702.11d), and can't have it.
     CantHaveKeyword (KeywordDesignator.KeywordDesignator Keyword.Keyword)
-  | SetBasePowerToughness SetBasePowerToughness.SetBasePowerToughness -- layer 7b (Humility 1/1; Opalescence mana value)
-  | ModifyPowerToughness ModifyPowerToughness.ModifyPowerToughness -- layer 7c (Giant Growth +3/+3)
-  | -- | layer 4, CR 305.7: this object's land subtype becomes this one, or gains
-    -- it in addition to its others, as the mode says (Blood Moon -> Mountain,
-    -- Urborg -> Swamp). CR 305.7's ability strip is the Replace mode's alone.
+  | SetBasePowerToughness SetBasePowerToughness.SetBasePowerToughness -- layer 7b
+  | ModifyPowerToughness ModifyPowerToughness.ModifyPowerToughness -- layer 7c
+  | -- | Layer 4, CR 305.7: its land subtype becomes this one, stripping abilities, or it gains it.
     LandSubtype ChangeMode.ChangeMode Subtype.Subtype
-  | -- | layer 4, CR 613.1d / 205.1a / 205.1b: LandSubtype, CreatureSubtype or
-    -- (a planeswalker type) Subtype, as the family says, with the subtype
-    -- chosen for THIS effect's SOURCE (ObjectChoices.subtype), the ordinal
-    -- saying which of its choices (Convincing Mirage, Adaptive Automaton).
-    --
-    -- The family is written rather than read off the choice so that
-    -- Parun.Engine.Projection.setsLandSubtype, CR 305.7's strip, classifies by
-    -- constructor as it does LandSubtype's.
+  | -- | Layer 4, CR 613.1d / 205.1a / 205.1b: sets or adds the source's chosen subtype.
     ChosenSubtype ChoiceOrdinal.ChoiceOrdinal ChangeMode.ChangeMode SubtypeFamily.SubtypeFamily
-  | -- | layer 4, CR 205.1a / 205.1b: this object's creature types become this
-    -- one, or it gains it in addition to them, as the mode says (Turn to Frog ->
-    -- Frog, Life and Limb -> Saproling). Strips no ability and touches no card
-    -- type. A card setting two (Otherworldly Escort's "It's a Spirit Detective")
-    -- lists a Replace, then an InAddition, in one effect.
+  | -- | Layer 4, CR 205.1a / 205.1b: its creature types become this one, or it gains it.
+    --
+    -- An effect setting two lists a Replace, then an InAddition.
     CreatureSubtype ChangeMode.ChangeMode Subtype.Subtype
-  | -- | layer 4, CR 205.1b: this object gains every subtype of the family, as
-    -- the CR lists it: every creature type (Maskwood Nexus), land type (Omo,
-    -- Queen of Vesuva) or nonbasic land type (Planar Nexus). A changeling
-    -- GRANTED (CR 604.3a) becomes this in
-    -- Parun.Engine.Projection.grantedDefiningParts.
+  | -- | Layer 4, CR 205.1b: gains every subtype of the family, as a granted changeling (CR 604.3a).
     AddEverySubtype SubtypeFamily.SubtypeFamily
-  | -- | layer 4, CR 613.1d / CR 205.1a: this object loses every subtype that
-    -- corresponds to the card type (CR 205.3d): "loses all creature types"
-    -- (Nameless Inversion), "lose all land types" (Alpine Moon).
+  | -- | Layer 4, CR 613.1d / CR 205.1a: loses every subtype of this card type (CR 205.3d).
     --
-    -- A removal leaves the card types alone, which data/scenarios/projection's
-    -- "CR 205.1a Nameless Inversion strips the Wall type, and the Wall blocks
-    -- what no Wall may block" proves.
+    -- (data/scenarios/projection/cr-205-1a-nameless-inversion-strips-the-wall-type-and-the-wall.json)
     LoseEverySubtype CardType.CardType
-  | -- | layer 4, CR 613.1d / 205.1a set: this object's creature types become
-    -- those of the card its source exiled LAST among those the filter matches
-    -- (CR 607.2a, 613.7d) -- Duplicant. No such card leaves them alone.
+  | -- | Layer 4, CR 205.1a: takes the creature types of the last match its source exiled, if any.
     SetCreatureSubtypesOfLastCardExiledWith (Filter.Filter Keyword.Keyword)
-  | -- | layer 4, CR 613.1d / 205.1a / 205.1b: LandSubtype and CreatureSubtype
-    -- over the other subtype families, artifact (Ygra, Eater of All),
-    -- enchantment and planeswalker types (CR 205.3g, 205.3h, 205.3j). CR 205.3d
-    -- still refuses a type that corresponds to no card type the object has, so
-    -- a card granting one authors the card type first.
+  | -- | Layer 4, CR 613.1d / 205.1a / 205.1b: sets or adds another card type's subtype.
     --
-    -- Left unrewritten by Parun.Engine.Projection.Rewrite.rewriteModification:
-    -- no printed text changer reaches these families (Scryfall o:"replacing all
-    -- instances of one", 2026-08-22). Parun.EffectLintSpec holds that no
-    -- Subtype or RemoveSubtype carries a land or creature type.
+    -- Never a land or creature type (Parun.EffectLintSpec):
+    -- Parun.Engine.Projection.Rewrite.rewriteModification leaves this alone, no
+    -- printed text changer reaching these families (Scryfall o:"replacing all
+    -- instances of one", 2026-08-22).
     Subtype ChangeMode.ChangeMode Subtype.Subtype
-  | -- | layer 4, CR 613.1d / 205.1a: this object loses this subtype, Subtype's
-    -- families only (Haunted Plate Mail's "no longer an Equipment").
+  | -- | Layer 4, CR 613.1d / 205.1a: loses this subtype, of Subtype's families only.
     RemoveSubtype Subtype.Subtype
-  | -- | layer 4, CR 613.1d / 205.1a / 205.1b: this object's card types become
-    -- this one, or it gains it in addition to them, as the mode says (Song of
-    -- the Dryads -> Land, Opalescence -> Creature). A card that adds two
-    -- authors InAddition twice.
-    --
-    -- The Replace mode alone carries CR 205.1a's consequences: instant and
-    -- sorcery survive it, and a subtype whose family correlates only with a
-    -- card type just removed goes with it (Parun.Engine.Subtype's
-    -- correlatedCardTypes), which is why
-    -- Parun.Engine.Projection.modificationWrites gives that mode Subtypes as
-    -- well as Types.
+  | -- | Layer 4, CR 613.1d / 205.1a / 205.1b: its card types become this one, or it gains it.
     CardType ChangeMode.ChangeMode CardType.CardType
-  | -- | layer 4, CR 613.1d / 205.1a removal: this card type is taken away and
-    -- no other put in its place (CR 702.151b's reconfigure).
-    --
-    -- A subtype correlated only with the removed card type goes with it (an
-    -- attached Rabbit Battery is no longer a Rabbit), and one correlated with a
-    -- card type the object still has stays.
-    -- Parun.Engine.Projection.cardTypesAfter answers for this arm and
-    -- CardType's Replace mode alike.
+  | -- | Layer 4, CR 613.1d / 205.1a: loses this card type, and each subtype that is its alone.
     LoseCardType CardType.CardType
-  | -- | layer 4, CR 613.1d / 205.4b: this object gains a supertype (Leyline of
-    -- Singularity). No ChangeMode, CR 205.4b retaining any other supertypes it
-    -- had.
+  | -- | Layer 4, CR 613.1d / 205.4b: gains a supertype, keeping any others.
     AddSupertype Supertype.Supertype
-  | -- | layer 4, CR 613.1d / 205.4b: this object loses a supertype (Arcum's
-    -- Weathervane's "Target snow land is no longer snow"). The removal beside the
-    -- grant above, and the same rule governs it: the object's OTHER supertypes
-    -- survive, and neither its card types nor its subtypes move.
+  | -- | Layer 4, CR 613.1d / 205.4b: loses a supertype, keeping any others.
     RemoveSupertype Supertype.Supertype
-  | ChangeWord ChangeWord.ChangeWord -- layer 3, CR 612 (Magical Hack, Sleight of Mind: from -> to)
-  | -- | layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source (Swirl the Mists).
+  | ChangeWord ChangeWord.ChangeWord -- layer 3, CR 612
+  | -- | Layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source.
     ChosenColorWord
-  | -- | layer 3, CR 613.1c / 612.5: the two objects in this effect's affected
-    -- set exchange their text boxes (Exchange of Words, Deadpool, Trading
-    -- Card).
+  | -- | Layer 3, CR 613.1c / 612.5: the two objects affected exchange their text boxes.
     --
-    -- NULLARY and MUTUAL: CR 611.2c froze the affected set to exactly two ids,
-    -- so one continuous effect with one timestamp produces both rewrites. What
-    -- each side receives is in ContinuousEffect.textBoxes, taken as it began
-    -- (Parun.Engine.Projection.exchangedTextBoxes).
-    --
-    -- Layer 3 and not layer 1: CR 612.5 replaces the RULES TEXT alone, and
-    -- leaves the copiable values untouched (CR 707.2). The receiver is the
-    -- source of every ability that arrives (CR 113.7), as for GainAbility.
+    -- One effect makes both rewrites, CR 611.2c having frozen the set at two
+    -- ids; ContinuousEffect.textBoxes holds what each side receives, taken as
+    -- it began.
     ExchangeTextBoxes
-  | -- | layer 3, CR 613.1c / 612.7: this object also has the name of every card
-    -- whose face matches the Filter (Spy Kit).
+  | -- | Layer 3, CR 613.1c / 612.7: also has the name of every card whose face matches the filter.
     AddNamesMatching (Filter.Filter Keyword.Keyword)
-  | -- | layer 3, CR 613.1c / 612.6: this object has the full text of the top
-    -- card of a graveyard (Volrath's Shapeshifter).
+  | -- | Layer 3, CR 613.1c / 612.6: has the full text of the top card of a graveyard.
     HasFullText (FullText.FullText ability)
-  | -- | layer 3, CR 612.8: this object has only this name (Witness Protection, Psychic Paper).
+  | -- | Layer 3, CR 612.8: has only this name.
     SetName NameSource.NameSource
-  | -- | layer 3, CR 123.6 / 612.9: a name sticker's word in this object's
-    -- names. Engine-minted (Parun.Engine.Projection.stickerGathered); no card
-    -- authors it.
+  | -- | Layer 3, CR 123.6 / 612.9: a name sticker's word in its names; no card authors it.
     InsertNameWords NameInsertion.NameInsertion
-  | -- | layer 2, CR 613.1b: set this object's controller. The PlayerId is BAKED
-    -- at effect creation (CR 608.2h) by Resolve.applyEffect. Applied only by
-    -- Projection.controllerOf.
+  | -- | Layer 2, CR 613.1b: sets its controller, baked at effect creation (CR 608.2h).
     --
-    -- Runtime-only, but the type does not enforce that: card JSON could author
-    -- one into an Effect.ModifyTarget, so Parun.CardSpec lints the pool against
-    -- it (#199).
+    -- Runtime-only: card JSON could author one, so Parun.CardSpec lints the
+    -- pool against it.
     SetController PlayerId.PlayerId
-  | -- | layer 2, CR 613.1b: this object's controller becomes the controller of
-    -- THIS effect's SOURCE (Control Magic), DERIVED at projection time where
-    -- SetController's PlayerId is baked in. Gaining control of the enchanted
-    -- creature therefore does not gain control of the Aura (CR 303.4e), and
-    -- gaining control of the Aura DOES move the creature.
-    --
-    -- CR 726.5: naming a designation, the controller becomes whoever has it
-    -- instead, and nobody's changes while no one does (Fealty to the Realm).
+  | -- | Layer 2, CR 613.1b: given to the effect's source's controller, or CR 726.5's holder, live.
     SetControllerToSource (Maybe SoleDesignation.SoleDesignation)
-  | -- | layer 5, CR 613.1e / 105.3: this object becomes these colours, replacing
-    -- its colours or in addition to them as the mode says, within the scope. An
-    -- empty set under Replace is "becomes colourless" (CR 105.2c).
+  | -- | Layer 5, CR 613.1e / 105.3: sets or adds these colours; Replace with none is colourless.
     Colors ColorScope.ColorScope ChangeMode.ChangeMode (Set.Set Color.Color)
-  | -- | layer 5, CR 613.1e / 105.3: this object becomes the colour chosen for
-    -- THIS effect's SOURCE (ObjectChoices.colors), replacing its colours or in
-    -- addition to them as the mode says (Shifting Sky, Painter's Servant).
+  | -- | Layer 5, CR 613.1e / 105.3: sets or adds the colour chosen for this effect's source.
     ChosenColor ChangeMode.ChangeMode
-  | -- | layer 7d, CR 613.4d: switch this object's power and toughness. It acts
-    -- on whatever 7a, 7b and 7c already produced, not on the printed box.
-    -- Carries no payload: two applications return the object to normal for free.
+  | -- | Layer 7d, CR 613.4d: switches the power and toughness that 7a, 7b and 7c left.
     SwitchPowerToughness
-  | -- | CR 510.1a: this creature assigns this amount of combat damage rather
-    -- than its power's.
+  | -- | CR 510.1a: assigns this amount of combat damage rather than its power's.
     AssignCombatDamage CombatDamageAmount.CombatDamageAmount
-  | -- | CR 510.1b-c: this creature assigns its combat damage where the
-    -- option says instead, at its controller's choice or regardless.
+  | -- | CR 510.1b-c: assigns its combat damage where the option says, by choice or regardless.
     AssignCombatDamageAs CombatDamageObligation.CombatDamageObligation CombatDamageOption.CombatDamageOption
-  | -- | CR 701.15b: this creature is goaded by this player, baked at resolution
-    -- (CR 608.2h), or by the controller of this effect's source when Nothing.
-    -- Card data writes Nothing; Parun.EffectLintSpec fences the baked seat.
+  | -- | CR 701.15b: goaded by this player; card data writes Nothing, for the source's controller.
     Goaded (Maybe PlayerId.PlayerId)
-  | -- | CR 702.184c / 702.179d: while this object's controller controls it, that
-    -- player has the grant (Tapestry Warden, Gomif, Fast Racer). Self-only, like
-    -- DestructionR: a fact about the controller, not a set of affected permanents.
+  | -- | CR 702.184c / 702.179d: while its controller controls it, that player has the grant.
     GrantsController ControllerGrant.ControllerGrant
-  | -- | CR 613.11: this creature counts toward each named keyword that taps it
-    -- (CR 702.122a, 702.171a, 702.184a), on a permanent matching that keyword's
-    -- filter, as the TapCount says.
+  | -- | CR 613.11: counts toward each named keyword that taps it, on a match, as the TapCount says.
     TapsCounting (Map.Map TapKeyword.TapKeyword (Filter.Filter Keyword.Keyword)) TapCount.TapCount
-  | -- | Alchemy's "intensifies by N" (Static Discharge): add N to the object's
-    -- intensity, which no CR rule names.
+  | -- | Adds N to the object's intensity, which no CR rule names (Static Discharge).
     Intensify Quantity.Quantity
-  | -- | Planeswalkerificate's "its toughness becomes its loyalty", in no CR rule
+  | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
-  | -- | CR 120.6 / 704.5g: lethal damage to this creature is read as the
-    -- LethalDamage says.
+  | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.
     LethalDamage LethalDamage.LethalDamage
-  | -- | CR 607.2e: this permanent notes the mana value of each card put into
-    -- exile (Bell Borca, Spectral Sergeant), read by
-    -- Parun.Engine.Event.Record.noteCards.
+  | -- | CR 607.2e: notes the mana value of each card put into exile.
     NotesExiled
   deriving (Eq, Ord, Show)

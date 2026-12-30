@@ -7,12 +7,12 @@ module Parun.Types.ChoiceOrdinal where
 -- type"), or after every earlier one. A card making one choice reads it as
 -- the First.
 data ChoiceOrdinal
-  = -- | CR 607.2d: the first choice, and a card's only one (Convincing Mirage, Illusionary Terrain).
+  = -- | CR 607.2d: the first choice, and a card's only one.
     First
-  | -- | CR 607.2d: the second choice (Illusionary Terrain, Vision Charm).
+  | -- | CR 607.2d: the second choice.
     Second
-  | -- | CR 607.2d: the third choice (Rite of Ruin).
+  | -- | CR 607.2d: the third choice.
     Third
-  | -- | CR 607.2e: a new choice after every earlier one, and read back as the newest (Long List of the Ents).
+  | -- | CR 607.2e: a new choice after every earlier one, and read back as the newest.
     Latest
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -16,7 +16,7 @@ data DeckRule
     AnyColorIdentity (Filter.Filter Keyword.Keyword)
   | -- | Matching cards' identity may add one colour the deck chooses (CR 903.5e).
     ChosenExtraColor (Filter.Filter Keyword.Keyword)
-  | -- | "Your minimum deck size is reduced by" this many, each copy again (CR 100.2b; Advantageous Proclamation).
+  | -- | "Your minimum deck size is reduced by" this many, each copy again (CR 100.2b).
     MinimumReducedBy Natural.Natural
   | -- | "Your starting deck can't have" matching cards (CR 101.1; Sovereign's Realm).
     NoneMatching (Filter.Filter Keyword.Keyword)

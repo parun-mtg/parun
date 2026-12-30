@@ -11,8 +11,7 @@ import qualified Parun.Types.Keyword as Keyword
 data AttackCompany
   = -- | CR 508.3a: any, or none.
     AnyCompany
-  | -- | CR 506.5 / 506.6: no other creature was declared among those the
-    -- AloneAmong names.
+  | -- | CR 506.5 / 506.6: no other creature was declared among those the AloneAmong names.
     Alone AloneAmong.AloneAmong
   | -- | CR 702.149a: at least one other attacking creature the Filter admits.
     WithAnother (Filter.Filter Keyword.Keyword)

@@ -11,13 +11,11 @@ import qualified Parun.Types.Zone as Zone
 
 -- | The payload of Parun.Types.CostComponent's ExileCardsTotalling arm: exile
 -- objects matching the Filter from the zone, at least `fewest` of them, whose
--- tally compares to the threshold as the Comparison says (Nethergoyf;
--- Fabrication Foundry, whose permanents total an announced X exactly).
+-- tally compares to the threshold as the Comparison says.
 data ExileCardsTotalling keyword = MkExileCardsTotalling
   { threshold :: CostAmount.CostAmount,
     comparison :: Comparison.Comparison,
-    -- | The fewest objects a payment exiles: Fabrication Foundry's "one or
-    -- more", which an exact total of 0 does not otherwise state.
+    -- | The fewest objects a payment exiles, which an exact total of 0 does not state.
     fewest :: Natural.Natural,
     tally :: CardTally.CardTally,
     whichCards :: Filter.Filter keyword,

@@ -23,84 +23,53 @@ import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffec
 import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.Prevention as Prevention
 
--- | CR 611.2: the rows resolutions stored, held whole as GameState.stored. Each
--- kind keeps its own list, in its own order, so a reader of one kind never
--- scans another. Parun.Engine.Stored.traverseRows matches it positionally, so
--- a new kind is a build error there, and through Parun.Types.StoredKind in
--- every sweep and scan that walks every row.
+-- | CR 611.2: the rows resolutions stored, a list for each kind, so a reader of
+-- one kind never scans another. A static ability's effects are re-derived live
+-- and are not here.
 data StoredEffects = MkStoredEffects
-  { -- | CR 611.2: stored continuous effects from resolutions, each with an
-    -- expiry; static-ability effects are re-derived live instead.
+  { -- | CR 611.2: continuous effects, each with an expiry.
     continuousEffects :: [ContinuousEffect.ContinuousEffect Card.Card],
-    -- | CR 613.1a / 611.2: stored copy effects from resolutions that stated a
-    -- duration, each with an expiry. A copy effect stating none is stamped onto
-    -- the object instead (Parun.Engine.Binding.setCopy), which is what has
-    -- nowhere to record an ending.
+    -- | CR 613.1a / 611.2: copy effects with a duration; one with none is stamped on the object.
     copyEffects :: [ActiveCopy.ActiveCopy],
-    -- | CR 614.3 / 615.3: floating replacement effects from resolutions, each
-    -- with an expiry and a use count; static replacement abilities are
-    -- re-derived live instead.
+    -- | CR 614.3 / 615.3: floating replacement effects, each with an expiry and a use count.
     replacements :: [ActiveReplacement.ActiveReplacement],
-    -- | CR 611.1 / 613.11: stored player- and rules-modifying continuous effects
-    -- from resolutions, each with an expiry; printed ones are re-derived live.
+    -- | CR 611.1 / 613.11: player- and rules-modifying effects, each with an expiry.
     playerEffects :: [ActivePlayerEffect.ActivePlayerEffect],
-    -- | CR 509.1c / 613.11: stored blocking requirements from resolutions, each
-    -- with an expiry; printed ones are re-derived live.
+    -- | CR 509.1c / 613.11: blocking requirements, each with an expiry.
     blockRequirements :: [ActiveBlockRequirement.ActiveBlockRequirement],
-    -- | CR 508.1d / 613.11: stored attacking requirements from resolutions, each
-    -- with an expiry; printed ones are re-derived live.
+    -- | CR 508.1d / 613.11: attacking requirements, each with an expiry.
     attackRequirements :: [ActiveAttackRequirement.ActiveAttackRequirement],
-    -- | CR 611.2a / 613.11: stored per-object prohibitions from resolutions,
-    -- each with an expiry; printed ones are re-derived live.
+    -- | CR 611.2a / 613.11: per-object prohibitions, each with an expiry.
     objectProhibitions :: [ActiveObjectProhibition.ActiveObjectProhibition],
-    -- | CR 508.1c / 611.1: stored attacking restrictions from resolutions, each
-    -- with an expiry; printed ones are re-derived live.
+    -- | CR 508.1c / 611.1: attacking restrictions, each with an expiry.
     attackProhibitions :: [ActiveAttackProhibition.ActiveAttackProhibition],
-    -- | CR 509.1b / 611.2c: stored classes of attackers that can't be
-    -- blocked, from resolutions, each with an expiry.
+    -- | CR 509.1b / 611.2c: classes of attackers that can't be blocked, each with an expiry.
     evasions :: [ActiveEvasion.ActiveEvasion],
-    -- | CR 611.2c / 613.11: stored rule permissions over classes of creatures,
-    -- from resolutions, each with an expiry; printed ones are re-derived live.
+    -- | CR 611.2c / 613.11: rule permissions over classes of creatures, each with an expiry.
     ruleWaivers :: [ActiveRuleWaiver.ActiveRuleWaiver],
-    -- | CR 116.2d: the ignores players have paid for, each with an expiry, read
-    -- by Parun.Engine.PlayerEffect.applying.
+    -- | CR 116.2d: the ignores players have paid for, each with an expiry.
     ignoredAbilities :: [IgnoredAbility.IgnoredAbility],
-    -- | CR 116.2c: what a resolution left a player to pay for later, each row
-    -- offered until its expiry.
+    -- | CR 116.2c: what a resolution left a player to pay for later, each with an expiry.
     laterPayments :: [ActiveLaterPayment.ActiveLaterPayment],
-    -- | CR 601.3 / 707.12: the standing permissions to cast a copy of a named
-    -- card (Parun.Types.GrantCopyCast), each spent by the one cast it allows.
+    -- | CR 601.3 / 707.12: permissions to cast a copy of a named card, each spent by one cast.
     copyCasts :: [ActiveCopyCast.ActiveCopyCast],
-    -- CR 603.7: the delayed triggered abilities armed and waiting for their
-    -- trigger events.
+    -- CR 603.7: the delayed triggered abilities waiting for their trigger
+    -- events.
     delayedTriggers :: Seq.Seq DelayedTrigger.DelayedTrigger,
-    -- | CR 615.5: prevention applications whose additional effect has not run
-    -- yet, drained by Resolve.runPreventionRiders before the next state-based
-    -- action check (CR 704.3). Empty at every priority window.
+    -- | CR 615.5: preventions whose additional effect hasn't run; empty at every priority window.
     pendingPreventionRiders :: Seq.Seq Prevention.Prevention,
-    -- | CR 614.1a: the effects a replacement applied in an event's place and
-    -- that have not run yet, drained by Resolve.runReplacementEffects.
+    -- | CR 614.1a: effects applied in an event's place, not yet run; none at a priority window.
     --
-    -- Empty at every priority window because every road that can fill it drains
-    -- it: each road into Parun.Engine.Damage.applyDamage, the state-based
-    -- action pass (Sba.checkOnce, Engine.settlePasses), each resolved
-    -- instruction (Resolve.applyEffectWith), each draw of a sequence
-    -- (Event.drawSeries), and the untap step's turn-based actions
-    -- (Engine.runTurnBasedActions).
+    -- Every road that can fill it must drain it
+    -- (Parun.Engine.Resolve.Effect.runReplacementEffects).
     pendingReplacementEffects :: Seq.Seq PendingReplacementEffect.PendingReplacementEffect,
-    -- | CR 614.10b: the actions a skip put first in the next step, phase or turn
-    -- to actually occur (PhaseRewrite.MaySkipFor), drained by
-    -- Parun.Engine.Engine.startStep as that step begins.
+    -- | CR 614.10b: the actions a skip put first in the next step, phase or turn to occur.
     pendingSkipEffects :: Seq.Seq PendingSkipEffect.PendingSkipEffect,
-    -- | CR 614.1c: as-enters rewrites whose effects, or CR 508.4 entry into
-    -- combat, have not run yet. An EntryRun.AsEnters rewrite's effects drain
-    -- as it applies (Parun.Engine.Event.Entry.runEntryEffectNow, CR 616.1f),
-    -- or after each member of a batch moving onto the battlefield
-    -- (Settle.entryEffects, CR 616.1g); the rest once no event is open, as
-    -- the instruction that entered the permanent finishes
-    -- (Parun.Engine.Resolve.Effect.applyEffectWith), or first thing in
-    -- Parun.Engine.Engine.performSettle for every other road. The entry's CR
-    -- 603.10 sample is retaken after them. Empty at every priority window.
+    -- | CR 614.1c: as-enters rewrites whose effects or CR 508.4 entry into combat haven't run.
+    --
+    -- An EntryRun.AsEnters one drains as it applies (CR 616.1f) or after its
+    -- batch member (CR 616.1g), the rest once no event is open; empty at every
+    -- priority window.
     pendingEntryEffects :: Seq.Seq PendingEntryEffect.PendingEntryEffect
   }
   deriving (Eq, Ord, Show)

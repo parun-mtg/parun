@@ -8,7 +8,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 data CounterMotion
   = -- | CR 122.6: put on by a player the relation admits (CR 122.6a's putter).
     Put PlayerRelation.PlayerRelation
-  | -- | CR 122.1: removed by a player the relation admits, or, for Nothing,
-    -- however they came off, damage and state-based actions included.
+  | -- | CR 122.1: removed by a player the relation admits or, for Nothing, however they came off.
     Removed (Maybe PlayerRelation.PlayerRelation)
   deriving (Eq, Ord, Show)

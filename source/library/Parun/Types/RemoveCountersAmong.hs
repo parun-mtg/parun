@@ -8,10 +8,10 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WhichCounters as WhichCounters
 
--- | The payload of Parun.Types.Effect's RemoveCountersAmong arm: counters of one
--- kind, or of any kind (Eventide's Shadow), off the permanents an ObjectRef names, the resolving controller dividing
--- them (CR 608.2d); of any kind, off the players its slot names too (Price of Betrayal, CR 122.1). An ObjectRef for Parun.Types.MoveCounters' `from`'s reason. `tally` binds how many came off, for "twice that many"
--- (Galloping Lizrog); Parun.Types.RemoveCounters' `tally`.
+-- | The payload of Parun.Types.Effect's RemoveCountersAmong arm: counters of
+-- one kind, or of any, off the permanents an ObjectRef names, the resolving
+-- controller dividing them (CR 608.2d); of any kind, off the players its slot
+-- names too (CR 122.1). `tally` binds how many came off.
 data RemoveCountersAmong = MkRemoveCountersAmong
   { count :: RemovalCount.RemovalCount,
     from :: ObjectRef.ObjectRef,

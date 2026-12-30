@@ -9,7 +9,6 @@ import qualified Parun.Types.SlotName as SlotName
 data Grouping
   = -- | CR 702.158d: the three sector designations.
     Sectors
-  | -- | CR 700.3: the piles an earlier instruction of this resolution bound
-    -- under these slots, in order (Raging River's "left" and "right").
+  | -- | CR 700.3: the piles an earlier instruction bound under these slots, in order.
     Piles (NonEmpty.NonEmpty SlotName.SlotName)
   deriving (Eq, Ord, Show)

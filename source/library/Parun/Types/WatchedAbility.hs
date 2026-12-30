@@ -7,13 +7,10 @@ import qualified Parun.Types.ChapterMoment as ChapterMoment
 
 -- | Which triggered abilities a Parun.Types.AbilityWatch watcher watches.
 data WatchedAbility
-  = -- | CR 715.2d: the final chapter ability of a Saga, as it triggers
-    -- (Historian's Boon) or resolves (Tom Bombadil).
+  = -- | CR 715.2d: the final chapter ability of a Saga, as it triggers or resolves.
     SagaFinalChapter ChapterMoment.ChapterMoment
-  | -- | CR 508.3: an ability of a creature, triggering because that creature
-    -- attacked (Firebender Ascension).
+  | -- | CR 508.3: an ability of a creature, triggering because that creature attacked.
     CausedByOwnAttack
-  | -- | CR 603.6a: a triggered ability, triggering because a permanent
-    -- entered (Strict Proctor, Aboleth Spawn).
+  | -- | CR 603.6a: a triggered ability, triggering because a permanent entered.
     CausedByEntry CausingEntry.CausingEntry
   deriving (Eq, Ord, Show)

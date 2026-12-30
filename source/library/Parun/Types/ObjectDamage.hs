@@ -13,23 +13,15 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 data ObjectDamage = MkObjectDamage
   { -- | Which side of the damage the object is on (CR 120.1).
     direction :: DamageDirection.DamageDirection,
-    -- | CR 120.1 / 608.2h: only damage whose source, as it dealt the damage,
-    -- matches (Grothama, All-Devouring's "by sources they controlled", Blazing
-    -- Effigy's "by other sources named Blazing Effigy"), or any damage when
-    -- Nothing.
+    -- | CR 120.1 / 608.2h: what the source was as it dealt the damage, Nothing for any.
     by :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | Nothing for any damage; Just Noncombat for CR 120.2b's alone (Temple of
-    -- Power's "dealt 4 or more noncombat damage").
+    -- | Just Noncombat for CR 120.2b's alone, Nothing for any damage.
     kind :: Maybe DamageKind.DamageKind,
-    -- | CR 120.1: beside DealtBy, only damage dealt to the players this names
-    -- (Vessel of the All-Consuming's "to that player"), or to anything when
-    -- Nothing. Beside DealtTo the object is the recipient, so no card writes it
-    -- (Parun.EffectLintSpec).
+    -- | CR 120.1: beside DealtBy alone, which players were dealt it; Nothing for anything.
     to :: Maybe PlayerRef.PlayerRef,
-    -- | CR 120.1: all the damage the fields above admit, or the most of it
-    -- between the object and one other side (Impact Resonance).
+    -- | CR 120.1: all the damage admitted, or the most of it with one other side.
     extent :: DamageExtent.DamageExtent,
-    -- | CR 120.10: only the excess of that damage (Overclocked Electromancer).
+    -- | CR 120.10: only the excess of that damage.
     excess :: Bool
   }
   deriving (Eq, Ord, Show)

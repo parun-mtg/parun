@@ -1289,10 +1289,9 @@ couldProduce :: GameState.GameState -> ObjectId.ObjectId -> Set.Set ManaType.Man
 couldProduce gs oid = Set.fromList (manaTypesOf oid gs)
 
 -- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
--- that number is written, and it is fixed rather than carried for the reason
--- Parun.Types.ManaSymbol.MonocoloredHybrid gives -- of CR 107.4's monocolored
--- hybrid symbols that constructor says only the five {2/W}..{2/G}, and every one
--- of those is a two.
+-- that number is written, and it is fixed rather than carried because
+-- Parun.Types.ManaSymbol.MonocoloredHybrid is only CR 107.4's {2/W}..{2/G}, and
+-- every one of those is a two.
 monocoloredHybridGeneric :: Natural.Type.Natural
 monocoloredHybridGeneric = 2
 

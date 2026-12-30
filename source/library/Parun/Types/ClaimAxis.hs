@@ -4,32 +4,19 @@ module Parun.Types.ClaimAxis where
 
 import qualified Parun.Types.Zone as Zone
 
--- | WHICH resource a Parun.Types.Claim contends for. Two claims contend only when
--- they name the same axis, and that is what keeps a cost's tapping half apart
--- from its sacrificing half: CR 601.2h pays a cost's parts "in any order" and
--- both are performed, so Springleaf Drum may tap the creature Village Rites then
--- sacrifices.
+-- | Which resource a Parun.Types.Claim contends for. Claims on different axes
+-- never contend, so one creature may be tapped and then sacrificed for the same
+-- cost (CR 601.2h).
 data ClaimAxis
-  = -- | The objects one zone holds, which a payment takes OUT of it: CR 701.21a's
-    -- sacrifice, CR 601.2f's discard, CR 406.2's exile from a graveyard. The ZONE
-    -- alone keys it even though a hand and a graveyard are per-player (CR 400.3,
-    -- CR 108.4), for the reason Parun.Engine.Cost.claimOf gives: every claim parun
-    -- builds is on one player's own copy of the zone.
+  = -- | The objects of one zone that a payment takes out of it (CR 701.21a, CR 601.2f, CR 406.2).
     Removal Zone.Zone
-  | -- | The UNTAPPED permanents on the battlefield, which CR 601.2f's "tapping
-    -- permanents" spends without moving anything. A permanent tapped by one
-    -- payment is not there to be tapped by the next (CR 118.3's own example), and
-    -- it is on nobody's removal axis, since it never left the battlefield.
+  | -- | Untapped permanents, which a tapping spends without moving them (CR 601.2f, CR 118.3).
     Tapping
-  | -- | The TAPPED permanents on the battlefield, which an untap as a cost
-    -- spends without moving anything (CR 701.26b): Benthic Explorers' land
-    -- untapped by one payment is not there to be untapped by the next.
+  | -- | Tapped permanents, which an untap as a cost spends without moving them (CR 701.26b).
     Untapping
-  | -- | The ATTACHED permanents on the battlefield, which an unattach as a cost
-    -- spends without moving anything (CR 701.3d).
+  | -- | Attached permanents, which an unattach as a cost spends without moving them (CR 701.3d).
     Unattaching
-  | -- | The permanents a gain of control as a cost may take, which it spends
-    -- without moving anything (CR 613.1b).
+  | -- | Permanents a gain of control as a cost takes, spent without moving them (CR 613.1b).
     Controlling
   | -- | The objects a payment needs still there and spends nothing of (CR 601.2h).
     Staying

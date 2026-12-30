@@ -4,9 +4,7 @@ module Parun.Types.CostedSpecialAction where
 
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
--- | Which CR 116.2 special action a Parun.Types.CostSubject.SpecialActions
--- modifier reaches. One constructor per special action a printed cost modifier
--- names.
+-- | Which CR 116.2 special action a Parun.Types.CostSubject.SpecialActions modifier reaches.
 data CostedSpecialAction
   = -- | CR 116.2m / 709.5e: paying an unlock cost.
     Unlock

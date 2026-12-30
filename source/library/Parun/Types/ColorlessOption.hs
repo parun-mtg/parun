@@ -7,6 +7,6 @@ module Parun.Types.ColorlessOption where
 data ColorlessOption
   = -- | Only colours (Gods Willing).
     ColorsOnly
-  | -- | Colorless beside the colours ("colorless or the color of your choice", Angelic Intervention).
+  | -- | Colorless beside the colours ("colorless or the color of your choice").
     OrColorless
   deriving (Bounded, Enum, Eq, Ord, Show)

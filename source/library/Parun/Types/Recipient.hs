@@ -12,39 +12,19 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- planeswalker or battle being attacked. Ord because it is a Map key.
 data Recipient
   = ToCreature ObjectId.ObjectId
-  | -- | CR 115.4's third kind of "any target". A tag of its own rather than a
-    -- ToObject, because CR 306.6 and CR 510.1b make an attacked planeswalker a
-    -- combat recipient in its own right, and because CR 115.4's pool is not CR
-    -- 110.1's. It is NOT which of CR 120.3's results the damage has: a permanent
-    -- may hold more than one of CR 120.1a's card types at once, so
-    -- Parun.Engine.Projection.damagedCardTypes reads the recipient's projected card
-    -- types as the damage is applied and this tag is only one input to it.
+  | -- | CR 115.4 / 510.1b: a planeswalker. The projection, not this tag, says what damage does.
     ToPlaneswalker ObjectId.ObjectId
-  | -- | CR 115.4's fourth kind of "any target", and ToPlaneswalker's twin one card
-    -- type over: CR 310.1 battles are their own pool, and combat produces the tag
-    -- through CR 510.1b's AttackTarget.OfBattle. CR 120.3h's defense-counter
-    -- removal is settled the same way the planeswalker arm's is, off the
-    -- projection rather than off the tag.
+  | -- | CR 115.4 / 510.1b: a battle. Its damage's results come off its projection, not this tag.
     ToBattle ObjectId.ObjectId
   | ToPlayer PlayerId.PlayerId
-  | -- | A spell on the stack or a permanent, named generically (Magical Hack's
-    -- "target spell or permanent", the fixture's "target land"). Text-changing
-    -- does not care about creature-ness, so it does not reuse ToCreature.
+  | -- | A spell or a permanent, named generically rather than by CR 115.4's kinds.
     ToObject ObjectId.ObjectId
-  | -- | CR 406.4's pile of face-down exiled cards, offered to a chooser who may
-    -- not look at what is in it. It exists to be OFFERED:
-    -- Parun.Engine.Target.drawFromPiles replaces it with the card the rule's
-    -- random draw named before any target is recorded, so nothing downstream of
-    -- CR 601.2c ever sees one -- which is why every arm written for it elsewhere
-    -- is unreachable. Offered once per card a slot may draw out of the pile.
+  | -- | CR 406.4: a face-down pile, only OFFERED: a random card replaces it as the target.
     ToPile PileDraw.PileDraw
   deriving (Eq, Ord, Show)
 
--- | The object a recipient names, if any -- Nothing for a player, which CR 115.1
--- makes a recipient in its own right rather than a missing object, and Nothing
--- for CR 406.4's pile, which names a set of cards rather than one. Sits beside
--- the type for the reason Binding.empty does: it is a fact about the shape, not
--- about the game, and callers on both sides of the module graph need it.
+-- | The object a recipient names; Nothing for a player (CR 115.1), and for a
+-- pile, which names a set of cards (CR 406.4).
 objectOf :: Recipient -> Maybe ObjectId.ObjectId
 objectOf r = case r of
   ToCreature oid -> Just oid
@@ -54,10 +34,8 @@ objectOf r = case r of
   ToPlayer _ -> Nothing
   ToPile _ -> Nothing
 
--- | The player a recipient names, if any -- 'objectOf''s mirror, Nothing for
--- every object arm. Read by Parun.Engine.Binding.playerSlots for CR 603.2's
--- "that player", and exhaustive for objectOf's reason: a new arm must break this
--- build rather than answer Nothing by default.
+-- | The player a recipient names. Exhaustive, so that a new arm breaks this
+-- build rather than answering Nothing by default.
 playerOf :: Recipient -> Maybe PlayerId.PlayerId
 playerOf r = case r of
   ToPlayer pid -> Just pid
@@ -67,9 +45,8 @@ playerOf r = case r of
   ToObject _ -> Nothing
   ToPile _ -> Nothing
 
--- | Whether two recipients name the same player or object, whichever of CR
--- 115.4's pools tagged them -- a ToObject and a ToCreature of one permanent
--- agree. False for a pile, which names no one thing.
+-- | Whether two recipients name the same player or object, whichever of
+-- CR 115.4's pools tagged them. False for a pile, which names no one thing.
 sameReferent :: Recipient -> Recipient -> Bool
 sameReferent a b = case (objectOf a, playerOf a) of
   (Just oid, _) -> objectOf b == Just oid

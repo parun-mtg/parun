@@ -2,8 +2,7 @@
 
 module Parun.Types.SeatSide where
 
--- | CR 103.1: which way round the table a Parun.Types.Neighbor walks. Named
--- for Parun.Types.AttackOption's reason, Prelude's Either.
+-- | CR 103.1: which way round the table a Parun.Types.Neighbor walks.
 data SeatSide
   = -- | To the left, the way turn order runs (CR 103.1).
     Leftward

@@ -11,12 +11,10 @@ import qualified Parun.Types.Keyword as Keyword
 -- permanents' counters of which kind it watches damage remove, and how many it
 -- leaves on them.
 data CounterLossR = MkCounterLossR
-  { -- | The permanent losing the counters, matched as it is when the damage is
-    -- processed (CR 120.4c).
+  { -- | The permanent losing the counters, as it is when the damage is processed (CR 120.4c).
     onWhat :: Filter.Filter Keyword.Keyword,
     whichKind :: CounterKind.CounterKind Keyword.Keyword,
-    -- | CR 614.1a: the count the removal stops at (Deification's "all but
-    -- one"), and the row applies only to a removal that would go below it.
+    -- | CR 614.1a: the count the removal stops at; one that would not go below it is untouched.
     leaveAtLeast :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

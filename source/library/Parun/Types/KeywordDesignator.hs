@@ -6,27 +6,18 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | CR 702: WHICH RULE-702 ABILITY a card's sentence names, when the sentence
--- is about the ability rather than about the object that has it (Fluctuator's
--- "cycling abilities you activate").
+-- is about the ability rather than about the object that has it (Fluctuator).
 --
 -- A family where the sentence drops the payload, the whole keyword where it
--- keeps one or the keyword has none, which KeywordFamily cannot name: an
--- @Exhaust@ family would give Filter.HasKeywordFamily a second spelling of
--- Filter.HasKeyword, and a representative keyword read as its family would make
--- @Equip {2}@ and @Equip {3}@ two spellings of one sentence (#522).
---
--- PARAMETRIC in the keyword to break a cycle: Filter.Paid carries one, and
--- Keyword names Filter.
+-- keeps one or the keyword has none: a nullary family, or a representative
+-- keyword read as its family, would give one sentence two spellings.
 data KeywordDesignator keyword
-  = -- | CR 702.6a: a keyword rule 702 writes with a payload, named with the
-    -- payload dropped.
+  = -- | CR 702.6a: a keyword rule 702 writes with a payload, named with the payload dropped.
     OfFamily KeywordFamily.KeywordFamily
   | -- | CR 702.177a / 702.33f: one keyword, payload and all.
     OfKeyword keyword
-  | -- | CR 607.2i / 702.33e: a family's instances the object has of its own, which
-    -- its own payoff is linked to, a sticker kicker's not among them (CR 702.33h).
+  | -- | CR 607.2i / 702.33e: the object's own instances of a family, no sticker kicker's.
     Printed KeywordFamily.KeywordFamily
-  | -- | CR 702.56b / 702.157b: the nth of an object's identical instances of one
-    -- keyword, counting from 1, whose payments are its own.
+  | -- | CR 702.56b / 702.157b: the nth of an object's identical instances, counting from 1.
     OfInstance keyword Natural.Natural
   deriving (Eq, Ord, Show)

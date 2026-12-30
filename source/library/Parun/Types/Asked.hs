@@ -4,24 +4,16 @@ module Parun.Types.Asked where
 
 import qualified Parun.Types.Prompt as Prompt
 
--- A question, together with the game that raised it. This, not 'Prompt', is
--- what the engine suspends on (#153): without the tag a subgame's question (CR
--- 730.1a) is indistinguishable from a main-game one, and CR 724.4 makes that
--- distinction load-bearing for an interface.
---
--- The tag is the game state rather than a minted identifier, so an interface
--- can also display the game it names.
+-- A question, together with the game that raised it: what the engine suspends
+-- on. Without the tag a subgame's question (CR 730.1a) is indistinguishable
+-- from a main-game one (CR 724.4).
 --
 -- `g` is what the asked party holds of each game. The engine raises every
 -- question with the whole state, filtered for nobody, which its own answerers
--- (the scenario driver, chance, Parun.Play.Protocol) read. A seat is handed
--- only its view, a Parun.Types.PlayerView in each game's place: in process
--- through Parun.Engine.Driver.seated, over the line through Parun.Play.Protocol
--- (CR 400.2, 724.4).
+-- read; a seat is handed only its view, a Parun.Types.PlayerView in each game's
+-- place (CR 400.2, 724.4).
 data Asked g r = MkAsked
-  { -- | The games this one is nested inside, outermost first, so the game
-    -- immediately containing `game` ends the list. Empty for a question
-    -- raised by the main game itself.
+  { -- | The games this one is nested inside, outermost first; empty for the main game's question.
     enclosing :: [g],
     -- | The game that raised the question, as of the moment it was raised.
     game :: g,
@@ -30,9 +22,9 @@ data Asked g r = MkAsked
 
 -- Record that this question was raised inside a subgame of `parent` (CR 730.1a).
 --
--- Applied by Engine.playSubgame to every instruction of the subgame's program at
--- once, so a question from N levels down is wrapped N times, innermost parent
--- first -- which is why pushing onto the front builds an outermost-first list.
+-- Applied to every instruction of the subgame's program at once, so a question
+-- from N levels down is wrapped N times, innermost parent first, and pushing
+-- onto the front builds an outermost-first list.
 under :: g -> Asked g r -> Asked g r
 under parent asked = asked {enclosing = parent : enclosing asked}
 

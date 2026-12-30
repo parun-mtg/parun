@@ -2,9 +2,7 @@
 
 module Parun.Types.Parity where
 
--- | Whether a whole number is divisible by two, zero being even: the "odd or
--- even" Gollum, Riddle Master's controller chooses, whose reminder text and
--- Void Winnower's settle zero.
+-- | Whether a whole number is divisible by two, zero being even.
 data Parity
   = -- | Divisible by two, zero included.
     Even

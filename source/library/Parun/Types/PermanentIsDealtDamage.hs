@@ -12,28 +12,18 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 -- each source's damage is its own occurrence.
 data PermanentIsDealtDamage = MkPermanentIsDealtDamage
   { dealt :: DealtDamage.DealtDamage ActingPermanent.ActingPermanent,
-    -- | OneOrMore for "is dealt damage": one occurrence per damaged permanent
-    -- per simultaneous batch (Ripjaw Raptor's and Fungusaur's rulings), or
-    -- one for the batch with wholeBatch.
-    -- EachOccurrence for "a source deals damage to": one per damage event, so
-    -- per source (Belltower Sphinx).
+    -- | CR 603.2c: OneOrMore, once per damaged permanent a batch; EachOccurrence, once per source.
     batching :: Batching.Batching,
-    -- | Under OneOrMore, one occurrence for the whole batch, whichever
-    -- permanents it damaged: "one or more creatures ... are dealt damage"
-    -- (Magmatic Galleon, CR 603.2c).
+    -- | CR 603.2c: under OneOrMore, one occurrence for the whole batch, whatever it damaged.
     --
     -- Unprinted: beside EachOccurrence; Parun.FilterPositionLintSpec's "CR
     -- 603.2c no card writes wholeBatch beside EachOccurrence" keeps it out.
     wholeBatch :: Bool,
-    -- | CR 120.10: only damage over the permanent's bar, "is dealt excess
-    -- damage" (Fall of Cair Andros); its amount is the excess.
+    -- | CR 120.10: only excess damage, which is then the amount.
     excess :: Bool,
-    -- | The least damage the trigger event deals, summed over its batch (CR
-    -- 603.2c); 0 for any amount (Innocent Bystander's "is dealt 3 or more
-    -- damage").
+    -- | CR 603.2c: the least damage the trigger event deals, summed over its batch.
     atLeast :: Natural.Natural,
-    -- | FirstTimeEachTurn for Hercules, Olympian Hero's "for the first time
-    -- each turn": the turn's first batch damaging the bearer.
+    -- | FirstTimeEachTurn for "for the first time each turn": the first batch damaging the bearer.
     --
     -- Unprinted: beside a Matching recipient, EachOccurrence, wholeBatch or
     -- atLeast; Parun.FilterPositionLintSpec's "CR 603.2 no card writes a

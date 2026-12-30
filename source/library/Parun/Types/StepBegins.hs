@@ -10,14 +10,9 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- ability, and whose turns count.
 data StepBegins = MkStepBegins
   { phase :: Phase.Phase,
-    -- | Which occurrence: OfTurn 2 for "your second main phase", OfTurn 1 for
-    -- "first upkeep each turn" (CR 500.9), Nothing for a card naming every
-    -- occurrence ("each postcombat main phase"). The two are different cards
-    -- in a turn holding an extra main phase or step.
+    -- | Which occurrence, of the turn or the game (CR 500.9); Nothing for every one.
     ordinal :: Maybe StepOrdinal.StepOrdinal,
-    -- | CR 603.2b, with CR 109.5's "your" versus an unscoped "each". Not a
-    -- default a card may omit -- "at the beginning of the end step" and "at the
-    -- beginning of YOUR end step" are different cards.
+    -- | CR 603.2b: whose turns count, CR 109.5's "your" or an unscoped "each".
     scope :: TurnScope.TurnScope
   }
   deriving (Eq, Ord, Show)

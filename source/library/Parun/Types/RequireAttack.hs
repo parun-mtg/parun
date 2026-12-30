@@ -8,17 +8,12 @@ import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 
 -- | The payload of Parun.Types.Effect's RequireAttack arm: CR 508.1d's
--- requirement that the creatures named attack what the defender names, or
--- anything when it names nothing, for this duration. The defender is a
--- Parun.Types.RecipientRef, since a creature attacks a player, a planeswalker
--- or a battle (CR 508.1b).
+-- requirement that the creatures named attack, for this duration.
 data RequireAttack = MkRequireAttack
   { duration :: Duration.Duration,
-    -- | Named for a creature a ref picks at resolution (Alluring Siren), Matching
-    -- for CR 611.2c's class re-read at each declaration (Taunt).
+    -- | CR 611.2c: Named is read once at resolution, Matching re-read as attacks are declared.
     attacker :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef,
-    -- | Nothing names none, "attacks this turn if able" (Courtly Provocateur):
-    -- any announcement CR 508.1b admits obeys it.
+    -- | CR 508.1b: what they must attack; Nothing is obeyed by any announcement that rule admits.
     defender :: Maybe RecipientRef.RecipientRef
   }
   deriving (Eq, Ord, Show)

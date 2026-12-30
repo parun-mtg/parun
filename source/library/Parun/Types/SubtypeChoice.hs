@@ -11,8 +11,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 -- | The payload of Parun.Types.ChosenQuality's Subtype arm: which subtypes the
 -- chooser picks one of (CR 205.3), and which choice it is.
 data SubtypeChoice = MkSubtypeChoice
-  { -- | Where in ObjectChoices.subtype the choice is written, replacing it and
-    -- every later one.
+  { -- | Where in ObjectChoices.subtype the choice is written, replacing it and every later one.
     ordinal :: ChoiceOrdinal.ChoiceOrdinal,
     -- | Whether it must differ from the earlier choices (Illusionary Terrain).
     distinct :: ChoiceDistinct.ChoiceDistinct,
@@ -20,8 +19,7 @@ data SubtypeChoice = MkSubtypeChoice
     family :: SubtypeFamily.SubtypeFamily,
     -- | The subtypes that can't be chosen (Imagecrafter's Wall).
     except :: [Subtype.Subtype],
-    -- | The only subtypes offered, where the card lists them (Eclipsed
-    -- Realms).
+    -- | The only subtypes offered, where the card lists them (Eclipsed Realms).
     among :: Maybe (NonEmpty.NonEmpty Subtype.Subtype)
   }
   deriving (Eq, Ord, Show)

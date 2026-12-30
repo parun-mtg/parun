@@ -17,67 +17,35 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Zone as Zone
 
--- | CR 601.2i: a spell became cast -- who cast it, which object it is on the
--- stack, that object's characteristics as of the cast, and the zone CR 601.2a
--- moved it out of.
+-- | CR 601.2i: a spell became cast.
 
--- Parun.Types.SpellCast, by contrast, is the TRIGGER CONDITION's payload: which
--- casts an ability watches for.
---
--- The characteristics are what a LOOK-BACK reader needs (CR 608.2i's "for each
--- spell you've cast this turn"): by the time the counting ability resolves, the
--- spell's stack incarnation is gone.
+-- `characteristics` are as of the cast: the stack object is gone when a later
+-- count reads them (CR 608.2i).
 data SpellWasCast = MkSpellWasCast
   { player :: PlayerId.PlayerId,
     spell :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | CR 601.2b: its colors once the announcement fixed them (CR 719.3b's
-    -- prototype), before CR 601.2g-h's mana abilities and costs could change
-    -- them -- Mana Maze's "the spell most recently cast this turn" (ruling
-    -- 2004-10-04; Count.castViewsThisTurn).
+    -- | CR 601.2b: its colors as announced, before later costs or mana abilities could change them.
     announcedColors :: Set.Set Color.Color,
-    -- | CR 601.2a: the zone the card was cast from, matched by
-    -- Parun.Types.SpellCast.zone. Recorded because the stack incarnation is a
-    -- new object with no memory of it (CR 400.7).
-    --
-    -- Nothing for a card no longer findable as the cast was proposed
-    -- (Parun.Engine.Cast's `castFrom`), a CR 707.13 copy, or a card cast from
-    -- outside the game (CR 400.11), which was in no zone.
+    -- | CR 601.2a: the zone it was cast from; Nothing for none (CR 400.11) or a card not found.
     zone :: Maybe Zone.Zone,
-    -- | CR 400.1: whose hand, library or graveyard `zone` was, copied off
-    -- Object.castFromPileOf for `zone`'s reason.
+    -- | CR 400.1: whose hand, library or graveyard `zone` was.
     pileOf :: Maybe PlayerId.PlayerId,
-    -- | CR 601.2b: the keyword whose cost the spell was cast for, copied off
-    -- Object.castUsing as it became cast, since CR 400.7 leaves no object to
-    -- read it off later -- CR 702.185c's "a spell was warped this turn"
-    -- (Quantity.SpellsCastUsingThisTurn).
+    -- | CR 601.2b: the keyword whose cost it was cast for.
     castUsing :: Maybe Keyword.Keyword,
-    -- | CR 601.2b: the additional costs announced for it, copied off
-    -- Object.paidCosts as it became cast, for `castUsing`'s reason -- Vine
-    -- Gecko's "the first kicked spell you cast each turn" (CR 702.33d).
+    -- | CR 601.2b: the additional costs announced for it.
     paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
-    -- | CR 611.3a: the "as long as" clauses of its granted activated abilities
-    -- that did not hold as it became cast, which `characteristics` carries
-    -- unasked (Parun.Engine.Projection.View.lapsedGrantsOf).
+    -- | CR 611.3a: the failed "as long as" clauses of abilities `characteristics` carries unasked.
     lapsedGrants :: Set.Set Condition.Condition,
-    -- | CR 607.2a: the card's link to the object that exiled it, as CR 601.2a
-    -- moved it out of exile, for `zone`'s reason (Parun.Types.LandPlayed.exiledWith).
+    -- | CR 607.2a: the card's link to the object that exiled it.
     exiledWith :: Maybe ExileLink.ExileLink,
-    -- | CR 601.2c's object targets, as they stood when announced, for
-    -- `characteristics`' reason -- Head of the Class's "the first spell you
-    -- cast ... that targets a creature" (Parun.Types.CostModifier.onlyNth).
+    -- | CR 601.2c: its object targets as they stood when announced.
     targets :: [ObjectSnapshot.ObjectSnapshot],
-    -- | CR 601.3: the object whose Parun.Types.CastFromZone permission the cast
-    -- was made under, for CR 607.2h's "when you do"
-    -- (Parun.Types.SpellCast.thisWay).
+    -- | CR 601.3: the object whose CastFromZone permission it was cast under (CR 607.2h).
     permission :: Maybe ObjectId.ObjectId,
-    -- | CR 601.2h: the mana spent to cast it, copied off Object.manaSpent as it
-    -- became cast, for `castUsing`'s reason -- Rain of Riches' "the first spell
-    -- you cast each turn that mana from a Treasure was spent to cast".
+    -- | CR 601.2h: the mana spent to cast it.
     manaSpent :: Mana.Mana,
-    -- | CR 708.4: it was cast face down. A status, so `characteristics` does not
-    -- hold it (CR 110.5a) -- Kadena, Slinking Sorcerer's "the first face-down
-    -- creature spell you cast each turn".
+    -- | CR 708.4: it was cast face down, a status `characteristics` doesn't hold (CR 110.5a).
     faceDown :: Bool
   }
   deriving (Eq, Ord, Show)

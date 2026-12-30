@@ -9,45 +9,32 @@ import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 
--- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2):
--- the restrictions that name an act, and at most who may not cause it, each
+-- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2),
 -- asked of the player ahead of the act by Parun.Engine.PlayerEffect.
 data ForbiddenAct
-  = -- | CR 119.7 / Giant Cindermaw, Platinum Emperion.
+  = -- | CR 119.7: gaining life, asked AHEAD of the proposal and so no replacement.
     --
-    -- A STATIC restriction rather than a replacement, which is why
-    -- Parun.Engine.Event.Propose.resolveLifeGain consults it AHEAD of the proposal;
-    -- the scenario cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything
-    -- proves it.
+    -- (cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything)
     GainLife
-  | -- | CR 119.8 / Platinum Emperion; CR 120.3a / Archon of Coronation: losing
-    -- life for this cause, or for any where Nothing.
+  | -- | CR 119.8 / CR 120.3a: losing life for this cause, or for any where Nothing.
     --
     -- Damage is still DEALT to such a player, and a pay-life cost is unpayable
-    -- (CR 119.8). The scenarios cr-119-8-alice-s-platinum-emperion-* prove the
-    -- two, and data\/scenarios\/archon-of-coronation-* prove one cause's.
+    -- (cr-119-8-alice-s-platinum-emperion-*,
+    -- data\/scenarios\/archon-of-coronation-*).
     LoseLife (Maybe LifeLossCause.LifeLossCause)
-  | -- | CR 101.2 / Spirit of the Labyrinth, Keen-Eared Sentry: doing the act
-    -- more than this many times each turn; Draw at 0 is Mornsong Aria's "can't
-    -- draw cards" (CR 121.3).
+  | -- | CR 101.2: doing it more than this many times each turn; Draw at 0 bars drawing (CR 121.3).
     --
-    -- data\/scenarios\/cant-draw proves the draw step's draw, an effect's, a
-    -- replaced one, an offered one and the limit's; data\/scenarios\/dungeon's
-    -- Keen-Eared Sentry scenarios prove Venture's.
+    -- (data\/scenarios\/cant-draw, data\/scenarios\/dungeon)
     MoreThanEachTurn LimitedAct.LimitedAct Natural.Natural
-  | -- | CR 601.2h / 602.2b / Karn's Sylex, Yasharn, Implacable Earth: making
-    -- this payment toward the cost of a spell, or of an activated ability of
-    -- this kind (every kind where Nothing).
+  | -- | CR 601.2h / 602.2b: paying this toward a spell, or this kind of ability (any if Nothing).
     --
-    -- The scenarios under data\/scenarios\/cant-pay-life prove Karn's Sylex's;
-    -- data\/scenarios\/yasharn-implacable-earth prove Yasharn's.
+    -- (data\/scenarios\/cant-pay-life,
+    -- data\/scenarios\/yasharn-implacable-earth)
     PayToCastOrActivate ForbiddenPayment.ForbiddenPayment (Maybe AbilityKind.AbilityKind)
-  | -- | CR 726.1 / 101.2 / Jared Carthalion, True Heir.
+  | -- | CR 726.1 / 101.2: becoming the monarch.
     BecomeMonarch
-  | -- | CR 609.1 / 101.2 / Tamiyo, Collector of Tales; The Master, Multiplied:
-    -- being caused to perform the act by a spell or ability the payload names.
+  | -- | CR 609.1 / 101.2: performing the act because a spell or ability the payload names says to.
     CausedTo ForbiddenCausing.ForbiddenCausing
-  | -- | CR 509.1b / Mirri, Weatherlight Duelist: blocking with more than this
-    -- many creatures in one declaration (Parun.Engine.CombatRestriction.playerBlockLimit).
+  | -- | CR 509.1b: blocking with more than this many creatures in one declaration.
     BlockWithMoreThan Natural.Natural
   deriving (Eq, Ord, Show)

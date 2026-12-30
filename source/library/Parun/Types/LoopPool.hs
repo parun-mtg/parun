@@ -16,8 +16,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 
 -- | CR 608.2f: what a loop's members have so far put toward its one action,
--- which happens for all of them together as the pass ends
--- (Parun.Engine.Resolve.Common.poolFor).
+-- which happens for all of them together as the pass ends.
 data LoopPool
   = -- | Each player's losses of life (CR 119.3).
     Losses LifeLossCause.LifeLossCause (Map.Map PlayerId.PlayerId (Seq.Seq Natural.Natural))

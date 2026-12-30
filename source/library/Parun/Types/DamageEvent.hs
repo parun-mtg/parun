@@ -17,125 +17,66 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Zone as Zone
 
--- | One instance of damage: a source dealt `amount` to `target`. The first reader
--- is deathtouch's CR 704.5h SBA, which asks `dealtByDeathtouch`.
+-- | One instance of damage: a source dealt `amount` to `target`.
 --
--- Every field past the first four is a deal-time RIDER -- a fact about the
--- source, captured as the damage is dealt because it may be unaskable later.
--- Parun.Engine.Event.Damage.damageEvent is where they are read.
+-- Every field past the first four is captured as the damage is dealt, because
+-- it may be unaskable later (Parun.Engine.Event.Damage.damageEvent).
 data DamageEvent = MkDamageEvent
   { source :: ObjectId.ObjectId,
     target :: Recipient.Recipient,
     amount :: Natural.Natural,
-    -- | CR 120.10: this event's share of the excess damage its batch dealt the
-    -- permanent, 0 for a player and until Parun.Engine.Damage.processDamage
-    -- settles the batch. The shares of one batch sum to the permanent's excess.
+    -- | CR 120.10: this event's share of the excess its batch dealt the permanent; 0 for a player.
+    --
+    -- 0 until Parun.Engine.Damage.processDamage settles the batch.
     excess :: Natural.Natural,
     -- | CR 702.2e: whether the source had deathtouch WHEN THIS DAMAGE WAS DEALT.
-    -- Captured at deal time rather than re-derived at SBA-check time, so a source
-    -- that has since changed or ceased cannot alter it. The same read supplies
-    -- CR 702.2e's own last-known-information clause, for a source already gone as
-    -- the damage is dealt. Read by the CR 704.5h SBA.
     dealtByDeathtouch :: Bool,
-    -- | CR 702.90d: whether the source had infect WHEN THIS DAMAGE WAS DEALT
-    -- (last known information), captured exactly as dealtByDeathtouch is.
+    -- | CR 702.90d: whether the source had infect WHEN THIS DAMAGE WAS DEALT.
     dealtByInfect :: Bool,
-    -- | CR 702.80b: whether the source had wither WHEN THIS DAMAGE WAS DEALT
-    -- (last known information), captured exactly as dealtByInfect is. Read only
-    -- for damage to a CREATURE -- CR 120.3d pairs wither with infect there, and
-    -- CR 120.3a's life-loss exception names infect alone, so a wither source's
-    -- damage to a player is ordinary life loss.
+    -- | CR 702.80b: whether the source had wither WHEN THIS DAMAGE WAS DEALT.
+    --
+    -- Read only for damage to a CREATURE (CR 120.3d): CR 120.3a's life-loss
+    -- exception names infect alone.
     dealtByWither :: Bool,
-    -- | The source's TOTAL TOXIC VALUE (CR 702.164b: the sum of its toxic
-    -- abilities' Ns) when this damage was dealt. Captured the way the three bits
-    -- above are, but NOT for their reason: rule 702.164 has no last-known-
-    -- information clause of its own, so this one is uniformity, not citation.
-    -- Zero for a source without toxic. Read only for COMBAT damage dealt to a
-    -- player -- CR 120.3g scopes toxic to that alone, so a noncombat event
-    -- carries the value and ignores it.
+    -- | CR 702.164b: the source's TOTAL TOXIC VALUE, for combat damage to a player (CR 120.3g).
     dealtByToxic :: Natural.Natural,
-    -- | CR 702.15b: WHO this damage's lifelink pays -- the source's controller,
-    -- or its owner if it has none -- and Nothing when the source had no
-    -- lifelink. Combat or not (CR 120.3f).
+    -- | CR 702.15b: whom its lifelink pays, the source's controller or owner; Nothing without one.
     --
     -- Resolved at deal time (CR 702.15c), since asking later would read a board
-    -- the CR 616.1 replacement loop has already moved. No count, by CR 702.15f.
+    -- the CR 616.1 replacement loop has already moved.
     dealtByLifelink :: Maybe PlayerId.PlayerId,
-    -- | CR 702.76a / 702.173a: WHO controlled the source when this damage was
-    -- dealt, or Nothing when nobody did. Both rules ask about a source that "at
-    -- the time it dealt that damage, was under your control", so the answer has
-    -- to be captured here rather than re-asked when the alternative cost is
-    -- priced -- by then the creature that connected may be dead, stolen, or
-    -- neither. Read by Parun.Engine.Game.prowlDamageThisTurn and
-    -- freerunningDamageThisTurn.
+    -- | CR 702.76a / 702.173a: WHO controlled the source when this damage was dealt, if anyone.
     dealtByController :: Maybe PlayerId.PlayerId,
-    -- | CR 702.76a / 702.173a: the source's CREATURE TYPES when this damage was
-    -- dealt. Captured at deal time for dealtByController's reason: a creature
-    -- that has since lost or gained a type (CR 613.1d) must not rewrite what it
-    -- did.
+    -- | CR 702.76a / 702.173a: the source's CREATURE TYPES when this damage was dealt.
     dealtByCreatureTypes :: Set.Set Subtype.Subtype,
-    -- | CR 702.173a: whether the source was a COMMANDER (CR 903.3) when this
-    -- damage was dealt. Captured for dealtByController's reason -- the live
-    -- reader Parun.Engine.Commander.isCommander answers False for an id that
-    -- names nothing, which would silently drop a commander that died in combat.
+    -- | CR 702.173a: whether the source was a COMMANDER (CR 903.3) when this damage was dealt.
     dealtByCommander :: Bool,
-    -- | CR 120.1: the source's CARD TYPES when this damage was dealt, read by
-    -- Parun.Types.DealtDamage's `by`: such a sentence "checks what happened earlier
-    -- in the turn" (Admiral Beckett Brass's ruling, 2017-09-29). CR 608.2h's last
-    -- known information for a source already gone.
+    -- | CR 120.1: the source's CARD TYPES when this damage was dealt.
     dealtByCardTypes :: Set.Set CardType.CardType,
-    -- | CR 205.4: the source's SUPERTYPES when this damage was dealt, for
-    -- dealtByCardTypes's reason (Blitzball's "by a legendary creature").
+    -- | CR 205.4: the source's SUPERTYPES when this damage was dealt.
     dealtBySupertypes :: Set.Set Supertype.Supertype,
-    -- | CR 105.2: the source's COLORS when this damage was dealt, for
-    -- dealtByCardTypes's reason (Suffocation's "by a red instant or sorcery
-    -- spell").
+    -- | CR 105.2: the source's COLORS when this damage was dealt.
     dealtByColors :: Set.Set Color.Color,
-    -- | CR 201.2a: the source's NAMES when this damage was dealt, for
-    -- dealtByCardTypes's reason (Blazing Effigy's "by other sources named
-    -- Blazing Effigy").
+    -- | CR 201.2a: the source's NAMES when this damage was dealt.
     dealtByNames :: Set.Set CardName.CardName,
-    -- | CR 400.1: the zone the source was in when this damage was dealt, so a
-    -- source on the stack was a spell (CR 112.1, Aegar, the Freezing Flame's
-    -- "a ... spell you controlled dealt damage") and one on the battlefield a
-    -- permanent (CR 109.2). The zone it last existed in for a source already
-    -- gone (CR 608.2h).
+    -- | CR 400.1: the zone the source was in, or last was (CR 608.2h), when this damage was dealt.
     dealtFromZone :: Maybe Zone.Zone,
-    -- | CR 115.1 / 601.2c: the source's own targets by slot when this damage
-    -- was dealt, or as it last existed for a source gone (CR 608.2h); empty
-    -- for a source not on the stack then (Imodane, the
-    -- Pyrohammer's "spell ... that targets only a single creature deals
-    -- damage to that creature"). Captured for dealtByCardTypes's reason: a
-    -- spell has left the stack, and its targets their zones, by the time a
-    -- trigger is matched.
+    -- | CR 115.1 / 601.2c: the source's own targets by slot then; empty if it was not on the stack.
     dealtByTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
-    -- | CR 115.1 / 609.1: the targets by slot of the spell or ability whose
-    -- effect dealt this damage, as it was dealt; empty for damage no effect
-    -- dealt (combat). The source's own only where the source is that spell
-    -- (Silhouette's "a spell or ability that targets that creature would
-    -- cause").
+    -- | CR 115.1 / 609.1: the targets by slot of the spell or ability whose effect dealt this.
     causeTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
-    -- | CR 120.3: the recipient's card types as this damage was dealt
-    -- (Parun.Engine.Projection.damagedCardTypes), so "dealt damage to another
-    -- creature" reads the creature it was. Stamped with `excess` by
-    -- Parun.Engine.Damage.processDamage; empty until then and for a player.
+    -- | CR 120.3: the recipient's card types as this damage was dealt; empty for a player.
+    --
+    -- Stamped with `excess` by Parun.Engine.Damage.processDamage, and empty
+    -- until then.
     recipientCardTypes :: Set.Set CardType.CardType,
-    -- | CR 120.3: who controlled the recipient as this damage was dealt, stamped
-    -- with recipientCardTypes; Nothing for a player (Rith, Liberated
-    -- Primeval's "an opponent controlled").
+    -- | CR 120.3: who controlled the recipient, stamped likewise; Nothing for a player.
     recipientController :: Maybe PlayerId.PlayerId,
-    -- | CR 120.4b: a creature recipient's toughness as this damage was dealt,
-    -- before its results (CR 120.4c), stamped with recipientCardTypes; Nothing
-    -- for any other recipient (Taii Wakeen, Perfect Shot).
+    -- | CR 120.4b: a creature recipient's toughness before results (CR 120.4c), stamped likewise.
     recipientToughness :: Maybe Integer,
-    -- | CR 510 vs CR 608: combat damage or not. Set at deal time -- Damage tags
-    -- Combat, Resolve's DealDamage tags Noncombat. Read by Replacement.applies's
-    -- DamageR arm (CR 615.1's damage pattern).
+    -- | CR 510 vs CR 608: combat damage or not, set at deal time.
     kind :: DamageKind.DamageKind,
-    -- | CR 615.12: the effect dealing this damage states it can't be prevented
-    -- (Parun.Types.DealDamage.unpreventable), so the fact is this event's
-    -- alone, not a pattern standing for the rest of the turn. False for every
-    -- other damage.
+    -- | CR 615.12: this event's damage can't be prevented, by the effect dealing it.
     unpreventable :: Bool
   }
   deriving (Eq, Ord, Show)

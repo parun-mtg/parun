@@ -15,12 +15,9 @@ data TypeLine = MkTypeLine
   }
   deriving (Eq, Ord, Show)
 
--- | CR 114.3 \/ 114.5: no types at all -- what an emblem's face carries, since
--- "an emblem has no characteristics other than the abilities defined by the
--- effect that created it" and "Emblem isn't a card type". Malformed for a CARD,
--- which is what Parun.Codec.TypeLine's CR 205.1 guard says; a face reaches this
--- value only by leaving the field out, and Parun.CardSpec's lint holds that to
--- emblems.
+-- | CR 114.3 / 114.5: no types at all, what an emblem's face carries. A face
+-- reaches this only by leaving the field out, which Parun.CardSpec's lint holds
+-- to emblems.
 empty :: TypeLine
 empty =
   MkTypeLine

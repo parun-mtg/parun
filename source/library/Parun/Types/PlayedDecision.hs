@@ -27,8 +27,7 @@ data PlayedDecision = MkPlayedDecision
     answers :: ![ShortcutAnswer.ShortcutAnswer],
     -- | The next object id to be handed out as it began (CR 400.7).
     nextObject :: !ObjectId.ObjectId,
-    -- | How many object ids were handed out from there to the next decision's
-    -- beginning, by its own turn (CR 807.4b).
+    -- | How many object ids were handed out before the next decision, by its own turn (CR 807.4b).
     made :: !Word.Word64,
     -- | The group the first event after it began was logged in.
     logged :: !EventGroup.EventGroup,

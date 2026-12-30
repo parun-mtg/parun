@@ -83,303 +83,142 @@ data Response
   | Shuffled [ObjectId.ObjectId]
   | -- | CR 730.2: the player randomness picked to go first in a subgame.
     DeterminedFirstPlayer PlayerId.PlayerId
-  | -- | CR 701.9b: the object randomness named for a
-    -- Parun.Types.ObjectRef.RandomCard, RandomCardInGraveyard, or OneAmong at
-    -- random. Not ChoseCardInHand: a transcript of a player deciding must not
-    -- satisfy a prompt that asked randomness.
+  | -- | CR 701.9b: the object randomness named.
     SelectedAtRandom ObjectId.ObjectId
-  | -- | CR 701.9b: the player randomness named for a
-    -- Parun.Types.Effect.ChoosePlayerAtRandom. Not ChosePlayer, for
-    -- SelectedAtRandom's reason.
+  | -- | CR 701.9b: the player randomness named.
     SelectedPlayerAtRandom PlayerId.PlayerId
-  | -- | The branch of a CR 608.2d group randomness drew; ChoseClause's
-    -- payload, its own constructor for SelectedPlayerAtRandom's reason.
+  | -- | The branch of a CR 608.2d group randomness drew.
     SelectedClauseAtRandom ClauseIndex.ClauseIndex
-  | -- | The target randomness named for a slot filled at random; ChoseTargets'
-    -- recipients, its own constructor for SelectedPlayerAtRandom's reason.
+  | -- | The target randomness named for a slot filled at random.
     SelectedTargetAtRandom Recipient.Recipient
-  | -- | CR 701.9b: the card randomness named out of a printed spellbook. Not
-    -- ChoseCardName, for SelectedAtRandom's reason.
+  | -- | CR 701.9b: the card randomness named out of a printed spellbook.
     SelectedCardAtRandom CardName.CardName
-  | -- | The card a player chose out of a printed spellbook (Follow the Tracks's
-    -- "conjure a card of your choice from Follow the Tracks's spellbook").
-    --
-    -- Its own constructor rather than SelectedCardAtRandom reused: this type's
-    -- rule at the top, and CR 701.9b's distinction is the whole point here --
-    -- a transcript of a player DECIDING must not satisfy a prompt that asked
-    -- randomness.
+  | -- | The card a player chose out of a printed spellbook.
     ChoseConjuredCard CardName.CardName
-  | -- | CR 706.1a: the face a die came up, for Parun.Types.Effect's RollDie
-    -- (Ancient Copper Dragon's "roll a d20").
-    --
-    -- Its own constructor rather than ChoseX reused, though both carry one
-    -- Natural: this type's rule at the top, and here the difference is the whole
-    -- point -- a transcript of a player ANNOUNCING a number must not satisfy a
-    -- prompt that asked randomness, which is CR 706.1a's equally likely outcomes.
+  | -- | CR 706.1a: the face a die came up.
     RolledDie Natural.Natural
-  | -- | The number randomness named, for Parun.Types.Prompt's RandomNumber. Its
-    -- own constructor rather than RolledDie reused, for that constructor's
-    -- reason: no die was rolled, and a transcript of one must not satisfy this
-    -- prompt.
+  | -- | The number randomness named where no die is rolled.
     PickedRandomNumber Natural.Natural
-  | -- | CR 108.1: the card the Oracle card reference answered a name with,
-    -- for Parun.Types.Prompt's LookUpCard.
+  | -- | CR 108.1: the card the Oracle card reference answered a name with.
     LookedUpCard (Maybe Card.Card)
-  | -- | CR 108.1: the names the Oracle card reference answered a filter with,
-    -- for Parun.Types.Prompt's ReferenceCards and ReferenceNames.
+  | -- | CR 108.1: the names the Oracle card reference answered a filter with.
     ReferenceCardNames [CardName.CardName]
-  | -- | CR 705.1: the face a flipped coin came up, for Parun.Types.Effect's
-    -- FlipCoin (Winter Sky's "Flip a coin").
-    --
-    -- Its own constructor rather than CalledCoin reused, though both carry one
-    -- CoinFace: this type's rule at the top, and here the difference is the whole
-    -- point -- a transcript of a player ANNOUNCING a call must not satisfy a
-    -- prompt that asked randomness, which is CR 705.1's equal likelihood.
+  | -- | CR 705.1: the face a flipped coin came up.
     FlippedCoin CoinFace.CoinFace
-  | -- | CR 705.2: the face the flipping player called -- FlippedCoin's opposite
-    -- number, the announcement rather than the randomness.
+  | -- | CR 705.2: the face the flipping player called.
     CalledCoin CoinFace.CoinFace
-  | -- | CR 705.1 / 614.1a: the face the flipper kept out of a replaced flip's
-    -- coins (Krark's Thumb).
-    --
-    -- Its own constructor rather than FlippedCoin or CalledCoin reused, though
-    -- all three carry one CoinFace: this type's rule at the top. A transcript of
-    -- a player CHOOSING must satisfy neither the prompt that asked randomness nor
-    -- the one that asked rule 705.2's call.
+  | -- | CR 705.1 / 614.1a: the face the flipper kept out of a replaced flip's coins.
     ChoseCoinResult CoinFace.CoinFace
   | ChoseDiscard [ObjectId.ObjectId]
-  | -- | CR 701.22a: the ordered partition a scrying player chose -- the cards
-    -- going to the bottom, then the ones staying on top, each in the order the
-    -- player put them there.
+  | -- | CR 701.22a: the cards going to the bottom, then the ones staying on top, each in order.
     ChoseScry ([ObjectId.ObjectId], [ObjectId.ObjectId])
-  | -- | CR 701.25a: the ordered partition a surveilling player chose -- the cards
-    -- going to their graveyard, then the ones staying on top of their library.
+  | -- | CR 701.25a: the cards going to the graveyard, then the ones staying on top, each in order.
     ChoseSurveil ([ObjectId.ObjectId], [ObjectId.ObjectId])
-  | -- | CR 701.29a: the ordered partition a fatesealing player chose over an
-    -- opponent's library -- the cards going to the bottom, then the ones staying
-    -- on top.
+  | -- | CR 701.29a: an opponent's cards going to the bottom, then those staying on top, in order.
     ChoseFateseal ([ObjectId.ObjectId], [ObjectId.ObjectId])
-  | -- | CR 701.44a: whether the exploring permanent's controller binned the
-    -- revealed nonland card.
+  | -- | CR 701.44a: whether the explorer's controller binned the revealed nonland card.
     ChoseExplore OptionalDecision.OptionalDecision
-  | -- | CR 706.2b: whether the seat CR 109.5's "you" names on the modifier took
-    -- a reroll it offered (Clam-I-Am, Wall of Fortune).
+  | -- | CR 706.2b: whether the modifier's "you" (CR 109.5) took a reroll it offered.
     ChoseRethrow OptionalDecision.OptionalDecision
-  | -- | CR 706.2b: the indices of the dice a reroll modifier reaching several
-    -- was taken on, empty for declining it (Monitor Monitor).
+  | -- | CR 706.2b: the indices of the dice a reroll modifier was taken on, empty for declining it.
     ChoseRerolledDice (Set.Set Natural.Natural)
-  | -- | CR 706.2b: the die an increase-or-decrease modifier was taken on and
-    -- its direction, or Nothing for declining it (Night Shift of the Living
-    -- Dead).
+  | -- | CR 706.2b: the die adjusted and in which direction, or Nothing for declining.
     ChoseRollAdjustment (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
-  | -- | CR 706.2b: the index of the die-roll modifier the player who rolled
-    -- chose to apply next.
+  | -- | CR 706.2b: the index of the die-roll modifier the roller chose to apply next.
     ChoseRollModifier Natural.Natural
   | -- | CR 507.1: the opponent the active player chose to attack.
     ChoseDefender PlayerId.PlayerId
-  | -- | CR 601.2g: the mana source the player chose to tap, or Nothing for CR
-    -- 118.3c's refusal to activate any.
+  | -- | CR 601.2g: the mana source the player chose to tap, or Nothing for none (CR 118.3c).
     ChoseManaSource (Maybe ObjectId.ObjectId)
-  | -- | CR 605.3a, past the point the cost is covered: the further source
-    -- the player chose to tap for the sake of floating what it makes, or Nothing
-    -- to close the window.
+  | -- | CR 605.3a: a further source tapped once the cost is covered, or Nothing to finish.
     ChoseExtraManaSource (Maybe ObjectId.ObjectId)
-  | -- | CR 605.3b / 105.4: the way the source's controller chose to tap it --
-    -- the whole yield of one activation, so a Sol Ring's is two units, beside
-    -- what CR 602.2b charged for it.
+  | -- | CR 605.3b / 105.4: one activation's whole yield, beside what CR 602.2b charged for it.
     ChoseManaYield ManaOption.ManaOption
-  | -- | CR 601.2h: the one mana the payer chose to spend on the symbol being
-    -- paid.
+  | -- | CR 601.2h: the one mana the payer chose to spend on the symbol being paid.
     ChoseManaToSpend ManaUnit.ManaUnit
   | -- | CR 601.2h: the mana the payer says paid the object's X.
     ChoseManaSpentOnX Mana.Mana
-  | -- | CR 701.34a: the permanents and players a proliferating player chose. A
-    -- pair rather than two constructors, because one prompt asks one question.
+  | -- | CR 701.34a: the permanents and players a proliferating player chose.
     ChoseProliferation (Set.Set ObjectId.ObjectId, Set.Set PlayerId.PlayerId)
-  | -- | CR 119.7-8's redistribution: each player the controller chose, beside the
-    -- player whose previous life total they take.
+  | -- | CR 119.7-8: each player chosen, beside the player whose previous life total they take.
     ChoseRedistribution (Map.Map PlayerId.PlayerId PlayerId.PlayerId)
   | -- | CR 701.54a: the creature a tempted player chose as their Ring-bearer.
     ChoseRingBearer ObjectId.ObjectId
-  | -- | CR 701.39a: the creature a bolstering player chose to put the +1\/+1
-    -- counters on. Not ChoseRingBearer: every prompt gets its own response, so a
-    -- decode can reject one that does not match the prompt asked.
+  | -- | CR 701.39a: the creature a bolstering player chose.
     ChoseBolster ObjectId.ObjectId
-  | -- | CR 701.47a: the Army creature an amassing player chose to put the +1\/+1
-    -- counters on.
-    --
-    -- Its own constructor for ChoseBolster's reason, and the two are not one
-    -- constructor either: bolster offers the creatures tied for the least
-    -- toughness, amass offers the Armies its chooser controls.
+  | -- | CR 701.47a: the Army creature an amassing player chose.
     ChoseAmass ObjectId.ObjectId
-  | -- | CR 701.68a: the creature a blighting player chose to put the -1\/-1
-    -- counters on.
-    --
-    -- Its own constructor for ChoseBolster's reason, and this is the one that
-    -- needs the reason most: blight's candidates are ChoseRingBearer's exactly
-    -- (every creature its chooser controls), so nothing but a distinct
-    -- constructor keeps a transcript of one from replaying as the other.
+  | -- | CR 701.68a: the creature a blighting player chose.
     ChoseBlight ObjectId.ObjectId
   | -- | CR 701.4a: the object a paying player beheld.
-    --
-    -- Its own constructor for ChoseBolster's reason, and it could not reuse any
-    -- of the object choices above in any case: behold's pool spans two zones at
-    -- once, so a card in a hand and a permanent on the battlefield are both
-    -- answers to it and to nothing else here.
     ChoseBehold ObjectId.ObjectId
-  | -- | CR 118.1 as a cost: the permanent a paying player chose to take the
-    -- counters of one kind off.
-    --
-    -- Its own constructor for ChoseBolster's reason: a cost's candidates are an
-    -- arbitrary Filter over the battlefield, which can coincide with any of the
-    -- object choices above.
+  | -- | CR 118.1: the permanent a paying player chose to take the counters of one kind off.
     ChoseCounterRemoval ObjectId.ObjectId
-  | -- | CR 118.1 as a cost / CR 601.2h: how many counters of one kind a paying
-    -- player chose to take off each permanent, where the cost divides them; or
-    -- a resolving player, where an effect does (CR 608.2d).
+  | -- | CR 601.2h / 608.2d: how many counters of one kind a player took off each permanent.
     ChoseCounterRemovalAmong (Map.Map ObjectId.ObjectId Natural.Natural)
-  | -- | CR 118.1 as a cost / CR 601.2h: the division a paying player chose where
-    -- the count is a floor. Its own constructor: an answer above the count is
-    -- legal here and not to ChooseCounterRemovalAmong.
+  | -- | CR 601.2h: that division where the count is a floor, an answer above it being legal.
     ChoseCounterRemovalAtLeast (Map.Map ObjectId.ObjectId Natural.Natural)
-  | -- | CR 608.2d: the division a resolving player chose where the count is a
-    -- cap. Its own constructor: an answer below the count is legal here and not
-    -- to ChooseCounterRemovalAmong.
+  | -- | CR 608.2d: that division where the count is a cap, an answer below it being legal.
     ChoseCounterRemovalUpTo (Map.Map ObjectId.ObjectId Natural.Natural)
   | -- | CR 608.2d: the division among untargeted objects a resolving player chose.
     ChoseDistribution (Map.Map ObjectId.ObjectId Natural.Natural)
   | -- | CR 601.2d: the division among its targets a casting player announced.
     ChoseDivision (Map.Map Recipient.Recipient Natural.Natural)
-  | -- | CR 122.1: the division by permanent AND kind a paying or resolving
-    -- player chose where the removal names no kind.
+  | -- | CR 122.1: the division by permanent AND kind, where the removal names no kind.
     ChoseMixedCounterRemoval (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   | -- | CR 122.1: ChoseMixedCounterRemoval by player rather than permanent.
     ChosePlayerCounterRemoval (Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
-  | -- | CR 701.38a / 701.38b: the object, word or player one player voted
-    -- for, Nothing for no ballot where Parun.Types.Vote's upToOne allows it.
-    --
-    -- Its own constructor for ChoseBolster's reason: a vote's candidates are an
-    -- arbitrary sweep of the battlefield, which can coincide with any of the
-    -- object choices above.
+  | -- | CR 701.38a / 701.38b: what one player voted for, Nothing for no ballot.
     ChoseVote (Maybe (BallotChoice.BallotChoice ObjectId.ObjectId))
-  | -- | CR 107.14: how much {E} a player chose to pay to an energy
-    -- Effect.PayAny. Not ChoseX, which carries a Natural too: a transcript of
-    -- one replaying as the other would be a silent wrong answer rather than a
-    -- desync.
+  | -- | CR 107.14: how much {E} a player chose to pay.
     ChosePaidEnergy Natural.Natural
   | -- | CR 107.1c / 608.2d: the number a player chose for an Effect.ChooseNumber.
-    -- Its own constructor for ChosePaidEnergy's reason.
     ChoseNumber Natural.Natural
-  | -- | CR 702.155b / 715.3b: the chapter a player chose for an entering Saga
-    -- with read ahead.
-    --
-    -- Its own constructor and not ChosePaidEnergy or ChoseX, though all three
-    -- carry one Natural, for ChosePaidEnergy's reason: this one is made as a
-    -- permanent ENTERS (CR 614.12a), and a transcript of one replaying as
-    -- another would be a silently wrong answer rather than a desync.
+  | -- | CR 702.155b / 715.3b: the chapter a player chose for an entering Saga with read ahead.
     ChoseReadAheadChapter Natural.Natural
-  | -- | CR 609.7a: the damage source a player chose for a prevention effect
-    -- that names one. Its own constructor for ChoseBolster's reason.
+  | -- | CR 609.7a: the damage source a player chose for a prevention effect that names one.
     ChoseDamageSource ObjectId.ObjectId
-  | -- | CR 603.7b: which simultaneous occurrence of its trigger event the
-    -- controller of a duration-less delayed triggered ability chose, as a
-    -- position in the candidates the prompt offered.
+  | -- | CR 603.7b: which simultaneous occurrence was chosen, as a position in those offered.
     ChoseDelayedTriggerEvent Natural.Natural
-  | -- | CR 706.4: which of one roll instruction's results the roller chose, as
-    -- a position in the results the prompt offered.
+  | -- | CR 706.4: which result the roller chose, as a position in the offered results.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
     ChoseStoredRerolls (Map.Map StoredResult.StoredResult Natural.Natural)
-  | -- | CR 122.5: the KIND of counter a player chose to move off the first
-    -- object. Its own constructor for ChoseDamageSource's reason -- the answer
-    -- is not even an object, so no counter-placing response could stand in for
-    -- it.
+  | -- | CR 122.5: the KIND of counter a player chose to move off the first object.
     ChoseMovedCounter (CounterKind.CounterKind Keyword.Keyword)
   | -- | CR 614.1c: the counter kind chosen for one card an as-enters exile took.
-    -- Its own constructor and not ChoseMovedCounter above, so a transcript
-    -- cannot replay a counter move into an entry.
     ChoseEntryCounter (CounterKind.CounterKind Keyword.Keyword)
-  | -- | CR 122.1: the kind among an object's counters chosen to give it one
-    -- more of. Its own constructor for ChoseEntryCounter's reason.
+  | -- | CR 122.1: the kind among an object's counters chosen to give it one more of.
     ChoseAnotherCounter (CounterKind.CounterKind Keyword.Keyword)
-  | -- | CR 122.1: the kind among a player's counters chosen to give them one
-    -- more of. Its own constructor for ChoseEntryCounter's reason.
+  | -- | CR 122.1: the kind among a player's counters chosen to give them one more of.
     ChoseAnotherPlayerCounter PlayerCounterKind.PlayerCounterKind
-  | -- | CR 608.2d: the kind chosen for one permanent of a placement offering a
-    -- choice of kinds. Its own constructor for ChoseEntryCounter's reason.
+  | -- | CR 608.2d: the kind chosen for one permanent of a placement offering a choice of kinds.
     ChosePlacedCounter (CounterKind.CounterKind Keyword.Keyword)
   | -- | CR 608.2d: the kind chosen among those on permanents to put elsewhere.
-    -- Its own constructor for ChoseEntryCounter's reason.
     ChoseCopiedCounter (CounterKind.CounterKind Keyword.Keyword)
-  | -- | CR 122.5: how many counters of each kind a player chose to move off the
-    -- first object. Its own constructor and not ChoseMovedCounter above: one
-    -- names a kind and the other a tally per kind, so a transcript of either
-    -- replaying as the other would be a silently wrong answer rather than a
-    -- desync.
+  | -- | CR 122.5: how many counters of each kind a player chose to move off the first object.
     ChoseMovedCounters (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
-  | -- | CR 122.5: how many counters of each kind a player chose to move off the
-    -- first object under a card that states a floor ("move one or more
-    -- counters"). Its own constructor and not ChoseMovedCounters above, whose
-    -- payload it shares: an empty answer is legal to that prompt and illegal to
-    -- this one, so a transcript of either replaying as the other would be a
-    -- silently wrong answer rather than a desync.
+  | -- | CR 122.5: the same under a card that states a floor, where an empty answer is illegal.
     ChoseMovedCountersAtLeastOne (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
-  | -- | CR 122.5: how many counters of each kind a player chose to move onto EACH
-    -- destination, where the move names a group of them (Forgotten Ancient's
-    -- "onto other creatures"). Its own constructor and not ChoseMovedCounters
-    -- above: that answer is one tally per kind for one destination, where this
-    -- one is a tally per kind PER OBJECT, so neither could stand in for the
-    -- other. It carries the prompt's spread, ChoseMovedCountersAtLeastOne's
-    -- reason: an answer legal under one spread may be illegal under another.
+  | -- | CR 122.5: how many of each kind to move onto EACH destination, under the prompt's spread.
     ChoseDistributedMovedCounters MoveSpread.MoveSpread (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
-  | -- | CR 122.5: the KIND of counter a player chose to move off the first
-    -- object, or none at all. Its own constructor and not ChoseMovedCounter
-    -- above for that same reason: declining is an answer only one of the two
-    -- prompts allows, so a transcript of either replaying as the other would be
-    -- a silently wrong answer rather than a desync.
+  | -- | CR 122.5: the KIND of counter a player chose to move off the first object, or none at all.
     ChoseMovedCounterOrNone (Maybe (CounterKind.CounterKind Keyword.Keyword))
-  | -- | CR 608.2d: the kind chosen for one permanent of a placement that may be
-    -- declined, or none. Its own constructor for ChoseMovedCounterOrNone's
-    -- reason.
+  | -- | CR 608.2d: the kind chosen for one permanent of a placement that may be declined, or none.
     ChosePlacedCounterOrNone (Maybe (CounterKind.CounterKind Keyword.Keyword))
-  | -- | CR 608.2d: the graveyard card a player chose for an
-    -- Parun.Types.ObjectRef.ChosenCardInGraveyard, one of these per card
-    -- picked.
+  | -- | CR 608.2d: the graveyard card a player chose, one response per card picked.
     ChoseCardInGraveyard ObjectId.ObjectId
-  | -- | CR 608.2d: the card a player chose out of their own hand for an
-    -- Parun.Types.ObjectRef.ChosenCardInHand, or out of the same hand to pay CR
-    -- 118.12's PutCardFromHandOntoBattlefield cost. One of these per card picked.
-    --
-    -- Its own constructor rather than ChoseCardInGraveyard reused, for that
-    -- constructor's reason: the two prompts offer cards out of different zones,
-    -- and a transcript of one must not satisfy the other.
+  | -- | CR 608.2d / 118.12: the card a player chose from their own hand, one response per pick.
     ChoseCardInHand ObjectId.ObjectId
-  | -- | CR 608.2d: the card a player chose out of a bound group for an
-    -- Parun.Types.ObjectRef.ChosenCardFromAmong.
-    --
-    -- Its own constructor rather than ChoseCardInGraveyard or ChoseCardInHand
-    -- reused, for those constructors' reason: the candidates come from a slot
-    -- rather than from either zone, and a transcript of one must not satisfy
-    -- another.
+  | -- | CR 608.2d: the card a player chose out of a bound group.
     ChoseCardFromAmong ObjectId.ObjectId
-  | -- | CR 608.2d: the cards a player chose out of a bound group for an "up
-    -- to" Parun.Types.ObjectRef.ChosenCardFromAmong. Apart from
-    -- ChoseAnyNumberOfPermanents, for ChoseCardFromAmong's reason.
+  | -- | CR 608.2d: the cards a player chose out of a bound group for an "up to".
     ChoseCardsFromAmong (Set.Set ObjectId.ObjectId)
-  | -- | CR 608.2d: the cards a player chose out of their own hand for an "up
-    -- to" Parun.Types.ObjectRef.ChosenCardInHand. Apart from
-    -- ChoseCardsFromAmong, for ChoseCardFromAmong's reason.
+  | -- | CR 608.2d: the cards a player chose out of their own hand for an "up to".
     ChoseCardsInHand (Set.Set ObjectId.ObjectId)
-  | -- | CR 608.2d: the graveyard cards a player chose for an "up to"
-    -- Parun.Types.ObjectRef.ChosenCardInGraveyard. Apart from
-    -- ChoseCardsFromAmong, for ChoseCardFromAmong's reason.
+  | -- | CR 608.2d: the graveyard cards a player chose for an "up to".
     ChoseCardsInGraveyards (Set.Set ObjectId.ObjectId)
-  | -- | CR 309.2a \/ 701.49a: the dungeon card a venturing player chose to bring
-    -- in from outside the game.
-    --
-    -- Its own constructor rather than ChoseRoom reused: that one names a room of a
-    -- dungeon already in the command zone, this one names the CARD, and a
-    -- transcript of one must not satisfy the other.
+  | -- | CR 309.2a \/ 701.49a: the dungeon CARD a venturing player chose to bring in.
     ChoseDungeon PrintingId.PrintingId
   | -- | CR 123.3: the sticker a player put on an object.
     ChoseSticker StickerRef.StickerRef
@@ -387,170 +226,93 @@ data Response
     ChoseStickerOrNone (Maybe StickerRef.StickerRef)
   | -- | CR 123.6b: the position a controller chose.
     ChoseNamePosition Natural.Natural
-  | -- | CR 103.2b \/ 702.139a: the card a player revealed as their companion
-    -- before the game began, or Nothing for a player who revealed none.
-    --
-    -- Its own constructor rather than ChoseDungeon reused, that one's reason: rule
-    -- 103.2b admits a card with a companion ability whose condition the starting
-    -- deck fulfills and rule 309.2a a dungeon card, and a transcript of one must
-    -- not satisfy the other.
+  | -- | CR 103.2b \/ 702.139a: the companion a player revealed, or Nothing for revealing none.
     ChoseCompanion (Maybe OutsideCard.OutsideCard)
   | -- | CR 103.2d: the sheet position randomness drew.
     SelectedStickerSheetAtRandom Natural.Natural
-  | -- | CR 400.11c \/ 730.4: the cards a player chose to bring in from outside
-    -- the game, either CR 103.2a's sideboard pool or, from inside a subgame, CR
-    -- 730.4's main game (Parun.Types.OutsideCard).
+  | -- | CR 400.11c \/ 730.4: the cards a player chose to bring in from outside the game.
     ChoseFromOutsideTheGame [OutsideCard.OutsideCard]
   | -- | CR 309.5a: the room a venturing player chose to move their marker into.
     ChoseRoom RoomIndex.RoomIndex
-  | -- | CR 709.5f \/ 709.5g: the half of a permanent a player chose to unlock or
-    -- lock.
-    --
-    -- Its own constructor rather than ChoseOfferedCastSpell reused, though both
-    -- carry a CardName: that one answers which half is being CAST, and a
-    -- transcript of one must not satisfy the other.
+  | -- | CR 709.5f \/ 709.5g: the half of a permanent a player chose to unlock or lock.
     ChoseHalf CardName.CardName
   | -- | CR 704.5j: the legendary permanent its controller kept.
     ChoseLegend ObjectId.ObjectId
   | DeclaredAttackers [ObjectId.ObjectId]
-  | -- | CR 508.1b / CR 508.4: what one attacking creature was announced as
-    -- attacking. Unlike ChoseDefender, this may name a permanent.
+  | -- | CR 508.1b / CR 508.4: what one creature was announced as attacking, a permanent included.
     ChoseAttackTarget AttackTarget.AttackTarget
   | -- | CR 508.1e: the attacking bands announced.
     DeclaredBands [Set.Set ObjectId.ObjectId]
   | -- | CR 508.1g / 701.43d: whether one chosen attacker with exert was exerted.
-    -- Distinct from ChoseRiot and the other as-enters "may" answers for their
-    -- reason: a transcript that answered one optional decision must not silently
-    -- answer a different one, and this is the only one asked in a combat phase.
     ChoseExert OptionalDecision.OptionalDecision
   | DeclaredBlockers (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
-  | -- | CR 700.3 / Camouflage: the piles a defending player divided their
-    -- creatures into.
+  | -- | CR 700.3: the piles a defending player divided their creatures into (Camouflage).
     DividedPiles [Set.Set ObjectId.ObjectId]
   | AssignedCombatDamage (Map.Map Recipient.Recipient Natural.Natural)
   | ChoseTargets (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
-  | -- | CR 601.2c: how many targets a caster announced for each slot whose count
-    -- the printed words leave variable (CR 115.6's "up to one", and every larger
-    -- range). A slot answered with zero is one they declined.
+  | -- | CR 601.2c / 115.6: how many targets a caster announced for each slot of variable count.
     AnnouncedTargets (Map.Map SlotName.SlotName Natural.Natural)
   | -- | CR 612: the (from, to) words a text-changer's caster chose.
     ChoseWordSwap (TextWord.TextWord, TextWord.TextWord)
   | -- | CR 205.3: the subtype a player chose (Prompt.ChooseSubtype).
     ChoseSubtype Subtype.Subtype
-  | -- | CR 701.23: which of the places a multi-place search named the searcher
-    -- chose to look through (Prompt.ChooseSearchZones). Distinct from Searched,
-    -- which records what they then found: Delivery Moogle asks both, one after
-    -- the other, so two answers in one replay are not a duplicate.
+  | -- | CR 701.23: which of the places a search named the searcher chose to look through.
     ChoseSearchZones (Set.Set SearchPlace.SearchPlace)
-  | -- | CR 701.23: the cards a search found, in whichever of the zones it looked
-    -- through held them (empty = failed to find).
+  | -- | CR 701.23: the cards a search found, whichever zones held them (empty = failed to find).
     Searched [ObjectId.ObjectId]
-  | -- | CR 601.3 (Panglacial): the library card cast while searching, with the
-    -- CR 709.3 half and CR 708.4 facing being cast (Nothing = declined). Both are
-    -- part of the answer for ChoseAction's reason: a transcript that recorded
-    -- only the card would replay a split card's other half.
+  | -- | CR 601.3 / 709.3 / 708.4: the card, half and facing cast while searching, if any.
     CastWhileSearched (Maybe (ObjectId.ObjectId, CardName.CardName, Facing.Facing))
   | -- | CR 601.2b: the value of X a caster chose.
     ChoseX XDecision.XDecision
-  | -- | CR 601.2b: the mode(s) a caster chose for a modal spell. A Seq, since CR
-    -- 700.2d's "You may choose the same mode more than once" makes one index
-    -- appear several times.
+  | -- | CR 601.2b / 700.2d: the modes a caster chose, one index repeating where the card allows it.
     ChoseModes (Seq.Seq ModeIndex.ModeIndex)
   | -- | CR 707.5: the permanent a copy chose to copy (Nothing = declined).
     ChoseCopyTarget (Maybe ObjectId.ObjectId)
-  | -- | CR 208.2b: the index of the entry shape a player chose as an object
-    -- entered.
+  | -- | CR 208.2b: the index of the entry shape a player chose as an object entered.
     ChoseEntryOption Natural.Natural
-  | -- | CR 702.136a: whether a riot permanent's controller took the additional
-    -- +1/+1 counter (Exercises) or the haste (Declines). Distinct from
-    -- ChoseOptional, which records CR 603.5's "may" during a RESOLUTION: this one
-    -- is answered inside a zone change, as the permanent enters.
+  | -- | CR 702.136a: whether riot gave the additional +1/+1 counter, or haste (Declines).
     ChoseRiot OptionalDecision.OptionalDecision
-  | -- | CR 702.98a: whether an unleash permanent's controller took the additional
-    -- +1/+1 counter (Exercises) or entered without one (Declines). Distinct from
-    -- ChoseRiot and ChosePayLifeOnEntry for their reason: a transcript that
-    -- answered one as-enters "may" must not silently answer a different one.
+  | -- | CR 702.98a: whether an unleash permanent took the additional +1/+1 counter.
     ChoseUnleash OptionalDecision.OptionalDecision
-  | -- | CR 702.104a: whether the chosen opponent had a tribute creature enter with
-    -- the +1/+1 counters (Exercises) or not (Declines). Distinct from the
-    -- as-enters answers above for their reason, and answered by a different seat
-    -- than any of them.
+  | -- | CR 702.104a: whether the chosen opponent had a tribute creature enter with the counters.
     ChoseTribute OptionalDecision.OptionalDecision
-  | -- | CR 702.52a: whether a draw was replaced by dredge (Exercises) or left
-    -- standing (Declines). Distinct from the as-enters answers above for their
-    -- reason: a transcript that answered one "may" must not silently answer a
-    -- different one.
+  | -- | CR 702.52a: whether a draw was replaced by dredge.
     ChoseDredge OptionalDecision.OptionalDecision
-  | -- | CR 614.1a's answer to Prompt.ChooseLandOrNonland: the kind Abundance
-    -- reveals down to, or Nothing for the draw left standing.
+  | -- | CR 614.1a: the kind Abundance reveals down to, or Nothing for the draw left standing.
     ChoseLandOrNonland (Maybe LandOrNonland.LandOrNonland)
-  | -- | CR 614.1a: whether an optional redirect applied (Exercises) or the move
-    -- stood (Declines). Distinct from ChoseDredge for its reason.
+  | -- | CR 614.1a: whether an optional redirect applied (Exercises) or the move stood (Declines).
     ChoseRedirect OptionalDecision.OptionalDecision
-  | -- | CR 510.1b-c: whether a creature assigned its combat damage as its
-    -- option allows (Exercises) or as those rules say (Declines). Distinct
-    -- from ChoseDredge for its reason.
+  | -- | CR 510.1b-c: whether a creature assigned its combat damage as its option allows.
     ChoseCombatDamageOption OptionalDecision.OptionalDecision
   | -- | CR 510.1a: the measure a creature assigned combat damage equal to.
     ChoseCombatDamageMeasure Measure.Measure
-  | -- | CR 614.1a: whether an optional substitution applied (Exercises) or the
-    -- flip or roll stood (Declines). Distinct from ChoseDredge for its reason.
+  | -- | CR 614.1a: whether an optional substitution applied, or the flip or roll stood (Declines).
     ChoseSubstitute OptionalDecision.OptionalDecision
-  | -- | CR 614.1a: the index of the token kind a token replacement's controller
-    -- substituted.
+  | -- | CR 614.1a: the index of the token kind a token replacement's controller substituted.
     ChoseTokenKind Natural.Natural
-  | -- | CR 734.1: whether the payer of an action that could not be legally
-    -- completed also reversed the mana abilities they activated while making it
-    -- (Exercises) or kept them and the mana they made (Declines). Distinct from
-    -- the as-enters answers above for their reason: a transcript that answered
-    -- one "may" must not silently answer a different one.
+  | -- | CR 734.1: whether the payer reversed their mana abilities, or kept the mana (Declines).
     ReversedManaAbilities OptionalDecision.OptionalDecision
   | -- | Prompt.PayLifeForMana.
     PaidLifeForMana OptionalDecision.OptionalDecision
-  | -- | CR 614.1c / 119.4: whether a permanent's controller paid the life its
-    -- "as this enters, you may pay N life" ability asked for (Exercises) or let
-    -- it enter tapped (Declines). Distinct from ChoseRiot for the reason
-    -- ChoseRiot is distinct from ChoseOptional: a transcript that answered one
-    -- as-enters "may" must not silently answer a different one.
+  | -- | CR 614.1c / 119.4: whether the life was paid (Exercises) or the permanent entered tapped.
     ChosePayLifeOnEntry OptionalDecision.OptionalDecision
-  | -- | CR 614.1c / 406.4: whether a permanent's controller put the exiled cards
-    -- its "as this enters, you may put" ability asked for into their owners'
-    -- graveyards (Exercises) or not (Declines). Distinct from
-    -- ChosePayLifeOnEntry for its reason.
+  | -- | CR 614.1c / 406.4: whether the exiled cards were put into their owners' graveyards.
     ChosePutExiledOnEntry OptionalDecision.OptionalDecision
-  | -- | CR 614.1c / 701.20a: the card a permanent's controller revealed from
-    -- their hand to keep it from entering tapped (Nothing = declined, and it
-    -- entered tapped). Distinct from ChoseCopyTarget, which is the other
-    -- Maybe-ObjectId as-enters answer, and from ChosePayLifeOnEntry for its
-    -- reason: a transcript that answered one as-enters "may" must not silently
-    -- answer a different one.
+  | -- | CR 614.1c / 701.20a: the card revealed from hand (Nothing = declined, entering tapped).
     ChoseRevealOnEntry (Maybe ObjectId.ObjectId)
-  | -- | CR 508.1g / 702.154a: the creature an attacker with enlist tapped
-    -- (Nothing = declined). Distinct from ChoseRevealOnEntry and
-    -- ChoseCopyTarget, the other Maybe-ObjectId answers, for their reason: a
-    -- transcript that answered one "may" must not silently answer another.
+  | -- | CR 508.1g / 702.154a: the creature an attacker with enlist tapped (Nothing = declined).
     ChoseEnlist (Maybe ObjectId.ObjectId)
-  | -- | CR 702.99a: the creature a spell with cipher was encoded on (Nothing =
-    -- declined), ChoseEnlist's reason for being distinct.
+  | -- | CR 702.99a: the creature a spell with cipher was encoded on (Nothing = declined).
     ChoseEncode (Maybe ObjectId.ObjectId)
-  | -- | CR 706.2b: the Die creature a reroll inside a roll rerolled (Nothing =
-    -- the die or coin under way), ChoseEnlist's reason for being distinct.
+  | -- | CR 706.2b: the Die creature a reroll inside a roll took (Nothing = the throw under way).
     ChoseRerolledDie (Maybe ObjectId.ObjectId)
-  | -- | CR 303.4k: whether an Aura being turned face up exercised its printed
-    -- "you may attach it" (Exercises) or left itself unattached (Declines).
-    -- Distinct from ChoseRiot and ChosePayLifeOnEntry for their own reason, one
-    -- event class over: turning face up is not an entry, so a transcript that
-    -- answered an as-enters "may" must not answer this one.
+  | -- | CR 303.4k: whether an Aura being turned face up attached itself.
     ChoseTurnUpAttachment OptionalDecision.OptionalDecision
   | -- | CR 614.1c: the colour a player chose as an object entered.
     ChoseColor Color.Color
   | -- | CR 702.158b: the sector a player chose, or the Unstable FAQ's sprocket.
     ChoseDesignation Designation.Designation
-  | -- | CR 105.4 / 106.3: the mana a player chose to add as a spell or ability
-    -- that named no settled type resolved. Distinct from ChoseColor above for
-    -- the reason Prompt.ChooseManaType gives, and it carries a ManaType rather
-    -- than a Color because the answer is the type of the unit that reaches the
-    -- pool.
+  | -- | CR 105.4 / 106.3: the type of mana a player chose to add.
     ChoseManaType ManaType.ManaType
   | -- | CR 205.2a: the card type a player chose.
     ChoseCardType CardType.CardType
@@ -558,264 +320,131 @@ data Response
     ChoseCardName CardName.CardName
   | -- | CR 608.2c: a guesser's answer to a Parun.Types.Guess.
     ChoseGuess GuessAnswer.GuessAnswer
-  | -- | The opponent a player chose for an as-enters choice the card assigns to
-    -- "an opponent" (CR 614.12a puts that choice before the permanent enters),
-    -- or promised a gift to (CR 702.174a).
-    -- Unlike ChoseDefender, which also carries an opponent, this answers no
-    -- combat question.
+  | -- | CR 614.12a / 702.174a: the opponent chosen for an as-enters choice, or promised a gift.
     ChoseOpponent PlayerId.PlayerId
-  | -- | CR 310.9a / 704.5x / 704.5y: the player chosen to protect a battle,
-    -- either as it entered or when a state-based action found the standing
-    -- designation illegal. Distinct from ChoseOpponent above for the reason
-    -- Prompt.ChooseProtector gives: a battle with no battle types takes its own
-    -- controller, so this does not always carry an opponent.
+  | -- | CR 310.9a / 704.5x / 704.5y: the player chosen to protect a battle, perhaps its controller.
     ChoseProtector PlayerId.PlayerId
-  | -- | CR 614.1c / 614.12a: the player chosen as a permanent entered ("As this
-    -- creature enters, choose a player" -- Stuffy Doll), or CR 608.2d's player
-    -- chosen by a resolving effect (Stadium Vendors). Distinct from
-    -- ChoseOpponent and ChoseProtector above for the reason Prompt.ChoosePlayer
-    -- gives: "a player" offers every seat, the chooser included.
+  | -- | CR 614.12a / 608.2d: the player chosen, any seat, the chooser included.
     ChosePlayer PlayerId.PlayerId
-  | -- | CR 726.4 / 727.4 with CR 805.2: the active player the active team's
-    -- primary player chose to take a departing holder's monarch or initiative.
+  | -- | CR 726.4 / 727.4 / 805.2: the active player who takes a departing holder's designation.
     ChoseActivePlayer PlayerId.PlayerId
-  | -- | CR 603.3b: the order a player chose for their simultaneous triggers, as
-    -- a permutation of the offered indices.
+  | -- | CR 603.3b: the order for simultaneous triggers, a permutation of the offered indices.
     OrderedTriggers [Natural.Natural]
-  | -- | CR 615.7: how a shielded player (or a shielded permanent's controller)
-    -- divided a counted shield's remaining points among the simultaneous damage
-    -- events it covers, one per offered event. A separate constructor from
-    -- OrderedTriggers above, though the payload has the same shape: replaying a
-    -- transcript against the wrong one would read an allocation as a
-    -- permutation.
+  | -- | CR 615.7: a counted shield's points divided among the damage events, one entry per event.
     AllocatedDamage [Natural.Natural]
-  | -- | CR 601.2h / 508.1j / 509.1f: the order a player chose to pay a cost's parts in, as a
-    -- permutation of the offered indices. A separate constructor from the two
-    -- above, though the payload has the same shape: replaying a transcript
-    -- against the wrong one would reorder a trigger batch instead of a payment.
+  | -- | CR 601.2h / 508.1j / 509.1f: the order to pay a cost's parts in, as the indices permuted.
     OrderedCostComponents [Natural.Natural]
-  | -- | CR 713.8a: the order a melded permanent's owner chose to put its two
-    -- cards into their graveyard or library in, as a permutation of the offered
-    -- indices. A separate constructor from the ones above for their reason:
-    -- replaying a transcript against the wrong one would reorder a payment
-    -- instead of the two cards.
+  | -- | CR 713.8a: the order for a melded permanent's two cards, a permutation of the indices.
     OrderedComponentCards [Natural.Natural]
-  | -- | CR 807.5b: the turn marker whose stack a player with priority for
-    -- several chose to act on.
+  | -- | CR 807.5b: the turn marker whose stack a player with priority for several acts on.
     ChoseTurnMarker Natural.Natural
-  | -- | CR 733.2a: the pass a player proposed repeating and how many times, or
-    -- that they took the proposal back.
+  | -- | CR 733.2a: the pass proposed for repeating and how many times, or Nothing to take it back.
     ProposedShortcut (Maybe ShortcutRepeat.ShortcutRepeat)
-  | -- | CR 733.2b: where a player stopped a proposed shortcut, or that they
-    -- accepted it.
+  | -- | CR 733.2b: where a player stopped a proposed shortcut, or Nothing for accepting it.
     ReviewedShortcut (Maybe ShortcutPoint.ShortcutPoint)
   | -- | CR 123.5c: the index of the object the owner chose to keep the stickers.
     ChoseStickerKeeper Natural.Natural
-  | -- | CR 608.2f: the relative order a resolving spell's controller chose for the
-    -- members of one APNAP group a per-object body walks, as a permutation of the
-    -- offered indices. A separate constructor from the ones above for their
-    -- reason: replaying a transcript against the wrong one would reorder a sweep
-    -- instead of a trigger batch.
+  | -- | CR 608.2f: the order a per-object body walks one APNAP group in, as the indices permuted.
     OrderedForEach [Natural.Natural]
-  | -- | CR 608.2d: the members of a per-member loop a resolving spell's
-    -- controller chose for its body to run for.
+  | -- | CR 608.2d: the members of a per-member loop chosen for its body to run for.
     ChoseLoopMembers (Set.Set Recipient.Recipient)
-  | -- | CR 608.2d: whether an Effect.Repeat's chooser ran its body again. Its
-    -- own constructor for ChoseRiot's reason: no other OptionalDecision answer
-    -- may replay as this one.
+  | -- | CR 608.2d: whether an Effect.Repeat's chooser ran its body again.
     ChoseRepeat OptionalDecision.OptionalDecision
   | -- | CR 615.5 / 608.2d: whether a shield's optional additional effect ran.
-    -- Its own constructor for ChoseRiot's reason.
     ChosePreventionRider OptionalDecision.OptionalDecision
-  | -- | CR 615.1a: whether an optional prevention applied. Its own constructor
-    -- for ChoseRiot's reason.
+  | -- | CR 615.1a: whether an optional prevention applied.
     ChosePrevention OptionalDecision.OptionalDecision
-  | -- | CR 613.7m: the relative order a player chose for the timestamps their own
-    -- objects receive at one moment, as a permutation of the offered indices. A
-    -- separate constructor from the ones above for their reason: replaying a
-    -- transcript against the wrong one would reorder a sweep instead of a batch
-    -- of stamps.
+  | -- | CR 613.7m: the order one moment's timestamps are received in, a permutation of the indices.
     OrderedTimestamps [Natural.Natural]
-  | -- | CR 605.3, which fixes no order: the order a player chose to activate a
-    -- batch of mana abilities in, as a permutation of the offered indices. A
-    -- separate constructor from the ones above for their reason: replaying a
-    -- transcript against the wrong one would reorder a batch of stamps instead
-    -- of a batch of activations.
+  | -- | CR 605.3: the order to activate a batch of mana abilities in, a permutation of the indices.
     OrderedManaActivations [Natural.Natural]
-  | -- | CR 616.1 / 101.4c: the order a player chose for their permanents
-    -- entering together to apply their as-enters replacements in, as a
-    -- permutation of the offered indices; separate from the ones above for
-    -- their reason.
+  | -- | CR 616.1 / 101.4c: the order entering permanents' replacements apply in, a permutation.
     OrderedEntries [Natural.Natural]
-  | -- | CR 616.1: the index of the replacement effect a player chose to apply
-    -- next.
+  | -- | CR 616.1: the index of the replacement effect a player chose to apply next.
     ChoseReplacement Natural.Natural
   | -- | CR 701.21a: the permanents a player chose to sacrifice to pay a cost.
     ChoseSacrifices (Set.Set ObjectId.ObjectId)
-  | -- | CR 406.2: the cards a player chose to exile from their own graveyard to
-    -- pay a cost. Shared by Prompt.ChooseExilesFromGraveyard and
-    -- Prompt.ChooseExilesTotalling, which ask for the same cards out of the
-    -- same zone.
+  | -- | CR 406.2: the graveyard cards exiled to pay a cost, by Prompt.ChooseExilesTotalling too.
     ChoseExilesFromGraveyard (Set.Set ObjectId.ObjectId)
-  | -- | CR 702.167a: the objects a player chose to exile as a craft ability's
-    -- [materials]. A separate constructor from ChoseExilesFromGraveyard above,
-    -- and not the sharing that arm describes: rule 702.167a's pool spans the
-    -- battlefield as well as the graveyard, so a transcript replayed against the
-    -- other would exile a permanent where the graveyard prompt promises it
-    -- exiles a card.
+  | -- | CR 702.167a: the permanents and graveyard cards exiled as a craft ability's [materials].
     ChoseMaterials (Set.Set ObjectId.ObjectId)
-  | -- | CR 702.122a: the permanents a player chose to TAP to pay a cost measured
-    -- by their total power. A separate constructor from ChoseSacrifices above,
-    -- though the payload has the same shape: replaying a transcript against the
-    -- wrong one would tap what it should have sacrificed.
+  | -- | CR 702.122a: the permanents TAPPED to pay a cost measured by their total power.
     ChoseTaps (Set.Set ObjectId.ObjectId)
-  | -- | CR 118.1: the permanents a player chose to RETURN to their owners\'
-    -- hands to pay a cost. A separate constructor from ChoseTaps above, though
-    -- the payload has the same shape, for that constructor\'s reason: replaying
-    -- a transcript against the wrong one would tap what it should have
-    -- returned.
+  | -- | CR 118.1: the permanents RETURNED to their owners\' hands to pay a cost.
     ChoseReturns (Set.Set ObjectId.ObjectId)
-  | -- | CR 406.2: the permanents a player chose to EXILE to pay a cost, its
-    -- own constructor for ChoseReturns\' reason.
+  | -- | CR 406.2: the permanents EXILED to pay a cost.
     ChoseExiles (Set.Set ObjectId.ObjectId)
-  | -- | CR 608.2d: the permanents a player chose out of the ones an effect
-    -- offered, where the effect stated no count. A separate constructor from
-    -- ChoseSacrifices above, though the payload has the same shape, for
-    -- ChoseTaps' reason: replaying a transcript against the wrong one would
-    -- sacrifice what it should have transformed.
+  | -- | CR 608.2d: the permanents a player chose where the effect stated no count.
     ChoseAnyNumberOfPermanents (Set.Set ObjectId.ObjectId)
-  | -- | CR 701.9b / 107.1c: the cards a player chose to discard from their hand
-    -- where the effect stated no count. A separate constructor from
-    -- ChoseAnyNumberOfPermanents above, for ChoseTaps' reason.
+  | -- | CR 701.9b / 107.1c: the cards a player chose to discard where the effect stated no count.
     ChoseAnyNumberToDiscard (Set.Set ObjectId.ObjectId)
-  | -- | The Unstable FAQ: the Contraptions a player cranked. A separate
-    -- constructor from ChoseAnyNumberOfPermanents above, for ChoseTaps' reason.
+  | -- | The Unstable FAQ: the Contraptions a player cranked.
     ChoseCranks (Set.Set ObjectId.ObjectId)
-  | -- | CR 700.3: the permanents or cards a player put into one of two piles. A separate
-    -- constructor from ChoseAnyNumberOfPermanents above, for ChoseTaps' reason.
+  | -- | CR 700.3: the permanents or cards a player put into one of two piles.
     ChosePileSplit (Set.Set ObjectId.ObjectId)
-  | -- | CR 502.3: the permanents a player chose to untap of the ones they may
-    -- leave tapped. A separate constructor from ChoseAnyNumberOfPermanents
-    -- above, for ChoseTaps' reason.
+  | -- | CR 502.3: the permanents a player chose to untap of the ones they may leave tapped.
     ChoseUntaps (Set.Set ObjectId.ObjectId)
   | -- | CR 700.3: the pile a player chose, named by its members.
     ChosePile (Set.Set ObjectId.ObjectId)
-  | -- | CR 701.20a: the cards a player chose to reveal from their hand as a
-    -- permanent entered (CR 702.38a). A separate constructor from
-    -- ChoseAnyNumberOfPermanents above, though the payload has the same shape,
-    -- for ChoseTaps' reason: replaying a transcript against the wrong one would
-    -- act on permanents where it should have revealed cards in a hand.
+  | -- | CR 701.20a: the cards a player revealed from hand as a permanent entered (CR 702.38a).
     ChoseReveals (Set.Set ObjectId.ObjectId)
-  | -- | CR 608.2d: the ONE permanent a player chose out of the ones an effect
-    -- offered, where the effect named exactly one. A separate constructor from
-    -- ChoseAttachment below, though the payload has the same shape, for
-    -- ChoseTaps' reason: replaying a transcript against the wrong one would
-    -- attach a permanent where it should have named one to act on.
+  | -- | CR 608.2d: the ONE permanent a player chose where the effect named exactly one.
     ChosePermanent ObjectId.ObjectId
   | -- | CR 701.3a: the object a player chose to attach a moving permanent to.
     ChoseAttachment ObjectId.ObjectId
   | -- | CR 601.2b: the cost a caster announced they would pay.
     ChoseCost CandidateCost.CandidateCost
-  | -- | CR 601.3 / 305.1: the permission a player made a play under (Nothing =
-    -- none of the offered ones).
+  | -- | CR 601.3 / 305.1: the permission a play was made under (Nothing = none of those offered).
     ChosePlayPermission (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone))
-  | -- | CR 601.3 / 305.1: the permission the card itself held that a player
-    -- made a play under (Nothing = the card's own ability).
+  | -- | CR 601.3 / 305.1: the permission the card itself held (Nothing = the card's own ability).
     ChoseHeldPermission (Maybe ExilePlayPermission.ExilePlayPermission)
-  | -- | CR 315.5a: the index of the hand a player kept of those they drew as
-    -- the game began.
+  | -- | CR 315.5a: the index of the hand a player kept of those they drew.
     KeptHand Natural.Natural
   | -- | CR 103.5: a player's mulligan declaration.
     DeclaredMulligan MulliganDecision.MulliganDecision
-  | -- | CR 103.5: the cards a player put on the bottom of their library after a
-    -- mulligan, in chosen order.
+  | -- | CR 103.5: the cards put on the bottom after a mulligan, in chosen order.
     PutOnBottom [ObjectId.ObjectId]
-  | -- | CR 103.5b: the hand card whose mulligan-window action a player took, and
-    -- WHICH of that card's actions it was (Nothing = declined).
+  | -- | CR 103.5b: the hand card and which of its mulligan actions was taken (Nothing = declined).
     TookMulliganAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
-  | -- | CR 103.6: the hand card whose opening-hand action a player took, and which
-    -- of that card's actions it was (Nothing = declined).
+  | -- | CR 103.6: the hand card and which of its opening-hand actions was taken, if any.
     TookOpeningHandAction (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
-  | -- | CR 603.5: whether the player a printed "may" asked exercised it --
-    -- usually the resolving controller, and one answer per seat where the clause
-    -- names several (Parun.Types.Optionality.Optional).
+  | -- | CR 603.5: whether a player a printed "may" asked exercised it, one answer per seat asked.
     ChoseOptional OptionalDecision.OptionalDecision
-  | -- | CR 608.2d: which branch of an either-or clause pair a player announced
-    -- (Parun.Types.OrElse), one answer per seat the chooser names, Nothing for
-    -- "neither". Distinct from ChoseOptional, which records CR 603.5's "may"
-    -- over a branch announced with no "neither" on offer. Distinct from
-    -- ChoseModes, which records CR 700.2's cast-time modes and names them by
-    -- ModeIndex.
+  | -- | CR 608.2d: which either-or branch a player announced, one per seat; Nothing is neither.
     ChoseClause (Maybe ClauseIndex.ClauseIndex)
   | -- | CR 608.2g: whether a player took a cast a resolving effect offered them.
-    -- Distinct from ChoseOptional, which records CR 603.5's "may" over a whole
-    -- CLAUSE, and from CastWhileSearched, which records the same rule's
-    -- library-search producer and names which card was cast.
     ChoseOfferedCast OptionalDecision.OptionalDecision
-  | -- | CR 111.1: whether a player took the token copy a resolving effect
-    -- offered them (Prompt.OfferedTokenCopy).
+  | -- | CR 111.1: whether a player took the token copy a resolving effect offered them.
     ChoseOfferedTokenCopy OptionalDecision.OptionalDecision
-  | -- | CR 601.3 / 709.3 / 712.8b / 716.3: which cast a player chose to make
-    -- when a resolving effect offered them several: the object, the half and
-    -- the facing. ChoseOfferedCast then records whether that cast was taken at
-    -- all, so both in one replay are not a duplicate.
+  | -- | CR 601.3 / 709.3 / 712.8b / 716.3: which of several offered casts, before ChoseOfferedCast.
     ChoseOfferedCastSpell (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
-  | -- | CR 702.94a / CR 121.9: whether a player revealed the card they were
-    -- drawing as they drew it. Distinct from ChoseOfferedCast, which records the
-    -- LINKED ability's later "may": one reveal can be followed by a declined
-    -- cast, so two answers in one replay are not a duplicate.
+  | -- | CR 702.94a / CR 121.9: whether a player revealed the card as they drew it.
     ChoseMiracleReveal OptionalDecision.OptionalDecision
-  | -- | CR 701.25b / 701.38d: whether a player took up the extra cards or votes
-    -- one permanent's ability offered.
+  | -- | CR 701.25b / 701.38d: whether a player took up the extra cards or votes offered.
     ChoseExtra OptionalDecision.OptionalDecision
-  | -- | CR 118.12a: whether the player a resolving spell or ability offered a
-    -- cost to chose to pay it. Distinct from ChoseOptional, which records CR
-    -- 603.5's "may".
+  | -- | CR 118.12a: whether the player offered a cost on resolution chose to pay it.
     ChoseToPay PaymentDecision.PaymentDecision
-  | -- | CR 118.13a / 601.2b, and every other moment an announcement is made at
-    -- (Parun.Engine.Cost.announce): which way the payer announced they
-    -- would pay a Phyrexian mana symbol, so a Mutagenic Growth paid out of life
-    -- replays exactly as it was cast.
+  | -- | CR 118.13a / 601.2b: how the payer announced they would pay a Phyrexian mana symbol.
     AnnouncedPhyrexianPayment PhyrexianPayment.PhyrexianPayment
-  | -- | CR 118.13a / 601.2b, and every other announcement moment: which way the
-    -- payer announced they
-    -- would pay a monocolored hybrid mana symbol, so a Flame Javelin cast for {6}
-    -- replays as that and not as {R}{R}{R}.
+  | -- | CR 118.13a / 601.2b: how the payer announced they would pay a monocolored hybrid symbol.
     AnnouncedHybridPayment HybridPayment.HybridPayment
-  | -- | CR 118.13a / 601.2b, and every other announcement moment: which half of a
-    -- colour/colour hybrid
-    -- mana symbol the payer announced they would pay, as the mana type it
-    -- resolved to, so a Slippery Bogle paid with blue replays as that and not as
-    -- green.
+  | -- | CR 118.13a / 601.2b: which half of a colour/colour hybrid symbol, as its mana type.
     AnnouncedHybridHalf ManaType.ManaType
-  | -- | CR 118.7e / 106.8: which half of a hybrid mana symbol a cost reduction
-    -- was applied as, or an effect added. The symbol the half resolved to, so a
-    -- {2/B} taken as {2} replays as that and not as one black mana.
+  | -- | CR 118.7e / 106.8: the half of a hybrid symbol a reduction applied as, or an effect added.
     ChoseHybridHalf ManaSymbol.ManaSymbol
-  | -- | CR 601.2f: the order a payer applied several cost reductions in, written
-    -- as the total that order reached -- which is the whole of what the choice
-    -- does, so a Mishra's Foundry animated for {1} rather than for nothing
-    -- replays as that.
+  | -- | CR 601.2f: the order cost reductions were applied in, written as the total it reached.
     ChoseReducedCost ManaCost.ManaCost
-  | -- | CR 702.42a / 601.2b: whether a caster used a modal spell's entwine
-    -- ability.
+  | -- | CR 702.42a / 601.2b: whether a caster used a modal spell's entwine ability.
     AnnouncedEntwine EntwineDecision.EntwineDecision
-  | -- | CR 601.2b: how many times a caster declared a kicker, squad, offspring,
-    -- replicate or casualty cost (CR 702.33a, 702.157a, 702.175a, 702.56a,
-    -- 702.153a); a kicker one is CR 702.33d's "kicked".
+  | -- | CR 601.2b: how many times a kicker, squad, offspring, replicate or casualty was declared.
     AnnouncedKicker KickerDecision.KickerDecision
-  | -- | CR 702.27a / 601.2b: whether a caster declared the intention to pay a
-    -- spell's buyback cost, which is what rule 702.27a's second static ability
-    -- reads as the spell resolves.
+  | -- | CR 702.27a / 601.2b: whether a caster declared the intention to pay a buyback cost.
     AnnouncedBuyback BuybackDecision.BuybackDecision
-  | -- | CR 702.47a / 601.2b: the cards a caster spliced onto a spell, in the
-    -- order CR 702.47b has them choose.
+  | -- | CR 702.47a / 601.2b: the cards spliced onto a spell, in the order chosen (CR 702.47b).
     AnnouncedSplice [ObjectId.ObjectId]
-  | -- | CR 702.132a's answer: which other player the caster chose to assist the
-    -- spell, Nothing where they chose nobody.
+  | -- | CR 702.132a: which other player the caster chose to assist, Nothing for nobody.
     ChoseAssistant (Maybe PlayerId.PlayerId)
-  | -- | CR 702.132a's answer: how much of the generic mana in the total cost
-    -- the assisting player paid.
+  | -- | CR 702.132a: how much of the total cost's generic mana the assisting player paid.
     ChoseAssistAmount Natural.Natural
   | -- | CR 903.9a's answer: whether the commander goes to the command zone.
     ReturnedCommander CommandZoneDecision.CommandZoneDecision
@@ -823,17 +452,13 @@ data Response
     ChoseCommandZoneOfferFirst OptionalDecision.OptionalDecision
   | -- | CR 608.2d's answer: the end of their library an owner picked for one card.
     ChoseLibraryEnd LibraryPosition.LibraryPosition
-  | -- | CR 401.4's answer: the order an owner chose for the cards arriving at one
-    -- end of their library, as a permutation of the offered indices.
+  | -- | CR 401.4: the order for cards arriving at one end of a library, as the indices permuted.
     ArrangedLibraryArrivals [Natural.Natural]
-  | -- | CR 401.4's answer for cards that never left: the order an owner chose
-    -- for cards put back into their library, as a permutation of the offered
-    -- indices.
+  | -- | CR 401.4: the same for cards put back that never left the library.
     ArrangedLibraryCards [Natural.Natural]
   | -- | CR 404.3 / 404.2's answer for a graveyard: the order chosen, or any.
     ArrangedGraveyardCards GraveyardArrangement.GraveyardArrangement
-  | -- | CR 702.140c's answer: which side of the target creature a mutating
-    -- creature spell was put on.
+  | -- | CR 702.140c: which side of the target creature a mutating spell was put on.
     ChoseMutateSide MutateSide.MutateSide
   | -- | CR 701.61a's answer: which half of forage the forager took.
     ChoseForage ForageMode.ForageMode
@@ -841,13 +466,10 @@ data Response
     ChoseParity Parity.Parity
   | -- | CR 607.2f / 123.6d's answer to Prompt.ChooseWord: one of the offered words or letters.
     ChoseWord Text.Text
-  | -- | CR 701.48a's answer: which branch of learning the learner took, or
-    -- Nothing for neither.
+  | -- | CR 701.48a: which branch of learning the learner took, or Nothing for neither.
     ChoseLearn (Maybe LearnMode.LearnMode)
-  | -- | CR 701.30c's answer: which end of their library the clashing player put
-    -- the card they revealed on.
+  | -- | CR 701.30c: which end of their library the clashing player put the revealed card on.
     ChoseClash LibraryPosition.LibraryPosition
-  | -- | CR 701.56a's answer: which objects the time traveller chose, and which
-    -- way each chosen one goes.
+  | -- | CR 701.56a: which objects the time traveller chose, and which way each goes.
     ChoseTimeTravel (Map.Map ObjectId.ObjectId TimeTravelChoice.TimeTravelChoice)
   deriving (Eq, Ord, Show)

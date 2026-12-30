@@ -12,18 +12,17 @@ import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 
 -- | CR 614.5's identity for a permanent's STATIC replacement ability: the
 -- source, where the row came from, the effect VALUE, and the ordinal among
--- equals. See Parun.Types.CandidateId.
+-- equals.
 --
--- The provenance is part of the IDENTITY: a card printing exactly the row rule
--- 702.16e mints for the protection it also has would otherwise collapse the two
--- into one instance, where CR 614.5 gives each its own opportunity.
+-- The provenance is part of the identity: a card printing exactly the row
+-- CR 702.16e mints for protection it also has would otherwise collapse the two
+-- instances into one opportunity (CR 614.5).
 data PermanentCandidate = MkPermanentCandidate
   { source :: ObjectId.ObjectId,
     provenance :: ReplacementProvenance.ReplacementProvenance,
     effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     ordinal :: InstanceOrdinal.InstanceOrdinal,
-    -- | CR 612.5: the other object this row's text box is printed on, where an
-    -- exchange put it on the source; Nothing for the source's own text.
+    -- | CR 612.5: the object this row's text box is printed on; Nothing for the source's own text.
     textBox :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

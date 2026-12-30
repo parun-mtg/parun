@@ -6,8 +6,8 @@ module Parun.Types.ChangeMode where
 -- replace the object's existing ones or join them ("in addition to its other
 -- colors", "in addition to its other types").
 data ChangeMode
-  = -- | CR 105.3 / 205.1a: the new values replace the old (Shifting Sky, Blood Moon).
+  = -- | CR 105.3 / 205.1a: the new values replace the old.
     Replace
-  | -- | CR 105.3 / 205.1b: the new values join the old (Painter's Servant, Urborg).
+  | -- | CR 105.3 / 205.1b: the new values join the old.
     InAddition
   deriving (Bounded, Enum, Eq, Ord, Show)

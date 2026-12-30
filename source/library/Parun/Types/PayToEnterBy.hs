@@ -2,11 +2,10 @@
 
 module Parun.Types.PayToEnterBy where
 
--- | What Parun.Types.PayToEnter gives up so the permanent enters, each its
--- printed shape: no card makes the sacrifice optional or the discard mandatory.
+-- | What Parun.Types.PayToEnter gives up so the permanent enters.
 data PayToEnterBy
-  = -- | CR 701.21a: sacrifice the permanents, mandatory (Heart of Yavimaya).
+  = -- | CR 701.21a: sacrifice the permanents, mandatory.
     Sacrificing
-  | -- | CR 701.9a: the controller may discard the cards from their hand (Mox Diamond).
+  | -- | CR 701.9a: the controller may discard the cards from their hand.
     MayDiscarding
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -14,15 +14,11 @@ import qualified Parun.Types.Keyword as Keyword
 -- "unless" gate.
 data AloneUnless = MkAloneUnless
   { affected :: Affected.Affected,
-    -- | The other creatures `others` counts, read in the RESTRICTED creature's
-    -- context, so a source-relative atom compares against it (Okk's "a creature
-    -- with greater power"). Nothing is any other creature: CR 506.5's "alone"
-    -- (Bonded Construct). Elided rather than written null.
+    -- | What `others` counts, read in the RESTRICTED creature's context; Nothing is any other.
     alongside :: Maybe (Filter.Filter Keyword.Keyword),
     -- | How many of them the declaration must hold. One other when elided.
     others :: CompanyCount.CompanyCount,
-    -- | Nothing is the unconditional restriction. Elided rather than written
-    -- null.
+    -- | Nothing is the unconditional restriction.
     unless :: Maybe Condition.Condition,
     -- | CR 116.2d: Parun.Types.AffectedUnless.name's field on these arms.
     name :: Maybe AbilityName.AbilityName

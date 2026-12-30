@@ -36,890 +36,459 @@ import qualified Parun.Types.Ward as Ward
 
 -- | CR 702. A keyword is a CITATION, not an effect, so casing on this is NOT a
 -- violation of the closed/open invariant, which forbids the rules core casing
--- on the IDENTITY OF AN EFFECT. The test is "is it in the rulebook?": Flying is
--- 702.9; Goblin Piker is not. Constructors are ordered by RULE NUMBER, so this
--- type stays diffable against rule 702.
+-- on the IDENTITY OF AN EFFECT.
 --
--- Exert is not a rule 702 ability and sits after the rest: it is rule 701.43's
--- KEYWORD ACTION, and CR 701.43d puts a static ability naming it on a card.
---
--- A keyword may be a TRIGGERED ability (rule 702.70's poisonous), which
--- Parun.Engine.Keyword mints from the constructor.
+-- Exert is no rule 702 ability but rule 701.43's KEYWORD ACTION, which
+-- CR 701.43d puts on a card as a static ability.
 --
 -- This type says only WHICH ability. How many instances an object has is
 -- counted by Parun.Types.ProjectedCharacteristics.keywords and, for the printed
 -- ones, Parun.Types.Face.keywords.
---
--- This module TIES THE KNOT that Parun.Types.Filter's and Parun.Types.Cost's
--- keyword parameters open: this type carries a Filter and a Cost, so the three
--- would be a module cycle if any were concrete.
 data Keyword
   = Deathtouch -- 702.2
   | Defender -- 702.3
   | DoubleStrike -- 702.4
-  | -- | 702.6a: "Equip [cost]" means "[Cost]: Attach this permanent to target
-    -- creature you control. Activate only as a sorcery." One ability per
-    -- instance (CR 702.6d), and CR 702.6c's quality and CR 702.6e's planeswalker
-    -- variant on the payload.
+  | -- | 702.6a: equip [cost], with CR 702.6c's quality and CR 702.6e's variant on the payload.
     Equip (Equip.Equip Keyword)
   | FirstStrike -- 702.7
   | -- | 702.8a: may be played any time you could cast an instant.
     Flash
   | Flying -- 702.9
   | Haste -- 702.10
-  | -- | 702.11b with Nothing, 702.11d with Just: can't be the target of
-    -- opponents' spells or abilities, optionally narrowed to a quality (CR
-    -- 702.11f, CR 702.11g).
+  | -- | 702.11b with Nothing, 702.11d with Just: hexproof, optionally from a quality.
     Hexproof (Maybe (Filter.Filter Keyword))
   | Indestructible -- 702.12
   | Intimidate -- 702.13
-  | -- | 702.14a: "[type]walk", the qualification riding a Filter because CR
-    -- 702.14c's four shapes reach past a bare land type.
+  | -- | 702.14a: "[type]walk"; a Filter, since CR 702.14c reaches past a bare land type.
     Landwalk (Filter.Filter Keyword)
-  | -- | 702.15b: damage dealt by a source with lifelink causes that source's
-    -- controller to gain that much life (CR 702.15c, CR 702.15d).
+  | -- | 702.15b: damage dealt also gains life.
     Lifelink
-  | -- | 702.161a: "During your turn, this permanent is an artifact creature in
-    -- addition to its other types." A layer 4 static ability (CR 613.1d), not a
-    -- characteristic-defining one (CR 604.3).
+  | -- | 702.161a: an artifact creature on your turn, in layer 4 (CR 613.1d) but no CDA (CR 604.3).
     LivingMetal
-  | -- | 702.162a: "You may cast this card converted by paying [cost] rather than
-    -- its mana cost", read off the front face (CR 712.8d).
+  | -- | 702.162a: the cost to cast this card converted, read off the front face (CR 712.8d).
     MoreThanMeetsTheEye (Cost.Cost Keyword)
-  | -- | 702.16a: four prohibitions under one key -- targeting (702.16b), damage
-    -- (702.16e), blocking (702.16f), and attachment (702.16c, 702.16d). None of
-    -- the rule's variants has a constructor:
+  | -- | 702.16a: four prohibitions under one key; none of the rule's variants has a constructor.
     --
-    -- - 702.16h's "protection from each [characteristic]" is one instance per
-    --   quality (Spectra Ward); Parun.CardSpec's "CR 702.16h" lint checks that
-    --   each names its whole domain.
-    -- - 702.16j's "protection from everything" is Filter.And [], proved by
-    --   data/scenarios/target's and data/scenarios/cast-prohibition's "CR 702.16j"
-    --   cases.
-    -- - 702.16k's "protection from [a player]" is Filter.OfChosenPlayer (True-Name
-    --   Nemesis), proved by the "CR 702.16k" cases of data/scenarios/damage, combat
-    --   and target, and by Parun.AuraSpec's.
-    -- - 702.16n's exception is the payload's second field (Spectra Ward, White
-    --   Ward), proved by the "CR 702.16n" cases of data/scenarios/aura and
-    --   Parun.AuraSpec.
+    -- - 702.16h's "from each [characteristic]" is one instance per quality;
+    --   Parun.CardSpec's "CR 702.16h" lint checks that each names its whole domain.
+    -- - 702.16j's "from everything" is Filter.And [] (data/scenarios/target,
+    --   data/scenarios/cast-prohibition).
+    -- - 702.16k's "from [a player]" is Filter.OfChosenPlayer (data/scenarios/damage,
+    --   combat and target; Parun.AuraSpec).
+    -- - 702.16n's exception is the payload's second field (data/scenarios/aura,
+    --   Parun.AuraSpec).
     Protection (Protection.Protection Keyword)
   | Reach -- 702.17
-  | -- | 702.18a: this permanent or player can't be the target of spells or
-    -- abilities.
+  | -- | 702.18a: can't be the target of spells or abilities.
     Shroud
   | Trample -- 702.19
-  | -- | 702.19c: trample over planeswalkers, a second tier to CR 702.19b's gate;
-    -- a sibling of Trample, CR 702.19d naming the two side by side.
+  | -- | 702.19c: trample over planeswalkers, a second tier to CR 702.19b's gate.
     TrampleOverPlaneswalkers
   | Vigilance -- 702.20
-  | -- | 702.21a: ward [cost], a triggered ability countering the targeting spell
-    -- or ability unless its controller pays. CR 702.21b's X rides the payload's
-    -- second field; see Parun.Types.Ward.
+  | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)
   | Banding -- 702.22
-  | -- | 702.22b: "bands with other [quality]", the quality riding a Filter
-    -- (CR 702.22c).
+  | -- | 702.22b: "bands with other [quality]" (CR 702.22c).
     BandsWithOther (Filter.Filter Keyword)
-  | -- | 702.23a: rampage N -- whenever this creature becomes blocked, it gets
-    -- +N/+N until end of turn for each creature blocking it beyond the first;
-    -- each instance triggers separately (CR 702.23c).
+  | -- | 702.23a: rampage N, a bonus for each blocker beyond the first.
     Rampage Natural.Natural
-  | -- | 702.24a: at the beginning of your upkeep, put an age counter on this
-    -- permanent, then sacrifice it unless [cost] is paid once per age counter;
-    -- each instance triggers separately and every instance counts the one pile
-    -- (CR 702.24b).
+  | -- | 702.24a: the cost per age counter; several instances count the one pile (CR 702.24b).
     CumulativeUpkeep (Cost.Cost Keyword)
-  | -- | 702.25a: whenever this creature becomes blocked by a creature without
-    -- flanking, the blocking creature gets -1/-1 until end of turn; each instance
-    -- triggers separately (CR 702.25b).
+  | -- | 702.25a: a penalty on a blocker without flanking.
     Flanking -- 702.25
-  | -- | 702.26a: a static ability modifying the rules of the untap step, read by
-    -- Parun.Engine.Phasing off the CR 502.1 turn-based action rather than minted.
+  | -- | 702.26a: read by Parun.Engine.Phasing off the CR 502.1 turn-based action, not minted.
     Phasing
-  | -- | 702.27a: "You may pay an additional [cost] as you cast this spell", plus
-    -- "if the buyback cost was paid, put this spell into its owner's hand instead
-    -- of into that player's graveyard as it resolves".
+  | -- | 702.27a: an optional additional cost that returns the spell to hand as it resolves.
     Buyback (Cost.Cost Keyword)
-  | -- | 702.28b: a creature with shadow can't be blocked by creatures without
-    -- shadow, and one without shadow can't be blocked by creatures with it.
+  | -- | 702.28b: creatures with shadow and those without can't block one another.
     Shadow
-  | -- | 702.29a: "[Cost], Discard this card: Draw a card", functioning only while
-    -- the card is in a player's hand; Just is CR 702.29e's typecycling search,
-    -- riding this constructor so CR 702.29f holds for free.
+  | -- | 702.29a: cycling [cost]; Just is CR 702.29e's typecycling, which is cycling (CR 702.29f).
     Cycling (Cycling.Cycling Keyword)
-  | -- | 702.30a: at the beginning of your upkeep, if this permanent came under
-    -- your control since the beginning of your last upkeep, sacrifice it unless
-    -- you pay [cost]. CR 702.30b's Urza-block errata is already in the Oracle
-    -- text, so the cost is always printed and never defaulted from the mana cost.
+  | -- | 702.30a: echo [cost], always printed: CR 702.30b's errata is in the Oracle text.
     Echo (Echo.Echo Keyword)
-  | -- | 702.31b: a creature with horsemanship can't be blocked by creatures
-    -- without horsemanship.
+  | -- | 702.31b: can't be blocked by creatures without horsemanship.
     Horsemanship
-  | -- | 702.32a: fading N -- enter with N fade counters, and at each upkeep
-    -- remove one or sacrifice the permanent.
+  | -- | 702.32a: fading N, entering with N fade counters.
     Fading Natural.Natural
-  | -- | 702.33a: "You may pay an additional [cost] as you cast this spell", plus
-    -- CR 702.33d's "kicked" designation. CR 702.33b's two kicker costs are two of
-    -- these on one face, which the keyword Set keeps apart by cost.
+  | -- | 702.33a: one kicker cost; CR 702.33b's two are two of these, kept apart by cost.
     Kicker (Cost.Cost Keyword)
-  | -- | 702.33c: "You may pay an additional [cost] any number of times as you
-    -- cast this spell". A multikicker cost IS a kicker cost, so everything
-    -- downstream of the announcement treats the two alike.
+  | -- | 702.33c: a kicker cost payable any number of times.
     Multikicker (Cost.Cost Keyword)
-  | -- | 702.33h: "Kicker [cost]", and if kicked the caster gets {TK} and may put
-    -- a sticker on the spell.
+  | -- | 702.33h: a kicker cost that also gives {TK} and a sticker.
     StickerKicker (Cost.Cost Keyword)
-  | -- | 702.34a: cast this card from its owner's graveyard for the given cost,
-    -- exiling it as it leaves the stack.
+  | -- | 702.34a: the cost to cast this card from its owner's graveyard.
     Flashback (Cost.Cost Keyword)
   | Fear -- 702.36
-  | -- | 702.37a: cast this card as a 2/2 face-down creature for {3}; the Cost is
-    -- CR 702.37e's turn-up special action, and CR 702.37b's megamorph is a
-    -- MorphVariant.
+  | -- | 702.37a: morph; the Cost is CR 702.37e's turn-up action, CR 702.37b's a MorphVariant.
     Morph (Morph.Morph Keyword)
-  | -- | 702.38a: amplify N -- as this object enters, reveal any number of cards
-    -- from your hand that share a creature type with it, and it enters with N
-    -- +1/+1 counters for each card revealed this way.
+  | -- | 702.38a: amplify N, N +1/+1 counters for each card revealed as it enters.
     Amplify Natural.Natural
-  | -- | 702.39a: whenever this creature attacks, you may have target creature
-    -- defending player controls block it if able; if you do, untap that creature.
+  | -- | 702.39a: attacks, and may have a target creature block it if able.
     Provoke
-  | -- | 702.40a: storm -- a triggered ability that functions on the stack. When
-    -- you cast the spell, copy it for each other spell cast before it this turn;
-    -- you may choose new targets for the copies.
+  | -- | 702.40a: a cast trigger copying the spell for each spell cast before it this turn.
     Storm
-  | -- | 702.41a: "affinity for [text]" -- this spell costs {1} less to cast for
-    -- each [text] you control. The Filter is the [text] alone; "you control" is
-    -- the rule's own and is written into the reduction
-    -- Parun.Engine.Keyword.selfCostReductionsFor mints.
+  | -- | 702.41a: "affinity for [text]"; the Filter is the [text] alone, "you control" being minted.
     Affinity (Filter.Filter Keyword)
-  | -- | 702.42a: you may choose all modes of this modal spell (CR 700.2) instead
-    -- of the number specified, paying an additional cost if you do.
+  | -- | 702.42a: the additional cost of choosing all modes (CR 700.2).
     Entwine (Cost.Cost Keyword)
-  | -- | 702.43a: modular N -- enter with N +1/+1 counters, and on death move the
-    -- counters actually present to target artifact creature; each instance works
-    -- separately (CR 702.43b).
-    --
-    -- Nothing is CR 702.44c's "Modular--Sunburst" (Arcbound Wanderer): N is the
-    -- number of colors of mana spent to cast it, bloodthirst X's spelling.
+  | -- | 702.43a: modular N; Nothing is CR 702.44c's Sunburst, N the colors of mana spent.
     Modular (Maybe Natural.Natural)
-  | -- | 702.44a: enters with a +1/+1 counter for each color of mana spent to cast
-    -- it if it is entering as a creature ignoring type-changing effects, else a
-    -- charge counter for each; each instance works separately (CR 702.44d).
-    --
-    -- CR 702.44c's use of the word to set another ability's number is that
-    -- ability's payload (Modular Nothing), not this keyword.
+  | -- | 702.44a: counters for the colors of mana spent; CR 702.44c's other use is Modular Nothing.
     Sunburst
-  | -- | 702.45a: whenever this creature blocks or becomes blocked, it gets +N/+N
-    -- until end of turn (CR 509.3a, CR 509.3c); each instance triggers separately
-    -- (CR 702.45b).
+  | -- | 702.45a: bushido N, a bonus on blocking or becoming blocked.
     Bushido (KeywordCount.KeywordCount Keyword)
-  | -- | 702.46a: soulshift N -- when this permanent dies, you may return target
-    -- Spirit card with mana value N or less from your graveyard to your hand;
-    -- each instance triggers separately (CR 702.46b).
+  | -- | 702.46a: soulshift N, a death trigger returning a Spirit card.
     Soulshift (KeywordCount.KeywordCount Keyword)
-  | -- | 702.47a: splice onto [quality] [cost] -- a static ability functioning
-    -- from a hand, read by Parun.Engine.Cast's CR 601.2b announcement.
+  | -- | 702.47a: splice onto [quality] [cost], functioning from a hand.
     Splice (Splice.Splice Keyword)
-  | -- | 702.48a: [quality] offering -- an optional additional cost sacrificing a
-    -- [quality] permanent, which reduces the total by its mana cost and lets the
-    -- spell be cast any time its caster could cast an instant.
+  | -- | 702.48a: [quality] offering, an optional sacrifice that reduces the total cost.
     Offering (Filter.Filter Keyword)
-  | -- | 702.49a: ninjutsu [cost]. CR 702.49d's commander ninjutsu is its
-    -- `variant`, which also functions from the command zone.
+  | -- | 702.49a: ninjutsu [cost]; CR 702.49d's commander ninjutsu is its `variant`.
     --
-    -- "Reveal this card from your hand" is a component of the minted cost, so
-    -- the card has to be there still as it is paid (CR 118.3). It reveals
-    -- nothing itself: CR 602.2a has revealed the card by then
-    -- (Parun.Engine.Activate.revealIfHidden).
+    -- The minted "Reveal this card" component keeps the card in hand until it
+    -- is paid (CR 118.3). It reveals nothing itself, CR 602.2a having done so.
     Ninjutsu (Ninjutsu.Ninjutsu Keyword)
-  | -- | 702.50a: two spell abilities -- "for the rest of the game, you can't
-    -- cast spells", and a delayed triggered ability that copies this spell
-    -- except for its epic ability at the beginning of each of your upkeeps for
-    -- the rest of the game (CR 707.10). Parun.Engine.Resolve.applyEpic performs
-    -- both as the spell finishes resolving, rule 702.50a calling them SPELL
-    -- abilities. Parun.CastSpec's Eternal Dominion cases prove the copy keeps,
-    -- or re-chooses, the spell's target (CR 707.10, 707.10c).
+  | -- | 702.50a: two SPELL abilities, performed by Parun.Engine.Resolve.applyEpic. (Parun.CastSpec)
     Epic
-  | -- | 702.192a: a free cast of a copy each precombat main phase after the
-    -- first resolution of this name, and "exile this spell"
-    -- (Parun.Engine.Resolve.applyParadigm).
+  | -- | 702.192a: a free copy each precombat main phase (Parun.Engine.Resolve.applyParadigm).
     Paradigm
-  | -- | 702.51a: convoke. It applies after the total cost is determined (CR
-    -- 702.51b), so the offer lives in Parun.Engine.Cost.manaSubstitutions
-    -- rather than among the candidate costs.
+  | -- | 702.51a: convoke; no candidate cost, as it applies after the total is set (CR 702.51b).
     --
-    -- CR 702.51c's record of which creatures convoked the spell is
-    -- GameEvent.Convoked; data/scenarios/cost's "CR 702.51c the entry trigger
-    -- grows the creatures that convoked the Loxodon, and nothing else" proves
-    -- it.
+    -- (data/scenarios/cost)
     Convoke
-  | -- | 702.52a: dredge N -- a static ability functioning only from a graveyard,
-    -- replacing a draw with "mill N cards and return this card from your
-    -- graveyard to your hand"; Parun.Engine.Keyword.graveyardReplacementsOf
-    -- mints the row.
+  | -- | 702.52a: dredge N, replacing a draw, from a graveyard only.
     Dredge Natural.Natural
-  | -- | 702.54a: bloodthirst N -- if an opponent was dealt damage this turn, this
-    -- permanent enters with N +1/+1 counters on it; a CR 614.1c entry replacement
-    -- carrying its own condition, each instance applying separately (CR 702.54c).
-    --
-    -- Nothing is rule 702.54b's "bloodthirst X", Vanishing's spelling of the same
-    -- want: X is the total damage this permanent's controller's opponents were
-    -- dealt this turn, so it names no printed number and states no condition.
+  | -- | 702.54a: bloodthirst N; Nothing is rule 702.54b's X, which states no condition.
     Bloodthirst (Maybe Natural.Natural)
-  | -- | 702.55a: when this permanent dies -- or, on an instant or sorcery, when
-    -- that spell is put into a graveyard during its resolution -- exile it
-    -- haunting target creature; CR 702.55b's haunted object is board state rather
-    -- than a characteristic. Parun.Engine.Keyword.graveyardTriggeredAbilitiesOf
-    -- mints the spell sentence and triggeredAbilitiesOf the permanent one.
+  | -- | 702.55a: exiled haunting a creature, as it dies or, on a spell, as that resolves.
     Haunt
-  | -- | 702.56a: replicate [cost] -- an optional additional cost payable any
-    -- number of times, and a cast trigger copying the spell once per payment,
-    -- minted by Parun.Engine.Keyword.stackTriggeredAbilitiesOf.
+  | -- | 702.56a: replicate [cost], payable any number of times for a copy each.
     Replicate (Cost.Cost Keyword)
-  | -- | 702.58a: graft N -- a static ability entering the permanent with N
-    -- +1\/+1 counters, and a triggered ability offering to move one of them onto
-    -- another creature as that creature enters. The first is minted by
-    -- Parun.Engine.Keyword.mintedReplacementsFor and the second by
-    -- Parun.Engine.Keyword.triggeredAbilitiesOf; CR 702.58b's several instances
-    -- each work separately, which is that function's count.
+  | -- | 702.58a: graft N, +1\/+1 counters that may move onto entering creatures.
     Graft Natural.Natural
-  | -- | 702.59a: recover [cost] -- a triggered ability that functions only while
-    -- the card with recover is in a player's graveyard, returning it to hand for
-    -- [cost] when a creature dies and exiling it otherwise. Minted by
-    -- Parun.Engine.Keyword.graveyardTriggeredAbilitiesOf.
+  | -- | 702.59a: recover [cost], a graveyard trigger as a creature dies.
     Recover (Cost.Cost Keyword)
-  | -- | 702.60a: ripple N -- a triggered ability that functions only while the
-    -- card with ripple is on the stack. When you cast the spell, you may reveal
-    -- the top N cards of your library, cast any of them with the same name as
-    -- this spell for free, and put the rest on the bottom of your library in any
-    -- order. Minted by Parun.Engine.Keyword.stackTriggeredAbilitiesOf, cascade's
-    -- neighbour there; CR 702.60b's several instances trigger separately, which
-    -- is that function's count.
+  | -- | 702.60a: ripple N, a cast trigger revealing the top N cards.
     Ripple Natural.Natural
-  | -- | 702.61a: "As long as this spell is on the stack, players can't cast
-    -- spells or activate abilities that aren't mana abilities." A
-    -- rules-modifying continuous effect (CR 611.1) other players' gates ask
-    -- about, so nothing is minted.
+  | -- | 702.61a: nothing is minted: other players' gates ask about it.
     SplitSecond
-  | -- | 702.62a: suspend N--[cost]. The special action is Parun.Engine.Suspend's,
-    -- the two triggered abilities that function in exile are
-    -- Parun.Engine.Keyword.exileTriggeredAbilitiesOf's, and the haste is
-    -- Parun.Engine.Stack.armBecame's. Nothing is the suspend an effect gives an
-    -- exiled card (Delay), which has no N and no cost, so only the two
-    -- triggered abilities remain.
+  | -- | 702.62a: suspend N--[cost]; Nothing is what an effect gives, with no N and no cost (Delay).
     Suspend (Maybe (Suspend.Suspend Keyword))
-  | -- | 702.63a: vanishing N -- enter with N time counters, remove one at each
-    -- upkeep, and sacrifice the permanent when the last one goes. Nothing is CR
-    -- 702.63b's numberless printing, which states only the last two abilities.
+  | -- | 702.63a: vanishing N; Nothing is CR 702.63b's, which enters with no time counters.
     Vanishing (Maybe Natural.Natural)
-  | -- | 702.64a: absorb N -- a static ability preventing N of the damage a source
-    -- would deal to this creature, minted as a damage replacement by
-    -- Parun.Engine.Keyword.mintedReplacementsFor. CR 702.64b's ceiling is per
-    -- event rather than a countdown, and CR 702.64c's several instances each
-    -- apply separately, which is that function's count.
+  | -- | 702.64a: absorb N, prevented from each damage event anew (CR 702.64b).
     Absorb Natural.Natural
-  | -- | 702.65a: aura swap [cost] -- "[Cost]: You may exchange this permanent
-    -- with an Aura card in your hand", minted as Effect.ExchangeCardZones.
+  | -- | 702.65a: aura swap [cost], minted as Effect.ExchangeCardZones.
     AuraSwap (Cost.Cost Keyword)
-  | -- | 702.66a: for each generic mana in this spell's total cost you may exile a
-    -- card from your graveyard rather than pay that mana. Convoke's neighbour
-    -- below in placement -- CR 702.66b puts it where CR 702.51b puts that one, so
-    -- the offer lives in Parun.Engine.Cost.manaSubstitutions -- and its opposite in
-    -- what it spends: cards out of a graveyard rather than untapped permanents.
-    -- CR 702.66c makes a second instance redundant, which a Set already is.
+  | -- | 702.66a: exiles graveyard cards for generic mana, once the total cost is set (CR 702.66b).
     Delve
-  | -- | 702.67a: "[Cost]: Attach this Fortification to target land you control.
-    -- Activate only as a sorcery." One ability per instance (CR 702.67c).
+  | -- | 702.67a: fortify [cost], attaching to a land.
     Fortify (Cost.Cost Keyword)
-  | -- | 702.68a: frenzy N -- whenever this creature attacks and isn't blocked, it
-    -- gets +N/+0 until end of turn; each instance triggers separately (CR
-    -- 702.68b).
+  | -- | 702.68a: frenzy N, a bonus on attacking unblocked.
     Frenzy Natural.Natural
-  | -- | 702.69a: gravestorm -- a triggered ability that functions on the stack.
-    -- When you cast the spell, copy it for each permanent put into a graveyard
-    -- from the battlefield this turn; you may choose new targets for the copies.
+  | -- | 702.69a: a cast trigger, a copy for each permanent put into a graveyard this turn.
     Gravestorm
-  | -- | 702.70a: whenever this creature deals combat damage to a player, that
-    -- player gets N poison counters; the Ns are not summed, each instance
-    -- triggering separately (CR 702.70b).
+  | -- | 702.70a: poisonous N; the Ns are not summed (CR 702.70b).
     Poisonous Natural.Natural
-  | -- | 702.72a: "champion an [object]" -- two triggered abilities, minted by
-    -- Parun.Engine.Keyword.abilitiesFor. The Filter is the [object] alone;
-    -- "another" and "you control" are the rule's own and are written into the
-    -- entry ability, Affinity's split. Rule 702.72b links the pair through the
-    -- exile pile (CR 607.2k), which is why the return names
-    -- ObjectRef.EachCardInExiledPile rather than a slot of its own.
+  | -- | 702.72a: champion an [object]; the Filter is the [object] alone, "another" being minted.
     Champion (Filter.Filter Keyword)
-  | -- | 702.73a: "This object is every creature type." A characteristic-defining
-    -- ability (CR 604.3) landing in layer 4.
+  | -- | 702.73a: every creature type, by a CDA (CR 604.3) in layer 4.
     Changeling
-  | -- | 702.74a: evoke [cost] -- cast this card for [cost] rather than its mana
-    -- cost, and sacrifice it as it enters if that cost was paid.
+  | -- | 702.74a: evoke [cost], an alternative cost that sacrifices the permanent as it enters.
     Evoke (Cost.Cost Keyword)
-  | -- | 702.75a: hideaway N -- a triggered ability. On entry, look at the top N
-    -- cards of your library, exile one of them face down and put the rest on the
-    -- bottom in a random order; the exiled card gains a look for whoever controls
-    -- the permanent that exiled it. CR 702.75b's "enters tapped" is that rule's
-    -- errata on the older cards rather than part of the keyword.
+  | -- | 702.75a: hideaway N, without the "enters tapped" of CR 702.75b's errata.
     Hideaway Natural.Natural
-  | -- | 702.76a: prowl [cost] -- you may pay [cost] rather than this spell's mana
-    -- cost if a player was dealt combat damage this turn by a source that was
-    -- then under your control and had any of this spell's creature types, which
-    -- CR 601.2b and CR 601.2f-h price as an alternative cost.
+  | -- | 702.76a: prowl [cost], an alternative cost.
     Prowl (Cost.Cost Keyword)
-  | -- | 702.77a: reinforce N-[cost], functioning only while the card is in a
-    -- player's hand.
+  | -- | 702.77a: reinforce N-[cost], functioning only from a hand.
     --
-    -- Rule 702.77b keeps the ability in existence in every other zone;
-    -- Parun.UntapRestrictionSpec's "CR 502.3/702.77b whole cards: under Tsabo's
-    -- Web the Rustic Clachan does not untap" proves it.
+    -- The ability exists in every other zone all the same (rule 702.77b)
+    -- (Parun.UntapRestrictionSpec).
     Reinforce (Reinforce.Reinforce Keyword)
-  | -- | 702.78a: conspire -- an optional additional cost of tapping two untapped
-    -- creatures you control that each share a color with the spell, and a cast
-    -- trigger copying the spell once if it was paid, both minted by
-    -- Parun.Engine.Keyword.
+  | -- | 702.78a: an optional cost of tapping two creatures, for a copy.
     Conspire
-  | -- | 702.79a: when this permanent dies, if it had no -1/-1 counters on it,
-    -- return it to the battlefield under its owner's control with one.
+  | -- | 702.79a: returns from death with a -1/-1 counter, if it had none.
     Persist
-  | -- | 702.80a: damage this source deals to a creature isn't marked on it;
-    -- instead its controller puts that many -1/-1 counters on that creature (CR
-    -- 120.3d).
+  | -- | 702.80a: damage to a creature becomes -1/-1 counters (CR 120.3d).
     Wither
-  | -- | 702.82a \/ 702.82c: devour N, or devour [quality] N -- as this object
-    -- enters, you may sacrifice any number of creatures (or of [quality]
-    -- permanents), and it enters with N +1/+1 counters for each.
+  | -- | 702.82a \/ 702.82c: devour N, or devour [quality] N.
     Devour (Devour.Devour Keyword)
-  | -- | 702.83a: whenever a creature you control attacks alone, that creature
-    -- gets +1/+1 until end of turn. Two instances are two abilities.
+  | -- | 702.83a: a bonus to a creature attacking alone; two instances are two abilities.
     Exalted
-  | -- | 702.84a: "[Cost]: Return this card from your graveyard to the
-    -- battlefield. It gains haste. Exile it at the beginning of the next end step.
-    -- If it would leave the battlefield, exile it instead of putting it anywhere
-    -- else. Activate only as a sorcery." An activated ability that functions in a
-    -- graveyard, so Parun.Engine.Keyword.graveyardAbilitiesFor mints it.
+  | -- | 702.84a: unearth [cost], functioning in a graveyard.
     Unearth (Cost.Cost Keyword)
-  | -- | 702.85a: cascade -- a triggered ability that functions only while the
-    -- spell with cascade is on the stack. When you cast the spell, exile cards
-    -- from the top of your library until you exile a nonland card whose mana
-    -- value is less than the spell's, you may cast that card without paying its
-    -- mana cost, and the rest go on the bottom of your library in a random order.
+  | -- | 702.85a: a cast trigger, a cheaper card off the library cast for free.
     Cascade
-  | -- | 702.86a: whenever this creature attacks, defending player (CR 508.5)
-    -- sacrifices N permanents; each instance triggers separately (CR 702.86b).
+  | -- | 702.86a: annihilator N, sacrifices by the defending player (CR 508.5).
     Annihilator (KeywordCount.KeywordCount Keyword)
-  | -- | 702.87a: "[Cost]: Put a level counter on this permanent. Activate only as
-    -- a sorcery." The card's level symbols are ordinary conditional static
-    -- abilities (CR 711.2a, CR 711.3, CR 711.4) rather than part of this keyword.
+  | -- | 702.87a: level up [cost]; the level symbols are ordinary static abilities (CR 711.2a).
     LevelUp (Cost.Cost Keyword)
   | Infect -- 702.90
-  | -- | 702.91a: whenever this creature attacks, each other attacking creature
-    -- gets +1/+0 until end of turn; each instance triggers separately (CR
-    -- 702.91b).
+  | -- | 702.91a: a bonus to each other attacking creature.
     BattleCry
-  | -- | 702.92a: "When this Equipment enters, create a 0\/0 black Phyrexian Germ
-    -- creature token, then attach this Equipment to it."
+  | -- | 702.92a: creates a Germ as it enters, and attaches to it.
     LivingWeapon
-  | -- | 702.93a: when this permanent dies, if it had no +1/+1 counters on it,
-    -- return it to the battlefield under its owner's control with one --
-    -- Persist's mirror.
+  | -- | 702.93a: returns from death with a +1/+1 counter, if it had none.
     Undying
-  | -- | 702.94a: miracle [cost] -- a static ability linked (CR 603.11) to a
-    -- triggered one, letting the card be revealed as the turn's first draw and
-    -- then cast for [cost].
+  | -- | 702.94a: miracle [cost], for the turn's first draw, revealed (CR 603.11).
     Miracle (KeywordCost.KeywordCost Keyword)
-  | -- | 702.95a: soulbond -- two triggered abilities that may pair this creature
-    -- with another unpaired creature its controller controls, on either one's
-    -- entry.
+  | -- | 702.95a: two entry triggers that may pair this creature with another.
     Soulbond
-  | -- | 702.96a: overload [cost] -- an alternative cost, plus a CR 612.1
-    -- text-changing effect replacing every "target" with "each" if it was paid;
-    -- a card states its "each" reading as a clause gated on Quantity.CastUsing
-    -- (Cyclonic Rift), and CR 702.96b drops its slots
-    -- (Parun.Engine.Keyword.castOverloaded).
+  | -- | 702.96a: overload [cost], an alternative cost turning "target" into "each" (CR 612.1).
+    --
+    -- A card states its "each" reading as a clause gated on Quantity.CastUsing,
+    -- and CR 702.96b drops its slots (Parun.Engine.Keyword.castOverloaded).
     Overload (Cost.Cost Keyword)
-  | -- | 702.98a: "You may have this permanent enter with an additional +1/+1
-    -- counter on it" and "This permanent can't block as long as it has a +1/+1
-    -- counter on it". The second half is not conditional on the first.
+  | -- | 702.98a: an optional +1/+1 counter; one from anywhere stops it blocking.
     Unleash
-  | -- | 702.99a: a spell ability that may exile this card encoded on a creature
-    -- its controller controls, and an exile-zone static ability granting that
-    -- creature a trigger that casts a copy of the card; performed by
-    -- Parun.Engine.Resolve.applyCipher and Parun.Engine.Projection.encodedGathered.
+  | -- | 702.99a: exiled encoded on a creature, whose trigger casts a copy of the card.
     Cipher
-  | -- | 702.100a:whenever a creature you control enters, if that creature's
-    -- power and/or toughness is greater than this creature's, put a +1/+1 counter
-    -- on this creature; each instance triggers separately (CR 702.100d).
+  | -- | 702.100a: a +1/+1 counter as a creature with greater power or toughness enters.
     Evolve
-  | -- | 702.101a: whenever you cast a spell, you may pay {W\/B}; if you do, each
-    -- opponent loses 1 life and you gain that much life. Each instance triggers
-    -- separately (CR 702.101b).
+  | -- | 702.101a: may pay {W\/B} for each spell cast, to drain each opponent.
     Extort
-  | -- | 702.102a: a player casting this split card from their hand may cast both
-    -- halves as one fused split spell (CR 702.102b-d).
+  | -- | 702.102a: both halves castable from hand as one fused spell (CR 702.102b-d).
     Fuse
-  | -- | 702.104a: tribute N -- as this creature enters, its controller chooses an
-    -- opponent, and that opponent may put N additional +1/+1 counters on it; a CR
-    -- 614.1c entry replacement, minted by
-    -- Parun.Engine.Keyword.mintedReplacementsFor. CR 702.104b's "if tribute wasn't
-    -- paid" reads the opponent's answer back off Object.tributePaid.
+  | -- | 702.104a: tribute N; CR 702.104b's "if tribute wasn't paid" reads Object.tributePaid.
     Tribute Natural.Natural
-  | -- | 702.105a: whenever this creature attacks the player with the most life or
-    -- tied for most life, put a +1/+1 counter on it; each instance triggers
-    -- separately (CR 702.105b).
+  | -- | 702.105a: a +1/+1 counter on attacking the player with the most life.
     Dethrone
-  | -- | 702.106a: "as you put this conspiracy card into the command zone, turn
-    -- it face down and secretly choose a card name", read by
-    -- Parun.Engine.Setup.createDeck.
+  | -- | 702.106a: secretly names a card as it enters the command zone.
     HiddenAgenda
-  | -- | 702.106f: hidden agenda choosing two different card names rather than
-    -- one, read by Parun.Engine.Conspiracy.hideAgenda.
+  | -- | 702.106f: hidden agenda naming two different cards.
     DoubleAgenda
-  | -- | 702.107a: "[Cost], {T}: Put a +1/+1 counter on this creature. Activate
-    -- only as a sorcery."
+  | -- | 702.107a: outlast [cost], tapping for a +1/+1 counter.
     Outlast (Cost.Cost Keyword)
-  | -- | 702.108a: whenever you cast a noncreature spell, this creature gets +1/+1
-    -- until end of turn; each instance triggers separately (CR 702.108b).
+  | -- | 702.108a: a bonus for each noncreature spell cast.
     Prowess
-  | -- | 702.109a: dash [cost] -- an alternative cost; the permanent has haste
-    -- and returns to its owner's hand at the next end step.
+  | -- | 702.109a: dash [cost], an alternative cost giving haste and a return to hand.
     Dash (Cost.Cost Keyword)
   | -- | 702.110a: "When this creature enters, you may sacrifice a creature."
     Exploit
-  | -- | 702.111b: a creature with menace can't be blocked except by two or more
-    -- creatures.
+  | -- | 702.111b: can't be blocked except by two or more creatures.
     Menace
-  | -- | 702.112a: renown N -- when this creature deals combat damage to a player,
-    -- if it isn't renowned, put N +1/+1 counters on it and it becomes renowned;
-    -- renowned itself is a designation (CR 702.112b).
+  | -- | 702.112a: renown N; renowned itself is a designation (CR 702.112b).
     Renown Natural.Natural
   | -- | 702.113a: awaken N--[cost], an alternative cost.
     --
-    -- THE COST ALONE is the payload, Cleave's shape: the card states the spell
-    -- ability itself, as a clause gated on Quantity.CastUsing, and N is written
-    -- where the counters are put. No printing grants awaken to another object,
-    -- so the two spellings are observably the same. Rule 702.113b's missing
-    -- target is Parun.Engine.Cast.trimModal, proved by data/scenarios/cast's
-    -- "CR 702.113b" cases.
+    -- THE COST ALONE is the payload: the card states the spell ability as a
+    -- clause gated on Quantity.CastUsing, with N written where the counters are
+    -- put. Rule 702.113b's missing target is Parun.Engine.Cast.trimModal
+    -- (data/scenarios/cast).
     Awaken (Cost.Cost Keyword)
   | Devoid -- 702.114
-  | -- | 702.115a: whenever this creature deals combat damage to a player, that
-    -- player exiles the top card of their library, face up (CR 406.3); each
-    -- instance triggers separately (CR 702.115b).
+  | -- | 702.115a: combat damage to a player exiles their top card, face up (CR 406.3).
     Ingest
-  | -- | 702.116a: whenever this creature attacks, for each opponent other than
-    -- defending player, you may create a tapped token copy of it attacking that
-    -- player or a planeswalker they control, and exile those tokens at end of
-    -- combat; each instance triggers separately (CR 702.116b).
+  | -- | 702.116a: attacks with a token copy for each other opponent.
     Myriad
-  | -- | 702.117a: surge [cost] -- you may pay [cost] rather than this spell's
-    -- mana cost as you cast it if you or a teammate has cast another spell this
-    -- turn, which CR 601.2b and CR 601.2f-h price as an alternative cost.
+  | -- | 702.117a: surge [cost], an alternative cost.
     Surge (Cost.Cost Keyword)
-  | -- | 702.118b: a creature with skulk can't be blocked by creatures with
-    -- greater power.
+  | -- | 702.118b: can't be blocked by creatures with greater power.
     Skulk
-  | -- | 702.119a: emerge [cost], with CR 702.119b's optional quality on the
-    -- payload, which names a PERMANENT pool in place of the creatures.
-    -- Parun.Engine.Cost.candidateCostsGiven offers one candidate per
-    -- sacrificeable permanent, naming it: the victim is a CR 601.2b choice (CR
-    -- 702.119c), and CR 601.2f needs its mana value before CR 601.2h sacrifices
-    -- it.
+  | -- | 702.119a: emerge [cost], with CR 702.119b's optional quality on the payload.
+    --
+    -- One candidate cost per sacrificeable permanent: the victim is a CR 601.2b
+    -- choice (CR 702.119c), and CR 601.2f needs its mana value before CR 601.2h
+    -- sacrifices it.
     Emerge (Emerge.Emerge Keyword)
-  | -- | 702.120a: for each mode of this modal spell (CR 700.2) chosen beyond the
-    -- first, an additional cost paid as it is cast.
+  | -- | 702.120a: escalate [cost], paid for each mode beyond the first (CR 700.2).
     Escalate (Cost.Cost Keyword)
-  | -- | 702.121a: whenever this creature attacks, it gets +1/+1 until end of turn
-    -- for each opponent you attacked with a creature this combat.
+  | -- | 702.121a: a bonus for each opponent attacked this combat.
     Melee
-  | -- | 702.122a: "Tap any number of other untapped creatures you control with
-    -- total power N or greater: This permanent becomes an artifact creature until
-    -- end of turn."
+  | -- | 702.122a: crew N.
     Crew Crew.Crew
-  | -- | 702.123a: fabricate N -- when this permanent enters, you may put N +1/+1
-    -- counters on it, and if you don't, create N 1/1 Servo tokens.
+  | -- | 702.123a: fabricate N, counters or Servo tokens.
     Fabricate Natural.Natural
-  | -- | 702.124h: "You may designate two legendary cards as your commander
-    -- rather than one if each of them has partner." A deck-construction ability
-    -- that functions before the game begins (CR 702.124a), read by
-    -- Parun.Engine.Commander.designations.
+  | -- | 702.124h: partner, a deck-construction ability (CR 702.124a).
     Partner
-  | -- | 702.124i: partner—[text], pairing only with the same text; read by
-    -- Parun.Engine.Commander.designations.
+  | -- | 702.124i: partner—[text], pairing only with the same text.
     PartnerText PartnerText.PartnerText
-  | -- | 702.124j: partner with [name], TWO abilities -- the deck-construction
-    -- pairing Parun.Engine.Commander.designations reads, and the entry trigger
-    -- Parun.Engine.Keyword.partnerWith mints. The payload is the OTHER card's
-    -- name, which both halves read.
+  | -- | 702.124j: partner with [name], the OTHER card's name, for pairing and entry trigger.
     PartnerWith CardName.CardName
-  | -- | 702.124k: "You may designate two cards as your commander rather than one
-    -- if one of them is this card and the other is a legendary Background
-    -- enchantment card." A deck-construction ability like Partner above, read by
-    -- Parun.Engine.Commander.designations.
+  | -- | 702.124k: pairs with a legendary Background enchantment card.
     ChooseABackground
-  | -- | 702.124m: "You may designate two legendary creature cards as your
-    -- commander rather than one if one of them is this card and the other is a
-    -- legendary Time Lord Doctor creature card that has no other creature
-    -- types." A deck-construction ability like Partner above, read by
-    -- Parun.Engine.Commander.designations.
+  | -- | 702.124m: pairs with a legendary Time Lord Doctor of no other creature type.
     DoctorsCompanion
   | -- | 702.125a: this spell costs {1} less to cast for each opponent you have.
     Undaunted
-  | -- | 702.126a: for each generic mana in this spell's total cost you may tap an
-    -- untapped artifact you control rather than pay that mana. Convoke's
-    -- neighbour above in every respect -- CR 702.126b places it where CR 702.51b
-    -- places that one and CR 702.126c makes a second instance redundant -- and
-    -- narrower in two: artifacts rather than creatures, and no colored mana.
+  | -- | 702.126a: taps artifacts for generic mana, once the total cost is set (CR 702.126b).
     Improvise
-  | -- | 702.127a: three static abilities in one word -- cast this half from your
-    -- graveyard, never from anywhere else, and exile it as it leaves the stack.
+  | -- | 702.127a: this half is cast from the graveyard alone, then exiled.
     Aftermath
-  | -- | 702.128a: a graveyard ability exiling this card for a white Zombie token
-    -- copy of it with no mana cost.
+  | -- | 702.128a: embalm [cost], a white Zombie token copy out of the graveyard.
     Embalm (Cost.Cost Keyword)
   | -- | 702.129a: embalm's sibling, whose token copy is black and 4/4.
     Eternalize (Cost.Cost Keyword)
-  | -- | 702.130a: whenever this creature becomes blocked, defending player loses
-    -- N life; each instance triggers separately (CR 702.130b).
+  | -- | 702.130a: afflict N, life the defending player loses as this becomes blocked.
     Afflict Natural.Natural
-  | -- | 702.131a \/ 702.131b: "you control ten or more permanents and you don't
-    -- have the city's blessing" grants it for the rest of the game -- a spell
-    -- ability on an instant or sorcery, a static one anywhere else, both carried
-    -- out by Parun.Engine.PlayerDesignation rather than minted.
+  | -- | 702.131a \/ 702.131b: the city's blessing (Parun.Engine.PlayerDesignation).
     Ascend
-  | -- | 702.132a: a static ability modifying the rules of paying for the spell
-    -- (CR 601.2g-h) -- before you activate mana abilities you may choose another
-    -- player, who then activates theirs and may pay for any amount of the
-    -- generic mana in the total cost. Parun.Engine.Cost.offerAssist and
-    -- Parun.Engine.Cost.payAssist are the two halves.
+  | -- | 702.132a: another player may pay any of the generic mana (CR 601.2g-h).
     Assist
-  | -- | 702.133a: cast this card from your graveyard by discarding a card as an
-    -- ADDITIONAL cost, and exile it as it leaves the stack.
+  | -- | 702.133a: castable from your graveyard, discarding a card as an ADDITIONAL cost.
     JumpStart
-  | -- | 702.134a: whenever this creature attacks, put a +1/+1 counter on target
-    -- attacking creature with power less than this creature's power.
+  | -- | 702.134a: attacks, putting a +1/+1 counter on an attacker of lesser power.
     Mentor
-  | -- | 702.135a: afterlife N -- when this permanent dies, create N 1/1 white and
-    -- black Spirit creature tokens with flying; each instance triggers separately
-    -- (CR 702.135b).
+  | -- | 702.135a: afterlife N, Spirit tokens as this dies.
     Afterlife Natural.Natural
-  | -- | 702.136a: "You may have this permanent enter with an additional +1/+1
-    -- counter on it. If you don't, it gains haste." A CR 614.1c as-enters
-    -- replacement; each instance works separately (CR 702.136b).
+  | -- | 702.136a: enters with a +1/+1 counter or haste (CR 614.1c).
     Riot
-  | -- | 702.137a: spectacle [cost] -- you may pay [cost] rather than this
-    -- spell's mana cost if an opponent lost life this turn, which CR 601.2b and
-    -- CR 601.2f-h price as an alternative cost.
+  | -- | 702.137a: spectacle [cost], an alternative cost.
     Spectacle (Cost.Cost Keyword)
-  | -- | 702.138a: "escape--[cost]" -- you may cast this card from your graveyard
-    -- by paying [cost] rather than paying its mana cost, which CR 601.2b and CR
-    -- 601.2f-h price as an alternative cost.
+  | -- | 702.138a: escape--[cost], an alternative cost from your graveyard.
     Escape (Cost.Cost Keyword)
-  | -- | 702.139a: "Companion--[Condition]" -- reveal this card from outside the
-    -- game before the game begins if your starting deck fulfills the condition
-    -- (CR 103.2b), then once during the game pay {3} to put it into your hand (CR
-    -- 116.2g).
+  | -- | 702.139a: companion--[Condition], asked of the starting deck (CR 103.2b).
     Companion (CompanionCondition.CompanionCondition Keyword)
-  | -- | 702.143a: foretell [cost] -- exile this card from hand face down for {2}
-    -- (CR 116.2h's special action), then cast it later for [cost]. The payload
-    -- is the CAST's cost.
-    --
-    -- CR 702.143d's other producer -- an effect that makes an exiled card
-    -- foretold and may give it a foretell cost -- is Effect.MakeForetold, and
-    -- needs no keyword at all.
+  | -- | 702.143a: foretell [cost], the later CAST's cost and not the {2} to exile it (CR 116.2h).
     Foretell (KeywordCost.KeywordCost Keyword)
-  | -- | 702.144a: demonstrate -- a cast trigger under which you may copy the
-    -- spell, and an opponent you then choose copies it too.
+  | -- | 702.144a: a cast trigger, a copy for you and one for an opponent you choose.
     Demonstrate
-  | -- | 702.145b: daybound, the front-face half of rule 702.145's pair, and three
-    -- static abilities read by Parun.Engine.Daytime rather than minted. Day and
-    -- night themselves are on the game (CR 732.1).
+  | -- | 702.145b: daybound, read by Parun.Engine.Daytime rather than minted.
     Daybound
-  | -- | 702.145e: nightbound, daybound's back-face mirror and two static
-    -- abilities rather than three (CR 702.145a, CR 702.145b).
+  | -- | 702.145e: nightbound, daybound's back-face mirror.
     Nightbound
-  | -- | 702.147a: "This creature can't block" and "When this creature attacks,
-    -- sacrifice it at end of combat", the second arming a CR 603.7 delayed
-    -- triggered ability.
+  | -- | 702.147a: can't block, and is sacrificed at end of combat once it attacks.
     Decayed
-  | -- | 702.148a: cleave [cost] -- an alternative cost, plus a CR 612.1
-    -- text-changing effect that removes the card's bracketed words if it was
-    -- paid; a card states its two readings as clauses gated on
-    -- Quantity.CastUsing (Path of Peril), and a bracketed target as CR 601.2c's
-    -- alternative target slot of each (Wash Away).
-    Cleave (Cost.Cost Keyword)
-  | -- | 702.149a: whenever this creature and at least one other creature with
-    -- greater power attack, put a +1/+1 counter on this creature. The counter
-    -- goes on through Effect.CounterAndMark, so CR 702.149c's "whenever this creature
-    -- trains" can tell it from any other.
-    Training
-  | -- | 702.150a: a planeswalker entering with loyalty counters enters with two
-    -- fewer for each Phyrexian mana symbol its caster paid life for. A minted
-    -- EntryRewrite row, so it can be ordered against CR 614.16's multipliers
-    -- under CR 616.1e.
-    Compleated
-  | -- | 702.151a / 702.151b: reconfigure [cost], or a printed choice of costs --
-    -- an attach and an unattach ability, and no creature type while attached.
-    Reconfigure (NonEmpty.NonEmpty (Cost.Cost Keyword))
-  | -- | 702.152a: blitz [cost] -- an alternative cost; the permanent has haste
-    -- and a dies-draw, and is sacrificed at the next end step.
-    Blitz (Cost.Cost Keyword)
-  | -- | 702.153a: casualty N -- an optional additional cost of sacrificing a
-    -- creature with power N or greater, and a cast trigger copying the spell
-    -- once if it was paid, both minted by Parun.Engine.Keyword.
-    Casualty Casualty.Casualty
-  | -- | 702.155a: chapter abilities of this Saga can't trigger the turn it
-    -- entered unless it has exactly that chapter's number of lore counters; rule
-    -- 715.3b REPLACES rule 715.3a's ability rather than adding to it.
-    ReadAhead
-  | -- | Bedtime story, a Mystery Booster 2 playtest keyword no CR rule names: this
-    -- Saga lacks CR 715.3a's ability, and CR 715.3c's lore counter comes at the
-    -- beginning of its controller's end step instead.
-    BedtimeStory
-  | -- | 702.156a: "This permanent enters with X +1\/+1 counters on it" and "When
-    -- this permanent enters, if X is 5 or more, draw a card", both X being CR
-    -- 107.3m's announced one.
+  | -- | 702.148a: cleave [cost], an alternative cost removing the bracketed words (CR 612.1).
     --
-    -- Nullary: rule 702.156a fixes the counter kind, the threshold and the draw,
-    -- and the number is the spell's announced X rather than anything a card
-    -- prints.
+    -- A card states its two readings as clauses gated on Quantity.CastUsing,
+    -- and a bracketed target as CR 601.2c's alternative target slot of each.
+    Cleave (Cost.Cost Keyword)
+  | -- | 702.149a: attacks beside greater power; Effect.CounterAndMark tells CR 702.149c's counter.
+    Training
+  | -- | 702.150a: two fewer loyalty counters for each Phyrexian symbol paid with life.
+    --
+    -- An EntryRewrite row, so it can be ordered against CR 614.16's multipliers
+    -- (CR 616.1e).
+    Compleated
+  | -- | 702.151a / 702.151b: reconfigure [cost], or a printed choice of costs.
+    Reconfigure (NonEmpty.NonEmpty (Cost.Cost Keyword))
+  | -- | 702.152a: blitz [cost], an alternative cost.
+    Blitz (Cost.Cost Keyword)
+  | -- | 702.153a: casualty N, sacrificing a creature of power N or more for a copy.
+    Casualty Casualty.Casualty
+  | -- | 702.155a: read ahead; rule 715.3b REPLACES rule 715.3a's ability, not adding to it.
+    ReadAhead
+  | -- | Bedtime story: lacks CR 715.3a's ability, and CR 715.3c's counter comes at your end step.
+    BedtimeStory
+  | -- | 702.156a: enters with X counters, X the spell's announced one (CR 107.3m).
     Ravenous
-  | -- | 702.157a: "As an additional cost to cast this spell, you may pay [cost]
-    -- any number of times", and an enters trigger making a token copy per payment.
+  | -- | 702.157a: squad [cost], payable any number of times for a token copy each.
     Squad (Cost.Cost Keyword)
-  | -- | 702.158a: space sculptor, which makes CR 704.5u sort creatures into CR
-    -- 702.158b's sectors (Parun.Engine.SpaceSculptor).
+  | -- | 702.158a: makes CR 704.5u sort creatures into CR 702.158b's sectors.
     SpaceSculptor
-  | -- | 702.160a: a second mana cost, power and toughness the caster may choose
-    -- instead of the printed ones as the card is cast (CR 719.3).
+  | -- | 702.160a: the second mana cost, power and toughness the caster may choose (CR 719.3).
     Prototype Prototype.Prototype
-  | -- | 702.163a: "When this Equipment enters, create a 2\/2 red Rebel creature
-    -- token, then attach this Equipment to it."
+  | -- | 702.163a: creates a Rebel as it enters, and attaches to it.
     ForMirrodin
-  | -- | 702.164a: toxic N. CR 702.164b's total toxic value is the SUM over every
-    -- toxic ability the creature has (Parun.Engine.Keyword.totalValue).
+  | -- | 702.164a: toxic N, SUMMED over every toxic ability the creature has (CR 702.164b).
     Toxic Natural.Natural
-  | -- | 702.165a: backup N -- "when this creature enters, put N +1\/+1 counters
-    -- on target creature. If that's another creature, it also gains the
-    -- non-backup abilities of this creature printed below this one until end of
-    -- turn." Minted by Parun.Engine.Keyword.backup.
+  | -- | 702.165a: backup N, lending the abilities printed below this one.
     Backup (Backup.Backup Keyword)
-  | -- | 702.166a: bargain -- an optional additional cost of sacrificing an
-    -- artifact, enchantment or token, minted by Parun.Engine.Keyword.bargainCost.
-    -- CR 702.166c's "if it was bargained" clauses are the card's own, gated on
-    -- Quantity.TimesPaid (Archon's Glory).
+  | -- | 702.166a: an optional sacrifice; CR 702.166c's clauses are gated on Quantity.TimesPaid.
     Bargain
-  | -- | 702.167a: craft with [materials] [cost] -- an activated ability paying
-    -- [cost], exiling this permanent and [materials] from among permanents you
-    -- control and cards in your graveyard, and returning this card to the
-    -- battlefield transformed under its owner's control at sorcery speed. Minted
-    -- by Parun.Engine.Keyword.craft.
+  | -- | 702.167a: craft with [materials] [cost], returning this card transformed.
     Craft (Craft.Craft Keyword)
-  | -- | 702.168a: disguise [cost] -- Morph's twin, casting the card as a 2\/2
-    -- face-down creature with ward {2} for {3}; the Cost is what CR 702.168d
-    -- charges to turn the permanent face up.
+  | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
     Disguise (Cost.Cost Keyword)
-  | -- | 702.170a: plot [cost] -- exile this card from hand for [cost] as CR
-    -- 116.2k's special action, then cast it free on a later turn (CR 702.170d).
+  | -- | 702.170a: plot [cost], CR 116.2k's special action, for a free later cast (CR 702.170d).
     Plot (Cost.Cost Keyword)
-  | -- | 702.171a: saddle N, which gives the permanent CR 702.171b's designation
-    -- until end of turn.
+  | -- | 702.171a: saddle N, giving CR 702.171b's designation.
     --
     -- CR 702.171c's "saddles" relation is recorded as the cost is paid
-    -- (GameEvent.Saddled, and a GameEvent.TappedToPay naming Saddle);
-    -- data/scenarios/saddle/cr-702-171c-the-attacking-beaver-s-counter-goes-on-the-creature-that-saddled-it.json
-    -- proves it.
+    -- (data/scenarios/saddle/cr-702-171c-the-attacking-beaver-s-counter-goes-on-the-creature-that-saddled-it.json).
     Saddle Natural.Natural
-  | -- | 702.172a: "Choose one or more modes. As an additional cost to cast this
-    -- spell, pay the costs associated with those modes." Payload-free: the
-    -- selection is the card's Parun.Types.ModeSelection and the per-mode costs are
-    -- CR 700.2h's Parun.Types.Face.modeCosts.
+  | -- | 702.172a: spree; the per-mode costs are the card's Parun.Types.Face.modeCosts (CR 700.2h).
     Spree
-  | -- | 702.175a: "You may pay an additional [cost] as you cast this spell", and
-    -- an enters trigger making a 1\/1 token copy if it was paid.
+  | -- | 702.175a: offspring [cost], for a 1\/1 token copy.
     Offspring (Cost.Cost Keyword)
   | -- | 702.174a: "Gift a [something]"; the payload is the [something] alone.
-    -- Parun.Engine.Keyword.optionalCost mints the cost.
     --
     -- On a permanent, the gift is CR 702.174b's enters trigger. On an instant
     -- or a sorcery it is a SPELL ability, minted nowhere:
-    -- Parun.Engine.Resolve.giftOnSpellResolution performs it as the spell
-    -- resolves.
+    -- Parun.Engine.Resolve.giftOnSpellResolution performs it.
     Gift Gift.Gift
-  | -- | 702.173a: freerunning [cost] -- you may pay [cost] rather than this
-    -- spell's mana cost if a player was dealt combat damage this turn by a
-    -- creature that was then an Assassin or a commander under your control,
-    -- which CR 601.2b and CR 601.2f-h price as an alternative cost.
+  | -- | 702.173a: freerunning [cost], an alternative cost.
     Freerunning (Cost.Cost Keyword)
   | -- | 702.176a: impending N--[cost], an alternative cost that holds off being a creature.
     Impending (Impending.Impending Keyword)
-  | -- | 702.177a: exhaust adds rules to the activated ability printed AFTER it --
-    -- "Exhaust -- [Cost]: [Effect]" means "[Cost]: [Effect]. Activate only once".
-    -- PRINTED rather than minted, so a card writes this on the ability itself
-    -- through Parun.Types.ActivatedAbility.keyword, which is what lets Boom
-    -- Scholar's "exhaust abilities of other permanents you control" name it; the
-    -- rider is Parun.Engine.Keyword.printedRiders'.
+  | -- | 702.177a: exhaust, PRINTED on the activated ability it adds rules to rather than minted.
     Exhaust
-  | -- | 702.142a: boast adds rules to the activated ability printed AFTER it --
-    -- "Boast -- [Cost]: [Effect]" means "[Cost]: [Effect]. Activate only if this
-    -- creature attacked this turn and only once each turn". Exhaust's shape one
-    -- rule over, its riders Parun.Engine.Keyword.printedRiders'.
+  | -- | 702.142a: boast, printed on the activated ability it adds rules to.
     Boast
-  | -- | 702.193a: power-up adds rules to the activated ability printed AFTER it
-    -- -- exhaust's "activate only once", plus a reduction by the permanent's mana
-    -- cost if it entered this turn (Parun.Engine.PlayerEffect's activation gather).
+  | -- | 702.193a: power-up, printed on the activated ability it adds rules to.
     PowerUp
   | -- | 717.2: a class level bar, written on the activated ability it indicates.
     ClassLevel ClassLevel.ClassLevel
-  | -- | 702.57a: a forecast ability is the activated ability printed after it,
-    -- activatable only from a hand, during its owner's upkeep, once each turn
-    -- (CR 702.57b); written on Parun.Types.ActivatedAbility.keyword.
+  | -- | 702.57a: forecast, printed on the activated ability it marks (CR 702.57b).
     Forecast
-  | -- | 702.179a: a static ability whose whole content is CR 704.5aa's
-    -- state-based action, read off the projection by Parun.Engine.Sba rather than
-    -- minted.
+  | -- | 702.179a: CR 704.5aa's state-based action, read off the projection rather than minted.
     StartYourEngines
-  | -- | 702.182a: "When this Equipment enters, create a 1\/1 colorless Hero
-    -- creature token, then attach this Equipment to it."
+  | -- | 702.182a: creates a Hero as it enters, and attaches to it.
     JobSelect
-  | -- | 702.183a: "Choose one. As an additional cost to cast this spell, pay the
-    -- cost associated with that mode." Spree's twin at one mode, and payload-free
-    -- for its reason.
+  | -- | 702.183a: spree for exactly one mode.
     Tiered
-  | -- | 701.43d: "you may exert this creature as it attacks" is an optional cost
-    -- to attack (CR 508.1g), read by Parun.Engine.Combat.declareAttackers,
-    -- one offer per paragraph.
+  | -- | 701.43d: an optional cost to attack (CR 508.1g), one offer per paragraph.
     Exert (Exert.Exert Keyword)
-  | -- | 702.154a: enlist, an optional cost to attack (CR 508.1g) offered by
-    -- Parun.Engine.Combat.declareAttackers. Its linked triggered ability (CR
-    -- 702.154b) is Parun.Engine.Keyword.enlist, watching GameEvent.Enlisted.
+  | -- | 702.154a: an optional cost to attack (CR 508.1g), with a linked trigger (CR 702.154b).
     Enlist
-  | -- | 702.103a: "As you cast this spell, you may choose to cast it bestowed. If
-    -- you do, you pay [cost] rather than its mana cost." CR 702.103b's rewrite
-    -- into an Aura with enchant creature is minted from this constructor rather
-    -- than printed.
+  | -- | 702.103a: bestow [cost]; CR 702.103b's Aura rewrite is minted rather than printed.
     Bestow (Cost.Cost Keyword)
-  | -- | 702.184a: tap another untapped creature you control to load this
-    -- permanent with that creature's power in charge counters, as a sorcery.
-    -- CR 702.184c's substitution of another characteristic is
-    -- Quantity.StationMeasure's own arm, not a payload here.
+  | -- | 702.184a: station; CR 702.184c's substitution is Quantity.StationMeasure's own arm.
     Station
-  | -- | 702.140a: "mutate [cost]" -- "you may pay [cost] rather than pay this
-    -- spell's mana cost. If you do, it becomes a mutating creature spell and
-    -- targets a non-Human creature with the same owner as this spell". The
-    -- target slot and CR 731's merge are minted from this constructor rather
-    -- than printed.
+  | -- | 702.140a: mutate [cost]; the target slot and CR 731's merge are minted, not printed.
     Mutate (Cost.Cost Keyword)
-  | -- | 702.89a: "If enchanted permanent would be destroyed, instead remove all
-    -- damage marked on it and destroy this Aura." A CR 614.1 destruction
-    -- replacement, minted from this constructor onto the Aura rather than
-    -- printed; CR 702.89b's "totem armor" is the same ability's old name.
+  | -- | 702.89a: a CR 614.1 destruction replacement minted onto the Aura; once "totem armor".
     UmbraArmor
-  | -- | 702.81a: cast this card from your graveyard by discarding a land card as
-    -- an ADDITIONAL cost, jump-start's shape with a quality on the discard and
-    -- no exile after.
+  | -- | 702.81a: castable from your graveyard, discarding a land card as an ADDITIONAL cost.
     Retrace
-  | -- | 702.187b: "mayhem [cost]" -- cast this card from your graveyard for
-    -- [cost], as long as you discarded it this turn; Nothing is 702.187c's
-    -- costless mayhem, which permits PLAYING it from there instead.
+  | -- | 702.187b: mayhem [cost]; Nothing is 702.187c's, which permits PLAYING it.
     Mayhem (Maybe (Cost.Cost Keyword))
-  | -- | 702.35a: "madness [cost]" -- two abilities. The static one replaces a
-    -- discard of this card with an exile
-    -- (Parun.Engine.Keyword.handReplacementsOf); the triggered one then offers
-    -- its owner the cast for [cost], or the graveyard
-    -- (Parun.Engine.Keyword.madnessCast).
+  | -- | 702.35a: madness [cost], a cast offered as a discard is exiled instead.
     Madness (KeywordCost.KeywordCost Keyword)
-  | -- | 702.88a: a spell cast from its controller's hand is exiled as it
-    -- resolves instead of going to the graveyard, and a delayed triggered
-    -- ability offers its controller the cast from exile for nothing at the
-    -- beginning of their next upkeep. Both halves are minted from this
-    -- constructor (Parun.Engine.Resolve.finishSpell,
-    -- Parun.Engine.Keyword.reboundUpkeep) rather than printed.
+  | -- | 702.88a: cast from hand, it is exiled and offered again at the next upkeep.
     Rebound
-  | -- | 702.97a: a graveyard ability exiling this card to put +1\/+1 counters
-    -- equal to its power on target creature, at sorcery speed.
+  | -- | 702.97a: scavenge [cost], its power in +1\/+1 counters out of the graveyard.
     Scavenge (Cost.Cost Keyword)
-  | -- | 702.141a: scavenge's neighbour, exiling this card for one hasty token
-    -- copy per opponent, each required to attack that opponent and sacrificed
-    -- at the beginning of the next end step.
+  | -- | 702.141a: encore [cost], a token copy for each opponent out of the graveyard.
     Encore (Cost.Cost Keyword)
-  | -- | 702.194a: teamwork N -- an optional additional cost of tapping any number
-    -- of untapped creatures you control with total power N or more, minted by
-    -- Parun.Engine.Keyword.teamworkCost. CR 702.194b's "cast using teamwork"
-    -- clauses are the card's own, gated on Quantity.TimesPaid (Team Tactics).
+  | -- | 702.194a: teamwork N; CR 702.194b's clauses are gated on Quantity.TimesPaid.
     Teamwork Natural.Natural
-  | -- | 702.188a: web-slinging [cost] -- an alternative cost of [cost] plus
-    -- returning a tapped creature you control to its owner's hand, minted by
-    -- Parun.Engine.Keyword.plainAlternativeCosts.
+  | -- | 702.188a: web-slinging [cost], an alternative cost also returning a tapped creature.
     WebSlinging (Cost.Cost Keyword)
-  | -- | 702.190a: sneak [cost], an alternative cost returning an unblocked
-    -- creature, with a casting window of its own
-    -- (Parun.Engine.Cast.windowedCandidates).
+  | -- | 702.190a: sneak [cost], an alternative cost with a casting window of its own.
     --
-    -- CR 702.190b's rider, entering tapped and attacking what the returned
-    -- creature was attacking, is minted by Parun.Engine.Keyword.castUsingEntry;
-    -- Parun.CastSpec's Sneak group proves it.
+    -- CR 702.190b's entry attacking is minted by
+    -- Parun.Engine.Keyword.castUsingEntry (Parun.CastSpec).
     Sneak (Cost.Cost Keyword)
-  | -- | 702.191a: whenever you cast a spell, if this permanent is a creature and
-    -- the amount of mana spent to cast that spell is greater than this creature's
-    -- power or its toughness, put a +1\/+1 counter on it. Each instance triggers
-    -- separately (CR 702.191b).
+  | -- | 702.191a: a +1\/+1 counter for a spell of more mana than its power or toughness.
     Increment
-  | -- | 702.195a: Ascend's shape at a different count and a different mark -- a
-    -- static ability whose whole content is "any time you control three or more
-    -- permanents that are artifacts, Sagas, and\/or legendary and you don't have
-    -- an enduring story, you have an enduring story for the rest of the game",
-    -- read off the projection by Parun.Engine.PlayerDesignation rather than
-    -- minted.
+  | -- | 702.195a: an enduring story (Parun.Engine.PlayerDesignation).
     Storied
-  | -- | 702.181a: mobilize N -- whenever this creature attacks, create N tapped
-    -- and attacking 1\/1 red Warrior tokens, sacrificed at the beginning of the
-    -- next end step.
+  | -- | 702.181a: mobilize N, attacking Warrior tokens.
     Mobilize (KeywordCount.KeywordCount Keyword)
-  | -- | 702.189a: firebending N -- whenever this creature attacks, add N {R}
-    -- that its controller does not lose as steps and phases end until end of
-    -- combat.
+  | -- | 702.189a: firebending N, {R} kept until end of combat.
     Firebending (KeywordCount.KeywordCount Keyword)
-  | -- | 702.53a: transmute [cost] -- an ability functioning only in a hand,
-    -- discarding this card to search your library for a card with the same mana
-    -- value, at sorcery speed.
+  | -- | 702.53a: transmute [cost], from hand, for a card of the same mana value.
     Transmute (Cost.Cost Keyword)
-  | -- | 702.71a: transfigure [cost] -- transmute's battlefield twin, sacrificing
-    -- this permanent to put a CREATURE card with the same mana value onto the
-    -- battlefield.
+  | -- | 702.71a: transfigure [cost], transmute's twin on the battlefield, for a CREATURE card.
     Transfigure (Cost.Cost Keyword)
-  | -- | 702.185a: warp [cost] -- an alternative cost paid from the HAND alone;
-    -- the permanent it becomes is exiled at the next end step and its owner may
-    -- cast it from exile on a later turn (CR 702.185b's warped card).
+  | -- | 702.185a: warp [cost], an alternative cost from the HAND alone.
     Warp (Cost.Cost Keyword)
-  | -- | 702.146a: disturb [cost] -- cast this card TRANSFORMED from your
-    -- graveyard for [cost] rather than its mana cost (CR 712.6b). The ability is
-    -- the FRONT face's and the spell is the BACK face, which is why
-    -- Parun.Engine.Card.convertedFace and
-    -- Parun.Engine.Cast.permitsCastFromGraveyard both read it off the front face
-    -- of the card being cast (CR 712.8d).
+  | -- | 702.146a: disturb [cost], on the FRONT face, casting the BACK (CR 712.6b, CR 712.8d).
     Disturb (Cost.Cost Keyword)
-  | -- | 702.180a: harmonize [cost] -- three static abilities, all minted from
-    -- this constructor: cast this card from your graveyard for [cost] plus
-    -- tapping up to one untapped creature you control, reduce the total cost by
-    -- that creature's power, and exile the card instead of putting it anywhere
-    -- else it would go from the stack.
+  | -- | 702.180a: harmonize [cost], from the graveyard, a tapped creature reducing the total.
     Harmonize (Cost.Cost Keyword)
-  | -- | 702.196a: beam me up [cost] -- flashback's two static abilities, the
-    -- graveyard cost also returning a creature you control to its owner's hand.
+  | -- | 702.196a: beam me up [cost], flashback also returning a creature you control to hand.
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED
 -- one is a characteristic-defining ability, folded at the start of layer 5
 -- (Projection.applyColorDefining, CR 613.3). A GRANTED one is not (CR 604.3a),
--- so Projection.grantedDefiningParts routes it into layer 5 as an ordinary
--- timestamped colour effect: with the granting permanent's timestamp when a
--- static ability grants it (CR 613.7a), and its creation's when a resolution
--- does (CR 613.7b). data/scenarios/color's "CR 613.7a a granted devoid clears
--- an OLDER 'in addition' colour" and "CR 702.114a devoid granted by a
--- RESOLUTION makes the creature colourless" prove them.
+-- so Projection.grantedDefiningParts makes it an ordinary layer 5 effect,
+-- timestamped by its granting permanent (CR 613.7a) or by the resolution that
+-- created it (CR 613.7b). (data/scenarios/color)
 --
 -- CR 702.73a's changeling takes the same routes one layer down, plus a third,
 -- CR 604.3a's copy-effect clause: Projection.View.applyCopyException writes CR

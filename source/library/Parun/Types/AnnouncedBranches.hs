@@ -15,9 +15,7 @@ data AnnouncedBranches = MkAnnouncedBranches
     committing :: Bool,
     -- | The branches each player's announcement takes.
     branches :: Map.Map PlayerId.PlayerId (Set.Set ClauseIndex.ClauseIndex),
-    -- | CR 101.4: the answers the players gave, with those announcements, to
-    -- what each branch asks of them, for it to be performed from
-    -- (Parun.Engine.Replay.replaying).
+    -- | CR 101.4: the answers already given, with those announcements, to what each branch asks.
     ahead :: Map.Map ClauseIndex.ClauseIndex [Response.Response]
   }
   deriving (Eq, Ord, Show)

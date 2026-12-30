@@ -5,11 +5,8 @@ module Parun.Types.RequirementArity where
 -- | CR 508.1d / 509.1c: how many requirements one printed sentence states over
 -- the creatures its subject clause names. The subject clause doesn't say which.
 data RequirementArity
-  = -- | One requirement per creature the subject names -- Lure, Curse of the
-    -- Nightly Hunt. CR 509.1c and CR 508.1d both check "each creature".
+  = -- | One requirement per creature the subject names.
     EachSubject
-  | -- | ONE requirement over the whole subject set, obeyed by any single member
-    -- (Gaea's Protector); on an attack, one per player controlling a member
-    -- (Seeker of Slaanesh).
+  | -- | ONE requirement any member of the subject obeys; on an attack, one per controlling player.
     AnySubject
   deriving (Bounded, Enum, Eq, Ord, Show)

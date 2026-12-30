@@ -3,9 +3,7 @@
 module Parun.Types.EntwineDecision where
 
 -- | CR 702.42a: a player's answer to entwine's offer of all modes for an
--- additional cost, answered while the spell is being CAST (CR 601.2b). One
--- decision, not two: a player who entwines has announced both the modes and
--- the payment.
+-- additional cost, answered while the spell is being cast (CR 601.2b).
 data EntwineDecision
   = -- | Pays no entwine cost, choosing modes as printed.
     Declines

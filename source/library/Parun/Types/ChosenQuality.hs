@@ -21,28 +21,25 @@ import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 -- is made for: as it enters (CR 614.1c), becomes attached (CR 607.2d) or
 -- resolves (CR 608.2d), or as its cost is paid (CR 601.2h). A chosen card is
 -- written to its link to that object instead.
---
--- PARAMETRIC in the keyword for the Filter it carries,
--- Parun.Types.CostComponent's reason.
 data ChosenQuality keyword
-  = -- | CR 105.4 / 105.2c: between least and most different colours, of the list's where the card lists them, the chooser picking how many, or colorless where offered, written to ObjectChoices.colors and ObjectChoices.colorless (Painter's Servant, Scuttlemutt, Angelic Intervention, Mangara's Equity).
+  = -- | CR 105.4 / 105.2c: that many colours, from the list if given, or colorless if offered.
     Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption (Maybe (NonEmpty.NonEmpty Color.Color))
-  | -- | CR 205.3: one subtype, written to ObjectChoices.subtype (Convincing Mirage, Illusionary Terrain, Vision Charm, Imagecrafter).
+  | -- | CR 205.3: one subtype (ObjectChoices.subtype).
     Subtype SubtypeChoice.SubtypeChoice
-  | -- | CR 205.2a: one card type other than the first list's, of those offered, other than the earlier choices' where Distinct, written to ObjectChoices.cardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin; Apex Observatory).
+  | -- | CR 205.2a: an offered card type outside the list, replacing those from the ordinal on.
     CardType ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct [CardType.CardType] CardTypeOffer.CardTypeOffer
-  | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, written to ObjectChoices.number, replacing the last, or after the earlier ones and other than them where Distinct (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred; The Toymaker's Trap).
+  | -- | CR 607.2d: a number from the least to the most, Nothing being no most; chosen or random.
     --
     -- Unprinted: a random number with no most, or Distinct. Parun.Codec.ChosenQuality refuses both.
     Number Natural.Natural (Maybe Natural.Natural) CardSelection.CardSelection ChoiceDistinct.ChoiceDistinct
-  | -- | CR 607.2d: odd or even, written to ObjectChoices.number as 0 or 1 for Filter.MeasureParity to read (Gollum, Riddle Master).
+  | -- | CR 607.2d: odd or even, written to ObjectChoices.number as 1 or 0.
     Parity
-  | -- | CR 607.2f / 614.12c: one of the card's words, written to ObjectChoices.number as its 1-based position for a Quantity.ChosenNumber condition to read (Citadel Siege).
+  | -- | CR 607.2f / 614.12c: one of these words, as its 1-based position in ObjectChoices.number.
     Word (NonEmpty.NonEmpty Text.Text)
-  | -- | CR 123.6d: one letter of the alphabet, written to ObjectChoices.number as its 1-based position for NameStickerTest.BeginningWithChosenLetter to read (_____ _____ Rocketship).
+  | -- | CR 123.6d: one letter of the alphabet, as its 1-based position in ObjectChoices.number.
     Letter
-  | -- | CR 607.2d: one card of the pile the Filter matches, replacing the last, written to its ExileLink.chosen (Koh, the Face Stealer).
+  | -- | CR 607.2d: a card of the pile the Filter matches, replacing the last (ExileLink.chosen).
     ExiledCard ExiledPile.ExiledPile (Filter.Filter keyword)
-  | -- | CR 201.4a: the name of a card the Filter matches, replacing the last, written to ObjectChoices.names under its chooser (Runed Halo, Psychic Paper).
+  | -- | CR 201.4a: the name of a card the Filter matches, replacing the last (ObjectChoices.names).
     CardName (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

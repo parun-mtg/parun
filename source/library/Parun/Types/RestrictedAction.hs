@@ -20,7 +20,6 @@ data RestrictedAction
     BecomeDesignated Designation.Designation
   | -- | It can't be regenerated (CR 701.19c).
     Regenerate
-  | -- | A player in this relation to the prohibition's controller can't gain
-    -- control of it (CR 613.1b); Guardian Beast's "other players".
+  | -- | A player so related to the prohibition's controller can't gain control of it (CR 613.1b).
     GainControl PlayerRelation.PlayerRelation
   deriving (Eq, Ord, Show)

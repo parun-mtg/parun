@@ -16,12 +16,9 @@ data ActiveCopyCast = MkActiveCopyCast
   { -- | Which row this is: the timestamp it was stored at.
     timestamp :: Timestamp.Timestamp,
     printing :: PrintingId.PrintingId,
-    -- | The name chosen (CR 201.4): "a spell with that name" is the face of
-    -- the copy bearing it.
+    -- | The name chosen (CR 201.4): the spell is the face of the copy bearing it.
     name :: CardName.CardName,
-    -- | The holder, source, expiry and CR 118.14 rider, carried on the copy
-    -- Parun.Engine.Event.Outside.offerOutside stands in as an object while its holder
-    -- has priority, so the cast reads it as any held permission.
+    -- | The holder, source, expiry and CR 118.14 rider, read off the copy as any held permission.
     permission :: ExilePlayPermission.ExilePlayPermission,
     -- | CR 707.10: the ability `recopy` copies, by the id it had on the stack.
     ability :: ObjectId.ObjectId,

@@ -18,43 +18,33 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 614.1a: the effects a replacement ran in an event's place and has not
--- run yet (Kill-Suit Cultist's "destroy that creature instead"). Queued because
--- the module that applies a replacement (Parun.Engine.Event.Core) is below the
--- module that can run a card's effects.
+-- run yet. Queued because the module that applies a replacement
+-- (Parun.Engine.Event.Core) is below the module that can run a card's effects.
 --
--- A program plus the environment it must resolve in, which cannot be re-derived
--- at the drain: the installing spell or ability is long gone (CR 400.7).
+-- The environment is stored because it cannot be re-derived at the drain: the
+-- installing spell or ability is long gone (CR 400.7).
 --
--- `targets` is Parun.Types.ActiveReplacement.slots, which is what makes "that
--- creature" nameable turns later; `controller` is who performs the effects,
--- which is the ROW's controller and not the event's source; `source` is CR
--- 113.7's source of the effect that created the replacement.
+-- `targets` is Parun.Types.ActiveReplacement.slots; `controller`, who performs
+-- the effects, is the ROW's controller and not the event's source; `source` is
+-- CR 113.7's source of the effect that created the replacement.
 data PendingReplacementEffect = MkPendingReplacementEffect
   { effects :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
-    -- | CR 118.3 / 118.12: run in place of `effects` where they cannot be
-    -- carried out in full (DamageRewrite.RunEffects' second sequence); empty
-    -- where the replacement prints no "If you can't".
+    -- | CR 118.3 / 118.12: run where `effects` can't be done in full; empty with no "If you can't".
     ifCant :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     targets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     controller :: PlayerId.PlayerId,
     source :: ObjectId.ObjectId,
-    -- | Which kind of replacement queued the row, for what the drain does
-    -- besides running the effects.
+    -- | Which kind of replacement queued the row, for what the drain does besides.
     origin :: PendingOrigin.PendingOrigin,
-    -- | CR 609.1 / 614.1a: the cause of the event the row replaced
-    -- (Scratch.causing or Scratch.payingFor as it was proposed), which a life
-    -- gain, loss or draw the effects make takes, and umbra armor's destruction of its Aura
-    -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect). See
-    -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+    -- | CR 609.1 / 614.1a: the cause of the replaced event (Scratch.causing or Scratch.payingFor).
+    --
+    -- Taken by a life gain, loss or draw the effects make
+    -- (docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md),
+    -- and by umbra armor's destruction of its Aura.
     replaced :: Maybe Cause.Cause,
-    -- | CR 614.6: the replaced event's amount, all of what a damage row's run
-    -- covers (Parun.Engine.Replacement.joinInsteads), read as
-    -- Binding.eventAmount while the effects run (Soul-Scar Mage's "that many"); Nothing where the queuer
-    -- supplies none.
+    -- | CR 614.6: the replaced event's amount, read as Binding.eventAmount; Nothing if it has none.
     amount :: Maybe Natural.Natural,
-    -- | CR 614.5: the rows that had their opportunity at the replaced event,
-    -- this one included, never offered an event the effects make
-    -- (Scratch.spentReplacements). Blood Scrivener's two draws are the proof.
+    -- | CR 614.5: the rows, this one included, never offered an event the effects make.
     spent :: Set.Set CandidateId.CandidateId
   }
   deriving (Eq, Ord, Show)

@@ -5,8 +5,7 @@ module Parun.Types.RoomIndex where
 import qualified Numeric.Natural as Natural
 
 -- | CR 309.4: which room of a dungeon card, counted from the topmost. The
--- ordinal is the only identifier, since CR 309.4b makes room names flavor text;
--- CR 309.4a and CR 309.6 read it as a position.
+-- ordinal is the only identifier, since CR 309.4b makes room names flavor text.
 newtype RoomIndex = MkRoomIndex
   { unwrap :: Natural.Natural
   }

@@ -17,21 +17,16 @@ import qualified Parun.Types.PlayerId as PlayerId
 data EnteringTogether = MkEnteringTogether
   { -- | The arrivals Parun.Engine.Restamp.settle was handed, in arrival order.
     arrivals :: Seq.Seq ObjectId.ObjectId,
-    -- | The tokens (CR 111.2) and conjured cards among them, whose entry
-    -- events wait for that order.
+    -- | The tokens (CR 111.2) and conjured cards among them, whose entry events await that order.
     minted :: Seq.Seq ObjectId.ObjectId,
-    -- | CR 614.1a: what each token replacement's controller answered for this
-    -- action's creations, the permanent a copying one copies, and the index of
-    -- the token kind one offering several substitutes, so the one event is
-    -- asked about once and given one TokenPlus.One
-    -- (Parun.Engine.Event.Core.apply's TokenR arm).
+    -- | CR 614.1a: each token replacement's answer, so the one event is asked about once.
+    --
+    -- With it, the permanent a copying replacement copies and the index of the
+    -- token kind one offering several substitutes.
     substitutions :: Map.Map CandidateId.CandidateId (OptionalDecision.OptionalDecision, Maybe ObjectId.ObjectId, Natural.Natural),
-    -- | CR 616.1: the replacements each player has applied to this action's
-    -- token creations, first applied first, so the one event keeps one order
-    -- (Parun.Engine.Event.Step.inCreationOrder).
+    -- | CR 616.1: the replacements each player applied to these creations, first applied first.
     creationOrder :: Map.Map PlayerId.PlayerId (Seq.Seq CandidateId.CandidateId),
-    -- | CR 614.1a: the players who would create a token in this action
-    -- (Parun.Engine.Event.Record.noteWouldCreate).
+    -- | CR 614.1a: the players who would create a token in this action.
     creators :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

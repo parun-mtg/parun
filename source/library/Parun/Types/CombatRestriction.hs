@@ -10,80 +10,46 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.LimitUnless as LimitUnless
 
--- | CR 508.1c / CR 509.1b: one printed COMBAT RESTRICTION -- an effect saying a
--- creature can't attack or block, alone or at all, or unless some condition is
--- met.
+-- | CR 508.1c / CR 509.1b: an effect saying a creature can't attack or block,
+-- alone or at all, or unless some condition is met. Not a Modification: "can't
+-- attack" is no characteristic (CR 613.11).
 --
--- One type where the requirements are two (Parun.Types.BlockRequirement,
--- Parun.Types.AttackRequirement), since every arm that names a creature names
--- its subject. Not a Modification: "can't attack" is no characteristic (CR
--- 613.11).
+-- A restriction a player may pay through is Parun.Types.AttackCost instead: the
+-- taxed creature stays a legal candidate. A condition about the defending
+-- player is Parun.Types.Filter.ControlledByRole Defending (CR 508.5).
 --
--- The shapes differ in what they are answered about. CantAttack and CantBlock
--- take one creature off CR 508.1a's and CR 509.1a's candidate lists. The two
--- "alone" arms (CR 506.5) and the two size bounds are facts about the finished
--- DECLARATION, so they subtract no candidate. CantBeBlockedBy,
--- CantBlockCreatures and CantAttackPlayer are about a PAIR.
---
--- A restriction a player may pay through (Ghostly Prison) is
--- Parun.Types.AttackCost instead: the taxed creature stays a legal candidate.
---
--- A CONDITION about the DEFENDING PLAYER (Armored Galleon) needs no arm of its
--- own: Parun.Types.Filter.ControlledByRole Defending says it,
--- Parun.Engine.CombatRestriction.inForce supplying CR 508.5's answer.
---
--- Open-half card data, classified rather than identified:
 -- Parun.Engine.CombatRestriction is the only rules module that may interpret
--- it. Rule 702 mints some of these from keywords
--- (Parun.Engine.Keyword.mintedCombatRestrictionsFor).
+-- it. Gathered live on every read, from the battlefield and the command zone
+-- (CR 114.4), so nothing is unwound when the source leaves.
 --
--- Gathered LIVE on every read, from the battlefield and the command zone (CR
--- 114.4), and never captured, so nothing is unwound when the source leaves.
---
--- The LAST field of each arm is the gate, the condition the creature can't
--- attack (or block) UNLESS; Nothing is unconditional. On CantBeBlockedBy,
--- CantAttackPlayer and CantAttackMoreThan it gates the whole sentence. The
--- "you" inside it is CR 109.5's: the controller of the permanent the
--- restriction is printed on, not of the creature it restricts.
+-- Each arm's gate is the condition the creature can't attack (or block) UNLESS;
+-- Nothing is unconditional. Its "you" is CR 109.5's: the controller of the
+-- permanent the restriction is printed on, not of the creature it restricts.
 data CombatRestriction
   = -- | CR 508.1c: these creatures can't attack, unless the gate holds.
     CantAttack AffectedUnless.AffectedUnless
-  | -- | CR 509.1b: these creatures can't block, unless the gate holds. Which
-    -- attackers is CantBlockCreatures.
+  | -- | CR 509.1b: these creatures can't block, unless the gate holds.
     CantBlock AffectedUnless.AffectedUnless
   | -- | CR 508.1b-c: these permanents can't be attacked, unless the gate holds.
-    -- The Aetherspark.
     CantBeAttacked AffectedUnless.AffectedUnless
-  | -- | CR 509.1b: these ATTACKING creatures can't be blocked by creatures
-    -- matching the Filter, unless the gate holds. The Filter's context is the
-    -- ATTACKER's, so OfSource reads the blocked creature's power and not the
-    -- emblem's (CR 701.54c).
+  | -- | CR 509.1b: these attackers can't be blocked by matching creatures, unless the gate holds.
+    --
+    -- The Filter is read from the attacker unless `frame` says otherwise
+    -- (CR 701.54c).
     CantBeBlockedBy CantBeBlockedBy.CantBeBlockedBy
-  | -- | CR 509.1b: these BLOCKING creatures can't block attackers matching the
-    -- Filter, unless the gate holds. Brassclaw Orcs' "can't block creatures with
-    -- power 2 or greater"; CantBeBlockedBy's mirror, its Filter read in the
-    -- BLOCKER's context (Spitfire Handler's "greater than this creature's
-    -- power"). See Parun.Engine.CombatRestriction.cantBlockCreatures.
+  | -- | CR 509.1b: these blockers can't block matching attackers, unless the gate holds.
+    --
+    -- The Filter is read from the blocker
+    -- (Parun.Engine.CombatRestriction.cantBlockCreatures).
     CantBlockCreatures CantBlockCreatures.CantBlockCreatures
-  | -- | CR 508.1c / 802.3a: these creatures can't attack the players the scope
-    -- names, nor, where the kinds say so, what those players control (CR 506.3),
-    -- unless the gate holds. Not a Condition: whom a creature is announced
-    -- against is not game state at CR 508.1c time.
+  | -- | CR 508.1c / 802.3a: these creatures can't attack these players or, by kind, what's theirs.
     CantAttackPlayer CantAttackPlayer.CantAttackPlayer
-  | -- | CR 508.1c / 506.5: these creatures can't be declared as attackers unless
-    -- the company AloneUnless.others demands is, unless the gate holds. Not a
-    -- Condition: no predicate over game state can see an unfinished declaration.
+  | -- | CR 508.1c / 506.5: these can't attack without the company demanded, unless the gate holds.
     CantAttackAlone AloneUnless.AloneUnless
-  | -- | CR 508.1c: no more than this many creatures may be declared as attackers
-    -- (at the players `defenders` names, CR 802.3a), unless the gate holds. "Each
-    -- combat" is per declaration (CR 506.1, 703.4i), so nothing is stored or
-    -- reset.
+  | -- | CR 508.1c: no more than this many may attack (those players, CR 802.3a), unless gated.
     CantAttackMoreThan AttackLimitUnless.AttackLimitUnless
-  | -- | CR 509.1b together with CR 506.5: CantAttackAlone on the other
-    -- declaration. Mogg Flunkies' "can't attack or block alone" and Okk's "can't
-    -- block unless a creature with greater power also blocks".
+  | -- | CR 509.1b / 506.5: these can't block without the company demanded, unless the gate holds.
     CantBlockAlone AloneUnless.AloneUnless
-  | -- | CR 509.1b: CantAttackMoreThan on the other declaration, optionally scoped
-    -- to the attackers it counts against, and from below as well as above.
+  | -- | CR 509.1b: a bound, above or below, on the blockers of all or some attackers, unless gated.
     CantBlockMoreThan LimitUnless.LimitUnless
   deriving (Eq, Ord, Show)

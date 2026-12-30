@@ -7,11 +7,10 @@ import qualified Numeric.Natural as Natural
 -- | How Parun.Types.Modification's TapsCounting changes what a creature
 -- counts toward a keyword that taps it (CR 702.122a, 702.171a, 702.184a).
 data TapCount
-  = -- | CR 613.11: its toughness rather than its power (Interface Ace).
+  = -- | CR 613.11: its toughness rather than its power.
     UsingToughness
-  | -- | CR 613.11: its power as though it were N greater (Deathless Pilot).
+  | -- | CR 613.11: its power as though it were N greater.
     GreaterBy Natural.Natural
-  | -- | CR 613.11: its power as though it were N times as great (Sulu, Heroic
-    -- Helmsman).
+  | -- | CR 613.11: its power as though it were N times as great.
     Multiplied Natural.Natural
   deriving (Eq, Ord, Show)

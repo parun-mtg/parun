@@ -16,18 +16,14 @@ data ChangeTargets = MkChangeTargets
     objects :: ObjectRef.ObjectRef,
     -- | Every target, apart or alike, or one (CR 115.7a / 115.7b).
     count :: ChangeCount.ChangeCount,
-    -- | Nothing: each new target is any legal one, as `selection` picks it
-    -- (Deflection). Just: each is a permanent or a player this names (Mizzium
-    -- Meddler's "to this creature", Ricochet's "to the player with the lowest
-    -- result").
+    -- | Each new target is one this names; Nothing is any legal one, as `selection` picks it.
     onto :: Maybe RecipientRef.RecipientRef,
-    -- | What no new target may be, whatever `onto` admits: Chef's Kiss's "the
-    -- new targets can't be you or a permanent you control".
+    -- | What no new target may be, whatever `onto` admits.
     barred :: [RecipientRef.RecipientRef],
-    -- | ByChoice: the resolving controller picks each new target among the
-    -- others legal (CR 115.7a). AtRandom: each is drawn among every legal
-    -- recipient not `barred`, the current one included (Grip of Chaos's
-    -- "reselect its target at random", its rulings of 2004-10-04).
+    -- | ByChoice: the resolving controller picks each among the others legal (CR 115.7a).
+    --
+    -- AtRandom: each is drawn among every legal recipient not `barred`, the
+    -- current one included (Grip of Chaos's rulings of 2004-10-04).
     selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)

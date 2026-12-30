@@ -35,256 +35,133 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 
 -- | One component of a Parun.Types.Cost's non-mana part (CR 601.2f).
 --
--- Open-half card data. Parun.Engine.Cost is where every reading of it lives but
--- one: CR 605.1a's library clause is
--- Parun.Engine.ManaAbility.costMovesLibraryCard, which cannot route through
--- Parun.Engine.Cost without a module cycle. What the rules core takes from it
--- is a classification (can this be paid? does it touch a library?) and never
--- the identity of a component.
---
--- Parametric in the keyword for the Filter it carries; see Parun.Types.Filter.
+-- Open-half card data. What the rules core takes from it is a classification
+-- (can this be paid? does it touch a library?) and never the identity of a
+-- component.
 data CostComponent keyword
-  = -- | CR 107.5: tap this permanent; one already tapped can't pay the cost.
-    -- CR 302.6 gates it on summoning sickness.
+  = -- | CR 107.5: tap this permanent, if untapped; CR 302.6 gates it on summoning sickness.
     TapThis
-  | -- | CR 107.6: {Q}, untap this permanent; one already untapped can't pay the
-    -- cost, and CR 302.6 gates it as it gates TapThis.
+  | -- | CR 107.6: {Q}, untap this permanent, if tapped; CR 302.6 gates it as it gates TapThis.
     UntapThis
   | -- | CR 701.43a as a cost / Basri, Tomorrow's Champion: exert this permanent.
     ExertThis
   | -- | CR 701.21a / Mindslaver: sacrifice the object the cost is on.
     SacrificeThis
-  | -- | CR 118.1 as a cost / Grinning Ignus: return the permanent the cost is on
-    -- to its owner's hand.
+  | -- | CR 118.1: return the permanent the cost is on to its owner's hand.
     ReturnThis
-  | -- | CR 119.4 / Greed, Hatred: pay this much life, payable only out of a life
-    -- total at least that large.
+  | -- | CR 119.4: pay this much life, payable only out of a life total at least that large.
     PayLife CostAmount.CostAmount
-  | -- | CR 119.4: pay the life the payload computes, fixed to a PayLife by
-    -- Parun.Engine.Cost.announce, and unpayable while it is undefined (CR 903.4f).
+  | -- | CR 119.4: pay the life the payload computes; unpayable while undefined (CR 903.4f).
     PayComputedLife (ComputedLife.ComputedLife keyword)
-  | -- | CR 701.21a / Village Rites, Fireblast, Grim Hireling: sacrifice this many
-    -- permanents matching the Filter, which the payer chooses.
+  | -- | CR 701.21a: sacrifice this many permanents matching the Filter, the payer's choice.
     Sacrifice (Sacrifice.Sacrifice keyword)
-  | -- | CR 702.122a's cost half / crew, CR 701.21a / Phyrexian Dreadnought: tap,
-    -- or sacrifice, any number of permanents matching the Filter, chosen so that
-    -- their TOTAL power reaches totalPower.
+  | -- | CR 702.122a / 701.21a: tap, or sacrifice, matching permanents of at least this total power.
     TapForTotalPower (TapForTotalPower.TapForTotalPower keyword)
-  | -- | CR 601.2f / Springleaf Drum, Benthic Explorers: tap, or untap, exactly
-    -- this many permanents matching the Filter, chosen by the payer. CR 302.6
-    -- does not reach it -- see Parun.Engine.Cost.requiresSicknessCheck.
+  | -- | CR 601.2f: tap, or untap, exactly this many matching permanents, exempt from CR 302.6.
     TapPermanents (TapPermanents.TapPermanents keyword)
-  | -- | CR 118.1 as a cost / Meloku the Clouded Mirror, Infernal Harvest: return
-    -- exactly this many permanents matching the Filter to their owners' hands,
-    -- chosen by the payer.
+  | -- | CR 118.1: return exactly this many matching permanents to their owners' hands.
     ReturnPermanents (ReturnPermanents.ReturnPermanents keyword)
-  | -- | CR 118.1 / 406.2 as a cost / Food Chain, Nivmagus Elemental: exile
-    -- exactly this many permanents, or spells, matching the Filter, chosen by
-    -- the payer.
+  | -- | CR 118.1 / 406.2: exile exactly this many matching permanents, or spells.
     ExilePermanents (ExilePermanents.ExilePermanents keyword)
-  | -- | CR 701.3d as a cost / Toralf's Hammer: unattach one permanent matching the
-    -- Filter from what it is attached to, chosen by the payer; it stays on the
-    -- battlefield.
+  | -- | CR 701.3d: unattach one matching permanent, which stays on the battlefield.
     Unattach (Filter.Filter keyword)
-  | -- | CR 601.2f / 701.9b / Cathartic Reunion, Slate of Ancestry: discard this many
-    -- cards matching the Filter from hand, which the discarding player chooses, or
-    -- every one.
+  | -- | CR 601.2f / 701.9b: discard this many matching cards from hand, or every one.
     DiscardCards (DiscardCards.DiscardCards keyword)
-  | -- | CR 702.29a / 702.77a / Faerie Macabre: discard the card the cost is on,
-    -- carrying the DiscardCause the payment logs, since CR 702.29c's cycling
-    -- trigger reads which rule spelled the cost.
+  | -- | CR 702.29a / 702.77a: discard the card the cost is on, logging this cause (CR 702.29c).
     DiscardThis DiscardCause.DiscardCause
-  | -- | CR 701.20a as a cost / Tetzimoc, Primal Death: reveal the card the cost is
-    -- on from the payer's hand, which CR 113.6j makes the zone the ability
-    -- functions in.
+  | -- | CR 701.20a: reveal the card the cost is on from hand, so it functions there (CR 113.6j).
     RevealThis
-  | -- | CR 118.12 in its hand-to-battlefield form / Hakbal of the Surging Soul: the
-    -- paying player puts one card matching the Filter from their own hand onto the
-    -- battlefield.
+  | -- | CR 118.12: put one matching card from the payer's hand onto the battlefield.
     PutCardFromHandOntoBattlefield (Filter.Filter keyword)
-  | -- | CR 107.14 / Longtusk Cub, Sphinx of the Revelation: pay this many energy
-    -- counters.
+  | -- | CR 107.14: pay this many energy counters.
     PayEnergy CostAmount.CostAmount
-  | -- | CR 606.4 / Jace Beleren: put this many loyalty counters on the permanent
-    -- the cost is on.
+  | -- | CR 606.4: put this many loyalty counters on the permanent the cost is on.
     AddLoyaltyToThis Natural.Natural
-  | -- | CR 606.4's other half / Jace Beleren: remove this many loyalty counters
-    -- from the permanent the cost is on, which CR 606.6 gates on it having them.
-    -- Tamiyo, Compleated Sage's [-X] is this with an announced amount.
+  | -- | CR 606.4: remove this many loyalty counters from the permanent, if it has them (CR 606.6).
     RemoveLoyaltyFromThis CostAmount.CostAmount
-  | -- | CR 118.1 as a cost / Barkhide Troll, Hickory Woodlot: remove this many
-    -- counters of one kind from the permanent the cost is on, or the one the
-    -- payload's slot names.
+  | -- | CR 118.1: remove this many counters of one kind from this permanent, or the slot's.
     RemoveCountersFromThis (CountersOnThis.CountersOnThis keyword)
-  | -- | CR 118.1 as a cost / Zameck Guildmage, Tayam, Luminous Enigma,
-    -- Retribution of the Ancients, Rift Elemental: remove this many counters
-    -- from permanents, or suspended cards, matching the Filter, chosen by the
-    -- payer.
+  | -- | CR 118.1: remove this many counters from matching permanents, or suspended cards.
     RemoveCounters (CountersFromPermanents.CountersFromPermanents keyword)
-  | -- | CR 118.1 as a cost / Yisan, the Wanderer Bard, CR 701.63a's endure: put
-    -- this many counters of one kind on the permanent the cost is on, or the one
-    -- the payload's slot names.
+  | -- | CR 118.1 / 701.63a: put this many counters of one kind on this permanent, or the slot's.
     PutCountersOnThis (CountersOnThis.CountersOnThis keyword)
-  | -- | CR 118.1 as a cost / The Serpent Society's ward: the paying player gets
-    -- this many counters of one kind (CR 122.1).
+  | -- | CR 118.1 / 122.1: the paying player gets this many counters of one kind.
     PutCountersOnPayer CountersOnPayer.CountersOnPayer
-  | -- | CR 701.68a as a cost: the paying player puts N -1\/-1 counters on a
-    -- creature they control, and can't pay at all where they control none (CR
-    -- 701.68b). A non-keyword "Put a -1\/-1 counter on a creature you control"
-    -- is this with a BlightCost.plain form.
-    --
-    -- Binds N under Parun.Engine.Binding.blightCost, for "if this spell's
-    -- additional cost was paid" (Quantity.WasBound); CR 118.8b's optional "you
-    -- may blight" is an option of a Parun.Types.CostChoice whose other option
-    -- is empty.
+  | -- | CR 701.68a: put N -1\/-1 counters on a creature the payer controls (CR 701.68b).
     Blight (BlightCost.BlightCost keyword)
-  | -- | CR 701.61a as a cost: the paying player forages, and can't pay at all
-    -- where neither half can be carried out (CR 118.3,
-    -- Parun.Engine.Forage.canForage).
+  | -- | CR 701.61a: forage, the sacrifice half limited to the Foods this Filter admits.
     --
-    -- The Filter narrows the Foods the sacrifice half may take, and only the
-    -- engine writes it: card data decodes to Filter.And [], and
-    -- Parun.Engine.Cost.withoutForbiddenPayments takes out the Foods an effect
-    -- says can't be sacrificed (Yasharn, Implacable Earth).
+    -- Card data decodes to Filter.And []; only
+    -- Parun.Engine.Cost.withoutForbiddenPayments narrows it.
     Forage (Filter.Filter keyword)
-  | -- | CR 705.1 as a cost (Karplusan Minotaur): the paying player flips one
-    -- coin of CR 705.2's win/lose kind, and can always pay. A lost flip pays
-    -- the cost exactly as a won one does; other abilities watch the outcome
-    -- (TriggerCondition.FlipsCoin). Binds nothing, unlike Parun.Types.Effect's
-    -- FlipCoin.
+  | -- | CR 705.1: flip one coin of CR 705.2's win/lose kind; a lost flip pays the cost too.
     FlipCoin
-  | -- | CR 706.1 as a cost: roll one die with this many sides, binding the result
-    -- (CR 706.2) under Parun.Engine.Binding.rollTotal -- Clay Golem's "Roll a d8".
+  | -- | CR 706.1: roll one die with this many sides, the result bound under Binding.rollTotal.
     RollDie Natural.Natural
-  | -- | CR 406.2 / 400.3 as a cost / Loxodon Surveyor, Brittle Effigy, Timestream
-    -- Navigator: move the object the cost is on out of a zone, into exile or onto
-    -- the bottom of its owner's library.
+  | -- | CR 406.2 / 400.3: move the object the cost is on out of a zone, to a CostDestination.
     MoveThisFrom MoveThisFrom.MoveThisFrom
-  | -- | CR 406.2 in its choosing form / Headless Skaab, Gurzigost: exile this many
-    -- cards matching the Filter from the graveyards the payload names (CR 400.3,
-    -- CR 108.4), which the payer chooses, or every one, or put them on the bottom
-    -- of their library.
+  | -- | CR 406.2 / 400.3: move this many matching cards, or every one, out of the graveyards named.
     MoveCardsFromGraveyard (MoveCardsFromGraveyard.MoveCardsFromGraveyard keyword)
-  | -- | CR 702.167a's [materials]: exile this many objects, or, where the
-    -- payload says so, at least this many, matching the Filter from among the
-    -- permanents the paying player controls and the cards in their own
-    -- graveyard (one criterion over both zones, CR 702.167b;
-    -- Parun.Engine.Cost.materialCandidates).
-    --
-    -- Binds the exiled materials for CR 702.167c's "the exiled cards used to
-    -- craft it" (Parun.Engine.Binding.craftMaterials).
+  | -- | CR 702.167a: exile this many, or at least so many, matching permanents or graveyard cards.
     ExileMaterials (ExileMaterials.ExileMaterials keyword)
-  | -- | CR 406.2 in its fixed form / Circling Vultures, Spinning Darkness: exile
-    -- the topmost cards of the paying player's graveyard the payload admits.
+  | -- | CR 406.2: exile the topmost cards of the paying player's graveyard the payload admits.
     ExileTopFromGraveyard (ExileTopFromGraveyard.ExileTopFromGraveyard keyword)
-  | -- | CR 406.4 as a cost / Void Maw, Oracle of Dust: put one exiled card
-    -- matching the Filter into its owner's graveyard, chosen by the payer or, out
-    -- of a face-down pile they may not look at, drawn at random.
+  | -- | CR 406.4: put a matching exiled card into its owner's graveyard, an unseen one at random.
     PutExiledIntoGraveyard (Filter.Filter keyword)
-  | -- | CR 701.59a as a cost: the paying player exiles any number of cards from
-    -- their own graveyard whose total mana value reaches this amount, and can't
-    -- pay below it (CR 701.59b).
-    --
-    -- Binds the exiled cards under Parun.Engine.Binding.collectedEvidence, for
-    -- CR 701.59c's "if evidence was collected" (Quantity.WasBound); CR 118.8b's
-    -- optional "you may collect evidence" is a Parun.Types.CostChoice. The role
-    -- says whether CR 701.59c's link reaches it, which an alternative cost's
-    -- evidence is no part of (Conspiracy Unraveler).
+  | -- | CR 701.59a: collect evidence of this amount; the role says if CR 701.59c's link reaches it.
     CollectEvidence CostRole.CostRole CostAmount.CostAmount
-  | -- | CR 701.59a as a cost / Urgent Necropsy: collect evidence N, N the total
-    -- mana value of the permanents CR 601.2c's targets name
-    -- (Parun.Engine.Cost.fixComputed).
+  | -- | CR 701.59a: collect evidence N, N the targeted permanents' total mana value (CR 601.2c).
     CollectEvidenceOfTargets
-  | -- | CR 406.2 / Baron Helmut Zemo, Fabrication Foundry, Nethergoyf: exile
-    -- matching objects from the payer's graveyard or the battlefield whose
-    -- tally compares to the threshold; CollectEvidence's payment without CR 701.59a's keyword action.
+  | -- | CR 406.2: exile matching objects whose tally compares so; not CR 701.59a's evidence.
     ExileCardsTotalling (ExileCardsTotalling.ExileCardsTotalling keyword)
-  | -- | CR 406.2 / 400.3 out of a hidden zone / Cadaverous Bloom, Leashling: the
-    -- paying player exiles this many cards matching the Filter from their own
-    -- hand, which the payer chooses, or puts them on top of their library.
+  | -- | CR 406.2 / 400.3: exile this many matching cards from hand, or put them atop the library.
     MoveCardsFromHand (MoveCardsFromHand.MoveCardsFromHand keyword)
-  | -- | CR 701.20a as a cost / Living Destiny, Martyr of Sands: the paying player
-    -- reveals this many cards matching the Filter from their own hand, which the
-    -- payer chooses, or all of them (Sasaya, Orochi Ascendant). CR 701.20b leaves the cards in the hand, so this component
-    -- spends nothing.
+  | -- | CR 701.20a: reveal this many matching cards from hand, or all, spending none (CR 701.20b).
     RevealCardsFromHand (CardsFromHand.CardsFromHand keyword)
-  | -- | CR 701.4a as a cost: the paying player beholds this many distinct
-    -- objects matching the Filter, each either a card revealed from their hand
-    -- or a permanent they control (Parun.Engine.Cost.beholdCandidates).
-    --
-    -- Binds the beheld objects under Parun.Engine.Binding.beheldObject, for CR
-    -- 701.4b's "if a [quality] was beheld" (Quantity.WasBound); CR 118.8b's
-    -- optional "you may behold" is an option of a Parun.Types.CostChoice whose
-    -- other option is empty. "Choose a creature type and behold two creatures
-    -- of that type" is Behold.chosenType.
+  | -- | CR 701.4a: behold this many distinct matching objects, in hand or on the battlefield.
     Behold (Behold.Behold keyword)
-  | -- | CR 701.4a then CR 406.2 / Champion of the Weird: the paying player
-    -- beholds one object matching the Filter and exiles it, linking the card to
-    -- the spell for CR 607.2q's "the exiled card".
+  | -- | CR 701.4a / 406.2: behold one matching object and exile it, linking it (CR 607.2q).
     BeholdAndExile (Filter.Filter keyword)
-  | -- | CR 701.17a as a cost / Millikin: the paying player mills this many cards;
-    -- CR 406.2 / Arc-Slogger: exiles the top this-many cards of their library.
-    -- Moves a card out of a library, which CR 605.1a reads to bar a mana ability,
-    -- and into a public zone, which CR 601.2h reads to put the payment in its
-    -- second pass; DrawCard does the first and not the second.
+  | -- | CR 701.17a / 406.2: mill, or exile, this many cards off the top of the payer's library.
+    --
+    -- It moves a card out of a library, which CR 605.1a bars from a mana
+    -- ability, and into a public zone, which puts the payment in CR 601.2h's
+    -- second pass; DrawCard does only the first.
     MoveTopOfLibrary MoveTopOfLibrary.MoveTopOfLibrary
-  | -- | CR 701.20a as a cost / Synthetic Tithe of Omens: the paying player
-    -- reveals the top this-many cards of their library, which stay there.
+  | -- | CR 701.20a: reveal the top this-many cards of the payer's library, which stay there.
     RevealTopOfLibrary Natural.Natural
   | -- | CR 121.1 as a cost / Psychic Vortex: the paying player draws a card.
     DrawCard
-  | -- | A Killer Among Us's ruling: the paying player reveals the choice they
-    -- secretly made for the object the cost is on; unpayable by anyone else,
-    -- or where no secret choice was made.
+  | -- | Reveal the payer's own secret choice for this object; unpayable where there is none.
     RevealSecretChoice
-  | -- | CR 119.3 / 111.2 / 121.1 as a cost / Wall of Shards, Varchild's
-    -- War-Riders, Tresserhorn's Lord, Returned: players other than the payer
-    -- gain life, create a token or draw; CR 119.7 and CR 121.2b make a gain or a
-    -- draw unpayable toward one who can't.
+  | -- | CR 119.3 / 111.2 / 121.1: players other than the payer gain life, create a token or draw.
     PlayersAct PlayersActCost.PlayersActCost
-  | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
-    -- this type, which CR 605.5a leaves off the mana-ability road.
+  | -- | CR 106.3: the paying player adds one mana of this type; no mana ability (CR 605.5a).
     AddMana ManaType.ManaType
-  | -- | CR 613.1b as a cost / Herald of Leshrac: the paying player gains control,
-    -- indefinitely, of one permanent matching the Filter, which the payer chooses.
+  | -- | CR 613.1b: the paying player gains control, indefinitely, of one matching permanent.
     GainControl (Filter.Filter keyword)
-  | -- | CR 702.174a as a cost: the paying player chooses an opponent to promise
-    -- this gift to, recorded in ObjectChoices.players so that CR 400.7d carries
-    -- it to the permanent the spell becomes. The gift says which keyword's
-    -- promise it is, Parun.Engine.Cost.nextPromise which instance's. Unpayable
-    -- only where the payer has no opponent left (CR 102.2, CR 104.2a).
+  | -- | CR 702.174a: promise this gift to an opponent, recorded in ObjectChoices.players.
     ChooseOpponent Gift.Gift
-  | -- | CR 601.2h / Caller of the Hunt, Liquid Fire: the paying player chooses this quality, recorded on the object the cost is on as Parun.Engine.Event.chooseQuality writes it; CR 400.7d carries a subtype to the permanent the spell becomes. A cast cost's alone, Behold.chosenType's reason.
+  | -- | CR 601.2h: the paying player chooses this quality, recorded on the object the cost is on.
     --
     -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
     ChooseQuality (ChosenQuality.ChosenQuality keyword)
-  | -- | CR 701.67a as a cost: this much of the cost's generic mana is a
-    -- waterbend cost, so the payer may tap an untapped artifact or creature
-    -- they control rather than pay each of it (Geyser Leaper).
+  | -- | CR 701.67a: an untapped artifact or creature may be tapped for each of this generic mana.
     --
-    -- A LICENCE and not a payment: the mana is in the cost's own mana part, so
+    -- A licence and not a payment: the mana is in the cost's own mana part, so
     -- `payComponent` spends nothing for this arm and `claimOf` states no claim.
-    -- The taps the payer substitutes arrive as a TapPermanents component of
-    -- their own (Parun.Engine.Cost.manaSubstitutions).
     --
-    -- The NUMBER caps the substitution (CR 701.67b) even where the total cost
-    -- holds other generic mana, a tax's included.
-    --
-    -- An additional waterbend cost is a CastingCosts.additionalCostChoices
-    -- option, alone where mandatory (Water Whip) and beside an empty one where
-    -- optional (Spirit Water Revival).
+    -- The number caps the substitution (CR 701.67b) even where the total cost
+    -- holds other generic mana.
     Waterbend CostAmount.CostAmount
-  | -- | CR 118.9 / 701.67a: Waterbend's licence and CR 701.67c event, paid as an
-    -- alternative cost rather than an additional one, so it binds no record
-    -- (Hama, the Bloodbender; Parun.Engine.Cost.permissionCost). The amounts
-    -- are summed: a mana value, and an X per {X} a face's text defines (CR 107.3c).
+  | -- | CR 118.9 / 701.67a: Waterbend's licence on an alternative cost, these amounts summed.
     WaterbendInstead [CostAmount.CostAmount]
-  | -- | CR 602.1e / Heirloom Epic: the payer may tap a permanent the Filter admits rather than pay each mana of the total cost.
+  | -- | CR 602.1e: a matching permanent may be tapped rather than pay each mana of the total cost.
     TapInsteadOfMana (Filter.Filter keyword)
-  | -- | CR 101.1 / Katara, Water Tribe's Hope, Light Up the Night: the X announced for this cost can't be less than this; a limit and not a payment.
+  | -- | CR 101.1: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
-  | -- | CR 118.1 / Say Its Name, Foil, Angel's Herald: the next this-many components are one printed instruction, paid as one event; a grouping and not a payment.
+  | -- | CR 118.1: the next this-many components are one printed instruction, paid as one event.
     OneInstruction Natural.Natural
-  | -- | CR 118.6 / 601.2f: pay the mana cost of the object the payload names, folded into the mana part by Parun.Engine.Cost.withManaCostsOf.
+  | -- | CR 118.6 / 601.2f: pay the mana cost of the object named, folded into the mana part.
     PayManaCostOf (ManaCostSource.ManaCostSource keyword)
   deriving (Eq, Ord, Show)

@@ -3,10 +3,7 @@
 module Parun.Types.AttackTargetKind where
 
 -- | Which of CR 506.3's three attackable things an announcement names:
--- Parun.Types.AttackTarget stripped of its payload, one arm per arm
--- (Parun.Engine.Game.attackTargetKind).
---
--- Bounded and Enum for Parun.Codec.AttackTargetKind's Arm.enum.
+-- Parun.Types.AttackTarget stripped of its payload, one arm per arm.
 data AttackTargetKind
   = -- | CR 506.3: the defending player themselves.
     OfPlayer

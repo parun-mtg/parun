@@ -6,15 +6,11 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 
--- | CR 602.2's "unless the object specifically says otherwise", said by an
--- effect instead of the object: the player may tap matching permanents they
--- don't control for mana (CR 106.12), Piracy.
+-- | CR 602.2: the player may tap matching permanents they don't control for mana (CR 106.12).
 data TapForMana = MkTapForMana
-  { -- | Which permanents the player may tap; read only of ones they don't
-    -- control, since their own need no permission.
+  { -- | Which permanents, read only of ones the player doesn't control.
     permanents :: Filter.Filter Keyword.Keyword,
-    -- | CR 106.6: what mana made this way may be spent on, beside any
-    -- restriction the tapped permanent's own ability puts on it.
+    -- | CR 106.6: what the mana may be spent on, beside the permanent's own restriction.
     restriction :: Maybe ManaRestriction.ManaRestriction
   }
   deriving (Eq, Ord, Show)

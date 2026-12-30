@@ -29,8 +29,7 @@ data Move
     Attack (Seq.Seq Reference.Reference)
   | -- | CR 509.1a, each blocker to the attackers it blocks.
     Block (Map.Map Reference.Reference (Set.Set Reference.Reference))
-  | -- | CR 510.1c-d, passed to the engine unvalidated so CR 510.1's checks stay
-    -- the engine's.
+  | -- | CR 510.1c-d, passed to the engine unvalidated so that the engine's checks run.
     AssignDamage (Map.Map Reference.Reference Natural.Natural)
   | -- | CR 506.2.
     ChooseDefender Label.Label
@@ -44,19 +43,15 @@ data Move
     ChooseToPay Paying.Paying
   | -- | CR 612.1: the word a text-changing effect swaps, and its replacement.
     ChooseWordSwap ChangeWord.ChangeWord
-  | -- | CR 707.5 / 614.12a: what an object entering as a copy copies, Nothing
-    -- declining the card's "may".
+  | -- | CR 707.5 / 614.12a: what an object entering as a copy copies, Nothing declining the "may".
     ChooseCopyTarget (Maybe Reference.Reference)
-  | -- | CR 601.2c / 603.3d: the targets of each slot a prompt outside a cast
-    -- or activation offers, which also answers its announcement of how many.
+  | -- | CR 601.2c / 603.3d: each slot's targets, and so how many, outside a cast or activation.
     ChooseTargets (Map.Map SlotName.SlotName (Seq.Seq Reference.Reference))
-  | -- | CR 603.3b: one player's triggers by source, Nothing the sourceless,
-    -- in the order put on the stack.
+  | -- | CR 603.3b: one player's triggers by source in stacking order, Nothing the sourceless.
     OrderTriggers (Seq.Seq (Maybe Reference.Reference))
   | -- | Any prompt no dedicated move covers, answered by its name.
     Answer Answer.Answer
-  | -- | CR 116.2 / 605.3a: any other action a player takes at priority, named
-    -- as the Offered view renders it.
+  | -- | CR 116.2 / 605.3a: any other action at priority, named as the Offered view renders it.
     Take Taking.Taking
   | -- | CR 104.3a.
     Concede

@@ -10,7 +10,7 @@ import qualified Parun.Types.OfferedCast as OfferedCast
 data CastDoor
   = -- | CR 117.1a: the caster has priority, in a window the spell may be cast in.
     InWindow
-  | -- | CR 601.3: a permission to cast while searching a library (Panglacial Wurm).
+  | -- | CR 601.3: a permission to cast while searching a library.
     WhileSearching
   | -- | CR 608.2g: a resolving effect offers or instructs the cast.
     Offered OfferedCast.OfferedCast

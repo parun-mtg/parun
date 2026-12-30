@@ -9,17 +9,12 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 122: "these players, this kind, this many" -- the payload of
--- Parun.Types.Effect's GainPlayerCounters arm. RemovePlayerCounters
--- shared it until the removal alone needed a tally, and has its own
--- (Parun.Types.RemovePlayerCounters); the two are separate CONSTRUCTORS for the
--- reason LoseLife and GainLife are.
+-- Parun.Types.Effect's GainPlayerCounters arm.
 data PlayerCounters = MkPlayerCounters
   { player :: PlayerRef.PlayerRef,
     kind :: PlayerCounterKind.PlayerCounterKind,
     quantity :: Quantity.Quantity,
-    -- | CR 608.2f: the further kinds this one instruction gives each of those
-    -- players, in the same action: Aetheric Amplifier's "each kind of counter
-    -- you have" (CR 701.10e). Empty for one kind. PutCounters.also's reading.
+    -- | CR 608.2f: the further kinds this one instruction gives in the same action.
     also :: [PlayerCountersPart.PlayerCountersPart]
   }
   deriving (Eq, Ord, Show)

@@ -13,16 +13,13 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 -- | CR 509.3: "whenever [a creature] blocks" (BlockRole.Blocker) or "becomes
 -- blocked" (BlockRole.Attacker), the Filter naming that creature
 -- (Filter.IsSource for the source's own), how the other side is counted, and
--- per creature or per batch (CR 603.2c). The condition is a state that holds as
--- it blocks (Burning Sun Cavalry), never re-checked as
--- TriggeredAbility.intervening would be (CR 603.4).
+-- per creature or per batch (CR 603.2c). `while` is a state that holds as it
+-- blocks, never re-checked as TriggeredAbility.intervening would be (CR 603.4).
 data BlockTrigger = MkBlockTrigger
   { role :: BlockRole.BlockRole,
     creature :: Filter.Filter Keyword.Keyword,
     count :: BlockCount.BlockCount,
-    -- | CR 509.3b / 509.3d / 109.5: the object an EachCreature count's Filter
-    -- is read from: Source, or Counterpart, the creature `creature` admits (No
-    -- Quarter's "lesser power").
+    -- | CR 509.3b / 509.3d / 109.5: what EachCreature's Filter is read from, Source or Counterpart.
     frame :: PairwiseFrame.PairwiseFrame,
     batching :: Batching.Batching,
     while :: Maybe Condition.Condition

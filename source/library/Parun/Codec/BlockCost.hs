@@ -19,7 +19,7 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame.Type
 -- whole cost: a "for each" would repeat it per taxed blocker before CR 509.1d
 -- totals the declaration.
 --
--- No "scope" key, unlike AttackCost: Parun.Types.BlockCost's header says why.
+-- No "scope" key, unlike AttackCost: CR 509.1d totals over the chosen creatures.
 -- "attackers" is absent for a cost on every block, and "while" for an ungated
 -- one.
 codec :: Codec.Codec BlockCost.BlockCost

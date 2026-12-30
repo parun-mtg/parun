@@ -19,15 +19,12 @@ data EnteredZone = MkEnteredZone
     -- Unprinted: a hand beside a window other than this turn.
     -- Parun.Codec.EnteredZone refuses it.
     window :: EntryWindow.EntryWindow,
-    -- | CR 110.2: how the player it entered the battlefield under stands to
-    -- the perspective; Nothing admits any.
+    -- | CR 110.2: how the player it entered under stands to the perspective; Nothing admits any.
     --
     -- Unprinted: a relation beside another zone or window.
     -- Parun.Codec.EnteredZone refuses it.
     under :: Maybe PlayerRelation.PlayerRelation,
-    -- | CR 701.9a / 400.7k: whether the arrival must have been a discard, or
-    -- a declined madness card's move out of the exile its discard sent it to;
-    -- False admits any.
+    -- | CR 701.9a / 400.7k: it must have been a discard, a declined madness card's included.
     --
     -- Unprinted: a discard beside a zone other than the graveyard or a window
     -- other than this turn. Parun.Codec.EnteredZone refuses it.

@@ -9,24 +9,17 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 
--- | CR 509.1c / 613.11: a stored, resolution-generated BLOCKING REQUIREMENT,
--- held in StoredEffects.blockRequirements. Stored because the object that made
--- it may be gone; the printed carrier (Parun.Types.BlockRequirement) is
--- re-derived live.
+-- | CR 509.1c / 613.11: a stored, resolution-generated BLOCKING REQUIREMENT.
+-- Runtime-only: card data writes Parun.Types.BlockRequirement.
 --
--- The subject and attacker axes are Parun.Types.ActiveAttackRequirement's: a
--- Named id the resolution froze (provoke, CR 702.39a), or a Matching class CR
--- 611.2c keeps dynamic (Alluring Scent).
+-- Its subject and attacker axes are each a Named id the resolution froze, or a
+-- Matching class CR 611.2c keeps dynamic.
 --
 -- `timestamp` orders (CR 613.7, 613.11) and also names the RESOLUTION a row
--- came from: the rows one AnySubject requirement stored are one group
--- (Parun.Engine.BlockRequirement's storedGroups).
---
--- Runtime-only: card data writes the printed carrier, never one of these.
+-- came from: the rows one AnySubject requirement stored are one group.
 data ActiveBlockRequirement = MkActiveBlockRequirement
   { source :: ObjectId.ObjectId,
-    -- | CR 109.5's "you" for a Matching class, baked at resolution:
-    -- Parun.Types.ActiveAttackRequirement's reason.
+    -- | CR 109.5's "you" for a Matching class, baked at resolution: the source may be gone.
     controller :: PlayerId.PlayerId,
     timestamp :: Timestamp.Timestamp,
     expiry :: Expiry.Expiry,

@@ -5,13 +5,11 @@ module Parun.Types.PhaseRewrite where
 import qualified Data.Sequence as Seq
 
 -- | CR 614.10 / 614.1b: what a skip does with the step, phase or turn it
--- intercepts. Parun.Types.DrawRewrite's RunEffects is the draw's twin; the two
--- differ in WHEN the effects run, a skipped draw's at once and a skipped step's,
--- phase's or turn's as the next one to actually occur begins (CR 614.10b).
+-- intercepts. The effects run as the next one to actually occur begins
+-- (CR 614.10b), where a skipped draw's (Parun.Types.DrawRewrite) run at once.
 data PhaseRewrite effect
-  = -- | CR 614.1b: replaced with nothing (Necropotence).
+  = -- | CR 614.1b: replaced with nothing.
     Skip
-  | -- | CR 614.10b: "you may skip that step instead. If you do, [these effects]"
-    -- (Fasting, Time Vault), queued on Parun.Types.GameState's pendingSkipEffects.
+  | -- | CR 614.10b: may be skipped for these effects, queued on GameState.pendingSkipEffects.
     MaySkipFor (Seq.Seq effect)
   deriving (Eq, Ord, Show)

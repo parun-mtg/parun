@@ -9,9 +9,8 @@ import qualified Parun.Types.Times as Times
 
 -- | A bare object keyed by the record's field names, Parun.Codec.Quotient's shape.
 --
--- The quantity codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.Times gives: the record is parametric in the quantity so that
--- neither module has to name the other.
+-- The quantity codec is a PARAMETER rather than an import, the record
+-- being parametric in the quantity so that neither module has to name the other.
 codec :: (Typeable.Typeable quantity) => Codec.Codec quantity -> Codec.Codec (Times.Times quantity)
 codec quantityCodec =
   Fields.object $

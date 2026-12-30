@@ -12,21 +12,14 @@ import qualified Parun.Types.Quantity as Quantity
 -- in either: which hidden zone randomness reaches, whose, what it may name
 -- there, and how many cards it names.
 
--- ONE PlayerRef: the zone's owner and the seat carrying the instruction out are
--- one player, with randomness standing where Parun.Types.ChosenCardInHand's
--- chooser stands (CR 701.9b). Parun.Types.RandomCardInGraveyard stays its own
--- type because that zone is public (CR 400.2).
+-- The player is both the zone's owner and the seat carrying the instruction
+-- out.
 --
--- The FILTER narrows the candidates handed to Prompt.RandomObject: "seek a
--- nonland card" is one pick among the nonland cards, not a pick that may miss.
+-- The filter narrows the candidates BEFORE the pick, so the pick never misses.
+-- The count is of DISTINCT cards per seat, CR 609.3 covering a shortfall.
 --
--- The COUNT is of DISTINCT cards per seat, so
--- Parun.Engine.Resolve.Common.randomCards drops each card it names from the
--- candidates before asking again. CR 609.3 covers the shortfall.
---
--- Seek is digital-only, so Arena's text is its authority: unlike CR 701.23's
--- search, nobody looks at the library, nothing is revealed and nothing is
--- shuffled.
+-- Seek is digital-only, so Arena's text is its authority: nobody looks at the
+-- library, nothing is revealed and nothing is shuffled.
 data RandomCard = MkRandomCard
   { zone :: HiddenZone.HiddenZone,
     player :: PlayerRef.PlayerRef,

@@ -7,24 +7,15 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
--- | The payload of Parun.Types.CostComponent's TapForTotalPower arm: CR
--- 702.122a's crew cost, or the same choice spent by another act (`act`).
---
--- PARAMETRIC in the keyword for the Filter it carries, exactly as
--- Parun.Types.CostComponent is.
---
--- totalPower is a THRESHOLD, CR 702.122a's "or greater": how many objects are
--- tapped is not determined by the cost.
+-- | CR 702.122a: crew's cost, or the same choice spent by another act.
+-- `totalPower` is a threshold, so the cost doesn't fix how many objects are
+-- tapped.
 data TapForTotalPower keyword = MkTapForTotalPower
   { totalPower :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword,
-    -- | The rule-702 keyword whose cost this is (crew, saddle; station taps one
-    -- creature, CR 702.184a, so never this cost), which
-    -- Modification.TapsCounting names; Nothing when printed
-    -- outside one (data/cards/synthetic-crewed-battery.json).
+    -- | The keyword whose cost this is, which Modification.TapsCounting names; Nothing outside one.
     keywordCost :: Maybe TapKeyword.TapKeyword,
-    -- | What the payment does to the permanents chosen: taps them, the
-    -- constructor's name, or sacrifices them (Phyrexian Dreadnought).
+    -- | Whether the permanents chosen are tapped or sacrificed.
     act :: TotalPowerAct.TotalPowerAct
   }
   deriving (Eq, Ord, Show)
