@@ -48,9 +48,9 @@ symbols :: Text.Text -> Integer -> Text.Text
 symbols one n = if n <= 5 then Foldable.foldMap (const one) [1 .. n] else cardinal n <> Text.pack " " <> one
 
 -- | A position spelled out, as Oracle text counts places in a library:
--- "second from the top". Past tenth it is not spelled out here.
+-- "second from the top". Past twelfth it is not spelled out here.
 ordinal :: Integer -> [Text.Text]
-ordinal n = fmap (\(_, word) -> Text.pack word) (filter (\(i, _) -> i == n) (zip [1 ..] ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]))
+ordinal n = fmap (\(_, word) -> Text.pack word) (filter (\(i, _) -> i == n) (zip [1 ..] ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]))
 
 -- | The indefinite article before a word, as it is said: "a +1/+1 counter",
 -- "an indestructible counter", "an 8/8 token", "an X/X creature".

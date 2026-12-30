@@ -57,6 +57,9 @@
               "orTheirPlaneswalkers": true
             }
           },
+          "functionsFrom": [
+            "Graveyard"
+          ],
           "intervening": {
             "type": "Compares",
             "value": {

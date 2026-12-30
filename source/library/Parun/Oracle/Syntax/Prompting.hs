@@ -81,6 +81,20 @@ prompted sentence modal =
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
 
+-- | "It connives. When it connives this way, ...", which it does whatever
+-- it could not do of that (CR 701.50f).
+connived :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+connived sentence modal =
+  let connives e = case e of
+        Effect.Connive _ -> True
+        _ -> False
+      literal = ". when it connives this way, "
+   in Grammar.mentioning literal $
+        Grammar.embed
+          (\(es, a) -> Sentence.clause Optionality.Mandatory Nothing (es <> [a]))
+          (Monad.mfilter (Foldable.all connives . fst) . List.unsnoc . Sentence.effects)
+          (Grammar.both (Grammar.admitting (const (Foldable.all connives)) sentence) (whenDone literal modal))
+
 -- | "You may exile ~. When you do, ...", or "exile it" where that is no choice,
 -- asked of whether it was exiled.
 vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]

@@ -189,7 +189,7 @@ acts mood =
           Grammar.embed
             (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
             (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
-            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Reference.targetPermanent Oracle.Filter.Singular)),
+            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.that])),
           pairing
         ]
 

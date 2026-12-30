@@ -3868,6 +3868,103 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- card alone.
     unread "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card."
 
+  Spec.it s "reads more of what triggers wait for, and what is done this way" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.choices = Set.singleton Scope.Color, Scope.cited = [Text.pack "Labyrinth of Skophos,"]}
+        bearing kind host = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType kind), Scope.host = [Text.pack host]}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        befalls word scope what = wanting scope (word <> what <> ", draw a card.")
+        unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
+    Foldable.traverse_
+      (befalls "Whenever " permanent)
+      [ -- Spells of two kinds, and those after a turn's first.
+        "you cast a Faerie or Wizard permanent spell",
+        "you cast a Beast or Bird creature spell",
+        "you cast an Adventure instant or sorcery spell",
+        "you cast a Phyrexian creature or artifact creature spell",
+        "you cast a Doctor spell or creature spell with doctor's companion",
+        "you cast an Equipment spell or a spell that targets a creature you control",
+        "you cast a spell other than your first spell each turn",
+        "an opponent casts an instant spell other than the first instant spell that player casts each turn",
+        "another player casts a spell from anywhere other than their hand",
+        "you create one or more tokens for the first time each turn",
+        -- What leaves, and from where.
+        "a permanent owned by another player is put into a graveyard from the battlefield",
+        "a noncreature artifact is sacrificed or destroyed",
+        "a creature dies or a creature card is put into a graveyard from a library",
+        "a creature card leaves an opponent's graveyard",
+        "a nonblack card is put into a player's graveyard from anywhere",
+        -- Being targeted.
+        "~ becomes the target of an ability that targets only it",
+        "another creature becomes the target of an ability of a land you control named Labyrinth of Skophos",
+        "a creature you control becomes the target of a backup ability",
+        "you and/or at least one permanent you control becomes the target of a spell or ability an opponent controls",
+        -- Counters.
+        "one or more loyalty counters are put on planeswalkers you control",
+        "one or more time counters are removed from ~",
+        "you put one or more counters on a permanent or player",
+        -- Damage.
+        "~ or an enchanted creature you control deals combat damage to a player",
+        "a spell deals damage to ~",
+        "a creature deals combat damage to its owner",
+        "a source an opponent controls deals damage to you or a permanent you control",
+        "a creature of the chosen color deals damage to you or a white creature you control",
+        "an instant or sorcery spell you control that targets only a single creature deals damage to that creature",
+        "~ or an instant or sorcery spell you control deals damage to a player",
+        "an opponent is dealt damage by a red instant or sorcery spell you control or by a red planeswalker you control",
+        "one or more creatures you control each with power greater than its base power deals combat damage to a player",
+        "your opponents are dealt combat damage, if any of that damage was dealt by a Warrior",
+        "~ or a creature it's paired with is dealt damage",
+        "combat damage is dealt to you",
+        "combat damage is dealt to you or a planeswalker you control",
+        -- Attacks.
+        "a creature attacks one of your opponents or a planeswalker an opponent controls",
+        "~ attacks while you have the most life or are tied for most life",
+        "an opponent attacks you and/or one or more planeswalkers you control",
+        "an opponent attacks a planeswalker you control with one or more creatures",
+        "one or more creatures attack one of your opponents or a planeswalker they control",
+        "you attack a player or planeswalker with one or more creatures with power 1 or less",
+        "a creature attacking one of your opponents becomes blocked by two or more creatures"
+      ]
+    Foldable.traverse_
+      (befalls "When " permanent)
+      [ "you cast ~ from anywhere other than exile",
+        "~ is put into your hand from your graveyard",
+        "~ is put into exile from the battlefield",
+        "~ dies or is put into exile while its power is 4 or greater",
+        "the twelfth hour counter is put on ~",
+        "you remove the last intervention counter from ~"
+      ]
+    wanting permanent "At the beginning of each other player's draw step, that player draws a card."
+    Foldable.traverse_
+      (befalls "At the beginning of " (bearing CardType.Enchantment "enchanted player"))
+      ["enchanted player's first upkeep each turn", "each of enchanted player's postcombat main phases"]
+    befalls "Whenever " (bearing CardType.Enchantment "enchanted planeswalker") "you activate a loyalty ability of enchanted planeswalker"
+    befalls "Whenever " (bearing CardType.Enchantment "enchanted creature") "enchanted creature or another modified creature you control dies"
+    -- What the words after may call what it befell.
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (bearing CardType.Artifact "equipped creature", "Whenever equipped creature mentors a creature, put a shield counter on that creature."),
+        (bearing CardType.Enchantment "enchanted planeswalker", "Whenever a creature deals damage to enchanted planeswalker, destroy that creature."),
+        (permanent, "Whenever another creature becomes the target of an ability of a land you control named Labyrinth of Skophos, you may have ~ fight that creature."),
+        (permanent, "Whenever a creature you control becomes the target of a backup ability, copy that ability. You may choose new targets for the copy."),
+        (permanent, "Whenever one or more loyalty counters are put on planeswalkers you control, put that many +1/+1 counters on ~."),
+        (permanent, "Whenever a source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless they pay {1}."),
+        (permanent, "Whenever an opponent attacks a planeswalker you control with one or more creatures, ~ deals 2 damage to that player."),
+        (permanent, "Whenever a nonblack card is put into a player's graveyard from anywhere, that player loses 1 life."),
+        -- CR 603.12.
+        (permanent, "{1}: Draw a card, then discard a card. When you discard a creature card this way, target creature you control can't be blocked this turn."),
+        (permanent, "{1}: Draw two cards, then discard two cards. When you discard one or more nonland cards this way, put a +1/+1 counter on ~."),
+        (Scope.empty, "Draw a card, then you may discard a card. When you discard a nonland card this way, ~ deals damage equal to that card's mana value to target creature."),
+        (Scope.empty, "Exile target card from a graveyard. When a creature card is exiled this way, put a +1/+1 counter on target creature you control."),
+        (permanent, "{1}: Exile the top card of your library. You may play that card this turn. When you exile a nonland card this way, ~ deals damage equal to the exiled card's mana value to any target."),
+        (permanent, "{1}: Exile the top card of your library. You may play that card this turn. When you play a card this way, ~ deals 2 damage to each player."),
+        (permanent, "Whenever ~ attacks, sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, draw that many cards."),
+        (permanent, "When ~ enters, it connives. When it connives this way, return up to one target nonland permanent to its owner's hand.")
+      ]
+    -- Nothing here was discarded, and no creature of the source's own mentors.
+    unread "{1}: Draw a card. When you discard a card this way, draw a card."
+    unread "Whenever ~ mentors a creature, draw a card."
+
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
         rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

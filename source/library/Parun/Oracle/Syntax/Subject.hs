@@ -8,7 +8,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -165,6 +168,23 @@ yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelati
 theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
 owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
 battlefield = Filter.IsInZone Zone.Battlefield
+
+-- | "~ or a legendary creature you control", the source or one described.
+alongside :: Grammar Noun.Conjunct
+alongside =
+  Grammar.partial
+    (\f -> Just (Filter.Or [Filter.IsSource, f]))
+    (\f -> case f of Filter.Or [Filter.IsSource, g] -> Just g; _ -> Nothing)
+    (Grammar.before (Reference.self <> " or ") (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts)) (Cost.articled Noun.Permanent)))
+
+-- | Words after "a" or "an", which agrees with the sound after it.
+articled :: Grammar a -> Grammar a
+articled g =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.starting ["a "],
+      Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t) ["an ", "a "] >>= Grammar.parse g s,
+      Grammar.render = \s a -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s a)
+    }
 
 -- | Nothing is "it" after it.
 nothing :: Grammar a -> Grammar a
