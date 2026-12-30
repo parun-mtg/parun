@@ -8,11 +8,16 @@ module Parun.Play.Polarity where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
@@ -22,26 +27,41 @@ import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Polarity as Polarity
+import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.Zone as Zone
 
@@ -170,6 +190,74 @@ enchanted affected =
         Affected.Attached -> True
         Affected.Matching condition -> hosting condition
         _ -> False
+
+-- | Every effect a face's spell, activated and triggered abilities carry out.
+faceEffects :: Face.Face card -> [Effect.Effect card (GrantedAbility.GrantedAbility card)]
+faceEffects face = Modal.allEffects (Face.spell face) <> foldMap (Modal.allEffects . ActivatedAbility.modal) (Face.activatedAbilities face) <> foldMap (Modal.allEffects . TriggeredAbility.modal) (Face.triggeredAbilities face)
+
+-- | Whether a face adds mana of the colour chosen for it (CR 607.2d).
+addsChosen :: Face.Face card -> Bool
+addsChosen =
+  let chosen effect = case effect of
+        Effect.AddMana addition -> ManaAddition.production addition == ManaProduction.Chosen
+        _ -> False
+   in Foldable.any chosen . faceEffects
+
+-- | Whether a face harms or helps what has the colour or subtype chosen for it
+-- (CR 607.2d): protection or hexproof from it, its destruction, its discard, a
+-- shield against its damage or a bar on casting it harms; a trigger on its
+-- controller's own spells helps; and a static ability affecting it does as
+-- 'modification' says; Nothing where none of these reads the choice.
+chosenPolarity :: Face.Face card -> Maybe Polarity.Polarity
+chosenPolarity face =
+  let harms named = if named then Just Polarity.Harms else Nothing
+      granting m = case m of
+        Modification.GainKeyword keyword -> wards keyword
+        _ -> False
+      ofEffect effect = case effect of
+        Effect.ModifyTarget m -> harms (granting (ModifyTarget.modification m))
+        Effect.Destroy d | ObjectRef.EachMatching condition <- Destroy.ref d -> harms (readsChosen condition)
+        Effect.Discard (Discard.These d) | ObjectRef.EachCardInHiddenZone cards <- TheseDiscard.cards d -> harms (Foldable.any readsChosen (EachCardInHiddenZone.filter cards))
+        Effect.NextDamageInstance shield -> harms (Foldable.any readsChosen (NextDamageInstance.chosenSource shield))
+        _ -> Nothing
+      barring ability = case PlayerStaticAbility.effect ability of
+        PlayerEffect.CantCastMatching condition _ -> readsChosen condition
+        _ -> False
+      ofTrigger ability = case TriggeredAbility.condition ability of
+        TriggerCondition.SpellCast watched
+          | ActingPermanent.Matching (Filter.And conditions) <- SpellCast.spell watched,
+            Foldable.any readsChosen conditions,
+            Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) conditions ->
+              Just Polarity.Helps
+        _ -> Nothing
+      ofStatic static = case StaticAbility.affected static of
+        _ | Foldable.any granting (StaticAbility.modifications static) -> Just Polarity.Harms
+        Affected.Matching condition | readsChosen condition -> Foldable.asum (fmap modification (StaticAbility.modifications static))
+        _ -> Nothing
+   in Foldable.asum
+        ( harms (Foldable.any wards (Map.keys (Face.keywords face)))
+            : harms (Foldable.any barring (Face.playerAbilities face))
+            : fmap ofEffect (faceEffects face)
+              <> fmap ofStatic (Face.staticAbilities face)
+              <> fmap ofTrigger (Face.triggeredAbilities face)
+        )
+
+-- | Whether a keyword is protection or hexproof from what a choice names (CR
+-- 702.16a, 702.11d).
+wards :: Keyword.Keyword -> Bool
+wards keyword = case keyword of
+  Keyword.Protection protection -> readsChosen (Protection.quality protection)
+  Keyword.Hexproof quality -> Foldable.any readsChosen quality
+  _ -> False
+
+-- | Whether a filter asks for the colour or subtype chosen, alone or beside
+-- other conditions.
+readsChosen :: Filter.Filter keyword -> Bool
+readsChosen condition = case condition of
+  Filter.HasChosenColor _ -> True
+  Filter.HasChosenSubtype _ -> True
+  Filter.And conditions -> Foldable.any readsChosen conditions
+  _ -> False
 
 -- | The damage `effects` deal what `slot` holds, where they state it as a
 -- number, else none.
