@@ -4051,6 +4051,7 @@ library
     Parun.Types.RerollReach
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
+    Parun.Types.Resolution
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction

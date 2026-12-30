@@ -3,8 +3,7 @@
 -- applyOneEffect's arms from moveToZone to bid, one function per
 -- Effect constructor, cut from Parun.Engine.Resolve.Effect along its order so the
 -- arms compile in parallel. Each takes the recursion of Parun.Engine.Resolve.Effect
--- it calls back into, then the resolution parameters its body reads, then the
--- constructor's fields.
+-- it calls back into, then the resolution, then the constructor's fields.
 module Parun.Engine.Resolve.Arms.Zones where
 
 import Control.Monad ((>=>))
@@ -192,6 +191,7 @@ import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.ReturnWatch as ReturnWatch
@@ -219,8 +219,8 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZonePair as ZonePair
 import qualified Parun.Types.ZoneScope as ZoneScope
 
-moveToZone :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration piling) =
+moveToZone :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration piling) =
   -- ONE object through CR 400.7's funnel, shared by the two arms below.
   let -- CR 400.7: the funnel mints a new incarnation in `zone`, owner-relative
       -- (CR 400.3). The riders (CR 110.5b), the library position (CR 401.2) and
@@ -242,11 +242,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- 614.17a).
       moveOne mover mAttack mBlocked frozen before asOf (sofar, acc) (target, (position, above)) = do
         let (under, putter) = mover target
-        hosted <- chosenHost (Maybe.fromMaybe controller under) frozen asOf sofar target
+        hosted <- chosenHost (Maybe.fromMaybe (Resolution.controller resolution) under) frozen asOf sofar target
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle {Settle.entering = State.modify' . Common.linkCraftMaterials resolving} (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
+          Just seed -> Event.changeZoneEnteringIn settle {Settle.entering = State.modify' . Common.linkCraftMaterials (Resolution.resolving resolution)} (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe (Resolution.controller resolution) under) frozen) (Resolution.source resolution) target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Foldable.for_ mNew $ \newId -> do
@@ -280,14 +280,14 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- permanent leaves as two cards and both come back.
           let watched = do
                 lasting <- duration
-                ending <- MoveDuration.endingOf lasting source legal controller
+                ending <- MoveDuration.endingOf lasting resolution
                 from <- fmap Object.zone (Game.lookupObject target before)
                 pure
                   ReturnWatch.MkReturnWatch
                     { ReturnWatch.ending = ending,
                       ReturnWatch.zone = from,
-                      ReturnWatch.link = EntryLink.MkEntryLink source (Game.readingAcquisition resolving source before source) resolving,
-                      ReturnWatch.putter = controller
+                      ReturnWatch.link = EntryLink.MkEntryLink (Resolution.source resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) before (Resolution.source resolution)) (Resolution.resolving resolution),
+                      ReturnWatch.putter = Resolution.controller resolution
                     }
           Foldable.for_ watched $ \watch ->
             State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.movedUntil = Map.insert newId watch (Links.movedUntil (GameState.links g))}})
@@ -298,8 +298,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- redirected move records nothing.
           landed <- State.gets (fmap Object.zone . Game.lookupObject newId)
           Monad.when (landed == Just Zone.Battlefield) $ do
-            State.modify' (Common.linkEntrant resolving source newId)
-            State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.enteredUsing = Common.resolvingKeyword resolving g}) newId (GameState.objects g)})
+            State.modify' (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution) newId)
+            State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.enteredUsing = Common.resolvingKeyword (Resolution.resolving resolution) g}) newId (GameState.objects g)})
         -- CR 614.1c with CR 616.1g's Voice of All example: the member's
         -- as-enters effects run before the next member's entry applies, in the
         -- order Event.orderEntries settled. What follows an entry waits for the
@@ -342,7 +342,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               | zone == Zone.Battlefield,
                 Maybe.isNothing (EntryRiders.faceDown riders),
                 isAura || isEquipment = do
-                  let hosts = Common.hostsNamed resolving source controller legal riders live now (filter (Attach.hostStands sofar live) (Attach.entryHostsFor mover target now))
+                  let hosts = Common.hostsNamed resolution riders live now (filter (Attach.hostStands sofar live) (Attach.entryHostsFor mover target now))
                   chosenOne <- pickHost mover riders target hosts
                   pure $ case chosenOne >>= \h -> Attach.entryAttachmentFor mover target h now of
                     Just attachment -> Just (Just attachment)
@@ -358,7 +358,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         let byChoice chooser
               | Foldable.null hosts = pure Nothing
               | otherwise = do
-                  asked <- maybe (pure (Just mover)) (Common.askedChooser resolving source controller legal) chooser
+                  asked <- maybe (pure (Just mover)) (Common.askedChooser resolution) chooser
                   maybe (pure Nothing) (\who -> Attach.chooseEntryHost who subject hosts) asked
          in case EntryRiders.attachedTo riders of
               Just (EntryHost.Chosen CardSelection.AtRandom _ _) -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
@@ -375,12 +375,12 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         Monad.guard (Maybe.isJust (EntryRiders.attachedTo riders))
         Just $ \entrant board hosts -> do
           live <- State.get
-          pickHost mover riders entrant (Common.hostsNamed resolving source controller legal riders live board hosts)
+          pickHost mover riders entrant (Common.hostsNamed resolution riders live board hosts)
       -- The context a CHOICE's candidates are filtered in, off the board the
       -- choice is being made on: the resolution's own slots ride along, so a
       -- card offering "a permanent card from among them" (Midnight Tilling)
       -- offers only what an earlier clause of this resolution named.
-      chooseContext g = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
+      chooseContext g = Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)
    in do
         -- CR 610.3a / 610.3b: where the specified event has already happened
         -- since this ability triggered or was put onto the stack, the object
@@ -390,11 +390,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         --
         -- Ahead of the GATHER, so the CR 608.2d choice is not put to anybody
         -- either.
-        declined <- State.gets (\gs -> Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration)
+        declined <- State.gets (\gs -> Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolution gs) duration)
         Monad.unless declined $ do
           -- CR 608.2f / 614.17a: a pick is offered by what could enter as the
           -- event began (`asOf` below), the board the move is judged on.
-          eventBoard <- Common.actionBoard resolving source
+          eventBoard <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
           -- WHICH objects move, gathered first and moved second, so the CR 608.2d
           -- and CR 401.4 questions between the two steps are asked of the whole
           -- batch.
@@ -407,7 +407,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- targeted slot names every still-legal recipient.
                 -- fromAmongMembers holds the rules, shared with the two "from
                 -- among them" refs.
-                ObjectRef.InSlot slot -> Common.fromAmongMembers legal resolving chosen slot
+                ObjectRef.InSlot slot -> Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
                 -- Mulch's "all land cards revealed this way", the arm above's
                 -- plural, by the same reader for the same reason. Read off the
                 -- pre-move state (CR 608.2c), so a later clause's "the rest"
@@ -415,16 +415,16 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- one put back into the library it was looked at in included
                 -- (CR 701.20d, Event.forgetShown).
                 ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> do
-                  members <- Common.fromAmongMembers legal resolving chosen slot
+                  members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
                   gs <- State.get
-                  pure (Slots.matchingFromAmong legal resolving controller source gs filter_ members)
+                  pure (Slots.matchingFromAmong resolution gs filter_ members)
                 -- The resolving controller's own hand, not objectRefObjects'
                 -- planar team's: the controller performs the move (CR 608.2c)
                 -- and cannot move a teammate's cards (CR 810.5;
                 -- docs/decisions/a-planes-you-is-the-planar-team.md).
                 -- Pools of Becoming in Two-Headed Giant --
                 -- data/scenarios/planechase/cr-810-5-pools-of-becoming-bottoms-only-the-planar-controller-s-hand.json.
-                ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand controller)
+                ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand (Resolution.controller resolution))
                 -- Each ref gathered in the order written, before anything
                 -- moves, so the members move as ONE batch (CR 608.2f); an
                 -- object two refs name moves once.
@@ -435,13 +435,13 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- so a new arm is classified there; only a slot read needing
                 -- fromAmongMembers' single binding, as the two arms above do,
                 -- belongs here.
-                _ -> Common.askingObjects offered Nothing resolving source controller legal chosen r
+                _ -> Common.askingObjects offered Nothing resolution chosen r
               -- CR 608.2d: a pick of what to exile is offered only what this
               -- resolution can cause to be exiled (The Master, Multiplied), and
               -- a pick of what moves onto the battlefield only what can enter.
               offered
-                | zone == Zone.Battlefield = Common.Possible State.get (\oid live -> Common.canEnter resolving source controller legal entry oid (Event.batchBoard oid (Just eventBoard) live))
-                | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolving source controller)
+                | zone == Zone.Battlefield = Common.Possible State.get (\oid live -> Common.canEnter resolution entry oid (Event.batchBoard oid (Just eventBoard) live))
+                | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolution)
                 | otherwise = Common.Present
           -- A move stating its origin finds only what is in that zone: Tinybones,
           -- Bauble Burglar's "from their graveyard" with a discarded card madness
@@ -458,20 +458,20 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- CR 608.2h: a depth's amount is read once, off the pre-move board.
           depthBoard <- State.get
           let depthOf quantity =
-                maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal depthBoard) (chooseContext depthBoard) depthBoard resolving source quantity)
-          arrivals <- Common.settleArrivals (Common.askedChooser resolving source controller legal) depthOf zone placement targets
+                maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor (Slots.effectViewOf resolution depthBoard) (chooseContext depthBoard) depthBoard (Resolution.resolving resolution) (Resolution.source resolution) quantity)
+          arrivals <- Common.settleArrivals (Common.askedChooser resolution) depthOf zone placement targets
           -- The batch's own board, read after CR 401.4's arrangement asks (which
           -- move nothing) and before any member does.
           before <- State.get
           -- The board the event this batch is part of began on: `before`, or a
           -- loop action's or simultaneous clause's (Common.onOneBoard).
-          asOf <- Common.actionBoard resolving source
+          asOf <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
           -- CR 701.40e's own three conditions, read off that same board, or a
           -- walk down a library; the `arrived` bind below is where both are
           -- applied and where the case for reading a rider here is written out.
           let manifested = fmap FaceDownState.reason (EntryRiders.faceDown entry) == Just FaceDownReason.Manifested
               fromOwnLibrary target = case Game.lookupObject target before of
-                Just obj -> Object.zone obj == Zone.Library && Object.owner obj == controller
+                Just obj -> Object.zone obj == Zone.Library && Object.owner obj == Resolution.controller resolution
                 Nothing -> False
               walked = case ref of
                 ObjectRef.TopOfLibraryUntil {} -> True
@@ -485,8 +485,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           --
           -- CR 608.2h likewise for the players a granted ability names as the
           -- grant applies (Takklemaggot's "that player"), off the same board.
-          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller before) (Slots.objectRefObjects legal resolving controller source before)) (EntryRiders.characteristics entry)}
-              frozen = Common.freezeRiders (Slots.effectViewOf resolving source legal before) (chooseContext before) before resolving source granting
+          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat resolution before) (Slots.objectRefObjects resolution before)) (EntryRiders.characteristics entry)}
+              frozen = Common.freezeRiders (Slots.effectViewOf resolution before) (chooseContext before) before (Resolution.resolving resolution) (Resolution.source resolution) granting
           -- CR 509.4's parenthetical: the attacking creature the effect
           -- SPECIFIED, named by slot. Read once, ahead of the fold and off the
           -- pre-move board (CR 608.2f), through fromAmongMembers so that a
@@ -499,16 +499,16 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
             -- CR 509.4's main clause: Combat asks the controller.
             Just EntryBlock.Chosen -> pure (Just BlockChoice.AnyAttacker)
             Just (EntryBlock.Specified slot) -> do
-              named <- Common.fromAmongMembers legal resolving chosen slot
+              named <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
               pure $ case named of
                 [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
                 _ -> Nothing
           -- CR 508.4's rider, read ONCE off the same pre-move board for
           -- mBlocked's reason.
-          let mAttack = Common.entryAttack legal resolving entry before
+          let mAttack = Common.entryAttack (Resolution.legal resolution) (Resolution.resolving resolution) entry before
               -- CR 110.2a: whose control each object enters under and who puts
               -- it there. Read once, off the pre-move board.
-              handover = Common.entryHandover legal resolving source controller before (EntryRiders.under entry)
+              handover = Common.entryHandover resolution before (EntryRiders.under entry)
           -- ONE event: CR 608.2f processes one action on several
           -- objects simultaneously, which CR 603.2c's batch conditions
           -- read. Around the FOLD alone; the gathers above only ask.
@@ -535,7 +535,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
             Just mover
               | oneAtATime -> fmap Foldable.concat . Traversable.for arrivals $ \arrival -> do
                   now <- State.get
-                  let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
+                  let riders = Common.freezeRiders (Slots.effectViewOf resolution now) (chooseContext now) now (Resolution.resolving resolution) (Resolution.source resolution) entry
                   fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True) <* State.modify' Trigger.fileBoards)
               | otherwise -> do
                   -- CR 616.1 / 101.4c: the order the members' entries apply in,
@@ -555,10 +555,10 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   pure batch
           -- CR 400.7j: what arrived, for a later effect of this resolution or a
           -- delayed ability it arms (CR 603.7c).
-          Common.bindObjects resolving mSlot (Foldable.concatMap Foldable.toList arrived)
+          Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap Foldable.toList arrived)
           -- CR 700.3 / 608.2c: the controller made them a pile.
           Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
-            State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just controller) resolving)
+            State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just (Resolution.controller resolution)) (Resolution.resolving resolution))
 
 -- CR 701.12d / 701.12f: every named player's two zones swap their cards, an
 -- empty zone included. One CR 608.2f event over every card, each direction read
@@ -568,11 +568,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
 -- Cards entering a library go to its default end in the order read, unasked:
 -- every printing shuffles that library at once (Scryfall o:"exchange your"
 -- -o:"life total" -o:control, 2026-09-26).
-exchangeZones :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeZones.ExchangeZones -> Game.Type.Game ()
-exchangeZones settle resolving source controller legal (ExchangeZones.MkExchangeZones player pair) = do
+exchangeZones :: Settle.Settle -> Resolution.Resolution -> ExchangeZones.ExchangeZones -> Game.Type.Game ()
+exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
   before <- State.get
   let (one, other) = ZonePair.zones pair
-      exchanging = Common.apnapPlayersOf player legal resolving source controller before
+      exchanging = Common.apnapPlayersOf player resolution before
       moves =
         Foldable.concatMap
           (\pid -> fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before))
@@ -611,25 +611,25 @@ exchangeZones settle resolving source controller legal (ExchangeZones.MkExchange
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
 -- library.
-exchangeCardZones :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeCardZones.ExchangeCardZones -> Game.Type.Game ()
-exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZones.MkExchangeCardZones one other) = do
-  ones <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen one
+exchangeCardZones :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeCardZones.ExchangeCardZones -> Game.Type.Game ()
+exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZones one other) = do
+  ones <- Common.askingObjects Common.Present Nothing resolution chosen one
   current <- State.get
   case ListUtils.nubOrd ones of
     [a] | Common.exchangeable a current -> do
-      others <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen other
+      others <- Common.askingObjects Common.Present Nothing resolution chosen other
       before <- State.get
       let -- What `card` enters with in place of `left`: Nothing when it
           -- cannot enter, else its attachment seed.
           entering card left = case Game.lookupObject left before of
             Just obj
               | Object.zone obj == Zone.Battlefield -> case Object.attachedTo obj of
-                  Just host -> pure (fmap Just (Attach.entryAttachmentFor controller card host before))
+                  Just host -> pure (fmap Just (Attach.entryAttachmentFor (Resolution.controller resolution) card host before))
                   Nothing
                     | Set.member Subtype.Aura (Projection.subtypesOf card before) -> do
-                        let hosts = filter ((/= Just left) . Recipient.objectOf) (Attach.entryHostsFor controller card before)
-                        entryHost <- Attach.chooseEntryHost controller card hosts
-                        pure (fmap Just (entryHost >>= \h -> Attach.entryAttachmentFor controller card h before))
+                        let hosts = filter ((/= Just left) . Recipient.objectOf) (Attach.entryHostsFor (Resolution.controller resolution) card before)
+                        entryHost <- Attach.chooseEntryHost (Resolution.controller resolution) card hosts
+                        pure (fmap Just (entryHost >>= \h -> Attach.entryAttachmentFor (Resolution.controller resolution) card h before))
                     | otherwise -> pure (Just Nothing)
             _ -> pure (Just Nothing)
           zoneOf oid = fmap Object.zone (Game.lookupObject oid before)
@@ -642,7 +642,7 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
                 { Relocation.position = if atTop left then LibraryPosition.Top else LibraryPosition.Bottom,
                   Relocation.asOf = Just before,
                   Relocation.host = seed,
-                  Relocation.under = if to == Zone.Battlefield then Just controller else Nothing
+                  Relocation.under = if to == Zone.Battlefield then Just (Resolution.controller resolution) else Nothing
                 }
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
       case ListUtils.nubOrd others of
@@ -683,16 +683,16 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
 -- Great Aurora's and Warp World's rulings count a melded or merged permanent
 -- once -- proved by the scenario
 -- the-great-aurora-counts-a-melded-permanent-once.
-shuffleIntoLibrary :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ShuffleIntoLibrary.ShuffleIntoLibrary -> Game.Type.Game ()
-shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.MkShuffleIntoLibrary named ref mSlot) = do
+shuffleIntoLibrary :: Settle.Settle -> Resolution.Resolution -> ShuffleIntoLibrary.ShuffleIntoLibrary -> Game.Type.Game ()
+shuffleIntoLibrary settle resolution (ShuffleIntoLibrary.MkShuffleIntoLibrary named ref mSlot) = do
   gs <- State.get
-  let shufflers = fmap (Slots.playerRefPlayers legal resolving source controller gs) named
-      targets = if fmap Foldable.null shufflers == Just True then [] else ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
+  let shufflers = fmap (Slots.playerRefPlayers resolution gs) named
+      targets = if fmap Foldable.null shufflers == Just True then [] else ListUtils.nubOrd (Slots.objectRefObjects resolution gs ref)
       owners =
         Set.fromList (Maybe.mapMaybe (\target -> Game.ownerWithLastKnown target gs) targets)
           <> Set.fromList (Foldable.fold shufflers)
   arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Library)) targets)
-  Common.bindObjects resolving mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
+  Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (Foldable.toList . Seq.take 1) arrivals)
   -- APNAP (CR 608.2f), which is what makes the ORDER of the Prompt.Shuffle calls
   -- a fact about the rules rather than about PlayerId's Ord.
   Foldable.for_ (filter (\x -> Set.member x owners) (Game.apnapOrder gs)) Event.shuffleLibrary
@@ -700,11 +700,11 @@ shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.
 -- CR 108.3 / 407.3: the one named player becomes the owner of each named
 -- object -- Darkpact's "You own target card in the ante". No zone change and
 -- no event; a ref naming no one player writes nothing.
-setOwner :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SetOwner.SetOwner -> Game.Type.Game ()
-setOwner resolving source controller legal (SetOwner.MkSetOwner player ref) = do
+setOwner :: Resolution.Resolution -> SetOwner.SetOwner -> Game.Type.Game ()
+setOwner resolution (SetOwner.MkSetOwner player ref) = do
   gs <- State.get
-  let named = ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
-  case Slots.playerRefPlayers legal resolving source controller gs player of
+  let named = ListUtils.nubOrd (Slots.objectRefObjects resolution gs ref)
+  case Slots.playerRefPlayers resolution gs player of
     [owner] -> State.put (Foldable.foldl' (\g oid -> Game.setOwner oid owner g) gs named)
     _ -> pure ()
 
@@ -715,10 +715,10 @@ setOwner resolving source controller legal (SetOwner.MkSetOwner player ref) = do
 -- they stand before any write. All or nothing: an empty side, an object on
 -- both sides, or a side with more than one owner exchanges nothing. No zone
 -- change; one owner on both sides changes nothing.
-exchangeOwnership :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeOwnership.ExchangeOwnership -> Game.Type.Game ()
-exchangeOwnership resolving source controller legal (ExchangeOwnership.MkExchangeOwnership one other) = do
+exchangeOwnership :: Resolution.Resolution -> ExchangeOwnership.ExchangeOwnership -> Game.Type.Game ()
+exchangeOwnership resolution (ExchangeOwnership.MkExchangeOwnership one other) = do
   gs <- State.get
-  let named ref = ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
+  let named ref = ListUtils.nubOrd (Slots.objectRefObjects resolution gs ref)
       ownersOf = ListUtils.nubOrd . Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs))
       side ref = let oids = named ref in (oids, ownersOf oids)
   case (side one, side other) of
@@ -733,31 +733,31 @@ exchangeOwnership resolving source controller legal (ExchangeOwnership.MkExchang
 -- and a move that names nobody writes nothing, so CR 118.12's "If you do"
 -- reads it as not having happened. The pure sweep, the read effectIsImpossible's
 -- Ante arm makes, so the offer and the instruction name the same objects.
-ante :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Ante.Ante -> Game.Type.Game ()
-ante settle resolving source controller legal (Ante.MkAnte player ref mSlot) = do
+ante :: Settle.Settle -> Resolution.Resolution -> Ante.Ante -> Game.Type.Game ()
+ante settle resolution (Ante.MkAnte player ref mSlot) = do
   gs <- State.get
-  let named = Slots.objectRefObjects legal resolving controller source gs ref
-  let anteing = Slots.playerRefPlayers legal resolving source controller gs player
+  let named = Slots.objectRefObjects resolution gs ref
+  let anteing = Slots.playerRefPlayers resolution gs player
       theirs oid = case Game.lookupObject oid gs of
         Just obj -> Foldable.elem (Object.owner obj) anteing
         Nothing -> False
       targets = filter theirs (ListUtils.nubOrd named)
   Monad.unless (Foldable.null targets) $ do
     arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Ante)) targets)
-    Common.bindObjects resolving mSlot (Foldable.concatMap Foldable.toList arrivals)
+    Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap Foldable.toList arrivals)
 
 -- CR 123.3: each placer puts a sticker of an allowed kind on each named
 -- object, through Sticker.place, which holds CR 123.3b's owner gate, CR
 -- 123.6b's position and CR 123.3c's payment. Placing nothing writes nothing,
 -- so happenedBetween reads it as not having happened.
-putSticker :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutSticker.PutSticker -> Game.Type.Game ()
-putSticker resolving source controller legal chosen (PutSticker.MkPutSticker player ref kinds cap free bound optional) = do
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
-  placers <- State.gets (\gs -> Slots.playerRefPlayers legal resolving source controller gs player)
+putSticker :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutSticker.PutSticker -> Game.Type.Game ()
+putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free bound optional) = do
+  named <- Common.askingObjects Common.Present Nothing resolution chosen ref
+  placers <- State.gets (\gs -> Slots.playerRefPlayers resolution gs player)
   Foldable.for_ placers $ \placer -> Foldable.for_ (ListUtils.nubOrd named) $ \oid -> do
     gs <- State.get
-    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolving source controller legal gs cap) free
-    Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot resolving slot placed)))
+    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free
+    Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
 -- CR 701.24a alone: randomize the named libraries. Nothing moves, so there is
 -- no changeZone call: the cards keep their ids, but for a revealed or looked-at
@@ -768,36 +768,36 @@ putSticker resolving source controller legal chosen (PutSticker.MkPutSticker pla
 --
 -- `leftOut` stays out of the shuffle (Event.shuffleLibraryExcept): empty for
 -- Effect.Shuffle, the cards an Arrange then moves for its shuffleFirst.
-shuffle :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
-shuffle leftOut resolving source controller legal ref = do
+shuffle :: Set.Set ObjectId.ObjectId -> Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+shuffle leftOut resolution ref = do
   gs <- State.get
-  Foldable.for_ (Common.apnapPlayersOf ref legal resolving source controller gs) (Event.shuffleLibraryExcept leftOut)
+  Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
-offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
+offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
+offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
   -- Named HERE rather than inside offerCast so that one function takes the
   -- objects and never the reference: CR 608.2g's offer over a set (Shell of the
   -- Last Kappa) and over one target (Tinybones, the Pickpocket) are then the
   -- same call. Asked, since CR 608.2d's choice may name the card: Word of
   -- Command's "choose a card from it" out of the hand its look bound.
-  named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) ref
+  named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
   gs <- State.get
   let -- The SAME context the reference above was gathered through, so an offer
       -- whose restriction reads the source (CR 702.85a) answers what the walk
       -- that named these cards answered.
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- Against the source, or against a candidate's own view where the
       -- repetition weighs one (TotalCap.weight).
       evaluate aimed = case aimed of
-        Nothing -> Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) context gs resolving source
-        Just (oid, view) -> Quantity.evaluateAgainst (Slots.effectViewOf resolving source legal gs) context gs resolving (Just oid) (Just view)
+        Nothing -> Quantity.evaluateFor (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution)
+        Just (oid, view) -> Quantity.evaluateAgainst (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Just oid) (Just view)
       -- CastOffer.payableFromSpent: only a card whose mana cost the mana spent
       -- on this ability's {X} could pay stays on offer. That mana is
       -- Object.manaSpent less what paid the rest of the total
       -- (Object.manaSpentOnX), so a cost increase's mana is not counted, and
       -- the payer said which mana that was as the payment settled. The CARD's
       -- mana cost, which in a hand is Card.combined's (CR 709.4, 712.6a, 716.4).
-      ability = Game.lookupObject resolving gs
+      ability = Game.lookupObject (Resolution.resolving resolution) gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
       affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
@@ -814,7 +814,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       theirs pid oid = case caster of
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
-      casters = Common.apnapPlayersOf caster legal resolving source controller gs
+      casters = Common.apnapPlayersOf caster resolution gs
   -- CR 608.2g names "a player", and a reference resolving to nobody offers the
   -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
   -- each stood in by an object (Event.holdOwned) the cast brings in.
@@ -824,12 +824,12 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       <$> Traversable.for
         casters
         ( \pid -> do
-            outside <- if outsideTheGame then Event.holdOwned source pid else pure []
+            outside <- if outsideTheGame then Event.holdOwned (Resolution.source resolution) pid else pure []
             live <- State.get
-            offerCast runSubgame context evaluate (Common.onePerAdmits legal resolving source controller gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
+            offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
   -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
-  Common.bindObjects resolving slot spells
+  Common.bindObjects (Resolution.resolving resolution) slot spells
 
 -- CR 707.13: name the copies, look each card up (CR 108.1), create the copies
 -- outside the game, and offer their controller the cast of one.
@@ -850,34 +850,34 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
 --
 -- CR 118.12: the gate is offered once every pick is drawn, so the payer knows
 -- the copies, and even with no copy made; an unpaid gate offers nothing.
-offerNamedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferNamedCopy.OfferNamedCopy -> Game.Type.Game ()
-offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) =
+offerNamedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Resolution.Resolution -> OfferNamedCopy.OfferNamedCopy -> Game.Type.Game ()
+offerNamedCopy offerOutsideCopy gatePaid resolution (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) =
   let unchosen listed n
         | n <= 0 = pure []
         | otherwise = do
             gs <- State.get
-            let acquisition = Game.readingAcquisition resolving source gs source
-                spent = foldMap (Map.findWithDefault Set.empty acquisition) (Map.lookup source (Links.namedCopyChoices (GameState.links gs)))
-            picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (\x -> Set.notMember x spent) listed)
+            let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)
+                spent = foldMap (Map.findWithDefault Set.empty acquisition) (Map.lookup (Resolution.source resolution) (Links.namedCopyChoices (GameState.links gs)))
+            picked <- Common.chooseNameAmong (Resolution.controller resolution) (Resolution.source resolution) Seq.empty (NonEmpty.filter (\x -> Set.notMember x spent) listed)
             case picked of
               Nothing -> pure []
               Just name -> do
-                State.modify' $ \g -> g {GameState.links = (GameState.links g) {Links.namedCopyChoices = Map.insertWith (Map.unionWith Set.union) source (Map.singleton acquisition (Set.singleton name)) (Links.namedCopyChoices (GameState.links g))}}
+                State.modify' $ \g -> g {GameState.links = (GameState.links g) {Links.namedCopyChoices = Map.insertWith (Map.unionWith Set.union) (Resolution.source resolution) (Map.singleton acquisition (Set.singleton name)) (Links.namedCopyChoices (GameState.links g))}}
                 found <- Game.lookUpCard name
                 (Maybe.maybeToList found <>) <$> unchosen listed (n - 1)
    in do
         printingIds <- case names of
           NamedCopySource.Unchosen listed -> unchosen listed count
-          NamedCopySource.AtRandom from -> Common.drawReferenceCards resolving source controller legal count from
+          NamedCopySource.AtRandom from -> Common.drawReferenceCards resolution count from
           NamedCopySource.SameManaCostAs ref from -> do
             gs <- State.get
-            let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs >=> Filter.manaCost) (Slots.objectRefObjects legal resolving controller source gs ref)
+            let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs >=> Filter.manaCost) (Slots.objectRefObjects resolution gs ref)
                 narrowed cost = from {FromReference.filter = Filter.Type.And [FromReference.filter from, Filter.Type.HasManaCost cost]}
-            Foldable.concat <$> traverse (Common.drawReferenceCards resolving source controller legal count . narrowed) costs
+            Foldable.concat <$> traverse (Common.drawReferenceCards resolution count . narrowed) costs
         paid <- maybe (pure True) gatePaid payGate
         Monad.when paid $ do
           g <- State.get
-          offerOutsideCopy (Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)) controller printingIds offer choice
+          offerOutsideCopy (Slots.effectContext g resolution (Slots.slotBindings (Resolution.resolving resolution) g)) (Resolution.controller resolution) printingIds offer choice
 
 -- CR 707.14 (Magar of the Magic Strings): the copy is made from the card noted
 -- for the SOURCE as it entered (EntryRiders.noted), so a copy of that
@@ -885,11 +885,11 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
 -- outlives the permanent's leaving (CR 113.7a). The card's last values in the
 -- graveyard are its printed ones, so the printing is the copy's whole source.
 -- Created outside the game, as CR 707.13's is.
-offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CastOffer.CastOffer -> Game.Type.Game ()
-offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
+offerNotedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> Resolution.Resolution -> CastOffer.CastOffer -> Game.Type.Game ()
+offerNotedCopy offerOutsideCopy resolution offer = do
   gs <- State.get
-  Foldable.for_ (Map.lookup source (Links.notedCards (GameState.links gs))) $ \printingId ->
-    offerOutsideCopy (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) controller [printingId] offer CopyChoice.CastOne
+  Foldable.for_ (Map.lookup (Resolution.source resolution) (Links.notedCards (GameState.links gs))) $ \printingId ->
+    offerOutsideCopy (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.controller resolution) [printingId] offer CopyChoice.CastOne
 
 -- CR 601.3: write the standing permission onto every object the ObjectRef names
 -- that lies in the opcode's zone, for the player the PlayerRef names and the
@@ -899,8 +899,8 @@ offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
 -- GrantZone.AnyPublic is CR 701.17c's reader: a milled card Rest in Peace
 -- exiled is still "that card"; proven by
 -- ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled.
-grantPlayFromExile :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
-grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
+grantPlayFromExile :: Resolution.Resolution -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
+grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) =
   let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
       lies at = case zone of
         GrantZone.Exile -> at == Zone.Exile
@@ -909,19 +909,19 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
    in State.modify' $ \gs ->
         -- The sweep every ObjectRef-taking opcode shares: a player recipient, an
         -- illegal slot (CR 608.2b) and a set that matched nothing all arrive empty.
-        case filter (inZone gs) (Slots.objectRefObjects legal resolving controller source gs ref) of
+        case filter (inZone gs) (Slots.objectRefObjects resolution gs ref) of
           [] -> gs
-          targets -> case Slots.playerRefPlayers legal resolving source controller gs player of
+          targets -> case Slots.playerRefPlayers resolution gs player of
             -- CR 716.3d's "that player" is ONE seat and a permission names
             -- one, so a reference naming nobody -- or naming several -- grants
             -- nothing, PlayerRef.InSlot's own collapse.
-            [holder] -> case Expiry.arm (Just resolving) legal controller source duration gs of
+            [holder] -> case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs of
               -- CR 611.2b: the duration never started, so no permission is stored.
               Nothing -> gs
               Just expiry ->
                 let (stamp, stamped) = Game.freshTimestamp gs
                     permission =
-                      (ExilePlayPermission.defaultValue holder source)
+                      (ExilePlayPermission.defaultValue holder (Resolution.source resolution))
                         { ExilePlayPermission.expiry = expiry,
                           -- CR 118.14, carried from the opcode unread;
                           -- Parun.Engine.Mana is the only thing that acts on it.
@@ -931,7 +931,7 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
                           ExilePlayPermission.alternativeCost = alternativeCost,
                           -- BAKED, Expiry.arm's ForAsLongAs reason: the permission
                           -- outlives this resolution's slots.
-                          ExilePlayPermission.condition = fmap (Condition.bakeBound legal) condition,
+                          ExilePlayPermission.condition = fmap (Condition.bakeBound (Resolution.legal resolution)) condition,
                           -- The default's Granted origin is CR 716.3d's "other
                           -- effects that allow a player to cast it": a card said
                           -- this, not rule 716.3d, so the Adventure exclusion does
@@ -953,7 +953,7 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
                           ExilePlayPermission.keywords = keywords,
                           -- CR 400.7h's "that effect": this resolution, the
                           -- one whose delayed entries the cast's spell finds.
-                          ExilePlayPermission.resolution = Just resolving,
+                          ExilePlayPermission.resolution = Just (Resolution.resolving resolution),
                           -- CR 601.3e, carried unread: the spell it judges is
                           -- proposed later (Parun.Engine.Cast.heldAdmits).
                           ExilePlayPermission.matching = matching
@@ -972,12 +972,12 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
 -- not answer stores nothing; so do an empty or plural holder and a duration
 -- that never started (CR 611.2b). Discord, Lord of Disharmony's scenarios prove
 -- it.
-grantCopyCast :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
-grantCopyCast resolving source controller legal (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
+grantCopyCast :: Resolution.Resolution -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
+grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
   gs <- State.get
-  let chosen = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition resolving source gs source) source gs)
+  let chosen = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Resolution.source resolution) gs)
       names = ListUtils.nubOrd (foldMap Set.toList (Map.elems chosen))
-  case (Slots.playerRefPlayers legal resolving source controller gs player, Expiry.arm (Just resolving) legal controller source duration gs) of
+  case (Slots.playerRefPlayers resolution gs player, Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs) of
     ([holder], Just expiry) -> Foldable.for_ names $ \name -> do
       found <- Game.lookUpCard name
       Foldable.for_ found $ \printingId -> State.modify' $ \g ->
@@ -988,14 +988,14 @@ grantCopyCast resolving source controller legal (GrantCopyCast.MkGrantCopyCast d
                   ActiveCopyCast.printing = printingId,
                   ActiveCopyCast.name = name,
                   ActiveCopyCast.permission =
-                    (ExilePlayPermission.defaultValue holder source)
+                    (ExilePlayPermission.defaultValue holder (Resolution.source resolution))
                       { ExilePlayPermission.expiry = expiry,
                         ExilePlayPermission.spending = spending,
                         ExilePlayPermission.verb = PermissionVerb.Cast
                       },
-                  ActiveCopyCast.ability = resolving,
+                  ActiveCopyCast.ability = Resolution.resolving resolution,
                   -- BAKED, grantPlayFromExile's condition's reason.
-                  ActiveCopyCast.recopy = fmap (Condition.bakeBound legal) recopy
+                  ActiveCopyCast.recopy = fmap (Condition.bakeBound (Resolution.legal resolution)) recopy
                 }
          in stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.copyCasts = StoredEffects.copyCasts (GameState.stored stamped) <> [row]}}
     _ -> pure ()
@@ -1007,14 +1007,14 @@ grantCopyCast resolving source controller legal (GrantCopyCast.MkGrantCopyCast d
 --
 -- Not gated on the object being in exile or face down: a stamp that landed
 -- anywhere else is inert (Parun.Engine.Exile.mayLookAt).
-grantLookAtExiled :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantLookAtExiled.GrantLookAtExiled -> Game.Type.Game ()
-grantLookAtExiled resolving source controller legal grant =
+grantLookAtExiled :: Resolution.Resolution -> GrantLookAtExiled.GrantLookAtExiled -> Game.Type.Game ()
+grantLookAtExiled resolution grant =
   State.modify' $ \gs ->
     let granted =
-          Set.union (Set.fromList (fmap ExileLooker.ThePlayer (Slots.playerRefPlayers legal resolving source controller gs (GrantLookAtExiled.player grant)))) $
+          Set.union (Set.fromList (fmap ExileLooker.ThePlayer (Slots.playerRefPlayers resolution gs (GrantLookAtExiled.player grant)))) $
             if GrantLookAtExiled.followsExiler grant then Set.singleton ExileLooker.TheExiler else Set.empty
         allow o = o {Object.exileLookers = Set.union granted (Object.exileLookers o)}
-     in gs {GameState.objects = Foldable.foldr (Map.adjust allow) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs (GrantLookAtExiled.cards grant))}
+     in gs {GameState.objects = Foldable.foldr (Map.adjust allow) (GameState.objects gs) (Slots.objectRefObjects resolution gs (GrantLookAtExiled.cards grant))}
 
 -- CR 702.170c: each named card becomes plotted: the stamp CR 702.170d reads and
 -- the GameEvent.Plotted entry, both through Parun.Engine.Plot.becomePlotted,
@@ -1023,52 +1023,52 @@ grantLookAtExiled resolving source controller legal grant =
 -- Not gated on the object being in exile: a stamp that landed elsewhere is
 -- inert (Cost.permitsCastPlotted is asked only of exile's members, and CR
 -- 400.7).
-makePlotted :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-makePlotted resolving source controller legal ref =
+makePlotted :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+makePlotted resolution ref =
   State.modify' $ \gs ->
-    Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects legal resolving controller source gs ref)
+    Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
 
 -- CR 702.143d's designation, MakePlotted's arm one rule over, through
 -- Parun.Engine.Foretell.becomeForetold, which CR 116.2h's special action
 -- shares. The payload's reduction is cashed against the exiled card's own mana
 -- cost once, as this effect resolves.
-makeForetold :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MakeForetold.MakeForetold -> Game.Type.Game ()
-makeForetold resolving source controller legal (MakeForetold.MkMakeForetold ref reduction) =
+makeForetold :: Resolution.Resolution -> MakeForetold.MakeForetold -> Game.Type.Game ()
+makeForetold resolution (MakeForetold.MkMakeForetold ref reduction) =
   State.modify' $ \gs ->
-    Foldable.foldr (Foretell.becomeForetold reduction) gs (Slots.objectRefObjects legal resolving controller source gs ref)
+    Foldable.foldr (Foretell.becomeForetold reduction) gs (Slots.objectRefObjects resolution gs ref)
 
 -- CR 702.185b's designation, MakePlotted's arm one rule over and every
 -- argument of it unchanged, through Parun.Engine.Warp.becomeWarped.
-makeWarped :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-makeWarped resolving source controller legal ref =
+makeWarped :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+makeWarped resolution ref =
   State.modify' $ \gs ->
-    Foldable.foldr Warp.becomeWarped gs (Slots.objectRefObjects legal resolving controller source gs ref)
+    Foldable.foldr Warp.becomeWarped gs (Slots.objectRefObjects resolution gs ref)
 
 -- CR 701.69a: remove all the marked damage from each named permanent. A direct
 -- write and not a funnel, as CR 702.89a's and CR 701.19a's are: healing is no
 -- event, so there is nothing to replace or trigger on.
-healArm :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-healArm resolving source controller legal ref =
+healArm :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+healArm resolution ref =
   State.modify' $ \gs ->
     let heal = Object.removeDamage
      in gs
           { GameState.objects =
-              Foldable.foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
+              Foldable.foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects resolution gs ref)
           }
 
-forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Maybe GameState.GameState -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
+forEach :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> (Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolution chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes loopOrder) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
   -- than objects, since rule 608.2f is about "players and/or objects" and
   -- Soulfire Eruption's targets are both.
-  swept <- Common.loopMembers resolving source controller legal chosen ref
+  swept <- Common.loopMembers resolution chosen ref
   -- The loop's own name holds each member in turn through the map handed
   -- down, so a group an earlier loop left under it (below) must not shadow
   -- that member. A REGRESSION FENCE: no card runs two object loops under one
   -- name, so no board observes it. Noted first, so neither this clear nor the
   -- fill below is an act (Common.happenedBetween).
-  State.modify' (Common.overHolderBindings resolving (Map.delete slot) . Common.noteLoopGroup resolving slot)
+  State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.delete slot) . Common.noteLoopGroup (Resolution.resolving resolution) slot)
   gs0 <- State.get
   -- CR 608.2d: a "you may" per member is ONE announcement of which members,
   -- made before the first iteration, since the loop is one action (CR 608.2f).
@@ -1082,17 +1082,17 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
     LoopMembers.AnyNumber
       | Foldable.null swept -> pure []
       | otherwise -> do
-          answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor controller gs0) controller resolving membership swept)
+          answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor (Resolution.controller resolution) gs0) (Resolution.controller resolution) (Resolution.resolving resolution) membership swept)
           pure (filter (\x -> Set.member x answer) swept)
     LoopMembers.One -> case swept of
       _ : _ : _ -> do
-        answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor controller gs0) controller resolving membership swept)
+        answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor (Resolution.controller resolution) gs0) (Resolution.controller resolution) (Resolution.resolving resolution) membership swept)
         pure $ case filter (\x -> Set.member x answer) swept of
           [one] -> [one]
           _ -> take 1 swept
       _ -> pure swept
   let startSeat = case loopOrder of
-        LoopOrder.StartingWith player toward -> fmap (\seat -> (seat, toward)) (Common.oneSeat legal resolving source controller gs0 player)
+        LoopOrder.StartingWith player toward -> fmap (\seat -> (seat, toward)) (Common.oneSeat resolution gs0 player)
         LoopOrder.Apnap -> Nothing
         LoopOrder.ByController -> Nothing
       -- CR 608.2f's order is asked only where it is observable. A body that
@@ -1111,7 +1111,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
       -- the one pool loop reading its member only where slotsOf misses it is
       -- Chancellor of the Annex's ArmDelayedTrigger, one delayed ability per
       -- opponent, which no order changes.
-      memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject resolving gs0)))))
+      memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs0)))))
       bodyList = Foldable.toList (Children.loopBodies loop)
       atOnce = not individually && Maybe.isNothing gate && Foldable.all Common.orderless bodyList
       orderObservable =
@@ -1124,8 +1124,8 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
   -- (docs/decisions/who-orders-zevlors-copies.md).
   ordered <-
     if loopOrder == LoopOrder.ByController && orderObservable
-      then Common.askOrder resolving controller id picked
-      else Common.forEachOrder resolving source startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
+      then Common.askOrder (Resolution.resolving resolution) (Resolution.controller resolution) id picked
+      else Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) startSeat (\_ -> if orderObservable then Just (Resolution.controller resolution) else Nothing) picked
   -- CR 118.12a per member: every offer is made before the first body runs. Each
   -- outcome's instructions then run as a loop of their own over the members
   -- that outcome selects, `body` first (ForEach.outcomes). A body that is part
@@ -1139,7 +1139,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
             -- the next body effect must see it. Restricted to those names so a target
             -- slot cannot return under the instance name CR 700.2d renamed it from.
             bodyDefined = foldMap Slots.boundSlots body
-            bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
+            bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs)
             -- What an EARLIER loop of this resolution bound for this member
             -- (Binding.perMember), back in scope while this loop considers it: "that
             -- player" a sentence later. Liege of the Hollows' tokens read what each
@@ -1190,7 +1190,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
                 { GameState.objects =
                     Map.adjust
                       (\o -> o {Object.bindings = Map.unions [mine, beforeLoop, Map.withoutKeys (Object.bindings o) scoped]})
-                      resolving
+                      (Resolution.resolving resolution)
                       (GameState.objects gs)
                 }
             -- What THIS member has bound, against what the loop started from: a name
@@ -1214,7 +1214,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
                 { GameState.objects =
                     Map.adjust
                       (\o -> o {Object.bindings = Map.union acc (Object.bindings o)})
-                      resolving
+                      (Resolution.resolving resolution)
                       (GameState.objects gs)
                 }
             -- CR 608.2c: one instruction for one member, through the SAME step a
@@ -1228,11 +1228,11 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
               State.modify' (rescope mine)
               answer <-
                 Common.applyClauseStep
-                  resolving
-                  source
+                  (Resolution.resolving resolution)
+                  (Resolution.source resolution)
                   ( \began eff -> Replay.replaying (Maybe.fromMaybe [] (List.lookup member chosenFor)) $ do
                       defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (bindingsOf gs)) bodyDefined)
-                      applyEffectAsOf began runSubgame resolving source controller (withMember member defined legal) (withMember member defined chosen) eff
+                      applyEffectAsOf began runSubgame (resolution {Resolution.legal = withMember member defined (Resolution.legal resolution)}) (withMember member defined chosen) eff
                   )
                   (Map.lookup member asked)
                   effect
@@ -1247,7 +1247,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
             -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
             overMembers observable run state
               | observable && loopOrder == LoopOrder.Apnap = do
-                  let seatOf = Common.recipientSeat source gsRun
+                  let seatOf = Common.recipientSeat (Resolution.source resolution) gsRun
                       ofSeat pid = filter ((== Just pid) . seatOf) members
                   seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Foldable.foldlM (flip run) state' (ofSeat pid)) state
                   Foldable.foldlM (flip run) seated (filter (Maybe.isNothing . seatOf) members)
@@ -1275,10 +1275,10 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
               _ : _ -> do
                 gs <- State.get
                 let order = Game.walkFrom toward seat gs
-                    rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat source gs member)
+                    rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat (Resolution.source resolution) gs member)
                     next = Foldable.minimumBy (\a b -> compare (rank a) (rank b)) pending
                 state' <- run next state
-                seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat source gs' next))
+                seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat (Resolution.source resolution) gs' next))
                 inTurnOrder toward (List.delete next pending) seat' run state'
             -- CR 608.2e / 608.2f's second sentence: the body's actions in
             -- written order, each one's choices made for every member (CR
@@ -1311,7 +1311,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
             -- Regression fences.
             afterPass = do
               Settle.entryEffects settle (const True)
-              Common.observeAction settle (Just resolving)
+              Common.observeAction settle (Just (Resolution.resolving resolution))
               State.modify' Trigger.fileBoards
             actionMajor state0 =
               Foldable.foldlM
@@ -1349,14 +1349,14 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
         -- data/scenarios/ezuris-predation-pairs-each-beast-with-a-different-opponents-creature.json
         -- proves it.
         let memberObjects = ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf members)
-        Monad.unless (Foldable.null memberObjects) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
+        Monad.unless (Foldable.null memberObjects) (State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
         -- Card text's "then those choices are revealed" (Call to the Void):
         -- the secret picks, together, once every member's are made.
         Monad.when opened $ do
           picks <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
           Foldable.for_ (Seq.filter LoopPick.secret picks) $ \pick ->
             Foldable.for_ (LoopPick.picked pick) $ \oid ->
-              State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (LoopPick.chooser pick) source (AnnouncedChoice.MkCard oid))))
+              State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (LoopPick.chooser pick) (Resolution.source resolution) (AnnouncedChoice.MkCard oid))))
           State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}})
       runAll chosenFor runs = Foldable.for_ (zip [0 :: Int ..] runs) $ \(i, (members, body)) -> do
         -- Each loop reads the board it starts from, the first the one before the
@@ -1364,7 +1364,7 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
         snapshot <-
           if i == 0
             then pure gs0
-            else State.modify' (Common.overHolderBindings resolving (Map.delete slot)) *> State.get
+            else State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.delete slot)) *> State.get
         runOver chosenFor (const (pure True)) snapshot body members
   case gate of
     Nothing -> runAll [] [(ordered, ForEach.body loop)]
@@ -1377,13 +1377,13 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
     -- nobody; Parun.CardSpec's "CR 101.4 no per-member offer leaves its shape
     -- to the engine" keeps it out of card data.
     Just g | individually -> do
-      let admitted member = Foldable.any (not . Set.null . Common.branchSelects (PayGate.branch g) . fst . snd) <$> loopOffers runSubgame resolving source controller slot legal Nothing [member] g
+      let admitted member = Foldable.any (not . Set.null . Common.branchSelects (PayGate.branch g) . fst . snd) <$> loopOffers runSubgame resolution slot Nothing [member] g
       runOver [] admitted gs0 (ForEach.body loop) ordered
     Just g -> do
       let perform answered =
             let selectedBy branch = fmap fst (filter (not . Set.null . Common.branchSelects branch . fst . snd) answered)
              in runAll (fmap (fmap snd) answered) ((selectedBy (PayGate.branch g), ForEach.body loop) : fmap (Bifunctor.first selectedBy) (Map.toList outcomes))
-      Monad.void (loopOffers runSubgame resolving source controller slot legal (Just (Common.consequenceOf True (Map.null outcomes) announce g (Foldable.toList (ForEach.body loop)) perform)) ordered g)
+      Monad.void (loopOffers runSubgame resolution slot (Just (Common.consequenceOf True (Map.null outcomes) announce g (Foldable.toList (ForEach.body loop)) perform)) ordered g)
 
 -- CR 608.2f over numbers: the bound read once off the pre-loop board, and each
 -- number bound (bindAmountSlot) for its iteration's body to read. One action,
@@ -1396,12 +1396,12 @@ forEach settle deal applyEffectAsOf loopOffers announce runSubgame resolving sou
 -- ends; the scenario
 -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
 -- it.
-forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
+forEachNumber :: Settle.Settle -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Resolution.Resolution -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()) -> (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEachNumber settle applyLoopBody numberOffers announce runSubgame resolution chosen (ForEachNumber.MkForEachNumber upTo slot body gate individually) = do
   gs0 <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs0
-      context = Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)
-      count = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs0 resolving source controller upTo)
+  let viewOf = Slots.effectViewOf resolution gs0
+      context = Slots.effectContext gs0 resolution (Slots.slotBindings (Resolution.resolving resolution) gs0)
+      count = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs0 (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution) upTo)
   -- CR 118.12a per number, ForEach's: every offer is made before the first
   -- body runs, inside the payments' event where Common.joinsPayments says, and a
   -- number whose gate's branch selects nobody runs none. The players it selects
@@ -1411,9 +1411,9 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
   let perform numbers = do
         gs1 <- State.get
         let bodyDefined = foldMap Slots.boundSlots body
-            rescope = Common.rescopeRun resolving bodyDefined gs1
+            rescope = Common.rescopeRun (Resolution.resolving resolution) bodyDefined gs1
             -- What this number's run bound, against what the loop started from.
-            produced = Common.producedAcross resolving bodyDefined gs1
+            produced = Common.producedAcross (Resolution.resolving resolution) bodyDefined gs1
             -- One board too, where the body is the one action (Common.onOneBoard).
             -- Unprinted: a loop over numbers dealing damage, which would need
             -- Common.dealingTogether; Parun.CardSpec's "CR 608.2f no loop tallies
@@ -1423,15 +1423,15 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
               _ -> id
             bracket = if individually then id else Event.simultaneously . Event.together . onOneBoard
         runs <- bracket . Traversable.for numbers $ \(n, (they, given)) -> do
-          State.modify' (Common.bindAmountSlot resolving slot n . rescope)
-          Replay.replaying given $ applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
+          State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot n . rescope)
+          Replay.replaying given $ applyLoopBody runSubgame (resolution {Resolution.legal = Map.union they (Resolution.legal resolution)}) (Map.union they chosen) bodyDefined body
           State.gets produced
-        State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
+        State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
       theyOf :: [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [(Natural.Type.Natural, (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), [Response.Response]))]
       theyOf = fmap (fmap (Bifunctor.first (Map.singleton Binding.gatePlayers . Set.map Recipient.ToPlayer)))
   case gate of
     Nothing -> perform (fmap (flip (,) (Map.empty, [])) [1 .. count])
-    Just g -> numberOffers runSubgame resolving source controller legal (Common.consequenceOf True True announce g (Foldable.toList body) (perform . theyOf)) [1 .. count] g
+    Just g -> numberOffers runSubgame resolution (Common.consequenceOf True True announce g (Foldable.toList body) (perform . theyOf)) [1 .. count] g
 
 -- CR 608.2d: the body in written order, then the chooser's "may repeat", asked
 -- after each run and never in advance. No event bracket: each run is its own
@@ -1470,14 +1470,14 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
 -- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
 -- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
 -- than its payer" keeps it out of card data.
-repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body ifDone gate otherChooser ifAgain payGate across) = do
+repeatArm :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+repeatArm applyLoopBody gatePaid runSubgame resolution chosen (Repeat.MkRepeat again body ifDone gate otherChooser ifAgain payGate across) = do
   gs0 <- State.get
-  let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots (body <> ifDone)) gs0
-      apply = applyLoopBody runSubgame resolving source controller legal chosen (foldMap Slots.boundSlots (body <> ifDone <> ifAgain))
-      produced = Common.producedAcross resolving across gs0
+  let rescope = Common.rescopeRun (Resolution.resolving resolution) (foldMap Slots.boundSlots (body <> ifDone)) gs0
+      apply = applyLoopBody runSubgame resolution chosen (foldMap Slots.boundSlots (body <> ifDone <> ifAgain))
+      produced = Common.producedAcross (Resolution.resolving resolution) across gs0
       -- Read once, before the first run.
-      moreRuns = maybe 0 Integer.toNaturalSaturating (Slots.moreTimes again >>= Common.evaluateForRecipient (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source controller)
+      moreRuns = maybe 0 Integer.toNaturalSaturating (Slots.moreTimes again >>= Common.evaluateForRecipient (Slots.effectViewOf resolution gs0) (Slots.effectContext gs0 resolution (Slots.slotBindings (Resolution.resolving resolution) gs0)) gs0 (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution))
       goAgain runs bound = do
         apply ifAgain
         run (runs + 1) bound
@@ -1495,19 +1495,19 @@ repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal ch
           Again.MoreTimes _ -> if runs <= moreRuns then goAgain runs bound' else pure bound'
           Again.AskPlayer chooser -> do
             gs <- State.get
-            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-                open = Foldable.all (Condition.holds (Slots.effectViewOf resolving source legal gs) context gs source) gate
-            asked <- maybe (pure Nothing) (Common.askedChooser resolving source controller legal) (if open then Just chooser else otherChooser)
+            let context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+                open = Foldable.all (Condition.holds (Slots.effectViewOf resolution gs) context gs (Resolution.source resolution)) gate
+            asked <- maybe (pure Nothing) (Common.askedChooser resolution) (if open then Just chooser else otherChooser)
             case asked of
               Nothing -> pure bound'
               Just who -> do
                 gs' <- State.get
                 again' <- case payGate of
-                  Nothing -> fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who resolving runs))
+                  Nothing -> fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who (Resolution.resolving resolution) runs))
                   Just offer -> gatePaid offer
                 if again' then goAgain runs bound' else pure bound'
   runs <- run 1 []
-  State.modify' (Common.joinRuns resolving runs)
+  State.modify' (Common.joinRuns (Resolution.resolving resolution) runs)
 
 -- CR 701.57a: for each player the payload names, in APNAP order, N read once,
 -- then Parun.Engine.Discover's walk and afterWalk run over that player's
@@ -1524,23 +1524,23 @@ repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal ch
 --
 -- Unprinted: two discovers binding one slot in one resolution, where a second
 -- walk that ran the library out would leave the first's card bound.
-discover :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discover.Type.Discover -> Game.Type.Game ()
-discover applyLoopBody runSubgame resolving source controller legal chosen (Discover.Type.MkDiscover ref quantity mSlot) = do
+discover :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discover.Type.Discover -> Game.Type.Game ()
+discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover ref quantity mSlot) = do
   gs0 <- State.get
   -- An illegal slot (CR 608.2b) or a reference naming nobody discovers nothing.
-  Foldable.for_ (Common.apnapPlayersOf ref legal resolving source controller gs0) $ \discoverer -> do
+  Foldable.for_ (Common.apnapPlayersOf ref resolution gs0) $ \discoverer -> do
     gs1 <- State.get
-    let viewOf = Slots.effectViewOf resolving source legal gs1
-        context = Slots.effectContext gs1 resolving controller source legal (Slots.slotBindings resolving gs1)
-        n = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs1 resolving source discoverer quantity)
+    let viewOf = Slots.effectViewOf resolution gs1
+        context = Slots.effectContext gs1 resolution (Slots.slotBindings (Resolution.resolving resolution) gs1)
+        n = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs1 (Resolution.resolving resolution) (Resolution.source resolution) discoverer quantity)
         bound = Set.singleton Binding.discoveredCards
-        apply = applyLoopBody runSubgame resolving source controller legal chosen bound
+        apply = applyLoopBody runSubgame resolution chosen bound
         who = PlayerRef.Specific discoverer
-    State.modify' (Common.rescopeRun resolving bound gs1)
+    State.modify' (Common.rescopeRun (Resolution.resolving resolution) bound gs1)
     apply (Seq.singleton (Discover.walk who (toInteger n)))
-    exiled <- Common.fromAmongMembers legal resolving chosen Binding.discoveredCards
+    exiled <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen Binding.discoveredCards
     gs <- State.get
-    Common.bindObjects resolving mSlot (Slots.matchingFromAmong legal resolving discoverer source gs (Discover.stopsOn (toInteger n)) exiled)
+    Common.bindObjects (Resolution.resolving resolution) mSlot (Slots.matchingFromAmong (resolution {Resolution.controller = discoverer}) gs (Discover.stopsOn (toInteger n)) exiled)
     apply (Discover.afterWalk who (toInteger n))
     State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Discover, CountedAct.player = discoverer, CountedAct.value = n, CountedAct.total = Nothing}))
 
@@ -1570,17 +1570,17 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
 --
 -- data/scenarios/planeswalker's Grist, the Hunger Tide proves the run count.
-repeatIf :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
+repeatIf :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+repeatIf applyLoopBody runSubgame resolution chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
   gs0 <- State.get
-  let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots process) gs0
-      produced = Common.producedAcross resolving across gs0
+  let rescope = Common.rescopeRun (Resolution.resolving resolution) (foldMap Slots.boundSlots process) gs0
+      produced = Common.producedAcross (Resolution.resolving resolution) across gs0
   outer <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
   -- What the loop binds is read off its own bindings, not the announcement's
   -- copy of a slot bound before it, which would shadow every later run's.
-  let legal' = Map.withoutKeys legal bound
-      apply = applyLoopBody runSubgame resolving source controller legal' chosen bound
+  let unbound = resolution {Resolution.legal = Map.withoutKeys (Resolution.legal resolution) bound}
+      apply = applyLoopBody runSubgame unbound chosen bound
       run previous runs = do
         State.modify' rescope
         here <- State.gets Fragmented.digest
@@ -1602,26 +1602,26 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         -- `targets`, which effectContext reads only through the map it is
         -- handed, so the run's own names join it here, as Effect.ForEach's
         -- `defined` does for its body.
-        let seen = Map.union legal' (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bound)
-            context = Slots.effectContext gs resolving controller source seen (Slots.slotBindings resolving gs)
-            viewOf oid = fmap (Common.asEntrant resolving source seen gs oid) (Slots.effectViewOf resolving source seen gs oid)
-        if Condition.holds viewOf context gs source condition
+        let seen = unbound {Resolution.legal = Map.union (Resolution.legal unbound) (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings (Resolution.resolving resolution) gs)) bound)}
+            context = Slots.effectContext gs seen (Slots.slotBindings (Resolution.resolving resolution) gs)
+            viewOf oid = fmap (Common.asEntrant seen gs oid) (Slots.effectViewOf seen gs oid)
+        if Condition.holds viewOf context gs (Resolution.source resolution) condition
           then do
             apply ifHolds
             lap <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
-            over <- Departure.checkAfterRun controller
+            over <- Departure.checkAfterRun (Resolution.controller resolution)
             if over then pure runs' else run (fmap ((,) here) lap) runs'
           else pure runs'
   runs <- Departure.countingPasses (run Nothing [])
-  State.modify' (Common.joinRuns resolving runs)
+  State.modify' (Common.joinRuns (Resolution.resolving resolution) runs)
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
-draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
-draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong fromBottom) = do
+draw :: Settle.Settle -> Resolution.Resolution -> Draw.Draw -> Game.Type.Game ()
+draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong fromBottom) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      named = Slots.playerRefPlayers resolution gs ref
       -- CR 121.2c: the active player draws first, then each other player in
       -- turn order; observable, each draw recording a zone change the trigger
       -- scan reads (CR 603.2). apnapOrder supplies the order and `named` the
@@ -1634,7 +1634,7 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
         Map.fromList
           ( do
               pid <- named
-              Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
+              Just n <- [Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity]
               Monad.guard (n > 0)
               pure (pid, n)
           )
@@ -1683,38 +1683,38 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
   -- modified, so none of its cards is "it" either (Jace, Mirror Mage's
   -- 2020-09-25 ruling). Proved by the scenario
   -- faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw.
-  Common.bindObjects resolving mSlot (Foldable.concatMap (\(unmodified, got, _) -> if unmodified then got else []) drawn)
+  Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap (\(unmodified, got, _) -> if unmodified then got else []) drawn)
   -- CR 121.2a: "one of them" still reaches a resized instruction's cards:
   -- docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md.
-  Common.bindObjects resolving mAmong (Foldable.concatMap (\(_, got, _) -> got) drawn)
+  Common.bindObjects (Resolution.resolving resolution) mAmong (Foldable.concatMap (\(_, got, _) -> got) drawn)
   -- CR 121.1 / 608.2c: the cards a later clause counts as "drawn this way",
   -- which are not only the ones CR 121.6c lets it name:
   -- docs/decisions/whose-draws-count-as-cards-drawn-this-way.md.
-  Common.bindObjects resolving mCounted (Foldable.concatMap (\(_, _, own) -> own) drawn)
+  Common.bindObjects (Resolution.resolving resolution) mCounted (Foldable.concatMap (\(_, _, own) -> own) drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
   -- replaced draw (CR 614.6) does not: Cut a Deal's rulings, proved by
   -- data/scenarios' cut-a-deal cases.
   after <- State.gets tallies
   let grew pid cards = Seq.length cards > Seq.length (Map.findWithDefault Seq.empty pid before)
-  Foldable.for_ mDrawers $ \name -> State.modify' (Common.bindPlayerSlot resolving name (Map.keysSet (Map.filterWithKey grew after)))
+  Foldable.for_ mDrawers $ \name -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) name (Map.keysSet (Map.filterWithKey grew after)))
 
-mill :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Mill.Mill -> Game.Type.Game ()
-mill settle resolving source controller legal (Mill.MkMill ref quantity mTally mSlot) = do
+mill :: Settle.Settle -> Resolution.Resolution -> Mill.Mill -> Game.Type.Game ()
+mill settle resolution (Mill.MkMill ref quantity mTally mSlot) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- An illegal slot (CR 608.2b) or a reference naming nobody mills nothing.
       -- In APNAP order (CR 616.1): the scenario
       -- cr-616-1-two-players-mills-are-replaced-in-turn-order proves it.
-      millers = Replacement.bySeat gs Just (Slots.playerRefPlayers legal resolving source controller gs ref)
+      millers = Replacement.bySeat gs Just (Slots.playerRefPlayers resolution gs ref)
       -- The number each miller is INSTRUCTED to mill, before CR 614.1a has had a
       -- say and before CR 701.17b's library is looked at. PER MILLER
       -- (evaluateForRecipient), off the one pre-effect `gs`, so a seat milling
       -- first cannot change what a later seat is told to mill.
       wanted =
         Maybe.mapMaybe
-          ( \pid -> case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+          ( \pid -> case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
               Just n | n > 0 -> Just (pid, Integer.toNaturalSaturating n)
               _ -> Nothing
           )
@@ -1751,7 +1751,7 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- taking a card finds it there (Count.lostToHiddenZone).
   --
   -- Across millers, since the slot is one name and no reader is per-player.
-  Common.bindObjects resolving mSlot arrivals
+  Common.bindObjects (Resolution.resolving resolution) mSlot arrivals
   -- The tally, read from the pre-move state because CR 400.7 has since minted
   -- new ids. Each milled card is judged by its own CR 613 projection, so a
   -- layer-4 type change (CR 613.1d) decides rule 729.1's "nonland card" there.
@@ -1777,30 +1777,30 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- per-player reader.
   Foldable.for_ mTally $ \tally -> do
     gs2 <- State.get
-    let tallyContext = Slots.effectContext gs2 resolving controller source legal (Slots.slotBindings resolving gs2)
+    let tallyContext = Slots.effectContext gs2 resolution (Slots.slotBindings (Resolution.resolving resolution) gs2)
         viewOfMilled = Projection.viewsOf gs
         counted (oid, arrived) = not (Seq.null arrived) && Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
-    State.modify' (Common.bindAmountSlot resolving (MillTally.slot tally) (Natural.length (filter counted milled)))
+    State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) (MillTally.slot tally) (Natural.length (filter counted milled)))
 
 -- CR 701.20a: show the named cards to every player. CR 701.20b keeps them where
 -- they are, so the GameEvent.Revealed the funnel appends IS the whole effect,
 -- one per named card. RevealCause.Ordinary, since rule 702.94a's "this way" is
 -- the miracle window's alone.
-reveal :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Reveal.Reveal -> Game.Type.Game ()
-reveal resolving source controller legal chosen (Reveal.MkReveal ref mSlot revealer) = do
+reveal :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Reveal.Reveal -> Game.Type.Game ()
+reveal resolution chosen (Reveal.MkReveal ref mSlot revealer) = do
   gs <- State.get
   -- Name what was shown, if the card asked for a name, in ONE write per
   -- reveal: LookAt's one-versus-many line. A lone card takes the SINGLE
   -- binding, which every reader sees; several take the group binding, which
   -- the ObjectRef readers and Filter.IsBound see and slotOne does not.
-  let bindShown = Common.bindObjects resolving mSlot
+  let bindShown = Common.bindObjects (Resolution.resolving resolution) mSlot
   -- Asked through askingObjects, so the card revealed and the card a later
   -- clause moves through mSlot cannot come apart: Carth the Lion's "reveal a
   -- planeswalker card from among them and put it into your hand" is ONE choice.
   -- Every card named across every seat is bound as one group, which Fall reads
   -- back with an EachCardFromAmong. Parun.MassEffectSpec's UncoveredClues group
   -- proves the binding.
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   let -- A named revealer shows every card: Prophecy's "reveal the top card of
       -- target opponent's library" is its controller's reveal (CR 608.2c).
       -- Unnamed, a card in a hand or a library is shown by its owner; one
@@ -1811,17 +1811,17 @@ reveal resolving source controller legal chosen (Reveal.MkReveal ref mSlot revea
       -- and
       -- data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json
       -- prove both readings.
-      stated = foldMap (Slots.playerRefPlayers legal resolving source controller gs) revealer
+      stated = foldMap (Slots.playerRefPlayers resolution gs) revealer
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
-        (_, ObjectRef.ChosenCardFromAmong {}, _) -> controller
+        (_, ObjectRef.ChosenCardFromAmong {}, _) -> Resolution.controller resolution
         (_, _, Just obj) | Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Library] -> Object.owner obj
-        _ -> controller
-  Foldable.traverse_ (\oid -> Event.revealResolving resolving (shower oid) oid) named
+        _ -> Resolution.controller resolution
+  Foldable.traverse_ (\oid -> Event.revealResolving (Resolution.resolving resolution) (shower oid) oid) named
   bindShown named
 
-lookAt :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LookAt.LookAt -> Game.Type.Game ()
-lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker) = do
+lookAt :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LookAt.LookAt -> Game.Type.Game ()
+lookAt resolution chosen (LookAt.MkLookAt ref slot looker) = do
   -- CR 608.2c: the cards are named as this instruction is reached, and CR
   -- 701.20b (via rule 701.20e) leaves every one where it is, so the arm is the
   -- binding plus a GameEvent.Looked per card and looker. A public
@@ -1830,9 +1830,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   -- The look shows every card it names; a choice among them is a later
   -- instruction's. Named through askingObjects, for a card at random, which
   -- objectRefObjects answers with nothing.
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   gs <- State.get
-  let lookers = Slots.playerRefPlayers legal resolving source controller gs looker
+  let lookers = Slots.playerRefPlayers resolution gs looker
   Foldable.for_ named $ \oid ->
     Foldable.for_ lookers $ \pid -> Event.look pid oid
   -- CR 406.3: a looker at a card exiled face down may go on looking at it
@@ -1844,7 +1844,7 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust stillLooking)) (GameState.objects g) named})
   -- Several cards take the group, which Filter.IsBound reads as a card's
   -- printed "among them".
-  Common.bindObjects resolving (Just slot) named
+  Common.bindObjects (Resolution.resolving resolution) (Just slot) named
 
 -- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
 -- made neither "guessed right" nor "guessed wrong" holds, a regression fence.
@@ -1861,66 +1861,66 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- and none left unrevealed is no guess (CR 609.3). The numbers chosen before it
 -- are not offered
 -- (docs/decisions/a-guess-at-a-secret-number-offers-only-the-numbers-it-could-be.md).
-guess :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Guess.Guess -> Game.Type.Game ()
-guess resolving source controller legal chosen (Guess.MkGuess subject guesser right) = do
+guess :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Guess.Guess -> Game.Type.Game ()
+guess resolution chosen (Guess.MkGuess subject guesser right) = do
   let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
-      outcome correct = State.modify' (Common.bindAmountSlot resolving right (if correct then 1 else 0))
-      guessed = Common.recordInstructedBy legal resolving source controller InstructedAct.Guess guesser
-  State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (GameState.objects gs)})
+      outcome correct = State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) right (if correct then 1 else 0))
+      guessed = Common.recordInstructedBy resolution InstructedAct.Guess guesser
+  State.modify' (\gs -> gs {GameState.objects = Map.adjust clear (Resolution.resolving resolution) (GameState.objects gs)})
   case subject of
     GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
-      named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
-      Common.bindObjects resolving (Just slot) named
+      named <- Common.askingObjects Common.Present Nothing resolution chosen cards
+      Common.bindObjects (Resolution.resolving resolution) (Just slot) named
       case (over, named) of
         (GuessOver.TheCard, []) -> do
           State.modify' (guessed Nothing)
           outcome False
         (GuessOver.TheCard, _ : _ : _) -> pure ()
         _ -> do
-          asked <- Common.askedChooser resolving source controller legal guesser
+          asked <- Common.askedChooser resolution guesser
           Foldable.for_ asked $ \pid -> do
             State.modify' (guessed (Just pid))
             before <- State.get
-            answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
-            Event.announce pid source [AnnouncedChoice.MkGuess answer]
+            answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid (Resolution.source resolution) proposition)
+            Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkGuess answer]
             gs <- State.get
-            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-                matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
+            let context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+                matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolution gs
                 holds = Foldable.any matching named
             outcome ((answer == GuessAnswer.Holds) == holds)
     GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most slot) -> do
       before <- State.get
-      let acquisition = Game.readingAcquisition resolving source before source
-          earlier = foldMap (Set.fromList . NonEmpty.init) (Game.choiceWithLastKnown Chosen.Number acquisition source before)
-      Foldable.for_ (Event.secretChoiceOf acquisition source before) $ \secret -> do
-        asked <- Common.askedChooser resolving source controller legal guesser
+      let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) before (Resolution.source resolution)
+          earlier = foldMap (Set.fromList . NonEmpty.init) (Game.choiceWithLastKnown Chosen.Number acquisition (Resolution.source resolution) before)
+      Foldable.for_ (Event.secretChoiceOf acquisition (Resolution.source resolution) before) $ \secret -> do
+        asked <- Common.askedChooser resolution guesser
         Foldable.for_ asked $ \pid -> do
-          number <- Event.askNumber least (Just most) earlier pid source
+          number <- Event.askNumber least (Just most) earlier pid (Resolution.source resolution)
           Foldable.for_ number $ \n -> do
             State.modify' (guessed (Just pid))
-            Event.announce pid source [AnnouncedChoice.MkNumberGuess n]
-            State.modify' (Common.bindAmountSlot resolving slot n)
+            Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkNumberGuess n]
+            State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot n)
             outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
         Event.revealSecretChoice acquisition secret
 
-arrange :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
-arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
+arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
+arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
   -- CR 608.2c / 608.2d: the instruction's player states the order, not the
   -- pile's owner -- Cruel Fate's caster orders an opponent's cards. A
   -- chooser naming nobody leaves the cards where they are (CR 101.3). A random
   -- order asks nobody.
   arrangers <- case selection of
-    CardSelection.ByChoice -> fmap Just <$> Common.askedChooser resolving source controller legal chooser
+    CardSelection.ByChoice -> fmap Just <$> Common.askedChooser resolution chooser
     CardSelection.AtRandom -> pure (Just Nothing)
   -- CR 608.2c: the cards are named as this instruction is reached, which for
   -- Ponder is the slot the look bound one clause earlier; Interplanar Tunnel's
   -- "a plane card from among them" is the CR 608.2d question askingObjects asks.
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   -- Lim-Dûl's Vault's "then shuffle and put ... on top": the rest of the
   -- library is shuffled around the named cards, which are not reordered and
   -- so stay the objects the slot names (CR 701.20d / 701.20e). Proved by the
   -- Lim-Dûl's Vault scenarios.
-  Foldable.for_ shuffler (shuffle (Set.fromList named) resolving source controller legal)
+  Foldable.for_ shuffler (shuffle (Set.fromList named) resolution)
   gs <- State.get
   -- CR 400.3 makes every library its owner's, so the owner is the seat whose
   -- library is rewritten; a side deck's is the seat holding it.
@@ -1937,22 +1937,22 @@ arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser 
   Foldable.for_ arrangers $ \arranger -> do
     Foldable.traverse_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
     Foldable.traverse_ (\owner -> Event.arrangeGraveyard arranger owner (Set.fromList named)) graveyards
-  Common.bindObjects resolving slot named
+  Common.bindObjects (Resolution.resolving resolution) slot named
 
-scry :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
-scry settle resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+scry :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+scry settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- An illegal slot (CR 608.2b) or a reference naming nobody scries nothing.
       -- CR 701.22c: players scrying at once decide in APNAP order.
-      scryers = Common.apnapPlayersOf ref legal resolving source controller gs
+      scryers = Common.apnapPlayersOf ref resolution gs
   -- CR 701.22c's two phases: every scryer decides, and only then do the cards
   -- move, so no decider is asked over a board an earlier one already changed.
   -- Parun.LibraryOrderSpec's "CR 701.22c Eager Construct" case proves it.
   decided <-
     fmap Maybe.catMaybes . Traversable.for scryers $ \pid ->
-      case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+      case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
         -- CR 701.22b: scry 0 is not a scry, so zero raises no prompt and
         -- proposes no event for a CR 614.1a row to replace.
         Just n | n > 0 -> Event.proposeScry settle pid (Integer.toNaturalSaturating n)
@@ -1962,21 +1962,21 @@ scry settle resolving source controller legal (PlayerQuantity.MkPlayerQuantity r
   -- impossible too.
   Foldable.traverse_ (\(pid, order) -> State.modify' (Event.completeScry pid order)) decided
 
-surveil :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Surveil.Surveil -> Game.Type.Game ()
-surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity mSlot) = do
+surveil :: Settle.Settle -> Resolution.Resolution -> Surveil.Surveil -> Game.Type.Game ()
+surveil settle resolution (Surveil.MkSurveil ref quantity mSlot) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- Scry's arm in every respect, APNAP and both phases included (CR
       -- 101.4, rule 701.25 stating no order of its own).
-      surveillers = Common.apnapPlayersOf ref legal resolving source controller gs
+      surveillers = Common.apnapPlayersOf ref resolution gs
   -- The split is a regression fence rather than a proven behaviour: no card
   -- in data/cards/ names two surveillers, and MTGJSON's 2026-08-23 dump has no
   -- printing whose text puts "each player", "each opponent" or "target
   -- players" before "surveil".
   decided <-
     fmap Maybe.catMaybes . Traversable.for surveillers $ \pid ->
-      case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+      case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
         -- CR 701.25c: surveil 0 is not a surveil at all, so nothing widens
         -- it. CR 701.25b's extra cards join the ones looked at, each grant's
         -- "may" asked on its own, read off the board the surveil begins on,
@@ -1998,27 +1998,27 @@ surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity
   -- CR 608.2c / 400.7j: Chandra, Chill of Compliance's "if you put a
   -- noncreature, nonland card into your graveyard this way" finds the cards
   -- where they arrived, the Mill arm's binding and for its reasons.
-  Common.bindObjects resolving mSlot (Foldable.concat arrivals)
+  Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concat arrivals)
   -- CR 701.25d, scry's placement and for its rule.
   Foldable.traverse_ (\(pid, _) -> State.modify' (Event.recordAct PlayerAction.Surveil pid)) decided
 
-fateseal :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
-fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+fateseal :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+fateseal resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- The players who FATESEAL, not the ones fatesealed (CR 701.29a); whose
       -- library is looked at is fatesealOne's separate choice.
-      fatesealers = Common.apnapPlayersOf ref legal resolving source controller gs
+      fatesealers = Common.apnapPlayersOf ref resolution gs
   -- One fatesealer at a time, unlike Scry's two phases: MTGJSON's 2026-08-23
   -- dump has no printing whose text puts "each player", "each opponent" or
   -- "target players" before "fateseal", so no card makes two players
   -- fateseal at once.
   Foldable.for_ fatesealers $ \pid ->
-    case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+    case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
       -- Zero reaches no library, so there is nothing to look at and nobody to
       -- ask. Rule 701.29 states no zero case of its own, unlike CR 701.22b.
-      Just n | n > 0 -> Common.fatesealOne source n pid
+      Just n | n > 0 -> Common.fatesealOne (Resolution.source resolution) n pid
       _ -> pure ()
 
 -- CR 701.30b: the resolving controller clashes with an opponent they choose, or
@@ -2026,16 +2026,16 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
 -- the outcome is bound at the slot for a later clause to read (Pulling Teeth's
 -- "if you win" against its "otherwise"), the opponent at its own slot for "that
 -- player" (Pollen Lullaby).
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clash.Clash -> Game.Type.Game ()
-clash resolving source controller legal payload = do
+clash :: Resolution.Resolution -> Clash.Clash -> Game.Type.Game ()
+clash resolution payload = do
   gs <- State.get
-  (won, opponents, winning) <- Common.clash resolving source controller (fmap (Slots.playerRefPlayers legal resolving source controller gs) (Clash.with payload))
-  State.modify' (Common.bindAmountSlot resolving (Clash.slot payload) won)
+  (won, opponents, winning) <- Common.clash resolution (fmap (Slots.playerRefPlayers resolution gs) (Clash.with payload))
+  State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) (Clash.slot payload) won)
   Foldable.for_ (Clash.opponent payload) $ \slot ->
-    Monad.unless (Foldable.null opponents) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList opponents)))
+    Monad.unless (Foldable.null opponents) (State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot (Set.fromList opponents)))
   Foldable.for_ winning $ \(winner, card) -> do
-    Foldable.for_ (Clash.winner payload) $ \slot -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton winner))
-    Foldable.for_ (Clash.winningCard payload) $ \slot -> State.modify' (Common.bindObjectsSlot resolving slot (Seq.singleton card))
+    Foldable.for_ (Clash.winner payload) $ \slot -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot (Set.singleton winner))
+    Foldable.for_ (Clash.winningCard payload) $ \slot -> State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.singleton card))
 
 -- CR 702.85b: each "as you cascade" action the cascading player has, taken
 -- over the exiled batch before the cast decision. Each is "you may put a
@@ -2044,16 +2044,13 @@ clash resolving source controller legal payload = do
 -- matching cards are a real choice. The row's SOURCE is the move's, so its
 -- Filter is read in the row's context and the prompt names the row's
 -- permanent; `resolving` stays the cascade ability, where the batch is bound.
-asYouCascade :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
-asYouCascade applyOneEffect runSubgame resolving source controller legal chosen slot = do
+asYouCascade :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
+asYouCascade applyOneEffect runSubgame resolution chosen slot = do
   gs <- State.get
-  Foldable.for_ (PlayerEffect.cascadeActions controller gs) $ \(rowSource, criterion) ->
+  Foldable.for_ (PlayerEffect.cascadeActions (Resolution.controller resolution) gs) $ \(rowSource, criterion) ->
     applyOneEffect
       runSubgame
-      resolving
-      (Maybe.fromMaybe source rowSource)
-      controller
-      legal
+      (resolution {Resolution.source = Maybe.fromMaybe (Resolution.source resolution) rowSource})
       chosen
       ( Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
@@ -2068,8 +2065,8 @@ asYouCascade applyOneEffect runSubgame resolving source controller legal chosen 
           )
       )
 
-explore :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-explore settle resolving source controller legal ref = do
+explore :: Settle.Settle -> Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+explore settle resolution ref = do
   gs <- State.get
   -- CR 608.2c: the set is swept as this instruction is reached;
   -- Recipient.objectOf drops a player recipient.
@@ -2078,22 +2075,22 @@ explore settle resolving source controller legal ref = do
   -- seat's OWN choice within it (`id`), not the resolving controller CR 608.2f
   -- names. recipientSeat reads a departed permanent's last known controller, so
   -- it agrees with exploreOne about one that has left (CR 701.44c).
-  ordered <- Common.forEachOrder resolving source Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
-  Monad.void (Common.inTurn (fmap (Common.exploreOne settle resolving) (Maybe.mapMaybe Recipient.objectOf ordered)))
+  ordered <- Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) Nothing id (Common.objectRefRecipients resolution gs ref)
+  Monad.void (Common.inTurn (fmap (Common.exploreOne settle (Resolution.resolving resolution)) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
-connive :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Connive.Type.Connive -> Game.Type.Game ()
-connive settle resolving source controller legal (Connive.Type.MkConnive quantity ref) = do
+connive :: Settle.Settle -> Resolution.Resolution -> Connive.Type.Connive -> Game.Type.Game ()
+connive settle resolution (Connive.Type.MkConnive quantity ref) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
   -- Explore's sweep and order, CR 701.50c stating CR 701.44d's rule over again,
   -- its seats read through last known information by CR 701.50b.
-  ordered <- Common.forEachOrder resolving source Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
+  ordered <- Common.forEachOrder (Resolution.resolving resolution) (Resolution.source resolution) Nothing id (Common.objectRefRecipients resolution gs ref)
   -- CR 701.50d's N, read ONCE as this instruction is reached (CR 608.2h):
   -- Raffine, Scheming Seer's "the number of attacking creatures" cannot move
   -- because an earlier conniver in the same instruction drew and discarded.
   -- Amass's arm for the unevaluable case.
-  case Quantity.evaluateFor viewOf context gs resolving source quantity of
+  case Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) quantity of
     Nothing -> pure ()
     Just n -> Monad.void (Common.inTurn (fmap (Common.conniveOne settle (Integer.toNaturalSaturating n)) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
@@ -2109,26 +2106,26 @@ connive settle resolving source controller legal (Connive.Type.MkConnive quantit
 -- The discarding player is PER CARD, its owner (CR 701.9a): a ref can name
 -- several owners' cards at once. A card whose owner cannot be read is skipped
 -- rather than filed under the controller.
-discard :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discard.Discard -> Game.Type.Game ()
-discard settle resolving source controller legal chosen discarding = case discarding of
+discard :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discard.Discard -> Game.Type.Game ()
+discard settle resolution chosen discarding = case discarding of
   Discard.These (TheseDiscard.MkTheseDiscard ref mDiscarded) -> do
-    named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+    named <- Common.askingObjects Common.Present Nothing resolution chosen ref
     gs <- State.get
     let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
     -- One event group, CR 608.2f, through the other arms' burial, so what
     -- moved is bound the same way.
-    Common.buryDiscards (drawnBy ref) settle resolving mDiscarded (Maybe.mapMaybe owned named)
+    Common.buryDiscards (drawnBy ref) settle (Resolution.resolving resolution) mDiscarded (Maybe.mapMaybe owned named)
   Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded revealed) -> do
-    doomed <- pickDiscards resolving source controller legal discarding
+    doomed <- pickDiscards resolution discarding
     -- CR 701.20a: shown together, once every seat has chosen (CR 101.4a) and
     -- before the move, so a redirect into a library is of a revealed card (CR
     -- 701.9c). Library of Leng's ruling of 2004-10-04 reads the same. Proved by
     -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top.
     Monad.when revealed . Foldable.for_ doomed $ \(victim, oids) ->
-      Foldable.traverse_ (Event.revealResolving resolving victim) oids
-    Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded doomed
+      Foldable.traverse_ (Event.revealResolving (Resolution.resolving resolution) victim) oids
+    Common.buryDiscards CardSelection.ByChoice settle (Resolution.resolving resolution) mDiscarded doomed
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) ->
-    pickDiscards resolving source controller legal discarding >>= Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded
+    pickDiscards resolution discarding >>= Common.buryDiscards CardSelection.ByChoice settle (Resolution.resolving resolution) mDiscarded
 
 -- CR 701.9b: whether the ref a discard names its cards by draws them at random
 -- (Hymn to Tourach). Cards an earlier instruction drew, Rise's revealed ones,
@@ -2141,32 +2138,32 @@ drawnBy ref = case ref of
 -- The choices of a discard whose players choose for themselves, made and not
 -- acted on (Common.announces): what is chosen is gone from the hand for that
 -- player's next choice, in a state the caller undoes.
-announceDiscard :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discard.Discard -> Game.Type.Game ()
-announceDiscard resolving source controller legal discarding =
-  pickDiscards resolving source controller legal discarding >>= Foldable.traverse_ (Foldable.traverse_ (State.modify' . Game.deleteObject) . snd)
+announceDiscard :: Resolution.Resolution -> Discard.Discard -> Game.Type.Game ()
+announceDiscard resolution discarding =
+  pickDiscards resolution discarding >>= Foldable.traverse_ (Foldable.traverse_ (State.modify' . Game.deleteObject) . snd)
 
 -- `discard`'s picks, in APNAP order. A card the instruction names itself
 -- (Discard.These) is nobody's choice here.
-pickDiscards :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discard.Discard -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
-pickDiscards resolving source controller legal discarding = case discarding of
+pickDiscards :: Resolution.Resolution -> Discard.Discard -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
+pickDiscards resolution discarding = case discarding of
   Discard.These _ -> pure []
   Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _ _) -> do
     gs <- State.get
-    let viewOf = Slots.effectViewOf resolving source legal gs
-        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+    let viewOf = Slots.effectViewOf resolution gs
+        context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
     let -- Every player the reference names, in APNAP order (CR 101.4): a slot
         -- that is unfilled, illegal (CR 608.2b) or names an object contributes
         -- nobody.
-        victims = Common.apnapPlayersOf ref legal resolving source controller gs
+        victims = Common.apnapPlayersOf ref resolution gs
         -- Read against the VICTIM, not the controller, so "cards equal to the
         -- number of creatures they control" is answered per discarding player.
         pickFor victim =
-          case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
+          case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim quantity of
             Just n
               | n > 0 -> do
                   -- CR 101.2: a victim this resolution can't cause to discard
                   -- (Tamiyo, Collector of Tales) is not asked to choose.
-                  let held = Common.causable CausedAct.Discard victim resolving source controller gs (Game.cardsIn Zone.Hand victim gs)
+                  let held = Common.causable CausedAct.Discard victim resolution gs (Game.cardsIn Zone.Hand victim gs)
                       -- `n > 0` above, so the clamp never decides anything here.
                       count = Integer.toNaturalSaturating n
                   if count >= Natural.length held
@@ -2206,29 +2203,29 @@ pickDiscards resolving source controller legal discarding = case discarding of
   -- through Game.chooseUpTo.
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) _) -> do
     gs <- State.get
-    let viewOf = Slots.effectViewOf resolving source legal gs
-        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-        victims = Common.apnapPlayersOf ref legal resolving source controller gs
+    let viewOf = Slots.effectViewOf resolution gs
+        context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+        victims = Common.apnapPlayersOf ref resolution gs
         pickFor victim = do
           let -- CR 101.2: none a victim this resolution can't cause to discard
               -- holds (Tamiyo, Collector of Tales).
-              candidates = Common.causable CausedAct.Discard victim resolving source controller gs (Slots.handCardsOf context gs victim filter_)
+              candidates = Common.causable CausedAct.Discard victim resolution gs (Slots.handCardsOf context gs victim filter_)
               -- Read against the VICTIM, the Counted arm's count's reason.
-              ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs resolving source victim) atMost
+              ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim) atMost
           if Foldable.null candidates || ceiling_ == Just 0
             then pure (victim, [])
-            else (,) victim <$> Game.chooseUpTo (flip Set.member) ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
+            else (,) victim <$> Game.chooseUpTo (flip Set.member) ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim (Resolution.source resolution) AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
     traverse pickFor victims
 
-loseLife :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeLoss.LifeLoss -> Game.Type.Game ()
-loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quantity cause mTally) = do
+loseLife :: Settle.Settle -> Resolution.Resolution -> LifeLoss.LifeLoss -> Game.Type.Game ()
+loseLife settle resolution (LifeLoss.MkLifeLoss ref quantity cause mTally) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- Whoever the PlayerRef names loses the life. Unordered: there is no CR
       -- 121.2c for life, and CR 704.3 checks state-based actions only as a player
       -- would get priority, so no total is observable in between.
-      losers = Slots.playerRefPlayers legal resolving source controller gs ref
+      losers = Slots.playerRefPlayers resolution gs ref
   -- Per payer (evaluateForRecipient): Shahrazad's "half THEIR life" reads each
   -- payer's own total, and every number is read off the SAME `gs`.
   --
@@ -2245,7 +2242,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   --
   -- A loop of losses makes them all as it ends (Common.poolFor), but for one
   -- that counts its own, which must know them now.
-  let owed = Map.fromListWith (flip (<>)) (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity))) losers)
+  let owed = Map.fromListWith (flip (<>)) (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity))) losers)
   pool <- State.gets (Scratch.loopPool . GameState.scratch)
   lost <- case pool of
     Just (LoopPool.Losses pooledCause earlier) -> 0 <$ State.modify' (Common.setPool (Just (LoopPool.Losses pooledCause (Map.unionWith (<>) earlier owed))))
@@ -2256,7 +2253,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   -- so a player whose loss was stopped contributes nothing: the scenario
   -- soulgorger-orgg-under-platinum-emperion-gains-back-only-the-life-actually-lost
   -- proves it.
-  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot lost)
+  Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot lost)
 
 -- CR 119.3's other half, LoseLife's mirror but for the sign. The `n > 0` guard
 -- is CR 119.9.
@@ -2264,16 +2261,16 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
 -- CR 608.2f's bracket: "each player gains 4 life" is one action, so every
 -- seat's gain shares one Parun.Types.EventGroup and a CR 603.2c batch condition
 -- sees one trigger event rather than one per seat.
-gainLife :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
-gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+gainLife :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+gainLife settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      named = Slots.playerRefPlayers resolution gs ref
       -- A player PlayerRef.Together names twice gains twice as much as ONE
       -- event (Angel of Destiny's ruling), not twice.
       times pid = toInteger (Foldable.length (filter (== pid) named))
-      gain pid = fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity)
+      gain pid = fmap (* times pid) (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity)
       gains = Map.fromList (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (gain pid))) (ListUtils.nubOrd named))
   -- A loop of gains makes them all as it ends (Common.poolFor), LoseLife's road.
   case Scratch.loopPool (GameState.scratch gs) of
@@ -2302,12 +2299,12 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
 -- total, CR 614.1's replacements included, and 0 where the exchange did not
 -- happen or did not lower it. The four mister-negative-* scenarios are the
 -- proof.
-exchangeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeExchange.LifeExchange -> Game.Type.Game ()
-exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchange sides mTally) =
-  let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving slot (Integer.toNaturalSaturating lost))
+exchangeLifeTotals :: Settle.Settle -> Resolution.Resolution -> LifeExchange.LifeExchange -> Game.Type.Game ()
+exchangeLifeTotals settle resolution (LifeExchange.MkLifeExchange sides mTally) =
+  let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot (Integer.toNaturalSaturating lost))
    in do
         gs <- State.get
-        case Common.lifeExchange controller legal gs sides of
+        case Common.lifeExchange (Resolution.controller resolution) (Resolution.legal resolution) gs sides of
           Just ((this, thisDelta), (that, thatDelta)) -> do
             -- CR 608.2f's bracket: an exchange is ONE action taken on two players --
             -- CR 701.12a's "the entire exchange", which either happens or does not --
@@ -2318,7 +2315,7 @@ exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchang
               thatChange <- Common.changeLifeByDelta settle that thatDelta
               pure
                 ( Foldable.sum
-                    (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
+                    (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == Resolution.controller resolution) && (change < 0)) [(this, thisChange), (that, thatChange)]))
                 )
             tallied lost
           -- CR 701.12a: if the entire exchange can't be completed, no part of it
@@ -2334,8 +2331,8 @@ exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchang
 -- on the battlefield, or a life total CR 119.7-8 forbids reaching, cancels the
 -- whole exchange. data/scenarios/zone-change's cr-701-12 scenarios are the
 -- proof.
-exchangeValues :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeValues.ExchangeValues -> Game.Type.Game ()
-exchangeValues settle resolving source controller legal (ExchangeValues.MkExchangeValues one other duration) = do
+exchangeValues :: Settle.Settle -> Resolution.Resolution -> ExchangeValues.ExchangeValues -> Game.Type.Game ()
+exchangeValues settle resolution (ExchangeValues.MkExchangeValues one other duration) = do
   gs <- State.get
   let single xs = case xs of
         [x] -> Just x
@@ -2344,25 +2341,25 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
       -- when CR 119.7-8 forbid it.
       side value = case value of
         ExchangedValue.LifeTotal ref -> do
-          pid <- single (Slots.playerRefPlayers legal resolving source controller gs ref)
+          pid <- single (Slots.playerRefPlayers resolution gs ref)
           life <- Player.life <$> Map.lookup pid (GameState.players gs)
           pure (life, \new -> if Common.barsLifeChange gs pid (new - life) then Nothing else Just (Monad.void (Common.changeLifeByDelta settle pid (new - life))))
         ExchangedValue.Power ref -> creature ref Projection.powerOf (\new -> SetBasePowerToughness.MkSetBasePowerToughness (Just new) Nothing)
         ExchangedValue.Toughness ref -> creature ref Projection.toughnessOf (SetBasePowerToughness.MkSetBasePowerToughness Nothing . Just)
       creature ref characteristic setting = do
-        oid <- single (Slots.objectRefObjects legal resolving controller source gs ref)
+        oid <- single (Slots.objectRefObjects resolution gs ref)
         Monad.guard (Set.member oid (GameState.battlefield gs))
         Monad.guard (Projection.isCreatureOf oid gs)
         previous <- characteristic oid gs
         pure (previous, Just . setBase oid . setting . Quantity.Type.Literal)
       -- CR 611.2c: the one creature is frozen into the stored effect.
-      setBase oid setting = State.modify' $ \g -> case Expiry.arm (Just resolving) legal controller source duration g of
+      setBase oid setting = State.modify' $ \g -> case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration g of
         Nothing -> g
         Just expiry ->
           let (ts, g1) = Game.freshTimestamp g
               eff =
                 ContinuousEffect.MkContinuousEffect
-                  { ContinuousEffect.source = source,
+                  { ContinuousEffect.source = Resolution.source resolution,
                     ContinuousEffect.timestamp = ts,
                     ContinuousEffect.expiry = expiry,
                     ContinuousEffect.modification = Modification.SetBasePowerToughness setting,
@@ -2390,17 +2387,17 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
 -- to its primary player (Game.heirOnDeparture's road). Asked in APNAP order,
 -- before any life moves. The scenario "CR 810.9d Biorhythm sets each team's
 -- life by the member the team chooses" proves it.
-setLifeTotal :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
-setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+setLifeTotal :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+setLifeTotal settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      named = Slots.playerRefPlayers resolution gs ref
       sharers pid = filter (\x -> Foldable.elem x named) (Game.lifeSharers pid gs)
       pickFor (done, kept) pid
         | Foldable.any (\x -> Foldable.elem x done) (sharers pid) = pure (done, kept)
         | otherwise = do
-            picked <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) (Game.primaryOf gs pid) (filter (\x -> Foldable.elem x (sharers pid)) (Game.apnapOrder gs))
+            picked <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked (Resolution.source resolution)) (Game.primaryOf gs pid) (filter (\x -> Foldable.elem x (sharers pid)) (Game.apnapOrder gs))
             pure (sharers pid <> done, kept <> Maybe.maybeToList picked)
   recipients <- fmap snd (Foldable.foldlM pickFor ([], []) (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)))
   -- CR 608.2f's bracket, the GainLife arm's: one instruction setting several
@@ -2410,7 +2407,7 @@ setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQu
     Foldable.for_ (Map.lookup pid (GameState.players gs)) $ \player ->
       -- An undeterminable total is no instruction, asked per recipient: one
       -- seat's unanswerable count says nothing about the others.
-      Foldable.for_ (Common.evaluateForRecipient viewOf context gs resolving source pid quantity) $ \total ->
+      Foldable.for_ (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity) $ \total ->
         Common.changeLifeByDelta settle pid (total - Player.life player)
 
 -- CR 104.3e: the players the reference names lose the game IMMEDIATELY, as the
@@ -2424,10 +2421,10 @@ setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQu
 -- survivors are filtered in separately (Common.loseGameTogether). A loop's
 -- losers join one such call as its pass ends (Common.poolFor). A player an
 -- effect says can't lose the game is not named.
-loseGame :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
-loseGame resolving source controller legal ref = do
+loseGame :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+loseGame resolution ref = do
   gs <- State.get
-  let named = Set.fromList (filter (\pid -> not (PlayerEffect.precludes GameOutcome.Lose pid gs)) (Slots.playerRefPlayers legal resolving source controller gs ref))
+  let named = Set.fromList (filter (\pid -> not (PlayerEffect.precludes GameOutcome.Lose pid gs)) (Slots.playerRefPlayers resolution gs ref))
   case Scratch.loopPool (GameState.scratch gs) of
     Just (LoopPool.Losers earlier) -> State.modify' (Common.setPool (Just (LoopPool.Losers (Set.union earlier named))))
     _ -> Common.loseGameTogether named
@@ -2442,11 +2439,11 @@ loseGame resolving source controller legal ref = do
 -- the game (CR 104.1). Under a limited one CR 104.3h makes the effect those
 -- opponents LOSING instead: a can't-lose effect stops it and a can't-win one
 -- does not. Only those losses meet a loss replacement (Lich's Mirror's ruling).
-winGame :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
-winGame resolving source controller legal ref = do
+winGame :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+winGame resolution ref = do
   gs <- State.get
   let limited winner = Maybe.isJust (RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) winner)
-      winners = filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers legal resolving source controller gs ref)
+      winners = filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers resolution gs ref)
       losers =
         Set.fromList
           ( do
@@ -2521,14 +2518,14 @@ redistributeLifeTotals settle source controller = do
 -- must not create a speed out of nothing. No cap: nothing in rule 702.179
 -- bounds speed from above, a reading only Synthetic Speed Boost observes
 -- (docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md).
-increaseSpeed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
-increaseSpeed resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+increaseSpeed :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+increaseSpeed resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      revving = Slots.playerRefPlayers legal resolving source controller gs ref
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      revving = Slots.playerRefPlayers resolution gs ref
   Foldable.for_ revving $ \pid ->
-    case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+    case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
       Just n
         | n > 0 ->
             let by :: Natural.Type.Natural
@@ -2544,15 +2541,15 @@ increaseSpeed resolving source controller legal (PlayerQuantity.MkPlayerQuantity
 -- The reference reads the LEGAL slots, as every sibling arm does: CR 608.2b's
 -- filter is judged once against the state resolution BEGAN in, so CR 608.2h's
 -- last known information answers for a permanent an earlier clause moved.
-decreaseSpeed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SpeedDecrease.SpeedDecrease -> Game.Type.Game ()
-decreaseSpeed resolving source controller legal d = do
+decreaseSpeed :: Resolution.Resolution -> SpeedDecrease.SpeedDecrease -> Game.Type.Game ()
+decreaseSpeed resolution d = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      slowing = Slots.playerRefPlayers legal resolving source controller gs (SpeedDecrease.player d)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      slowing = Slots.playerRefPlayers resolution gs (SpeedDecrease.player d)
       atLeast = toInteger (SpeedDecrease.floor d)
   Foldable.for_ slowing $ \pid ->
-    case Common.evaluateForRecipient viewOf context gs resolving source pid (SpeedDecrease.quantity d) of
+    case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid (SpeedDecrease.quantity d) of
       Just n
         | n > 0 ->
             let slower p = p {Player.speed = fmap (\was -> Integer.toNaturalSaturating (max atLeast (toInteger was - n))) (Player.speed p)}
@@ -2567,9 +2564,9 @@ decreaseSpeed resolving source controller legal d = do
 -- anything leave the battlefield. The candidate lists are read off ONE `gs` for
 -- the same reason, the action's where this is one member's part of a loop's
 -- (Common.actionBoard), less what the loop has already sacrificed.
-playerSacrifices :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
-playerSacrifices settle resolving source controller legal edict = do
-  doomed <- pickSacrifices resolving source controller legal edict
+playerSacrifices :: Settle.Settle -> Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
+playerSacrifices settle resolution edict = do
+  doomed <- pickSacrifices resolution edict
   picked <- State.get
   -- CR 101.4's "then the actions happen simultaneously", which its own Example
   -- writes out for this very instruction, so the picks from every seat go to
@@ -2584,35 +2581,35 @@ playerSacrifices settle resolving source controller legal edict = do
   Foldable.for_ (PlayerSacrifices.permanents edict) $ \slot -> do
     after <- State.get
     let sacrificed = Common.sacrificedBetween picked after
-    Monad.unless (Foldable.null sacrificed) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList sacrificed)))
+    Monad.unless (Foldable.null sacrificed) (State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList sacrificed)))
   -- The CARDS those permanents became in a graveyard, Destroy's `buried`: a land
   -- only on the battlefield is no land card there (Eumidian Wastewaker's
   -- ruling).
-  Foldable.for_ (PlayerSacrifices.buried edict) $ \slot -> Common.bindBuried resolving slot moved
+  Foldable.for_ (PlayerSacrifices.buried edict) $ \slot -> Common.bindBuried (Resolution.resolving resolution) slot moved
 
 -- The choices of an edict, made and not acted on: announceDiscard's posture.
-announceSacrifices :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
-announceSacrifices resolving source controller legal edict =
-  pickSacrifices resolving source controller legal edict >>= Foldable.traverse_ (Foldable.traverse_ (State.modify' . Game.deleteObject) . snd)
+announceSacrifices :: Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
+announceSacrifices resolution edict =
+  pickSacrifices resolution edict >>= Foldable.traverse_ (Foldable.traverse_ (State.modify' . Game.deleteObject) . snd)
 
 -- `playerSacrifices`' picks, in APNAP order. Each joins the enclosing loop's
 -- record (Common.recordLoopPick), whose earlier ones the chooser is told of (CR
 -- 101.4b).
-pickSacrifices :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
-pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ selection) = do
-  gs <- Common.actionBoard resolving source
+pickSacrifices :: Resolution.Resolution -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
+pickSacrifices resolution (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ selection) = do
+  gs <- Common.actionBoard (Resolution.resolving resolution) (Resolution.source resolution)
   live <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       -- Every player the reference names and the `who` filter admits, read
       -- once as the effect begins (CR 608.2h), in APNAP order.
-      victims = Common.playersWho viewOf context gs who (Common.apnapPlayersOf players legal resolving source controller gs)
+      victims = Common.playersWho viewOf context gs who (Common.apnapPlayersOf players resolution gs)
       -- `made` is every earlier victim's pick, which CR 101.4b lets a later
       -- victim know.
       pickFor made victim = fmap (made |>) $
         -- Read against the VICTIM: "half the permanents they control" is a
         -- number of the sacrificing player's own.
-        case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
+        case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim quantity of
           Just n
             | n > 0 -> do
                 -- Candidates are what the VICTIM controls, ascending, so both
@@ -2628,8 +2625,8 @@ pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacri
                 -- None this resolution can't cause the victim to sacrifice
                 -- (Tamiyo, Collector of Tales), so where none is left nothing
                 -- is asked and the instruction falls short below.
-                let slots = Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)
-                    candidatesOf kind = Common.stillPresent live . Common.causable CausedAct.Sacrifice victim resolving source controller gs $ Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) kind gs
+                let slots = Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)
+                    candidatesOf kind = Common.stillPresent live . Common.causable CausedAct.Sacrifice victim resolution gs $ Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just (Resolution.source resolution)) kind gs
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     total = Integer.toNaturalSaturating n
@@ -2664,13 +2661,13 @@ pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacri
                         -- anyway. What a loop already took is not drawn again,
                         -- a regression fence.
                         CardSelection.AtRandom -> do
-                          drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Common.stillPresent live (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) kind gs)))
+                          drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Common.stillPresent live (Replacement.sacrificePool (Filter.perspective context) slots victim (Just (Resolution.source resolution)) kind gs)))
                           pure (filter (\oid -> Foldable.elem oid candidates) drawn)
                         CardSelection.ByChoice -> do
                           picked <-
                             if Natural.length candidates <= count
                               then pure (Set.fromList candidates)
-                              else Game.choose (Prompt.ChooseSacrifices decider victim source candidates count (Common.earlierPicks victim live <> fmap (Bifunctor.second Set.fromList) made))
+                              else Game.choose (Prompt.ChooseSacrifices decider victim (Resolution.source resolution) candidates count (Common.earlierPicks victim live <> fmap (Bifunctor.second Set.fromList) made))
                           -- FILTERED AND COMPLETED, not merely filtered: an edict is
                           -- not "may", so an answer naming too few would cheat it, and
                           -- CR 609.3 caps it at "as much as possible". Valid picks are
@@ -2699,21 +2696,21 @@ pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacri
 -- An object vote's listed choices are swept ONCE, as the vote begins, so every
 -- voter chooses from the same list, less what lies outside their own range (CR
 -- 801.5a).
-vote :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Vote.Vote -> Game.Type.Game ()
-vote resolving source controller legal (Vote.MkVote starter choices secret upToOne) = do
+vote :: Resolution.Resolution -> Vote.Vote -> Game.Type.Game ()
+vote resolution (Vote.MkVote starter choices secret upToOne) = do
   gs <- State.get
   let -- Rule 701.38a's "specified player". A reference naming several names the
       -- first in PlayerId order, and one naming nobody falls back to CR 109.5's
       -- "you" -- which is the starter every printing in the pool states anyway.
-      begin = case Slots.playerRefPlayers legal resolving source controller gs starter of
+      begin = case Slots.playerRefPlayers resolution gs starter of
         pid : _ -> pid
-        [] -> controller
+        [] -> Resolution.controller resolution
       -- turnOrderFrom answers the SEATING roster (CR 800.5), so stillPlaying
       -- is what keeps a departed seat from being asked to vote. Within the
       -- controller's range (CR 801.10), every seat for a planar source (CR
       -- 801.18): Parun.PlanechaseSpec's "Prime Minister's Cabinet Room's vote
       -- is cast by a player outside" proves it.
-      voters = filter (\pid -> Foldable.elem pid (Players.table (Plane.rangePerspective source controller gs) gs)) (Game.turnOrderFrom begin gs)
+      voters = filter (\pid -> Foldable.elem pid (Players.table (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) gs)) (Game.turnOrderFrom begin gs)
       -- CR 701.38d: a seat given extra votes casts them ALL here, before the
       -- next seat votes. Each is its own prompt: the votes may go to different
       -- choices or the same one.
@@ -2744,7 +2741,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
         Nothing -> pure Nothing
         Just (sole :| []) | not upToOne -> pure (Just sole)
         Just listed -> do
-          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor chooser gs) voter resolving listed upToOne)
+          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor chooser gs) voter (Resolution.resolving resolution) listed upToOne)
           pure $ case answer of
             Just picked | Foldable.elem picked listed -> Just picked
             _ | upToOne -> Nothing
@@ -2785,7 +2782,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
             (Map.empty, Map.empty)
             (filter (not . Foldable.null . listedFor) voters)
         let chooserOf voter = Map.findWithDefault voter voter choosers
-            offers voter = filter (choosable (Plane.rangePerspective source (chooserOf voter) gs)) (listedFor voter)
+            offers voter = filter (choosable (Plane.rangePerspective (Resolution.source resolution) (chooserOf voter) gs)) (listedFor voter)
             logged voter = do
               picked <- ballotAmong (chooserOf voter) voter (offers voter)
               let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (\x -> Projection.objectSnapshot x gs))
@@ -2799,12 +2796,12 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
     VoteChoices.Objects objects -> do
       let -- CR 109.2 / 109.2a: the battlefield, or the graveyards the text names.
           candidates = case VoteObjects.graveyards objects of
-            Nothing -> Slots.battlefieldMatching legal resolving controller source gs (VoteObjects.filter objects)
-            Just scope -> Common.graveyardCards (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) legal source controller gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
+            Nothing -> Slots.battlefieldMatching resolution gs (VoteObjects.filter objects)
+            Just scope -> Common.graveyardCards (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) (Resolution.legal resolution) (Resolution.source resolution) (Resolution.controller resolution) gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
           -- CR 801.5a: each voter's share of the list is what lies in their
           -- own range as well, a voter left with none casting no ballot (CR
           -- 101.3).
-          candidatesFor voter = filter (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source voter gs)) candidates
+          candidatesFor voter = filter (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective (Resolution.source resolution) voter gs)) candidates
       case candidates of
         -- CR 101.3: an empty list of choices, so nobody votes and nothing is
         -- bound, unless the text lets a seat vote for nothing.
@@ -2823,10 +2820,10 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               -- the slot to read as that member's amount: Trap the
               -- Trespassers' "put that many stun counters on it".
               tallies = Map.fromList (fmap (\oid -> (Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots))) voted)
-          State.modify' (Common.bindObjectsSlot resolving (VoteObjects.slot objects) (Seq.fromList bound))
+          State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) (VoteObjects.slot objects) (Seq.fromList bound))
           Foldable.for_ (VoteObjects.others objects) $ \slot ->
-            State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList (filter (not . flip Foldable.elem winners) voted)))
-          State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger tallies)}) (VoteObjects.slot objects)))
+            State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList (filter (not . flip Foldable.elem winners) voted)))
+          State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger tallies)}) (VoteObjects.slot objects)))
     -- CR 701.38b's words. No sweep and no empty case: the listed choices are
     -- printed on the card, so the list cannot come up empty the way a
     -- sweep can.
@@ -2850,8 +2847,8 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               Monad.guard (chosen == word)
               pure voter
             perVoter = Map.fromList (fmap (\voter -> (Recipient.ToPlayer voter, Natural.length (filter (== voter) votedFor))) voters)
-        State.modify' (Common.bindAmountSlot resolving word (Natural.length votedFor))
-        State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger perVoter)}) word))
+        State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) word (Natural.length votedFor))
+        State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger perVoter)}) word))
     -- CR 701.38b's players: every player still in the game, less the voter for
     -- Mob Verdict's "another player", within the voter's range as well as the
     -- controller's, neither applying to a planar source (CR 801.5a, CR 801.18).
@@ -2863,11 +2860,11 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
     -- write without an act (Resolve.Common.happenedBetween); an unbound slot
     -- reads as the all-zero tally would (Quantity.VotesReceived).
     VoteChoices.Players (VotePlayers.MkVotePlayers another slot) -> do
-      let table = Players.table (Plane.rangePerspective source controller gs) gs
-          candidatesFor voter = filter (\pid -> not (another && pid == voter) && Foldable.elem pid (Players.table (Plane.rangePerspective source voter gs) gs)) table
+      let table = Players.table (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) gs
+          candidatesFor voter = filter (\pid -> not (another && pid == voter) && Foldable.elem pid (Players.table (Plane.rangePerspective (Resolution.source resolution) voter gs) gs)) table
       picks <- fmap (fmap snd) . cast $ fmap BallotChoice.ForPlayer . candidatesFor
       let tally = Map.fromList (fmap (\pid -> (pid, Natural.length (filter (== Just (BallotChoice.ForPlayer pid)) picks))) (Foldable.concatMap candidatesFor voters))
-      Monad.when (Foldable.any Maybe.isJust picks) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toVotes tally))))
+      Monad.when (Foldable.any Maybe.isJust picks) (State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot (Binding.toVotes tally))))
 
 -- CR 608.2d: "you" (CR 109.5) holds the opening bid, then each other bidder in
 -- turn order may top the high bid, round after round, until every seat but the
@@ -2880,14 +2877,14 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
 -- rather than pay it, so a bid past the bidder's life total is legal. Through
 -- Prompt.ChooseNumber with the high bid as its floor (NumberFloor.HighBid); an
 -- answer at or below it declines to top it.
-bid :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bid.Bid -> Game.Type.Game ()
-bid resolving source controller legal (Bid.MkBid opening others highBidSlot highBidderSlot) = do
+bid :: Resolution.Resolution -> Bid.Bid -> Game.Type.Game ()
+bid resolution (Bid.MkBid opening others highBidSlot highBidderSlot) = do
   gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      start = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source opening)
-      named = Slots.playerRefPlayers legal resolving source controller gs others
-      bidders = filter (\pid -> (pid == controller || Foldable.elem pid named) && Foldable.elem pid (Players.table (Plane.rangePerspective source controller gs) gs)) (Game.turnOrderFrom controller gs)
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      start = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) opening)
+      named = Slots.playerRefPlayers resolution gs others
+      bidders = filter (\pid -> (pid == Resolution.controller resolution || Foldable.elem pid named) && Foldable.elem pid (Players.table (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) gs)) (Game.turnOrderFrom (Resolution.controller resolution) gs)
       -- The seats after `holder` in turn order, wrapping, `holder` left out.
       after holder = case List.break (== holder) bidders of
         (before, _ : rest) -> rest <> before
@@ -2897,10 +2894,10 @@ bid resolving source controller legal (Bid.MkBid opening others highBidSlot high
       auction high holder waiting = case waiting of
         [] -> pure (high, holder)
         bidder : rest -> do
-          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor bidder gs) bidder resolving high NumberFloor.HighBid Nothing Set.empty)
+          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor bidder gs) bidder (Resolution.resolving resolution) high NumberFloor.HighBid Nothing Set.empty)
           if answer > high
             then auction answer bidder (after bidder)
             else auction high holder rest
-  (high, winner) <- auction start controller (after controller)
-  State.modify' (Common.bindAmountSlot resolving highBidSlot high)
-  State.modify' (Common.bindPlayerSlot resolving highBidderSlot (Set.singleton winner))
+  (high, winner) <- auction start (Resolution.controller resolution) (after (Resolution.controller resolution))
+  State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) highBidSlot high)
+  State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) highBidderSlot (Set.singleton winner))
