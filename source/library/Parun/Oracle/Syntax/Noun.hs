@@ -517,6 +517,8 @@ qualifiers kind number =
       described =
         [ Grammar.before " with " (CounterWord.borne number),
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@Filter.HasCounters {} -> Just g; _ -> Nothing) (CounterWord.borne number)),
+          Scope.rarely (Grammar.before (case number of Oracle.Filter.Singular -> " that has "; Oracle.Filter.Plural -> " that have ") (CounterWord.borne number)),
+          Scope.rarely (Grammar.before (case number of Oracle.Filter.Singular -> " that doesn't have "; Oracle.Filter.Plural -> " that don't have ") (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@Filter.HasCounters {} -> Just g; _ -> Nothing) (CounterWord.borne number))),
           Grammar.exactly countered Filter.HasCountersOfAnyKind,
           Scope.rarely (Grammar.exactly " with counters on it" Filter.HasCountersOfAnyKind),
           Grammar.before " with power or toughness " eitherMeasure,

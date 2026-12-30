@@ -169,8 +169,10 @@
       "player": "alice",
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$b1"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$b1"
+          ]
         }
       }
     },

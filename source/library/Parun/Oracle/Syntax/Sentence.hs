@@ -45,14 +45,19 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SlotCount as SlotCount
+import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Zone as Zone
@@ -377,10 +382,19 @@ overall g =
                 _ -> q
           fmap ((,) one) (traverse (unscale one) es)
       amount :: Effect -> [Quantity.Quantity]
-      amount = Const.getConst . SharedAmount.amounts (Const.Const . pure)
+      amount e = case e of
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> foldMap (pure . snd) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c))
+        Effect.TakeExtraTurn x -> [TakeExtraTurn.count x]
+        _ -> Const.getConst (SharedAmount.amounts (Const.Const . pure) e)
       unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing, Scope.person = Nothing}
+      -- "For each five counters removed this way".
+      batched =
+        Grammar.embed
+          (\(n, q) -> Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = q, Quotient.divisor = Quantity.Literal n}))
+          (\q -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient _ m (Quantity.Literal n))) -> Just (n, m); _ -> Nothing)
+          (Grammar.both (Grammar.after Number.several " ") (Grammar.after (Count.counting Oracle.Filter.Plural) ", "))
       body = g {Grammar.parse = Grammar.parse g . unnamed, Grammar.render = Grammar.render g . unnamed}
-   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents])) body)
+   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents, batched])) body)
 
 -- | An instruction so many times over, where that is one instruction of as much.
 -- Damage dealt so many times is not.
@@ -390,14 +404,24 @@ scale q e =
         Quantity.Literal 1 -> Just q
         Quantity.Literal k | k > 1 -> Just (Count.times k q)
         _ -> Nothing
-   in Monad.guard (scalable e) *> SharedAmount.amounts times e
+   in case e of
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> do
+          (p, t) <- Count.resized id ((ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), q)
+          Just (Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)})
+        Effect.TakeExtraTurn x -> fmap (\n -> Effect.TakeExtraTurn x {TakeExtraTurn.count = n}) (times (TakeExtraTurn.count x))
+        _ -> Monad.guard (scalable e) *> SharedAmount.amounts times e
 
 unscale :: Quantity.Quantity -> Effect -> Maybe Effect
 unscale q e =
   let once n = case n of
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) m)) | m == q -> Just (Quantity.Literal k)
         _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
-   in Monad.guard (scalable e) *> SharedAmount.amounts once e
+   in case e of
+        Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> do
+          ((p, t), n) <- Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)
+          Monad.guard (n == q) *> Just (Effect.ModifyTarget m {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)})
+        Effect.TakeExtraTurn x -> fmap (\n -> Effect.TakeExtraTurn x {TakeExtraTurn.count = n}) (once (TakeExtraTurn.count x))
+        _ -> Monad.guard (scalable e) *> SharedAmount.amounts once e
 
 scalable :: Effect -> Bool
 scalable e = case e of
