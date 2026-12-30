@@ -61,7 +61,7 @@ violationsIn s registry settings format table main side = fmap (Legality.check t
 beside :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 beside s registry family main conspiring = do
   deck <- deckOf s registry main conspiring
-  pure (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.sideboard = Map.empty, Deck.conspiracies = Deck.sideboard deck})
+  pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.sideboard = Map.empty, Deck.conspiracies = Deck.sideboard deck})
 
 -- The violations a deck raises in a shipped format, by name, in a game not
 -- for ante.
