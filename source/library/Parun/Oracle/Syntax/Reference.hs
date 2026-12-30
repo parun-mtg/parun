@@ -248,6 +248,9 @@ that =
 asWorded :: Grammar SlotName.SlotName
 asWorded =
   let named s = Grammar.choice (Foldable.concatMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.worded s))
+      -- What "it" or "that creature" already is goes by no longer words but where
+      -- a text wants them.
+      unsaid s slot = Maybe.isJust (Scope.wanted s) || Foldable.null (Scope.antecedent s) || not (Scope.antecedent s == [slot] || Scope.creature s == Just slot)
       -- "That spell or ability's controller gains control of that creature".
       kindOf slot s = if slot == Trigger.targetingObject then [Text.pack "object"] else Scope.called s
       -- "Tap target creature. If that land is an Island, that creature doesn't
@@ -258,7 +261,7 @@ asWorded =
         | slot == Trigger.combatDamager = reading slot s
         | slot == Target.becameSlot, Just target <- Scope.creature s, Foldable.elem target (Scope.antecedent s) = reading slot s
         | otherwise = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
-   in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
+   in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Monad.guard (unsaid s slot) *> Grammar.render (named s) s slot}
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
 -- described.
