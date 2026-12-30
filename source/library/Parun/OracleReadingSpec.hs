@@ -2642,6 +2642,70 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "awaken on a permanent" (read_ permanent "When ~ enters, draw a card. Awaken 4\8212{5}{U}") []
     Spec.assertEqWith s "bands with other, not quoted" (read_ permanent "Bands with other legendary creatures.") []
 
+  -- CR 601.2, CR 603.7b, CR 608.2h, CR 611.2, CR 701.6a.
+  Spec.it s "reads what is so of the spells cast this turn" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+    Foldable.traverse_
+      (\text -> inWording permanent {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "Whenever ~ attacks, the next spell you cast this turn costs {1} less to cast.",
+        "{T}: The next instant or sorcery spell you cast this turn costs {X} less to cast, where X is the number of Wizards you control as this ability resolves.",
+        "Whenever ~ attacks, instant and sorcery spells you cast this turn cost {1} less to cast.",
+        "{T}: Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount of life you lost this turn. Activate only as a sorcery.",
+        "{T}: Spells you cast from your graveyard this turn cost {2} less to cast.",
+        "Whenever ~ attacks, spells you cast from exile this turn cost {X} less to cast, where X is the number of Islands you control. Draw X cards.",
+        "When ~ enters, until your next turn, spells your opponents cast cost {1} more to cast.",
+        "When ~ enters, target player draws two cards. Until your next turn, instant, sorcery, and planeswalker spells that player casts cost {2} less to cast.",
+        "{U}, {T}: The next spell you cast this turn can't be countered.",
+        "{T}: Creature spells you cast this turn can't be countered.",
+        "{T}: The next sorcery spell you cast this turn can be cast as though it had flash.",
+        "Whenever ~ attacks, the next instant spell and the next sorcery spell you cast this turn each have cascade.",
+        "Whenever ~ attacks, the next Bird spell and the next Elf spell you cast this turn have undaunted.",
+        "When ~ enters, copy the next instant or sorcery spell you cast this turn when you cast it. You may choose new targets for the copy.",
+        "Creature spells you cast gain offspring {2} as you cast them.",
+        "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them."
+      ]
+    let read_ text = Ability.parse permanent (Text.toLower (Text.pack text))
+        same name one other = do
+          Spec.assertEqWith s name (read_ one) (read_ other)
+          Spec.assertEqWith s (name <> ", read at all") (Foldable.length (read_ one)) 1
+    same "copied as it is cast" "When ~ enters, copy the next artifact spell you cast this turn when you cast it." "When ~ enters, when you next cast an artifact spell this turn, copy that spell."
+    same "have it or gain it" "Creature spells you cast gain offspring {2} as you cast them." "Creature spells you cast have offspring {2}."
+    -- The spell, not the creature named since.
+    same "that spell" "{T}: When you next cast a spell this turn, put X +1/+1 counters on target creature, where X is the mana value of that spell." "{T}: When you next cast a spell this turn, put a number of +1/+1 counters equal to that spell's mana value on target creature."
+    -- Of one spell, and of every one.
+    Spec.assertBool s (read_ "{T}: The next creature spell you cast this turn can't be countered." /= read_ "{T}: Creature spells you cast this turn can't be countered.") "the next and every one alike"
+
+  -- CR 601.2c, CR 601.2i, CR 700.2.
+  Spec.it s "reads what is so as a spell is cast" $ do
+    let spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+        three = " \8226 Draw a card. \8226 You gain 3 life. \8226 Each opponent loses 1 life."
+        two = " \8226 Draw a card. \8226 You gain 3 life."
+    Foldable.traverse_
+      (\text -> inWording spell {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "Return up to X target creatures to their owners' hands, where X is one plus the number of cards named ~ in all graveyards as you cast ~.",
+        "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control as you cast ~.",
+        "Distribute X +1/+1 counters among any number of target creatures you control, where X is the number of creature cards in your graveyard as you cast ~.",
+        "Draw X cards, where X is the number of Islands you control as you cast ~.",
+        "Draw a card for each modified creature you controlled as you cast ~.",
+        "Draw X cards, where X is the greatest power among creatures you controlled as you cast ~.",
+        "Choose one. If you control a Wizard as you cast ~, you may choose two instead." <> three,
+        "Choose one. If there are eight or more permanent cards in your graveyard as you cast ~, choose one or more instead." <> three,
+        "Choose one. If ~ was kicked, choose any number instead." <> three,
+        "Choose one. If you control an artifact and an enchantment as you cast ~, you may choose both instead." <> two,
+        "Choose one. If you control a commander, you may choose both instead." <> two
+      ]
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    -- What a slot holds is worked out as targets are chosen, said or not, and what
+    -- is done is not.
+    Spec.assertEqWith s "targets" (read_ spell "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control as you cast ~.") (read_ spell "~ deals X damage divided as you choose among any number of targets, where X is the number of Mountains you control.")
+    Spec.assertBool s (read_ spell "Draw X cards, where X is the number of Islands you control." /= read_ spell "Draw X cards, where X is the number of Islands you control as you cast ~.") "cards drawn, counted then or now"
+    -- Both are of two, and two of more.
+    Spec.assertEqWith s "both of three" (read_ spell ("Choose one. If you control a Wizard as you cast ~, you may choose both instead." <> three)) []
+    Spec.assertEqWith s "two of two" (read_ spell ("Choose one. If you control a Wizard as you cast ~, you may choose two instead." <> two)) []
+    -- A permanent's ability is not cast.
+    Spec.assertEqWith s "of a permanent" (read_ spell {Scope.permanent = True} "When ~ enters, draw X cards, where X is the number of Islands you control as you cast ~.") []
+
   Spec.it s "reads one-off wordings about combat" $ do
     let creature = Filter.HasCardType CardType.Creature
         permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}

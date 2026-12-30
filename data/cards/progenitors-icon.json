@@ -51,8 +51,7 @@
                         "type": "AffectPlayers",
                         "value": {
                           "duration": {
-                            "type": "UntilUsed",
-                            "value": "nextSpell"
+                            "type": "UntilUsed"
                           },
                           "effect": {
                             "type": "CastAsThoughItHadFlash",
