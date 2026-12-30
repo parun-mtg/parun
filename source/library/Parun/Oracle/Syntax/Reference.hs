@@ -664,7 +664,7 @@ targetCardFrom relation = targetCardIn (ZoneScope.Scoped (PlayerScope.Related re
 -- | A target card in the graveyard of the player "that player" names.
 targetCardOfTheirs :: Oracle.Filter.Number -> Grammar SlotName.SlotName
 targetCardOfTheirs number =
-  let named s = Grammar.choice (foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from that player's graveyard" number]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from that player's graveyard" number]) (Scope.person s) <> foldMap (\slot -> [targetCardIn (ZoneScope.InSlot slot) Nothing " from defending player's graveyard" number]) (Scope.defending s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
 
 -- | A target card in the graveyards given, after which it is "that card".

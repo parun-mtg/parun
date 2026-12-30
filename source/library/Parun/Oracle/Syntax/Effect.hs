@@ -165,6 +165,7 @@ stated =
     Grammar.only Restricting.harmless,
     Offer.offered,
     Offer.lent,
+    Offer.released,
     Grammar.only Restricting.elided,
     Combat.required,
     Combat.elided,
@@ -181,6 +182,8 @@ stated =
     Grammar.only Pile.permitted,
     Offer.viewed,
     Grammar.only (Grammar.before "you may " Offer.casting),
+    Grammar.only Offer.conceded,
+    Pile.tidied,
     Grammar.only Choosing.retype,
     Grammar.only Hand.either_,
     Grammar.only (Move.exiling (Return.move Pile.Allowed)),
@@ -511,7 +514,8 @@ units place =
         (spanning 2 (settled (Paying.gated sentence))) {branched = True},
         (spanning 2 (Paying.prompting modal)) {closing = True},
         (spanning 2 (settled (Sentence.two (asking optional) following))) {branched = True},
-        spanning 2 (settled (Sentence.two Offer.freely (Offer.declined place sentences))),
+        spanning 2 (settled (Offer.spurned place optional sentences)),
+        spanning 3 (settled (Offer.outbid reckoning place optional sentences)),
         (spanning 1 (settled (Grammar.only (Conditional.lining (Grammar.choice [plain, optional]))))) {lined = True},
         (spanning 2 (settled (Conditional.liningBoth (Sentence.two optional (Grammar.choice [following, Grammar.before ". " plain]))))) {lined = True},
         (spanning 2 (Sentence.two taking following)) {branched = True},
@@ -620,8 +624,10 @@ activated =
 ofMana :: Grammar (Modal.Modal Card.Card Ability)
 ofMana =
   let whole = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
+      -- The "or" of an ability this one grants is that one's.
+      unquoted t = Text.concat (fmap snd (filter fst (zip (cycle [True, False]) (Text.splitOn (Text.pack "\"") t))))
       parsing s t = do
-        Monad.guard (Scope.modes s && Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or x {", "} or one mana of the chosen color"])
+        Monad.guard (Scope.modes s && Foldable.any (\w -> Text.isInfixOf (Text.pack w) (unquoted t)) ["} or {", "}, or {", "} or x {", "} or one mana of the chosen color"])
         n <- Attempt.each [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0

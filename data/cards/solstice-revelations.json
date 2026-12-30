@@ -110,9 +110,13 @@
                           }
                         }
                       },
-                      "slot": "mountains"
+                      "slot": "amount"
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "OfferCast",
                     "value": {
@@ -124,7 +128,7 @@
                             "measure": "ManaValue",
                             "operand": {
                               "type": "AmountInSlot",
-                              "value": "mountains"
+                              "value": "amount"
                             }
                           }
                         },
@@ -144,7 +148,11 @@
                         }
                       }
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -152,20 +160,11 @@
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
-                              },
-                              {
-                                "type": "IsInZone",
-                                "value": "Exile"
-                              }
-                            ]
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
                           },
                           "slot": "exiled"
                         }
@@ -173,7 +172,13 @@
                       "zone": "Hand"
                     }
                   }
-                ]
+                ],
+                "ifTaken": {
+                  "type": "NoneTaken",
+                  "value": [
+                    2
+                  ]
+                }
               }
             ]
           }

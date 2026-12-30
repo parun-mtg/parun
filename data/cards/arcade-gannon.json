@@ -99,31 +99,10 @@
             "type": "CastFrom",
             "value": {
               "amount": {
-                "type": "Count",
+                "type": "ObjectCounters",
                 "value": {
-                  "aggregation": {
-                    "type": "Total",
-                    "value": {
-                      "type": "ObjectCounters",
-                      "value": {
-                        "type": "Named",
-                        "value": "quest"
-                      }
-                    }
-                  },
-                  "filter": {
-                    "type": "IsSource"
-                  },
-                  "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
-                  }
+                  "type": "Named",
+                  "value": "quest"
                 }
               },
               "from": {

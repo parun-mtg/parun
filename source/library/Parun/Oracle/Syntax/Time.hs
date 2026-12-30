@@ -11,6 +11,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
@@ -60,7 +61,9 @@ whiles =
         ("for as long as you control " <> name <> " and " <> name <> " remains tapped", while [yours, Filter.IsTapped]),
         ("for as long as " <> name <> " remains on the battlefield", while []),
         -- An event, which phasing out is not (CR 702.26d).
-        ("until " <> name <> " leaves the battlefield", Duration.UntilEvent DurationEvent.SourceLeftBattlefield)
+        ("until " <> name <> " leaves the battlefield", Duration.UntilEvent DurationEvent.SourceLeftBattlefield),
+        -- Said where it was exiled to pay the cost (CR 400.7j).
+        ("until " <> name <> " is cast from exile", Duration.UntilEvent (DurationEvent.BoundCardCast Target.exiledSlot))
       ]
 
 -- | A duration after what it is the duration of.

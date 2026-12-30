@@ -147,7 +147,11 @@
                             "value": 1
                           }
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "BindAmount",
                         "value": {
@@ -185,7 +189,7 @@
                               }
                             }
                           },
-                          "slot": "artifacts"
+                          "slot": "amount"
                         }
                       }
                     ]
@@ -203,21 +207,15 @@
                                 "measure": "ManaValue",
                                 "operand": {
                                   "type": "AmountInSlot",
-                                  "value": "artifacts"
+                                  "value": "amount"
                                 }
                               }
                             },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           }
                         }
                       }
@@ -242,7 +240,7 @@
                     "ifTaken": {
                       "type": "NoneTaken",
                       "value": [
-                        1
+                        2
                       ]
                     }
                   }

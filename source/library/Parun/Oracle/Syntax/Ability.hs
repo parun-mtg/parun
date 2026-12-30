@@ -87,6 +87,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 type Grammar = Reference.Grammar
 
@@ -289,6 +290,8 @@ unqualified =
       own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
       own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,
       own (\a -> case a of Permitted p -> Just p; _ -> Nothing) Permitted Casting.permitted,
+      Grammar.exactly ("you may cast " <> Reference.self <> " from your graveyard, but not from anywhere else.") (Joined [Restricted [CastingRestriction.OnlyFrom Zone.Graveyard], Permitted (CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard))]),
+      Grammar.exactly ("you may cast " <> Reference.self <> " from your graveyard or from exile.") (Joined (fmap (Permitted . CastingPermission.CastFrom . ZonePermission.plain) [Zone.Graveyard, Zone.Exile])),
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) Effect.modal)

@@ -172,6 +172,8 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.Parity as Parity
+import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -3401,6 +3403,95 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "a quotation" (fmap Text.toLower worded) [Text.pack (opened <> "this creature" <> quoted)]
     -- Of the spell, not of the card (CR 709.3a).
     Spec.assertEqWith s "asked of the spell" (fmap (CastOffer.restriction . OfferCast.offer) (offers Scope.empty (fmap Char.toLower shown))) [Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])]
+
+  -- CR 608.2g, CR 118.9, CR 707.12.
+  Spec.it s "reads what follows a spell cast so, or one not cast" $ do
+    let creature = Set.singleton (Filter.HasCardType CardType.Creature)
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = creature}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        until_ = "Exile cards from the top of your library until you exile a nonland card. "
+        top = "Exile the top card of your library. "
+        life = " If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Exile the top six cards of your library. You may cast up to two sorcery spells from among them without paying their mana costs. Put the exiled cards not cast this way on the bottom of your library in a random order.",
+        "Exile the top four cards of your library. You may cast instant and sorcery spells with mana value 3 or less from among them without paying their mana costs. Then put all cards exiled this way that weren't cast into your graveyard.",
+        "Target opponent exiles cards from the top of their library until they exile a nonland card. You may cast that card without paying its mana cost. Then put the exiled cards that weren't cast this way on the bottom of that library in a random order.",
+        "Target opponent exiles cards from the top of their library until they exile a nonland card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order.",
+        "Reveal cards from the top of your library until you reveal a nonland card. You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order.",
+        "Counter target instant or sorcery spell. Its controller reveals cards from the top of their library until they reveal an instant or sorcery card. That player may cast that card without paying its mana cost. Then the player shuffles.",
+        until_ <> "You may cast that card without paying its mana cost if the spell's mana value is less than the number of Mountains you control. If you don't cast that card this way, put it into your hand.",
+        until_ <> "You may cast that card without paying its mana cost if the spell's mana value is 3 or less. Otherwise, put it into your hand.",
+        top <> "You may cast that card without paying its mana cost if its mana value is odd. If you don't cast it, draw a card.",
+        top <> "Create a Treasure token. Then you may cast the exiled card without paying its mana cost. If you don't cast it this way, you may cast it this turn.",
+        "Look at the top five cards of your library. Exile one of them face down and put the rest on the bottom of your library in a random order. You may cast the exiled card without paying its mana cost if it's an instant spell. If you don't, put that card into your hand.",
+        "Reveal the top card of your library. If it's a creature card, you may cast it without paying its mana cost. If you don't cast it, put it on the bottom of your library.",
+        "You may cast a creature spell from your hand without paying its mana cost. If you don't, you may put a land card from your hand onto the battlefield.",
+        "Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost.",
+        "You may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.",
+        "You may cast up to two instant and/or sorcery spells with total mana value 6 or less from your graveyard and/or hand without paying their mana costs. If those spells would be put into your graveyard, exile them instead.",
+        "You may cast an artifact, instant, or sorcery spell from your graveyard. If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.",
+        "Exile target instant or sorcery card from an opponent's graveyard. You may cast it this turn, and mana of any type can be spent to cast that spell. If that spell would be put into a graveyard, exile it instead.",
+        "Target opponent exiles the top three cards of their library. You may play those cards this turn." <> life,
+        "Target opponent exiles the top three cards of their library. You may play those cards this turn. If you cast a spell this way, mana of any type can be spent to cast it.",
+        "Exile the top card of each opponent's library. Until end of turn, you may cast spells from among those exiled cards, and you may spend mana as though it were mana of any color to cast those spells.",
+        "Exile target instant or sorcery card from a graveyard. Copy that card three times. You may cast the copies without paying their mana costs.",
+        "Exile target instant or sorcery card from a graveyard. Copy that card X times, where X is the number of creatures you control. You may cast the copies without paying their mana costs."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "You may play lands and cast spells from the top of your library." <> life,
+        "You may play lands and cast spells from among cards in your graveyard you've surveilled this turn." <> life,
+        "Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn.",
+        "Once during each of your turns, you may cast an artifact spell from your graveyard. If you cast a spell this way, that artifact enters tapped.",
+        "Once during each of your turns, you may cast an artifact spell from your graveyard with mana value less than or equal to the number of quest counters on ~.",
+        "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost.",
+        "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on ~.",
+        "Once each turn, you may play a card from exile with a collection counter on it if it was exiled by an ability you controlled, and you may spend mana as though it were mana of any color to cast it.",
+        "You may cast noncreature spells from the top of your library. If you cast a spell this way, you may cast it as though it had flash.",
+        "During your turn, you may cast cards exiled with ~ and you may cast them as though they had flash. Mana of any type can be spent to cast those spells.",
+        "You may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend mana from snow sources as though it were mana of any color to cast those spells.",
+        "You may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.",
+        "You may play lands and cast spells from among cards you own in exile with croak counters on them.",
+        "You may play cards you don't own with stash counters on them from exile, and mana of any type can be spent to cast those spells.",
+        "You may cast ~ from your graveyard, but not from anywhere else.",
+        "You may cast ~ from your graveyard or from exile.",
+        "{X}, {T}: Copy the exiled card. You may cast the copy without paying its mana cost. X is the mana value of the exiled card.",
+        "{2}, Exile ~ from your hand: Target land gains \"{T}: Add {B}, {R}, or {G}\" until ~ is cast from exile. You may cast ~ for as long as it remains exiled.",
+        "When ~ dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+        "Whenever ~ attacks, exile up to one target instant or sorcery card from defending player's graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost.",
+        "Whenever ~ attacks, until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library." <> life,
+        "Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard. If that spell would be put into your graveyard, exile it instead. Do this only once each turn."
+      ]
+    -- A number worked out for the offer is a clause of its own, or the offer would
+    -- have been carried out with nothing cast.
+    let clausesOf text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          mode <- Foldable.toList (Modal.modes m)
+          [Foldable.toList (Mode.clauses mode)]
+        untaken = fmap (Maybe.mapMaybe Clause.ifTaken) . clausesOf
+        none = IfTaken.NoneTaken . NonEmpty.singleton . ClauseIndex.MkClauseIndex
+    Spec.assertEqWith s "after a number" (untaken (until_ <> "You may cast that card without paying its mana cost if the spell's mana value is less than the number of Mountains you control. If you don't, put that card into your hand.")) [[none 2]]
+    Spec.assertEqWith s "after none" (untaken (until_ <> "You may cast that card without paying its mana cost if that spell's mana value is 8 or less. If you don't, put that card into your hand.")) [[none 1]]
+    -- Of the card, not of the half cast (CR 709.4b).
+    let offered text = do
+          clauses <- clausesOf text
+          Effect.OfferCast o <- Foldable.concatMap (Foldable.toList . Clause.effects) clauses
+          [(fmap (\r -> case r of ObjectRef.EachCardFromAmong e -> Just (EachCardFromAmong.filter e); _ -> Nothing) (OfferCast.ref o), CastOffer.restriction (OfferCast.offer o))]
+    Spec.assertEqWith s "asked of the card" (offered (top <> "You may cast that card without paying its mana cost if its mana value is odd.")) [(Just (Just (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed Parity.Odd))), Nothing)]
+    -- Declined, the offer was not taken, though the spell's exile was arranged.
+    Spec.assertEqWith
+      s
+      "do this"
+      ( do
+          t <- Maybe.mapMaybe (\a -> case a of Ability.Triggered t -> Just t; _ -> Nothing) (Ability.parse permanent (Text.pack "whenever ~ attacks, you may cast target instant card from your graveyard. if that spell would be put into your graveyard, exile it instead. do this only once each turn."))
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          pure (fmap (Foldable.length . Clause.effects) (Foldable.toList (Mode.clauses mode)))
+      )
+      [[1, 1]]
+    Spec.assertEqWith s "if you don't, of an exile too" (untaken "You may cast target instant card from your graveyard. If that spell would be put into your graveyard, exile it instead. If you don't, draw a card.") []
+    -- "Otherwise" is of what is asked of the spell, and nothing is asked here.
+    Spec.assertEqWith s "nothing asked" (untaken (until_ <> "You may cast that card without paying its mana cost. Otherwise, put it into your hand.")) []
 
   -- CR 603.1, CR 603.2.
   Spec.it s "reads what a trigger watches for" $ do

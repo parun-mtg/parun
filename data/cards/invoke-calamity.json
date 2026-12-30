@@ -81,7 +81,16 @@
                             }
                           },
                           {
-                            "type": "EachCardInYourHand"
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "scope": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
+                                }
+                              },
+                              "zone": "Hand"
+                            }
                           }
                         ]
                       },
@@ -104,7 +113,7 @@
                           }
                         }
                       },
-                      "slot": "spells"
+                      "slot": "spell"
                     }
                   },
                   {
@@ -120,7 +129,7 @@
                           "matching": {
                             "whatObject": {
                               "type": "IsBound",
-                              "value": "spells"
+                              "value": "spell"
                             },
                             "whenDestination": "Graveyard"
                           }
@@ -129,20 +138,9 @@
                       "origin": "Other",
                       "uses": "Unlimited"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      },
-                      "zone": "Exile"
-                    }
+                    "type": "ExileThisSpell"
                   }
                 ]
               }
