@@ -654,6 +654,49 @@ spec s registry =
             found <- judged name others change
             Spec.assertEqWith s what found [expected]
 
+        Spec.it s "the search bot in its own upkeep or draw step passes rather than put Tiger Claws on its Horned Troll or regenerate it, and has the Claws on the battlefield by the end of the turn, flat or by an information-set tree" $ do
+          let budget method = PlayOptions.budget {SearchBudget.method = method}
+          Foldable.for_ [BeginningStep.Upkeep, BeginningStep.DrawStep] $ \step -> do
+            asked <- beginning s registry step ["Tiger Claws"] ("Horned Troll" : replicate 3 "Forest")
+            case Asked.prompt asked of
+              Prompt.ChooseAction _ _ menu -> Spec.assertEqWith s "the Claws and the regeneration offered by the rules" (Foldable.length (filter isCast menu), Foldable.length (filter isActivation menu)) (1, 1)
+              _ -> Spec.assertFailure s "no priority decision"
+            Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+              taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
+              Spec.assertEqWith s ("a pass in every seed, " <> show (step, method)) taken (Action.Pass <$ taken)
+              Monad.when (step == BeginningStep.Upkeep) $ do
+                played <- traverse (alicesTurn s "Tiger Claws" (budget method) (Asked.game asked)) [1, 2]
+                Spec.assertEqWith s ("the Claws on the battlefield, three lands tapped, in every seed, " <> show method) played (Just (True, 3) <$ played)
+
+        Spec.it s "an action in its player's own upkeep or draw step is premature where their main phase would offer it, unless waiting would lose it something" $ do
+          let judged step hand permanents change = do
+                asked <- beginning s registry step hand permanents
+                pure $ case Asked.prompt asked of
+                  Prompt.ChooseAction _ pid menu -> fmap (Search.premature pid (change (Asked.game asked))) (filter (\action -> isCast action || isActivation action) menu)
+                  _ -> []
+              turned f gs = gs {GameState.turn = f (GameState.turn gs)}
+              green = Mana.MkMana [ManaUnit.plain (ManaType.Colored Color.Green)]
+              upkeep = BeginningStep.Upkeep
+              draw = BeginningStep.DrawStep
+              table =
+                [ ("Shock in the upkeep", upkeep, ["Shock"], ["Mountain"], id, True),
+                  ("Shock in the draw step", draw, ["Shock"], ["Mountain"], id, True),
+                  ("Shock in Bob's upkeep", upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.activePlayer = S.bob}), False),
+                  ("Shock in the main phase", upkeep, ["Shock"], ["Mountain"], turned (\turn -> turn {TurnRegisters.phase = Phase.PrecombatMain}), False),
+                  ("CR 405.1 Shock, an object on the stack", upkeep, ["Shock"], ["Mountain"], \gs -> turned (\turn -> turn {TurnRegisters.stack = take 1 (Set.toList (GameState.battlefield gs))}) gs, False),
+                  ("CR 500.5 Shock, mana in the pool", upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.manaPool = Map.singleton S.alice green}, False),
+                  ("CR 104.3c Shock in the upkeep, no card to draw", upkeep, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, False),
+                  ("Shock in the draw step, no card left", draw, ["Shock"], ["Mountain"], \gs -> gs {GameState.library = Map.insert S.alice Seq.empty (GameState.library gs)}, True),
+                  ("CR 701.19a Horned Troll", upkeep, [], ["Horned Troll", "Forest"], id, True),
+                  ("CR 701.23a Worldly Tutor before the draw", upkeep, ["Worldly Tutor"], ["Forest"], id, False),
+                  ("Worldly Tutor after it", draw, ["Worldly Tutor"], ["Forest"], id, True),
+                  ("CR 701.22a Crystal Ball before the draw", upkeep, [], ["Crystal Ball", "Forest"], id, False),
+                  ("CR 602.5b Augur il-Vec, only in the upkeep", upkeep, [], ["Augur il-Vec"], id, False)
+                ]
+          Foldable.for_ table $ \(what, step, hand, permanents, change, expected) -> do
+            found <- judged step hand permanents change
+            Spec.assertEqWith s what found [expected]
+
         Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
           asked <- ownSpellOnStack s registry
           Foldable.for_
@@ -1365,6 +1408,17 @@ besideAttackers s registry permanent others creatures = do
       alice = (S.battlefield S.alice (S.settled "hers" permanent : fmap S.cardSetup others)) {Seat.library = library}
       bob = (S.battlefield S.bob (zipWith (\i name -> S.settled ("his" <> show i) name) [1 :: Int ..] creatures)) {Seat.library = library}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.bob (Phase.Beginning BeginningStep.DrawStep))
+  alicesPriority s gs
+
+-- Alice's priority decision in this step of her own turn, these cards in her
+-- hand and these permanents hers, untapped and settled, Bob with a Grizzly
+-- Bears.
+beginning :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> BeginningStep.BeginningStep -> [String] -> [String] -> m (Asked.Asked GameState.GameState Action.Action)
+beginning s registry step hand permanents = do
+  let library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))
+      alice = (S.battlefield S.alice (zipWith (\i name -> S.settled ("hers" <> show i) name) [1 :: Int ..] permanents)) {Seat.hand = Seq.fromList (fmap S.cardSetup hand), Seat.library = library}
+      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.library = library}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice (Phase.Beginning step))
   alicesPriority s gs
 
 -- The search bot's budget unless told otherwise, by `method`, with finals.

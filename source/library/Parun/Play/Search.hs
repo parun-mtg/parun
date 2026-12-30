@@ -25,6 +25,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
@@ -64,6 +65,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card
@@ -1359,30 +1361,62 @@ exposes pid gs action = case action of
 -- | The actions of a priority menu worth searching: all but CR 605.3a's mana
 -- abilities activated at priority, which a payment activates as it needs
 -- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana), a
--- 'premature' pump and an ability activated for nothing 'again' this turn,
+-- 'premature' action and an ability activated for nothing 'again' this turn,
 -- which nothing would stop being activated forever.
 options :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
-options pid gs = filter $ \action -> case action of
-  Action.ActivateManaAbility {} -> False
-  Action.PayLifeForMana {} -> False
-  -- CR 733.2a: a shortcut only does what the bot can choose itself.
-  Action.RepeatPass -> False
-  Action.PassAhead -> False
-  Action.Activate oid ability
-    | premature pid gs action -> False
-    | again gs action -> costly pid oid ability gs
-  _ -> True
+options pid gs =
+  let early = premature pid gs
+   in filter $ \action -> case action of
+        Action.ActivateManaAbility {} -> False
+        Action.PayLifeForMana {} -> False
+        -- CR 733.2a: a shortcut only does what the bot can choose itself.
+        Action.RepeatPass -> False
+        Action.PassAhead -> False
+        _ | early action -> False
+        Action.Activate oid ability | again gs action -> costly pid oid ability gs
+        _ -> True
+
+-- | Whether an action would do as well later: nothing is on the stack to
+-- answer, no mana is in `pid`'s pool to lose (CR 500.5), and it 'idles' or is
+-- 'hasty'.
+premature :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+premature pid gs =
+  let calm =
+        Foldable.null (TurnRegisters.stack (GameState.turn gs))
+          && Foldable.all (Foldable.null . Mana.unwrap) (Map.lookup pid (GameState.manaPool gs))
+      rushed = hasty pid gs
+   in \action -> calm && (idles gs action || rushed action)
+
+-- | Whether an action casts a spell or activates an ability in `pid`'s own
+-- upkeep or draw step that their main phase would offer as well. The upkeep's
+-- last chance before the draw (CR 504.1) stands: any action with no card left
+-- to draw (CR 104.3c), and one that 'Polarity.arranges' a library. Left to the
+-- playouts it ties with waiting but for luck, playing the turn out alike.
+-- Parun.SearchSpec's Tiger Claws is the proof.
+hasty :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+hasty pid gs =
+  let turn = GameState.turn gs
+      before = TurnRegisters.phase turn == Phase.Beginning BeginningStep.Upkeep
+      drawn = TurnRegisters.phase turn == Phase.Beginning BeginningStep.DrawStep
+      decked = Foldable.null (Map.findWithDefault mempty pid (GameState.library gs))
+      early = TurnRegisters.activePlayer turn == pid && (drawn || (before && not decked))
+      -- Shared by every action judged: a menu is dear.
+      later = fst (Engine.Action.legalMenu pid gs {GameState.turn = turn {TurnRegisters.phase = Phase.PrecombatMain}})
+      waits effects action = not (before && Foldable.any Polarity.arranges effects) && Foldable.elem action later
+   in \action ->
+        early && case action of
+          Action.Cast oid _ _ -> waits (foldMap (Engine.Modal.allEffects . Face.spell) (Engine.Game.faceOf oid gs)) action
+          Action.Activate _ ability -> waits (Engine.Modal.allEffects (ActivatedAbility.modal ability)) action
+          _ -> False
 
 -- | Whether an action pays mana alone to pump until end of turn (CR 514.2) a
 -- creature neither attacking nor blocking, which it could as well do once the
--- creature is: nothing on the stack to answer, no mana in `pid`'s pool to
--- lose (CR 500.5), and no restriction (CR 602.5b) but a count of activations.
--- A pump of anything but its source waits for any creature to attack or
--- block. Left to the playouts it wins by scaring off an attack
--- ('Tactics.attackers') that waiting would punish. Parun.SearchSpec's
--- Weaselback Redcap is the proof.
-premature :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
-premature pid gs action = case action of
+-- creature is: no restriction (CR 602.5b) but a count of activations. A pump
+-- of anything but its source waits for any creature to attack or block. Left
+-- to the playouts it wins by scaring off an attack ('Tactics.attackers') that
+-- waiting would punish. Parun.SearchSpec's Weaselback Redcap is the proof.
+idles :: GameState.GameState -> Action.Action -> Bool
+idles gs action = case action of
   Action.Activate oid ability ->
     let cost = ActivatedAbility.cost ability
         combat = TurnRegisters.combat (GameState.turn gs)
@@ -1396,9 +1430,7 @@ premature pid gs action = case action of
           ActivationRestriction.TimesEachTurn _ -> True
           ActivationRestriction.TimesEver _ -> True
           _ -> False
-     in Foldable.null (TurnRegisters.stack (GameState.turn gs))
-          && Foldable.all (Foldable.null . Mana.unwrap) (Map.lookup pid (GameState.manaPool gs))
-          && Foldable.null (Cost.components cost)
+     in Foldable.null (Cost.components cost)
           && Foldable.all counted (ActivatedAbility.restrictions ability)
           && not (Foldable.null effects)
           && Foldable.all waits effects
