@@ -73,7 +73,6 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
@@ -154,6 +153,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.ReselectedAttack as ReselectedAttack
@@ -173,7 +173,6 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -1267,7 +1266,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           else Foldable.for_ shuffled (Event.shuffleLibraryExcept leftOut)
         placed <- case Common.putsOnTop destination of
           Just beneath -> do
-            onTop <- Foldable.concat <$> traverse (\oid -> Foldable.toList <$> Event.changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty) (reverse arrivals)
+            onTop <- Foldable.concat <$> traverse (\oid -> Foldable.toList <$> Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Library) {Relocation.position = LibraryPosition.Top}) (reverse arrivals)
             owners <- State.gets (\gs -> ListUtils.nubOrd (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) onTop))
             Foldable.for_ owners (\owner -> Common.arrangeInLibrary (Just owner) onTop Nothing (Nothing, owner))
             -- CR 401.7: Long-Term Plans' "third from the top", sunk from the

@@ -417,7 +417,7 @@ offerMiracleReveal pid drawn = do
 --
 -- The `cause` is what a later rule asks about the reveal (see RevealCause): CR
 -- 702.94a's "this way" from the draw funnel's miracle window, CR 708.9's
--- departure from changeZoneAttaching and Parun.Engine.Departure.objectsLeaveWith,
+-- departure from changeZoneWithCause and Parun.Engine.Departure.objectsLeaveWith,
 -- and Ordinary from every other caller.
 --
 -- CR 708.12 does NOT move this read: it governs what a revealing ability READS,

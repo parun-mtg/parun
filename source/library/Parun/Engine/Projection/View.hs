@@ -2365,7 +2365,7 @@ baseCharacteristics printed oid gs = case printed of
 --
 -- CR 719.4 is not re-asked here. Object.prototyped is stamped only as the card
 -- is cast (stampPrototyped below) and survives only the
--- stack-to-battlefield move (Parun.Engine.Event.Core.changeZoneAttaching), so a
+-- stack-to-battlefield move (Parun.Engine.Event.Core.changeZoneWithCause), so a
 -- prototype card in every other zone answers False and keeps its printed
 -- characteristics, which is rule 719.4's sentence exactly.
 --

@@ -845,7 +845,7 @@ loyaltyRemoved :: SlotName.SlotName
 loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 
 -- CR 400.7d: the part of a spell's binding environment the permanent it becomes
--- keeps. Parun.Engine.Event.Core.changeZoneAttaching writes it onto the
+-- keeps. Parun.Engine.Event.Core.changeZoneWithCause writes it onto the
 -- permanent, and Parun.Engine.Event.Trigger stamps triggeredRecord below onto
 -- every ability that permanent triggers.
 --

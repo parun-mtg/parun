@@ -85,7 +85,6 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
@@ -123,7 +122,6 @@ import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
@@ -189,6 +187,7 @@ import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RepeatPicks as RepeatPicks
@@ -637,7 +636,13 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
             Just pid -> take 1 (Game.zoneMembers Zone.Library pid before) == [oid]
             Nothing -> False
           move card left to seed =
-            Event.changeZoneAttaching settle (Just before) Set.empty card to (if atTop left then LibraryPosition.Top else LibraryPosition.Bottom) seed TapState.Untapped Map.empty (if to == Zone.Battlefield then Just controller else Nothing) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+            Event.changeZoneWithCause settle Nothing $
+              (Relocation.plain card to)
+                { Relocation.position = if atTop left then LibraryPosition.Top else LibraryPosition.Bottom,
+                  Relocation.asOf = Just before,
+                  Relocation.host = seed,
+                  Relocation.under = if to == Zone.Battlefield then Just controller else Nothing
+                }
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
       case ListUtils.nubOrd others of
         [b]

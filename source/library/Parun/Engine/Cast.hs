@@ -28,6 +28,7 @@ import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Event
 import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Leave as Event
@@ -77,6 +78,7 @@ import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastAs as CastAs
 import qualified Parun.Types.CastDoor as CastDoor
 import qualified Parun.Types.CastFromZone as CastFromZone
@@ -171,6 +173,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RevealCause as RevealCause
@@ -2299,7 +2302,7 @@ restrictionMet pid oid gs restriction =
 -- The GATE's writer, and only the gate's: `castable` and
 -- `castableWhileSearching` stamp a state they only READ. The CR 400.7
 -- incarnation on the stack is stamped by the CR 601.2a move itself
--- (Event.changeZoneShowing), from the same `name`.
+-- (Event.changeZoneCasting), from the same `name`.
 --
 -- NOT a simulation of CR 601.2a's move: CR 709.3a and CR 716.3a judge the
 -- chosen half before it. So no object is minted (CR 400.7), no CR 616.1
@@ -3464,10 +3467,12 @@ playLandAs settle offered asCopy pid oid mName = do
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Just Set.empty}})
   -- CR 400.11: a stand-in for a card outside the game left no zone, so its
   -- card is brought in rather than moved (Event.playFromOutside).
+  --
+  -- CarryOver.Played follows installLandEntry's row onto the arriving land.
   moved <-
     if Map.member oid (GameState.outsideFinds before)
       then Event.playFromOutside settle pid oid mName
-      else Event.changeZoneShowing settle (Just pid) oid Zone.Battlefield mName
+      else Event.changeZoneWithCause settle Nothing (Relocation.plain oid Zone.Battlefield) {Relocation.under = Just pid, Relocation.shown = mName, Relocation.carrying = CarryOver.Played}
   -- CR 707.2: a card played as a copy is that copy on the battlefield, and
   -- stops being one as it leaves (CR 400.7). A move CR 616.1 cancelled left
   -- it in the hand, played as nothing, so it is no copy there.
@@ -5119,7 +5124,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (foldMap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
-                  -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s
+                  -- Parun.Engine.Event.Core.changeZoneWithCause, `Object.paidCosts`'s
                   -- route exactly. Rule 702.150a's compleated is the one reader.
                   State.modify' (\st -> st {GameState.objects = Map.adjust (\o -> o {Object.phyrexianLifePaid = phyrexianLifePaid}) sid (GameState.objects st)})
                   -- CR 601.2c: `bestowedGs` is the post-move board, so a

@@ -76,14 +76,14 @@ offerCommandZone zc = do
         CommandZoneDecision.Leaves -> (zc, [])
         CommandZoneDecision.Returns -> case Commander.commandZoneComponents (ZoneChange.departed zc) gs of
           -- CR 614.6: the modified event is what happens, so the destination is
-          -- rewritten rather than the card being moved twice. changeZoneAttaching
+          -- rewritten rather than the card being moved twice. changeZoneWithCause
           -- places it under Object.owner, which is rule 903.9b's "its owner" for a
           -- stolen commander too.
           [] -> (zc {ZoneChange.to = Zone.Command}, [])
           -- CR 903.9c: a melded or merged commander with a component that is no
           -- commander does NOT go to the command zone whole, so the event's
           -- destination is left as it was and only the named components split
-          -- off, in changeZoneAttaching, where CR 713.8's own split places one
+          -- off, in changeZoneWithCause, where CR 713.8's own split places one
           -- object per component.
           --
           -- Reported by PRINTING because no component exists yet at this point

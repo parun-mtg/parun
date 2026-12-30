@@ -6,7 +6,6 @@ module Parun.Engine.Event.Meld where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
-import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Carry as Carry
@@ -21,7 +20,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.EntryRefusal as EntryRefusal
@@ -36,6 +34,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
@@ -120,7 +119,7 @@ meld settle controller victims resultCard tapState = do
       State.modify' (Game.restampStickers newId)
       -- Alchemy's "perpetually", the ARRIVAL direction of what perpetuate does
       -- at every other zone change. This is the one road that mints an
-      -- incarnation outside changeZoneAttaching, so the call is made by hand
+      -- incarnation outside changeZoneWithCause, so the call is made by hand
       -- here. No rule of the CR names the word; the melded permanent is the CR
       -- 400.7 new object each card became, which such an effect follows across
       -- (Parun.Types.Duration's Perpetual).
@@ -153,7 +152,7 @@ meld settle controller victims resultCard tapState = do
               }
           asOf <- State.get
           Record.simultaneously . Foldable.for_ melding $ \(oid, _) ->
-            Core.changeZoneAttaching settle (Just asOf) Set.empty oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+            Core.changeZoneWithCause settle Nothing (Relocation.plain oid zone) {Relocation.position = end, Relocation.asOf = Just asOf}
           Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Library.shuffleForEntry owner))
           pure Nothing
         -- CR 101.2 / 614.17d: a "can't enter" effect (Bad Wolf Bay's chaos)

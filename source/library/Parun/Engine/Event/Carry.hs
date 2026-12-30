@@ -71,7 +71,7 @@ arrangeComponents pid dest components =
 -- SPELL's. Only Affected.TheseObjects, the one arm a resolution effect stores
 -- (CR 611.2c); the dynamic arms are re-derived each projection.
 --
--- Called INSIDE changeZoneAttaching, before the CR 614.1c entry loop and only
+-- Called INSIDE changeZoneWithCause, before the CR 614.1c entry loop and only
 -- where the settled destination is the battlefield; Parun.Types.CarryOver says
 -- whether the move is one of CR 400.7's exceptions.
 --

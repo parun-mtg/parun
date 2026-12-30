@@ -6609,7 +6609,7 @@ offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [
 -- slot, which reads this instance's promise off the permanent's
 -- ObjectChoices.players. Rule 702.174a's cost wrote that field on the SPELL and
 -- CR 400.7d carries it to the permanent
--- (Parun.Engine.Event.Core.changeZoneAttaching), so the seat survives a move
+-- (Parun.Engine.Event.Core.changeZoneWithCause), so the seat survives a move
 -- that clears the spell's bindings.
 --
 -- One per instance, `ordinal` naming it in both the intervening "if" and the

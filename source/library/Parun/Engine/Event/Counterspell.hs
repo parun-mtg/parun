@@ -19,10 +19,8 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaRider as ManaRider
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Countering as Countering
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -32,9 +30,9 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 
 -- The single countering funnel (CR 701.6a).
@@ -173,7 +171,7 @@ counterOne settle before destination counterer source controller oid = do
           then pure Nothing
           else do
             (zone, position) <- destination
-            moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+            moved <- Core.changeZoneWithCause settle Nothing (Relocation.plain oid zone) {Relocation.position = position, Relocation.under = Just controller}
             if Seq.null moved
               then pure Nothing
               else do

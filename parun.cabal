@@ -4020,6 +4020,7 @@ library
     Parun.Types.Regenerability
     Parun.Types.Regenerated
     Parun.Types.Reinforce
+    Parun.Types.Relocation
     Parun.Types.Removal
     Parun.Types.RemovalCount
     Parun.Types.RemovalIs

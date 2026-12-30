@@ -65,7 +65,6 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
-import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -75,6 +74,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
@@ -465,7 +465,16 @@ resolveCardBacked runSubgame oid rest printingId = do
             -- re-keys it onto the permanent before CR 614.12's entry loop reads
             -- it.
             State.modify' (carryGrants oid)
-            arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False False CarryOver.Carried False Seq.empty
+            arrivals <-
+              Event.changeZoneWithCause (Resolve.settleWith runSubgame) Nothing $
+                (Relocation.plain oid Zone.Battlefield)
+                  { Relocation.host = seed,
+                    Relocation.tapped = maybe TapState.Untapped EntryRiders.tapped sneak,
+                    Relocation.under = Just controller,
+                    Relocation.shown = entering,
+                    Relocation.facing = facing,
+                    Relocation.carrying = CarryOver.Carried
+                  }
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> Foldable.foldr settlePromises g arrivals)
             State.modify' (\g -> Foldable.foldr settleEvoke g arrivals)
@@ -542,7 +551,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                         else
                           -- CR 303.4: an Aura ENTERS attached, so the target is
                           -- seeded into the new incarnation rather than written
-                          -- after the move (see Event.changeZoneAttaching).
+                          -- after the move (see Event.changeZoneWithCause).
                           --
                           -- CR 303.4i / 608.3e: a target that can't be
                           -- enchanted is still legal (CR 608.2b), so the spell

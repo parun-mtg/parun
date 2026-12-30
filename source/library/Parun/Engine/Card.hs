@@ -1067,7 +1067,7 @@ nextFace mName card =
 -- answers the half that survives the move onto the battlefield. A double-faced
 -- permanent then shows it; a Room spends it on an unlocked DESIGNATION (CR
 -- 709.5d), hasSharedTypeLine telling the two apart in
--- Parun.Engine.Event.Core.changeZoneAttaching.
+-- Parun.Engine.Event.Core.changeZoneWithCause.
 --
 -- Nothing for every layout neither rule names: the resolving spell becomes a
 -- new object (CR 400.7), and dropping the face is what gives a split card its
@@ -1078,7 +1078,7 @@ enteringFace card shown = case Card.layout card of
   Layout.Normal -> Nothing
   Layout.Split -> Nothing
   -- CR 709.5d: the half the spell showed has to survive the move.
-  -- Parun.Engine.Event.Core.changeZoneAttaching spends it on
+  -- Parun.Engine.Event.Core.changeZoneWithCause spends it on
   -- Object.unlockedHalves rather than on Object.face, gated by
   -- hasSharedTypeLine below, since a Room shows both halves at once (CR
   -- 709.5c).
