@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -39,6 +41,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -279,6 +282,16 @@ joined may g =
             (ts, after) <- written s cs
             pure (Prose.listing "and" ts, after)
         }
+
+-- | A quoted ability saying what the power and toughness of what has it are,
+-- which defines no characteristic unless a copy effect grants it (CR 604.3a).
+measuring :: (Maybe Quantity.Quantity, Maybe Quantity.Quantity) -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
+measuring (p, t) = StaticAbility.MkStaticAbility {StaticAbility.affected = Affected.Matching Filter.IsSource, StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing, StaticAbility.characteristicDefining = False, StaticAbility.modifications = Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = p, SetBasePowerToughness.toughness = t} :| []}
+
+measured :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card) -> Maybe (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
+measured a = case StaticAbility.modifications a of
+  Modification.SetBasePowerToughness b :| [] -> Monad.mfilter ((== a) . measuring) (Just (SetBasePowerToughness.power b, SetBasePowerToughness.toughness b))
+  _ -> Nothing
 
 -- | A description after a verb, with its article: "a 3/3 Elemental creature with
 -- haste that's still a land", "artifact creatures". Given how a quoted ability is

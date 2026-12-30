@@ -9,6 +9,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -28,6 +29,7 @@ import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Overload as Overload
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -52,6 +54,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
@@ -62,6 +65,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
@@ -74,6 +78,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -113,6 +118,8 @@ data Ability
     Enchant TargetSlot.TargetSlot
   | -- | What a spell does as it resolves (CR 113.3a).
     Spell (Modal.Modal Card.Card Effect.Ability)
+  | -- | The same of a spell each of whose modes has a cost of its own (CR 700.2h).
+    Priced [Cost.Type.Cost Keyword.Keyword] (Modal.Modal Card.Card Effect.Ability)
   | -- | CR 113.3b.
     Activated (ActivatedAbility.ActivatedAbility Card.Card Effect.Ability)
   | -- | CR 113.3c.
@@ -313,8 +320,16 @@ unqualified =
       Grammar.exactly ("you may cast " <> Reference.self <> " from your graveyard or from exile.") (Joined (fmap (Permitted . CastingPermission.CastFrom . ZonePermission.plain) [Zone.Graveyard, Zone.Exile])),
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
-      Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) Effect.modal)
+      Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
+      Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
+
+-- | What a face's spell does, with the costs of its modes where each has one.
+spelling :: Face.Face Card.Card -> Ability
+spelling f =
+  let costs = Face.modeCosts f
+      every = fmap ModeIndex.MkModeIndex (List.genericTake (Foldable.length (Modal.modes (Face.spell f))) [0 ..])
+   in if Map.null costs || Map.keys costs /= every then Spell (Face.spell f) else Priced (Map.elems costs) (Face.spell f)
 
 -- | "If ~ is in your opening hand, you may begin the game with it on the
 -- battlefield" (CR 103.6a), and "you may reveal ~ from your opening hand. If you

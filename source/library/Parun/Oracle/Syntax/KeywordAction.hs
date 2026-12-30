@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -68,6 +69,8 @@ type Grammar = Grammar.Grammar Scope.Scope
 stack :: Grammar Effect
 stack =
   let spell = Reference.inSlot (Grammar.choice [Reference.targetSpellThat Retargeting.aims, Retargeting.targetAbility, Retargeting.targetEither Retargeting.aims, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Reference.asWorded])
+      -- "Each spell you don't control" (CR 109.2b).
+      everySpell = Grammar.embed ObjectRef.EachSpell (\r -> case r of ObjectRef.EachSpell f -> Just f; _ -> Nothing) (Grammar.before "each " (Noun.filtered Reference.spellHeld))
       -- "If that spell is countered this way, exile it instead of putting it into
       -- its owner's graveyard" (CR 701.6a).
       going =
@@ -93,7 +96,7 @@ stack =
         Grammar.embed
           (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
           (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
-          (Grammar.before "counter " (Grammar.both spell going))
+          (Grammar.before "counter " (Grammar.both (Grammar.choice [spell, everySpell]) going))
 
 -- | "For each kind of counter on target permanent, put another counter of that
 -- kind on it or remove one from it" (CR 122.1).
