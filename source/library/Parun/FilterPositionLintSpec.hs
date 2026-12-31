@@ -87,6 +87,7 @@ import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.Behold as Behold
+import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
@@ -470,7 +471,8 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's, Effect.LoseLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
--- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
+-- Effect.ChooseQuality's choosers, an Effect.BindPlayers's players, a "may"'s
+-- deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -495,6 +497,11 @@ strayTogethers face =
               Effect.Discard (Discard.These these) <- CardSpec.surveyedAuthoredEffects face
               ObjectRef.RandomCard random <- [TheseDiscard.cards these]
               pure (count (Codec.encode PlayerRef.Codec.codec (RandomCard.player random)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.BindPlayers bound <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (BindPlayers.players bound)))
           )
         - Foldable.sum
           ( do
@@ -770,7 +777,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
-  Filter.Type.NameHasLetter {} -> False
+  Filter.Type.NameContains {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -3283,6 +3290,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cabal Therapist", 1), -- Cabal Therapy's discard, in a reflexive ability
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
+        ("Denied!", 1), -- its clause gate, over the hand revealed
         ("Lost Legacy", 1), -- its own search
         ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
@@ -3777,6 +3785,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
+        ("Team Spirit", 1), -- its modification's object, relative to the targeted player
         ("Concussive Bolt", 1), -- its metalcraft prohibition's stored class, Mark for Death's shape
         ("Flame Wave", 1), -- its damage's object
         ("Chandra Nalaar", 1), -- its -8, Flame Wave's sentence
@@ -4356,7 +4365,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Archangel of Strife", 2), ("Beckoning Will-o'-Wisp", 1), ("Bitter Feud", 2), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Crown of Doom", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
+    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Creepy Crawler", 1), ("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4583,6 +4592,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
         ("Robe of Stars", 1), -- "equipped creature phases out", an Effect.PhaseOut's ObjectRef
         ("Loose in the Park", 1), -- the ObjectRef of what becomes a copy
+        ("Luxior, Ignited", 2), -- "equipped creature gets ... and gains", each grant's ObjectRef
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
@@ -6342,9 +6352,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- either-or's choosers or a "may"'s deciders, asked once per seat
   -- (Resolve.Common.apnapDecidersOf). Another reader may act once per naming,
   -- as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a search's searchers, a payer, a quality's choosers, players bound for a later instruction, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a search's searchers, a payer, a quality's choosers, players bound for a later instruction, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6382,6 +6392,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     waker <- S.printingOf s registry "Eumidian Wastewaker"
     let waking = CardSpec.survey (S.combinedFace waker)
     Spec.assertEqWith s "Eumidian Wastewaker's choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") waking, strayTogethers waking) (2, 0)
+    life <- S.printingOf s registry "Get a Life"
+    let trading = CardSpec.survey (S.combinedFace life)
+    Spec.assertEqWith s "Get a Life's pairs are passed" (CardSpec.surveyedAtoms (Text.pack "Together") trading, strayTogethers trading) (1, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

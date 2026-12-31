@@ -1,0 +1,440 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Bat"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Bird"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Cat"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Dragon"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Faerie"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Fox"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Frog"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Imp"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Lizard"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Spider"
+                                      },
+                                      {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "NameContains",
+                                            "value": "Familiar"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Green"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Bat"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Bird"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Cat"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Dragon"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Faerie"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Fox"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Frog"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Imp"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Lizard"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Spider"
+                                      },
+                                      {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "NameContains",
+                                            "value": "Familiar"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Chea, Friend to Maybe Too Many",
+      "oracleText": "Familiar spells you cast have flash. (Bats, Birds, Cats, Dragons, Faeries, Foxes, Frogs, Imps, Lizards, and Spiders are familiars, as well as any creature with \"Familiar\" in its name.)\n{T}: Add X {G} and each opponent loses X life, where X is the number of familiars you control.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CastAsThoughItHadFlash",
+            "value": {
+              "matching": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "HasSubtype",
+                    "value": "Bat"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Bird"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Cat"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Dragon"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Faerie"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Fox"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Frog"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Imp"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Lizard"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Spider"
+                  },
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "NameContains",
+                        "value": "Familiar"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingOffBattlefield",
+            "value": {
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "WasCastFrom"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  },
+                  {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Bat"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Bird"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Cat"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Dragon"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Faerie"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Fox"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Frog"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Imp"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Lizard"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Spider"
+                      },
+                      {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          {
+                            "type": "NameContains",
+                            "value": "Familiar"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Flash"
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Wizard"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -1019,7 +1019,9 @@ wounded :: Grammar (Affected.Affected, [Either Modification Rule])
 wounded =
   let make who = (who, [Right (Waived RuleWaiver.CleanupDamage)])
       match (who, said) = Monad.guard (said == [Right (Waived RuleWaiver.CleanupDamage)]) *> Just who
-   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
+      -- After "as long as ~ is on the battlefield".
+      it = Scope.rarely (Grammar.exactly "it" (Affected.Matching Filter.IsSource))
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice (it : fmap subject [Oracle.Filter.Singular, Oracle.Filter.Plural])) " during cleanup steps"))
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the
@@ -1828,7 +1830,9 @@ chosenCounters =
         _ -> Nothing
       -- Card data keeps no order of them.
       either_ g = g {Grammar.render = \s ks -> Foldable.concatMap (Grammar.render g s) (List.permutations ks)}
-   in Grammar.partial make match (Grammar.after (either_ (Grammar.listed "or" Syntax.Cost.tallied)) " on it")
+      -- "A +1/+1, first strike, or vigilance counter on it".
+      single = Grammar.partial (Just . fmap ((,) (Quantity.Literal 1))) (traverse (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind)) (Grammar.before "a " (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " counter"))
+   in Grammar.partial make match (Grammar.after (either_ (Grammar.choice [Grammar.listed "or" Syntax.Cost.tallied, single])) " on it")
 
 -- | "Two different counters on it from among menace, deathtouch, and lifelink".
 variousCounters :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
@@ -2016,7 +2020,18 @@ arrivals =
           ]
       make ((zones, gate), r) = r {PrintedReplacement.functionsFrom = zones, PrintedReplacement.condition = gate}
       match r = ((PrintedReplacement.functionsFrom r, PrintedReplacement.condition r), r {PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.condition = Nothing})
-   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming])
+   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming, mirroring])
+
+-- | "For each kind of counter on ~, each other Dinosaur you control enters with a
+-- counter of that kind on it" (CR 614.1d).
+mirroring :: Grammar Replacement
+mirroring =
+  let make f = arriving f (EntryRewrite.WithCounterOfEachKind Filter.IsSource)
+      match r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e -> Just (EntryR.matching e)
+        _ -> Nothing
+      each = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching) (Reference.every "each " Oracle.Filter.Singular)
+   in Reference.forgetting (Grammar.embed make match (Grammar.before ("for each kind of counter on " <> Reference.self <> ", ") (Grammar.after each " enters with a counter of that kind on it")))
 
 -- | "If a creature you control would enter while you control an attacking
 -- creature, instead it enters tapped and attacking" (CR 614.1a, CR 508.4).
@@ -2092,8 +2107,14 @@ entrant =
         Effect.Replace r | ReplacementEffect.EntryR x <- Replace.effect r -> Just (EntryR.rewrite x)
         _ -> Nothing
       cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.word "that creature enters with ")
+      -- "An additional +1/+1 counter, trample counter, and vigilance counter".
+      various =
+        Grammar.partial
+          (\kinds -> Monad.guard (Foldable.length kinds > 1 && Set.size (Set.fromList kinds) == Foldable.length kinds) *> Just (EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.fromList (fmap (flip (,) (Quantity.Literal 1)) kinds)))))
+          (\r -> case r of EntryRewrite.WithCounters c | held <- WithCounters.counters c, Map.size held > 1, Foldable.all (== Quantity.Literal 1) held -> Just (Map.keys held); _ -> Nothing)
+          (Grammar.before "an additional " (Grammar.after (Grammar.listed "and" (Grammar.after CounterWord.counterKind " counter")) " on it"))
    in Grammar.partial (Just . make . snd) (\e -> Monad.mfilter ((== e) . make) (match e) >>= \r -> Just ((), r)) $
-        Grammar.both cast (Count.defining (const id) (const Nothing) (ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied])))
+        Grammar.both cast (Count.defining (const id) (const Nothing) (Grammar.choice [ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied]), various]))
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
 -- "a +1/+1 counter on it for each creature you control", "a number of +1/+1

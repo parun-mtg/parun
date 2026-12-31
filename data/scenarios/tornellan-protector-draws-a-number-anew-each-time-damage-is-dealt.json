@@ -1,0 +1,26 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "Upkeep",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Tornellan Protector", "label": "protector", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m0"}, {"card": "Mountain", "label": "m1"}], "hand": [{"card": "Lightning Bolt", "label": "b0"}, {"card": "Lightning Bolt", "label": "b1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 615.1a: Tornellan Protector prevents X of each Lightning Bolt to alice, X drawn from 1 to 3 for each",
+  "note": "Randomness answers 1, then 2, so 2 and then 1 get through. A number fixed as the ability resolves would let 4 through, or 2.",
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": {"Activate": {"object": "$protector", "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$b0", "mana": ["$m0", null], "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 3}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$b1", "mana": ["$m1"], "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 3}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 2}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 17}}}
+  ]
+}

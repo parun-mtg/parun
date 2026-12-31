@@ -232,7 +232,7 @@ applyInertly candidate rewrite event = do
     -- CR 615.10. A CR 615.5 rider printed beside it rides the CANDIDATE.
     DamageRewrite.PreventAllBut _ -> pure ()
     -- CR 702.64a.
-    DamageRewrite.PreventUpTo _ _ -> pure ()
+    DamageRewrite.PreventUpTo {} -> pure ()
     DamageRewrite.PreventHalf _ -> pure ()
     -- CR 615.5's rider rides on the CANDIDATE, not the rewrite, so `loop` queues
     -- it.

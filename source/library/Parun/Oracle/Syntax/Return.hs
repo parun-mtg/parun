@@ -18,10 +18,12 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
@@ -373,16 +375,23 @@ garbed g =
         Effect.MoveToZone m
           | MoveToZone.zone m == Zone.Battlefield,
             Foldable.null (EntryRiders.characteristics (MoveToZone.riders m)) ->
-              Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues), Modification.CreatureSubtype ChangeMode.InAddition kind]}})
+              Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList ((Monad.guard (not (Foldable.null hues)) *> [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues)]) <> [Modification.CreatureSubtype ChangeMode.InAddition kind])}})
         _ -> Nothing
       match e = case e of
-        Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((), (Set.toList hues, kind)))
+        Effect.MoveToZone m | Just worn <- dress (Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m))) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((), worn))
+        _ -> Nothing
+      dress ms = case ms of
+        [Modification.CreatureSubtype ChangeMode.InAddition kind] -> Just ([], kind)
+        [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind] -> Just (Set.toList hues, kind)
         _ -> Nothing
       subject = Grammar.choice [Grammar.word "that creature is ", Scope.rarely (Grammar.word "it's "), Scope.rarely (Grammar.word "each of those creatures is ")]
       kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
-      described = Grammar.both (Grammar.before "a " (Grammar.after (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))) " ")) (Grammar.after kinds " in addition to its other colors and types")
+      articled = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Prose.article w <> Text.pack " " <> w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      plainly = Grammar.partial (\kind -> Just ([], kind)) (\(hues, kind) -> Monad.guard (Foldable.null hues) *> Just kind) (Grammar.after articled " in addition to its other types")
+      described = Grammar.choice [plainly, hued]
+      hued = Grammar.both (Grammar.before "a " (Grammar.after (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))) " ")) (Grammar.after kinds " in addition to its other colors and types")
       dressed = Grammar.partial make match (Grammar.both g (Grammar.before ". " (Grammar.both subject described)))
-   in Grammar.choice [Grammar.mentioning " in addition to its other colors and types" dressed, g]
+   in Grammar.choice [Grammar.mentioning " in addition to its other " dressed, g]
 
 -- | "Each player exiles all creature cards from their graveyard, then sacrifices
 -- all creatures they control, then puts all cards they exiled this way onto the
@@ -778,3 +787,19 @@ putting r =
         -- Permanents that player controls.
         ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []
+
+-- | "Put those cards onto the battlefield under your control. They're black Zombies
+-- in addition to their other colors and types and they gain decayed", which they
+-- are and have as they enter (CR 611.2e).
+arrayed :: Grammar Effect -> Grammar Effect
+arrayed g =
+  let make (e, ((hues, kind), k)) = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues), Modification.CreatureSubtype ChangeMode.InAddition kind, Modification.GainKeyword k]}}
+        _ -> e
+      match e = case e of
+        Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind, Modification.GainKeyword k] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((Set.toList hues, kind), k))
+        _ -> Nothing
+      color = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Oracle.Filter.pluralOf w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      worn = Grammar.both (Grammar.both (Grammar.after (Grammar.listed "and" color) " ") (Grammar.after kinds " in addition to their other colors and types and they gain ")) Syntax.Keyword.keyword
+   in Grammar.choice [Grammar.mentioning " in addition to their other colors and types" (Grammar.embed make match (Grammar.both g (Grammar.before ". they're " worn))), g]

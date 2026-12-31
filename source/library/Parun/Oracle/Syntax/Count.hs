@@ -175,6 +175,8 @@ objects number =
           -- "Creatures that player controls with flying".
           Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both permanents (Noun.qualifiers Noun.Permanent number))),
           buried,
+          -- CR 702.62b.
+          Grammar.embed (members Zone.Exile anyone) (Just . Count.filter) (Grammar.exactly (case number of Oracle.Filter.Singular -> "suspended card you own"; Oracle.Filter.Plural -> "suspended cards you own") Reference.suspendedOfYours),
           -- "Card in your hand with mana value 4 or greater".
           Scope.rarely (Grammar.partial (uncurry trailing) trailed (Grammar.both buried (Noun.qualifiers Noun.Card number))),
           -- "Cards in all graveyards with the same name as that spell".
@@ -243,6 +245,7 @@ pile =
             bound (Reference.they "their"),
             bound (Reference.possessed Reference.thatPlayer),
             bound (Reference.possessed Reference.targetPlayer),
+            bound (Reference.possessed Reference.defender),
             Reference.possessed Reference.choosing,
             Reference.possessed Reference.holder,
             Reference.chosenTheir,
@@ -381,7 +384,15 @@ owning =
       match q = case q of
         Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus _ (Quantity.Count c))) -> Monad.guard (make (Count.filter c) == q) *> Just (Count.filter c)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own in exile and in your graveyard")
+      cards = Noun.phrase Noun.Card Oracle.Filter.Plural
+      both_ = " you own in exile and in your graveyard"
+      -- What is said of them after where they are.
+      trailing =
+        Grammar.partial
+          (\(fs, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (make (Noun.conjunction (filter (/= Filter.And []) fs <> qs))))
+          (fmap (List.partition (\f -> not (Noun.isQualifier f || Oracle.Filter.isDisjunction f)) . Noun.conjuncts) . match)
+          (Grammar.both (Grammar.after cards both_) (Noun.qualifiers Noun.Card Oracle.Filter.Plural))
+   in Grammar.choice [Grammar.embed make match (Grammar.after (Noun.filtered cards) both_), Grammar.mentioning both_ trailing]
 
 -- | "The highest life total among all players" (CR 119).
 extreme :: Grammar Quantity.Quantity
@@ -655,15 +666,20 @@ counters noun =
           Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Reference.lastKnown (Grammar.choice [Reference.pronoun "it", Reference.that]))))
         ]
 
--- | "Experience counters you have", "poison counter your opponents have" (CR
--- 122.1).
+-- | "Experience counters you have", "poison counters that player has", "poison
+-- counter your opponents have" (CR 122.1).
 playerCounters :: String -> Grammar Quantity.Quantity
 playerCounters noun =
   let tally who kind = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally who (Just kind))
       together kind = Quantity.Count (Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (tally PlayerRef.Candidate kind)})
+      ofPerson kind word_ =
+        Grammar.embed
+          (flip tally kind . PlayerRef.InSlot)
+          (\q -> case q of Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.InSlot slot) (Just k)) | k == kind -> Just slot; _ -> Nothing)
+          (Grammar.before (word_ <> " ") (Grammar.after Reference.thatPlayer " has"))
       each kind =
         let word_ = Text.unpack (Oracle.Cost.playerCounterWord kind) <> noun
-         in [Grammar.exactly (word_ <> " you have") (tally Reference.you kind), Grammar.exactly (word_ <> " your opponents have") (together kind)]
+         in [Grammar.exactly (word_ <> " you have") (tally Reference.you kind), ofPerson kind word_, Grammar.exactly (word_ <> " your opponents have") (together kind)]
    in Grammar.choice (Foldable.concatMap each [minBound .. maxBound])
 
 -- | "Nonland card revealed this way" (CR 701.20a).
@@ -762,7 +778,14 @@ halvedOf g =
   Grammar.embed
     (\((q, a), rounding) -> (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}), a))
     (\(q, a) -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just ((n, a), rounding); _ -> Nothing)
-    (Grammar.both g (Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]))
+    (Grammar.both g rounded)
+
+-- | ", rounded up", or nothing where 'Scope.rounding' has it.
+rounded :: Grammar Rounding.Rounding
+rounded =
+  let said = Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]
+      way s = maybe said (Grammar.exactly "") (Scope.rounding s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (way s) s t, Grammar.render = \s r -> Grammar.render (way s) s r}
 
 -- | "Half X cards, rounded down", given the noun.
 halfX :: String -> Grammar Quantity.Quantity
@@ -822,6 +845,7 @@ term =
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
           Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
           Grammar.before "the total number of " owning,
+          Scope.rarely (Grammar.before "the number of " owning),
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
           Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" (commanded [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),

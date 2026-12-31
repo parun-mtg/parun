@@ -85,24 +85,29 @@ offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subty
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
 -- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
--- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Cephalid and Nautilid
--- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
--- Cloud (Barry's Land), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa,
--- Duchess of Dice's token), Duck (Personal Decoy), Elves (Elvish
--- Impersonators), Fan (The Sphere's token), Gorilla (Gorilla Tactics' token),
--- Key (Corrupted Key), Note (Saheeli, Poet's Muse's token), Pigeon (New
--- Coopenna), Shrimp (Auspicious Aquarium's list) and planar types (Mojave
--- Desert). An object printed with one keeps it, but no enumeration of a family
--- reaches it.
+-- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
+-- Baller), Brainiac (Painiac), Cephalid and Nautilid (Khod, Etlan Shiis Envoy),
+-- Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow
+-- (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of
+-- Dice's token), Duck (Personal Decoy), Elves (Elvish Impersonators), Fan (The
+-- Sphere's token), Gorilla (Gorilla Tactics' token), Gunk (Fludge, Gunk
+-- Guardian's card), Key (Corrupted Key), Luxior (Luxior, Ignited), Naga (Hish of
+-- the Snake Cult's text), Note (Saheeli, Poet's Muse's token), Pigeon (New
+-- Coopenna), Shrimp (Auspicious Aquarium's list), You (Liliana's Undead Minion)
+-- and planar types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
     [ Subtype.Alicorn,
+      Subtype.Armored,
+      Subtype.Athlete,
       Subtype.Brainiac,
       Subtype.Cephalid,
       Subtype.Chicken,
       Subtype.Clamfolk,
       Subtype.Cloud,
+      Subtype.Cow,
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
@@ -110,12 +115,16 @@ printedOnly =
       Subtype.Elves,
       Subtype.Fan,
       Subtype.Gorilla,
+      Subtype.Gunk,
       Subtype.Key,
+      Subtype.Luxior,
+      Subtype.Naga,
       Subtype.Nautilid,
       Subtype.Note,
       Subtype.Pigeon,
       Subtype.Pony,
       Subtype.Shrimp,
+      Subtype.You,
       Subtype.Amsterdam,
       Subtype.Atlanta,
       Subtype.BlindEternities,
@@ -291,6 +300,7 @@ correlatedCardTypes subtype
       Subtype.Liliana -> Set.singleton CardType.Planeswalker
       Subtype.Lolth -> Set.singleton CardType.Planeswalker
       Subtype.Lukka -> Set.singleton CardType.Planeswalker
+      Subtype.Luxior -> Set.singleton CardType.Planeswalker
       Subtype.Minsc -> Set.singleton CardType.Planeswalker
       Subtype.Mordenkainen -> Set.singleton CardType.Planeswalker
       Subtype.Nahiri -> Set.singleton CardType.Planeswalker
@@ -331,6 +341,7 @@ correlatedCardTypes subtype
       Subtype.Xenagos -> Set.singleton CardType.Planeswalker
       Subtype.Yanggu -> Set.singleton CardType.Planeswalker
       Subtype.Yanling -> Set.singleton CardType.Planeswalker
+      Subtype.You -> Set.singleton CardType.Planeswalker
       Subtype.Zariel -> Set.singleton CardType.Planeswalker
       -- CR 205.3n's planar types.
       Subtype.TheAbyss -> Set.singleton CardType.Plane
@@ -440,6 +451,7 @@ correlatedCardTypes subtype
       -- CR 205.3k: instants and sorceries SHARE the spell types.
       Subtype.Adventure -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Arcane -> Set.fromList [CardType.Instant, CardType.Sorcery]
+      Subtype.Gunk -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Lesson -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Omen -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Trap -> Set.fromList [CardType.Instant, CardType.Sorcery]

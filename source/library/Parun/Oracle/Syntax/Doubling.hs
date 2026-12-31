@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
@@ -75,7 +76,11 @@ counters =
         Effect.ForEach f | [Effect.PutCounters p] <- Foldable.toList (ForEach.body f) -> Just (PutCounters.kind p, ForEach.ref f)
         _ -> Nothing
       on = Grammar.before "the number of " . Grammar.both (Grammar.after CounterWord.counterKind " counters on ")
-   in Grammar.choice [Grammar.embed make match (on bearer), Grammar.embed (uncurry apiece) match (on (Reference.inSlot Reference.laden))]
+   in Grammar.choice [Grammar.embed make match (on bearer), Grammar.embed (uncurry apiece) match (on (Reference.inSlot (Grammar.choice [Reference.laden, several])))]
+
+-- | Several objects named already, one at a time.
+several :: Grammar SlotName.SlotName
+several = Grammar.choice [Reference.pronouns "each of them", Reference.pronouns "each of those creatures", Scope.rarely (Reference.pronouns "those creatures")]
 
 putting :: CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef -> Effect
 putting kind n ref =
@@ -96,11 +101,11 @@ putting kind n ref =
 everyKind :: Grammar Effect
 everyKind =
   let more slot = Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot, PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot slot, PutCountersFrom.putter = Nothing}
-      apiece slot = Effect.ForEach ForEach.MkForEach {ForEach.ref = ObjectRef.InSlot slot, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+      apiece ref = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
    in Grammar.before "the number of each kind of counter on " $
         Grammar.choice
           [ Grammar.embed more (\e -> case e of Effect.PutCountersFrom p -> Just (PutCountersFrom.from p); _ -> Nothing) (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
-            Grammar.embed apiece (\e -> case e of Effect.ForEach f | ObjectRef.InSlot slot <- ForEach.ref f -> Just slot; _ -> Nothing) (Reference.targetPermanent Oracle.Filter.Plural)
+            Grammar.embed apiece (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "each " Oracle.Filter.Singular])
           ]
 
 -- | "Target creature's power until end of turn", "the power and toughness of each

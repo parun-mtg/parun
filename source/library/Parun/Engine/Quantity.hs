@@ -15,6 +15,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Card as Card.Engine
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Commander as Commander
@@ -79,6 +80,7 @@ import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -112,6 +114,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.Player as Player
@@ -535,6 +538,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PlayedWholePool ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.all (\pid -> maybe False (not . Player.leftCardsOut) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
+        -- CR 400.11a's sideboard and, in a subgame, CR 730.4's main-game cards,
+        -- a face-down one being nameless there
+        -- (docs/decisions/how-a-subgames-wish-sees-a-face-down-main-game-object.md).
+        Quantity.NamedOutsideTheGame name ref -> case playersOf ref of
+          Nothing -> Nothing
+          Just pids ->
+            let named printing = maybe False (Set.member name . Card.Engine.combinedNames) (Game.cardOfPrinting printing gs)
+                pooled pid = Map.elems (Map.filterWithKey (\printing _ -> named printing) (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))))
+                outer = Map.filter (\entry -> Foldable.elem (OutsideObject.owner entry) pids && OutsideObject.facing entry == Facing.FaceUp && named (OutsideObject.printing entry)) (GameState.outsideObjects gs)
+             in Just (toInteger (Foldable.sum (foldMap pooled pids)) + toInteger (Map.size outer))
         -- CR 102.1: a disjunction over the named seats.
         Quantity.IsActivePlayer ref -> case playersOf ref of
           Nothing -> Nothing
@@ -696,12 +709,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 607.2e: what the reader's own pair noted (CR 607.5), Nothing where
         -- it noted nothing (CR 607.5a).
         Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs) of
-          Just (Noted.NotedNumber n) -> Just n
+          Just (Noted.NotedNumbers latest _) -> latest
           _ -> Nothing
         -- CR 607.1 / 109.5: the running total for the one player named, so a
         -- new controller reads none of what the old one lost.
         Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Game.noteUnder (Count.readerAcquisition context x gs) x gs)) of
-          (Just [pid], Just (Noted.NotedTally tally)) -> Map.lookup pid tally
+          (Just [pid], Just (Noted.NotedNumbers _ tally)) -> Map.lookup pid tally
           _ -> Nothing
         -- CR 607.2e / 607.5: only what the ability the source has now noted,
         -- so a permanent that becomes a copy again starts over.
@@ -1571,6 +1584,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.OnEventTeam {} -> False
   Quantity.IsStartingPlayer _ -> False
   Quantity.PlayedWholePool _ -> False
+  Quantity.NamedOutsideTheGame {} -> False
   Quantity.IsActivePlayer _ -> False
   Quantity.TurnsBegun {} -> False
   Quantity.TurnIs _ -> False

@@ -10,23 +10,11 @@
               "value": "sacrificeCount"
             },
             "whichPermanents": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Land"
-                  }
-                },
-                {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                }
-              ]
+              "type": "Not",
+              "value": {
+                "type": "HasCardType",
+                "value": "Land"
+              }
             }
           }
         }
@@ -108,7 +96,11 @@
                             "value": "self"
                           }
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "ForEachNumber",
                         "value": {
@@ -175,7 +167,7 @@
                               "value": "Opponent"
                             }
                           },
-                          "slot": "blight",
+                          "slot": "number",
                           "upTo": {
                             "type": "ObjectCounters",
                             "value": {

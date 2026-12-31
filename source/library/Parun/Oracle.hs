@@ -210,10 +210,10 @@ scopeOf face =
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names or
-      -- the "and" of those of several things.
+      -- the "and" or comma of those of several things.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
-        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "])))
+        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "]) <> (Monad.guard (tells ["cards named "]) *> [", ", ", and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
@@ -390,7 +390,7 @@ passagesBy named face =
         ts -> ts
       apart t =
         not (Foldable.null (Ability.keywords t))
-          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "starting intensity ", "affinity", "flashback", "forecast", "suspend", "when you cast ~", "{"]
+          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["a deck can have ", "as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "starting intensity ", "affinity", "flashback", "forecast", "suspend", "when you cast ~", "{"]
           -- "Whenever ... this turn" is a delayed trigger, the spell's own.
           || (Text.isPrefixOf (Text.pack "when") t && not (Foldable.any (\time -> Text.isInfixOf (Text.pack time) t) ["this turn", "this combat"]))
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
@@ -671,7 +671,7 @@ describedBy heard named =
       counting = do
         c@(Syntax.Cost.Paid [paid]) <- additionalCosts face
         r <- CastingCosts.costReductions (Face.castingCosts face)
-        Monad.guard (Foldable.any (\(slot, _) -> CostReduction.perEach r == Quantity.InSlot slot) (Syntax.Cost.numbering paid))
+        Monad.guard (Foldable.elem (CostReduction.perEach r) (fmap snd (Scope.tallies (Syntax.Cost.numbered_ [paid] (Syntax.Cost.removals [paid] Scope.empty)))))
         [(c, r)]
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.

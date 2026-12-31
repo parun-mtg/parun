@@ -116,6 +116,8 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -125,6 +127,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cloak as Cloak
@@ -535,6 +538,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.OnEventTeam {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
+  Quantity.Type.NamedOutsideTheGame {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
   Quantity.Type.PlayerCounters {} -> False
@@ -910,7 +914,7 @@ engineMintedDamage rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling is the same kind of printed amount, and rule 702.64a is
   -- the rulebook rather than a card, so nothing here is baked either.
-  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventUpTo {} -> False
   -- Gisela, Blade of Goldnight prints hers.
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
@@ -1157,8 +1161,9 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- Damage.alsoDealt reach a row without going through it, so a rider, a
 -- non-preventing rewrite or a counter removal would apply unasked; and
 -- Replacement.askAllocation and Replacement.allocations divide a countdown or a
--- counter supply as a shield nobody may decline. Battletide Alchemist is the
--- pool's optional row.
+-- counter supply as a shield nobody may decline, a ceiling spanning recipients
+-- or sources likewise; and a random ceiling is drawn before anyone is asked
+-- (Replacement.drawCeilings). Battletide Alchemist is the pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional _) ->
@@ -1166,7 +1171,7 @@ optionalDamageOffends replacement = case replacement of
           DamageRewrite.PreventNext _ -> True
           DamageRewrite.PreventRemovingShieldCounter -> True
           DamageRewrite.PreventRemovingCounters _ -> True
-          DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients _ -> True
+          DamageRewrite.PreventUpTo span_ least _ -> span_ /= CeilingSpan.EachRecipient || Maybe.isJust least
           _ -> False
      in optional && (not (Foldable.null riders) || not (preventsDamage rewrite) || actsUnasked)
   _ -> False
@@ -1180,7 +1185,7 @@ preventsDamage rewrite = case rewrite of
   DamageRewrite.PreventAll -> True
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
-  DamageRewrite.PreventUpTo _ _ -> True
+  DamageRewrite.PreventUpTo {} -> True
   DamageRewrite.PreventHalf _ -> True
   DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> True
@@ -2150,6 +2155,8 @@ strayAllOf effect =
         Effect.PutCounters {} -> False
         -- Slots.objectRefObjects names every object of each ref (Lim-Dûl's Cohort).
         Effect.Prohibit {} -> False
+        -- The same (Dust of Moments).
+        Effect.RemoveCounters {} -> False
         -- The same, all phasing out in one event (Dream Fighter).
         Effect.PhaseOut {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
@@ -3150,6 +3157,41 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its target's controller is accepted"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.Relative PlayerRelation.Opponent)) card)) "an opponent is rejected"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.EachInSlot target)) card)) "and every player a slot names is rejected"
+  -- Unprinted: a secret choice by one player of any quality but a subtype or a
+  -- bounded number, which Event.secretChoiceOf cannot read back nor
+  -- Event.secretsOffered list. The printed card that writes one deletes this
+  -- lint.
+  Spec.it s "one player's secret choice is of a subtype or a bounded number" $ do
+    let secretly effect = case effect of
+          Effect.ChooseQuality choice
+            | ChooseQuality.secret choice,
+              QualityChooser.Player _ <- ChooseQuality.chooser choice ->
+                Just (ChooseQuality.quality choice)
+          _ -> Nothing
+        readable quality = case quality of
+          ChosenQuality.Subtype _ -> True
+          ChosenQuality.Number _ _ most _ _ -> Maybe.isJust most
+          _ -> False
+        offends face = Foldable.any (maybe False (not . readable) . secretly) (CardSpec.cardResolutionEffects face)
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
+    Spec.assertEqWith s "every such choice can be read back" (fmap (S.nameOf . Printing.card) offenders) []
+    killer <- S.printingOf s registry "A Killer Among Us"
+    let card = S.combinedFace killer
+        choosing quality effect = case effect of
+          Effect.ChooseQuality choice -> Effect.ChooseQuality choice {ChooseQuality.quality = quality}
+          other -> other
+        doctored quality =
+          card
+            { Face.triggeredAbilities =
+                fmap
+                  (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap (choosing quality) (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}})
+                  (Face.triggeredAbilities card)
+            }
+        number most = ChosenQuality.Number ChoiceOrdinal.First 0 most CardSelection.ByChoice ChoiceDistinct.MayRepeat
+    Spec.assertBool s (not (offends card)) "A Killer Among Us's creature type is accepted"
+    Spec.assertBool s (offends (doctored ChosenQuality.Parity)) "a parity is rejected"
+    Spec.assertBool s (offends (doctored (number Nothing))) "and an unbounded number"
+    Spec.assertBool s (not (offends (doctored (number (Just 6))))) "and a bounded one is accepted"
   -- Unprinted: a total-power cost several players are offered severally.
   -- Prompt.ChooseForTotalPower does not carry what the offer's earlier payers
   -- chose (CR 101.4b), which Prompt.ChooseSacrifices does. The printed card
@@ -3230,7 +3272,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement, a prohibition, a phase-out, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement or removal, a prohibition, a phase-out, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -4653,7 +4695,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventNext 2)) printed) "the same row as a countdown is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten DamageRewrite.PreventRemovingShieldCounter) printed) "the same row removing a shield counter is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "the same row removing +1/+1 counters is rejected"
-    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Type.Literal 1))) printed) "and the same row spanning recipients is rejected"
+    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients Nothing (Quantity.Type.Literal 1))) printed) "the same row spanning recipients is rejected"
+    Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Just 1) (Quantity.Type.Literal 3))) printed) "and the same row drawing its ceiling is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales, appends nor takes control" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
@@ -4960,7 +5003,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- Read through Parun.Engine.PlayerEffect.boundRecipientSlots, so a future arm
   -- carrying a DamagePattern is swept once that traversal grows an arm for it.
-  Spec.it s "no printed static ability names a recipient slot on CR 615.12's damage pattern" $ do
+  --
+  -- So too for a printed static replacement row; a stored one (Effect.Replace) can
+  -- carry it (Tornellan Protector).
+  Spec.it s "no printed static ability names a recipient slot on a damage pattern" $ do
     ps <- S.allPrintings s corpus
     let printedSlots = Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (PlayerEffect.Engine.boundRecipientSlots . PlayerStaticAbility.effect) . Face.playerAbilities) . Printing.card) ps
         storedSlots = Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (PlayerEffect.Engine.boundRecipientSlots . snd) . Maybe.mapMaybe storedPlayerScope . CardSpec.cardResolutionEffects) . Printing.card) ps
@@ -4968,6 +5014,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that can read it.
     Spec.assertBool s (Foldable.elem (SlotName.MkSlotName (Text.pack "target")) storedSlots) "Whippoorwill's stored clause names its target slot"
     Spec.assertEqWith s "a static ability has no slot to name" printedSlots []
+    let rowSlots replacement = case replacement of
+          ReplacementEffect.DamageR r -> Maybe.maybeToList (DamagePattern.boundRecipient (DamageR.matching r))
+          _ -> []
+    Spec.assertEqWith s "nor has a static replacement row" (Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (rowSlots . PrintedReplacement.effect) . Face.replacementEffects) . Printing.card) ps) []
   -- CR 205.1 gives a card at least one card type and CR 205.2c a token; an
   -- EMBLEM is the one face with none (CR 114.3, 114.5).
   --

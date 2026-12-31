@@ -78,6 +78,8 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.RemoveCounters as RemoveCounters
+import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
@@ -190,6 +192,8 @@ recounting c =
   let counted e = case e of
         Effect.Discard (Discard.AnyNumber d) -> foldMap (\slot -> [Quantity.BoundCount slot]) (AnyNumberDiscard.discarded d)
         Effect.Sacrifice x -> foldMap (\slot -> [Quantity.InSlot slot]) (SacrificeEffect.sacrificed x)
+        Effect.RemoveCounters x -> foldMap (\slot -> [Quantity.InSlot slot]) (RemoveCounters.tally x)
+        Effect.RemoveCountersAmong x -> foldMap (\slot -> [Quantity.InSlot slot]) (RemoveCountersAmong.tally x)
         _ -> []
       drawn e = case e of
         Effect.Draw d -> [Draw.quantity d]
@@ -510,6 +514,24 @@ commanded g =
             Nothing -> filter (not . asks . fst) (Grammar.render g s es)
         }
 
+-- | "You gain half X life and draw half X cards. Round down each time" (CR
+-- 107.1a).
+rounding :: Grammar [Effect] -> Grammar [Effect]
+rounding g =
+  let ways = [(". round up each time", Rounding.Up), (". round down each time", Rounding.Down)]
+      halves e = Const.getConst (SharedAmount.amounts (\q -> Const.Const (case q of Quantity.Arithmetic (Arithmetic.Quotient x) | Quotient.divisor x == Quantity.Literal 2 -> [Quotient.rounding x]; _ -> [])) e)
+      within r s = s {Scope.rounding = Just r}
+      left s = fmap (\after -> after {Scope.rounding = Scope.rounding s})
+      said (literal, r) =
+        let whole = Grammar.after g literal
+         in Grammar.mentioning
+              literal
+              whole
+                { Grammar.parse = \s t -> fmap (\(es, after, rest) -> (es, after {Scope.rounding = Scope.rounding s}, rest)) (Grammar.parse whole (within r s) t),
+                  Grammar.render = \s es -> let found = Foldable.concatMap halves es in Monad.guard (Foldable.length found > 1 && Foldable.all (== r) found) *> fmap (left s) (Grammar.render whole (within r s) es)
+                }
+   in Grammar.choice (fmap said ways)
+
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
 -- would be one of them, and "that opponent" each in turn.
@@ -731,7 +753,7 @@ choosingOne g =
             named slot s = if said s then s {Scope.worded = (fmap Text.pack words_, slot) : Scope.worded s} else s
             asked s = Foldable.any (\t -> Foldable.any (\w -> Foldable.any (\end -> Text.isInfixOf (Text.pack (w <> end)) t) [" ", "."]) words_) (Scope.wanted s)
          in g_ {Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g_ s t), Grammar.render = \s slot -> fmap (fmap (\after -> if asked s then named slot after else after)) (Grammar.render g_ s slot)}
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, opposed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, opposed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanentOrSuspended, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

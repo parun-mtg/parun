@@ -116,6 +116,12 @@
           "condition": {
             "type": "CountersChange",
             "value": {
+              "holder": {
+                "type": "Permanent",
+                "value": {
+                  "type": "IsSource"
+                }
+              },
               "kind": {
                 "type": "OfAnyKind"
               },

@@ -432,6 +432,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.PlayedWholePool (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"PlayedWholePool\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "NamedOutsideTheGame" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.NamedOutsideTheGame (CardName.MkCardName (Text.pack "Cardboard Carapace")) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"NamedOutsideTheGame\",\"value\":{\"name\":\"Cardboard Carapace\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "IsStartingPlayer, relative and from a slot" $ do
     CommonSpec.assertCodec
       s

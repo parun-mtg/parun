@@ -254,7 +254,7 @@ data PlayerEffect
     PutTappedAsYouCascade (Filter.Filter Keyword.Keyword)
   | -- | CR 101.2 / 614.17: this player can't perform the act.
     Cant ForbiddenAct.ForbiddenAct
-  | -- | CR 104.2b / 104.3 / 704.5a: can't win, can't lose, or doesn't lose for 0 or less life.
+  | -- | CR 104.2b / 104.3 / 704.5a: can't win, can't lose, or doesn't lose for one reason.
     Precluded GameOutcome.GameOutcome
   | -- | CR 104.2b: this player wins the game once every player named has left it.
     --

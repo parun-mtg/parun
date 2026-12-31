@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
@@ -44,9 +45,11 @@ import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -73,6 +76,7 @@ import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -202,7 +206,27 @@ sacrificing g =
 
 -- | "You may pay {2}. If you do, draw a card".
 gated :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . (\g -> Grammar.choice [g, capped g]) . whenPaid . Grammar.before ". if you do, "
+gated sentence =
+  let done = Grammar.before ". if you do, " sentence
+      plain = whenPaid done
+   in Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) (Grammar.choice [plain, capped plain, amounted done])
+
+-- | "You may pay {X}{R}, where X is ~'s power", and what is done where you do (CR
+-- 107.3c). Of mana alone: what is done for X life asks for that X again, which
+-- is worked out ahead of the payment.
+amounted :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+amounted g =
+  let -- A number of the source's names it.
+      naming (_, q) s = case q of
+        Quantity.AgainstSlot a | AgainstSlot.slot a == Target.selfSlot -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
+        Quantity.Measure _ -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
+        _ -> s
+      where_ = Reference.noting naming $ Grammar.partial (\(c, p) -> case p of Just (WhereX q) -> Just (c, q); _ -> Nothing) (\(c, q) -> Just (c, Just (WhereX q))) (charging (Grammar.admitting (const (Maybe.isJust . priceIn)) payable))
+   in Grammar.mentioning ", where x is " $
+        Grammar.partial
+          (\((bill, q), es) -> Just (pricing (Just (WhereX q)) (paying (PayBranch.IfPaid Nothing) bill es)))
+          (\c -> case priceOf c of Just (WhereX q) -> fmap (\(bill, es) -> ((bill, q), es)) (paid c); _ -> Nothing)
+          (Grammar.both where_ g)
 
 -- | "X can't be greater than the amount of life you gained this turn", after what
 -- its payer chose it for (CR 107.3f).
@@ -259,6 +283,24 @@ either_ place sentence =
    in Grammar.mentioning ". if you do, " $
         Grammar.embed make match (Grammar.both payable (Sentence.undone (Grammar.before ". if you do, " sentence) (Grammar.choice [Grammar.before ". if you don't, " sentence, Grammar.before ". otherwise, " sentence])))
 
+-- | "Sacrifice ~ unless you discard a card. If you discard a card this way, ~
+-- intensifies": both branches again, given what an "unless" says.
+sparing :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+sparing place clause_ sentence =
+  let literal = ". if you discard a card this way, "
+      discarding c = case paid c of
+        Just ((payer, cost :| []), _) -> payer == PlayerRef.InSlot Target.youSlot && Syntax.Cost.discards (Cost.Type.components cost)
+        _ -> False
+      make (c, es) = do
+        (bill, _) <- paid c
+        let taken = paying (PayBranch.IfPaid Nothing) bill es
+        Just [c, taken {Clause.payGate = fmap (\p -> p {PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex place)}) (Clause.payGate taken)}]
+      match cs = case cs of
+        [a, b] -> Monad.mfilter ((== Just cs) . make) (Just (a, Sentence.effects b))
+        _ -> Nothing
+   in Grammar.mentioning literal . Grammar.partial make match $
+        Grammar.both (Grammar.admitting (const discarding) clause_) (Grammar.before literal sentence)
+
 -- | "[Instructions] unless [a player] [pays]" (CR 118.12a).
 unless :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 unless priceable =
@@ -268,6 +310,19 @@ unless priceable =
             Grammar.both (Grammar.after (Grammar.admitting (const (not . ofToken)) Reference.player) " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
+      -- "Each opponent loses 3 life unless that player discards a card": those who
+      -- don't pay (CR 118.12a). Read only where no other player was named.
+      each =
+        let refusers = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "thosePlayers"))
+            relations = fmap PlayerRef.Relative [PlayerRelation.Opponent, PlayerRelation.AnyPlayer]
+            swapped from to e = case e of
+              Effect.LoseLife l | LifeLoss.player l == from -> Just (Effect.LoseLife l {LifeLoss.player = to})
+              Effect.PlayerSacrifices p | PlayerSacrifices.players p == from -> Just (Effect.PlayerSacrifices p {PlayerSacrifices.players = to})
+              Effect.Discard (Discard.Counted d) | CountedDiscard.player d == from -> Just (Effect.Discard (Discard.Counted d {CountedDiscard.player = to}))
+              _ -> Nothing
+            make (es, costs) = Maybe.listToMaybe (Maybe.mapMaybe (\r -> fmap (paying PayBranch.IfNotPaid (r, costs)) (traverse (swapped r refusers) es)) relations)
+            match c = paid c >>= \((r, costs), es) -> Monad.guard (Foldable.elem r relations) *> fmap (flip (,) costs) (traverse (swapped refusers r) es)
+         in Grammar.admitting (\s _ -> Maybe.isNothing (Scope.person s)) $ Grammar.partial make match (Grammar.both (Grammar.ahead "each " priceable) (Grammar.before " unless " (Grammar.choice [Grammar.before "they " (Syntax.Cost.options Syntax.Cost.Plural), Grammar.before "that player " (Syntax.Cost.options Syntax.Cost.Third)])))
       -- "Its controller pays mana equal to its power" (CR 107.4b).
       generic :: NonEmpty (Cost.Type.Cost Keyword.Keyword)
       generic = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = mempty} :| []
@@ -308,6 +363,7 @@ unless priceable =
               (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
               (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
               (Grammar.both lost (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
+            each,
             -- "Unless its controller pays life equal to its toughness" (CR 119.4).
             Grammar.mentioning " pays life equal to " $
               Grammar.partial

@@ -60,11 +60,15 @@ data DamageRewrite effect
     -- nothing is written back. A redirect landing a second event of one source
     -- on one recipient shares it (Parun.Engine.Replacement.ceilingLeft).
     --
-    -- The CeilingSpan can widen "per recipient" to the source's every
-    -- recipient, divided over the damage as proposed
+    -- The CeilingSpan can widen "per source and recipient" to the source's every
+    -- recipient or the recipient's every source, divided over the damage as
+    -- proposed
     -- (data/scenarios/cover-of-winter-prevents-x-of-a-tramplers-damage-in-all-divided-by-you.json,
     -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md).
-    PreventUpTo CeilingSpan.CeilingSpan Quantity.Quantity
+    --
+    -- With a number between, the ceiling is drawn at random each time, from that
+    -- least to the Quantity (Parun.Engine.Replacement.drawCeilings).
+    PreventUpTo CeilingSpan.CeilingSpan (Maybe Natural.Natural) Quantity.Quantity
   | -- | CR 615.1a / 107.1a: prevent half of each applicable damage event, rounded as printed.
     --
     -- (data/scenarios/gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.json)

@@ -380,6 +380,7 @@ hides acted = case acted of
   PlayerAction.DiscardAtRandom -> True
   PlayerAction.SelectTargetAtRandom -> True
   PlayerAction.ChooseModeAtRandom -> True
+  PlayerAction.Seek -> True
   PlayerAction.Proliferate -> False
   PlayerAction.ClaimPrize -> False
   PlayerAction.TemptedByRing -> False

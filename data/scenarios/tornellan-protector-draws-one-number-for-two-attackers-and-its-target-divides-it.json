@@ -1,0 +1,21 @@
+{
+  "board": {
+    "active": "bob",
+    "step": "Upkeep",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Tornellan Protector", "label": "protector", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "lf", "ready": true}, {"card": "Lifelink", "attached": "lf"}, {"card": "Grizzly Bears", "label": "pl", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 510.2, 615.7, 700.1: two attackers deal alice damage at one time, so Tornellan Protector prevents one X of the 4, divided as she chooses",
+  "note": "Randomness answers 3, once; alice takes 2 of it off the plain Bears and 1 off the lifelinker, so she takes 1 and bob gains 1. A number for each attacker would be drawn twice.",
+  "timeline": [
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": {"Activate": {"object": "$protector", "targets": ["$alice"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$lf", "$pl"]}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 3}}}}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "do": {"Answer": {"prompt": "RandomNumber", "with": 3}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"Answer": {"prompt": "AllocateDamage", "with": [1, 2]}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 19}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 21}}}
+  ]
+}
