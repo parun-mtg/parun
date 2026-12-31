@@ -51,6 +51,7 @@
                           "modification": {
                             "type": "AssignCombatDamageAs",
                             "value": {
+                              "obligation": "Mandatory",
                               "option": "AsThoughUnblocked"
                             }
                           },
@@ -60,7 +61,10 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }

@@ -160,7 +160,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertEq
         s
         (lines' [entry (Just spell) [minBound .. maxBound] Nothing])
-        [Text.pack "Affected by Giant Growth: copy, control, text, type, color, abilities, power and toughness, rules"]
+        [Text.pack "Affected by Giant Growth: intensity, copy, control, text, type, color, abilities, power and toughness, rules"]
     Spec.it s "CR 611.2a says how long an effect lasts, to its reader" $ do
       lasts Expiry.AtCleanup "until end of turn"
       lasts Expiry.Never "for the rest of the game"

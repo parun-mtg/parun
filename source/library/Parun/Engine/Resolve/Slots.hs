@@ -66,6 +66,7 @@ import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesBlocked as BecomesBlocked
@@ -625,7 +626,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
   ObjectRef.ChosenPermanents choice -> joinSlots (filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
-  ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
+  ObjectRef.AttackedBy (AttackedBy.MkAttackedBy slot _) -> Map.singleton slot SlotArity.Many
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by _) ->
@@ -2923,16 +2924,20 @@ battlefieldMatching resolution gs filter_ =
 
 -- CR 508.1b / 608.2h: the player or planeswalker each creature the slot holds
 -- is attacking, live or as last known. A creature attacking a battle, or
--- nothing (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
+-- nothing (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01),
+-- save where the reference counts battles (Battle Myrsphere). A
 -- permanent answers by its card types now, not by the announcement (CR 506.4e;
 -- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle).
-attackedBy :: Resolution.Resolution -> GameState.GameState -> SlotName.SlotName -> [Recipient.Recipient]
-attackedBy resolution gs slot =
-  let planeswalker oid = if Projection.isPlaneswalkerOf oid gs then Just (Recipient.ToPlaneswalker oid) else Nothing
+attackedBy :: Resolution.Resolution -> GameState.GameState -> AttackedBy.AttackedBy -> [Recipient.Recipient]
+attackedBy resolution gs (AttackedBy.MkAttackedBy slot battles) =
+  let permanent oid
+        | Projection.isPlaneswalkerOf oid gs = Just (Recipient.ToPlaneswalker oid)
+        | battles && Projection.isBattleOf oid gs = Just (Recipient.ToBattle oid)
+        | otherwise = Nothing
       attacked target = case target of
         AttackTarget.OfPlayer pid -> Just (Recipient.ToPlayer pid)
-        AttackTarget.OfPlaneswalker oid -> planeswalker oid
-        AttackTarget.OfBattle oid -> planeswalker oid
+        AttackTarget.OfPlaneswalker oid -> permanent oid
+        AttackTarget.OfBattle oid -> permanent oid
    in ListUtils.nubOrd (Maybe.mapMaybe (\x -> attacked =<< Game.attackTargetWithLastKnown x gs) (objectRefObjects resolution gs (ObjectRef.InSlot slot)))
 
 -- The objects an ObjectRef names during a resolution, for every arm whose

@@ -11,8 +11,8 @@ data EventTeam
     Cloudspire
   | -- | Team Speed Demons, as Now THIS Is Aether Racing prints it.
     SpeedDemons
-  | -- | The Mirran team, as Furnace Oriflamme prints it.
+  | -- | The Mirran team, as Bad Knight prints it.
     Mirran
-  | -- | The Phyrexian team, as Furnace Oriflamme prints it.
+  | -- | The Phyrexian team, as Bad Knight prints it.
     Phyrexian
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -10,6 +10,8 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Devotion as Devotion
+import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -61,3 +63,9 @@ spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
       codec
       (KeywordCount.ObjectCounters CounterKind.PlusOnePlusOne)
       " {\"type\":\"ObjectCounters\",\"value\":{\"type\":\"PlusOnePlusOne\"}} "
+  Spec.it s "Devotion" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (KeywordCount.Devotion Devotion.MkDevotion {Devotion.player = PlayerRef.Relative PlayerRelation.You, Devotion.colors = DevotionColors.Hybrid})
+      " {\"type\":\"Devotion\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"colors\":{\"type\":\"Hybrid\"}}} "

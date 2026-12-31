@@ -8382,12 +8382,21 @@ lentAt lent components =
 addedPast :: Cost.Cost Keyword.Type.Keyword -> [Bool]
 addedPast own = fmap (const False) (Cost.components own) <> repeat True
 
+-- | CR 601.2b: Keyword.optionalCost as `pid` may pay it: a bargain with any
+-- permanent under Dan, Shrewd Trader.
+optionalCostFor :: PlayerId.PlayerId -> GameState.GameState -> Keyword.Type.Keyword -> Maybe OptionalCost.OptionalCost
+optionalCostFor pid gs keyword =
+  let widened optional
+        | keyword == Keyword.Type.Bargain && PlayerEffect.bargainsAnyPermanent pid gs = optional {OptionalCost.cost = Keyword.bargainCost (Filter.Type.And [])}
+        | otherwise = optional
+   in fmap widened (Keyword.optionalCost keyword)
+
 -- CR 118.8 / 118.9: the components another effect lends the spell `sid` as it
 -- is cast for `candidate`: the cost a grant applies or the effect offering the
 -- cast states, what a keyword ability its face doesn't print asks (an escape
 -- Underworld Breach gives), and the optional costs `paid` for such a keyword.
-lentBy :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
-lentBy sid gs candidate paid =
+lentBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> [CostComponent.CostComponent Keyword.Type.Keyword]
+lentBy pid sid gs candidate paid =
   let applied = grantedComponents (CandidateCost.granted candidate) <> CandidateCost.stated candidate
       whole = Cost.components (CandidateCost.cost candidate)
       own face =
@@ -8403,7 +8412,7 @@ lentBy sid gs candidate paid =
       optional = do
         (keyword, instances) <- Map.toList paid
         Monad.guard (not (printed keyword))
-        cost <- Maybe.maybeToList (Keyword.optionalCost keyword)
+        cost <- Maybe.maybeToList (optionalCostFor pid gs keyword)
         Foldable.concat (List.genericReplicate (Foldable.sum instances) (Cost.components (OptionalCost.cost cost)))
    in applied <> offered <> optional
 

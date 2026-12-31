@@ -43,41 +43,29 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "BecomesBlocked",
                     "value": {
-                      "body": [
-                        {
-                          "type": "BecomesBlocked",
-                          "value": {
-                            "attackers": {
-                              "type": "InSlot",
-                              "value": "attacker"
-                            }
-                          }
-                        },
-                        {
-                          "type": "DealDamage",
-                          "value": {
-                            "parts": [
-                              {
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "attacker"
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      ],
-                      "ref": {
+                      "attackers": {
                         "type": "InSlot",
                         "value": "creatures"
-                      },
-                      "slot": "attacker"
+                      }
+                    }
+                  },
+                  {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "creatures"
+                          }
+                        }
+                      ]
                     }
                   }
                 ]
