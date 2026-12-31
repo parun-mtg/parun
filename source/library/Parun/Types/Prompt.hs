@@ -585,8 +585,11 @@ data Prompt r where
   -- Elided where the candidates are indistinguishable in effect and, where
   -- Replacement.readsApplier, in CR 109.5's "you".
   ChooseReplacement :: Decider.Decider -> PlayerId.PlayerId -> [ReplacementEntry.ReplacementEntry] -> Prompt Natural.Natural
-  -- | CR 702.52a: whether a draw is replaced by dredging this graveyard card, milling the Natural.
-  ChooseDredge :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
+  -- | CR 702.52a: which graveyard card a draw is replaced by dredging, milling its Natural, or none.
+  --
+  -- Asked where nothing but dredge can replace the draw; ChooseReplacement
+  -- offers the dredges beside anything else (CR 616.1).
+  ChooseDredge :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (ObjectId.ObjectId, Natural.Natural) -> Prompt (Maybe (ObjectId.ObjectId, Natural.Natural))
   -- | CR 614.1a: whether a draw is replaced by the ObjectId's reveal, and down to which kind.
   ChooseLandOrNonland :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt (Maybe LandOrNonland.LandOrNonland)
   -- | CR 614.1a: whether the first ObjectId's optional redirect applies to the second's card.

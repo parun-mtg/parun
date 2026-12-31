@@ -190,7 +190,7 @@ chosen namer thing response =
         Response.ChoseRiot x -> word Codec.OptionalDecision.codec x
         Response.ChoseUnleash x -> word Codec.OptionalDecision.codec x
         Response.ChoseTribute x -> word Codec.OptionalDecision.codec x
-        Response.ChoseDredge x -> word Codec.OptionalDecision.codec x
+        Response.ChoseDredge x -> maybe (Just R.Null) (thing . fst) x
         Response.ChoseLandOrNonland x -> maybe (Just R.Null) shown x
         Response.ChoseRedirect x -> word Codec.OptionalDecision.codec x
         Response.ChoseCombatDamageOption x -> word Codec.OptionalDecision.codec x

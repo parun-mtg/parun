@@ -194,7 +194,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$blast",
+            3
+          ]
         }
       },
       "player": "alice",
@@ -205,7 +208,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "Golgari Thug",
+            4
+          ]
         }
       },
       "player": "alice",

@@ -513,7 +513,6 @@ spec s registry = Spec.describe s "Bot" $ do
         prompts =
           [ ("substitutes", Prompt.ChooseSubstitute decider S.alice oid),
             ("command zone offers", Prompt.ChooseCommandZoneOfferFirst decider S.alice oid),
-            ("dredges", Prompt.ChooseDredge decider S.alice oid 2),
             ("exerts", Prompt.ChooseExert decider S.alice oid Nothing),
             ("explores", Prompt.ChooseExplore decider S.alice oid other),
             ("life on entry", Prompt.ChoosePayLifeOnEntry decider S.alice oid 2),
@@ -753,10 +752,13 @@ spec s registry = Spec.describe s "Bot" $ do
         companions = OutsideCard.InPool (PrintingId.MkPrintingId 7) :| [OutsideCard.InAnotherGame (ObjectId.MkObjectId 9)]
         kinds = CounterKind.PlusOnePlusOne :| [CounterKind.Shield]
         stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 :| []
+        dredges :: NonEmpty.NonEmpty (ObjectId.ObjectId, Natural.Natural)
+        dredges = (ObjectId.MkObjectId 8, 3) :| [(ObjectId.MkObjectId 9, 5)]
         actions = [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 1)]
     Spec.assertEqWith s "casts" (drawn (Prompt.CastWhileSearching decider S.alice casts)) (orNone casts)
     Spec.assertEqWith s "assistants" (drawn (Prompt.ChooseAssistant decider S.alice oid (S.bob :| []))) (orNone [S.bob])
     Spec.assertEqWith s "companions" (drawn (Prompt.ChooseCompanion decider S.alice companions)) (orNone companions)
+    Spec.assertEqWith s "dredges" (drawn (Prompt.ChooseDredge decider S.alice dredges)) (orNone dredges)
     Spec.assertEqWith s "encodes" (drawn (Prompt.ChooseEncode decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "enlists" (drawn (Prompt.ChooseEnlist decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "learns" (drawn (Prompt.ChooseLearn decider S.alice oid (LearnMode.TakeLesson :| [LearnMode.DiscardAndDraw]))) (orNone [LearnMode.TakeLesson, LearnMode.DiscardAndDraw])

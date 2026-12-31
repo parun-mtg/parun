@@ -15,7 +15,8 @@
         ],
         "graveyard": [
           {
-            "card": "Darkblast"
+            "card": "Darkblast",
+            "label": "dark"
           }
         ],
         "hand": [
@@ -73,7 +74,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$dark",
+            3
+          ]
         }
       },
       "player": "alice",

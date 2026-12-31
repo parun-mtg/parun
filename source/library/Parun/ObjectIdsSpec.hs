@@ -173,6 +173,7 @@ samples =
          Response.CastWhileSearched (Just (o1, name, Facing.FaceUp)),
          Response.ChoseCopyTarget (Just o1),
          Response.ChoseRevealOnEntry (Just o1),
+         Response.ChoseDredge (Just (o1, 2)),
          Response.ChoseEnlist (Just o1),
          Response.ChoseEncode (Just o1),
          Response.ChoseRerolledDie (Just o1),

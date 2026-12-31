@@ -346,6 +346,14 @@ combatReplaySpec s =
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith s "declines" (Replay.defaultAnswer p) Nothing
           Spec.assertEqWith s "a copy target's response does not answer it" (Replay.decode p (Replay.encode other answer)) Nothing
+        -- CR 702.52a: the card dredged and which of its numbers.
+        Spec.it s "ChooseDredge records and replays the card and number, or none" $ do
+          let p = Prompt.ChooseDredge decider S.alice ((oid, 3) :| [(ObjectId.MkObjectId 8, 5)])
+              answer :: Maybe (ObjectId.ObjectId, Natural.Natural)
+              answer = Just (ObjectId.MkObjectId 8, 5)
+          Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+          Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "a short transcript draws" (Replay.defaultAnswer p) Nothing
         -- CR 706.2b: a Die creature or the die under way; ChooseEnlist is the
         -- foil of the same Maybe-ObjectId head.
         Spec.it s "ChooseRerolledDie records and replays a Maybe ObjectId, and rejects an enlist answer" $ do

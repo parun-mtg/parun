@@ -60,6 +60,7 @@ import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve.Slots
 import qualified Parun.Engine.Subtype as Subtype
@@ -68,6 +69,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Effect as Oracle.Effect
+import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Replacement as Oracle.Replacement
 import qualified Parun.Oracle.Target as Oracle.Target
 import qualified Parun.Scenario.Chosen as Chosen
@@ -471,6 +473,8 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseHalf _ _ source names -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList names)
   Prompt.ChooseLegend _ _ candidates earlier -> choosing namer prompt "options" Nothing [("earlier", checkAnswers namer earlier)] (NonEmpty.toList candidates)
   Prompt.ChooseAttackTarget _ _ attacker targets -> choosing namer prompt "options" (Just attacker) [] (NonEmpty.toList targets)
+  -- CR 702.52a: each card beside how many it mills.
+  Prompt.ChooseDredge _ _ offers -> choosing namer prompt "options" Nothing [] (orNone offers)
   Prompt.ChooseEnlist _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
   Prompt.ChooseEncode _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
   Prompt.ChooseRerolledDie _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
@@ -553,7 +557,6 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseLandOrNonland _ _ source -> choosing namer prompt "options" (Just source) [] [Just LandOrNonland.Land, Just LandOrNonland.Nonland, Nothing]
   -- Each a yes or no, with what the seat decides about.
   Prompt.ChooseCommandZoneOfferFirst _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
-  Prompt.ChooseDredge _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
   Prompt.ChooseExert _ _ source linked -> choosing namer prompt "options" (Just source) (exertText gs source =<< Maybe.maybeToList linked) yesOrNo
   Prompt.ChooseExplore _ _ source card -> choosing namer prompt "options" (Just source) [("card", object namer card)] yesOrNo
   Prompt.ChoosePayLifeOnEntry _ _ source life -> choosing namer prompt "options" (Just source) [("life", natural life)] yesOrNo
@@ -1020,7 +1023,7 @@ replacementEntry namer gs entry =
   let source = ReplacementEntry.source entry
       self = snapshotName (Projection.project source gs)
       printed = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEntry.effect entry) Set.empty Nothing
-   in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (fmap (Text.pack . show) (Foldable.toList (ReplacementEntry.spellExile entry)) <> Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
+   in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (fmap (Text.pack . show) (Foldable.toList (ReplacementEntry.spellExile entry)) <> foldMap (Oracle.Keyword.printed self . Keyword.Type.Dredge . snd) (Replacement.dredgeOf entry) <> Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
 
 -- | CR 700.2a: a mode as its Oracle text (Resolve.offeredMode); where that does
 -- not render, its bullet in the Oracle text of the card printing its modal

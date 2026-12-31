@@ -2184,7 +2184,7 @@ truceSpec s registry =
       answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseNumber _ pid _ _ _ _ _ -> Map.findWithDefault 0 pid choices
-        Prompt.ChooseDredge {} -> OptionalDecision.Exercises
+        Prompt.ChooseDredge _ _ offers -> Just (NonEmpty.head offers)
         _ -> S.identityAnswer p
       resolved (truceId, gs) =
         let cast = S.runPure answer gs (S.cast S.alice truceId)

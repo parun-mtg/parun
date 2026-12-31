@@ -276,8 +276,8 @@ data Response
     ChoseUnleash OptionalDecision.OptionalDecision
   | -- | CR 702.104a: whether the chosen opponent had a tribute creature enter with the counters.
     ChoseTribute OptionalDecision.OptionalDecision
-  | -- | CR 702.52a: whether a draw was replaced by dredge.
-    ChoseDredge OptionalDecision.OptionalDecision
+  | -- | CR 702.52a: the card dredged in place of a draw and how many it milled, or Nothing for the draw.
+    ChoseDredge (Maybe (ObjectId.ObjectId, Natural.Natural))
   | -- | CR 614.1a: the kind Abundance reveals down to, or Nothing for the draw left standing.
     ChoseLandOrNonland (Maybe LandOrNonland.LandOrNonland)
   | -- | CR 614.1a: whether an optional redirect applied (Exercises) or the move stood (Declines).

@@ -21,10 +21,12 @@
         ],
         "graveyard": [
           {
-            "card": "Darkblast"
+            "card": "Darkblast",
+            "label": "dark1"
           },
           {
-            "card": "Darkblast"
+            "card": "Darkblast",
+            "label": "dark2"
           }
         ],
         "hand": [
@@ -106,8 +108,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseReplacement",
-          "with": 0
+          "prompt": "ChooseDredge",
+          "with": null
         }
       },
       "player": "alice",
@@ -118,51 +120,7 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Declines"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseDredge",
-          "with": "Declines"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseReplacement",
-          "with": 0
-        }
-      },
-      "player": "alice",
-      "step": "DrawStep",
-      "turn": 2
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseDredge",
-          "with": "Declines"
-        }
-      },
-      "player": "alice",
-      "step": "DrawStep",
-      "turn": 2
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseDredge",
-          "with": "Declines"
+          "with": null
         }
       },
       "player": "alice",
@@ -192,8 +150,11 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseReplacement",
-          "with": 0
+          "prompt": "ChooseDredge",
+          "with": [
+            "$dark1",
+            3
+          ]
         }
       },
       "player": "alice",
@@ -204,18 +165,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
-        }
-      },
-      "player": "alice",
-      "step": "DrawStep",
-      "turn": 2
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$dark2",
+            3
+          ]
         }
       },
       "player": "alice",

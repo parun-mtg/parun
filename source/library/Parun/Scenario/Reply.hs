@@ -519,7 +519,7 @@ shapeOf prompt = case prompt of
   Prompt.OrderTriggers {} -> list natural
   Prompt.AllocateDamage {} -> list natural
   Prompt.ChooseReplacement {} -> natural
-  Prompt.ChooseDredge {} -> viaCodec Codec.OptionalDecision.codec
+  Prompt.ChooseDredge {} -> maybeOf (pairOf object natural)
   Prompt.ChooseLandOrNonland {} -> maybeOf (named [LandOrNonland.Land, LandOrNonland.Nonland])
   Prompt.ChooseRedirect {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChooseCombatDamageOption {} -> viaCodec Codec.OptionalDecision.codec

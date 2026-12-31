@@ -15,6 +15,7 @@ module Parun.ReplacementSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -63,7 +64,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -569,7 +569,7 @@ dredgeBoard s registry n = do
 -- other decision falls through to S.identityAnswer, which declines.
 dredging :: Prompt.Prompt r -> r
 dredging p = case p of
-  Prompt.ChooseDredge {} -> OptionalDecision.Exercises
+  Prompt.ChooseDredge _ _ offers -> Just (NonEmpty.head offers)
   _ -> S.identityAnswer p
 
 -- graveyardNames one zone over.
