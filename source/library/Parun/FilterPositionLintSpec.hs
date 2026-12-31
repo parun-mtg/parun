@@ -777,7 +777,6 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.ProducesColorOf {} -> False
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
-  Filter.Type.NameWordsAtLeast {} -> False
   Filter.Type.NameContains {} -> False
   Filter.Type.NameBeginsWithChosenLetter {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
@@ -1791,7 +1790,7 @@ writesColors quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter -> False
+  ChosenQuality.Letter _ -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1804,7 +1803,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter -> False
+  ChosenQuality.Letter _ -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1817,7 +1816,7 @@ writesCardType quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter -> False
+  ChosenQuality.Letter _ -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1831,7 +1830,7 @@ writesLetter quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter -> True
+  ChosenQuality.Letter _ -> True
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -4123,6 +4122,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Measured Refrain", 1),
         ("Blighted Nightmare", 1),
         ("Pool of Vigorous Growth", 1),
+        -- A conjure names its bound, as the token copy above does.
+        ("Roalesk, Prime Specimen", 1),
+        ("Tajic, Legion's Valor", 1),
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),
         ("Astelli Reclaimer", 1),
@@ -7279,7 +7281,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.NameBeginsWithChosenLetter, ChosenQuality.Letter, nameBeginsWithChosenLetterCounts, nameBeginsWithChosenLetterTag)
+        (Filter.Type.NameBeginsWithChosenLetter, ChosenQuality.Letter Nothing, nameBeginsWithChosenLetterCounts, nameBeginsWithChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

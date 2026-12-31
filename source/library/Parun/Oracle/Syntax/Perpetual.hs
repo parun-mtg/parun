@@ -17,7 +17,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
@@ -28,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
@@ -134,7 +134,7 @@ change quotation mood =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
               [ Grammar.before (says "gets " "get ") (Grammar.only Changing.resizing),
-                Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic])),
+                Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic, Grammar.exactly "this ability" [Modification.GainThisAbility]])),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
                 Grammar.before (says "loses " "lose ") Becoming.losing,
@@ -324,7 +324,7 @@ incorporated =
 
 -- | "Prismatic", which Arena words as mana spent on the card being of any color.
 prismatic :: Grammar [Modification]
-prismatic = Grammar.exactly "prismatic" [Predefined.prismatic]
+prismatic = Grammar.exactly "prismatic" [PhraseBook.prismatic]
 
 -- | "Double team", the trigger Arena's reminder text words: "When this creature
 -- attacks, conjure a duplicate into your hand, then both of them perpetually lose
@@ -375,6 +375,19 @@ chosen =
         let place = Grammar.spelled [(Text.pack " in your hand", False), (Text.pack " in your hand or graveyard", True)]
             from = Grammar.before "choose " (Grammar.both (Cost.articled Noun.Card) place)
          in Grammar.choice [from, later Oracle.Filter.Singular from]
+
+-- | "Choose a creature card in your hand or a creature you control", likewise of
+-- either.
+chosenEither :: Grammar Effect
+chosenEither =
+  let slot = SlotName.MkSlotName (Text.pack "chosenCard")
+      looking (f, g) = Effect.LookAt LookAt.MkLookAt {LookAt.ref = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (held f :| [ObjectRef.EachMatching g])), LookAt.slot = slot, LookAt.looker = Reference.you}
+      held f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = Return.related PlayerRelation.You, EachCardInHiddenZone.filter = Just f}
+      match e = case e of
+        Effect.LookAt l | ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (ObjectRef.EachCardInHiddenZone c :| [ObjectRef.EachMatching g])) <- LookAt.ref l -> fmap (\f -> (f, g)) (EachCardInHiddenZone.filter c)
+        _ -> Nothing
+   in Reference.noting (\_ s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.mentioning " in your hand or a" . Grammar.embed looking match $
+        Grammar.before "choose " (Grammar.both (Grammar.after (Cost.articled Noun.Card) " in your hand or ") (Cost.articled Noun.Permanent))
 
 -- | "Choose up to two creature cards in your hand", likewise.
 chosenSeveral :: Grammar Effect

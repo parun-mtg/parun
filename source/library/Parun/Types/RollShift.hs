@@ -10,7 +10,9 @@ import qualified Parun.Types.RollAdjustment as RollAdjustment
 -- ways its payer may choose from.
 data RollShift = MkRollShift
   { amount :: Natural.Natural,
-    ways :: NonEmpty.NonEmpty RollAdjustment.RollAdjustment
+    ways :: NonEmpty.NonEmpty RollAdjustment.RollAdjustment,
+    -- | CR 706.2a: whether it applies to every die it reaches, its first way, with nobody asked.
+    mandatory :: Bool
   }
   deriving (Eq, Ord, Show)
 

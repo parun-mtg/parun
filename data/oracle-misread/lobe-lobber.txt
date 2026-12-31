@@ -1,0 +1,1 @@
+Untaps the creature dealing the damage, which "it" is; the text read takes the target named last.

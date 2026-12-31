@@ -355,9 +355,10 @@ dealt dealer =
       equal = Grammar.before "equal to " (Reference.speakingOf dealer Count.amount)
       computed :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
       computed = Grammar.admitting (const (\(q, _) -> case q of Quantity.Literal _ -> False; Quantity.InSlot slot -> slot /= Target.xSlot; _ -> True))
+      shares = Grammar.choice [Number.thatMuch "that much", Number.amount]
       divided =
         Grammar.depending
-          (Grammar.after Number.amount " damage divided as you choose among ")
+          (Grammar.after shares " damage divided as you choose among ")
           (const [])
           (one . Grammar.partial (\slot -> Just (Quantity.Share slot, ObjectRef.InSlot slot)) (const Nothing) . Reference.targetDivided)
       -- Rendered apart, since the total is on the slot.
@@ -367,7 +368,7 @@ dealt dealer =
               [(Quantity.Share a, ObjectRef.InSlot b)]
                 | a == b -> do
                     total <- foldMap (foldMap pure . TargetSlot.divided) (Map.lookup a (Scope.slots s))
-                    (t1, s1) <- Grammar.render (Grammar.after Number.amount " damage divided as you choose among ") s total
+                    (t1, s1) <- Grammar.render (Grammar.after shares " damage divided as you choose among ") s total
                     (t2, s2) <- Grammar.render (Reference.targetDivided total) s1 a
                     pure (t1 <> t2, s2)
               _ -> []

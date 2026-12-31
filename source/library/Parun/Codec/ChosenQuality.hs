@@ -79,7 +79,7 @@ codec keywordCodec =
           Arm.payload "Number" number (\(ordinal, least, most, selection, distinct) -> ChosenQuality.Number ordinal least most selection distinct) (\x -> case x of ChosenQuality.Number ordinal least most selection distinct -> Just (ordinal, least, most, selection, distinct); _ -> Nothing),
           Arm.nullary "Parity" ChosenQuality.Parity,
           Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
-          Arm.nullary "Letter" ChosenQuality.Letter,
+          Arm.optionalPayload "Letter" Common.text ChosenQuality.Letter (\x -> case x of ChosenQuality.Letter y -> Just y; _ -> Nothing),
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing)
         ]
@@ -92,6 +92,6 @@ tagOf x = case x of
   ChosenQuality.CardType {} -> "CardType"
   ChosenQuality.Parity -> "Parity"
   ChosenQuality.Word {} -> "Word"
-  ChosenQuality.Letter -> "Letter"
+  ChosenQuality.Letter {} -> "Letter"
   ChosenQuality.ExiledCard {} -> "ExiledCard"
   ChosenQuality.CardName {} -> "CardName"

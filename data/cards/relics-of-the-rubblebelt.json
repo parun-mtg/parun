@@ -1,0 +1,122 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Relics of the Rubblebelt",
+      "oracleText": "Draft a card from Relics of the Rubblebelt's spellbook twice, then put one of those cards onto the battlefield tapped.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Reference",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasName",
+                                "value": "Azorius Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Boros Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Dimir Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Golgari Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Gruul Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Izzet Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Orzhov Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Rakdos Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Selesnya Signet"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Simic Signet"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "destination": {
+                        "type": "Hand"
+                      },
+                      "drafted": true,
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "selection": "ByChoice",
+                      "slot": "conjured"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "ChosenCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "slot": "conjured"
+                        }
+                      },
+                      "riders": {
+                        "tapped": "Tapped"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

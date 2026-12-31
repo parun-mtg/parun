@@ -3548,6 +3548,8 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.CumulativeUpkeep cost -> costFilters cost
   Keyword.Echo (Echo.MkEcho cost definedX) -> costFilters cost <> foldMap keywordCountFilters definedX
   Keyword.FirstStrike -> []
+  Keyword.LastStrike -> []
+  Keyword.TripleStrike -> []
   -- CR 702.8a: flash is a static ability with no payload -- it changes WHEN the
   -- card may be cast, and names nothing to filter.
   Keyword.Flash -> []
@@ -4282,7 +4284,6 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.LettersInName _ -> []
-  Quantity.Type.WordsInName -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4441,6 +4442,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbility _ -> []
   -- Minted, and swept as the Backup keyword -- see modificationCounts.
   Modification.GainAbilitiesOfSource _ -> []
+  -- The ability it names is swept where it is written.
+  Modification.GainThisAbility -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -5742,7 +5745,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter -> []
+  ChosenQuality.Letter _ -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
@@ -8628,17 +8631,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
     Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any investigateMisflagged . snd) pool)) []
-  -- CR 608.2c / 701.34a: "proliferate X times" is X actions, and Infinite
-  -- Diversity's copies are cast one after another (CR 707.12a, 601.2), so such a
-  -- loop owes ForEachNumber.individually. Any other is one event, as Rottenmouth
+  -- CR 608.2c / 701.34a: "proliferate X times" is X actions, Infinite
+  -- Diversity's copies are cast one after another (CR 707.12a, 601.2), and
+  -- Contraptions are assembled one after another (Work a Double's "then repeat
+  -- this process"), so such a loop owes ForEachNumber.individually. Any other is one event, as Rottenmouth
   -- Viper's ruling of 2024-07-26 has it. Expansion Algorithm unmarked and
   -- Rottenmouth Viper marked prove the lint is not vacuous.
-  Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates or casts" $ do
+  Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates, casts or assembles" $ do
     algorithm <- S.printingOf s registry "Expansion Algorithm"
     viper <- S.printingOf s registry "Rottenmouth Viper"
     let inSequence effect = case effect of
           Effect.Proliferate {} -> True
           Effect.OfferCast {} -> True
+          Effect.Assemble {} -> True
           _ -> False
         loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEachNumber loop -> Just loop; _ -> Nothing)
         offends loop = ForEachNumber.individually loop /= Foldable.any (Foldable.any inSequence . effectWithNested) (ForEachNumber.body loop)

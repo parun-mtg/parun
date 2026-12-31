@@ -1,0 +1,171 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Juggle the Performance",
+      "oracleText": "Each player discards their hand, then conjures a duplicate of each of seven random cards from the library of the player to their right into their hand. The duplicates perpetually gain prismatic.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "These",
+                      "value": {
+                        "cards": {
+                          "type": "EachCardInHiddenZone",
+                          "value": {
+                            "scope": {
+                              "type": "Scoped",
+                              "value": {
+                                "type": "AnyPlayer"
+                              }
+                            },
+                            "zone": "Hand"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "BindObjects",
+                          "value": {
+                            "objects": {
+                              "type": "RandomCard",
+                              "value": {
+                                "count": {
+                                  "type": "Literal",
+                                  "value": 7
+                                },
+                                "player": {
+                                  "type": "Neighbor",
+                                  "value": {
+                                    "of": "conjurer",
+                                    "side": "Rightward"
+                                  }
+                                },
+                                "zone": "Library"
+                              }
+                            },
+                            "slot": "random"
+                          }
+                        },
+                        {
+                          "type": "Conjure",
+                          "value": {
+                            "cards": {
+                              "type": "Duplicate",
+                              "value": {
+                                "type": "InSlot",
+                                "value": "random"
+                              }
+                            },
+                            "conjurer": {
+                              "type": "InSlot",
+                              "value": "conjurer"
+                            },
+                            "destination": {
+                              "type": "Hand"
+                            },
+                            "slot": "duplicates"
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "Perpetual"
+                            },
+                            "modification": {
+                              "type": "GainAbility",
+                              "value": {
+                                "type": "SelfSpendManaAsThough",
+                                "value": {
+                                  "asThough": [
+                                    {
+                                      "type": "Colored",
+                                      "value": "White"
+                                    },
+                                    {
+                                      "type": "Colored",
+                                      "value": "Blue"
+                                    },
+                                    {
+                                      "type": "Colored",
+                                      "value": "Black"
+                                    },
+                                    {
+                                      "type": "Colored",
+                                      "value": "Red"
+                                    },
+                                    {
+                                      "type": "Colored",
+                                      "value": "Green"
+                                    }
+                                  ],
+                                  "only": false,
+                                  "which": {
+                                    "type": "Any"
+                                  }
+                                }
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "duplicates"
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        }
+                      },
+                      "slot": "conjurer"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -61,7 +61,6 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
@@ -95,8 +94,6 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
-import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -248,18 +245,6 @@ targeting f a =
   let slots = Map.singleton target (TargetSlot.required Pool.Creatures f)
       modal = ActivatedAbility.modal a
    in a {ActivatedAbility.modal = modal {Modal.modes = fmap (\m -> m {Mode.targetSlots = slots}) (Modal.modes modal)}}
-
--- | Alchemy's "prismatic": mana spent on the card may be of any color.
-prismatic :: Modification.Modification (GrantedAbility.GrantedAbility Card.Card)
-prismatic =
-  Modification.GainAbility . GrantedAbility.SelfSpendManaAsThough $
-    SpendManaAsThough.MkSpendManaAsThough
-      { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [minBound .. maxBound]),
-        SpendManaAsThough.only = False,
-        SpendManaAsThough.which = ManaFilter.Any,
-        SpendManaAsThough.scope = SpendScope.EveryPayment,
-        SpendManaAsThough.manaCost = False
-      }
 
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You

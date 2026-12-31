@@ -75,7 +75,7 @@ whiles =
 
 -- | A duration after what it is the duration of.
 trailing :: Grammar Duration.Duration
-trailing = Grammar.choice [Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) (durations <> whiles)), burdened]
+trailing = Grammar.choice [Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) (durations <> whiles)), burdened, hooded]
 
 -- | " for as long as it has a flood counter on it" (CR 611.2b), of what the effect
 -- is on.
@@ -87,6 +87,15 @@ burdened =
         _ -> Nothing
       one = Grammar.partial (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Just . (,) (Quantity.Literal 1)) Cost.tallied
    in Grammar.mentioning " for as long as it has " (Grammar.embed holds match (Grammar.both (Grammar.before " for as long as " (Grammar.after (Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")) " has ")) (Grammar.after one " on it")))
+
+-- | " for as long as it remains face down" (CR 611.2b), likewise.
+hooded :: Grammar Duration.Duration
+hooded =
+  let holds slot = Duration.ForAsLongAs (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsBound slot, Filter.IsFaceDown])))) WhileLimit.Unlimited
+      match d = case d of
+        Duration.ForAsLongAs (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)) _ | Filter.And [Filter.IsBound slot, _] <- Count.Type.filter n -> Just slot
+        _ -> Nothing
+   in Grammar.embed holds match (Grammar.before " for as long as " (Grammar.closed (Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")) " remains face down"))
 
 -- | A duration of a state of the source alone.
 lingering :: Grammar Duration.Duration
