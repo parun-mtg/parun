@@ -16,3 +16,5 @@ spec s = Spec.describe s "Parun.Codec.DeckLimit" $ do
   -- CR 100.2a: Relentless Rats' "any number".
   Spec.it s "AnyNumber" $
     CommonSpec.assertCodec s DeckLimit.codec DeckLimit.AnyNumber " {\"type\":\"AnyNumber\"} "
+  Spec.it s "NotInStartingDeck" $
+    CommonSpec.assertCodec s DeckLimit.codec DeckLimit.NotInStartingDeck " {\"type\":\"NotInStartingDeck\"} "

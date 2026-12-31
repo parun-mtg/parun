@@ -516,25 +516,27 @@ expansionOf keyword = case keyword of
       }
   Keyword.Fear -> mempty
   Keyword.Morph (Morph.MkMorph cost variant) ->
-    mempty
-      { -- CR 702.37e: turning a face-down permanent face up is a SPECIAL ACTION
-        -- (CR 116), so morph gives no activated ability; morphCosts serves that
-        -- action instead.
-        KeywordExpansion.onBattlefield = const [],
-        KeywordExpansion.replacements = case variant of
-          -- CR 702.37a's plain morph rewrites no event.
-          MorphVariant.Plain -> const []
-          -- CR 702.37b's SECOND clause.
-          --
-          -- The condition rides the ROW, as TurnUpR.requiring and
-          -- TurnUpR.paying, because a CARD's own CR 614.1e counter clause
-          -- carries none. A manifested megamorph card turned up at its MANA
-          -- cost (CR 701.40c) is refused by Replacement.applies (the Misthoof
-          -- Kirin scenario in data/scenarios/face-down), and a plain morph cost
-          -- beside it pays that one (Parun.FaceDownSpec's Synthetic
-          -- Twice-Veiled Adept pair).
-          MorphVariant.Mega -> perInstance [ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR Filter.IsSource (Just TurnUpProcedure.Morph) (Just cost) (TurnUpRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))))]
-      }
+    let turnedUpWith kind = perInstance [ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR Filter.IsSource (Just TurnUpProcedure.Morph) (Just cost) (TurnUpRewrite.WithCounters (WithCounters.one kind (Quantity.Literal 1))))]
+     in mempty
+          { -- CR 702.37e: turning a face-down permanent face up is a SPECIAL ACTION
+            -- (CR 116), so morph gives no activated ability; morphCosts serves that
+            -- action instead.
+            KeywordExpansion.onBattlefield = const [],
+            KeywordExpansion.replacements = case variant of
+              -- CR 702.37a's plain morph rewrites no event.
+              MorphVariant.Plain -> const []
+              -- CR 702.37b's SECOND clause.
+              --
+              -- The condition rides the ROW, as TurnUpR.requiring and
+              -- TurnUpR.paying, because a CARD's own CR 614.1e counter clause
+              -- carries none. A manifested megamorph card turned up at its MANA
+              -- cost (CR 701.40c) is refused by Replacement.applies (the Misthoof
+              -- Kirin scenario in data/scenarios/face-down), and a plain morph cost
+              -- beside it pays that one (Parun.FaceDownSpec's Synthetic
+              -- Twice-Veiled Adept pair).
+              MorphVariant.Mega -> turnedUpWith CounterKind.PlusOnePlusOne
+              MorphVariant.Nega -> turnedUpWith CounterKind.MinusOneMinusOne
+          }
   Keyword.Amplify n ->
     mempty
       { -- CR 702.38a, one row per instance (CR 702.38b).
@@ -1915,6 +1917,9 @@ eternalize =
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.Black),
       CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 4) (Quantity.Literal 4))),
       CopyException.NoManaCost,
+      -- Lazotep Archway's ruling (2024-11-08): the token of a land card is a
+      -- creature too. Every other card with eternalize is one already.
+      CopyException.CardTypes ChangeMode.InAddition (Set.singleton CardType.Creature),
       CopyException.AddSubtypes (Set.singleton Subtype.Zombie)
     ]
 
