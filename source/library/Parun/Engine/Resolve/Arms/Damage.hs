@@ -1326,7 +1326,7 @@ choosePlayer resolution choice = do
     -- CR 608.2d: announced, unless secret.
     Foldable.for_ seat $ \who ->
       if ChoosePlayer.secret choice
-        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who (Resolution.source resolution) (AnnouncedChoice.MkPlayer pid))
+        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who (Resolution.source resolution) (AnnouncedChoice.MkPlayer pid)) (fmap AnnouncedChoice.MkPlayer offered)
         else Event.announce who (Resolution.source resolution) [AnnouncedChoice.MkPlayer pid]
 
 -- ChoosePlayer's twin with the decision replaced by randomness (CR 701.9b): the
@@ -1423,7 +1423,7 @@ choosePermanents resolution (ChoosePermanents.MkChoosePermanents choice slot pil
         Monad.unless (Foldable.null picked) $ do
           State.modify' (Common.recordLoopPick (LoopPick.MkLoopPick seat (Set.fromList (filter public picked)) secret))
           Monad.when secret . Foldable.for_ picked $ \oid ->
-            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat (Resolution.source resolution) (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs))))
+            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat (Resolution.source resolution) (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs) (Set.fromList (fmap AnnouncedChoice.MkCard candidates)))))
       Monad.when (Maybe.isJust rest) $
         State.modify' (Common.recordPiles resolution (ChosenPermanents.chooser choice) asked candidates)
       pure picked

@@ -54,7 +54,7 @@ spec s registry = Spec.describe s "Advice" $ do
           let (first, g1) = S.addHandCard one S.bob (Setup.emptyGame S.bothPlayers)
               (second, g2) = S.addHandCard two S.bob g1
            in Asked.MkAsked [] g2 (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice [first, second] 1 Seq.empty)
-        meta = Sample.inferred ((1, Deck.fromCards (Map.fromList [(bear, 4), (forest, 4)])) :| [])
+        meta = Sample.inferred [] ((1, Deck.fromCards (Map.fromList [(bear, 4), (forest, 4)])) :| [])
         asked board = traverse (\seed -> advising s PlayOptions.budget meta Aim.nothingKept seed board) seeds
     bearFirst <- asked (holding bear forest)
     forestFirst <- asked (holding forest bear)

@@ -115,6 +115,8 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -124,6 +126,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cloak as Cloak
@@ -3147,6 +3150,41 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its target's controller is accepted"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.Relative PlayerRelation.Opponent)) card)) "an opponent is rejected"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.EachInSlot target)) card)) "and every player a slot names is rejected"
+  -- Unprinted: a secret choice by one player of any quality but a subtype or a
+  -- bounded number, which Event.secretChoiceOf cannot read back nor
+  -- Event.secretsOffered list. The printed card that writes one deletes this
+  -- lint.
+  Spec.it s "one player's secret choice is of a subtype or a bounded number" $ do
+    let secretly effect = case effect of
+          Effect.ChooseQuality choice
+            | ChooseQuality.secret choice,
+              QualityChooser.Player _ <- ChooseQuality.chooser choice ->
+                Just (ChooseQuality.quality choice)
+          _ -> Nothing
+        readable quality = case quality of
+          ChosenQuality.Subtype _ -> True
+          ChosenQuality.Number _ _ most _ _ -> Maybe.isJust most
+          _ -> False
+        offends face = Foldable.any (maybe False (not . readable) . secretly) (CardSpec.cardResolutionEffects face)
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
+    Spec.assertEqWith s "every such choice can be read back" (fmap (S.nameOf . Printing.card) offenders) []
+    killer <- S.printingOf s registry "A Killer Among Us"
+    let card = S.combinedFace killer
+        choosing quality effect = case effect of
+          Effect.ChooseQuality choice -> Effect.ChooseQuality choice {ChooseQuality.quality = quality}
+          other -> other
+        doctored quality =
+          card
+            { Face.triggeredAbilities =
+                fmap
+                  (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap (choosing quality) (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}})
+                  (Face.triggeredAbilities card)
+            }
+        number most = ChosenQuality.Number ChoiceOrdinal.First 0 most CardSelection.ByChoice ChoiceDistinct.MayRepeat
+    Spec.assertBool s (not (offends card)) "A Killer Among Us's creature type is accepted"
+    Spec.assertBool s (offends (doctored ChosenQuality.Parity)) "a parity is rejected"
+    Spec.assertBool s (offends (doctored (number Nothing))) "and an unbounded number"
+    Spec.assertBool s (not (offends (doctored (number (Just 6))))) "and a bounded one is accepted"
   -- Unprinted: a total-power cost several players are offered severally.
   -- Prompt.ChooseForTotalPower does not carry what the offer's earlier payers
   -- chose (CR 101.4b), which Prompt.ChooseSacrifices does. The printed card

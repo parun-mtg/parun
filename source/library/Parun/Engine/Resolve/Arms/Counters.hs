@@ -534,7 +534,7 @@ chooseQuality resolution choice = do
         chosen <- Event.chooseQuality quality chooser (Slots.resolvingAbilityName (Resolution.resolving resolution) gs) acquisition (Resolution.source resolution)
         Monad.unless (ChooseQuality.secret choice) (Event.announce chooser (Resolution.source resolution) chosen)
         Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret ->
-          Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice chooser (Resolution.source resolution) secret)
+          Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice chooser (Resolution.source resolution) secret) (Event.secretsOffered quality acquisition (Resolution.source resolution) gs)
 
 -- CR 400.11c: the resolving controller brings in a card they own (CR 109.5).
 fromOutsideTheGame :: ObjectId.ObjectId -> PlayerId.PlayerId -> FromOutsideTheGame.FromOutsideTheGame -> Game.Type.Game ()
