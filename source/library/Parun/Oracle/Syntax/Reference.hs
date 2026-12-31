@@ -16,6 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -188,9 +189,13 @@ heeding texts g =
   let outside pieces = case pieces of
         before : _ : rest -> before : outside rest
         _ -> pieces
+      -- Inside a quotation the marks are apostrophes, the last of which closes.
+      pieces_ s t = case Text.Extra.breakOn (Text.pack " '") t of
+        (before, inner) | Scope.quoted s && not (Text.null inner) -> [before, Text.takeWhileEnd (/= '\'') inner]
+        _ -> outside (Text.splitOn (Text.pack "\"") t)
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (texts s)
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (pieces_ s (Text.toLower t))) (texts s)
    in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
 
 -- | Words after which the scope is changed as given.
@@ -661,13 +666,16 @@ targetPermanent number =
       pair t = case TargetSlot.count t of
         SlotCount.Printed count -> TargetCount.least count == 2 && TargetCount.most count == Just 2
         _ -> False
-      parted words_ =
+      parted = partedIn differing (not . pair)
+      -- "Two target creatures that share no creature types" (CR 205.3m).
+      unlike = partedIn (Just (Together.Differing DifferentIn.CreatureTypes)) pair " that share no creature types"
+      partedIn how suits words_ =
         Grammar.partial
-          (\t -> Monad.guard (not (pair t)) *> Just t {TargetSlot.together = differing})
-          (\t -> Monad.guard (TargetSlot.together t == differing && not (pair t)) *> Just t {TargetSlot.together = Nothing})
+          (\t -> Monad.guard (suits t) *> Just t {TargetSlot.together = how})
+          (\t -> Monad.guard (TargetSlot.together t == how && suits t) *> Just t {TargetSlot.together = Nothing})
           (Grammar.closed whole words_)
    in noting (\_ s -> if number == Oracle.Filter.Singular then s {Scope.called = nouns s} else s) $
-        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else Grammar.choice [parted " controlled by different players", Scope.rarely (parted " with different controllers"), whole]))
+        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else Grammar.choice [parted " controlled by different players", Scope.rarely (parted " with different controllers"), unlike, whole]))
 
 -- | The land "earthbend N" targets (CR 701.66a), which no words name for "that
 -- creature" to mean.

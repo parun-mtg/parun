@@ -1132,9 +1132,11 @@ permitted =
           (Grammar.both (Grammar.choice [before_, after_]) (Grammar.before " if it's " (Noun.workedOut (Cost.articled Noun.Spell))))
       whole = Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e))
       -- "You may play it if you control a Kavu", asked whenever it is played.
-      gated = Grammar.partial (\(e, c) -> Just (conditioned c e)) ungated (Grammar.both (whole shaped) (Grammar.before " if " Syntax.Condition.condition))
+      -- After what mana may be spent, the condition would be of that.
+      gated = Grammar.partial (\(e, c) -> Just (conditioned c e)) (Monad.mfilter (\(e, _) -> produced e) . ungated) (Grammar.both (whole shaped) (Grammar.before " if " Syntax.Condition.condition))
       -- "During any turn you attacked with ~, you may play that card".
       during = Grammar.partial (\(c, e) -> Just (conditioned c e)) (fmap (\(e, c) -> (c, e)) . ungated) (Grammar.both (Grammar.before "during any turn " (Grammar.after (Syntax.Condition.attacked "") ", ")) (whole (Grammar.partial (\(o, x) -> Just (o, (Duration.Indefinite, (x, ManaSpending.AsProduced)))) (\(o, (d, (x, m))) -> Monad.guard (d == Duration.Indefinite && m == ManaSpending.AsProduced) *> Just (o, x)) (Grammar.both may deed))))
+      produced e = case e of Effect.GrantPlayFromExile g -> GrantPlayFromExile.spending g == ManaSpending.AsProduced; _ -> True
       conditioned c = granting (\g -> g {GrantPlayFromExile.condition = Just c})
       ungated e = case e of
         Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing}, c)

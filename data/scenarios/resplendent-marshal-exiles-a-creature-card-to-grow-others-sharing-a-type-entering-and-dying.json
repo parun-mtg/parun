@@ -160,7 +160,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",
@@ -170,8 +172,10 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$gshock"
+          "prompt": "ChooseExilesFromGraveyard",
+          "with": [
+            "$gshock"
+          ]
         }
       },
       "step": "PrecombatMain",
@@ -180,8 +184,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$courser"
+          "prompt": "ChooseExilesFromGraveyard",
+          "with": [
+            "$courser"
+          ]
         }
       },
       "player": "alice",
@@ -325,7 +331,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Declines"
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",
@@ -397,7 +405,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",
@@ -407,8 +417,10 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "Resplendent Marshal#2"
+          "prompt": "ChooseExilesFromGraveyard",
+          "with": [
+            "Resplendent Marshal#2"
+          ]
         }
       },
       "step": "PrecombatMain",
@@ -417,8 +429,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$mystic"
+          "prompt": "ChooseExilesFromGraveyard",
+          "with": [
+            "$mystic"
+          ]
         }
       },
       "player": "alice",

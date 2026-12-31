@@ -16,6 +16,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
@@ -100,6 +101,9 @@ quotation costed payload =
         Modification.GainAbility (GrantedAbility.SelfCostReduction _) -> True
         Modification.GainAbility (GrantedAbility.SelfAlternativeCost _) -> True
         _ -> False
+      triggers m = case m of
+        Modification.GainAbility (GrantedAbility.Triggered _) -> True
+        _ -> False
       stop = Text.pack "."
       inner = Text.pack "'"
       markIn s = if Scope.quoted s then inner else Text.pack "\""
@@ -108,6 +112,8 @@ quotation costed payload =
         Just (said, c) | Foldable.elem c (".," :: String) -> (said, Text.singleton c)
         Just (said, '\'') | Just more <- Text.stripSuffix stop said -> (more <> inner, stop)
         _ -> (body, Text.empty)
+      -- What a quotation inside it calls its holder, as the text wanted has it.
+      called t = if Text.isInfixOf inner t then Normalise.nounReferences t else t
       -- A way to word it, and that of the text wanted alone if it is one: the
       -- words around it are tried with each.
       worded s a =
@@ -118,17 +124,22 @@ quotation costed payload =
               foldMap pure (Text.stripSuffix stop t)
             -- Those that are a quotation of the text.
             quoting text = do
-              each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
+              each <- quoted_ s (Text.toLower text)
               let (body, _) = closed each
-              take 1 . filter ((== body) . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
+              take 1 . filter ((== body) . called . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
          in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
               (Just text, _) -> quoting text
               (Nothing, body : _) -> [body]
+              -- A trigger within another quotation is worded once, each of its many
+              -- wordings otherwise being tried with all those around it.
+              _ | Scope.quoted s && Maybe.isNothing (Scope.wanted s) && Foldable.any triggers a -> take 1 (ways (within s))
               _ -> ways (within s)
-      -- What is between marks.
-      quoted_ pieces = case pieces of
-        _ : inside : rest -> inside : quoted_ rest
-        _ -> []
+      -- What is between marks, an inner one that opens after a space.
+      quoted_ s text =
+        let opening = if Scope.quoted s then Text.cons ' ' inner else markIn s
+            inside = Text.drop (Text.length opening) (snd (Text.Extra.breakOn opening text))
+            closings = filter (not . Text.null . snd) (ends s inside)
+         in fmap fst closings <> foldMap (\(_, end) -> quoted_ s (Text.drop 1 end)) (take 1 closings)
       -- An apostrophe is no closing mark: a letter follows it.
       ends s t = filter (maybe True (not . Char.isAlphaNum . fst) . Text.uncons . Text.drop 1 . snd) (if Scope.quoted s then Text.Extra.breakOnAll ('\'' :| "") t else [Text.Extra.breakOn (markIn s) t])
    in Grammar.MkGrammar
