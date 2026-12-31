@@ -122,8 +122,8 @@ spec s =
                 shown = add mountain (add bolt building) {Builder.rarities = rare}
                 rows of' = fmap (Text.unpack . Html.spoken) (filter (Text.isPrefixOf (Text.pack ("<div class=\"" <> of')) . Html.toText) (Html.elements (Text.pack "div") (Builder.view shown)))
                 words' = fmap Text.pack ["Common", "Uncommon", "Mythic rare"]
-            Spec.assertEqWith s "the deck and the rest of the pool" (rows "deck-line") ["1Lightning BoltMythic rareRemove Lightning BoltAdd Lightning Bolt", "1MountainCommonRemove MountainAdd Mountain", "1Lightning BoltMythic rare", "1ShockUncommon"]
-            Spec.assertEqWith s "the search" (rows "result") ["Lightning BoltInstantMythic rare1 in deck1 leftAdd Lightning Bolt", "MountainInstantCommon1 in deckAdd Mountain", "ShockInstantUncommon1 leftAdd Shock"]
+            Spec.assertEqWith s "the deck and the rest of the pool" (rows "deck-line\"") ["1Lightning BoltMythic rareRemove Lightning BoltAdd Lightning Bolt", "1MountainCommonRemove MountainAdd Mountain", "1Lightning BoltMythic rare", "1ShockUncommon"]
+            Spec.assertEqWith s "the search" (drop 1 (rows "result")) ["Lightning BoltInstantMythic rare1 in deck1 leftAdd Lightning Bolt", "MountainInstantCommon1 in deckAdd Mountain", "ShockInstantUncommon1 leftAdd Shock"]
             Spec.assertEqWith s "one not recorded" (Map.keys rare) [bolt, shock]
             Spec.assertEqWith s "none with no event" (filter (\word -> Text.isInfixOf word (page (add mountain (add bolt (pooled "2 Lightning Bolt\n1 Shock\n"))))) words') []
 

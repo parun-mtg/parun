@@ -59,6 +59,7 @@ spec s = Spec.describe s "Parun.Web.Drafting" $ do
 
   Spec.it s "CR 206.2 says how rare each card of the pack is, and each pick, the rarer of two" $ do
     let rare = fmap (\(name, rarity, _) -> (DraftSpec.marked name, name, rarity)) PacksSpec.rarities <> [(DraftSpec.marked "Alpha again", "Alpha", Rarity.MkRare)]
+        cards :: Draft.Cards
         cards = Map.fromList (fmap (\(identity, name, _) -> (identity, (0, (Printing.ofCard (PacksSpec.card name)) {Printing.identity = Just identity}))) rare)
         pack = fmap (\(identity, _, _) -> identity) (take 5 rare)
         begun = Drafting.new (Text.pack "Test draft") [] (Map.fromList (fmap (\(identity, _, rarity) -> (identity, rarity)) rare)) cards (Draft.new (replicate 8 [pack]))
