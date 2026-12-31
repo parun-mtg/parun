@@ -329,9 +329,10 @@ outlawFilter = Filter.Or (fmap Filter.HasSubtype outlaws)
 outlaws :: [Subtype.Subtype]
 outlaws = [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock]
 
--- | CR 700.8's creature types, which Alchemy's "party card" is one of.
+-- | CR 700.8's creature types, which Alchemy's "party card" is one of. No card
+-- lists them in this order, so that a list written out is not taken for the word.
 partyFilter :: Filter.Filter k
-partyFilter = Filter.Or (fmap Filter.HasSubtype [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard])
+partyFilter = Filter.Or (fmap Filter.HasSubtype [Subtype.Wizard, Subtype.Warrior, Subtype.Rogue, Subtype.Cleric])
 
 -- | CR 700.6's "historic": legendary, artifact or Saga.
 historicFilter :: Filter.Filter k
@@ -478,6 +479,7 @@ supertype = Text.toLower . supertypeWord
 supertypeWord :: Supertype.Supertype -> Text.Text
 supertypeWord s = Text.pack $ case s of
   Supertype.Basic -> "Basic"
+  Supertype.Host -> "Host"
   Supertype.Legendary -> "Legendary"
   Supertype.Ongoing -> "Ongoing"
   Supertype.Snow -> "Snow"

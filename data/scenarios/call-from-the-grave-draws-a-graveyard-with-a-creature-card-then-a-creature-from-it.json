@@ -1,0 +1,22 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Swamp", "label": "s0"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}], "hand": [{"card": "Call from the Grave", "label": "call"}], "graveyard": [{"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "graveyard": [{"card": "Craw Wurm"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "graveyard": [{"card": "Grizzly Bears"}, {"card": "Serra Angel"}, {"card": "Forest"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 701.9b, 608.2c: Call from the Grave draws a graveyard with a creature card in it, then a creature card from that one, and deals its new controller damage equal to its mana value",
+  "note": "The Mystery Booster 2 rulings: alice's graveyard holds only a land, so it is no candidate. Bob's Craw Wurm costs 6; carol's Serra Angel (5) is drawn over her Bears.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$call", "mana": ["$s0", "$s1", "$s2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "RandomPlayer", "with": "alice"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomPlayer", "with": "carol"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomObject", "with": "Serra Angel"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "Serra Angel", "is": "alice"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 15}}}
+  ]
+}

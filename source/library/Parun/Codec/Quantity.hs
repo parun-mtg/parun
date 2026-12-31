@@ -4,6 +4,7 @@ module Parun.Codec.Quantity where
 
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Codec.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Codec.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
@@ -13,6 +14,7 @@ import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.BlockCompany as BlockCompany
 import qualified Parun.Codec.CastFrom as CastFrom
+import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.CombatPart as CombatPart
 import qualified Parun.Codec.CommanderColors as CommanderColors
 import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
@@ -69,6 +71,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuringType
 import qualified Parun.Types.BlockCompany as BlockCompanyType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.DiscardTally as DiscardTally
@@ -193,7 +196,7 @@ codec =
       Arm.payload "TagWasSpentOfOwnColor" ProductionTag.codec Quantity.TagWasSpentOfOwnColor (\x -> case x of Quantity.TagWasSpentOfOwnColor y -> Just y; _ -> Nothing),
       Arm.nullary "ChosenColorsItIs" Quantity.ChosenColorsItIs,
       Arm.nullary "ChosenSubtypes" Quantity.ChosenSubtypes,
-      Arm.optionalPayload "ChosenNumber" PlayerRef.codec Quantity.ChosenNumber (\x -> case x of Quantity.ChosenNumber y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "ChosenNumber" chosenNumberCodec (maybe (Quantity.ChosenNumber ChoiceOrdinal.Type.Latest Nothing) (uncurry Quantity.ChosenNumber)) (\x -> case x of Quantity.ChosenNumber ChoiceOrdinal.Type.Latest Nothing -> Just Nothing; Quantity.ChosenNumber ordinal player -> Just (Just (ordinal, player)); _ -> Nothing),
       Arm.payload "NotedNumber" NoteReading.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
       -- CR 702.191a's amount, nothing on the wire for the same reason: the object is
       -- whichever one the quantity is evaluated against.
@@ -321,6 +324,18 @@ codec =
       Arm.nullary "StationMeasure" Quantity.StationMeasure,
       Arm.payload "ControllerGranted" ControllerGrant.codec Quantity.ControllerGranted (\x -> case x of Quantity.ControllerGranted y -> Just y; _ -> Nothing)
     ]
+
+-- Quantity.ChosenNumber's payload: which of the source's numbers, the newest
+-- when absent, or which player's.
+chosenNumberCodec :: Codec.Codec (ChoiceOrdinal.Type.ChoiceOrdinal, Maybe PlayerRefType.PlayerRef)
+chosenNumberCodec =
+  let printed (ordinal, player)
+        | Maybe.isJust player && ordinal /= ChoiceOrdinal.Type.Latest = Left (Text.pack "ChosenNumber: a player's number at an ordinal is unprinted and not supported")
+        | otherwise = Right (ordinal, player)
+   in Fields.objectWith printed $
+        (,)
+          <$> Fields.defaulted "ordinal" ChoiceOrdinal.Type.Latest ChoiceOrdinal.codec fst
+          <*> Fields.defaulted "player" Nothing (Common.maybe PlayerRef.codec) snd
 
 -- TurnTally.LandsPlayed's payload: the origins not counted, empty (Fastbond)
 -- when absent, and whose plays.

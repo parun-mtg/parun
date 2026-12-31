@@ -79,6 +79,7 @@ import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RestartSignal as RestartSignal
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
@@ -1012,15 +1013,17 @@ teamStarters teams order =
 -- the state it is rebuilding: CR 903.12f's life total turns on the REBUILT seat
 -- count, which can be smaller (CR 728.1, 730.4). Takes the life modifier per
 -- player because CR 902.4's number is read off a card in the command zone,
--- which a players map does not hold.
-resetPlayers :: GameSettings.GameSettings -> Int -> (PlayerId.PlayerId -> Integer) -> Map.Map PlayerId.PlayerId Player.Player -> Map.Map PlayerId.PlayerId Player.Player
-resetPlayers settings seats lifeModifier players =
-  let reset pid player = case Player.status player of
+-- which a players map does not hold. A total the instruction beginning a
+-- subgame states (Enter the Dungeon) replaces all of it.
+resetPlayers :: GameSettings.GameSettings -> Int -> Maybe Natural.Type.Natural -> (PlayerId.PlayerId -> Integer) -> Map.Map PlayerId.PlayerId Player.Player -> Map.Map PlayerId.PlayerId Player.Player
+resetPlayers settings seats stated lifeModifier players =
+  let lifeOf pid player = maybe (startingLifeOf settings seats pid (Player.commander player) (lifeModifier pid)) toInteger stated
+      reset pid player = case Player.status player of
         Status.Playing ->
           player
             { -- CR 903.7: Player.commander survives the rebuild.
-              Player.life = startingLifeOf settings seats pid (Player.commander player) (lifeModifier pid),
-              Player.startingLife = startingLifeOf settings seats pid (Player.commander player) (lifeModifier pid),
+              Player.life = lifeOf pid player,
+              Player.startingLife = lifeOf pid player,
               Player.counters = Map.empty,
               -- CR 728.1 / 730.2: a NEW game, as for every tally below.
               Player.ringTemptations = 0,
@@ -1116,7 +1119,7 @@ restartGame perform exempt starter = do
             GameState.loopInvolvement = GameState.loopInvolvement gs,
             -- CR 902.4: read off `gs`, where CR 313.2 has kept every vanguard card
             -- since the game began.
-            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (Foldable.length order) (\x -> lifeModifierOf x gs) (GameState.players gs),
+            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (Foldable.length order) Nothing (\x -> lifeModifierOf x gs) (GameState.players gs),
             -- CR 728.4: Engine's frames read this and unwind to the rebuilt turn 1
             -- rather than granting priority.
             GameState.restartSignal = RestartSignal.Restarted,
@@ -1248,7 +1251,7 @@ subgameStateFrom starter parent =
           -- CR 902.4 / CR 730.2b / CR 103.4e: read off the PARENT, whose command
           -- zone still holds every vanguard card and whose scheme deck is the one
           -- moving in.
-          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (Foldable.length order) (\x -> lifeModifierOf x parent) (GameState.players parent),
+          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (Foldable.length order) (Scratch.subgameLife (GameState.scratch parent)) (\x -> lifeModifierOf x parent) (GameState.players parent),
           GameState.outsideObjects = outside,
           -- CR 730.2c / 903.6: startGameFromCards keeps these here.
           GameState.command = cmdIds

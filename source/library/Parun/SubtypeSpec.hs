@@ -35,13 +35,13 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
   Spec.it s "CR 205.2a the card types are exactly CardType" $
     agrees dataRoot s "205.2a" ["The card types are "] (named (enumerate :: [CardType.CardType]))
   Spec.it s "CR 205.4a the supertypes are exactly Supertype" $
-    agrees dataRoot s "205.4a" ["The supertypes are "] (named (enumerate :: [Supertype.Supertype]))
+    agrees dataRoot s "205.4a" ["The supertypes are "] (named ruled)
   Spec.it s "CR 207.2c the ability words are exactly AbilityWord" $
     agrees dataRoot s "207.2c" ["The ability words are "] (named (enumerate :: [AbilityWord.AbilityWord]))
   Spec.it s "CR 205.2a each card type's word is the one the CR prints" $
     printed dataRoot s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $
-    printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) enumerate)
+    printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) ruled)
   Spec.it s "CR 105.1 each colour's word is the one the CR prints" $
     printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
   Foldable.traverse_
@@ -57,7 +57,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
-    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Clamfolk", "Die", "Fan", "Pigeon", "Amsterdam", "Atlanta", "Blind Eternities", "Bloomburrow", "Chicago", "City in a Bottle", "Clashablanca", "Duskmourn", "Hell", "Las Vegas", "MagicCon", "New Capenna", "New Coopenna", "New York", "Schoolyard", "Secret Lair", "Serra's Jace's Realm", "Sothera System", "Thunder Junction"])
+    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Brainiac", "Clamfolk", "Die", "Elves", "Fan", "Pigeon", "Amsterdam", "Atlanta", "Blind Eternities", "Bloomburrow", "Chicago", "City in a Bottle", "Clashablanca", "Duskmourn", "Hell", "Las Vegas", "MagicCon", "New Capenna", "New Coopenna", "New York", "Schoolyard", "Secret Lair", "Serra's Jace's Realm", "Sothera System", "Thunder Junction"])
 
 -- CR 205.3's subtype lists: the rule, the marker(s) its list follows, and the
 -- card types correlatedCardTypes files the family under.
@@ -79,6 +79,10 @@ families =
 inFamily :: [CardType.CardType] -> Subtype.Subtype -> Bool
 inFamily cardTypes subtype =
   Set.isSubsetOf (Set.fromList cardTypes) (Subtype.Engine.correlatedCardTypes subtype) && Subtype.Engine.inRules subtype
+
+-- The supertypes but Host, which only an un-card prints.
+ruled :: [Supertype.Supertype]
+ruled = filter (/= Supertype.Host) enumerate
 
 enumerate :: (Bounded a, Enum a) => [a]
 enumerate = [minBound .. maxBound]

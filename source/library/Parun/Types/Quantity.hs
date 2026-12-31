@@ -16,6 +16,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.CastFrom as CastFrom
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
@@ -178,8 +179,10 @@ data Quantity
     TagWasSpentOfOwnColor ProductionTag.ProductionTag
   | -- | CR 105.2 / 607.2d: how many of the source's chosen colours the object is; 0 if unfilled.
     ChosenColorsItIs
-  | -- | CR 607.2d / 607.2g: the number last chosen, or life paid, for the source; or that player's.
-    ChosenNumber (Maybe PlayerRef.PlayerRef)
+  | -- | CR 607.2d / 607.2g: a number chosen, or life paid, for the source; or that player's last.
+    --
+    -- Unprinted: a player's number at an ordinal. Parun.Codec.Quantity refuses it.
+    ChosenNumber ChoiceOrdinal.ChoiceOrdinal (Maybe PlayerRef.PlayerRef)
   | -- | CR 607.2d / 607.2e: how many subtypes the object has had chosen or noted for it.
     ChosenSubtypes
   | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.

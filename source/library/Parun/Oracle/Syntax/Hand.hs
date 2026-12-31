@@ -254,7 +254,7 @@ actions verb who = do
         Grammar.partial
           (\((), down) -> Just (hidden_ down (moving Zone.Exile Nothing whole)))
           (\e -> case e of Effect.MoveToZone m | hidden_ (EntryRiders.exiledFaceDown (MoveToZone.riders m)) (moving Zone.Exile Nothing whole) == e -> Just ((), EntryRiders.exiledFaceDown (MoveToZone.riders m)); _ -> Nothing)
-          (Grammar.both (Grammar.word (verb "exile" "exiles" <> "all cards from " <> hand)) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
+          (Grammar.both (Grammar.choice [Grammar.word (verb "exile" "exiles" <> "all cards from " <> hand), Scope.rarely (Grammar.word (verb "exile" "exiles" <> "all the cards from " <> hand))]) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
       hidden_ down e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = down}}
         _ -> e
@@ -420,7 +420,7 @@ together =
       match es = case es of
         [_, Effect.Draw d] -> Just (Draw.quantity d)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "each player may discard their hand and draw " (Number.counted "card" "cards"))
+   in Grammar.embed make match (Grammar.before "each player may discard their hand and draw " (Grammar.choice [Number.counted "card" "cards", Grammar.before "cards equal to " Amount.amount]))
 
 -- | "You choose a nonland card from that player's graveyard or hand and exile
 -- it", the hand revealed before (CR 701.20a).

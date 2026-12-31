@@ -36,8 +36,8 @@ codec =
         (QualityChooser.Type.EachPlayer _ distinct, ChosenQuality.Type.Word _)
           | distinct == ChoiceDistinct.MayRepeat || not (ChooseQuality.secret choice) -> Right choice
         (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype subtype)
-          | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First, SubtypeChoice.distinct subtype == ChoiceDistinct.MayRepeat, not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+          | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First, SubtypeChoice.distinct subtype == ChoiceDistinct.MayRepeat, SubtypeChoice.selection subtype == CardSelection.ByChoice, not (ChooseQuality.secret choice) -> Right choice
+        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number ChoiceOrdinal.First _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _ _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word, one subtype in the open, or a number in secret, and a distinct word only in the open")
       isSubtype quality = case quality of

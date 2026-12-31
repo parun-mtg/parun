@@ -19,12 +19,11 @@ data ChooseNumber = MkChooseNumber
     least :: Natural.Natural,
     upTo :: Maybe Quantity.Quantity,
     chooser :: PlayerRef.PlayerRef,
-    -- | Whether the chooser picks, or a number from zero to the bound is drawn, `chooser` unread.
+    -- | Whether the chooser picks, or a number from the least to the bound is drawn, `chooser` unread.
     --
-    -- Unprinted: a random number with no bound, with a chooser, or with a
-    -- floor; Parun.FilterPositionLintSpec's "no card writes a random
-    -- ChooseNumber with no bound, a chooser or a floor" keeps all three out of
-    -- card data.
+    -- Unprinted: a random number with no bound or with a chooser;
+    -- Parun.FilterPositionLintSpec's "no card writes a random ChooseNumber with
+    -- no bound or a chooser" keeps both out of card data.
     selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)

@@ -1,0 +1,26 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Island", "label": "s0"}, {"card": "Island", "label": "s1"}, {"card": "Island", "label": "s2"}, {"card": "Pandora's Box", "label": "box"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Serra Angel", "label": "angel"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "startingDeck": [{"key": "Serra Angel", "value": 1}, {"key": "Island", "value": 4}]},
+      {"name": "carol", "graveyard": [{"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "startingDeck": [{"key": "Hill Giant", "value": 1}, {"key": "Island", "value": 5}]}
+    ]
+  },
+  "description": "CR 705.1, 707.2, 701.9b: Pandora's Box draws one creature card from the players' starting decks and gives a token copy to each player whose coin comes up heads",
+  "note": "docs/decisions/who-gets-pandoras-boxs-tokens.md: bob's and carol's coins are heads and alice's tails, so they each get a Serra Angel, drawn from bob's library, and alice none. Carol's Hill Giant is the other candidate; the Island is no creature card.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$box", "mana": ["$s0", "$s1", "$s2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "RandomObject", "with": "Island"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomObject", "with": "$angel"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "FlipCoin", "with": "Tails"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "FlipCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "FlipCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Serra Angel", "count": 0, "player": "alice", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Serra Angel", "count": 1, "player": "bob", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Serra Angel", "count": 1, "player": "carol", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Serra Angel", "count": 1, "player": "bob", "zone": "Library"}}}
+  ]
+}

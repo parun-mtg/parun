@@ -61,11 +61,7 @@
                           "value": [
                             {
                               "type": "HasSubtype",
-                              "value": "Cleric"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Rogue"
+                              "value": "Wizard"
                             },
                             {
                               "type": "HasSubtype",
@@ -73,7 +69,11 @@
                             },
                             {
                               "type": "HasSubtype",
-                              "value": "Wizard"
+                              "value": "Rogue"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Cleric"
                             }
                           ]
                         },
@@ -111,11 +111,7 @@
                                     "value": [
                                       {
                                         "type": "HasSubtype",
-                                        "value": "Cleric"
-                                      },
-                                      {
-                                        "type": "HasSubtype",
-                                        "value": "Rogue"
+                                        "value": "Wizard"
                                       },
                                       {
                                         "type": "HasSubtype",
@@ -123,7 +119,11 @@
                                       },
                                       {
                                         "type": "HasSubtype",
-                                        "value": "Wizard"
+                                        "value": "Rogue"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Cleric"
                                       }
                                     ]
                                   },

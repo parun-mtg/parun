@@ -2,11 +2,14 @@
 
 module Parun.Codec.QuantitySpec where
 
+import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -24,6 +27,7 @@ import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CommanderColors as CommanderColors
@@ -587,15 +591,27 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.ChosenNumber Nothing)
+      (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing)
       " {\"type\":\"ChosenNumber\"} "
   -- CR 608.2d: one player's number, the arm above's tag with a value.
   Spec.it s "ChosenNumber by a player" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.ChosenNumber (Just PlayerRef.Candidate))
-      " {\"type\":\"ChosenNumber\",\"value\":{\"type\":\"Candidate\"}} "
+      (Quantity.ChosenNumber ChoiceOrdinal.Latest (Just PlayerRef.Candidate))
+      " {\"type\":\"ChosenNumber\",\"value\":{\"player\":{\"type\":\"Candidate\"}}} "
+  -- Lydari Elephant's "the second number chosen".
+  Spec.it s "ChosenNumber at an ordinal" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.ChosenNumber ChoiceOrdinal.Second Nothing)
+      " {\"type\":\"ChosenNumber\",\"value\":{\"ordinal\":\"Second\"}} "
+  Spec.it s "ChosenNumber rejects a player's number at an ordinal" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode Quantity.codec =<< Common.parse (Text.pack "{\"type\":\"ChosenNumber\",\"value\":{\"ordinal\":\"Second\",\"player\":{\"type\":\"Candidate\"}}}")))
+      "expected a decode failure"
   Spec.it s "NotedNumber" $
     CommonSpec.assertCodec
       s

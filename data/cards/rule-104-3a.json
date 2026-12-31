@@ -200,7 +200,9 @@
                               "value": {
                                 "type": "ChosenNumber",
                                 "value": {
-                                  "type": "Candidate"
+                                  "player": {
+                                    "type": "Candidate"
+                                  }
                                 }
                               }
                             },
@@ -226,7 +228,9 @@
                     "effects": [
                       {
                         "type": "PlaySubgame",
-                        "value": "winner"
+                        "value": {
+                          "winner": "winner"
+                        }
                       },
                       {
                         "type": "LoseLife",

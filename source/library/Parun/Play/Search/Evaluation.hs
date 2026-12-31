@@ -15,6 +15,7 @@ import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.ManaAbility as ManaAbility
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -74,7 +75,7 @@ evaluate weights pid gs =
 -- Llanowar Behemoth is the proof.
 featuresOfAll :: GameState.GameState -> Map.Map PlayerId.PlayerId Features.Features
 featuresOfAll played =
-  let gs = Expiry.dropAtCleanup played
+  let gs = Expiry.dropAtCleanupIf (not (PlayerEffect.turnEffectsLast played)) played
       board = Projection.projectAll gs
       grants = Projection.View.controlGrants gs
    in Map.mapWithKey (\pid _ -> features board grants pid gs) (GameState.players gs)

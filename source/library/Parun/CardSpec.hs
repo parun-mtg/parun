@@ -165,6 +165,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
@@ -1050,7 +1051,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
-        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr"))), [plantedPlayer "cr"]),
+        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr")) Nothing), [plantedPlayer "cr"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing Piling.Unpiled), [plantedPlayer "mu", plantedPlayer "mc"]),
@@ -3172,7 +3173,9 @@ namedTokens =
       -- That's Enough Slices' "a Pizza token", a Food artifact.
       CardName.MkCardName (Text.pack "Pizza"),
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
-      CardName.MkCardName (Text.pack "Rondvaartboot")
+      CardName.MkCardName (Text.pack "Rondvaartboot"),
+      -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
+      CardName.MkCardName (Text.pack "Spawn of Azar")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4233,7 +4236,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
   Quantity.Type.ChosenSubtypes -> []
-  Quantity.Type.ChosenNumber _ -> []
+  Quantity.Type.ChosenNumber {} -> []
   Quantity.Type.NotedNumber _ -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
@@ -4869,6 +4872,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ exempted -> [exempted]
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
+  PlayerEffect.TurnEffectsDontEnd -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []
@@ -6205,7 +6209,7 @@ effectFilters effect = case effect of
   Effect.AttachAll (AttachAll.MkAttachAll ref destination) -> frame SourceHostFramed (objectRefFilters ref) <> [(AttachDestination, destination)]
   Effect.PlaySubgame _ -> []
   Effect.ChoosePlayer choice -> unframed (Foldable.toList (ChoosePlayer.who choice))
-  Effect.ChoosePlayerAtRandom _ -> []
+  Effect.ChoosePlayerAtRandom {} -> []
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.
   Effect.ChooseDamageSource choice -> [(ChosenSourceFramed, ChooseDamageSource.filter choice)]
@@ -7211,10 +7215,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Sequential by a ruling or by the action itself: Liege of the
         -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
         -- one at a time, a repeated proliferate, and Kaboom!'s reveals; and
-        -- Sword-Point Diplomacy's per-card offer (2017-09-29).
+        -- Sword-Point Diplomacy's per-card offer (2017-09-29);
+        -- and a quality chosen anew for each member, the source holding one.
         inSequence loop effect =
           sequentialAction loop effect || case effect of
             Effect.PayAny {} -> True
+            Effect.ChooseQuality {} -> True
             Effect.CopyStackObject {} -> True
             Effect.Proliferate {} -> True
             Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
@@ -7774,7 +7780,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality _ -> True
           _ -> False
         offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
-        doctored = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}}
+        doctored = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}}
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (CastingCosts.additionalCosts (Face.castingCosts face))) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"

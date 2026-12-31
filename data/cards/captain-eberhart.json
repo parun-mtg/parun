@@ -38,34 +38,34 @@
                 }
               },
               "matching": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "BeforeMove",
-                    "value": {
-                      "type": "LeftLibraryThisTurn",
-                      "value": "Drawn"
-                    }
-                  },
-                  {
-                    "type": "FromPerspective",
-                    "value": {
-                      "filter": {
+                "type": "FromPerspective",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "BeforeMove",
+                        "value": {
+                          "type": "LeftLibraryThisTurn",
+                          "value": "Drawn"
+                        }
+                      },
+                      {
                         "type": "HeldBy",
                         "value": {
                           "holder": "Owner",
                           "relation": "You"
                         }
-                      },
-                      "perspective": {
-                        "type": "NamedBySource",
-                        "value": {
-                          "type": "Controller"
-                        }
                       }
+                    ]
+                  },
+                  "perspective": {
+                    "type": "NamedBySource",
+                    "value": {
+                      "type": "Controller"
                     }
                   }
-                ]
+                }
               },
               "subject": {
                 "type": "Spells"
@@ -90,34 +90,34 @@
                 ]
               },
               "matching": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "BeforeMove",
-                    "value": {
-                      "type": "LeftLibraryThisTurn",
-                      "value": "Drawn"
-                    }
-                  },
-                  {
-                    "type": "FromPerspective",
-                    "value": {
-                      "filter": {
+                "type": "FromPerspective",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "BeforeMove",
+                        "value": {
+                          "type": "LeftLibraryThisTurn",
+                          "value": "Drawn"
+                        }
+                      },
+                      {
                         "type": "HeldBy",
                         "value": {
                           "holder": "Owner",
                           "relation": "Opponent"
                         }
-                      },
-                      "perspective": {
-                        "type": "NamedBySource",
-                        "value": {
-                          "type": "Controller"
-                        }
                       }
+                    ]
+                  },
+                  "perspective": {
+                    "type": "NamedBySource",
+                    "value": {
+                      "type": "Controller"
                     }
                   }
-                ]
+                }
               },
               "subject": {
                 "type": "Spells"

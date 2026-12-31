@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Condition as Syntax.Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -155,7 +156,8 @@ topCards whose =
           [ Grammar.exactly "the top card of " (Quantity.Literal 1),
             Grammar.before "the top " (Grammar.after several " cards of "),
             Grammar.before "the top " (Grammar.after (Number.stepped Number.unsaid) " cards of "),
-            Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of "
+            Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of ",
+            Grammar.before "cards equal to " (Grammar.after Count.amount " from the top of ")
           ]
    in Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose)
 
@@ -180,7 +182,7 @@ walked until_ whose =
         ObjectRef.TopOfLibraryUntil t -> Just (TopOfLibraryUntil.player t, (TopOfLibraryUntil.count t, TopOfLibraryUntil.filter t))
         _ -> Nothing
       one = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card)
-      many = Grammar.both (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+      many = Grammar.both (Grammar.after (Grammar.choice [Number.thatMuch "that many", Number.literal Number.several, Number.x]) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
    in Grammar.embed make match (Grammar.before "cards from the top of " (Grammar.both (Grammar.after whose until_) (Grammar.choice [one, many])))
 
 -- | A pile nothing has been said of yet.
@@ -232,14 +234,16 @@ turned =
       turning Scope.Exiled (Grammar.before "exile " (Grammar.choice [topCards whoseLibrary, walked " until you exile " whoseLibrary]))
     ]
 
--- | "Reveals the top card of their library", said of a player.
-turns :: PlayerRef.PlayerRef -> Grammar Effect
-turns who =
+-- | "Reveals the top card of their library", said of a player, or "exile that
+-- many cards from the top of their library" of one who may.
+turns :: Mood.Person -> PlayerRef.PlayerRef -> Grammar Effect
+turns person who =
   let their = Grammar.exactly "their library" who
+      verb_ base = if person == Mood.Third then base <> "s " else base <> " "
       until_ verb = Grammar.choice [walked (" until they " <> verb <> " ") their, Scope.rarely (walked (" until that player " <> verb <> "s ") their)]
    in Grammar.choice
-        [ turning Scope.Revealed (Grammar.before "reveals " (Grammar.choice [topCards their, until_ "reveal"])),
-          turning Scope.Exiled (Grammar.before "exiles " (Grammar.choice [topCards their, until_ "exile"]))
+        [ turning Scope.Revealed (Grammar.before (verb_ "reveal") (Grammar.choice [topCards their, until_ "reveal"])),
+          turning Scope.Exiled (Grammar.before (verb_ "exile") (Grammar.choice [topCards their, until_ "exile"]))
         ]
 
 turning :: Scope.Act -> Grammar ObjectRef.ObjectRef -> Grammar Effect
@@ -352,11 +356,16 @@ entire =
       all_ act literal =
         let admits pile = Monad.guard (Scope.act pile == act && Scope.left pile /= Just 0) *> Just (ref pile)
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Just 0}) (Grammar.word literal)
+      -- "Reveal cards until you reveal two creature cards. Put those cards ...":
+      -- the ones sought, if there is a rest.
+      ones pile = Monad.guard (Scope.act pile == Scope.Revealed && Scope.several pile && not (Scope.parted pile)) *> fmap (\f -> (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f))) (Scope.sought pile)
+      lumped = Grammar.admitting (\s _ -> not (Foldable.any Scope.several (Scope.pile s))) (all_ Scope.Revealed "those cards")
+      sought_ = from (\pile () -> ones pile) (\pile r -> Monad.guard (Just r == ones pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing}) (Grammar.word "those cards")
    in Reference.forgetting . Grammar.choice $
         [ all_ Scope.Revealed "the revealed cards",
           Scope.rarely (all_ Scope.Revealed "all cards revealed this way"),
           Scope.rarely (all_ Scope.Revealed "the cards revealed this way"),
-          Scope.rarely (all_ Scope.Revealed "those cards"),
+          Scope.rarely (Grammar.foreseeing ["the rest"] (Grammar.choice [sought_, lumped]) (all_ Scope.Revealed "those cards")),
           all_ Scope.Exiled "the exiled cards",
           Scope.rarely (all_ Scope.Exiled "those exiled cards"),
           Scope.rarely (all_ Scope.Exiled "all cards exiled this way"),
@@ -720,14 +729,18 @@ puts :: Grammar [Effect]
 puts = Grammar.admitting (\s _ -> fmap Scope.whose (Scope.pile s) /= Just Reference.you) (putAs "puts " Told)
 
 -- | "That player puts the rest on the bottom of their library in a random
--- order", "that player shuffles", said of whose library it was.
+-- order", "that player shuffles", said of whose library it was, or "shuffle the
+-- rest into your library", where they still are.
 tidied :: Grammar [Effect]
 tidied =
   let whom s = Monad.mfilter (/= Reference.you) (fmap Scope.whose (Scope.pile s))
       shuffled :: Grammar PlayerRef.PlayerRef -> Grammar [Effect]
       shuffled = Grammar.embed (pure . Effect.Shuffle) (\es -> case es of [Effect.Shuffle who] -> Just who; _ -> Nothing)
-      worded s = Grammar.choice (Grammar.before "that player " puts : foldMap (\who -> [shuffled (Grammar.exactly "that player shuffles" who), Scope.rarely (shuffled (Grammar.exactly "the player shuffles" who))]) (whom s))
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player ", "the player "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s es -> Grammar.render (worded s) s es}
+      worded s = Grammar.choice (Grammar.before "that player " puts : foldMap (\who -> [shuffled (Grammar.exactly "that player shuffles" who), Scope.rarely (shuffled (Grammar.exactly "the player shuffles" who))]) (whom s) <> foldMap (const (fmap mine others)) (Monad.mfilter reunited (Scope.pile s)))
+      reunited pile = Scope.act pile == Scope.Revealed && Scope.whose pile == Reference.you && Scope.parted pile
+      mine literal = Scope.rarely (shuffled (Grammar.exactly ("shuffle " <> literal <> " into your library") Reference.you))
+      others = ["the rest", "the rest of the revealed cards", "all other cards revealed this way"]
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player ", "the player ", "shuffle "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s es -> Grammar.render (worded s) s es}
 
 putAs :: String -> Manner -> Grammar [Effect]
 putAs verb manner =
@@ -1006,7 +1019,7 @@ permitted =
       exiledly :: Grammar ObjectRef.ObjectRef -> Grammar (GrantZone.GrantZone, ObjectRef.ObjectRef)
       exiledly = Grammar.embed ((,) GrantZone.Exile) (\(z, r) -> Monad.guard (z == GrantZone.Exile) *> Just r)
       banned = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), unseen False, Reference.inSlot Reference.culled, gone False ["it", "that card"], Scope.rarely (gone False ["the exiled card"])]
-      several_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Plural allowed), unseen True, gone True ["them", "those cards"], Scope.rarely (gone True ["those exiled cards"])]
+      several_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Plural allowed), unseen True, gone True ["them", "those cards"], Scope.rarely (gone True ["those exiled cards", "cards exiled this way"])]
       -- What was exiled from elsewhere, as a target.
       gone many literals = Reference.inSlot (Reference.banished many literals)
       -- What was exiled face down, whatever has been done with the rest since.

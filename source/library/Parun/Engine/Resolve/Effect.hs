@@ -182,6 +182,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
@@ -851,7 +852,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.BindPlayers payload -> Counters.bindPlayers resolution payload
   Effect.BindObjects payload -> Counters.bindObjects resolution chosen payload
   Effect.BindLeaders payload -> Counters.bindLeaders resolution payload
-  Effect.Tap payload -> Counters.tap resolution payload
+  Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
@@ -1717,7 +1718,7 @@ throwSettled runSubgame roll perDie = do
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
-        adjustingThrough (fmap (\(stated, offer, amount) -> (payerOf gs stated, stated, (offer, amount))) (Dice.adjustOffers sides modifiers)) [] results
+        adjustingThrough (fmap (\(stated, offer, shift) -> (payerOf gs stated, stated, (offer, shift))) (Dice.adjustOffers sides modifiers)) [] results
       adjustingThrough offers waiting results = case NonEmpty.nonEmpty results of
         Nothing -> pure results
         Just shown -> do
@@ -1727,20 +1728,21 @@ throwSettled runSubgame roll perDie = do
           picked <- Dice.pickModifier controller (const Nothing) up
           case picked of
             Nothing -> pure results
-            Just (chosen@(payer, stated, (offer, amount)), rest) -> do
+            Just (chosen@(payer, stated, (offer, RollShift.MkRollShift amount ways)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   passed = adjustingThrough rest (chosen : idle <> waiting) results
-              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount mCost))
+              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount ways mCost))
               case taken of
                 Nothing -> passed
                 Just (index, direction) -> do
                   State.modify' (Dice.spendLimit stated offer)
                   -- FILTERED, NOT TRUSTED: an index past the end shifts
-                  -- the first die.
+                  -- the first die, and a way not offered is the first offered.
                   let at = if index < List.genericLength results then index else 0
+                      way = if Foldable.elem direction ways then direction else NonEmpty.head ways
                       shift n
                         | not numbered = n
-                        | otherwise = case direction of
+                        | otherwise = case way of
                             RollAdjustment.Increase -> n + toInteger amount
                             RollAdjustment.Decrease -> n - toInteger amount
                   adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then shift n else n) [0 :: Natural.Type.Natural ..] results)
@@ -1846,10 +1848,10 @@ throwSettled runSubgame roll perDie = do
       -- opens each die, and `settling` takes the dice once the offers are done.
       --
       -- A unit of several dice is Krark's Thumb's "flip two coins and ignore
-      -- one" carried across by Pokey: one of them is kept, chosen once every
-      -- die is up (CR 706.4). Elided where they agree: the same number thrown
-      -- by the same player with the same face. FILTERED, NOT TRUSTED: an index
-      -- past the end keeps the first die.
+      -- one" carried across by Pokey, or Krark's Other Thumb's own: one of them
+      -- is kept, chosen once every die is up (CR 706.4). Elided where they
+      -- agree: the same number thrown by the same player with the same face.
+      -- FILTERED, NOT TRUSTED: an index past the end keeps the first die.
       --
       -- Each die keeps the player who threw its final natural result, which a
       -- Goblin Bookie reroll can make another seat's, so dice tied for

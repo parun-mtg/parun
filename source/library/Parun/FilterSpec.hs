@@ -950,7 +950,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- CR 607.2d: Gollum, Riddle Master's "the chosen quality", the parity of the
   -- number the source chose (Event.chooseQuality writes 0 or 1).
   Spec.it s "MeasureParity ManaValue ChosenParity reads the parity of the source's chosen number" $ do
-    let chose n = self {Filter.sourceChosenNumber = Just n}
+    let chose n = self {Filter.sourceChosenNumbers = Just (pure n)}
         chosen = Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity
         at n = blackCreature {Filter.manaValue = Just n}
     Spec.assertBool s (Filter.matches (chose 1) blackCreature chosen) "odd chosen, mana value 3"
@@ -1505,8 +1505,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       undefinedUntil (Filter.Type.HasChosenColor Nothing) self {Filter.sourceChosenColors = Set.singleton Color.Red} "color"
       undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (ChosenSubtype.MkChosenSubtype alice Subtype.Island :| [])} "subtype"
       undefinedUntil (Filter.Type.HasChosenCardType ChoiceOrdinal.First) self {Filter.sourceChosenCardType = Just (CardType.Land :| [])} "card type"
-      undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumber = Just 2} "parity"
-      undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumber = Just 2} "number"
+      undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumbers = Just (pure 2)} "parity"
+      undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumbers = Just (pure 2)} "number"
       undefinedUntil chosenBySource self {Filter.sourcePlayers = Map.singleton SourcePlayer.Chosen (Set.singleton alice)} "player"
 
     Spec.it s "is False of a filter reading no choice" $ do

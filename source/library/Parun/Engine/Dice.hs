@@ -36,6 +36,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.ThrowResult as ThrowResult
@@ -87,13 +88,13 @@ shownDieRerolls gs =
 --
 -- `natural` is not read: it is a reroll's narrowing, and no increase-or-decrease
 -- printing states one.
-adjustOffers :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, Natural.Natural)]
+adjustOffers :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, RollShift.RollShift)]
 adjustOffers sides modifiers =
-  let amountOf (stated, modifier) = case ModifiedRoll.modifier modifier of
+  let shiftOf (stated, modifier) = case ModifiedRoll.modifier modifier of
         RollModifier.Reroll _ -> Nothing
-        RollModifier.IncreaseOrDecrease amount ->
-          if Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, amount) else Nothing
-   in Maybe.mapMaybe amountOf modifiers
+        RollModifier.Shift shift ->
+          if Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, shift) else Nothing
+   in Maybe.mapMaybe shiftOf modifiers
 
 -- | CR 706.2b: which of the competing modifiers `roller` applies next, each
 -- tagged with its payer and the object that states it, and the rest. Every
