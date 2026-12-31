@@ -30,6 +30,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -58,6 +59,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
@@ -439,7 +441,7 @@ targeting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (G
 
 -- | The source, or a permanent, which a card elsewhere is not (CR 109.2).
 targetable :: Grammar Noun.Conjunct
-targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, lying Zone.Battlefield (Grammar.choice [Cost.articled Noun.Permanent, Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))])]
+targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, Grammar.admitting (\s _ -> Foldable.elem (Text.pack "enchanted creature") (Scope.host s)) (Grammar.exactly "enchanted creature" (Filter.And [Filter.HasCardType CardType.Creature, Filter.HasAttached Filter.IsSource])), Grammar.exactly "enchanted player" (Filter.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)), lying Zone.Battlefield (Grammar.choice [Cost.articled Noun.Permanent, Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))])]
 
 -- | Abilities, which cost what they do to activate (CR 602.2b): "equip abilities
 -- you activate that target ~", "activated abilities of creatures you control".

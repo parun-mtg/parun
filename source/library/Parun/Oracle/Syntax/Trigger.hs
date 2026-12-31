@@ -1000,7 +1000,7 @@ damaging =
       permanents t = DamageRecipient.Permanent t (Filter.And [])
       -- Whom "that player" is, or that "that creature" is the one dealt damage.
       person = Befalling.noting (\s -> s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing})
-      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing})
+      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing, Scope.worded = [([Text.pack "the other creature"], Target.becameSlot)]})
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
@@ -1658,7 +1658,7 @@ declared =
             (Grammar.before "you attack while " Condition.Syntax.condition),
           Befalling.befalling (Grammar.exactly "you attack a player" (whom (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer))),
           Grammar.exactly "one or more creatures attack you" (whom Nothing (related PlayerRelation.You)),
-          Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted),
+          Befalling.befalling (Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted)),
           Befalling.assailed (Grammar.exactly "a player attacks enchanted player with one or more creatures" (whom (Just PlayerRelation.AnyPlayer) enchanted)),
           Befalling.assailed (Befalling.befalling (Grammar.exactly "a player attacks one of your opponents" (whom (Just PlayerRelation.AnyPlayer) (related PlayerRelation.Opponent))))
         ]

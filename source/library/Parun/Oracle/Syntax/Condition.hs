@@ -710,7 +710,7 @@ ofHost =
 
 -- | What an object is said to be: "red", "tapped", "a Spider".
 quality :: Grammar Noun.Conjunct
-quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), ofKind Noun.Permanent, ofKind Noun.Spell]
+quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [Filter.HasSubtype Subtype.Aura, Filter.HasSubtype Subtype.Equipment])), Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), ofKind Noun.Permanent, ofKind Noun.Spell]
 
 -- | "A Spider", of an object of that kind.
 ofKind :: Noun.Kind -> Grammar Noun.Conjunct

@@ -37,6 +37,7 @@ import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
@@ -48,9 +49,11 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -63,6 +66,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
@@ -332,6 +336,31 @@ exhumed sentence =
               _ -> Nothing
           )
           (Grammar.both (Grammar.both (Grammar.before "exile " (Grammar.choice (fmap from [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer]))) (Grammar.before ". if it was " (Grammar.after (Syntax.Cost.single Noun.Card) ", "))) sentence)
+
+-- | "You gain 2 life. Each opponent attacking that player does the same" (CR
+-- 508.6), of what is one player's to do.
+echoed :: Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+echoed told =
+  let -- The same, by whoever that is instead of you.
+      by who e = case e of
+        Effect.Draw d | Draw.player d == Reference.you -> Just (Effect.Draw d {Draw.player = who})
+        Effect.GainLife q | PlayerQuantity.player q == Reference.you -> Just (Effect.GainLife q {PlayerQuantity.player = who})
+        Effect.Create c | Create.creator c == Reference.you -> Just (Effect.Create c {Create.creator = who})
+        _ -> Nothing
+      make (c, slot) = do
+        es <- traverse (by (PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers PlayerRelation.Opponent slot))) (Sentence.effects c)
+        Monad.guard (c == Sentence.clause Optionality.Mandatory Nothing (Sentence.effects c))
+        Just [c, Sentence.clause Optionality.Mandatory Nothing es]
+      attacked e = case e of
+        Effect.Draw d -> among (Draw.player d)
+        Effect.GainLife q -> among (PlayerQuantity.player q)
+        Effect.Create c -> among (Create.creator c)
+        _ -> Nothing
+      among who = case who of PlayerRef.Attacking a -> Just (AttackingPlayers.attacked a); _ -> Nothing
+      match cs = case cs of
+        [a, b] -> (,) a <$> Maybe.listToMaybe (Maybe.mapMaybe attacked (Sentence.effects b))
+        _ -> Nothing
+   in Grammar.partial make (\cs -> Monad.mfilter ((== Just cs) . make) (match cs)) (Grammar.closed (Grammar.both told (Grammar.before ". each opponent attacking " Reference.thatPerson)) " does the same")
 
 -- | "If you do", of the clause at the place given.
 following :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
