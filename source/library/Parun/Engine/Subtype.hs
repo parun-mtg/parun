@@ -92,11 +92,13 @@ printedOnly =
   Set.fromList
     [ Subtype.Alicorn, -- Princess Twilight Sparkle
       Subtype.Armored, -- Bolshack Dragon
+      Subtype.Artist, -- The Magical City, New
       Subtype.Athlete, -- Jeskai Baller
       Subtype.Attendee, -- Svega, the Unconventional
       Subtype.Autobot, -- Optimus Prime, Inspiring Leader
       Subtype.Brainiac, -- Painiac
       Subtype.Cephalid, -- Khod, Etlan Shiis Envoy
+      Subtype.Chef, -- The Master of Cuisine
       Subtype.Chicken, -- Robot Chicken
       Subtype.Chorus, -- Ribald Shanty
       Subtype.Clamfolk, -- Clam-I-Am
@@ -112,21 +114,28 @@ printedOnly =
       Subtype.Fighter, -- Dungeon Master's token
       Subtype.Gorilla, -- Gorilla Tactics' token
       Subtype.Gunk, -- Fludge, Gunk Guardian's card
+      Subtype.Hawk, -- The Cobra King
       Subtype.Inzerva, -- Inzerva, Master of Insights
+      Subtype.Judge, -- The Wise Sable
       Subtype.Key, -- Corrupted Key
       Subtype.Killbot, -- Curious Killbot
       Subtype.Luxior, -- Luxior, Ignited
       Subtype.Master, -- Dungeon Master
       Subtype.Monopoly, -- Mr. Monopoly, On the Go
       Subtype.Naga, -- Hish of the Snake Cult's text
+      Subtype.Nail, -- The Countess of Counterspells' token
       Subtype.Nautilid, -- Khod, Etlan Shiis Envoy
       Subtype.Note, -- Saheeli, Poet's Muse's token
       Subtype.Omenpath, -- Omenpath to Naya
       Subtype.Pigeon, -- New Coopenna
       Subtype.Pony, -- Princess Twilight Sparkle
+      Subtype.Scrap, -- The Crafter's token
+      Subtype.Scotsman, -- The Urza Finder
       Subtype.Shrimp, -- Auspicious Aquarium's list
+      Subtype.StainedGlass, -- Sagrada Familiar's token
       Subtype.Svega, -- Svega, the Unconventional
       Subtype.Ulamogs, -- Processing Plant
+      Subtype.Windmill, -- Windmill Slam's token
       Subtype.You, -- Liliana's Undead Minion
       -- The planar types (Mojave Desert).
       Subtype.Amsterdam,
@@ -235,8 +244,10 @@ correlatedCardTypes subtype
       Subtype.Lander -> Set.singleton CardType.Artifact
       Subtype.Map -> Set.singleton CardType.Artifact
       Subtype.Mutagen -> Set.singleton CardType.Artifact
+      Subtype.Nail -> Set.singleton CardType.Artifact
       Subtype.Note -> Set.singleton CardType.Artifact
       Subtype.Powerstone -> Set.singleton CardType.Artifact
+      Subtype.Scrap -> Set.singleton CardType.Artifact
       -- CR 205.3n names Spacecraft a planar type too: one word, both families.
       Subtype.Spacecraft -> Set.fromList [CardType.Artifact, CardType.Plane]
       Subtype.Stone -> Set.singleton CardType.Artifact

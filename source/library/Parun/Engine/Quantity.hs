@@ -1493,6 +1493,7 @@ recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
 recordOf record p = toInteger $ case record of
   PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
+  PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Map.restrictKeys (Player.commanderCasts p) (Player.commander p))
   PlayerRecord.RingTemptations -> Player.ringTemptations p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR

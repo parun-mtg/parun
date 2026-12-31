@@ -1,0 +1,346 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "PartnerText",
+          "value": "ReadyToRun"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "The Gunky Runner",
+      "oracleText": "Ew-minance — When The Gunky Runner enters and at the beginning of the first upkeep in a game where it's your commander, shuffle three Gunk cards into each opponent's library. (Gunk is a colorless sorcery card with no mana cost and cycling {4}.)\nWhenever an opponent loses life, they shuffle that many Gunk cards into their library.\nReady to run (You can have two commanders if both have ready to run.)",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 5
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Cycling",
+                                        "value": {
+                                          "cost": {
+                                            "mana": [
+                                              {
+                                                "type": "Generic",
+                                                "value": 4
+                                              }
+                                            ]
+                                          },
+                                          "searchFor": null
+                                        }
+                                      }
+                                    ],
+                                    "name": "Gunk",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Gunk"
+                                      ],
+                                      "types": [
+                                        "Sorcery"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "conjurer": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "destination": {
+                            "type": "Library"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 3
+                          }
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              }
+            }
+          },
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Battlefield",
+            "Exile",
+            "Command"
+          ],
+          "intervening": {
+            "type": "All",
+            "value": [
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "IsFirstTurnOfGame"
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "Count",
+                    "value": {
+                      "aggregation": {
+                        "type": "Members"
+                      },
+                      "filter": {
+                        "type": "IsCommander"
+                      },
+                      "scope": {
+                        "type": "OverBound",
+                        "value": "self"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Cycling",
+                                        "value": {
+                                          "cost": {
+                                            "mana": [
+                                              {
+                                                "type": "Generic",
+                                                "value": 4
+                                              }
+                                            ]
+                                          },
+                                          "searchFor": null
+                                        }
+                                      }
+                                    ],
+                                    "name": "Gunk",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Gunk"
+                                      ],
+                                      "types": [
+                                        "Sorcery"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "conjurer": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "destination": {
+                            "type": "Library"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 3
+                          }
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "LifeChanges",
+            "value": {
+              "direction": "Lost",
+              "player": "Opponent"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Cycling",
+                                        "value": {
+                                          "cost": {
+                                            "mana": [
+                                              {
+                                                "type": "Generic",
+                                                "value": 4
+                                              }
+                                            ]
+                                          },
+                                          "searchFor": null
+                                        }
+                                      }
+                                    ],
+                                    "name": "Gunk",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Gunk"
+                                      ],
+                                      "types": [
+                                        "Sorcery"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "conjurer": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          },
+                          "destination": {
+                            "type": "Library"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "thatMuch"
+                          }
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Slug",
+          "Gamer"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -581,7 +581,7 @@ dropRestOfPhase phase = snd . thisPhase phase
 --
 -- Unprinted: a card naming the whole beginning phase as one that begins or ends
 -- -- a skip, an extra turn's skips, a count of beginnings -- would need a CR
--- 500.10 beginning phase holding only an upkeep step (ExtraPhase.ExtraUpkeep)
+-- 500.10 beginning phase holding a single step (ExtraPhase.ExtraUpkeep and its like)
 -- seen to begin here and to end at phaseEndingAt. Parun.EffectLintSpec's "CR
 -- 500.10 no card writes the whole beginning phase outside a window" keeps it
 -- out of card data.
@@ -683,6 +683,8 @@ expandExtraPhase extra = case extra of
       ]
   -- CR 500.10: the phase that holds the added step, its other steps skipped.
   ExtraPhase.ExtraUpkeep -> Seq.singleton (Phase.Beginning BeginningStep.Upkeep)
+  ExtraPhase.ExtraUntap -> Seq.singleton (Phase.Beginning BeginningStep.Untap)
+  ExtraPhase.ExtraDraw -> Seq.singleton (Phase.Beginning BeginningStep.DrawStep)
   ExtraPhase.ExtraCombat ->
     Seq.fromList
       [ Phase.Combat CombatStep.BeginningOfCombat,

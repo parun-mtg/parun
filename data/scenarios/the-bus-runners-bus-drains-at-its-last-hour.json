@@ -1,0 +1,285 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Woodland Changeling",
+            "label": "g1",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g2",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g3",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g4",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g5",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g6",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g7",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "g8",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "The Bus Runner",
+            "label": "bus"
+          }
+        ],
+        "manaPool": "BGUC",
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "with no hour counter left: a life lost, a life gained and eight more",
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$bus"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$g1",
+          "$g2",
+          "$g3",
+          "$g4",
+          "$g5",
+          "$g6",
+          "$g7",
+          "$g8"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "OrderTriggers": [
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token",
+          "Desert Vehicle Token"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Desert Vehicle Token",
+          "kind": {
+            "type": "Named",
+            "value": "hour"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 20
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 19
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "alice",
+          "life": 21
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Desert Vehicle Token",
+          "kind": {
+            "type": "Named",
+            "value": "hour"
+          },
+          "count": 8
+        }
+      }
+    }
+  ]
+}
