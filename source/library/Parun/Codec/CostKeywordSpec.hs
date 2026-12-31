@@ -20,6 +20,12 @@ spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
       CostKeyword.codec
       (CostKeyword.Evoke (ManaCost.MkManaCost [ManaSymbol.Generic 3]))
       " {\"Evoke\":[{\"type\":\"Generic\",\"value\":3}]} "
+  Spec.it s "Spectacle takes off a mana cost" $
+    CommonSpec.assertCodec
+      s
+      CostKeyword.codec
+      (CostKeyword.Spectacle (ManaCost.MkManaCost [ManaSymbol.Generic 2]))
+      " {\"Spectacle\":[{\"type\":\"Generic\",\"value\":2}]} "
   Spec.it s "Scavenge" $
     CommonSpec.assertCodec
       s

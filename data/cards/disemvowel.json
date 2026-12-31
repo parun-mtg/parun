@@ -1,0 +1,196 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Disemvowel",
+      "oracleText": "Destroy target creature. That creature's controller loses 1 life for each unique vowel in the creature's name. (The vowels are A, E, I, O, U, and Y.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  },
+                  {
+                    "type": "LoseLife",
+                    "value": {
+                      "player": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Controller",
+                          "hop": "Itself",
+                          "slot": "target"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AgainstSlot",
+                        "value": {
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "LettersInName",
+                                    "value": "A"
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "AtMost",
+                                    "value": {
+                                      "limits": [
+                                        {
+                                          "type": "Literal",
+                                          "value": 1
+                                        }
+                                      ],
+                                      "quantity": {
+                                        "type": "LettersInName",
+                                        "value": "E"
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "LettersInName",
+                                            "value": "I"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Plus",
+                                        "value": {
+                                          "left": {
+                                            "type": "AtMost",
+                                            "value": {
+                                              "limits": [
+                                                {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              ],
+                                              "quantity": {
+                                                "type": "LettersInName",
+                                                "value": "O"
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "AtMost",
+                                                "value": {
+                                                  "limits": [
+                                                    {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    }
+                                                  ],
+                                                  "quantity": {
+                                                    "type": "LettersInName",
+                                                    "value": "U"
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "AtMost",
+                                                "value": {
+                                                  "limits": [
+                                                    {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    }
+                                                  ],
+                                                  "quantity": {
+                                                    "type": "LettersInName",
+                                                    "value": "Y"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "target"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

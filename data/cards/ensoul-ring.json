@@ -1,0 +1,135 @@
+{
+  "faces": [
+    {
+      "enchant": [
+        {
+          "filter": {
+            "type": "Not",
+            "value": {
+              "type": "HasCardType",
+              "value": "Land"
+            }
+          },
+          "pool": {
+            "type": "Permanents"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Ensoul Ring",
+      "oracleText": "Enchant nonland permanent.\nEnchanted permanent is a Sol Ring. (It's no longer anything else.)",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "modifications": [
+            {
+              "type": "SetName",
+              "value": {
+                "type": "Printed",
+                "value": "Sol Ring"
+              }
+            },
+            {
+              "type": "CardType",
+              "value": {
+                "cardType": "Artifact",
+                "mode": "Replace"
+              }
+            },
+            {
+              "type": "RemoveSupertype",
+              "value": "Basic"
+            },
+            {
+              "type": "RemoveSupertype",
+              "value": "Legendary"
+            },
+            {
+              "type": "RemoveSupertype",
+              "value": "Snow"
+            },
+            {
+              "type": "RemoveSupertype",
+              "value": "World"
+            },
+            {
+              "type": "Colors",
+              "value": {
+                "colors": [],
+                "mode": "Replace"
+              }
+            },
+            {
+              "type": "LoseAllAbilities"
+            },
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Activated",
+                "value": {
+                  "cost": {
+                    "components": [
+                      {
+                        "type": "TapThis"
+                      }
+                    ],
+                    "mana": []
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "AddMana",
+                                "value": {
+                                  "count": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  },
+                                  "production": {
+                                    "type": "OfType",
+                                    "value": {
+                                      "type": "Colorless"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

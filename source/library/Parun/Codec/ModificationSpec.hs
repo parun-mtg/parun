@@ -455,6 +455,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       Modification.SwitchPowerToughness
       " {\"type\":\"SwitchPowerToughness\"} "
+  Spec.it s "FixPowerToughness" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.FixPowerToughness 1 2)
+      " {\"type\":\"FixPowerToughness\",\"value\":{\"power\":1,\"toughness\":2}} "
   Spec.it s "AssignCombatDamage" $
     CommonSpec.assertCodec
       s

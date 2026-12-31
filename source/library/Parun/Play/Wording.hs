@@ -88,6 +88,7 @@ import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Enlisted as Enlisted
+import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Exploited as Exploited
@@ -180,6 +181,7 @@ import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.While as While
@@ -962,7 +964,7 @@ event naming reader view logged =
         GameEvent.DieResultSettled r -> case DieResult.reading r of
           RollReading.FinalResult -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r))]
           RollReading.NaturalResult -> Nothing
-        GameEvent.RolledToVisit r -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r)), Text.pack "to visit", their reader (DieResult.roller r), Text.pack "Attractions"]
+        GameEvent.RolledToVisit v -> let r = VisitRoll.rolled v in said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r)), Text.pack "to visit", their reader (DieResult.roller r), Text.pack "Attractions"]
         GameEvent.PlanarDieRolled r -> case PlanarDieRolled.face r of
           Just f -> said [acts naming reader (PlanarDieRolled.roller r) "rolls", planarFace f, Text.pack "on the planar die"]
           Nothing -> said [acts naming reader (PlanarDieRolled.roller r) "rerolls", Text.pack "the planar die"]
@@ -1289,6 +1291,7 @@ lasting naming view oid expiry =
         Expiry.AtEndOfCombatOn after -> say ("until end of combat" : if begun after then [] else "on" : turnOf after)
         Expiry.WhenPaid paid -> say ["until", Text.unpack (objective naming reader (PaidExpiry.player paid)), Text.unpack (conjugated reader (PaidExpiry.player paid) "pays to end it")]
         Expiry.WhenUsed _ limit -> say ["until it is used" <> if limit == WhileLimit.UntilEndOfTurn then " or the turn ends" else ""]
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ _ WhileLimit.UntilEndOfTurn) -> say ["until end of turn or its event happens"]
         Expiry.OnEvent _ -> say ["until its event happens"]
 
 count :: Natural.Natural -> String -> Text.Text

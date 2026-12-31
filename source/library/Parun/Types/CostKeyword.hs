@@ -28,6 +28,8 @@ data CostKeyword
     Blitz
   | -- | CR 702.74a, at the mana cost reduced by this much.
     Evoke ManaCost.ManaCost
+  | -- | CR 702.137a, at the mana cost reduced by this much (Falko, Showoff Pilot).
+    Spectacle ManaCost.ManaCost
   | -- | CR 702.180a (Songcrafter Mage).
     Harmonize
   | -- | CR 702.187b (Norman Osborn // Green Goblin).

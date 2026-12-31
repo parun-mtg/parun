@@ -43,6 +43,8 @@ data ForbiddenAct
     BecomeDaytime Daytime.Daytime
   | -- | CR 700.13 / 101.2: choosing, on the way onto the stack, a target that would make it a crime.
     CommitCrime
+  | -- | CR 118.9 / 601.2b: casting a spell for an alternative cost, no mana at all being one.
+    CastForAlternativeCost
   | -- | CR 609.1 / 101.2: performing the act because a spell or ability the payload names says to.
     CausedTo ForbiddenCausing.ForbiddenCausing
   | -- | CR 509.1b: blocking with more than this many creatures in one declaration.

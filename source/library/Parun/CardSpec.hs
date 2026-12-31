@@ -3199,7 +3199,15 @@ namedTokens =
       -- Waste Land's "a Wastes token", a land.
       CardName.MkCardName (Text.pack "Wastes"),
       -- Critter, Behind the Camera's "Equipment token named Camera".
-      CardName.MkCardName (Text.pack "Camera")
+      CardName.MkCardName (Text.pack "Camera"),
+      -- Garruk's Lost Wolf's "a Huntsman Role token".
+      CardName.MkCardName (Text.pack "Huntsman"),
+      -- Incubob's "an Incubator Dark Confidant token", which transforms into
+      -- Dark Confidant.
+      CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
+      CardName.MkCardName (Text.pack "Dark Confidant"),
+      -- Koma and Toski's "token named Toski's Coil".
+      CardName.MkCardName (Text.pack "Toski's Coil")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3475,7 +3483,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.62a: the suspend cost, reached the same way; its N is a number. A
   -- granted suspend has no cost.
-  Keyword.Suspend (Just (Suspend.MkSuspend _ cost)) -> costFilters cost
+  Keyword.Suspend (Just (Suspend.MkSuspend _ cost _)) -> costFilters cost
   Keyword.Suspend Nothing -> []
   -- CR 702.139a's condition, which is a Filter rather than a Cost. KeywordFramed
   -- like the rest: Parun.Engine.Companion.fulfilled matches it against a printed
@@ -3563,6 +3571,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.FirstStrike -> []
   Keyword.LastStrike -> []
   Keyword.TripleStrike -> []
+  Keyword.AlphaStrike -> []
   -- CR 702.8a: flash is a static ability with no payload -- it changes WHEN the
   -- card may be cast, and names nothing to filter.
   Keyword.Flash -> []
@@ -3791,7 +3800,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Prototype _ -> []
   Keyword.Toxic _ -> []
   -- The keywords printed above the backup line are card text like any other.
-  Keyword.Backup b -> Foldable.concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
+  Keyword.Backup b -> fmap snd (counterKindFilters (Backup.kind b)) <> Foldable.concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
   -- CR 702.184a is payload-free: the "another untapped creature you control" the
   -- cost taps is written into the ability Parun.Engine.Keyword.station mints, not
   -- into the keyword.
@@ -4414,11 +4423,11 @@ durationFilters duration =
           Duration.UntilEndOfCombat -> []
           Duration.UntilEndOfCombatOnYourNextTurn -> []
           Duration.UntilUsed _ _ -> []
-          Duration.UntilEvent _ -> []
+          Duration.UntilEvent _ _ -> []
       )
     <> case duration of
       -- CR 601.2i: a cast's criterion, read as TriggerCondition.SpellCast's is.
-      Duration.UntilEvent (DurationEvent.SpellCast f) -> unframed [f]
+      Duration.UntilEvent (DurationEvent.SpellCast f) _ -> unframed [f]
       _ -> []
 
 -- A Modification reaches a Filter two ways: through its layer-7 quantities (a
@@ -4440,6 +4449,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Evoke _ -> []
+    CostKeyword.Spectacle _ -> []
     CostKeyword.Harmonize -> []
     CostKeyword.Mayhem -> []
     CostKeyword.Replicate -> []
@@ -4498,6 +4508,7 @@ modificationFilters amounts modification = case modification of
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
+  Modification.FixPowerToughness {} -> []
   Modification.ExchangeTextBoxes -> []
   -- CR 612.7's filter is card text like GainEnchant's slot, and is swept.
   Modification.AddNamesMatching f -> unframed [f]
@@ -6010,6 +6021,7 @@ effectFilters effect = case effect of
   Effect.Guess guess -> case Guess.subject guess of
     GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
     GuessSubject.SecretNumber _ -> []
+    GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -7241,6 +7253,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in case RollDie.reading rollDie of
                   DiceReading.ChooseOne -> hasOther && notAPair
                   DiceReading.Total -> hasOther
+                  DiceReading.Different -> hasOther
                   DiceReading.Both -> not hasOther || notAPair
                   DiceReading.Matching _ second -> hasOther /= Maybe.isJust second || several
           _ -> False

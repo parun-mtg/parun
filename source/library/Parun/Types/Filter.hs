@@ -40,6 +40,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaCost as ManaCost
@@ -51,6 +52,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -95,8 +97,8 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 201.1: one of its names contains this text, in either case.
     NameContains Text.Text
-  | -- | CR 607.2d: one of its names begins with the letter the source chose (NameWords.initialLetter).
-    NameBeginsWithChosenLetter
+  | -- | CR 607.2d: one of its names has the letter the source chose at this place.
+    NameHasChosenLetter LetterPlace.LetterPlace
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).
@@ -226,6 +228,8 @@ data Filter keyword
     CardsInZone Zone.Zone ControlMargin.ControlMargin (Filter keyword)
   | -- | CR 119.1: its life total compares by the margin; baked like Controls.
     HasLife ControlMargin.ControlMargin
+  | -- | CR 122.1: its count of counters of this kind compares by the margin; baked like Controls.
+    HasPlayerCounters PlayerCounterKind.PlayerCounterKind ControlMargin.ControlMargin
   | -- | CR 109.5: it matches the filter with this perspective's player as "you"; False for none.
     FromPerspective FilterPerspective.FilterPerspective (Filter keyword)
   | -- | CR 108.3 / 108.4: it holds this many of the slot's admitted objects; baked like Controls.

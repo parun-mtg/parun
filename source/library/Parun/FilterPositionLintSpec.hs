@@ -216,6 +216,7 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -778,7 +779,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameContains {} -> False
-  Filter.Type.NameBeginsWithChosenLetter {} -> False
+  Filter.Type.NameHasChosenLetter {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -826,6 +827,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
+  Filter.Type.HasPlayerCounters {} -> False
   Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
@@ -1691,8 +1693,8 @@ hasChosenColorTag = Text.pack "HasChosenColor"
 hasChosenSubtypeTag :: Text.Text
 hasChosenSubtypeTag = Text.pack "HasChosenSubtype"
 
-nameBeginsWithChosenLetterTag :: Text.Text
-nameBeginsWithChosenLetterTag = Text.pack "NameBeginsWithChosenLetter"
+nameHasChosenLetterTag :: Text.Text
+nameHasChosenLetterTag = Text.pack "NameHasChosenLetter"
 
 hasChosenCardTypeTag :: Text.Text
 hasChosenCardTypeTag = Text.pack "HasChosenCardType"
@@ -1820,7 +1822,7 @@ writesCardType quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
--- Whether a choice of this quality answers NameBeginsWithChosenLetter,
+-- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
 writesLetter :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesLetter quality = case quality of
@@ -1836,8 +1838,8 @@ writesLetter quality = case quality of
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.
-nameBeginsWithChosenLetterCounts :: CardSpec.Surveyed -> (Int, Int)
-nameBeginsWithChosenLetterCounts = chosenValueCounts sourceFramed writesLetter nameBeginsWithChosenLetterTag
+nameHasChosenLetterCounts :: CardSpec.Surveyed -> (Int, Int)
+nameHasChosenLetterCounts = chosenValueCounts sourceFramed writesLetter nameHasChosenLetterTag
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -3552,6 +3554,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Echoing Ruin", 1), -- its destroy's object, against its target
         ("Wake of Destruction", 1), -- its destroy's object, against its target
         ("Echoing Truth", 1), -- its return's object, against its target
+        ("Echoing Echo", 1), -- its echo grant's object, against its target
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
@@ -3811,6 +3814,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       controllerRelatesToBoundCounts
       [ ("Bioshift", 1), -- its second target slot
         ("Simic Guildmage", 1), -- its first ability, Bioshift's sentence
+        ("Down for Repairs", 1), -- its second target slot, relative to the first's opponent
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
@@ -4328,6 +4332,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
             ("Witch-king, Bringer of Ruin", 1),
+            ("Bounce Chamber", 1),
             ("Zzzyxas's Abyss", 1) -- an EachMatching
           ]
     assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
@@ -6528,7 +6533,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.UntilEvent (DurationEvent.CardCast (ObjectId.MkObjectId 1))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.UntilEvent (DurationEvent.CardCast (ObjectId.MkObjectId 1)) WhileLimit.Unlimited) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted event is seen" (atoms planted) 1
   -- Parun.Types.AimedAt's permanents filter is read only on a stored
@@ -7184,12 +7189,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- asking ability's SOURCE supplies its choice, and a silent False elsewhere.
   -- See chosenValueCounts for the positions and chosenValueOffends for the two
   -- offences.
-  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType or NameBeginsWithChosenLetter outside an admitted position" $ do
+  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType or NameHasChosenLetter outside an admitted position" $ do
     let offends faces =
           Foldable.any (chosenValueOffends hasChosenColorCounts hasChosenColorTag) faces
             || Foldable.any (chosenValueOffends hasChosenSubtypeCounts hasChosenSubtypeTag) faces
             || Foldable.any (chosenValueOffends hasChosenCardTypeCounts hasChosenCardTypeTag) faces
-            || Foldable.any (chosenValueOffends nameBeginsWithChosenLetterCounts nameBeginsWithChosenLetterTag) faces
+            || Foldable.any (chosenValueOffends nameHasChosenLetterCounts nameHasChosenLetterTag) faces
     Spec.assertEqWith s "the atoms sit only where the source's choice is supplied" (fmap (S.nameOf . Printing.card . fst) (filter (offends . snd) pool)) []
     -- NOT vacuous: a card per admitted position is ACCEPTED rather than skipped,
     -- so a framing that stopped marking one would redden.
@@ -7216,7 +7221,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Story Circle", hasChosenColorCounts, "an activated ability's chosen damage source", (1, 0)),
         ("Avacyn, Guardian Angel", hasChosenColorCounts, "two activated abilities' damage shields", (2, 0)),
         ("Faith's Shield", hasChosenColorCounts, "a spell's stored player protection and two resolution grants after its own choice", (3, 0)),
-        ("Monkey Monkey Monkey", nameBeginsWithChosenLetterCounts, "a static ability's two counts after its entry choice", (2, 0)),
+        ("Monkey Monkey Monkey", nameHasChosenLetterCounts, "a static ability's two counts after its entry choice", (2, 0)),
         ("Three Tree City", hasChosenSubtypeCounts, "a mana ability's AddMana count after its entry choice", (1, 0))
       ]
       $ \(name, counts, position, expected) -> do
@@ -7272,7 +7277,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
   -- in source-framed ones, which can.
-  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType and NameBeginsWithChosenLetter outside an admitted position" $ do
+  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType and NameHasChosenLetter outside an admitted position" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let base = S.combinedFace piker
@@ -7327,7 +7332,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.NameBeginsWithChosenLetter, ChosenQuality.Letter Nothing, nameBeginsWithChosenLetterCounts, nameBeginsWithChosenLetterTag)
+        (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

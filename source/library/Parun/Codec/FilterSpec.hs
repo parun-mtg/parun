@@ -61,6 +61,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -75,6 +76,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -105,6 +107,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.TappedToPaySourceThisTurn Nothing (Just (SlotName.MkSlotName (Text.pack "thatSpell"))))
       " {\"type\":\"TappedToPayBoundThisTurn\",\"value\":{\"slot\":\"thatSpell\"}} "
+  Spec.it s "NameHasChosenLetter carries its place" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameHasChosenLetter LetterPlace.InFirstWord)
+      " {\"type\":\"NameHasChosenLetter\",\"value\":\"InFirstWord\"} "
   Spec.it s "NameContains carries its text" $
     CommonSpec.assertCodec
       s
@@ -315,6 +323,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CardsInZone Zone.Graveyard (ControlMargin.FewerThanYou 2) (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardsInZone\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"margin\":{\"type\":\"FewerThanYou\",\"value\":2},\"zone\":\"Graveyard\"}} "
+  Spec.it s "HasPlayerCounters" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.HasPlayerCounters PlayerCounterKind.Poison (ControlMargin.AtLeast 7))
+      " {\"type\":\"HasPlayerCounters\",\"value\":{\"kind\":\"Poison\",\"margin\":{\"type\":\"AtLeast\",\"value\":7}}} "
   Spec.it s "HasLife" $
     CommonSpec.assertCodec
       s

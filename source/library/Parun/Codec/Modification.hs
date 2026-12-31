@@ -66,6 +66,11 @@ codec abilityCodec =
           (,)
             <$> Fields.required "mode" ChangeMode.codec fst
             <*> Fields.required "subtype" Subtype.codec snd
+      fixed =
+        Fields.object $
+          (,)
+            <$> Fields.required "power" Common.integer fst
+            <*> Fields.required "toughness" Common.integer snd
       chosenSubtype =
         Fields.object $
           (,,)
@@ -145,6 +150,7 @@ codec abilityCodec =
           Arm.payload "SetName" NameSource.codec Modification.SetName (\x -> case x of Modification.SetName y -> Just y; _ -> Nothing),
           Arm.payload "InsertNameWords" NameInsertion.codec Modification.InsertNameWords (\x -> case x of Modification.InsertNameWords y -> Just y; _ -> Nothing),
           Arm.nullary "SwitchPowerToughness" Modification.SwitchPowerToughness,
+          Arm.payload "FixPowerToughness" fixed (uncurry Modification.FixPowerToughness) (\x -> case x of Modification.FixPowerToughness p t -> Just (p, t); _ -> Nothing),
           Arm.payload "AssignCombatDamage" CombatDamageAmount.codec Modification.AssignCombatDamage (\x -> case x of Modification.AssignCombatDamage y -> Just y; _ -> Nothing),
           Arm.payload "AssignCombatDamageAs" combatDamageAs (uncurry Modification.AssignCombatDamageAs) (\x -> case x of Modification.AssignCombatDamageAs o y -> Just (o, y); _ -> Nothing),
           Arm.payload "GrantsController" ControllerGrant.codec Modification.GrantsController (\x -> case x of Modification.GrantsController y -> Just y; _ -> Nothing),
@@ -202,6 +208,7 @@ tagOf x = case x of
   Modification.SetName {} -> "SetName"
   Modification.InsertNameWords {} -> "InsertNameWords"
   Modification.SwitchPowerToughness {} -> "SwitchPowerToughness"
+  Modification.FixPowerToughness {} -> "FixPowerToughness"
   Modification.AssignCombatDamage {} -> "AssignCombatDamage"
   Modification.AssignCombatDamageAs {} -> "AssignCombatDamageAs"
   Modification.GrantsController {} -> "GrantsController"

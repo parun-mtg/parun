@@ -59,11 +59,13 @@ taken amount =
       sides e = case e of
         Effect.RollDie r -> Just (toInteger (RollDie.sides r))
         _ -> Nothing
+      cardinals ns = Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) ns)
       -- CR 706.1a.
       sided = Grammar.choice [Grammar.before "d" Grammar.digits, Scope.rarely (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided die")]
       fallen e s = case e of
         Effect.Clash c -> s {Scope.chance = Just (Scope.Clash (Clash.slot c))}
         Effect.FlipCoin f -> s {Scope.chance = Just ((if FlipCoin.count f == FlipCoin.defaultCount then Scope.Coin else Scope.Coins) (FlipCoin.slot f))}
+        Effect.RollDie r | RollDie.reading r == DiceReading.Different -> s {Scope.chance = Just (Scope.Different (RollDie.slot r))}
         Effect.RollDie r -> case RollDie.other r of
           Nothing -> s {Scope.chance = Just (Scope.Die (RollDie.slot r)), Scope.much = Just (Quantity.InSlot (RollDie.slot r))}
           Just other -> s {Scope.chance = Just ((if RollDie.reading r == DiceReading.Both then Scope.Pair else Scope.Dice) (RollDie.slot r) other)}
@@ -86,7 +88,13 @@ taken amount =
             -- CR 706.6.
             Grammar.embed (Effect.RollDie . highest) sides (Grammar.before "roll a " (Grammar.after sided " for each player being attacked and ignore all but the highest roll")),
             Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result")),
-            Grammar.embed (Effect.RollDie . pair) sides (Grammar.before "roll two " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided dice"))
+            Grammar.embed (Effect.RollDie . pair) sides (Grammar.before "roll two " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided dice")),
+            -- Read only by what is done for each different result.
+            Grammar.mentioning "for each different result" $
+              Grammar.embed
+                (\(n, k) -> Effect.RollDie (rolled k) {RollDie.count = Quantity.Literal n, RollDie.reading = DiceReading.Different})
+                (\e -> case e of Effect.RollDie r | Quantity.Literal n <- RollDie.count r -> Just (n, toInteger (RollDie.sides r)); _ -> Nothing)
+                (Grammar.before "roll " (Grammar.both (Grammar.after (cardinals [2 .. 20]) " ") (Grammar.after (cardinals [4 .. 20]) "-sided dice")))
           ]
 
 -- | A grammar for what may be asked of how chance came out.
@@ -118,6 +126,7 @@ outcome =
         Scope.Coins _ -> []
         Scope.Dice _ _ -> []
         Scope.Pair _ _ -> []
+        Scope.Different _ -> []
    in over asked
 
 -- | "A 5 or higher", "a 3 or lower", "a 1", after "on" (CR 706.2).
@@ -150,11 +159,13 @@ results =
         _ -> []
    in over asked
 
--- | "Flip you win", "flip you won", after "for each" (CR 705.2).
+-- | "Flip you win", "flip you won", "different result", after "for each" (CR
+-- 705.2, CR 706.4).
 wins :: Grammar Quantity.Quantity
 wins =
   let asked chance = case chance of
         Scope.Coins slot -> fmap (\literal -> Grammar.exactly literal (Quantity.InSlot slot)) ["flip you win", "flip you won"]
+        Scope.Different slot -> [Grammar.exactly "different result" (Quantity.InSlot slot)]
         _ -> []
    in over asked
 

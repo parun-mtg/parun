@@ -19,6 +19,7 @@ import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
@@ -85,6 +86,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"FirstStrike\"} "
   Spec.it s "LastStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.LastStrike " {\"type\":\"LastStrike\"} "
   Spec.it s "TripleStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.TripleStrike " {\"type\":\"TripleStrike\"} "
+  Spec.it s "AlphaStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.AlphaStrike " {\"type\":\"AlphaStrike\"} "
   Spec.it s "Flash" $
     CommonSpec.assertCodec
       s
@@ -530,7 +532,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- ENCODE direction, since Arm.tagged forces a constructor's TAG and not its
   -- arm, so a missing arm compiles.
   Spec.it s "Suspend carries its counters and its cost" $ do
-    let suspend n cost = Keyword.Suspend (Just (Suspend.MkSuspend (SuspendCounters.Literal n) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic cost])) [])))
+    let suspend n cost = Keyword.Suspend (Just (Suspend.MkSuspend (SuspendCounters.Literal n) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic cost])) []) False))
     CommonSpec.assertCodec
       s
       Keyword.codec
@@ -1062,7 +1064,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Backup (Backup.MkBackup 1 Set.empty))
+      (Keyword.Backup (Backup.MkBackup 1 CounterKind.PlusOnePlusOne Set.empty))
       " {\"type\":\"Backup\",\"value\":{\"count\":1}} "
   -- CR 702.60a's N rides the constructor the same way, and must not share a tag
   -- with the other Ns either.
