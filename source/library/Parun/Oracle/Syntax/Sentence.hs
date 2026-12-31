@@ -250,13 +250,15 @@ revised es =
 
 -- | Sentences written first with what Oracle text says in one breath in one:
 -- changes to the same thing, a loss of life and then a gain, a draw and then a
--- discard.
+-- discard, a number and what reads it.
 inBreaths :: Grammar [Effect] -> Grammar [Effect] -> Grammar [Effect]
 inBreaths sentence g =
   let joined a b = case (a, b) of
         (Effect.ModifyTarget x, Effect.ModifyTarget y) -> ModifyTarget.ref x == ModifyTarget.ref y
         (Effect.LoseLife _, Effect.GainLife _) -> True
         (Effect.Draw d, Effect.Discard (Discard.Counted c)) -> Draw.player d == CountedDiscard.player c
+        -- A number has no words but those of what reads it.
+        (Effect.BindAmount _, _) -> True
         _ -> False
       breath e said = case said of
         (next : more) : others | joined e next -> (e : next : more) : others

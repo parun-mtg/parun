@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
+import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Text as Text
 import qualified Parun.Types.BindAmount as BindAmount
@@ -139,6 +140,13 @@ unbind effects = case break isBinding effects of
     Monad.guard (bind (BindAmount.slot bound) (BindAmount.quantity bound) counting == effects)
     Just (BindAmount.quantity bound, counting)
   _ -> Nothing
+
+-- | Whether this is a number bound for the two instructions after it and nothing
+-- more: longer runs with one in them are too many to word each way.
+paired :: (Eq card, Eq ability) => [Effect.Effect card ability] -> Bool
+paired effects = case effects of
+  [first, _, _] | isBinding first -> Maybe.isJust (unbind effects)
+  _ -> False
 
 isBinding :: Effect.Effect card ability -> Bool
 isBinding effect = case effect of

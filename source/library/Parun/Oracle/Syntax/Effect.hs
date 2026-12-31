@@ -173,7 +173,7 @@ reckoning g =
                 back = fmap (fmap (\after -> after {Scope.reckoning = Scope.reckoning s}))
              in back (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
                   -- One two of the instructions share is theirs to word.
-                  <> (Monad.guard (not (Foldable.null bound)) *> back (Grammar.render g s {Scope.reckoning = True} es))
+                  <> (Monad.guard (SharedAmount.paired es) *> back (Grammar.render g s {Scope.reckoning = True} es))
         }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
@@ -478,7 +478,7 @@ sentence =
 -- | How 'together' words a number bound for two instructions with no X, the second
 -- calling it "that many", which 'Sentence.defining' says nothing of.
 recounted :: Grammar [Effect]
-recounted = together {Grammar.parse = \_ t -> Attempt.at t [], Grammar.render = \s es -> Monad.guard (Maybe.isJust (SharedAmount.unbind es)) *> Grammar.render together s es}
+recounted = together {Grammar.parse = \_ t -> Attempt.at t [], Grammar.render = \s es -> Monad.guard (SharedAmount.paired es) *> Grammar.render together s es}
 
 -- | Instructions said in one breath, each in a wording of its own.
 together :: Grammar [Effect]
