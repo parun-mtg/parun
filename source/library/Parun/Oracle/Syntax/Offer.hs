@@ -638,7 +638,14 @@ conceded =
       casts who e = case e of
         Effect.OfferCast o -> Just (Effect.OfferCast o {OfferCast.caster = who})
         _ -> Nothing
-      worded s = Grammar.choice (returned : foldMap (\slot -> [by (PlayerRef.InSlot slot) (Grammar.before "that opponent may " casting)]) (Scope.person s) <> foldMap (\who -> [by who (Grammar.before "that player may " casting), Scope.rarely (by who (Grammar.before "they may " casting))]) (whom s))
+      -- A card they drafted into their hand.
+      drafted :: Scope.Scope -> [Grammar Effect]
+      drafted s = do
+        Monad.guard (Maybe.isNothing (Scope.pile s))
+        who <- foldMap pure (Scope.person s)
+        slot <- foldMap pure (Scope.loosed s)
+        [Reference.noting (\_ x -> x {Scope.unread = Set.delete slot (Scope.unread x), Scope.loosed = Nothing}) (Grammar.exactly "they may cast that card without paying its mana cost" (Effect.OfferCast (PhraseBook.freely (ObjectRef.InSlot slot)) {OfferCast.caster = PlayerRef.InSlot who}))]
+      worded s = Grammar.choice (returned : drafted s <> foldMap (\slot -> [by (PlayerRef.InSlot slot) (Grammar.before "that opponent may " casting)]) (Scope.person s) <> foldMap (\who -> [by who (Grammar.before "that player may " casting), Scope.rarely (by who (Grammar.before "they may " casting))]) (whom s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player may ", "that opponent may ", "they may ", "the exiled card's owner may "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s e -> Grammar.render (worded s) s e}
 
 -- | "Put the exiled card into your hand if it wasn't cast this way", of a card

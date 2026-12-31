@@ -32,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
+import qualified Parun.Oracle.Syntax.PlayerCondition as PlayerCondition
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -694,6 +695,20 @@ once =
           (Grammar.both (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))) (Grammar.before " if it" (Noun.akinAs " shares " " doesn't share ")))
       limiting = Grammar.embed (\(limit, c) -> c {CastFromZone.limit = limit}) (\c -> Just (CastFromZone.limit c, c {CastFromZone.limit = PermissionLimit.Unlimited})) . Grammar.both limits
       milled = Grammar.choice (fmap (\(how, words_) -> Grammar.exactly ("cast a spell from among cards in your graveyard " <> words_ <> " this turn") (strewn how)) departures)
+      -- "Cast a permanent spell from among noncreature permanent cards in your
+      -- graveyard".
+      sifted =
+        Grammar.partial
+          (\((f, g), zone) -> do rest <- lacking (cardly f) g; Just (opened zone (Noun.conjunction (rest <> bare f))))
+          (\c -> do (rest, f) <- List.unsnoc (bare (CastFromZone.matching c)); Monad.guard (Foldable.length (kinds f) > 4) *> fmap ((,) (f, Noun.conjunction (rest <> [cardly f]))) (CastFromZone.from c))
+          (Grammar.whereSaid [" cards in your graveyard"] (Grammar.both (Grammar.both (Grammar.before "cast " (Grammar.after (Cost.articled Noun.Spell) " from among ")) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))) (Grammar.exactly " in your graveyard" (InZone.MkInZone Zone.Graveyard Reference.you))))
+      -- A permanent card may be a land, which no spell is (CR 110.4a).
+      cardly f = Filter.Or (List.sort (Filter.HasCardType CardType.Land : kinds f))
+      kinds f = case f of Filter.Or fs -> fs; _ -> [f]
+      lacking what g = case List.unsnoc (bare g) of
+        Just (rest@(_ : _), final) | Filter.Or (List.sort (kinds final)) == what -> Just rest
+        _ -> Nothing
+      bare = filter (/= Filter.And []) . Noun.conjuncts
       -- Whose ability exiled it, not whose card it is (CR 109.5).
       kept =
         Grammar.partial
@@ -706,6 +721,7 @@ once =
           bounded,
           alike,
           limiting milled,
+          limiting sifted,
           limiting (Grammar.exactly ("play a land or cast a spell from among the cards exiled with " <> Reference.self <> " without paying its mana cost") (banished (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play, CastFromZone.alternativeCost = Just costless}),
           limiting (funded kept)
         ]
@@ -913,18 +929,36 @@ rules =
               ],
           watched "cards",
           inTurn,
+          topmost,
           Scope.rarely (watched "the cards"),
           -- CR 104.2b, CR 104.3.
           Grammar.exactly "you can't lose the game and your opponents can't win the game" [Static.binding PlayerRelation.You (PlayerEffect.Precluded GameOutcome.Lose), Static.binding PlayerRelation.Opponent (PlayerEffect.Precluded GameOutcome.Win)]
         ]
 
+-- | "As long as the top card of your library is a creature card, you may look at
+-- it any time and you may cast it", or as long as the source is that card, which
+-- it says from there (CR 113.6b).
+topmost :: Grammar [PlayerStaticAbility.PlayerStaticAbility]
+topmost =
+  let library = InZone.MkInZone Zone.Library Reference.you
+      make (from, c) = fmap (\e -> (Static.binding PlayerRelation.You e) {PlayerStaticAbility.condition = Just c, PlayerStaticAbility.functionsFrom = from}) [shownTop, PlayerEffect.CastFrom (opened library (Filter.And []))]
+      match rs = do
+        r <- Maybe.listToMaybe rs
+        fmap ((,) (PlayerStaticAbility.functionsFrom r)) (PlayerStaticAbility.condition r)
+      itself = Grammar.exactly (Reference.self <> " is the top card of your library") (Set.singleton Zone.Library, PlayerCondition.atop Filter.IsSource)
+      other = Grammar.partial (Just . (,) Set.empty) (\(from, c) -> Monad.guard (Set.null from) *> Just c) (Grammar.admitting (const PlayerCondition.isAtop) Condition.condition)
+   in Grammar.mentioning ", you may look at it any time and you may cast it" . Grammar.embed make match $
+        Grammar.before "as long as " (Grammar.after (Grammar.choice [itself, other]) ", you may look at it any time and you may cast it")
+
+shownTop :: PlayerEffect.PlayerEffect
+shownTop = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = Audience.ThatPlayer, Shows.matching = Nothing}
+
 -- | "Look at the top card of your library any time, and you may cast spells from
 -- the top of your library".
 looked :: Grammar [PlayerEffect.PlayerEffect]
 looked =
-  let shown = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = Audience.ThatPlayer, Shows.matching = Nothing}
-   in Grammar.partial (Just . (shown :)) (\es -> case es of e : rest@(_ : _) | e == shown -> Just rest; _ -> Nothing) $
-        Grammar.choice [Grammar.before "look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "look at the top card of your library any time and you may " played)]
+  Grammar.partial (Just . (shownTop :)) (\es -> case es of e : rest@(_ : _) | e == shownTop -> Just rest; _ -> Nothing) $
+    Grammar.choice [Grammar.before "look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "look at the top card of your library any time and you may " played)]
 
 -- | What an instruction lets you do for the rest of the turn (CR 611.2a): "you
 -- may play an additional land this turn".

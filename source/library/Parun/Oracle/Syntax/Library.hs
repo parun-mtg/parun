@@ -158,6 +158,12 @@ held slot e = case e of
   Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
   _ -> e
 
+-- | Cards put onto the battlefield manifested, under your control (CR 701.40a).
+manifested :: ObjectRef.ObjectRef -> Effect
+manifested ref = case Pile.putting ref (Zone.Battlefield, (TapState.Untapped, LibraryPlacement.defaultValue)) of
+  Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Manifested, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = Set.empty}}}
+  e -> e
+
 -- | "Manifest the top card of your library", "cloaks the top card of their
 -- library" (CR 701.40a, CR 701.58a), after which "it" is the permanent.
 facesDown :: PlayerRef.PlayerRef -> Grammar Effect
@@ -166,24 +172,15 @@ facesDown who =
       refOf e = case e of
         Effect.MoveToZone m -> Just (MoveToZone.ref m)
         _ -> Nothing
-      manifested ref = case Pile.putting ref (Zone.Battlefield, (TapState.Untapped, LibraryPlacement.defaultValue)) of
-        Effect.MoveToZone m ->
-          Effect.MoveToZone
-            m
-              { MoveToZone.slot = Just faceDownSlot,
-                MoveToZone.riders =
-                  (MoveToZone.riders m)
-                    { EntryRiders.under = if who == Reference.you then EntryRiders.under (MoveToZone.riders m) else EntryController.EachOwner,
-                      EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Manifested, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = Set.empty}
-                    }
-              }
+      turned ref = case manifested ref of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just faceDownSlot, MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.under = if who == Reference.you then EntryRiders.under (MoveToZone.riders m) else EntryController.EachOwner}}
         e -> e
       cloaked = Effect.Cloak Cloak.MkCloak {Cloak.player = who, Cloak.cards = Nothing, Cloak.shuffled = False, Cloak.tapped = TapState.Untapped, Cloak.slot = Just faceDownSlot}
       named ref s = s {Scope.antecedent = [faceDownSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = number ref == Oracle.Filter.Plural}
       number ref = if ref == Just (topOf 1) then Oracle.Filter.Singular else Oracle.Filter.Plural
       topOf = Pile.topOf who . Quantity.Literal
    in Grammar.choice
-        [ Reference.noting (named . refOf) (Grammar.embed manifested refOf (Grammar.before (verb who "manifest") (Pile.topCards theirs))),
+        [ Reference.noting (named . refOf) (Grammar.embed turned refOf (Grammar.before (verb who "manifest") (Pile.topCards theirs))),
           Reference.noting (\_ -> named (Just (topOf 1))) (Grammar.exactly (verb who "cloak" <> "the top card of " <> their who "library") cloaked)
         ]
 

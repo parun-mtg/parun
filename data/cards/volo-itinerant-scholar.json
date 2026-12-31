@@ -165,7 +165,9 @@
                                                 {
                                                   "type": "ChooseQuality",
                                                   "value": {
-                                                    "among": "thatSpell",
+                                                    "among": {
+                                                      "slot": "thatSpell"
+                                                    },
                                                     "linked": true,
                                                     "quality": {
                                                       "type": "Subtype",
