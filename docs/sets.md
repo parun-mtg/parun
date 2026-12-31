@@ -40,6 +40,10 @@ otherwise. Every other card of these sets is in the pool.
 | Black Lotus Unknown Planechase (OUNK) | Reading what no card data holds: Clamilton Estate (printed lines), Multiversal High Council (universes), Secret Lair (foils), Fleem-for-All (a token with no published characteristics), The Big Aquarium (marine animals), Sorin's Remastered Manor (horror movie monsters) |
 | Black Lotus Unknown Planechase (OUNK) | Stroopwafel Cafe, whose Food is sacrificed from a library, which CR 701.21a doesn't allow |
 | Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); the six ranks, Captain through Navigator (#16509) |
+| Black Lotus Unknown Planechase (PUNK) | Reading what no card data holds: Alesha, Who Makes History (trans characters) |
+| MagicFest promos (PF25, PF26) | In Residence, which reads what a player says |
+| MagicFest promos (PF25, PF26) | All-You-Can-Eat Buffet, whose Food is sacrificed from a library, which CR 701.21a doesn't allow |
+| Black Lotus Unknown Planechase (PUNK); MagicFest promos (PF24, PF26) | Until their issue lands: Convention Maro (#16625); Ashiok, Genderfear; Bicycle Elemental; Xantcha, Contains Multitudes (#16652) |
 | Secret Lair Showcase Planes (PSSC) | Imaginary Friends (#16507) |
 
 ## Unfiled leads

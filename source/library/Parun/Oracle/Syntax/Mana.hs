@@ -155,13 +155,15 @@ mana =
           (const (add (Quantity.Literal 1) ManaProduction.ProducedByTapped))
           (const (Just Trigger.manaSource))
           (Grammar.before "one mana of any type " (Grammar.after (Grammar.admitting (const (== Trigger.manaSource)) Reference.that) " produced"))
+      measured :: String -> Grammar Effect
+      measured literal = Grammar.embed (uncurry (flip add)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a, ManaAddition.count a); _ -> Nothing) (Grammar.both (Grammar.before literal (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol)) (Grammar.before " equal to " Count.amount))
       amounts :: Grammar [Effect]
       amounts =
         Grammar.choice
           [ Grammar.separated (Grammar.word "") typed,
             Grammar.only (Count.scaledBy (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, e); _ -> Nothing) (\n e -> case e of Effect.AddMana a -> Effect.AddMana a {ManaAddition.count = n}; _ -> e) (Grammar.choice [typed, Scope.rarely (Grammar.before "an additional " typed), dyed])),
             -- "Add an amount of {G} equal to ~'s power."
-            Grammar.only (Grammar.embed (uncurry (flip add)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a, ManaAddition.count a); _ -> Nothing) (Grammar.both (Grammar.before "an amount of " (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol)) (Grammar.before " equal to " Count.amount))),
+            Grammar.only (measured "an amount of "),
             picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (fmap (add (Quantity.Literal 1))) (const Just),
             -- "Add X {G} or X {W}".
             picking (Grammar.both (Grammar.after Number.x " ") symbol) (\(n, t) -> [add n (ManaProduction.OfType t)]) (\es ps -> case (es, ps) of ([Effect.AddMana a], [ManaProduction.OfType t]) -> Just (ManaAddition.count a, t); _ -> Nothing),
@@ -179,7 +181,7 @@ mana =
             Grammar.only (counted (ManaProduction.AnyColor ColorSpread.AnyCombination) " mana in any combination of colors"),
             Grammar.only produced
           ]
-      more = Grammar.choice [Grammar.admitting (\s _ -> tapped s) (Grammar.before "an additional " amounts), again, amounts]
+      more = Grammar.choice [Grammar.admitting (\s _ -> tapped s) (Grammar.choice [Grammar.before "an additional " amounts, Grammar.only (measured "an additional amount of ")]), again, amounts]
       -- The color the source chose, which the event was of.
       again :: Grammar [Effect]
       again = Grammar.before "an additional " (Grammar.only (Noun.having (Set.member Scope.Color) (Grammar.exactly "one mana of that color" (add (Quantity.Literal 1) ManaProduction.Chosen))))

@@ -88,7 +88,8 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Chicken (Robot
 -- Chicken), Clamfolk (Clam-I-Am), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
 -- (Pippa, Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The
--- Sphere's token), Pigeon (New Coopenna) and planar types (Mojave Desert). An
+-- Sphere's token), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna),
+-- Shrimp (Auspicious Aquarium's list) and planar types (Mojave Desert). An
 -- object printed with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
@@ -102,8 +103,10 @@ printedOnly =
       Subtype.Die,
       Subtype.Elves,
       Subtype.Fan,
+      Subtype.Note,
       Subtype.Pigeon,
       Subtype.Pony,
+      Subtype.Shrimp,
       Subtype.Amsterdam,
       Subtype.Atlanta,
       Subtype.BlindEternities,
@@ -206,6 +209,7 @@ correlatedCardTypes subtype
       Subtype.Lander -> Set.singleton CardType.Artifact
       Subtype.Map -> Set.singleton CardType.Artifact
       Subtype.Mutagen -> Set.singleton CardType.Artifact
+      Subtype.Note -> Set.singleton CardType.Artifact
       Subtype.Powerstone -> Set.singleton CardType.Artifact
       -- CR 205.3n names Spacecraft a planar type too: one word, both families.
       Subtype.Spacecraft -> Set.fromList [CardType.Artifact, CardType.Plane]

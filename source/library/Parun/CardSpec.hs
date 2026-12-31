@@ -1170,6 +1170,7 @@ countQuantities count = case Count.Type.aggregation count of
   Aggregation.Distinct _ -> []
   Aggregation.MostSharing _ -> []
   Aggregation.DistinctNames -> []
+  Aggregation.OneOfEach _ -> []
   Aggregation.Greatest quantity -> [quantity]
   Aggregation.Total quantity -> [quantity]
 
@@ -1518,6 +1519,7 @@ payGateBound modal =
           Monad.guard (Foldable.any sacrificesAsCost (payGateCostsOf modal))
           [Binding.sacrificedPermanent]
       )
+        <> (Monad.guard (Foldable.any discardsAsCost (payGateCostsOf modal)) *> [Binding.discardedCard])
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
         <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
         <> ( do
@@ -3172,6 +3174,8 @@ namedTokens =
       CardName.MkCardName (Text.pack "Phantasmal Angel"),
       -- That's Enough Slices' "a Pizza token", a Food artifact.
       CardName.MkCardName (Text.pack "Pizza"),
+      -- Second City's "a Deep Dish Pizza token", a Food artifact.
+      CardName.MkCardName (Text.pack "Deep Dish Pizza"),
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
       CardName.MkCardName (Text.pack "Rondvaartboot"),
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
@@ -4987,6 +4991,7 @@ copyExceptionFilters statedFilters exception = case exception of
   -- ability it points at is the resolving one, which this walk reaches where the
   -- card prints it.
   CopyException.GainThisAbility -> []
+  CopyException.LoseThisAbility -> []
   -- Nothing HERE, for modificationFilters' GainAbility reason: a quoted ability
   -- is swept by grantedActivatedAbilities, grantedTriggeredAbilities and
   -- grantedStaticAbilities, which keep its Framing (copyGrants).
