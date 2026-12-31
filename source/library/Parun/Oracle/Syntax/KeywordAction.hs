@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
@@ -30,6 +31,7 @@ import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
@@ -87,7 +89,12 @@ stack =
       banished e = case e of
         Effect.Counter c -> Monad.mfilter ((== Zone.Exile) . CounterDestination.zone) (Counter.instead c)
         _ -> Nothing
-   in named $
+      -- "If that spell is countered this way, its controller may ...".
+      heeded = Reference.foretold ["that spell is countered this way, its controller "] "countered" (\e -> case e of Effect.Counter c -> Counter.slot c; _ -> Nothing) (\slot e -> case e of Effect.Counter c -> Effect.Counter c {Counter.slot = slot}; _ -> e) noted
+      noted slot e s = case e of
+        Effect.Counter c | ObjectRef.InSlot target <- Counter.ref c -> s {Scope.deeds = Scope.MkDeed {Scope.participles = [Text.pack "countered"], Scope.done = slot, Scope.reading = BoundReading.AsBound, Scope.carded = False, Scope.already = [], Scope.besides = [], Scope.subject = Just target, Scope.by = Nothing, Scope.exhumed = False} : Scope.deeds s}
+        _ -> s
+   in heeded . named $
         Grammar.embed
           (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
           (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
@@ -146,10 +153,25 @@ diverting g =
    in Grammar.mentioning " countered this way, " (Grammar.partial make match (Grammar.both g diverted))
 
 -- | "If a permanent's ability is countered this way, destroy that permanent", of
--- an ability just countered (CR 113.7a), given how an instruction is said.
+-- an ability just countered (CR 113.7a), given how an instruction is said, or
+-- what the phrase book has of that permanent.
 silencing :: Grammar [Effect] -> Grammar [Effect]
 silencing g =
   let slot = SlotName.MkSlotName (Text.pack "permanent")
+      -- What is exiled as it is countered, and what the book has of it.
+      away = SlotName.MkSlotName (Text.pack "exiled")
+      exiling = Just CounterDestination.MkCounterDestination {CounterDestination.zone = Zone.Exile, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Just away}
+      sent to e = case e of
+        Effect.Counter c -> Effect.Counter c {Counter.instead = to}
+        _ -> e
+      sending e = case e of
+        Effect.Counter c -> Counter.instead c
+        _ -> Nothing
+      suspended =
+        Grammar.partial
+          (\((e, ()), es) -> Monad.guard (Maybe.isNothing (sending e)) *> Just (sent exiling e : es))
+          (\es -> case es of e : rest | sending e == exiling -> Just ((sent Nothing e, ()), rest); _ -> Nothing)
+          (Grammar.both (Grammar.both stack (Reference.noting (const (\s -> s {Scope.filled = Set.insert away (Scope.filled s), Scope.unread = Set.insert away (Scope.unread s)})) (Grammar.word ". "))) (booking away))
       sourced to e = case e of
         Effect.Counter c -> Effect.Counter c {Counter.sources = to}
         _ -> e
@@ -157,12 +179,19 @@ silencing g =
         Effect.Counter c -> Counter.sources c
         _ -> Nothing
       named s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = [Text.pack "permanent"], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert slot (Scope.filled s), Scope.unread = Set.insert slot (Scope.unread s)}
-      asked = Reference.noting (const named) (Grammar.word ". if a permanent's ability is countered this way, ")
+      naming = Reference.noting (const named)
+      asked = naming (Grammar.word ". if a permanent's ability is countered this way, ")
+      joints = naming (Grammar.choice [Grammar.word ". ", Grammar.word " and "])
+      booking which = let heard = Set.notMember which . Scope.unread in PhraseBook.instructions {Grammar.parse = \s t -> Monad.mfilter (\(_, after, _) -> heard after) (Grammar.parse PhraseBook.instructions s t), Grammar.render = \s es -> filter (heard . snd) (Grammar.render PhraseBook.instructions s es)}
       make ((e, ()), es) = Monad.guard (Maybe.isNothing (sources e)) *> Just (sourced (Just slot) e : es)
       match es = case es of
         e : rest | sources e == Just slot -> Just ((sourced Nothing e, ()), rest)
         _ -> Nothing
-   in Grammar.mentioning "'s ability is countered this way, " (Grammar.partial make match (Grammar.both (Grammar.both stack asked) g))
+   in Grammar.choice
+        [ Grammar.mentioning "'s ability is countered this way, " (Grammar.partial make match (Grammar.both (Grammar.both stack asked) g)),
+          Grammar.partial make match (Grammar.both (Grammar.both stack joints) (booking slot)),
+          Grammar.mentioning "if the spell is countered this way, " suspended
+        ]
 
 -- | "For each kind of counter on target permanent, put another counter of that
 -- kind on it or remove one from it" (CR 122.1).

@@ -203,7 +203,7 @@ move =
           -- "Choose target artifact card in your graveyard. ... Return the chosen card".
           Scope.rarely (put Zone.Battlefield (between "return " (Reference.forgetting (Reference.inSlot (Reference.pronoun "the chosen card"))) " to the battlefield")),
           at LibraryPosition.Top (between "put " one " on top of its owner's library"),
-          at LibraryPosition.Bottom (between "put " one " on the bottom of its owner's library"),
+          at LibraryPosition.Bottom (between "put " (Grammar.choice [one, Grammar.admitting (\s _ -> not (Scope.permanent s)) (Reference.inSlot Reference.source)]) " on the bottom of its owner's library"),
           -- CR 401.4.
           to Zone.Library Nothing (LibraryPlacement.EndChosenBy (Just Reference.you)) (between "put " one " on your choice of the top or bottom of its owner's library"),
           sacrifice Sacrificer.EffectController (Grammar.before "sacrifice " (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, those]))),

@@ -1533,7 +1533,7 @@ acting =
               (\c -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just c}))
               (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> AttackerTrigger.while t; _ -> Nothing)
               (Grammar.before (Reference.self <> " attacks while ") Condition.Syntax.condition),
-          Befalling.about [] $
+          Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that spell or ability"], Trigger.targetingObject)]}) . Befalling.about [] $
             Grammar.embed
               (\f -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching f), BecomesTargetedTrigger.relation = PlayerRelation.Opponent})
               (\c -> case c of TriggerCondition.BecomesTargeted t | TargetedSubject.PlayerOrPermanent _ (ActingPermanent.Matching f) <- BecomesTargetedTrigger.subject t -> Just f; _ -> Nothing)
@@ -2137,7 +2137,7 @@ happening =
               _ -> False
             what = Grammar.choice [Grammar.exactly "an ability" False, Grammar.exactly "a loyalty ability" True]
             sources = Grammar.choice [Grammar.embed Just id (Grammar.before " of " (Cost.articled Noun.Permanent)), Grammar.exactly "" Nothing]
-            others = Grammar.choice [Grammar.exactly " that isn't a mana ability" True, Grammar.exactly "" False]
+            others = Grammar.choice [Grammar.exactly " that isn't a mana ability" True, Grammar.exactly ", if it isn't a mana ability" True, Grammar.exactly "" False]
          in Befalling.about [Trigger.thatAbility] $
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
