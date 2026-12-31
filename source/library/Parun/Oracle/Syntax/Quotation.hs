@@ -122,7 +122,7 @@ quotation costed payload =
             -- Those that are a quotation of the text.
             quoting text = do
               each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
-              let body = Maybe.fromMaybe each (Text.stripSuffix stop each)
+              let (body, _) = closed each
               take 1 . filter ((== body) . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
          in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
               (Just text, _) -> quoting text
