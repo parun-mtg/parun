@@ -318,9 +318,12 @@ numbersExcluded ordinal distinct acquisition oid gs = case distinct of
 -- What one player choosing `quality` in secret for `oid` under `acquisition`
 -- chooses among.
 --
--- Unprinted: any quality but a subtype or a bounded number, which secretChoiceOf
--- could not read back either. Parun.EffectLintSpec's "one player's secret choice
--- is of a subtype or a bounded number" keeps it out of card data.
+-- secretChoiceOf reads a word back as its number, so knows it for no choice made
+-- in secret: one unlinked ends with the resolution that made it.
+--
+-- Unprinted: any other quality, or a linked word, which secretChoiceOf could not
+-- read back. Parun.EffectLintSpec's "one player's secret choice is of a subtype,
+-- a bounded number or an unlinked word" keeps it out of card data.
 secretsOffered :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [AnnouncedChoice.AnnouncedChoice]
 secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.Subtype choice -> fmap AnnouncedChoice.MkSubtype (subtypesOffered choice acquisition oid gs)
@@ -329,7 +332,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.Colors {} -> []
   ChosenQuality.CardType {} -> []
   ChosenQuality.Parity -> []
-  ChosenQuality.Word _ -> []
+  ChosenQuality.Word offered -> fmap AnnouncedChoice.MkWord (NonEmpty.toList offered)
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []

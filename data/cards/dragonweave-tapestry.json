@@ -1,0 +1,226 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "AnyColor"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "Dragonweave Tapestry",
+      "oracleText": "When this artifact enters, conjure Dragonweave Tapestry's spellbook into your library twice, then shuffle.\nWhenever you cast a Dragon or Omen spell, draw a card.\n{T}: Add one mana of any color.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "also": [
+                            {
+                              "cards": {
+                                "type": "Reference",
+                                "value": {
+                                  "filter": {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasName",
+                                        "value": "Disruptive Stormbrood"
+                                      },
+                                      {
+                                        "type": "HasName",
+                                        "value": "Purging Stormbrood"
+                                      },
+                                      {
+                                        "type": "HasName",
+                                        "value": "Runescale Stormbrood"
+                                      },
+                                      {
+                                        "type": "HasName",
+                                        "value": "Twinmaw Stormbrood"
+                                      },
+                                      {
+                                        "type": "HasName",
+                                        "value": "Whirlwing Stormbrood"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 5
+                              }
+                            }
+                          ],
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Disruptive Stormbrood"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Purging Stormbrood"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Runescale Stormbrood"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Twinmaw Stormbrood"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Whirlwing Stormbrood"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Library"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 5
+                          },
+                          "selection": "ByChoice"
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Dragon"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Omen"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

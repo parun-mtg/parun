@@ -74,7 +74,6 @@ import qualified Parun.Codec.SacrificeEffectSpec
 import qualified Parun.Codec.SacrificeSpec
 import qualified Parun.Codec.SacrificeTriggerSpec
 import qualified Parun.Codec.SacrificerSpec
-import qualified Parun.Codec.SaddlingSpec
 import qualified Parun.Codec.ScalingSpec
 import qualified Parun.Codec.ScenarioSpec
 import qualified Parun.Codec.SchemaSpec
@@ -119,6 +118,7 @@ import qualified Parun.Codec.SpliceSpec
 import qualified Parun.Codec.StackObjectKindSpec
 import qualified Parun.Codec.StackPlacementSpec
 import qualified Parun.Codec.StackedAbilitySpec
+import qualified Parun.Codec.StartingHandSizeSpec
 import qualified Parun.Codec.StateBasedActionSpec
 import qualified Parun.Codec.StatedFlipSpec
 import qualified Parun.Codec.StaticAbilitySpec
@@ -218,7 +218,6 @@ spec s = do
   Parun.Codec.SacrificeEffectSpec.spec s
   Parun.Codec.SacrificerSpec.spec s
   Parun.Codec.SacrificeSpec.spec s
-  Parun.Codec.SaddlingSpec.spec s
   Parun.Codec.ScalingSpec.spec s
   Parun.Codec.ScenarioSpec.spec s
   Parun.Codec.SchemaSpec.spec s
@@ -259,6 +258,7 @@ spec s = do
   Parun.Codec.StackObjectKindSpec.spec s
   Parun.Codec.StackPlacementSpec.spec s
   Parun.Codec.StackedAbilitySpec.spec s
+  Parun.Codec.StartingHandSizeSpec.spec s
   Parun.Codec.StateBasedActionSpec.spec s
   Parun.Codec.StatedFlipSpec.spec s
   Parun.Codec.StaticAbilitySpec.spec s

@@ -3587,6 +3587,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
         ("Barrin's Unmaking", 1), -- its bounce clause's "if"'s Count filter, Color at MostCommonPermanent
         ("Tsabo's Assassin", 1), -- its destroy clause's "if"'s Count filter, Color at MostCommonPermanent
+        ("Stroke of Luck", 1), -- its from-among sweep's filter, against the card chosen
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
         ("Retraced Image", 1), -- its from-among choice's filter, Name at AnyPermanent
@@ -3594,6 +3595,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
+        ("Mace of Disruption", 2), -- its trigger's clause "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
         ("Bazaar of Wonders", 2), -- its two counter clauses' "if"'s Count filters, against its trigger's spell
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
@@ -4139,6 +4141,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pool of Vigorous Growth", 1),
         ("Svega, the Unconventional", 1),
         -- A conjure names its bound, as the token copy above does.
+        ("Cosmic Sovereign", 1),
         ("Roalesk, Prime Specimen", 1),
         ("Anina, Natural Parallelist", 1),
         ("Expansive Reapplication", 1),
@@ -4503,7 +4506,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Myth Unbound", 1), ("Sheltering Prayers", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Myth Unbound", 1), ("Out of Town", 1), ("Sheltering Prayers", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

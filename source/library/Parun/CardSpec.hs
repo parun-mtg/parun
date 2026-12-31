@@ -203,6 +203,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -478,6 +479,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
@@ -610,6 +612,7 @@ import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -3095,6 +3098,8 @@ namedTokens =
       -- Yotia Declares War's "a 0/2 colorless Thopter artifact creature token
       -- with flying named Ornithopter".
       CardName.MkCardName (Text.pack "Ornithopter"),
+      -- Ratatwotwo's Chef Role, which no rule defines.
+      CardName.MkCardName (Text.pack "Chef"),
       -- Questing Cosplayer's Questing Role, which no rule defines.
       CardName.MkCardName (Text.pack "Questing"),
       CardName.MkCardName (Text.pack "Rabid Sheep"),
@@ -3472,8 +3477,8 @@ keywordPayloadFilters keyword = case keyword of
   -- rule's own nouns, so neither reaches a Filter.
   Keyword.Ravenous -> []
   -- CR 702.157a and CR 702.175a: the squad and offspring costs, kicker's shape.
-  Keyword.Squad cost -> costFilters cost
-  Keyword.Offspring cost -> costFilters cost
+  Keyword.Squad copies -> costFilters (PaidCopies.cost copies)
+  Keyword.Offspring copies -> costFilters (PaidCopies.cost copies)
   -- CR 702.174a: the [something], which carries no Filter.
   Keyword.Gift _ -> []
   -- CR 702.56a: the replicate cost, kicker's shape.
@@ -4063,6 +4068,12 @@ conjureCardsRefFilters cards = case cards of
   ConjureCards.Duplicate ref -> objectRefFilters ref
   ConjureCards.Reference {} -> []
 
+-- The Filters in the counters a conjured card enters with (CR 122.6a).
+conjureEntryFilters :: ConjureDestination.ConjureDestination -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+conjureEntryFilters destination = case destination of
+  ConjureDestination.Battlefield entry -> Foldable.concatMap counterKindFilters (Map.keys (ConjureEntry.counters entry)) <> Foldable.concatMap quantityFilters (Map.elems (ConjureEntry.counters entry))
+  _ -> []
+
 -- A conjure reference pick's own Filters, Unframed:
 -- Parun.Engine.Projection.View.referenceAdmits reads the filter in a context
 -- carrying the bound alone, and the bound is a Quantity like any other.
@@ -4606,7 +4617,7 @@ triggerConditionFilters triggerCondition =
         -- creature, card text like Exploits' two.
         TriggerCondition.Crews role -> case role of
           CrewRole.Vehicle _ -> []
-          CrewRole.Crewer t -> actingFilters (CrewerTrigger.crewer t)
+          CrewRole.Crewer t -> actingFilters (CrewerTrigger.crewer t) <> unframed [CrewerTrigger.crewed t]
           CrewRole.Enlister enlisted -> unframed [enlisted]
         -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
         -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
@@ -6081,7 +6092,7 @@ effectFilters effect = case effect of
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
-  Effect.Conjure x -> foldMap (\(ConjurePart.MkConjurePart quantity cards) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)) (Conjure.parts x)
+  Effect.Conjure x -> foldMap (\(ConjurePart.MkConjurePart quantity cards) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)) (Conjure.parts x) <> frame Unframed (conjureEntryFilters (Conjure.destination x))
   -- An EachMatching ref's Filter is card text like RequireBlock's below, and the
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
@@ -6708,9 +6719,14 @@ faceFilters surveyed =
                    pure (Unframed, matching)
                )
             <> ( do
+                   DeckRule.AnyNumberOf matching <- Set.toList (Face.deckRules card)
+                   pure (Unframed, matching)
+               )
+            <> ( do
                    DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                    pure (Unframed, matching)
                )
+            <> Foldable.concatMap conditionFilters (StartingHandSize.condition =<< Face.startingHandSize card)
             <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))
         )
         -- AffectedSetFramed: CR 604.3's characteristic-defining ability is a static
@@ -6768,7 +6784,9 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 investigateMisflagged :: (Surveyable a) => a -> Bool
 investigateMisflagged card =
   let face = ownFace card
-      paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
+      -- Val, Marooned Surveyor's event, which names investigating among others and
+      -- tells no one to.
+      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
       -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
       abilities line =

@@ -110,6 +110,7 @@ import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -653,7 +654,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Saddle)))
+      (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self TapKeyword.Saddle)))
       " {\"type\":\"Crews\",\"value\":{\"type\":\"Crewer\",\"value\":{\"keyword\":\"Saddle\"}}} "
   -- CR 603.10a's sacrifice family, narrowed both ways: Vengeful Tracker's
   -- "whenever an opponent sacrifices an artifact".

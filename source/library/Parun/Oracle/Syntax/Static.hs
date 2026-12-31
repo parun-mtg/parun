@@ -71,6 +71,7 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Audience as Audience
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
@@ -196,6 +197,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
@@ -2346,6 +2348,7 @@ choices r =
   let made rewrite = case rewrite of
         EntryRewrite.ChooseQuality _ quality -> case quality of
           ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ _ -> Set.singleton Scope.Color
+          ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 _) _ _ _ -> Set.singleton Scope.Colors
           ChosenQuality.Subtype subtype | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First -> Set.singleton (Scope.Subtype (SubtypeChoice.family subtype))
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
@@ -2356,8 +2359,8 @@ choices r =
           _ -> Set.empty
         EntryRewrite.ChoosePlayer {} -> Set.singleton Scope.Player
         EntryRewrite.RunEffects _ es | Foldable.any (Maybe.isJust . linkedChoice) es -> Set.singleton Scope.Object
-        -- One chosen in secret.
-        EntryRewrite.RunEffects _ (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
+        -- One chosen in secret, or among what cards are.
+        EntryRewrite.RunEffects _ (_ Seq.:|> Effect.ChooseQuality c) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
         EntryRewrite.InOrder _ rs -> foldMap made rs
         _ -> Set.empty
    in case PrintedReplacement.effect r of
@@ -2418,6 +2421,13 @@ choosable =
       subtype = ChosenQuality.Subtype . SubtypeChoice.plain
       colors n = ChosenQuality.Colors (ChooseBetween.MkChooseBetween n n) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice
       among hues_ = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just hues_) CardSelection.ByChoice
+      -- Those the cards are, no more of them than that.
+      shades =
+        let hand = SlotName.MkSlotName (Text.pack "hand")
+         in EntryRewrite.RunEffects EntryRun.AsEnters . Seq.fromList $
+              [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInYourHand, BindObjects.slot = hand, BindObjects.act = Nothing},
+                Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Just SubtypesHeld.MkSubtypesHeld {SubtypesHeld.slot = hand, SubtypesHeld.mostCommon = False}}
+              ]
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)
       oneOf options = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . NonEmpty.nonEmpty) (Monad.mfilter ((> 1) . Foldable.length) . Just . Foldable.toList) (Grammar.listed "or" (Grammar.spelled options))
@@ -2457,6 +2467,7 @@ choosable =
           quality "a color" (colors 1),
           quality "a color at random" (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom),
           quality "two colors" (colors 2),
+          Grammar.exactly "up to two colors from among cards in your hand" shades,
           quality "a creature type" (subtype SubtypeFamily.CreatureType),
           quality "a basic land type" (subtype SubtypeFamily.BasicLandType),
           quality "a basic land type at random" (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.selection = CardSelection.AtRandom}),

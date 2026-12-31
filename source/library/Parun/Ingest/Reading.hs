@@ -262,10 +262,12 @@ add f ability =
       -- A static ability functions on the battlefield, where these never are
       -- (CR 113.6).
       lasting g = if spell then misplaced else Right g
+      -- One keyword heads each of several abilities (Loot, the Pathfinder).
+      heads k = Foldable.any ((== Just k) . ActivatedAbility.keyword) (Face.activatedAbilities f)
       -- The face names the reflexive abilities a payload holds (CR 603.12).
       arming m with = let (outer, named) = Reflexive.outlined (Face.delayedAbilities f) m in Right (with f {Face.delayedAbilities = named} outer)
    in case ability of
-        Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) ks))}
+        Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) (filter (not . heads) ks)))}
         Ability.Enchant slot -> Right f {Face.enchant = Face.enchant f <> [slot]}
         -- Nothing remembers the modes of a spell or a mana ability.
         Ability.Spell m

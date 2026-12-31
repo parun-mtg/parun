@@ -829,6 +829,8 @@ settles effect = case effect of
   Effect.RerollStoredResults _ -> Nothing
   Effect.ChooseCardName _ -> Nothing
   Effect.ChooseQuality choice -> case ChooseQuality.quality choice of
+    -- Unprinted: a mana ability confining the colors to a slot's objects.
+    _ | Maybe.isJust (ChooseQuality.among choice) -> Nothing
     ChosenQuality.Colors range _ among CardSelection.ByChoice -> Just (Settled.Colors range among)
     -- CR 701.9b: nobody can count on a color drawn at random.
     ChosenQuality.Colors _ _ _ CardSelection.AtRandom -> Nothing

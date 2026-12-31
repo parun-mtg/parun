@@ -1,0 +1,160 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "AnyColor"
+                          },
+                          "restriction": {
+                            "activations": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Eumidian Lifeseed",
+      "oracleText": "When this artifact enters, draft a card from Eumidian Lifeseed's spellbook.\n{T}: Add one mana of any color. Spend this mana only to activate abilities of land sources.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Adagia, Windswept Bastion"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Blast Zone"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cascading Cataracts"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Contested War Zone"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Deserted Temple"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dust Bowl"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Evendo, Waking Haven"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Kavaron, Memorial World"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mutavault"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Nesting Grounds"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Plaza of Heroes"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sunken Citadel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Susur Secundi, Void Altar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Terrain Generator"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Uthros, Titanic Godcore"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

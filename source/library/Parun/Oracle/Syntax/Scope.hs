@@ -36,6 +36,8 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 -- other abilities (CR 607.2d).
 data Choice
   = Color
+  | -- | Up to several of them, "a chosen color".
+    Colors
   | Subtype SubtypeFamily.SubtypeFamily
   | CardType
   | CardName
@@ -456,6 +458,8 @@ data Scope = MkScope
     -- | The slot of how much of the damage an instruction dealt was excess (CR
     -- 120.10).
     excess :: Maybe SlotName.SlotName,
+    -- | The slot of the number a boon's words call "the noted number".
+    noted :: Maybe SlotName.SlotName,
     -- | Whether the words are quoted, so that a quotation in them is in other
     -- marks.
     quoted :: Bool,
@@ -529,7 +533,7 @@ isHanded slot = Foldable.elem slot handedSlots
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {spellbook = [], loosed = Nothing, moved = Set.empty, culled = Nothing, chooser = Nothing, ranked = Nothing, fellows = Nothing, friends = Nothing, election = Nothing, lax = False, lone = Nothing, numbered = Nothing, creature = Nothing, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, housed = False, plural = False, person = Nothing, whom = Nothing, defending = Nothing, aggressor = Nothing, joint = [], worded = [], gone = [], sifted = Nothing, targeted = [], spells = [], defined = Nothing, spent = False, trailing = False, activating = False, tokened = False, responding = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, overloaded = False, laden = Nothing, extra = Nothing, substitute = Nothing, victim = [], banishing = False, opening = False, discarding = False, yielded = [], veil = Bare, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, difference = Nothing, rounding = Nothing, tallies = [], brought = [], deeds = [], pile = Nothing, hidden = Nothing, poll = Nothing, shown = Nothing, bearer = Set.empty, granter = Nothing, outcast = Nothing, title = Text.empty, struck = Nothing, excess = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, minted = False, filled = Set.empty, unread = Set.empty, awaited = Set.empty, variable = Nothing, lent = False, wanted = Nothing, aimed = Nothing, known = Unknown, amounts = MkAmounts (Grammar.choice []), reckoning = False, reckoned = [], limit = Nothing, apiece = Nothing, risen = Nothing, forgone = Nothing}
+empty = MkScope {spellbook = [], loosed = Nothing, moved = Set.empty, culled = Nothing, chooser = Nothing, ranked = Nothing, fellows = Nothing, friends = Nothing, election = Nothing, lax = False, lone = Nothing, numbered = Nothing, creature = Nothing, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, housed = False, plural = False, person = Nothing, whom = Nothing, defending = Nothing, aggressor = Nothing, joint = [], worded = [], gone = [], sifted = Nothing, targeted = [], spells = [], defined = Nothing, spent = False, trailing = False, activating = False, tokened = False, responding = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, overloaded = False, laden = Nothing, extra = Nothing, substitute = Nothing, victim = [], banishing = False, opening = False, discarding = False, yielded = [], veil = Bare, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, difference = Nothing, rounding = Nothing, tallies = [], brought = [], deeds = [], pile = Nothing, hidden = Nothing, poll = Nothing, shown = Nothing, bearer = Set.empty, granter = Nothing, outcast = Nothing, title = Text.empty, struck = Nothing, excess = Nothing, noted = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, minted = False, filled = Set.empty, unread = Set.empty, awaited = Set.empty, variable = Nothing, lent = False, wanted = Nothing, aimed = Nothing, known = Unknown, amounts = MkAmounts (Grammar.choice []), reckoning = False, reckoned = [], limit = Nothing, apiece = Nothing, risen = Nothing, forgone = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

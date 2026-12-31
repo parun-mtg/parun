@@ -694,6 +694,14 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     control <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Doom Blade", 1), ("Mountain", 97)] []
     Spec.assertEqWith s "Krenko leading a black instant" control [Violation.OutsideColorIdentity (nameOf "Doom Blade")]
 
+  Spec.it s "CR 101.1: Mister Cheddar, Cheese Sliver admits any number of a Sliver card as commander" $ do
+    slivers <- ledViolations s registry RuleFamily.Commander ["Mister Cheddar, Cheese Sliver"] [("Clot Sliver", 30), ("Swamp", 69)] []
+    Spec.assertEqWith s "thirty Clot Slivers" slivers []
+    rats <- ledViolations s registry RuleFamily.Commander ["Mister Cheddar, Cheese Sliver"] [("Typhoid Rats", 2), ("Swamp", 97)] []
+    Spec.assertEqWith s "two Typhoid Rats" rats [Violation.TooManyCopies Nothing (nameOf "Typhoid Rats") 2 1]
+    main <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss"] [("Mister Cheddar, Cheese Sliver", 1), ("Clot Sliver", 2), ("Mountain", 96)] []
+    Spec.assertEqWith s "in the deck, not leading it" (filter (/= Violation.OutsideColorIdentity (nameOf "Mister Cheddar, Cheese Sliver")) (filter (/= Violation.OutsideColorIdentity (nameOf "Clot Sliver")) main)) [Violation.TooManyCopies Nothing (nameOf "Clot Sliver") 2 1]
+
   Spec.it s "CR 903.3: a Commander deck with no commander is refused" $ do
     found <- ledViolations s registry RuleFamily.Commander [] [("Mountain", 100)] []
     Spec.assertEqWith s "violations" found [Violation.NoCommander]

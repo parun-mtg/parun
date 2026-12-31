@@ -89,7 +89,9 @@
       ],
       "name": "Sovereign's Realm",
       "oracleText": "(Start the game with this conspiracy face up in the command zone.)\nYour starting deck can't have basic land cards and your starting hand size is five.\nExile a card from your hand: This turn, you may play basic lands from outside the game.\nBasic lands you control have \"{T}: Add one mana of any color.\"",
-      "startingHandSize": 5,
+      "startingHandSize": {
+        "size": 5
+      },
       "staticAbilities": [
         {
           "affected": {

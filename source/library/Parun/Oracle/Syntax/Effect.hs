@@ -266,6 +266,7 @@ stated =
     Grammar.only Static.unlimited,
     Changing.licid,
     Changing.assembled,
+    Perpetual.sharing,
     Return.unveiled,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)
@@ -375,6 +376,7 @@ commands mood =
     Grammar.only Hand.weed,
     Conjuring.fetches,
     Conjuring.unveils,
+    Conjuring.stocks,
     Conjuring.crests,
     Casting.readied,
     Grammar.only Choosing.mana,

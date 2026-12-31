@@ -1291,7 +1291,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard offered resolution fromGraveyard
         ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand offered resolution inHand
         ObjectRef.ChosenCardFromAmong from -> chooseCardFromAmong offered resolution chosen from
-        ObjectRef.RandomCard random -> randomCards resolution random
+        ObjectRef.RandomCard random -> randomCards [] resolution random
         ObjectRef.RandomCardInGraveyard random -> randomCardsInGraveyard resolution random
         -- The pool is read or asked first, then one drawn from it. The pool's
         -- InSlot reads `legal`, so a target CR 608.2b made illegal is not among
@@ -1314,7 +1314,7 @@ askingObjects offered forKind resolution chosen ref =
               Target.onePiled (Resolution.source resolution) Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who (Resolution.source resolution) candidates Seq.empty forKind) (Resolution.controller resolution) (filter reachable pool)
         ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents offered AnyNumberOf.Permanents resolution choice
         -- Each asked or read in the order written, before anything moves.
-        ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse (askingObjects offered forKind resolution chosen) (NonEmpty.toList refs))
+        ObjectRef.AllOf refs -> allOf (askingObjects offered forKind resolution chosen) resolution refs
         -- Exhaustive with no `_`: a new asking arm falling through to
         -- objectRefObjects would name nothing.
         ObjectRef.InSlot _ -> findable
@@ -2644,21 +2644,33 @@ takePile resolution pileRef matching split = do
     Monad.unless (Set.null pile) (State.modify' (recordLoopPick (LoopPick.MkLoopPick who pile False)))
   pure (foldMap Set.toList taken)
 
+-- What each ref names, by `naming`, in the order written. A card one names is
+-- none a later seek draws: "a Mountain card, a Forest card" are two cards.
+-- (data/scenarios/song-of-seasons-finds-a-second-card-where-the-first-is-both-types.json)
+allOf :: (ObjectRef.ObjectRef -> Game.Type.Game [ObjectId.ObjectId]) -> Resolution.Resolution -> NonEmpty.NonEmpty ObjectRef.ObjectRef -> Game.Type.Game [ObjectId.ObjectId]
+allOf naming resolution refs =
+  let next named ref =
+        fmap (named <>) $ case ref of
+          ObjectRef.RandomCard random -> randomCards named resolution random
+          _ -> naming ref
+   in ListUtils.nubOrd <$> Foldable.foldlM next [] refs
+
 -- askingObjects' RandomCard arm. CR 701.20a / 701.9b: the cards randomness
 -- names out of each hand or library the ref reaches. The question goes to the
--- INTERPRETER, and the count names DISTINCT cards.
+-- INTERPRETER, and the count names DISTINCT cards, none of them `except`.
 --
 -- Seek over a library looks at nothing, reveals nothing and shuffles nothing.
 randomCards ::
+  [ObjectId.ObjectId] ->
   Resolution.Resolution ->
   RandomCard.RandomCard ->
   Game.Type.Game [ObjectId.ObjectId]
-randomCards resolution (RandomCard.MkRandomCard zone player filter_ count) = do
+randomCards except resolution (RandomCard.MkRandomCard zone player filter_ count) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       wanted = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) count)
-  fmap Foldable.concat . traverse (\pid -> Game.drawDistinct Prompt.RandomObject wanted (Slots.hiddenCardsOf zone context gs pid filter_)) $
+  fmap Foldable.concat . traverse (\pid -> Game.drawDistinct Prompt.RandomObject wanted (filter (\oid -> Foldable.notElem oid except) (Slots.hiddenCardsOf zone context gs pid filter_))) $
     handChoosers resolution gs player
 
 -- askingObjects' RandomCardInGraveyard arm (CR 404.1 / 608.2c). randomCards
@@ -4509,6 +4521,7 @@ expandGrant resolution gs modification = case modification of
   Modification.GainKeywordsAmong designator from among ->
     let holders = case from of
           KeywordHolders.InZone Zone.Battlefield -> Slots.battlefieldMatching resolution gs among
+          KeywordHolders.Bound -> Slots.matchingFromAmong resolution gs among (boundObjects resolution gs)
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
@@ -4537,7 +4550,7 @@ expandGrant resolution gs modification = case modification of
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of
-              LentCards.Bound -> (Slots.matchingFromAmong resolution gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)))), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
+              LentCards.Bound -> (Slots.matchingFromAmong resolution gs among (boundObjects resolution gs), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching resolution gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom (Resolution.resolving resolution) (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) (Projection.delayedSnapshotOf oid gs) (ActivatedAbility.modal a)}
@@ -4548,6 +4561,10 @@ expandGrant resolution gs modification = case modification of
                in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows (Resolution.resolving resolution) (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]
+
+-- Every object the resolution's slots name.
+boundObjects :: Resolution.Resolution -> GameState.GameState -> [ObjectId.ObjectId]
+boundObjects resolution gs = Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)))
 
 -- CR 702.1c: every keyword the designator names that one of these objects has,
 -- each variant once.
