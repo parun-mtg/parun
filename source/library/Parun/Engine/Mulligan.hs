@@ -23,6 +23,7 @@ import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
@@ -81,11 +82,12 @@ openingHands perform seated = do
   -- loop -- CR 728.3 / 730.3.
   Foldable.for_
     owners
-    ( \pid -> do
+    ( \pid -> Restart.forPlayer pid () $ do
         n <- State.gets (startingHandSize pid)
         Monad.replicateM_ (Natural.toIntSaturating n) (drawOpeningCard pid)
     )
-  additionalHands owners
+  -- A player can leave at any question from here on (CR 104.3a).
+  Restart.from (additionalHands owners)
   mulliganRounds perform Map.empty owners
   -- CR 103.6: the opening-hand window, after the WHOLE CR 103.5 process.
   openingHandActions perform owners
@@ -116,13 +118,14 @@ additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face
 -- short").
 additionalHands :: [PlayerId.PlayerId] -> Game.Type.Game ()
 additionalHands owners = do
-  drawn <- Traversable.for owners $ \pid -> do
+  playing <- State.gets (\gs -> filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) owners)
+  drawn <- Traversable.for playing $ \pid -> do
     first <- State.gets (Game.zoneMembers Zone.Hand pid)
     sizes <- State.gets (additionalHandSizes pid)
     extras <- Traversable.for sizes (drawHand pid)
     pure (pid, first :| extras)
   Foldable.for_ drawn $ \(pid, hands) ->
-    Monad.unless (Foldable.null (NonEmpty.tail hands)) $ do
+    Monad.unless (Foldable.null (NonEmpty.tail hands)) . Restart.forPlayer pid () $ do
       decider <- State.gets (Decide.deciderFor pid)
       answer <- Game.choose (Prompt.KeepHand decider pid hands)
       -- An index naming no hand keeps the last, so exactly one is always kept.
@@ -216,35 +219,36 @@ handWindowExcept ::
   PlayerId.PlayerId ->
   Game.Type.Game ()
 handWindowExcept zone cap revealed field question perform pid =
-  let uncapped oid action = case cap of
-        HandWindowCap.Repeatable -> True
-        HandWindowCap.RevealOncePerCard -> not (revealsItself action && Set.member oid revealed)
-   in do
-        -- Filtered before the offer, not after the answer: an action the rule no
-        -- longer allows is not a choice the player is asked to make. Re-read on every
-        -- pass of the loop, so an action taken earlier in this window that changed
-        -- the board is seen by the next read.
-        candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor zone field pid gs))
-        case candidates of
-          [] -> pure ()
-          _ -> do
-            decider <- State.gets (Decide.deciderFor pid)
-            answer <- Game.choose (question decider pid (fmap fst candidates))
-            case answer of
-              Nothing -> pure ()
-              -- The card AND the index: a card granting two actions leaves the card
-              -- alone ambiguous.
-              Just key -> case lookup key candidates of
-                -- A key that was not offered.
+  Restart.from $
+    let uncapped oid action = case cap of
+          HandWindowCap.Repeatable -> True
+          HandWindowCap.RevealOncePerCard -> not (revealsItself action && Set.member oid revealed)
+     in do
+          -- Filtered before the offer, not after the answer: an action the rule no
+          -- longer allows is not a choice the player is asked to make. Re-read on every
+          -- pass of the loop, so an action taken earlier in this window that changed
+          -- the board is seen by the next read.
+          candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor zone field pid gs))
+          case candidates of
+            [] -> pure ()
+            _ -> do
+              decider <- State.gets (Decide.deciderFor pid)
+              answer <- Game.choose (question decider pid (fmap fst candidates))
+              case answer of
                 Nothing -> pure ()
-                Just action -> do
-                  perform (fst key) pid (HandAction.effects action)
-                  -- CR 103.6b: the CR 103.6 window's reveal lasts; CR 103.5b's does
-                  -- not (MulliganSpec's "CR 103.6b a card revealed from the opening
-                  -- hand stays revealed until the first turn begins").
-                  Monad.when (cap == HandWindowCap.RevealOncePerCard && revealsItself action) (Event.stampReveal RevealWindow.UntilFirstTurn (fst key))
-                  let revealed2 = if revealsItself action then Set.insert (fst key) revealed else revealed
-                  handWindowExcept zone cap revealed2 field question perform pid
+                -- The card AND the index: a card granting two actions leaves the card
+                -- alone ambiguous.
+                Just key -> case lookup key candidates of
+                  -- A key that was not offered.
+                  Nothing -> pure ()
+                  Just action -> do
+                    perform (fst key) pid (HandAction.effects action)
+                    -- CR 103.6b: the CR 103.6 window's reveal lasts; CR 103.5b's does
+                    -- not (MulliganSpec's "CR 103.6b a card revealed from the opening
+                    -- hand stays revealed until the first turn begins").
+                    Monad.when (cap == HandWindowCap.RevealOncePerCard && revealsItself action) (Event.stampReveal RevealWindow.UntilFirstTurn (fst key))
+                    let revealed2 = if revealsItself action then Set.insert (fst key) revealed else revealed
+                    handWindowExcept zone cap revealed2 field question perform pid
 
 -- CR 103.6, in the order `owners` arrives in.
 --
@@ -255,11 +259,12 @@ handWindowExcept zone cap revealed field question perform pid =
 -- teammate takes opening-hand actions first").
 openingHandActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHandActions perform owners =
-  Event.inActiveTeamOrder
-    (\gs -> Foldable.any (\pid -> Foldable.any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Zone.Hand Face.openingHandActions pid gs)))
-    owners
-    (\pid () -> handWindow Zone.Hand HandWindowCap.RevealOncePerCard Face.openingHandActions Prompt.OpeningHandAction perform pid)
-    ()
+  Restart.from $
+    Event.inActiveTeamOrder
+      (\gs -> Foldable.any (\pid -> Foldable.any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Zone.Hand Face.openingHandActions pid gs)))
+      owners
+      (\pid () -> handWindow Zone.Hand HandWindowCap.RevealOncePerCard Face.openingHandActions Prompt.OpeningHandAction perform pid)
+      ()
 
 -- CR 103.3: before the shuffle, each player may begin the game with a card of
 -- their deck where its Face.gameStartActions put it (Buried Ogre, whose ruling
@@ -270,7 +275,7 @@ openingHandActions perform owners =
 -- and the shuffle forgets which one was left (CR 701.24a). Parun.SetupSpec's
 -- "CR 701.24a a Buried Ogre left in the deck" proves it.
 deckActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
-deckActions perform seated = do
+deckActions perform seated = Restart.from $ do
   owners <- State.gets (byTurn seated)
   let onOffer pid gs = filter (\((oid, _), action) -> allows pid oid action gs) (actionsFor Zone.Library Face.gameStartActions pid gs)
   Event.inActiveTeamOrder
@@ -289,7 +294,7 @@ mulliganRounds perform counts deciding = do
   -- CR 103.5: `deciding` keeps the turn order of the original `owners`. A player
   -- whose hand is already zero cannot mulligan and is treated as Keep without
   -- being asked.
-  decisions <- Traversable.for deciding $ \pid -> do
+  decisions <- Traversable.for deciding $ \pid -> Restart.forPlayer pid (pid, MulliganDecision.Keep) $ do
     -- CR 103.5b: the window comes FIRST. Reading the hand size after it is
     -- load-bearing: an action that empties the hand makes this a forced keep.
     handWindow Zone.Hand HandWindowCap.Repeatable Face.mulliganActions Prompt.MulliganAction perform pid
@@ -359,7 +364,7 @@ offerFor counts pid gs =
 -- CR 103.5. The RAW count is what goes back into the map, since it is what CR
 -- 103.5c subtracts FROM.
 takeMulligan :: Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> Game.Type.Game (Map.Map PlayerId.PlayerId Numeric.Natural.Natural)
-takeMulligan counts pid = do
+takeMulligan counts pid = Restart.forPlayer pid counts $ do
   handIds <- State.gets (Game.zoneMembers Zone.Hand pid)
   Foldable.for_ handIds (\oid -> Event.changeZone Settle.none oid Zone.Library)
   Event.shuffleLibrary pid

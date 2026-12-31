@@ -216,7 +216,7 @@ zero = Features.MkFeatures 0 0 0 0 0 0 0
 -- asks; Nothing if it asks anything else first.
 declaresAgain :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Either (PlayerId.PlayerId, [ObjectId.ObjectId]) (PlayerId.PlayerId, [(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId]))
 declaresAgain program = case program of
-  Program.Then asked _ -> case Asked.prompt asked of
+  Program.Then asked _ _ -> case Asked.prompt asked of
     Prompt.DeclareAttackers _ pid candidates -> Just (Left (pid, candidates))
     Prompt.DeclareBlockers _ pid blockers attackers -> Just (Right (pid, blockers, attackers))
     _ -> Nothing
@@ -226,7 +226,7 @@ declaresAgain program = case program of
 -- 1, once it has not conceded; Nothing if it asks anything else first.
 asksAgain :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Phase.Phase, [Action.Action])
 asksAgain program = case program of
-  Program.Then asked k -> case Asked.prompt asked of
+  Program.Then asked _ k -> case Asked.prompt asked of
     Prompt.Concede _ -> asksAgain (k Concession.Continues)
     Prompt.ChooseAction _ pid menu | pid == S.alice -> Just (TurnRegisters.phase (GameState.turn (Asked.game asked)), menu)
     _ -> Nothing

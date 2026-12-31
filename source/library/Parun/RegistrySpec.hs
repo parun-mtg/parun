@@ -15,6 +15,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -45,7 +46,10 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Web.CardIndex as CardIndex
@@ -432,6 +436,22 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "a random name's" (Set.toList (Set.fromList drawn)) allowed
       whole <- Interpreter.cardNames registry gs S.alice (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 1)))
       Spec.assertEqWith s "a restriction characteristics don't decide reads the cards whole" whole (Left corpus)
+
+  -- Spell Snare is here printed twice, and Ashling is keyed by both its faces.
+  Spec.it s "CR 108.1 a reference pick from one set is answered with the cards printed in it, reprints included" $ do
+    let files = ["ashling-rekindled-ashling-rimebound.json", "lightning-bolt.json", "spell-snare.json"]
+        printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.MkPrintingEntry (Text.pack card) Rarity.MkCommon Set.empty))
+        table = Map.unionsWith Map.union [printed "DIS" "33" "Spell Snare", printed "ECL" "71" "Spell Snare", printed "ECL" "124" "Ashling, Rekindled // Ashling, Rimebound", printed "LEA" "161" "Lightning Bolt"]
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "reference-set" (zip files contents) $ \root -> do
+      loaded <- Registry.loadRoot root
+      let registry :: Registry.Registry IO
+          registry = Registry.withPrintings (PrintingTable.MkPrintingTable Text.empty table) (Registry.registryOver root loaded)
+          picked set = do
+            names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing (fmap Text.pack set)}
+            pure (List.sort (fmap (Text.unpack . CardName.unwrap) names))
+      answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
+      Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
 
   -- Swamp's file fails if parsed whole, so an answer read no more of the pool
   -- than its characteristics and the cards holding the name.

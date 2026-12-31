@@ -182,6 +182,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
@@ -846,11 +847,12 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.RemovePlayerCounters payload -> Counters.removePlayerCounters resolution payload
   Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payManaUnits runSubgame (Resolution.legal resolution) (Resolution.source resolution)) resolution payload
   Effect.ChooseNumber payload -> Counters.chooseNumber resolution payload
+  Effect.ChooseCounterKind payload -> Counters.chooseCounterKind resolution payload
   Effect.BindAmount payload -> Counters.bindAmount resolution payload
   Effect.BindPlayers payload -> Counters.bindPlayers resolution payload
   Effect.BindObjects payload -> Counters.bindObjects resolution chosen payload
   Effect.BindLeaders payload -> Counters.bindLeaders resolution payload
-  Effect.Tap payload -> Counters.tap resolution payload
+  Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
@@ -1429,7 +1431,7 @@ throwSettled runSubgame roll perDie = do
         Right (byNumber, _, natural, declined, _) -> do
           gs <- State.get
           modifiers <- Dice.modifiersFor controller
-          activations <- duringRoll natural (State.gets windowCandidates)
+          (activations, _) <- Common.withThrowing (State.gets windowCandidates)
           let gated (_, offer) = byNumber || Maybe.isNothing (ModifiedRoll.natural offer)
               alike (payer, stated, kind) (payer', stated', kind') = case (kind, kind') of
                 (Left offer, Left offer') -> Dice.sameOffer (payer, stated, offer) (payer', stated', offer')
@@ -1437,7 +1439,7 @@ throwSettled runSubgame roll perDie = do
               fresh candidate = Foldable.notElem candidate declined && not (Foldable.any (alike candidate) declined)
               static = distinct [] (filter (\(payer, stated, offer) -> fresh (payer, stated, Left offer)) (fmap (offerOf gs) (filter gated (Dice.rerollOffers RerollReach.ThatDie sides (Just natural) modifiers))))
               offers = fmap (\(payer, stated, offer) -> (payer, stated, Left offer)) static <> filter fresh activations
-          standing <- duringRoll natural (State.gets (\now -> filter (live now) offers))
+          (standing, _) <- Common.withThrowing (State.gets (\now -> filter (live now) offers))
           pure (fmap (\(payer, stated, kind) -> (payer, stated, (index, natural, kind))) standing)
       -- CR 109.5's "you" on the modifier, whose "may" and CR 706.2a cost it is.
       -- The ROLLER where the carrier names no object, as CR 611.2a's stored
@@ -1487,10 +1489,10 @@ throwSettled runSubgame roll perDie = do
             picked <- Dice.pickModifier payer (\(index, natural, _) -> Just (index, showing natural)) (fmap (\die -> (payer, stated, die)) reached)
             case (picked, picked >>= \((_, _, (index, _, _)), _) -> Maybe.listToMaybe (List.genericDrop index dice)) of
               (Just ((_, _, (index, natural, kind)), _), Just (Right (byNumber, thrower, _, declined, finish))) -> do
-                outcome <- takeOffer (shownDice natural dice) index thrower natural payer stated kind
-                case outcome of
-                  Nothing -> offeringAll taken next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
-                  Just rerolled -> offeringAll True next (replacingDie index (finishingSlot finish rerolled) slots)
+                again <- takeOffer (shownDice natural dice) index thrower payer stated kind
+                case again of
+                  [] -> offeringAll taken next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
+                  _ -> Foldable.foldlM (rethrownAt index) slots again >>= offeringAll True next
               -- A candidate naming no open die is unreachable.
               _ -> pure settle
           Nothing -> pure settle
@@ -1524,9 +1526,18 @@ throwSettled runSubgame roll perDie = do
       -- deciding on one of them. Defensive: no slot at all shows the die the
       -- offer reaches.
       shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
-      -- One offer put to its payer over one die, the `index`th of `dice`:
-      -- Nothing where it is declined, or the die the reroll threw.
-      takeOffer dice index thrower natural payer stated kind = do
+      -- The places with the `index`th of their dice rerolled by this player.
+      rethrownAt index held by = case List.genericDrop index (Foldable.concatMap slotDice held) of
+        Right (_, _, _, _, finish) : _ -> do
+          rerolled <- rethrowOne by
+          pure (replacingDie index (finishingSlot finish rerolled) held)
+        -- Defensive: a die no longer open is left as it stands.
+        _ -> pure held
+      -- One offer put to its payer over one die, the `index`th of `dice`: who
+      -- rerolls it, in order. Empty where it is declined, and several where an
+      -- ability activated inside this one asked for the die too
+      -- (cr-706-2b-a-die-creature-s-outer-reroll-is-thrown-again-for-each-reroller).
+      takeOffer dice index thrower payer stated kind = do
         let mCost = either ModifiedRoll.cost (Just . ActivatedAbility.cost . snd) kind
             ask = do
               gs <- State.get
@@ -1538,23 +1549,16 @@ throwSettled runSubgame roll perDie = do
           Left offer -> do
             taken <- askPaying Set.empty thrower payer stated mCost ask
             case taken of
-              Nothing -> pure Nothing
+              Nothing -> pure []
               -- The roller throws it, whoever pays.
               Just () -> do
                 State.modify' (Dice.spendLimit stated offer)
-                fmap Just (rethrowOne controller)
+                pure [controller]
           Right (oid, ability) -> do
             answer <- ask
             case answer of
-              Nothing -> pure Nothing
-              Just () -> do
-                requested <- duringRoll natural $ do
-                  activated <- activateWhileRolling runSubgame payer oid ability
-                  after <- State.get
-                  pure (activated && Scratch.rethrowRequested (GameState.scratch after))
-                if requested
-                  then fmap Just (rethrowOne payer)
-                  else pure Nothing
+              Nothing -> pure []
+              Just () -> fmap snd (Common.withThrowing (activateWhileRolling runSubgame payer oid ability))
       -- CR 706.2b's reroll goes through CR 614's loop as ONE roll of `count`
       -- dice of the same size, so a row adds its dice and its ignore to the lot
       -- (CR 614.1a, 706.6;
@@ -1714,7 +1718,7 @@ throwSettled runSubgame roll perDie = do
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
-        adjustingThrough (fmap (\(stated, offer, amount) -> (payerOf gs stated, stated, (offer, amount))) (Dice.adjustOffers sides modifiers)) [] results
+        adjustingThrough (fmap (\(stated, offer, shift) -> (payerOf gs stated, stated, (offer, shift))) (Dice.adjustOffers sides modifiers)) [] results
       adjustingThrough offers waiting results = case NonEmpty.nonEmpty results of
         Nothing -> pure results
         Just shown -> do
@@ -1724,20 +1728,21 @@ throwSettled runSubgame roll perDie = do
           picked <- Dice.pickModifier controller (const Nothing) up
           case picked of
             Nothing -> pure results
-            Just (chosen@(payer, stated, (offer, amount)), rest) -> do
+            Just (chosen@(payer, stated, (offer, RollShift.MkRollShift amount ways)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   passed = adjustingThrough rest (chosen : idle <> waiting) results
-              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount mCost))
+              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount ways mCost))
               case taken of
                 Nothing -> passed
                 Just (index, direction) -> do
                   State.modify' (Dice.spendLimit stated offer)
                   -- FILTERED, NOT TRUSTED: an index past the end shifts
-                  -- the first die.
+                  -- the first die, and a way not offered is the first offered.
                   let at = if index < List.genericLength results then index else 0
+                      way = if Foldable.elem direction ways then direction else NonEmpty.head ways
                       shift n
                         | not numbered = n
-                        | otherwise = case direction of
+                        | otherwise = case way of
                             RollAdjustment.Increase -> n + toInteger amount
                             RollAdjustment.Decrease -> n - toInteger amount
                   adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then shift n else n) [0 :: Natural.Type.Natural ..] results)
@@ -1772,7 +1777,6 @@ throwSettled runSubgame roll perDie = do
               payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
             Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
           _ -> pure answer
-      duringRoll natural = Common.withThrowing (showing natural)
       windowCandidates = fmap (\(pid, oid, ability) -> (pid, Just oid, Right (oid, ability))) . windowAbilities
       -- CR 706.2b's first step over several dice at once: a modifier reaching
       -- any number of the dice its payer rolled at the same time, for one
@@ -1844,10 +1848,10 @@ throwSettled runSubgame roll perDie = do
       -- opens each die, and `settling` takes the dice once the offers are done.
       --
       -- A unit of several dice is Krark's Thumb's "flip two coins and ignore
-      -- one" carried across by Pokey: one of them is kept, chosen once every
-      -- die is up (CR 706.4). Elided where they agree: the same number thrown
-      -- by the same player with the same face. FILTERED, NOT TRUSTED: an index
-      -- past the end keeps the first die.
+      -- one" carried across by Pokey, or Krark's Other Thumb's own: one of them
+      -- is kept, chosen once every die is up (CR 706.4). Elided where they
+      -- agree: the same number thrown by the same player with the same face.
+      -- FILTERED, NOT TRUSTED: an index past the end keeps the first die.
       --
       -- Each die keeps the player who threw its final natural result, which a
       -- Goblin Bookie reroll can make another seat's, so dice tied for
@@ -2159,7 +2163,7 @@ reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.No
 reflipWindow runSubgame flipper faces places = do
   let shown = fmap (fmap ThrowResult.CoinCameUp) faces
       offering offers = do
-        standing <- Common.withThrowing (snd (NonEmpty.head shown)) (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
+        (standing, _) <- Common.withThrowing (State.gets (\gs -> filter (\(payer, _, (oid, ability)) -> Activatable.activatable payer oid ability gs) offers))
         picked <- Dice.pickModifier flipper (const Nothing) standing
         case picked of
           Nothing -> pure Nothing
@@ -2174,12 +2178,10 @@ reflipWindow runSubgame flipper faces places = do
           case answer of
             OptionalDecision.Declines -> asking payer oid ability later
             OptionalDecision.Exercises -> do
-              let landed = snd . Maybe.fromMaybe (NonEmpty.head shown) $ Maybe.listToMaybe (List.genericDrop place (NonEmpty.toList shown))
-              requested <- Common.withThrowing landed $ do
-                activated <- activateWhileRolling runSubgame payer oid ability
-                after <- State.get
-                pure (activated && Scratch.rethrowRequested (GameState.scratch after))
-              pure (if requested then Just place else Nothing)
+              -- However many asked: a reflip records nothing, so only the last
+              -- shows.
+              (_, again) <- Common.withThrowing (activateWhileRolling runSubgame payer oid ability)
+              pure (if Foldable.null again then Nothing else Just place)
   offers <- State.gets (fmap (\(pid, oid, ability) -> (pid, Just oid, (oid, ability))) . windowAbilities)
   offering offers
 
@@ -2209,14 +2211,14 @@ rollerWindow runSubgame roller payer cost =
     Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced roller Nothing (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
 
 -- Activate an ability inside a throw's or a flip's window and resolve it at
--- once, answering whether it was paid for: CR 602.2b's cost, with CR 601.2f's
--- adjustments, and no stack object. Parun.CardSpec keeps these abilities to one
--- untargeted mode and no X, so there is nothing else to announce.
+-- once: CR 602.2b's cost, with CR 601.2f's adjustments, and no stack object.
+-- Parun.CardSpec keeps these abilities to one untargeted mode and no X, so
+-- there is nothing else to announce.
 --
 -- A window opened by an entry's flip falls inside runEntry's loop, so the whole
 -- activation runs with the entering permanents held off the battlefield
 -- (CR 614.12a).
-activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
+activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing . Common.withEnteringHeldOff . Event.activating $ do
   before <- State.get
   -- CR 602.2b: recorded with no stack object to name, and under way as such.
@@ -2230,7 +2232,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
   (payment, manaPayment) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment already reversed the activation back to `before`.
-    Payment.Unpaid -> pure False
+    Payment.Unpaid -> pure ()
     -- CR 602.2b: the activation is recorded with no stack object to name, so a
     -- trigger copying "that ability" copies nothing
     -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
@@ -2248,7 +2250,6 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
               ]
       Foldable.for_ (Modal.forcedSelection every (Modal.Type.selection modal)) $ \selection ->
         Foldable.traverse_ (applyEffectWith runSubgame (Resolution.ofSource oid pid bound) bound) (Modal.modesEffects selection modal)
-      pure True
 
 -- CR 101.4: the choices of an instruction Common.announces names, made under
 -- `legal` and not acted on, in a state the caller undoes (Common.announcing).

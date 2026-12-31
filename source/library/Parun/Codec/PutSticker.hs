@@ -24,3 +24,4 @@ codec =
       <*> Fields.defaulted "free" False Common.boolean PutSticker.free
       <*> Fields.defaulted "bound" Nothing (Common.maybe SlotName.codec) PutSticker.bound
       <*> Fields.defaulted "optional" False Common.boolean PutSticker.optional
+      <*> Fields.defaulted "from" Nothing (Common.maybe ObjectRef.codec) PutSticker.from

@@ -185,6 +185,7 @@ witnessed viewpoint logged =
     GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
     GameEvent.TriggeredAbilityResolved triggered -> shownTo viewpoint (TriggeredAbilitySource.audience triggered)
     GameEvent.TriggeredAbilityFinished finished -> shownTo viewpoint (AbilityTriggered.audience finished)
+    GameEvent.Resolving _ -> Visibility.Visible
     GameEvent.PermanentActed {} -> Visibility.Visible
     GameEvent.PlayerActed {} -> Visibility.Visible
     GameEvent.CountedAct {} -> Visibility.Visible

@@ -79,37 +79,36 @@
                     }
                   },
                   {
-                    "type": "Search",
+                    "type": "MoveToZone",
                     "value": {
-                      "destination": "Hand",
-                      "filter": {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Creature"
+                      "ref": {
+                        "type": "ChosenCardInGraveyard",
+                        "value": {
+                          "chooser": {
+                            "type": "TheController"
                           },
-                          {
-                            "type": "HasCardType",
-                            "value": "Planeswalker"
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Planeswalker"
+                              }
+                            ]
+                          },
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
                           }
-                        ]
+                        }
                       },
-                      "owner": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      },
-                      "searcher": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
-                      "zones": [
-                        "Graveyard"
-                      ]
+                      "zone": "Hand"
                     }
                   },
                   {

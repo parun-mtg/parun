@@ -4,12 +4,12 @@
 -- (Parun.Engine.StickerSupply) on an object.
 module Parun.Engine.Sticker where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event.Counters as Event
@@ -52,15 +52,27 @@ stage oid ref position gs =
       placement = StickerPlacement.MkStickerPlacement {StickerPlacement.sticker = ref, StickerPlacement.timestamp = ts, StickerPlacement.position = position}
    in stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o |> placement}) oid (GameState.objects stamped)}
 
+-- | CR 123.3d: this sticker leaves the first of these objects it is on.
+takeOff :: [ObjectId.ObjectId] -> StickerRef.StickerRef -> GameState.GameState -> GameState.GameState
+takeOff oids ref gs =
+  let isIt p = StickerPlacement.sticker p == ref
+      holds oid = maybe False (Foldable.any isIt . Object.stickers) (Game.lookupObject oid gs)
+      without o = o {Object.stickers = Seq.filter (not . isIt) (Object.stickers o)}
+   in case Foldable.find holds oids of
+        Nothing -> gs
+        Just oid -> gs {GameState.objects = Map.adjust without oid (GameState.objects gs)}
+
 -- | CR 123.3, among what `StickerSupply.offered` allows; when @optional@ the
 -- placer may decline (CR 702.33h's "may"). CR 123.3b: an object the placer does
 -- not own takes nothing. CR 123.6b, 123.3c: a name sticker's position is chosen
--- and the tickets paid as it goes on.
-place :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Game.Type.Game (Maybe StickerRef.StickerRef)
-place optional placer oid kinds cap free = do
+-- and the tickets paid as it goes on. CR 123.3d: given @from@, the sticker is
+-- moved off one of those objects, its tickets unpaid; the move puts it
+-- (docs/synthetic-readings/whether-moving-a-sticker-puts-it-on-its-new-object.md).
+place :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Maybe [ObjectId.ObjectId] -> Game.Type.Game (Maybe StickerRef.StickerRef)
+place optional placer oid kinds cap free from = do
   gs <- State.get
   let owned = fmap Object.owner (Game.lookupObject oid gs) == Just placer
-      candidates = StickerSupply.offered placer oid kinds cap free gs
+      candidates = StickerSupply.offered placer oid kinds cap free from gs
   picked <-
     if not owned
       then pure Nothing
@@ -70,7 +82,9 @@ place optional placer oid kinds cap free = do
           else Game.chooseAmong (\decider who -> Prompt.ChooseSticker decider who oid) placer candidates
   Foldable.for_ picked $ \ref -> do
     position <- if StickerRef.kind ref == StickerKind.Name then fmap Just (namePosition oid) else pure Nothing
-    Monad.unless free (State.modify' (payTickets oid ref))
+    State.modify' $ case from of
+      Just oids -> takeOff (filter (/= oid) oids) ref
+      Nothing -> if free then id else payTickets oid ref
     State.modify' (put placer oid ref position)
   pure picked
 

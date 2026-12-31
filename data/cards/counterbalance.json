@@ -85,7 +85,7 @@
                               "type": "Measure",
                               "value": "ManaValue"
                             },
-                            "slot": "revealed"
+                            "slot": "thatSpell"
                           }
                         },
                         "threshold": {
@@ -95,7 +95,7 @@
                               "type": "Measure",
                               "value": "ManaValue"
                             },
-                            "slot": "thatSpell"
+                            "slot": "revealed"
                           }
                         }
                       }

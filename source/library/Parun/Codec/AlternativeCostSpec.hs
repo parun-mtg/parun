@@ -21,6 +21,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -39,6 +40,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
       AlternativeCost.MkAlternativeCost
         { AlternativeCost.condition = Nothing,
           AlternativeCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
+          AlternativeCost.payingManaValue = Nothing,
           AlternativeCost.spendOnly = Nothing
         }
       " {\"cost\":{\"mana\":[]}} "
@@ -65,6 +67,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
               { Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red))]),
                 Cost.components = []
               },
+          AlternativeCost.payingManaValue = Nothing,
           AlternativeCost.spendOnly = Nothing
         }
       " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"cost\":{\"mana\":[{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}]}} "
@@ -76,6 +79,20 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
       AlternativeCost.MkAlternativeCost
         { AlternativeCost.condition = Nothing,
           AlternativeCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
+          AlternativeCost.payingManaValue = Nothing,
           AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))
         }
       " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":[{\"Subtype\":\"Treasure\"}]}} "
+  -- Sarkhan, Wanderer to Shiv's "You may pay {X} rather than pay this spell's
+  -- mana cost, where X is its mana value."
+  Spec.it s "a mana value paid as mana round-trips" $
+    CommonSpec.assertCodec
+      s
+      AlternativeCost.codec
+      AlternativeCost.MkAlternativeCost
+        { AlternativeCost.condition = Nothing,
+          AlternativeCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
+          AlternativeCost.payingManaValue = Just ManaValuePayment.GenericMana,
+          AlternativeCost.spendOnly = Nothing
+        }
+      " {\"cost\":{\"mana\":[]},\"payingManaValue\":\"GenericMana\"} "

@@ -541,6 +541,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.PhasesReversed
       " {\"type\":\"PhasesReversed\"} "
+  -- CR 514.2: Staying Power.
+  Spec.it s "TurnEffectsDontEnd" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.TurnEffectsDontEnd
+      " {\"type\":\"TurnEffectsDontEnd\"} "
   -- CR 101.4 / Topsy Turvy.
   Spec.it s "TurnOrderReversed" $
     CommonSpec.assertCodec
@@ -616,7 +623,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantAttackWithCreatures (Just (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})))
+      (PlayerEffect.CantAttackWithCreatures (Just (Neighbor.MkNeighbor {Neighbor.side = Just SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})))
       " {\"type\":\"CantAttackWithCreatures\",\"value\":{\"except\":{\"side\":\"Leftward\",\"relation\":\"Opponent\"}}} "
   -- CR 508.1h / Forbidding Spirit.
   Spec.it s "CostToAttack" $
@@ -861,7 +868,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.WinsOnceGone (PlayerRef.Neighbor (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}) :| [PlayerRef.Specific (PlayerId.MkPlayerId 1)]))
+      (PlayerEffect.WinsOnceGone (PlayerRef.Neighbor (Neighbor.MkNeighbor {Neighbor.side = Just SeatSide.Leftward, Neighbor.relation = PlayerRelation.AnyPlayer}) Nothing :| [PlayerRef.Specific (PlayerId.MkPlayerId 1)]))
       " {\"type\":\"WinsOnceGone\",\"value\":[{\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\"}},{\"type\":\"Specific\",\"value\":1}]} "
   -- CR 400.2, a revealed hand.
   Spec.it s "Shows, a hand to every player" $

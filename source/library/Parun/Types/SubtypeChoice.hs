@@ -3,6 +3,7 @@
 module Parun.Types.SubtypeChoice where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Subtype as Subtype
@@ -20,7 +21,9 @@ data SubtypeChoice = MkSubtypeChoice
     -- | The subtypes that can't be chosen (Imagecrafter's Wall).
     except :: [Subtype.Subtype],
     -- | The only subtypes offered, where the card lists them (Eclipsed Realms).
-    among :: Maybe (NonEmpty.NonEmpty Subtype.Subtype)
+    among :: Maybe (NonEmpty.NonEmpty Subtype.Subtype),
+    -- | Whether the chooser picks or randomness does (Camato Scout).
+    selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)
 
@@ -32,5 +35,6 @@ plain chosenFrom =
       distinct = ChoiceDistinct.MayRepeat,
       family = chosenFrom,
       except = [],
-      among = Nothing
+      among = Nothing,
+      selection = CardSelection.ByChoice
     }

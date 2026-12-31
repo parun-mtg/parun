@@ -32,29 +32,14 @@
                             "type": "Members"
                           },
                           "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "IsBound",
-                                "value": "target"
-                              },
-                              {
-                                "type": "HasKeyword",
-                                "value": {
-                                  "type": "Flying"
-                                }
-                              }
-                            ]
+                            "type": "HasKeyword",
+                            "value": {
+                              "type": "Flying"
+                            }
                           },
                           "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              },
-                              "zone": "Battlefield"
-                            }
+                            "type": "OverBound",
+                            "value": "target"
                           }
                         }
                       },

@@ -148,6 +148,8 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.ReplacedEvent as ReplacedEvent
+import qualified Parun.Types.ResolutionMoment as ResolutionMoment
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
@@ -621,6 +623,63 @@ sentences naming reader view run =
                in [departed <> Text.pack " leave the game."]
         _ -> Foldable.concatMap (\logged -> foldMap (: announced naming reader view logged) (event naming reader view logged)) run
 
+-- | Whose resolution a mark begins, to a reader: "Your Lightning Bolt", "Player
+-- 2's Prodigal Sorcerer's ability", or by its kind where the seat can't name it.
+resolution :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> Resolving.Resolving -> Text.Text
+resolution naming reader view r =
+  let whose = if reader == Just (Resolving.controller r) then Text.pack "Your " else player naming (Resolving.controller r) <> Text.pack "'s "
+      ability = maybe (Text.pack "ability") (<> Text.pack "'s ability") (Monad.mplus (Resolving.source r >>= knownName view) (triggering view (Resolving.object r) >>= triggerSource view))
+   in whose <> case Resolving.kind r of
+        StackObjectKind.Spell -> Maybe.fromMaybe (Text.pack "spell") (knownName view (Resolving.object r))
+        StackObjectKind.ActivatedAbility -> ability
+        StackObjectKind.TriggeredAbility -> ability
+
+-- | What became of a resolution or of combat damage that a heading over it
+-- says, from the entries it logged, each once: what it countered (CR 701.6a),
+-- that it did not resolve (CR 608.2a, 608.2b), or that damage was prevented (CR
+-- 615.13), if only some of it.
+outcomes :: PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
+outcomes view logs =
+  let dealt = Foldable.any (\logged -> case LoggedEvent.event logged of GameEvent.DamageDealt _ -> True; _ -> False) logs
+      outcome logged = case LoggedEvent.event logged of
+        GameEvent.SpellCountered c -> Just (counteredName view c <> Text.pack " is countered")
+        GameEvent.AbilityCountered c -> Just (counteredName view c <> Text.pack " is countered")
+        GameEvent.DamagePrevented _ -> Just (Text.pack (if dealt then "some damage prevented" else "damage prevented"))
+        GameEvent.Resolving r -> case Resolving.moment r of
+          ResolutionMoment.Begins -> Nothing
+          ResolutionMoment.NoLongerTrue -> Just (Text.pack "its condition is no longer true")
+          ResolutionMoment.NoLegalTarget -> Just (Text.pack "no legal target")
+          ResolutionMoment.Ends -> Nothing
+        _ -> Nothing
+   in ListUtils.nubOrd (Maybe.mapMaybe outcome logs)
+
+-- | The name of the source of an ability that triggered, where the seat knows it.
+triggerSource :: PlayerView.PlayerView -> AbilityTriggered.AbilityTriggered -> Maybe Text.Text
+triggerSource view t = case AbilityTriggered.source t of
+  TriggerSource.OfObject source -> sourceName view (Just source) (AbilityTriggered.audience t >>= TriggerAudience.name)
+  TriggerSource.Sourceless -> Nothing
+
+-- | The witnessed record of the ability of this id on the stack triggering.
+triggering :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe AbilityTriggered.AbilityTriggered
+triggering view oid = Maybe.listToMaybe $ do
+  GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view)
+  Monad.guard (AbilityTriggered.stackObject t == Just oid)
+  pure t
+
+-- | What was countered (CR 701.6a): a spell by its name, an ability, gone from
+-- the stack, by its source's.
+counteredName :: PlayerView.PlayerView -> Countering.Countering -> Text.Text
+counteredName view c =
+  let ability = Countering.countered c
+      sourceOf logged = case LoggedEvent.event logged of
+        GameEvent.AbilityTriggered t | AbilityTriggered.stackObject t == Just ability, TriggerSource.OfObject source <- AbilityTriggered.source t -> Just (Maybe.fromMaybe (named view source) (triggerSource view t) <> Text.pack "'s ability")
+        GameEvent.AbilityActivated a | AbilityWasActivated.ability a == Just ability -> Just (named view (AbilityWasActivated.source a) <> Text.pack "'s ability")
+        GameEvent.AbilityPutOntoStack p | AbilityPutOntoStack.ability p == ability, AbilityPutOntoStack.concealed p, Maybe.isNothing (triggering view ability) -> Just (Text.pack "a hidden ability")
+        _ -> Nothing
+   in case Maybe.mapMaybe sourceOf (witnessed view) of
+        said : _ -> said
+        [] -> named view ability
+
 -- | What left the game from a zone is called, unnamed: a permanent from the
 -- battlefield (CR 110.1), else a card (CR 730.4a).
 departedNoun :: Zone.Zone -> String
@@ -702,16 +761,9 @@ event :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> Lo
 event naming reader view logged =
   let name = named view
       -- The source of an ability that triggered.
-      borne source t = Maybe.fromMaybe (name source) (sourceName view (Just source) (AbilityTriggered.audience t >>= TriggerAudience.name))
+      borne source t = Maybe.fromMaybe (name source) (triggerSource view t)
       -- A triggered ability on the stack by its source, which outlasts it.
-      triggeredBy oid = case ( do
-                                 GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view)
-                                 Monad.guard (AbilityTriggered.stackObject t == Just oid)
-                                 TriggerSource.OfObject source <- [AbilityTriggered.source t]
-                                 pure (borne source t)
-                             ) of
-        source : _ -> source <> Text.pack "'s ability"
-        [] -> name oid
+      triggeredBy oid = maybe (name oid) (<> Text.pack "'s ability") (triggering view oid >>= triggerSource view)
       said parts = Just (Text.unwords parts <> Text.pack ".")
       lower :: (Show x) => x -> Text.Text
       lower = Text.toLower . Text.pack . show
@@ -721,6 +773,7 @@ event naming reader view logged =
         AnnouncedChoice.MkColorless -> Text.pack "colorless"
         AnnouncedChoice.MkSubtype subtype -> Subtype.subtypeWord subtype
         AnnouncedChoice.MkCardType cardType -> Oracle.Filter.cardType Oracle.Filter.Singular cardType
+        AnnouncedChoice.MkCounterKind kind -> counterName kind <> Text.pack " counters"
         AnnouncedChoice.MkNumber n -> Text.pack (show n)
         AnnouncedChoice.MkParity parity -> lower parity
         AnnouncedChoice.MkWord word -> word
@@ -786,7 +839,7 @@ event naming reader view logged =
         GameEvent.Drew d -> said [acts naming reader (Drew.player d) "draws a card"]
         GameEvent.Revealed r -> said [acts naming reader (Revealed.player r) "reveals", PromptOffer.snapshotName (Revealed.characteristics r)]
         GameEvent.Looked l -> said [acts naming reader (Looked.player l) "looks at", PromptOffer.snapshotName (Looked.characteristics l)]
-        GameEvent.SpellCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
+        GameEvent.SpellCountered c -> said [counteredName view c, Text.pack "is countered"]
         GameEvent.MulliganDeclared d -> case MulliganDeclared.decision d of
           MulliganDecision.Keep -> said [acts naming reader (MulliganDeclared.player d) "keeps"]
           MulliganDecision.Mulligan -> said [acts naming reader (MulliganDeclared.player d) "mulligans, bottoming", count (MulliganDeclared.bottomCount d) "card"]
@@ -797,7 +850,7 @@ event naming reader view logged =
         -- all, unless the seat is not shown that.
         GameEvent.AbilityPutOntoStack p
           | AbilityPutOntoStack.concealed p,
-            not (Foldable.any (\entry -> case LoggedEvent.event entry of GameEvent.AbilityTriggered t -> AbilityTriggered.stackObject t == Just (AbilityPutOntoStack.ability p); _ -> False) (witnessed view)) ->
+            Maybe.isNothing (triggering view (AbilityPutOntoStack.ability p)) ->
               said [acts naming reader (AbilityPutOntoStack.controller p) "puts", Text.pack "a hidden ability on the stack"]
           | otherwise -> Nothing
         GameEvent.GameBegan -> Nothing
@@ -826,6 +879,7 @@ event naming reader view logged =
         GameEvent.ActivatedAbilityResolved {} -> Nothing
         GameEvent.TriggeredAbilityResolved {} -> Nothing
         GameEvent.TriggeredAbilityFinished _ -> Nothing
+        GameEvent.Resolving _ -> Nothing
         -- CR 603.3d: a triggered ability's targets, chosen as it is put on the
         -- stack, which no other entry tells; a spell's and an activated ability's
         -- are told after its cast or activation (announced).
@@ -868,7 +922,7 @@ event naming reader view logged =
                 AnnouncedChoice.MkNumberGuess {} -> "guesses"
                 _ -> "chooses"
            in said [acts naming reader (Announced.player a) verb, announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
-        GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
+        GameEvent.AbilityCountered c -> said [counteredName view c, Text.pack "is countered"]
         GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (less (CountersPlaced.after c) (CountersPlaced.before c)) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
         GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (less (PlayerCountersPlaced.after c) (PlayerCountersPlaced.before c)) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]
         GameEvent.PlayerCountersRemoved c -> said [acts naming reader (PlayerCountersRemoved.player c) "loses", count (PlayerCountersRemoved.amount c) (Char.toLower <$> show (PlayerCountersRemoved.kind c) <> " counter")]

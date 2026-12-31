@@ -35,6 +35,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counterspell as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -153,6 +154,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
@@ -184,6 +186,7 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Board as Web.Board
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Yields as Yields
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "PlayerView" $ do
@@ -436,6 +439,18 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertBool s (Foldable.elem (Text.pack "Player 1 puts a hidden ability on the stack.") (logFor S.bob gs)) (zone <> ": bob's log says only that")
       Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "hidden ability")) (logFor S.alice gs))) (zone <> ": alice's log does not")
       let resolved = S.runPure S.identityAnswer gs Engine.Stack.resolveTop
+      let yields pid = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in fmap (Set.toList . Yields.names) (topFor (Viewpoint.Seat pid) gs >>= Yields.yieldOf view)
+      Spec.assertEqWith s (zone <> ": bob is offered no always passing for it") (yields S.bob) Nothing
+      Spec.assertEqWith s (zone <> ": alice is") (yields S.alice) (Just [CardName.MkCardName (Text.pack "Summitfest Closing Ceremony")])
+      let marks pid = do
+            let view = PlayerView.viewFor (Viewpoint.Seat pid) resolved
+            GameEvent.Resolving mark <- fmap LoggedEvent.event (PlayerView.Type.witnessed view)
+            pure (Resolving.source mark, Wording.resolution Wording.unnamed (Just pid) view mark)
+      Spec.assertEqWith s (zone <> ": bob's marks of its resolution") (Set.fromList (marks S.bob)) (Set.singleton (Nothing, Text.pack "Player 1's ability"))
+      Spec.assertEqWith s (zone <> ": alice's") (Set.fromList (marks S.alice)) (Set.singleton (Nothing, Text.pack "Your Summitfest Closing Ceremony's ability"))
+      let countered = S.runPure S.identityAnswer gs (Foldable.traverse_ (\o -> Event.counter Settle.none (ObjectView.object o) S.bob (ObjectView.object o)) (topFor Viewpoint.Everything gs))
+      Spec.assertBool s (Foldable.elem (Text.pack "a hidden ability is countered.") (logFor S.bob countered)) (zone <> ": bob's log of it countered")
+      Spec.assertBool s (Foldable.elem (Text.pack "Summitfest Closing Ceremony's ability is countered.") (logFor S.alice countered)) (zone <> ": alice's")
       Spec.assertBool s (toldOf S.alice resolved && not (toldOf S.bob resolved)) (zone <> ": no record tells bob which it was, once resolved")
     Foldable.for_ [("graveyard", inGraveyard), ("a hand shown by Telepathy", underTelepathy)] $ \(zone, gs) -> do
       Spec.assertEqWith s (zone <> ": bob") (shownTo (Viewpoint.Seat S.bob) gs) whole

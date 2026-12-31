@@ -101,6 +101,7 @@ import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryController as EntryController
+import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -118,6 +119,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -140,11 +142,13 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OpenSearch as OpenSearch
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
@@ -181,7 +185,7 @@ import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally unpreventable) = do
+dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable) = do
   -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
   -- where a payment is part of it too
   -- (osseous-sticktwister-s-damage-counts-a-weakness-sacrificed-beside-it)
@@ -203,6 +207,13 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
         Nothing -> [(Resolution.source resolution, Slots.effectContext gs resolution bindings)]
         Just slot ->
           fmap (\oid -> (oid, Slots.effectContextNaming slot oid gs resolution bindings)) (ListUtils.nubOrd (Slots.objectRefObjects resolution gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep)))
+      -- A spell with trample sends its excess to the controller, as
+      -- Super-Duper Death Ray's reminder text says; CR 702.19a covers only an
+      -- attacking creature's
+      -- (super-duper-death-ray-tramples-over-to-the-creatures-controller).
+      source = Resolution.source resolution
+      trampling = Foldable.elem Zone.Stack (fmap Object.zone (Game.lookupObject source gs)) && Projection.hasKeyword Keyword.Trample source gs
+      excess = if trampling && Maybe.isNothing dealer then Just ExcessDestination.ToRecipientController else stated
   pool <- State.gets (Scratch.loopPool . GameState.scratch)
   (dealtEvents, excessDealt) <- do
     -- Read ONCE PER RECIPIENT off the clause that named it, all against the
@@ -1241,9 +1252,15 @@ restartGame performHandAction runSubgame resolution exempt = do
 -- ability (CR 113.7). That object may not survive the subgame (CR 730.4);
 -- bindPlayerSlot then files the winner off-object and liveBindings reads it
 -- back (CR 730.5).
-playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> SlotName.SlotName -> Game.Type.Game ()
-playSubgame runSubgame resolving slot = do
+--
+-- A stated starting life total crosses to the runner in Scratch.subgameLife,
+-- closed again for a subgame the next effect plays.
+playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlaySubgame.PlaySubgame -> Game.Type.Game ()
+playSubgame runSubgame resolving (PlaySubgame.MkPlaySubgame slot life) = do
+  let startingAt stated g = g {GameState.scratch = (GameState.scratch g) {Scratch.subgameLife = stated}}
+  State.modify' (startingAt life)
   result <- runSubgame
+  State.modify' (startingAt Nothing)
   case result of
     Result.Won winners -> State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Foldable.toList winners)))
     -- CR 104.2c.
@@ -1323,8 +1340,11 @@ choosePlayerAtRandom :: Resolution.Resolution -> ChoosePlayerAtRandom.ChoosePlay
 choosePlayerAtRandom resolution choice = do
   gs <- State.get
   let slot = ChoosePlayerAtRandom.slot choice
+      viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      holdsFor pid = Foldable.all (Condition.holds viewOf context gs (Resolution.source resolution) . Condition.forCandidate pid) (ChoosePlayerAtRandom.whose choice)
       excluded = foldMap (Common.decidersOf resolution gs) (ChoosePlayerAtRandom.excluding choice)
-      candidates = filter (\pid -> Foldable.notElem pid excluded) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just (Resolution.source resolution)) (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) gs (ChoosePlayerAtRandom.scope choice)))
+      candidates = filter (\pid -> Foldable.notElem pid excluded && holdsFor pid) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just (Resolution.source resolution)) (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) gs (ChoosePlayerAtRandom.scope choice)))
   chosenPlayer <- Game.drawAmong Prompt.RandomPlayer candidates
   Foldable.for_ chosenPlayer $ \pid -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot (Set.singleton pid))
 
@@ -1634,7 +1654,7 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
     State.modify' (Common.storeOn acquisition target sides (foldMap (\(_, _, results) -> results) rolled))
 
 -- CR 706.2b's reroll or a coin's reflip, asked for by an ability activated
--- inside a roll or flip window, through Scratch.rethrowRequested. The throw is
+-- inside a roll or flip window, through Scratch.throwing. The throw is
 -- made again once the ability is done (throwSettled's `rethrowOne`,
 -- Parun.Engine.Event.Flip.flipSettled), the die's as the activating player's
 -- CR 706.1 roll.
@@ -1646,31 +1666,47 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 -- nothing happens.
 --
 -- A Die creature whose own reroll is being thrown (Scratch.rerolling) is not
--- offered: rerolling it IS rethrowing that throw (CR 706.2b), the answer
--- Nothing gives when it is the throw in its window, and a further reroll of it
--- would be overwritten by the result its throw keeps
--- (cr-706-2b-goblin-bookie-inside-a-die-creature-s-reroll-rerolls-that-throw)
+-- offered over that throw: rerolling it IS rethrowing it (CR 706.2b), the
+-- answer Nothing gives
+-- (cr-706-2b-goblin-bookie-inside-a-die-creature-s-reroll-rerolls-that-throw).
+-- Over a throw nested in its window it is, and its throw is the one asked for
+-- (docs/decisions/when-a-die-creatures-outer-reroll-is-thrown-again.md).
 --
--- Not implemented: choosing a Die creature whose reroll is thrown further out
--- than the current throw, to reroll that throw once the inner one is done; it
--- is not offered (#8628).
+-- Not implemented: choosing a die or coin thrown further out that is no Die
+-- creature's (#16595).
+--
+-- Not implemented: choosing a Die creature while a modifier of its reroll is
+-- being paid for, when Scratch.throwing doesn't hold it (#16596).
 rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
-  let dice = filter (\x -> Set.notMember x (Scratch.rerolling (GameState.scratch gs))) (Game.diceOnBattlefield gs)
-  if Maybe.isJust (Scratch.throwing (GameState.scratch gs))
+  let scratch = GameState.scratch gs
+      furtherOut = Set.fromList (Maybe.mapMaybe OpenThrow.die (drop 1 (Scratch.throwing scratch)))
+      dice = filter (\x -> Set.notMember x (Scratch.rerolling scratch) || Set.member x furtherOut) (Game.diceOnBattlefield gs)
+      -- The innermost open throw `wanted` admits is thrown again.
+      asking wanted =
+        let asked open = case open of
+              [] -> []
+              throw : outer
+                | wanted throw -> throw {OpenThrow.askedBy = OpenThrow.askedBy throw <> [controller]} : outer
+                | otherwise -> throw : asked outer
+         in State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = asked (Scratch.throwing (GameState.scratch g))}})
+  if Foldable.null (Scratch.throwing scratch)
     then do
-      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
-      case picked of
-        Nothing -> State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.rethrowRequested = True}})
-        Just oid -> rerollShownDie throwDice runSubgame controller oid
-    else do
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who resolving offered Seq.empty Nothing) controller dice
       Foldable.for_ picked (rerollShownDie throwDice runSubgame controller)
+    else do
+      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
+      case picked of
+        Nothing -> asking (const True)
+        Just oid
+          | Set.member oid furtherOut -> asking ((== Just oid) . OpenThrow.die)
+          | otherwise -> rerollShownDie throwDice runSubgame controller oid
 
 -- | Reroll the die permanent `oid` is, as `roller`'s CR 706.1 roll, through
 -- throwDice so CR 706.2's modifiers and CR 614.1a's replacements reach it. The
--- throw runs with `oid` in Scratch.rerolling, restored on the way out.
+-- throw is made for `oid`, held in Scratch.rerolling and restored on the way
+-- out, which is how Common.withThrowing knows it for that die's own.
 --
 -- Recorded with its final result, as an original roll: it modifies no roll
 -- under way.
@@ -1681,7 +1717,7 @@ rerollShownDie throwDice runSubgame roller oid = do
     let setRerolling held g = g {GameState.scratch = (GameState.scratch g) {Scratch.rerolling = held}}
         before = Scratch.rerolling (GameState.scratch gs)
     State.modify' (setRerolling (Set.insert oid before))
-    (results, throwers, rolled) <- throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0)
+    (results, throwers, rolled) <- Throwing.throwingFor (Just (Recipient.ToObject oid)) (throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0))
     State.modify' (setRerolling before)
     Monad.unless (Foldable.null rolled) (Common.recordRoll roller (ShownDie.sides shown) throwers rolled)
     Foldable.for_ (Maybe.listToMaybe results) $ \result ->

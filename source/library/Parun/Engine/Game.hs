@@ -631,11 +631,11 @@ blankScratch =
       Scratch.loopPicks = Nothing,
       Scratch.choosingLoops = Set.empty,
       Scratch.loopPool = Nothing,
-      Scratch.throwing = Nothing,
-      Scratch.rethrowRequested = False,
+      Scratch.throwing = [],
       Scratch.thrownBeside = Seq.empty,
       Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
+      Scratch.subgameLife = Nothing,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
@@ -814,7 +814,7 @@ everyOrder act =
   let ordered :: Program.Program (Asked.Asked GameState.GameState) b -> [b]
       ordered program = case program of
         Program.Return outcome -> [outcome]
-        Program.Then asked continue -> case Asked.prompt asked of
+        Program.Then asked _ continue -> case Asked.prompt asked of
           Prompt.ChooseReplacement _ _ entries -> Foldable.concatMap (ordered . continue . fst) (zip [0 ..] entries)
           _ -> []
    in ordered . State.runStateT act
@@ -853,9 +853,8 @@ drawDistinct question count candidates
       drawAmong question candidates
         >>= maybe (pure []) (\drawn -> (drawn :) <$> drawDistinct question (count - 1) (filter (/= drawn) candidates))
 
--- | CR 700.2a / 700.2b: one of the selections that could have been announced,
--- each equally likely, drawn by its position.
-drawSelection :: [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
+-- | CR 701.9b: one of these options, each equally likely, drawn by its position.
+drawSelection :: [a] -> Game.Game (Maybe a)
 drawSelection offered =
   fmap
     (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
@@ -3437,6 +3436,7 @@ castOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- CR 601.2i: the casts this turn's log holds before `spell`'s own, earliest
@@ -3702,6 +3702,7 @@ abilityResolved event = case event of
   GameEvent.ActivatedAbilityResolved activated -> Just (Source.OfAbility activated)
   GameEvent.TriggeredAbilityResolved triggered -> Just (Source.OfTrigger triggered)
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- The discard an event describes, if it is one (CR 701.9a).
@@ -3800,6 +3801,7 @@ discardOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- | CR 701.9a: does the discard happen the way named? CR 702.29a makes cycling
@@ -4172,6 +4174,7 @@ movedChange event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- The RECIPIENT an event describes damage being dealt to (CR 120.1).
@@ -4280,6 +4283,7 @@ damageDealt event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- Damage to a permanent a player controls is not damage to them (CR 120.3c, CR
@@ -4491,6 +4495,7 @@ lifeChangeOf direction event =
         GameEvent.ActivatedAbilityResolved _ -> Nothing
         GameEvent.TriggeredAbilityResolved _ -> Nothing
         GameEvent.TriggeredAbilityFinished _ -> Nothing
+        GameEvent.Resolving _ -> Nothing
         GameEvent.CardArrived _ -> Nothing
 
 -- CR 119.3 / 608.2i. SUMMED over the amounts rather than counted over the

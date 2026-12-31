@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
@@ -35,6 +36,7 @@ import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
@@ -50,7 +52,11 @@ type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
 choosing :: Quality -> Effect.Effect card ability
 choosing q = case q of
   ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
-  _ -> Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = q, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+  _ -> electing (QualityChooser.Player Reference.you) q
+
+-- | The choice of a quality by one player or each.
+electing :: QualityChooser.QualityChooser -> Quality -> Effect.Effect card ability
+electing who q = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = q, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = who, ChooseQuality.among = Nothing}
 
 chosen :: Effect.Effect card ability -> Maybe Quality
 chosen e = case e of
@@ -61,7 +67,7 @@ chosen e = case e of
 -- | What later words call a quality.
 kind :: Quality -> Maybe Scope.Choice
 kind q = case q of
-  ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ -> Just Scope.Color
+  ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ _ -> Just Scope.Color
   ChosenQuality.Subtype s | SubtypeChoice.ordinal s == ChoiceOrdinal.First -> Just (Scope.Subtype (SubtypeChoice.family s))
   ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
   ChosenQuality.CardName _ -> Just Scope.CardName
@@ -79,11 +85,18 @@ choose =
         Just k -> s {Scope.choices = Set.insert k (Scope.choices s), Scope.settled = Set.insert k (Scope.settled s)}
    in Grammar.embed choosing chosen . Grammar.before "choose " . Reference.noting settle $ Grammar.admitting apart quality
 
+-- | "Each player chooses a creature type", any of which is one "chosen this way".
+everyone :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+everyone =
+  let family = SubtypeFamily.CreatureType
+   in Reference.noting (\_ s -> s {Scope.settled = Set.insert (Scope.Every family) (Scope.settled s)}) $
+        Grammar.exactly "each player chooses a creature type" (electing (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) (ChosenQuality.Subtype (SubtypeChoice.plain family)))
+
 -- | A sentence that has what it says is of your choice chosen first: "creatures
 -- of the creature type of your choice get +2/+2 until end of turn".
 demanded :: (Eq card, Eq ability) => Grammar [Effect.Effect card ability] -> Grammar [Effect.Effect card ability]
 demanded g =
-  let choices = [(Scope.Color, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing), (Scope.Subtype SubtypeFamily.CreatureType, ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType))]
+  let choices = [(Scope.Color, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice), (Scope.Subtype SubtypeFamily.CreatureType, ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType))]
       chosenFor s = Scope.demanded s >>= \k -> lookup k choices
    in g
         { Grammar.parse = \s t -> fmap (\(es, after, rest) -> (foldMap (pure . choosing) (chosenFor after) <> es, after {Scope.demanded = Nothing}, rest)) (Grammar.parse g s t),
@@ -103,7 +116,7 @@ quality =
       besides =
         Grammar.embed
           (\t -> ChosenQuality.Subtype creature {SubtypeChoice.except = [t]})
-          (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s -> Just t; _ -> Nothing)
+          (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s, SubtypeChoice.selection s == CardSelection.ByChoice -> Just t; _ -> Nothing)
           (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) [minBound .. maxBound]))))
       entering =
         Grammar.partial

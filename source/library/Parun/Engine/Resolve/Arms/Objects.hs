@@ -417,7 +417,8 @@ conjure settle resolution chosen payload =
             -- reference's cards the filter admits, ONCE, off the pre-effect
             -- board like the count. Filtered, not trusted: an answer outside
             -- the names takes the head, and a card the filter does not admit is
-            -- not conjured.
+            -- not conjured. The set is the interpreter's word alone
+            -- (Prompt.ReferenceCards).
             referenceAmount from = FromReference.amount from >>= Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring
             pickReference predicate amount names = do
               found <- pickName names >>= Event.admittedReferenceCard predicate amount
@@ -426,7 +427,7 @@ conjure settle resolution chosen payload =
             referencePickers from count = do
               let amount = referenceAmount from
                   predicate = FromReference.filter from
-              names <- Game.ask (Prompt.ReferenceCards predicate amount)
+              names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
               pure $ case NonEmpty.nonEmpty (ListUtils.nubOrd names) of
                 Nothing -> []
                 Just offered -> replicate count (pickReference predicate amount offered)
@@ -437,7 +438,7 @@ conjure settle resolution chosen payload =
               ConjureCards.Written written -> writtenPickers written (Integer.toNaturalSaturating n)
               ConjureCards.Duplicate ref -> pure (Foldable.concatMap (replicate (Integer.toIntSaturating n) . pure . Just) (duplicatesOf ref))
               ConjureCards.Reference from -> referencePickers from (Integer.toIntSaturating n)
-            intoZone zone place n = fmap (Foldable.concatMap Maybe.catMaybes) (pickers n >>= traverse (\p -> p >>= traverse (\(card, copied) -> Event.conjure conjuring card copied zone LibraryPosition.defaultValue >>= \made -> made <$ Foldable.traverse_ place made) . Maybe.maybeToList))
+            intoZone zone concealed place n = fmap (Foldable.concatMap Maybe.catMaybes) (pickers n >>= traverse (\p -> p >>= traverse (\(card, copied) -> Event.conjure conjuring card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made) . Maybe.maybeToList))
             sink depth oid = do
               g <- State.get
               let places = Natural.length (Map.findWithDefault Seq.empty conjuring (GameState.library g))
@@ -457,10 +458,12 @@ conjure settle resolution chosen payload =
         case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring quantity of
           Just n
             | n > 0 -> case destination of
-                ConjureDestination.Hand -> intoZone Zone.Hand (const (pure ())) n
-                ConjureDestination.Library depth -> intoZone Zone.Library (\oid -> Foldable.traverse_ (\x -> sink x oid) depth) n
-                ConjureDestination.Graveyard -> intoZone Zone.Graveyard (const (pure ())) n
-                ConjureDestination.Exile -> intoZone Zone.Exile (const (pure ())) n
+                ConjureDestination.Hand -> intoZone Zone.Hand Nothing (const (pure ())) n
+                ConjureDestination.Library depth -> intoZone Zone.Library Nothing (\oid -> Foldable.traverse_ (\x -> sink x oid) depth) n
+                ConjureDestination.Graveyard -> intoZone Zone.Graveyard Nothing (const (pure ())) n
+                -- CR 406.3: a drafter looked at the card, so may go on looking:
+                -- docs/decisions/whether-a-drafter-may-look-at-the-card-they-exile-face-down.md.
+                ConjureDestination.Exile faceDown -> intoZone Zone.Exile (if faceDown then Just (if drafted then Set.singleton conjuring else Set.empty) else Nothing) (const (pure ())) n
                 -- One pick for the whole BATCH rather than one per card, which
                 -- is the card conjureOntoBattlefield mints every member of its
                 -- CR 614.12 entry loop from. Unprinted: several cards of a

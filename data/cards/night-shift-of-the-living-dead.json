@@ -35,8 +35,10 @@
               },
               "limit": "OnceEachTurn",
               "modifier": {
-                "type": "IncreaseOrDecrease",
-                "value": 1
+                "type": "Shift",
+                "value": {
+                  "amount": 1
+                }
               }
             }
           },

@@ -24,3 +24,5 @@ data CounterKindFor k where
   PlacedOn :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
   -- | CR 608.2d: the kind, among those on permanents, this source's instruction puts elsewhere.
   CopiedBy :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
+  -- | CR 608.2d: the kind this source has the player name, whatever is done with it later.
+  NamedFor :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)

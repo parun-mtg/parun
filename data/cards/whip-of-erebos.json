@@ -66,6 +66,12 @@
                         }
                       },
                       {
+                        "type": "ArmDelayedTrigger",
+                        "value": {
+                          "name": "exile it"
+                        }
+                      },
+                      {
                         "type": "Replace",
                         "value": {
                           "duration": {
@@ -94,12 +100,6 @@
                           },
                           "origin": "Other",
                           "uses": "Unlimited"
-                        }
-                      },
-                      {
-                        "type": "ArmDelayedTrigger",
-                        "value": {
-                          "name": "exile it"
                         }
                       }
                     ]

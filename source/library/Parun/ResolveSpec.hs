@@ -150,6 +150,7 @@ import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1802,7 +1803,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 nonWinnersLose3 :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 nonWinnersLose3 =
   let slot = SlotName.MkSlotName (Text.pack "winner")
-   in [ Effect.PlaySubgame slot,
+   in [ Effect.PlaySubgame (PlaySubgame.MkPlaySubgame slot Nothing),
         Effect.LoseLife (LifeLoss.MkLifeLoss (PlayerRef.EachPlayerExcept slot) (Quantity.Literal 3) LifeLossCause.ByEffect Nothing)
       ]
 

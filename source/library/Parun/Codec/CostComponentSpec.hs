@@ -21,6 +21,7 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
@@ -574,7 +575,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat))
+      (CostComponent.ChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":5}}} "
     CommonSpec.assertCodec
       s

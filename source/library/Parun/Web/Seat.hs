@@ -37,11 +37,13 @@ import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
+import qualified Parun.Web.Yields as Yields
 
 -- | What the page keeps between request lines: the seat the screen last
 -- showed, the seats one person plays, whether another plays here, the
 -- seats that chose auto for the payment under way, what each seat has seen
--- happen, when it last answered, and the clocks.
+-- happen, when it last answered, and the clocks. What each request changes is
+-- strict: put off, a field no screen reads would hold every request so far.
 data Seat = MkSeat
   { facing :: Maybe PlayerId.PlayerId,
     -- | The seats the person at the screen plays, never handed the screen
@@ -53,28 +55,28 @@ data Seat = MkSeat
     -- | The seats that chose auto for the payment under way, each with the
     -- source question auto last answered for it, whose source's mana auto
     -- then chooses (Web.Question.paying).
-    paying :: Map.Map PlayerId.PlayerId Request.Request,
+    paying :: !(Map.Map PlayerId.PlayerId Request.Request),
     -- | How much the page answers for every seat it plays (Parun.Web.Stops).
     level :: Stops.Stops,
     -- | How far each seat asked to pass (Web.Question.MkSkip).
-    skipping :: Map.Map PlayerId.PlayerId Web.Question.Until,
+    skipping :: !(Map.Map PlayerId.PlayerId Web.Question.Until),
     -- | The seats that conceded (Web.Question.MkConcede).
-    conceding :: Set.Set PlayerId.PlayerId,
+    conceding :: !(Set.Set PlayerId.PlayerId),
     -- | The view last drawn while watching, less whose priority it was.
     watched :: Maybe PlayerView.PlayerView,
     -- | What its seats have seen: the seat the page plays's log is the one
     -- the end shows.
-    sighted :: Ending.Seen,
+    sighted :: !Ending.Seen,
     -- | How many entries each seat had logged when it last answered itself.
-    decided :: Map.Map PlayerId.PlayerId Int,
+    decided :: !(Map.Map PlayerId.PlayerId Int),
     -- | The request each seat the page plays was last asked.
-    latest :: Map.Map PlayerId.PlayerId Request.Request,
+    latest :: !(Map.Map PlayerId.PlayerId Request.Request),
     -- | The game as each seat the page plays sees it at a decision another
     -- seat makes since, and its depth (stand).
-    standing :: Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural.Natural),
+    standing :: !(Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural.Natural)),
     -- | Every timed seat's clock (Web.Clock): a guest's page keeps what the
     -- host last sent it (Web.Clock.heard).
-    clocks :: Web.Clock.Clocks,
+    clocks :: !Web.Clock.Clocks,
     -- | The screen last drawn, asking or watching, with the request it
     -- asked while unanswered, which the next carries
     -- (Web.Question.replaced); none since a hand-off.
@@ -86,7 +88,10 @@ data Seat = MkSeat
     -- | The puzzle's goal in words (Web.Question.goal).
     goal :: Text.Text,
     -- | The match the game is one of, if any (Web.Question.series).
-    series :: Maybe Series.Series
+    series :: Maybe Series.Series,
+    -- | What each seat always passes for, this game alone
+    -- (Web.Question.MkYielding).
+    yielding :: !(Map.Map PlayerId.PlayerId Yields.Yields)
   }
 
 -- | The page's state before its first request line, facing the seat, if any,
@@ -96,7 +101,7 @@ data Seat = MkSeat
 -- elsewhere, calling
 -- the seats as `called` names them.
 newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Stops.Stops -> Seat
-newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False Text.empty Nothing
+newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False Text.empty Nothing Map.empty
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
@@ -146,12 +151,28 @@ left seat state =
       yours = Set.delete seat (yours state),
       paying = Map.delete seat (paying state),
       skipping = Map.delete seat (skipping state),
+      yielding = Map.delete seat (yielding state),
       conceding = Set.delete seat (conceding state),
       watched = Nothing,
       latest = Map.delete seat (latest state),
       standing = Map.delete seat (standing state),
       onScreen = Nothing
     }
+
+-- | What a seat always passes for.
+yieldsOf :: PlayerId.PlayerId -> Seat -> Yields.Yields
+yieldsOf seat = Map.findWithDefault Map.empty seat . yielding
+
+-- | The page's state with these what a seat always passes for.
+yields :: PlayerId.PlayerId -> Yields.Yields -> Seat -> Seat
+yields seat kept state = state {yielding = Map.insert seat kept (yielding state)}
+
+-- | A reply the seat asked is never asked for: at its level
+-- (Web.Question.automatic), or for what it always passes for
+-- (Web.Question.yielded).
+automatic :: Request.Request -> Seat -> Maybe R.Reply
+automatic request state =
+  Monad.mplus (Web.Question.automatic (level state) request) (Web.Question.yielded (yieldsOf (Question.seat (Request.question request)) state) request)
 
 -- | What the seat the screen faces is shown while another seat decides: the
 -- game as it stands where it moved on since the seat was last asked, asking
@@ -199,9 +220,9 @@ switched :: Side.View -> Seat -> Seat
 switched v state = reread (fmap (\r -> r {Web.Card.choice = Just v}) (onScreen state >>= Web.Question.reading . snd)) state
 
 -- | The screen a seat watches the board `shown` with: its log, the level
--- it plays at, and these clocks.
+-- it plays at, what it always passes for, and these clocks.
 watchedScreen :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerId.PlayerId -> Seat -> [Web.Clock.Face] -> PlayerView.PlayerView -> Web.Question.Screen
-watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks, Web.Question.hosts = hosting state, Web.Question.goal = goal state, Web.Question.series = series state}
+watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks, Web.Question.hosts = hosting state, Web.Question.goal = goal state, Web.Question.series = series state, Web.Question.alwaysPassed = yieldsOf seat state}
 
 -- | What a tap made while the board was only watched asks of the page
 -- beyond its state (heed).
@@ -214,7 +235,8 @@ data Heeded
 
 -- | The taps made while the board was only watched, handled in the order
 -- made: a card tapped read as the board the screen faces shows it
--- (current), its sheet switched to another view or closed, an auto-pass level kept, the seat the screen
+-- (current), its sheet switched to another view or closed, an auto-pass level kept, what a
+-- seat always passes for kept, the seat the screen
 -- faces kept among those conceding, the menu leaving for another screen.
 -- Every other tap is dropped, so none answers a question the seat has not
 -- seen. Gives the page's state after, its watched board drawn afresh where
@@ -230,6 +252,7 @@ heed texts catalog events start =
               -- The board drawn afresh reads the texts come since (readOn).
               Web.Question.MkPrintedTexts -> handled state []
               Web.Question.MkLevel l -> handled state {level = l} []
+              Web.Question.MkYielding seat kept -> handled (yields seat kept state) []
               Web.Question.MkConcede -> handled state {conceding = Foldable.foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
               Web.Question.MkAway away -> handled state [MkGoes away]
               _ -> (state, asks)

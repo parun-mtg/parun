@@ -10,7 +10,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Library as Library
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -41,6 +42,8 @@ import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
@@ -59,8 +62,10 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
@@ -114,16 +119,17 @@ conjures verb who =
     Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
 
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
--- which is put into its drafter's hand.
+-- which is put into its drafter's hand unless they are told to exile it.
 drafts :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
 drafts verb who =
-  let whole (n, cards) = ((n, (cards, CardSelection.ByChoice)), ConjureDestination.Hand)
+  let whole ((n, cards), to) = ((n, (cards, CardSelection.ByChoice)), to)
       match (c, to) = case c of
-        (n, (cards, CardSelection.ByChoice)) | to == ConjureDestination.Hand -> Just (n, cards)
+        (n, (cards, CardSelection.ByChoice)) -> Just ((n, cards), to)
         _ -> Nothing
+      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
-        Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)
+        Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept
 
 -- | What was conjured, held where later words speak of it.
 named :: Grammar Effect -> Grammar Effect
@@ -145,7 +151,7 @@ named =
         Just (n, _) -> n /= Quantity.Literal 1
         Nothing -> False
       banished slot e s = case fmap snd (conjured e) of
-        Just ConjureDestination.Exile -> s {Scope.exiled = Just (slot, numerous e s)}
+        Just (ConjureDestination.Exile _) -> s {Scope.exiled = Just (slot, numerous e s)}
         _ -> s
       there e = case fmap snd (conjured e) of
         Just (ConjureDestination.Battlefield _) -> False
@@ -160,7 +166,7 @@ held slot loose words_ plural s = s {Scope.antecedent = [slot], Scope.called = w
 -- | So many cards of the reference (CR 108.1), which is all a name alone tells of
 -- one.
 reference :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureCards.ConjureCards Card.Card
-reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n}
+reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = Nothing}
 
 -- | "A card named Ornithopter", "four cards named Lightning Bolt".
 called :: Grammar Conjured
@@ -192,7 +198,8 @@ duplicates =
         (\(n, (cards, _)) -> case cards of ConjureCards.Duplicate r -> Just (n, r); _ -> Nothing)
         (Grammar.both (Grammar.after (Number.counted "duplicate" "duplicates") " of ") (Reference.inSlot (Grammar.choice [singular, each])))
 
--- | "A random creature card with mana value X".
+-- | "A random creature card with mana value X", "a random instant or sorcery card
+-- from the Lorwyn Eclipsed expansion".
 picked :: Grammar Conjured
 picked =
   let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)
@@ -208,10 +215,11 @@ picked =
               pure ((f, amount), inner {Scope.limit = Scope.limit s}, rest),
             Grammar.render = \s (f, amount) -> fmap (fmap (\after -> after {Scope.limit = Scope.limit s})) (Grammar.render phrase s {Scope.limit = Just amount} f)
           }
+      within = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " " PhraseBook.sets)]
    in Grammar.embed
-        (\(f, n) -> (Quantity.Literal 1, (reference f n, CardSelection.AtRandom)))
-        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just (FromReference.filter r, FromReference.amount r); _ -> Nothing)
-        (Grammar.before "a random " described)
+        (\((f, n), set) -> (Quantity.Literal 1, (ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = set}, CardSelection.AtRandom)))
+        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just ((FromReference.filter r, FromReference.amount r), FromReference.set r); _ -> Nothing)
+        (Grammar.before "a random " (Grammar.both described within))
 
 -- | Whether it is nothing but names.
 titles :: Filter.Filter Keyword.Keyword -> Bool
@@ -269,9 +277,12 @@ spellbooks face =
         ConjureCards.Reference r | Filter.Or fs <- FromReference.filter r -> Maybe.mapMaybe (\f -> case f of Filter.HasName name -> Just name; _ -> Nothing) fs
         _ -> []
       modals = Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap TriggeredAbility.modal (Foldable.toList (Face.delayedAbilities face))
+      resolved = foldMap (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) . Modal.modes) modals
+      entering r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ es)) -> Foldable.toList es
+        _ -> []
    in Foldable.fold . take 1 . filter (not . Foldable.null) $ do
-        m <- modals
-        e <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+        e <- resolved <> foldMap entering (Face.replacementEffects face)
         foldMap (pure . titlesOf . fst . snd . fst) (conjured e)
 
 -- | " into your hand", " onto the battlefield tapped", " into your library
@@ -286,7 +297,7 @@ destination who =
    in Grammar.choice
         [ Grammar.exactly (" into " <> their who "hand") ConjureDestination.Hand,
           Grammar.exactly (" into " <> their who "graveyard") ConjureDestination.Graveyard,
-          Grammar.exactly " into exile" ConjureDestination.Exile,
+          Grammar.exactly " into exile" (ConjureDestination.Exile False),
           Grammar.exactly " onto the battlefield" (entry TapState.Untapped False Nothing),
           Grammar.exactly " onto the battlefield tapped" (entry TapState.Tapped False Nothing),
           Grammar.exactly " onto the battlefield tapped and attacking" (entry TapState.Tapped True Nothing),
@@ -301,23 +312,35 @@ destination who =
 -- their hand, as its reminder text says.
 seeks :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
 seeks verb who =
-  let sought (n, f) = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+  let one (n, f) = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+      sought parts = case parts of
+        first :| [] -> one first
+        _ -> ObjectRef.AllOf (fmap one parts)
+      part r = case r of
+        ObjectRef.RandomCard c | RandomCard.zone c == HiddenZone.Library -> Just (RandomCard.count c, RandomCard.filter c)
+        _ -> Nothing
       found e = case e of
-        Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m, RandomCard.zone c == HiddenZone.Library -> Just (RandomCard.count c, RandomCard.filter c)
+        Effect.MoveToZone m -> case MoveToZone.ref m of
+          ObjectRef.AllOf rs -> traverse part rs
+          r -> fmap pure (part r)
         _ -> Nothing
       make x = Pile.putting (sought x) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
       described =
         Grammar.choice
-          [ Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card),
-            Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+          [ alone single,
+            alone (Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))),
+            -- "A land card and a nonland card".
+            Grammar.mentioning " card and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
           ]
+      single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card)
+      alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)
       get e = case e of
         Effect.MoveToZone m -> MoveToZone.slot m
         _ -> Nothing
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
-   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap fst (found e) /= Just (Quantity.Literal 1))) . Reference.forgetting $
+   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap (fmap fst) (found e) /= Just (pure (Quantity.Literal 1)))) . Reference.forgetting $
         Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
 
 -- | "Heist target opponent's library", or twice: a look at three random nonland

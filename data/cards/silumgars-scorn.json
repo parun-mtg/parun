@@ -55,7 +55,7 @@
                     {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "Exactly",
                         "measured": {
                           "type": "WasBound",
                           "value": "thatRevealedCard"
@@ -69,7 +69,7 @@
                     {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "Exactly",
                         "measured": {
                           "type": "AsCast",
                           "value": {

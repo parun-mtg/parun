@@ -1495,10 +1495,10 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors is.
     sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
-    -- CR 607.2d: the number the SOURCE last chose, for Quantity.ChosenNumber
+    -- CR 607.2d: the numbers the SOURCE chose, in order, for Quantity.ChosenNumber
     -- and NameStickerTest.BeginningWithChosenLetter. Filled where
     -- sourceChosenColors is.
-    sourceChosenNumber :: Maybe Natural.Natural,
+    sourceChosenNumbers :: Maybe (NonEmpty.NonEmpty Natural.Natural),
     -- CR 607.2d: the objects the SOURCE last chose (ObjectChoices.objects), for
     -- IsChosenObject. Filled where sourceExiled is.
     sourceChosenObjects :: Set.Set ObjectId.ObjectId,
@@ -1559,6 +1559,10 @@ data Context = MkContext
     -- Anchor.AnyObject's LibraryTops; filled and left empty exactly as
     -- exiledViews is.
     libraryTopViews :: Seq.Seq View,
+    -- CR 401.1: the view of every card in every library, for Shares at
+    -- Anchor.AnyObject's LibraryCards; filled and left empty exactly as
+    -- exiledViews is.
+    libraryViews :: Seq.Seq View,
     -- CR 601.2i / 801.11: the view of every spell cast this turn within the
     -- reader's range, as it became cast, for Shares at Anchor.AnyObject's
     -- SpellsCastThisTurn; filled and left empty exactly as battlefieldViews is.
@@ -1615,7 +1619,7 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
 -- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), draft notes (CR
@@ -1651,29 +1655,34 @@ readRelation context relation = if youIsTeam context then PlayerRelation.asPlana
 -- | CR 800.5 / 103.1: the player ControllerRelation.Neighbor names, off the
 -- perspective or the one player the slot names. Nothing where the anchor is
 -- unreadable.
+--
+-- Unprinted: a neighbor in turn order here, which would need the context to know
+-- a reversal (Turn.orderReversed). Parun.Codec.Neighbor.sided refuses it.
 neighborOfAnchor :: Context -> Neighbor.Neighbor -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
 neighborOfAnchor context neighbor anchor =
   let named = case anchor of
         Nothing -> perspective context
         Just slot -> soleInSlot slotPlayers slot context
-   in named >>= neighborOf (teams context) (seated context) neighbor
+   in named >>= neighborOf (teams context) False (seated context) neighbor
 
--- | CR 800.5 / 103.1: the nearest player to one side of @from@ standing in the
--- neighbor's relation to them, over the players still in the game in seating
--- order. A departed seat is passed over
+-- | CR 800.5 / 103.1: the nearest player to one side of @from@, or next in turn
+-- order where no side is named (CR 101.4), standing in the neighbor's relation
+-- to them, over the players still in the game in seating order. A departed seat
+-- is passed over
 -- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md),
 -- and so is one outside the relation
 -- (docs/decisions/whether-the-opponent-to-your-left-passes-over-a-teammate.md).
 -- One out of range is not, and the caller drops it
 -- (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md). Nothing
 -- where @from@ is not seated, or nobody else stands in the relation.
-neighborOf :: Teams.Teams -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-neighborOf roster seats neighbor from = case break (== from) seats of
+neighborOf :: Teams.Teams -> Bool -> [PlayerId.PlayerId] -> Neighbor.Neighbor -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+neighborOf roster turnsRightward seats neighbor from = case break (== from) seats of
   (before, _ : after) ->
     let leftward = after <> before
         walked = case Neighbor.side neighbor of
-          SeatSide.Leftward -> leftward
-          SeatSide.Rightward -> reverse leftward
+          Just SeatSide.Leftward -> leftward
+          Just SeatSide.Rightward -> reverse leftward
+          Nothing -> if turnsRightward then reverse leftward else leftward
      in Foldable.find (PlayerRelation.holds roster (Neighbor.relation neighbor) from) walked
   _ -> Nothing
 
@@ -2096,7 +2105,8 @@ sharesAnchored trait anchor =
         -- EachMember asks every admitted member (Cryptic Gateway). MostCommon
         -- asks whether the candidate holds a value as many admitted members
         -- hold as hold any value (Heroic Defiance, Barrin's Unmaking), and a
-        -- tie leaves none where ties are excluded (Call to Arms). CommonToEach
+        -- tie leaves none where ties are excluded (Call to Arms); Faceless Agent
+        -- asks it of a library. CommonToEach
         -- asks whether it holds a value every admitted member holds (Common
         -- Cause), LatestMember the last admitted member in pool order (Mana
         -- Maze). Each is False over an empty group. The scenarios named for
@@ -2106,15 +2116,16 @@ sharesAnchored trait anchor =
         -- permanents is empty, not their last-known ones
         -- (docs/decisions/what-call-to-arms-counts-once-its-chosen-player-leaves.md).
         --
-        -- Unprinted: EachMember at any pool but BoundAt, MostCommon or
-        -- CommonToEach at any but Permanents, and LatestMember at any but
-        -- SpellsCastThisTurn, answered Nothing.
+        -- Unprinted: EachMember at any pool but BoundAt, MostCommon at any but
+        -- Permanents and LibraryCards, CommonToEach at any but Permanents, and
+        -- LatestMember at any but SpellsCastThisTurn, answered Nothing.
         Anchor.AnyObject quantifier pool inclusion group ->
           let pooled context = case pool of
                 AnchorPool.Permanents -> battlefieldViews context
                 AnchorPool.ExiledCards -> exiledViews context
                 AnchorPool.GraveyardCards -> graveyardViews context
                 AnchorPool.LibraryTops -> libraryTopViews context
+                AnchorPool.LibraryCards -> libraryViews context
                 AnchorPool.SpellsCastThisTurn -> castViews context
                 AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
               -- AnyMember stops at the first admitted member sharing, never filtering
@@ -2124,7 +2135,7 @@ sharesAnchored trait anchor =
                 (GroupQuantifier.AnyMember, _) -> Just (\admits view -> Foldable.any (\member -> admits member && meets (traitOf view) (traitOf member)))
                 (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits view members -> let admitted = Seq.filter admits members in not (Foldable.null admitted) && Foldable.all (meets (traitOf view) . traitOf) admitted)
                 (GroupQuantifier.EachMember, _) -> Nothing
-                (GroupQuantifier.MostCommon ties, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon ties . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
+                (GroupQuantifier.MostCommon ties, _) | Foldable.elem pool [AnchorPool.Permanents, AnchorPool.LibraryCards] -> Just (\admits view -> meets (traitOf view) . mostCommon ties . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
                 (GroupQuantifier.MostCommon _, _) -> Nothing
                 (GroupQuantifier.CommonToEach, AnchorPool.Permanents) ->
                   Just
@@ -4156,3 +4167,7 @@ confinedToSource pat = case pat of
   Filter.IsSource -> True
   Filter.And fs -> Foldable.any confinedToSource fs
   _ -> False
+
+-- | CR 607.2d: the number the source last chose.
+sourceChosenNumber :: Context -> Maybe Natural.Natural
+sourceChosenNumber = fmap NonEmpty.last . sourceChosenNumbers

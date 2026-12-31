@@ -2069,16 +2069,16 @@ everyTriggerCondition =
     TriggerCondition.PlayerFacesDilemma PlayerRelation.You,
     TriggerCondition.PlayerCommitsCrime PlayerRelation.You,
     TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You 4),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll RollReading.FinalResult),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult),
     -- Critical Hit's natural 20.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 20) RollKind.AnyRoll RollReading.NaturalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 20) RollKind.AnyRoll Nothing RollReading.NaturalResult),
     -- Netherese Puzzle-Ward's highest natural result.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly RolledNumber.Highest RollKind.AnyRoll RollReading.NaturalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly RolledNumber.Highest RollKind.AnyRoll Nothing RollReading.NaturalResult),
     -- Mr. House, President and CEO's 4 or higher.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.AtLeast (RolledNumber.Stated 4) RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.AtLeast (RolledNumber.Stated 4) RollKind.AnyRoll Nothing RollReading.FinalResult),
     -- "Lifetime" Pass Holder's roll to visit.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.ToVisit RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.ToVisit Nothing RollReading.FinalResult),
     TriggerCondition.Visit,
     TriggerCondition.ChaosEnsues,
     TriggerCondition.DaytimeChanges,

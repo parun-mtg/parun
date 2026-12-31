@@ -273,7 +273,7 @@ logOf naming = snd . readOn naming unread
 
 -- | A log read: how far the seat has read each game's (Log.unseen), and its
 -- entries, oldest first.
-type Logged = (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), Seq.Seq Log.Entry)
+type Logged = (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) Log.Mark, Seq.Seq Log.Entry)
 
 -- | Nothing read yet.
 unread :: Logged

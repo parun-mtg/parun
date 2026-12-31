@@ -2983,7 +2983,7 @@ learnPlayAsCopyCards pid = do
   let effects = PlayerEffect.applying pid gs
       unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
-    names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
+    names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceCards = Map.insert predicate (Map.fromList (Maybe.catMaybes found)) (Bookkeeping.referenceCards (GameState.bookkeeping g))}})
 
@@ -4803,7 +4803,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                   )
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
-                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
+                                Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False Nothing)
                               -- CR 700.14: the mana each payer spent, against
                               -- their own running total. The spell's record
                               -- holds both payers' (CR 400.7d), so an assisting

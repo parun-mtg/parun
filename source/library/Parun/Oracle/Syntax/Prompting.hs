@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -15,22 +16,28 @@ import qualified Parun.Oracle.Syntax.Payment as Payment
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Spending as Spending
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -43,6 +50,25 @@ type Grammar = Grammar.Grammar Scope.Scope
 -- the payload given.
 whenDone :: String -> Grammar (Modal.Modal Card.Card Ability) -> Grammar Effect
 whenDone literal modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before literal (separately modal))
+
+-- | "Add {G}. When you spend this mana to cast a Dragon creature spell, you gain 2
+-- life" (CR 106.6): what the mana, once spent, has trigger.
+spent :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+spent sentence modal =
+  let watching ((spender, f), duration) = WhenSpent.MkWhenSpent {WhenSpent.casts = f, WhenSpent.activations = False, WhenSpent.spender = spender, WhenSpent.ability = Reflexive.spent, WhenSpent.duration = duration}
+      watched w = ((WhenSpent.spender w, WhenSpent.casts w), WhenSpent.duration w)
+      make (es, (w, m)) = case es of
+        [Effect.AddMana a] | Maybe.isNothing (ManaAddition.whenSpent a) -> Just (Sentence.clause Optionality.Mandatory Nothing (Reflexive.spending a {ManaAddition.whenSpent = Just (watching w)} m))
+        _ -> Nothing
+      match c = case Sentence.effects c of
+        [_, Effect.AddMana a] | Just w <- ManaAddition.whenSpent a, Just m <- Reflexive.unspent (Sentence.effects c) -> Just ([Effect.AddMana a {ManaAddition.whenSpent = Nothing}], (watched w, m))
+        _ -> Nothing
+      spenders = Grammar.choice [Grammar.exactly "you spend this mana to cast " PlayerRelation.You, Grammar.exactly "that mana is spent to cast " PlayerRelation.AnyPlayer]
+      lasting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly " this turn" (Just Duration.UntilEndOfTurn)]
+      named = Reference.noting (\_ s -> s {Scope.antecedent = [Trigger.castSpell], Scope.befallen = [Trigger.castSpell], Scope.called = [Text.pack "spell"], Scope.gathered = Nothing, Scope.plural = False})
+      event = named (Grammar.both (Grammar.both spenders Spending.castable) lasting)
+   in Grammar.mentioning " mana " . Grammar.whereSaid [". when you spend this mana ", ". when that mana is spent "] $
+        Grammar.partial make (\c -> Monad.mfilter ((== Just c) . make) (match c)) (Grammar.both sentence (Grammar.before ". when " (Grammar.both event (Grammar.before ", " (separately modal)))))
 
 -- | A payment that creates the ability.
 reflexive :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)

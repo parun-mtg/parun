@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -20,12 +21,14 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Picking as Picking
+import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Card as Card
@@ -38,6 +41,7 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -306,6 +310,8 @@ original =
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),
+          -- One of them, where there are two (CR 903.3).
+          Grammar.exactly "your commander" (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard Noun.commander)),
           held (Grammar.before "a " (Exiled.kinds Oracle.Filter.Singular)),
           held (Grammar.before "an " (Exiled.kinds Oracle.Filter.Singular)),
           Reference.inSlot (Reference.targetCardExiled Oracle.Filter.Singular)
@@ -373,6 +379,13 @@ duplicate quotation who =
             turned from to ((n, how), rest) = Monad.guard (how == from) *> Just ((n, to), rest)
          in Scope.rarely (Grammar.partial (turned plain assailing) (turned assailing plain) (Grammar.closed (minted Oracle.Filter.Singular single) ". the token enters tapped and attacking"))
    in Grammar.admitting (\s _ -> not (Scope.tokened s)) . linking $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
+
+-- | "A Tarmogoyf token", a copy of the card of that name (CR 707.13).
+entitled :: PlayerRef.PlayerRef -> Grammar Effect
+entitled who =
+  let make called = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.Named called, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      names = fmap Text.pack ["Mana Crypt", "Tarmogoyf"]
+   in Grammar.embed make (\e -> case e of Effect.CreateCopy c | CopyOriginal.Named called <- CreateCopy.original c -> Just called; _ -> Nothing) (Grammar.before "a " (Grammar.after (Grammar.spelled (fmap (\title -> (title, CardName.MkCardName title)) names)) " token"))
 
 -- | A copy given an ability that speaks of "the exiled card", which is the one
 -- exiled just before the copy was created (CR 607.1d).
@@ -452,6 +465,21 @@ duplicatePicked =
           (\es -> case es of Effect.ChoosePermanents p : _ -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p)); _ -> Nothing)
           (Grammar.before "create a token that's a copy of " (Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts)) (Cost.articled Noun.Permanent)))
 
+-- | "Create a token that's a copy of a random creature card with mana value X",
+-- a card of the reference (CR 108.1).
+duplicateRandom :: Grammar Effect
+duplicateRandom =
+  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      picked =
+        Grammar.partial
+          (\(_, (cards, _)) -> case cards of ConjureCards.Reference r -> Just r; _ -> Nothing)
+          (\r -> Just (Quantity.Literal 1, (ConjureCards.Reference r, CardSelection.AtRandom)))
+          Conjuring.picked
+   in Grammar.embed
+        made
+        (\e -> case e of Effect.CreateCopy c | CopyOriginal.AtRandom from <- CreateCopy.original c -> Just from; _ -> Nothing)
+        (Grammar.before "create a token that's a copy of " picked)
+
 -- | "Copy that spell twice. You may choose new targets for the copies" (CR
 -- 707.10), "copy it, except the copy isn't legendary", or what another player may
 -- do: "copy ~ and may choose a new target for that copy".
@@ -468,7 +496,12 @@ spell quotation who =
             Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just itself) (\r -> Monad.guard (r == itself) *> Just Target.selfSlot) (Reference.again Reference.source (Reference.pronoun "it"))
           ]
       itself = ObjectRef.EachOnStack Filter.IsSource
-      times = Grammar.choice [Grammar.exactly "" CopyStackObject.defaultQuantity, Grammar.exactly " twice" (Quantity.Literal 2), Grammar.after (Grammar.before " " (Grammar.admitting (const (\n -> Foldable.notElem n [Quantity.Literal 1, Quantity.Literal 2])) Number.manifold)) " times"]
+      times = Grammar.choice [Grammar.exactly "" CopyStackObject.defaultQuantity, Grammar.exactly " twice" (Quantity.Literal 2), Grammar.after (Grammar.before " " (Grammar.admitting (const (\n -> Foldable.notElem n [Quantity.Literal 1, Quantity.Literal 2])) Number.manifold)) " times", Grammar.before " for each " (Grammar.choice [preceding, Count.counting Oracle.Filter.Singular])]
+      preceding =
+        Grammar.embed
+          (\(n, slot) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Count n)))
+          (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Count n)) -> Just (n, slot); _ -> Nothing)
+          Record.earlier
       except = excepting quotation (nouns "the copy" "the copies" <> pronouns)
       yours = who == CopyStackObject.defaultCopier
       choosing =
@@ -501,6 +534,34 @@ spell quotation who =
                 (Grammar.both slot (Grammar.before " for each other " (Grammar.both described (ending noun))))
          in Grammar.mentioning " could target" (Grammar.before "copy " (Grammar.choice [one "spell" Reference.thatSpell, one "ability" (Reference.thatCalled (const [Text.pack "ability"])), one "ability" Reference.asWorded]))
    in Grammar.choice [Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing))), Grammar.admitting (const (const yours)) fanned]
+
+-- | "Copy target spell. If c, copy that spell twice instead. You may choose new
+-- targets for the copies" (CR 707.10c), said of every copy the clauses make.
+retargeted :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+retargeted g =
+  let turning from to = traverse (\c -> fmap (\es -> c {Clause.effects = es}) (traverse (turn from to) (Clause.effects c)))
+      turn from to e = case e of
+        Effect.CopyStackObject c -> Monad.guard (CopyStackObject.targets c == from) *> Just (Effect.CopyStackObject c {CopyStackObject.targets = to})
+        -- A copy made later is no copy yet.
+        Effect.ArmDelayedTrigger _ -> Nothing
+        _ -> Just e
+      copies cs = Foldable.any (Foldable.any isCopy . Clause.effects) (cs :: [Clause.Clause Card.Card Ability])
+      isCopy e = case e of
+        Effect.CopyStackObject _ -> True
+        _ -> False
+      closing = Grammar.choice (fmap (\w -> Grammar.word (". you may choose new targets for " <> w)) ["the copy", "the copies"])
+   in Grammar.mentioning ". you may choose new targets for the cop" $
+        Grammar.partial
+          (\(cs, ()) -> Monad.guard (copies cs) *> turning CopyTargets.Copied CopyTargets.ChosenByController cs)
+          (\cs -> Monad.guard (copies cs) *> fmap (\ds -> (ds, ())) (turning CopyTargets.ChosenByController CopyTargets.Copied cs))
+          (Grammar.both g closing)
+
+-- | A clause that copies and then does something more, so that new targets are
+-- said after both.
+unfinished :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+unfinished = Grammar.admitting . const $ \c -> case reverse (Foldable.toList (Clause.effects c)) of
+  Effect.CopyStackObject _ : _ -> False
+  _ -> True
 
 -- | "Copy that spell or ability", of whichever of the two the event was: the
 -- other is none to copy.

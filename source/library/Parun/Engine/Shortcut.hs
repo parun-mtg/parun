@@ -105,7 +105,8 @@ hearing decided =
   let go :: Heard -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, Heard), GameState.GameState)
       go heard program = case program of
         Program.Return (a, gs) -> Program.Return ((a, heard {answers = reverse (answers heard)}), gs)
-        Program.Then question k -> Program.Then question (\answer -> let next = hear (Asked.game question) (Asked.prompt question) answer heard in seq next (go next (k answer)))
+        -- A player leaving is no answer to give again.
+        Program.Then question again k -> Program.Then question (Program.rerun (go heard {answers = [], repeatable = False}) again) (\answer -> let next = hear (Asked.game question) (Asked.prompt question) answer heard in seq next (go next (k answer)))
    in State.StateT (go MkHeard {action = Nothing, answers = [], repeatable = True} . State.runStateT decided)
 
 hear :: GameState.GameState -> Prompt.Prompt r -> r -> Heard -> Heard
@@ -354,6 +355,7 @@ unpredictable event = case event of
   GameEvent.ActivatedAbilityResolved {} -> False
   GameEvent.TriggeredAbilityResolved {} -> False
   GameEvent.TriggeredAbilityFinished {} -> False
+  GameEvent.Resolving _ -> False
   GameEvent.PermanentActed {} -> False
   GameEvent.StickerPut {} -> False
   GameEvent.MulliganDeclared {} -> False
@@ -603,7 +605,7 @@ answering deciding rename given at =
       go remaining other program = case program of
         Program.Return ((PriorityWindow.Open left, handing), gs) | Foldable.null remaining -> Just (MkMoment gs left handing, other)
         Program.Return _ -> Nothing
-        Program.Then question k -> case (Asked.prompt question, remaining) of
+        Program.Then question _ k -> case (Asked.prompt question, remaining) of
           (Prompt.Concede _, _) -> go remaining other (k Concession.Continues)
           (prompt, next : rest) -> do
             answer <- Replay.decode prompt (Identity.runIdentity (ObjectIds.response (Identity.Identity . rename) next))

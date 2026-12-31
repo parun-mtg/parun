@@ -71,6 +71,7 @@ import qualified Parun.Codec.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Codec.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Regenerated as Regenerated
+import qualified Parun.Codec.Resolving as Resolving
 import qualified Parun.Codec.Revealed as Revealed
 import qualified Parun.Codec.Saddling as Saddling
 import qualified Parun.Codec.SecretChoice as SecretChoice
@@ -195,7 +196,8 @@ codec =
       -- own OfAbility arm carries.
       Arm.payload "ActivatedAbilityResolved" ActivatedAbilitySource.codec GameEvent.ActivatedAbilityResolved (\x -> case x of GameEvent.ActivatedAbilityResolved y -> Just y; _ -> Nothing),
       Arm.payload "TriggeredAbilityResolved" TriggeredAbilitySource.codec GameEvent.TriggeredAbilityResolved (\x -> case x of GameEvent.TriggeredAbilityResolved y -> Just y; _ -> Nothing),
-      Arm.payload "TriggeredAbilityFinished" AbilityTriggered.codec GameEvent.TriggeredAbilityFinished (\x -> case x of GameEvent.TriggeredAbilityFinished y -> Just y; _ -> Nothing)
+      Arm.payload "TriggeredAbilityFinished" AbilityTriggered.codec GameEvent.TriggeredAbilityFinished (\x -> case x of GameEvent.TriggeredAbilityFinished y -> Just y; _ -> Nothing),
+      Arm.payload "Resolving" Resolving.codec GameEvent.Resolving (\x -> case x of GameEvent.Resolving y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: GameEvent.GameEvent -> String
@@ -290,3 +292,4 @@ tagOf x = case x of
   GameEvent.ActivatedAbilityResolved {} -> "ActivatedAbilityResolved"
   GameEvent.TriggeredAbilityResolved {} -> "TriggeredAbilityResolved"
   GameEvent.TriggeredAbilityFinished {} -> "TriggeredAbilityFinished"
+  GameEvent.Resolving {} -> "Resolving"

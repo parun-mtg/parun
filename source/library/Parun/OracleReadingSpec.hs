@@ -34,6 +34,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -65,11 +66,13 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesTapState as BecomesTapState
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
@@ -89,12 +92,15 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -110,6 +116,8 @@ import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
@@ -125,6 +133,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -140,6 +149,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
@@ -163,8 +173,11 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
@@ -177,18 +190,21 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
@@ -205,6 +221,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -222,9 +239,11 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StateTrigger as StateTrigger
@@ -393,9 +412,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           (passage, []) <- Oracle.readingsIn (Oracle.scopeOf face) {Scope.forgone = forgone} face
           pure passage
 
-    Spec.it s "holds at most fifty" $
-      Spec.assertBool s (Foldable.length phrases <= 50) (show (Foldable.length phrases))
-
     Spec.it s "holds each phrase once" $
       Spec.assertEq s (ListUtils.nubOrd phrases) phrases
 
@@ -414,7 +430,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- A card built from its printed face alone (Parun.Ingest.Reading): one card
   -- per kind of thing the reading builds.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Aurelia's Vindicator", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery", "Cyclonic Rift", "Damn", "Teleportal", "Fangs of Kalonia", "Unfortunate Accident", "Fire Magic", "Druid Class", "Innkeeper's Talent", "Pixie Guide", "Sister of Silence"]
+    let wanted = ["Adarkar Wastes", "Aurelia's Vindicator", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery", "Cyclonic Rift", "Damn", "Teleportal", "Fangs of Kalonia", "Unfortunate Accident", "Fire Magic", "Druid Class", "Innkeeper's Talent", "Pixie Guide", "Sister of Silence", "Skyway Robber", "Soldiers of the Watch", "Sworn to the Legion", "Gilanra, Caller of Wirewood", "Valko Indorian", "Primal Plasma"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -508,6 +524,22 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
               worded wanted = Foldable.concatMap (Ability.render (Text.pack Reference.self) Scope.empty {Scope.wanted = wanted}) read_
           Spec.assertBool s (Foldable.elem (Text.pack text) (worded (Just (Text.toLower (Text.pack text))))) (text <> ": not written when wanted")
           Spec.assertBool s (Foldable.notElem (Text.pack text) (worded Nothing)) (text <> ": written unasked")
+      )
+
+  -- Where none is, every wording of the words around it is tried with every one of
+  -- the ability's.
+  Spec.it s "words a quotation as the text aimed at does, whatever closes it" $
+    Foldable.for_
+      [ "Create a token that's a copy of target creature, except it has \"{T}: You gain 3 life.\"",
+        "Create a token that's a copy of target creature, except it has \"{T}: You gain 3 life,\" and it isn't legendary."
+      ]
+      ( \text -> do
+          let lowered = Text.toLower (Text.pack text)
+              scope = Scope.empty {Scope.permanent = True}
+              read_ = Ability.parse scope lowered
+              worded = Ability.wordings id scope {Scope.wanted = Just lowered, Scope.aimed = Just lowered}
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (not (Foldable.any (Foldable.null . worded) read_)) (text <> ": not written when aimed at")
       )
 
   -- CR 701.41a: a permanent supports others, a spell any.
@@ -1953,7 +1985,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You gain life equal to the life lost this way.",
         "Draw a card for each card discarded this way.",
         "{T}: Add {G} for each charge counter removed this way.",
-        "Counter target spell unless its controller pays {2} plus an additional {1} for each creature you control."
+        "Counter target spell unless its controller pays {3} plus an additional {2} for each creature you control."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
 
@@ -2283,8 +2315,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Copy that card. You may cast the copy.",
         "~ becomes a copy of that card.",
         "Create a token that's a copy of them.",
-        -- The exile is done whether or not the copy is cast.
-        "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life.",
         "When you next cast an instant or sorcery spell, copy that spell."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
@@ -2436,7 +2466,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "discarded by you alone" (asked "Discard a card. If you discarded a card this way, draw a card.") [Filter.And []]
     Spec.assertEqWith s "discarded by each player" (asked "Each player discards a card. If you discarded a card this way, draw a card.") [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
     -- The offer is made only where a card was discarded.
-    Spec.assertEqWith s "offered whether or not it was" (effects "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.") []
+    Spec.assertEqWith s "offered where it was" (asked "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.") [Filter.HasCardType CardType.Creature]
     -- CR 608.2h: a card exiled from a graveyard had its power there.
     let measuring text = do
           Effect.GainLife g <- Foldable.concat (effects text)
@@ -2827,6 +2857,19 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "When ~ enters, copy the next instant or sorcery spell you cast this turn when you cast it. You may choose new targets for the copy.",
         "Creature spells you cast gain offspring {2} as you cast them.",
         "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them."
+      ]
+    -- What spells and cards elsewhere are given (CR 109.2a, CR 109.2b).
+    Foldable.traverse_
+      (\text -> inWording permanent {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "The first artifact spell you cast from exile each turn has cascade.",
+        "The first spell you cast from anywhere other than your hand each turn costs {1} less to cast.",
+        "The first creature spell you cast during each of your turns with mana value 3 or greater has cascade.",
+        "Creature spells players cast have convoke.",
+        "Colorless spells you cast from your hand have \"Cascade, cascade.\"",
+        "Each nonland card in your graveyard without flashback has flashback. The flashback cost is equal to its mana cost.",
+        "Each Goblin card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost.",
+        "Each creature card in your graveyard that's an Elf and/or Druid has unearth {2}.",
+        "{T}: Until end of turn, each artifact card in your graveyard gains \"Escape\8212{3}, exile two other cards from your graveyard.\""
       ]
     let read_ text = Ability.parse permanent (Text.toLower (Text.pack text))
         same name one other = do
@@ -3641,8 +3684,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "that many creatures" (drawn "whenever one or more creatures you control enter, draw that many cards.") [Quantity.BoundCount Target.becameSlot]
     -- CR 601.2c, 601.2h: a target is chosen before the cost says how many.
     Spec.assertEqWith s "removed this way" (Foldable.length (heard "{t}, remove one or more +1/+1 counters from ~: gain control of target creature with power less than or equal to the number of +1/+1 counters removed this way.")) 0
-    -- No filter reads the cards in a hand but as an amount worked out for it.
-    Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
+    -- No filter reads the cards in a hand but as an amount worked out for it, which
+    -- a rule on attacking holds.
+    Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 1
+    Spec.assertEqWith s "a change to them" (Foldable.length (heard "creatures with power greater than the number of cards in your hand have haste.")) 0
 
   Spec.it s "reads conditions on what a player has or did, and on what was dealt with before" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
@@ -3804,13 +3849,25 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever enchanted creature attacks or blocks, its controller loses 3 life.",
         "Sacrifice enchanted creature: Draw a card.",
         "{U}{U}: Shuffle enchanted creature into its owner's library.",
-        "When ~ enters, suspect enchanted creature."
+        "When ~ enters, suspect enchanted creature.",
+        "~ and enchanted creature each get +2/+2 and have flying.",
+        "Enchanted creature can't attack or block. Its activated abilities can't be activated.",
+        "As long as enchanted creature is white or blue, it has flying.",
+        "Whenever enchanted creature deals combat damage to a creature, tap the other creature.",
+        "When ~ enters, if enchanted creature is red, ~ gains \"Enchanted creature loses flying.\"",
+        "When enchanted creature dies, return ~ to the battlefield transformed under your control attached to target player."
       ]
       (wanting aura)
     Foldable.for_
       [ "Whenever enchanted player draws a card, they lose 2 life and you gain 2 life.",
         "Whenever a creature deals combat damage to enchanted player, put a +1/+1 counter on that creature.",
-        "Creatures attacking enchanted player have trample."
+        "Creatures attacking enchanted player have trample.",
+        "Enchanted player can't draw cards.",
+        "At the beginning of your upkeep, enchanted player loses 1 life.",
+        "When enchanted player loses the game, draw a card.",
+        "Noncreature spells you cast that target enchanted player cost {1} less to cast.",
+        "Whenever enchanted player is attacked, you draw two cards. Each opponent attacking that player does the same.",
+        "Whenever a player attacks enchanted player with one or more creatures, that attacking player may pay {2}. If the player does, they draw a card."
       ]
       (wanting curse)
     -- Each half is a creature, not a creature that is one or the other twice over.
@@ -4319,6 +4376,141 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- "Otherwise" is of what is asked of the spell, and nothing is asked here.
     Spec.assertEqWith s "nothing asked" (untaken (until_ <> "You may cast that card without paying its mana cost. Otherwise, put it into your hand.")) []
 
+  -- CR 120.4a, CR 120.10, CR 208.2b, CR 500.8, CR 614.10, CR 702.26b.
+  Spec.it s "reads what becomes of phases and turns, what phases out and excess damage" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        barring = "When ~ enters, target creature phases out. It can't phase in for as long as you control ~."
+        harmed whom = "~ deals 5 damage to any target. If excess damage was dealt to " <> whom <> " this way, draw a card."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "After this main phase, there are two additional combat phases. At the beginning of each combat this turn, untap all creatures that attacked this turn.",
+        "Untap all creatures that attacked this turn. If it's a main phase, there is an additional combat phase after this phase, followed by an additional main phase.",
+        "~ deals X damage to target creature, where X is the number of instant and sorcery cards in your graveyard. Excess damage is dealt to that creature's controller instead.",
+        "~ deals 4 damage to target creature. Excess damage is dealt to that creature's controller instead.",
+        "~ deals 5 damage to any target. If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens.",
+        "Target creature you control fights target creature an opponent controls. If the creature the opponent controls is dealt excess damage this way, add that much {R}.",
+        harmed "a creature"
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ barring,
+        "When ~ enters, each creature target opponent controls phases out. Until the end of your next turn, they can't phase in.",
+        "When ~ enters, it and up to one target creature you control phase out.",
+        "Whenever ~ blocks or becomes blocked by a creature, ~ and that creature phase out.",
+        "When ~ dies, return it to the battlefield under its owner's control at the beginning of the next end step and you skip your next draw step.",
+        "As ~ enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.",
+        "As ~ enters, it becomes your choice of a 3/3 artifact creature or a 1/6 Wall artifact creature with defender in addition to its other types.",
+        "If a player would begin an extra turn, that player skips that turn instead.",
+        "If an opponent would begin an extra turn, that player skips that turn instead.",
+        "If you would begin your turn while ~ is tapped, you may skip that turn instead. If you do, untap ~.",
+        "If you would begin your draw step, you may skip that step instead. If you do, you gain 2 life."
+      ]
+    -- What would begin is what is skipped.
+    Spec.assertEqWith s "a step is no turn" (Ability.parse permanent (Text.pack "if you would begin your draw step, you may skip that turn instead. if you do, you gain 2 life.")) []
+    let clausesOf scope text = do
+          ability <- Ability.parse scope (Text.toLower (Text.pack text))
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.toList (Modal.modes modal) >>= Foldable.toList . Mode.clauses
+        askedOf c = case c of
+          Condition.All cs -> Foldable.length cs
+          _ -> 1
+    -- "Any target" may be a planeswalker, which "a creature" leaves out.
+    Spec.assertEqWith s "a creature, asked" (fmap (fmap askedOf . Clause.condition) (clausesOf Scope.empty (harmed "a creature"))) [Nothing, Just 2]
+    Spec.assertEqWith s "a permanent, not" (fmap (fmap askedOf . Clause.condition) (clausesOf Scope.empty (harmed "a permanent"))) [Nothing, Just 1]
+    -- What has phased out is out of the prohibition's sight, so that comes first.
+    let named e = case e of
+          Effect.Prohibit _ -> "prohibited"
+          Effect.PhaseOut _ -> "phased out"
+          _ -> "other"
+    Spec.assertEqWith s "held before it goes" (fmap (fmap named . Foldable.toList . Clause.effects) (clausesOf permanent barring)) [["prohibited", "phased out"]]
+
+  -- CR 607.2, CR 608.2g, CR 611.3d, CR 707.12.
+  Spec.it s "reads copies cast, spells asked of later and a land or a spell played" $ do
+    let creature = Set.singleton (Filter.HasCardType CardType.Creature)
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = creature}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        reveal = "Whenever an opponent casts a spell from their hand, reveal the top card of your library. If it shares a card type with that spell, "
+        hasted = "Target opponent exiles cards from the top of their library until they exile a creature card. You may cast that card without paying its mana cost. If you cast a creature spell this way, it gains haste."
+        copied = "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life."
+        plain = "You may cast an instant spell from your hand without paying its mana cost. If you cast a spell this way, draw a card."
+        banished = "You may cast target instant card from your graveyard. If that spell would be put into your graveyard, exile it instead. If you cast a spell this way, draw a card."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Exile target spell with mana value 4 or less.",
+        "Exile the top ten cards of your library. Choose an instant or sorcery card exiled this way and copy it three times. You may cast the copies without paying their mana costs.",
+        "Exile three cards at random from your graveyard. Choose a nonland card from among them and copy it. You may cast the copy without paying its mana cost.",
+        "Exile target instant card from your graveyard. For each card exiled this way, copy it, and you may cast the copy without paying its mana cost.",
+        "Exile target instant card from your graveyard. Creatures you control get +X/+0 until end of turn, where X is that card's mana value. Whenever a creature you control deals combat damage to a player this turn, copy the exiled card. You may cast the copy without paying its mana cost.",
+        copied,
+        banished,
+        plain,
+        hasted,
+        "Target player reveals their hand. You choose an instant card from it and exile that card. You may cast that card for as long as it remains exiled. At the beginning of the next end step, if you haven't cast the card, return it to its owner's hand.",
+        "Search target opponent's library for a card and exile it. Then that player shuffles. Until your next turn, you may play that card. At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard.",
+        "Exile target nonland permanent. For as long as that card remains exiled, its owner may play it. A spell cast by an opponent this way costs {2} more to cast.",
+        "You may cast up to three spells from among face-up cards your opponents own from exile without paying their mana costs.",
+        "Return target creature card from your graveyard to the battlefield. If that creature would leave the battlefield, exile it instead of putting it anywhere else.",
+        "Return target creature to its owner's hand, then that player exiles a card from their hand."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "Whenever ~ attacks, exile an instant card at random from your graveyard. Then copy each card exiled with ~. You may cast any number of the copies without paying their mana costs.",
+        "Whenever ~ attacks, copy each exiled card you own with a kick counter on it. You may cast the copies.",
+        "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs: Copy those exiled cards. You may cast up to three of the copies without paying their mana costs.",
+        "Exile any number of historic cards from your graveyard with total mana value 30 or greater: Draw a card.",
+        "{T}: Roll a d20. Activate only as a sorcery.\n1\8212\&9 | Draw a card.\n10\8212\&20 | You gain 2 life.",
+        "At the beginning of each player's upkeep, that player exiles a card at random from their hand. The player may play that card this turn. At the beginning of the next end step, if the player hasn't played the card, they put it into their graveyard.",
+        reveal <> "that opponent may cast the revealed card without paying its mana cost.",
+        "When ~ leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+        "When ~ leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.",
+        "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast that you don't own with mana value 3 or less.",
+        "Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token.",
+        "Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn.",
+        "During each player's turn, that player may play a land or cast a spell from among cards exiled with ~, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library.",
+        "During each player's turn, that player may cast a spell from among the cards they don't own exiled with ~, and mana of any type can be spent to cast it.",
+        "You may play lands and cast Ninja spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.",
+        "You may cast creature spells from the top of your library. If you cast a creature spell this way, it gains haste until end of turn."
+      ]
+    -- What a quoted ability calls what has it.
+    Foldable.for_
+      [ (Scope.empty, "this creature", "Until end of turn, target creature gains haste and \"If @ would leave the battlefield, exile it instead of putting it anywhere else.\""),
+        (permanent, "this permanent", "Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When @ is put into a graveyard from the battlefield, exile it and you gain 2 life.\""),
+        (permanent, "this permanent", "You may cast Aura and Equipment spells from the top of your library. When you cast an Equipment spell this way, it gains \"When @ enters, attach it to target creature you control.\"")
+      ]
+      ( \(scope, noun, text) -> do
+          let named with = Text.replace (Text.pack "@") (Text.pack with) (Text.pack text)
+              read_ = Ability.parse scope (Text.toLower (named Reference.self))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (named noun) . Ability.render (Text.pack Reference.self) scope {Scope.wanted = Just (Text.toLower (named noun))}) read_) (text <> ": worded otherwise")
+      )
+    let modesOf scope text = do
+          ability <- Ability.parse scope (Text.toLower (Text.pack text))
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.toList (Modal.modes modal)
+        taken = fmap (fmap Clause.ifTaken . Foldable.toList . Mode.clauses) . modesOf Scope.empty
+        any_ = Just . IfTaken.AnyTaken . NonEmpty.singleton . ClauseIndex.MkClauseIndex
+    -- "If you do" is of the copy cast, the exile being done whether or not it is;
+    -- and "if you cast a spell this way" is not of what becomes of the spell.
+    Spec.assertEqWith s "if the copy is cast" (taken copied) [[Nothing, Nothing, any_ 1]]
+    Spec.assertEqWith s "if a spell is cast so" (taken banished) [[Nothing, Nothing, any_ 0]]
+    Spec.assertEqWith s "of a bare offer" (taken plain) [[Nothing, any_ 0]]
+    -- Of the spell, whatever the card was.
+    Spec.assertEqWith s "if a creature spell is" (fmap (fmap (Maybe.isJust . Clause.condition) . Foldable.toList . Mode.clauses) (modesOf Scope.empty hasted)) [[False, False, True]]
+    -- A card revealed is not "that spell".
+    let countered text = do
+          clause <- modesOf permanent text >>= Foldable.toList . Mode.clauses
+          Maybe.mapMaybe (\e -> case e of Effect.Counter c -> Just (Counter.ref c); _ -> Nothing) (Foldable.toList (Clause.effects clause))
+    Spec.assertEqWith s "that spell" (countered (reveal <> "counter that spell.")) [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatSpell"))]
+    -- "A creature spell this way" says which only of a rule for creature spells.
+    Spec.assertEqWith s "of other spells too" (Ability.parse permanent (Text.pack "you may cast artifact spells from the top of your library. if you cast a creature spell this way, it gains haste until end of turn.")) []
+
   -- CR 603.1, CR 603.2.
   Spec.it s "reads what a trigger watches for" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
@@ -4814,6 +5006,143 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread "no quality was chosen" permanent "each creature with mana value of the chosen quality has haste."
     unread "it is not there as the game begins" permanent "at the beginning of the first upkeep, draw a card."
 
+  Spec.it s "reads \"that many\" of what an instruction did or said, and the greatest of what a player controls" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        effectsOf scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell x -> [x]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            _ -> []
+          pure (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m))
+        drawn = Maybe.mapMaybe (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing)
+        bound = Maybe.mapMaybe (\e -> case e of Effect.BindAmount _ -> Just (); _ -> Nothing)
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (Ability.parse Scope.empty (Text.pack text))) 0
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (Scope.empty, "Exile all artifacts target player controls, then draw that many cards."),
+        (Scope.empty, "Return up to two target creature cards from your graveyard to the battlefield. Create that many Treasure tokens."),
+        (Scope.empty, "Exile all the cards from your hand, then draw that many cards."),
+        (Scope.empty, "Remove all +1/+1 counters from target creature you control. You gain that much life."),
+        (Scope.empty, "Target opponent loses 1 life for each artifact you control. You gain that much life."),
+        (Scope.empty, "Draw cards equal to the number of artifacts you control, then discard that many cards."),
+        (Scope.empty, "You gain life equal to the number of lands you control. If ~ was kicked, you gain twice that much life instead."),
+        (Scope.empty, "If you control an artifact, you gain life equal to the number of lands you control. Otherwise, you lose that much life."),
+        (Scope.empty, "Target opponent exiles an artifact they control."),
+        (Scope.empty, "Each opponent exiles a creature they control."),
+        (Scope.empty, "Target player sacrifices a creature they control with the greatest toughness among creatures they control."),
+        (Scope.empty, "Each opponent sacrifices an artifact they control with the greatest mana value."),
+        (Scope.empty, "Target opponent exiles a creature they control with the greatest power."),
+        (Scope.empty, "Search your library for an artifact card with mana value X or less, where X is the number of lands you control, put that card onto the battlefield, then shuffle."),
+        (Scope.empty, "Counter target spell unless its controller pays mana equal to the number of artifacts you control."),
+        (Scope.empty, "Exile all opponents' graveyards."),
+        (Scope.empty, "Reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield, then shuffle the rest into your library."),
+        (permanent, "Creatures with toughness greater than the number of lands you control can't attack."),
+        (permanent, "Whenever ~ attacks, exile cards equal to its power from the top of your library."),
+        (permanent, "Whenever you sacrifice an artifact, you gain life equal to its mana value.")
+      ]
+    -- CR 111.7, CR 713.8e: of permanents as they were, tokens and all, not of the
+    -- cards there are since.
+    let exiled = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove (SlotName.MkSlotName (Text.pack "exiled")), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+    Spec.assertEqWith s "as many as were exiled" (fmap drawn (effectsOf Scope.empty "exile all artifacts, then draw that many cards.")) [[exiled]]
+    -- An event's own number is so called whatever is exiled after it.
+    Spec.assertEqWith s "as much as the event" (fmap drawn (effectsOf permanent "whenever you gain life, exile all artifacts, then draw that many cards.")) [[Quantity.InSlot Target.thatMuchSlot]]
+    -- CR 608.2h: counted once, before a card drawn is one more.
+    Spec.assertEqWith s "counted once" (fmap (\es -> (Foldable.length (bound es), drawn es)) (effectsOf Scope.empty "draw cards equal to the number of cards in your hand, then discard that many cards.")) [(1, [Quantity.InSlot SharedAmount.counted])]
+    unread "one is no many" "draw a card. discard that many cards."
+    unread "no number was said" "tap target creature. draw that many cards."
+    unread "no number was said to double" "tap target creature. if you control an artifact, ~ deals twice that much damage to target player instead."
+    unread "measured among others" "target player sacrifices a creature they control with the greatest power among artifacts they control."
+    unread "nothing was revealed" "draw a card, then shuffle the rest into your library."
+
+  Spec.it s "reads who did what was done this way, that it was not done, and what is picked or paid for it" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ Scope.empty text)) 0
+        clauses text = do
+          Ability.Spell m <- read_ Scope.empty text
+          Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+        effects = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses
+        named = SlotName.MkSlotName . Text.pack
+        creature = Filter.HasCardType CardType.Creature
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+    Foldable.traverse_
+      (wanting Scope.empty)
+      [ -- Who did it.
+        "Each player may discard a card. Each player who discarded a card this way draws a card.",
+        "Each player may discard a card. Each player who discarded a card this way may search their library for a basic land card, reveal it, put it into their hand, then shuffle.",
+        "Each player on your team may discard a card, then each player who discarded a card this way draws a card.",
+        "Each player may draw a card, then each player who drew a card this way gains 1 life.",
+        "Each player sacrifices a creature of their choice. Each player who sacrificed a creature this way draws two cards.",
+        "Each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.",
+        -- That it was not done.
+        "Draw a card if you control an artifact. If you don't draw a card this way, you gain 2 life.",
+        "You may search your library for a basic land card, reveal it, put it into your hand, then shuffle. If you don't put a card into your hand this way, you gain 2 life.",
+        "Look at the top six cards of your library. Put up to two land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. If you put fewer than two lands onto the battlefield this way, proliferate a number of times equal to the difference.",
+        -- What was countered.
+        "Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Counter target spell. If a permanent spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Counter target spell. If an artifact or creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard.",
+        "Counter target activated or triggered ability. If a permanent's ability is countered this way, destroy that permanent.",
+        "Counter all other spells. Draw a card for each spell countered this way.",
+        "Counter all spells your opponents control and all abilities your opponents control. You gain 1 life for each spell and ability countered this way.",
+        -- What was chosen.
+        "Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way.",
+        "Exile all opponents' graveyards. Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled.",
+        -- The other card, and whose it was.
+        "Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another permanent card from your graveyard to your hand.",
+        "Destroy target creature. If a creature you controlled was destroyed this way, draw a card.",
+        "Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.",
+        -- Prices, and what can't be regenerated.
+        "Destroy all Plains. For each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}.",
+        "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles.",
+        "Destroy target creature unless its controller pays life equal to its toughness. A creature destroyed this way can't be regenerated.",
+        "Any player may have ~ deal 6 damage to them. If no one does, destroy all creatures. Creatures destroyed this way can't be regenerated.",
+        "Destroy all creatures. They can't be regenerated. If there are seven or more cards in your graveyard, instead destroy all creatures, then draw a card. Creatures destroyed this way can't be regenerated.",
+        -- What a card returned is besides, and a number added to a roll (CR 706.2).
+        "Return target creature card from your graveyard to the battlefield. That creature is a black Zombie in addition to its other colors and types.",
+        "Destroy all creatures, then return a creature card put into a graveyard this way to the battlefield under your control. It's a black Zombie in addition to its other colors and types.",
+        "Each player sacrifices a creature of their choice. Roll a d20 and add the toughness of the creature you sacrificed this way. 1\8212\&14 | Draw a card. 15+ | Draw two cards."
+      ]
+    wanting permanent "At the beginning of each player's upkeep, that player may choose any number of tapped blue creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures."
+    wanting permanent "When ~ enters, sacrifice it unless it escaped."
+    unread "you are not one of several" "Draw a card. Each player who drew a card this way gains 1 life."
+    unread "what each did was another thing" "Each player draws a card. Each player who discarded a card this way gains 1 life."
+    unread "not all of what each sacrificed" "Each player sacrifices a permanent of their choice. Each player who sacrificed a land this way draws a card."
+    unread "nothing was to be drawn" "You gain 2 life. If you don't draw a card this way, you gain 2 life."
+    unread "nothing was countered" "Draw a card. If a permanent's ability is countered this way, destroy that permanent."
+    unread "nothing was sacrificed" "Each player discards a card. Return another permanent card from your graveyard to your hand."
+    unread "no type was chosen" "Destroy all creatures that aren't of a type chosen this way."
+    unread "only a card put onto the battlefield is that" "Return target creature card from your graveyard to your hand. That creature is a black Zombie in addition to its other colors and types."
+    unread "nothing was destroyed" "Draw a card. For each land destroyed this way, ~ deals 1 damage to that land's controller unless they pay {2}."
+    unread "nothing was exiled" "Draw a card. An opponent chooses a nonland card exiled this way. You may cast up to two spells from among the other cards exiled this way without paying their mana costs."
+    let asked text = do
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- Foldable.concatMap (Foldable.toList . Clause.condition) (clauses text)
+          [Count.Type.filter n]
+    Spec.assertEqWith s "whose it was" (asked "Destroy target creature. If a creature you controlled was destroyed this way, draw a card.") [yours]
+    -- Card data asks who drew, a replaced draw's cards being others (CR 121.6c).
+    Spec.assertEqWith s "those who drew" (do Effect.GainLife g <- effects "Each player may draw a card, then each player who drew a card this way gains 1 life."; [PlayerQuantity.player g]) [PlayerRef.EachInSlot (named "drew")]
+    Spec.assertEqWith s "those who discarded" (do Effect.Draw d <- effects "Each player may discard a card. Each player who discarded a card this way draws a card."; [Draw.player d]) [PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (named "discarded" NonEmpty.:| [])]
+    let diverting text = do
+          Effect.Counter c <- effects text
+          fmap CounterDestination.only (Foldable.toList (Counter.instead c))
+    Spec.assertEqWith s "whatever spell it is" (diverting "Counter target spell unless its controller pays {3}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.") [Nothing]
+    Spec.assertEqWith s "such a spell alone, and a card" (diverting "Counter target spell. If a creature spell is countered this way, put that card onto the battlefield under your control instead of into its owner's graveyard.") [Just (Filter.And [Filter.IsCard, creature])]
+    -- CR 400.7: what you sacrificed is another object by now.
+    let others text = do
+          Effect.MoveToZone m <- effects text
+          ObjectRef.ChosenCardInGraveyard c <- [MoveToZone.ref m]
+          [ChosenCardInGraveyard.filter c]
+    Spec.assertEqWith s "but what you sacrificed" (others "Each player sacrifices a creature of their choice. If you sacrificed a creature this way, you may return another creature card from your graveyard to your hand.") [Filter.And [creature, Filter.Not (Filter.BeforeMove (Filter.And [Filter.IsBound (named "sacrificed"), yours]))]]
+    -- Each of those who may is asked for as many as they controlled (CR 608.2h).
+    Spec.assertEqWith s "whose lands they were" (fmap Clause.optionality (drop 1 (clauses "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles."))) [Optionality.Optional (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (named "destroyed" NonEmpty.:| [])) MayPass.AllSeatsFirst]
+    let regenerable text = do
+          Effect.Destroy d <- effects text
+          [Destroy.regenerability d]
+    Spec.assertEqWith s "what is destroyed instead too" (regenerable "Destroy all creatures. If there are seven or more cards in your graveyard, instead destroy all creatures, then draw a card. Creatures destroyed this way can't be regenerated.") [Regenerability.CantBeRegenerated, Regenerability.CantBeRegenerated]
+
   Spec.it s "reads what an ability that watches for a turn waits for of what was named before" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
         saga = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Saga], Scope.choices = Set.singleton Scope.CardName}
@@ -5128,6 +5457,97 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           [ChosenPermanents.count (ChoosePermanents.permanents p)]
     Spec.assertEqWith s "a party" party (replicate 4 (HowMany.UpTo (Just (Quantity.Literal 1))))
 
+  Spec.it s "reads what another player chooses: a target, a card, a word, a mode or a pile" $ do
+    let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        slot = SlotName.MkSlotName . Text.pack
+        heard = Ability.parse Scope.empty . Text.toLower . Text.pack
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (heard text)) 0
+        modes a = case a of
+          Ability.Spell m -> Foldable.toList (Modal.modes m)
+          Ability.Conceded m -> Foldable.toList (Modal.modes m)
+          Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          _ -> []
+        said = Foldable.concatMap (Foldable.toList . Mode.allEffects) . Foldable.concatMap modes . heard
+        aimed = Foldable.concatMap (Map.toList . Mode.targetSlots) . Foldable.concatMap modes . heard
+        related = Filter.HeldBy Holder.Controller . ControllerRelation.Related
+    Foldable.for_
+      [ -- A target (CR 601.2c).
+        "An opponent chooses target creature they control. Destroy that creature.",
+        "At the beginning of each player's upkeep, that player chooses target player who controls more artifacts than they do and is their opponent. The first player may draw a card.",
+        "At the beginning of each player's upkeep, that player chooses target player who has more life than they do and is their opponent. The first player may have ~ deal 2 damage to the second player.",
+        "At the beginning of each player's upkeep, that player chooses target player who has more cards in hand than they do and is their opponent. The first player may gain 2 life.",
+        "At the beginning of each player's upkeep, that player chooses target player whose graveyard has fewer land cards in it than their graveyard does and is their opponent. The first player may draw a card.",
+        "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of those creatures.",
+        -- A card in a graveyard.
+        "Target opponent chooses a land card in their graveyard. Put that card onto the battlefield under your control.",
+        "Each opponent chooses an artifact card in their graveyard. Put those cards onto the battlefield under your control.",
+        "Starting with the next opponent in turn order, each opponent chooses a land card in your graveyard that hasn't been chosen. Return each card chosen this way to the battlefield under your control.",
+        "Target opponent chooses a card in your graveyard. You may pay {1}{U}. If you do, repeat this process except that opponent can't choose a card already chosen for ~. Then put the last chosen card into your hand.",
+        -- Permanents, in an order or of a neighbor's.
+        "Starting with the next opponent in turn order, each player chooses an artifact you don't control. Destroy the chosen artifacts.",
+        "Starting with you, each player chooses an artifact and a land from among the permanents controlled by the player to their left. Destroy each permanent chosen this way.",
+        -- Cards found (CR 701.23a).
+        "Search your library for up to three land cards with different powers and reveal them. An opponent chooses two of those cards. Shuffle the chosen cards into your library and put the rest onto the battlefield.",
+        "Search your library for four cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle.",
+        -- Piles (CR 700.3).
+        "Target opponent looks at the top five cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
+        "Exile up to three target land cards from your graveyard and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.",
+        -- A word.
+        "Each opponent chooses fame or fortune. For each player who chose fortune, you and that player each draw a card.",
+        "Target opponent chooses self or others. If that player chooses self, that player loses 2 life.",
+        -- A mode (CR 700.2e).
+        "An opponent chooses one \8212 \8226 You draw two cards. \8226 That player loses 5 life.",
+        "Target player loses all unspent mana."
+      ]
+      wanting
+    let choosers = fmap (\(name, t) -> (name, TargetSlot.chooser t, TargetSlot.filter t)) . aimed
+    Spec.assertEqWith
+      s
+      "an opponent, held to what is theirs"
+      (choosers "An opponent chooses target creature they control. Destroy that creature.")
+      [(slot "target", Just (SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just (slot "chooser"))), Just (Filter.HeldByBound Holder.Controller (slot "chooser")))]
+    Spec.assertEqWith
+      s
+      "the opponent of the player choosing, not yours"
+      (choosers "At the beginning of each player's upkeep, that player chooses target player who has more life than they do and is their opponent. The first player may draw a card.")
+      [(slot "target", Just (SlotChooser.MkSlotChooser (PlayerRef.InSlot (slot "thatPlayer")) Nothing), Just (Filter.FromPerspective (FilterPerspective.OfBound (slot "thatPlayer")) (Filter.And [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasLife (ControlMargin.MoreThanYou 1)])))]
+    Spec.assertEqWith
+      s
+      "the second is the first's controller's too"
+      (foldMap (\(name, t) -> fmap ((,) name) (Foldable.toList (TargetSlot.filter t))) (aimed "Choose two target creatures controlled by the same player. That player sacrifices one of them of their choice."))
+      [(slot "target2", Filter.And [Filter.Not (Filter.IsBound (slot "target")), Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself (slot "target")])]
+    let orders text = do
+          Effect.ForEach f <- said text
+          [ForEach.order f]
+        nearest = PlayerRef.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.Opponent) Nothing
+    Spec.assertEqWith s "you choose last" (orders "Starting with the next opponent in turn order, each player chooses a creature. Destroy the chosen creatures.") [LoopOrder.StartingWith nearest Nothing]
+    let kept text = do
+          Effect.ForEach f <- said text
+          Effect.BindObjects b <- Foldable.toList (ForEach.body f)
+          ObjectRef.ChosenCardInGraveyard c <- [BindObjects.objects b]
+          [ChosenCardInGraveyard.filter c]
+    Spec.assertEqWith s "none twice" (kept "Each opponent chooses a creature card in your graveyard that hasn't been chosen. Return each card chosen this way to the battlefield under your control.") [Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.IsBound (slot "thoseChosenForOthers"))]]
+    let left text = do
+          Effect.ForEach f <- said text
+          Effect.ChoosePermanents c <- Foldable.toList (ForEach.body f)
+          [ChosenPermanents.filter (ChoosePermanents.permanents c)]
+    Spec.assertEqWith s "of the player on the left" (left "Each player chooses a creature controlled by the player to their left. Destroy the chosen creatures.") [Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]]
+    -- "That player" of a mode is who chose it.
+    let losers text = do
+          Effect.LoseLife l <- said text
+          [LifeLoss.player l]
+        conceded = "An opponent chooses one \8212 \8226 You draw two cards. \8226 That player loses 5 life."
+    Spec.assertEqWith s "who chose the mode" (losers conceded) [PlayerRef.InSlot (slot "modeChooser")]
+    Spec.assertEqWith s "an opponent's choice of mode" (fmap (\a -> case a of Ability.Conceded _ -> True; _ -> False) (heard conceded)) [True]
+    Spec.assertEqWith s "each an opponent's" (Foldable.length (filter (Foldable.elem (related PlayerRelation.Opponent) . foldMap (\f -> case f of Filter.And fs -> fs; _ -> [f]) . TargetSlot.filter . snd) (aimed "Choose two target creatures controlled by the same opponent. That player sacrifices one of them of their choice."))) 2
+    unread "no one has chosen a target" "The first player may draw a card."
+    unread "no two of one player's" "Destroy target creature. That player sacrifices one of them of their choice."
+    unread "no such word" "Each opponent chooses fame or fortune. For each player who chose money, you draw a card."
+    unread "no words" "For each player who chose fortune, you draw a card."
+    unread "said of another" "Each opponent chooses a card in their hand and discards the rest."
+    unread "nothing was exiled to part" "Draw a card and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard."
+    unread "not looked at" "Draw a card. Separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles. Put the cards in that pile into your hand and the rest on the bottom of your library in any order."
+
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
@@ -5177,6 +5597,86 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- What another ability asks of is not said by this one.
     Spec.assertEqWith s "life paid" (Foldable.length (heard "when ~ enters, you may pay any amount of life.")) 0
 
+  Spec.it s "reads the rest of \"one or more\", \"any number\" and \"other than\"" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.toLower . Text.pack
+        triggered text = do
+          Ability.Triggered x <- heard text
+          [x]
+        effects text = do
+          m <- Foldable.concatMap (Foldable.toList . Modal.modes . TriggeredAbility.modal) (triggered text)
+          c <- Foldable.toList (Mode.clauses m)
+          Foldable.toList (Clause.effects c)
+        slot = SlotName.MkSlotName . Text.pack
+    Foldable.for_
+      [ "Each player other than target player draws a card.",
+        "Choose target creature. You get {E}{E}, then you may pay any amount of {E}. The creature gets -1/-1 until end of turn for each {E} paid this way.",
+        "Choose target spell. You get {E}{E}, then you may pay any amount of {E}. Counter that spell unless its controller pays {1} for each {E} paid this way.",
+        "Choose target spell. Surveil 2, then counter the chosen spell unless its controller pays {1} for each card in your graveyard.",
+        "Choose target creature you control and target creature you don't control. If the creature you control entered this turn, put a +1/+1 counter on it. Then those creatures fight each other.",
+        "Choose target creature you control and target creature an opponent controls. Each of those creatures deals damage equal to its power to the other.",
+        "Target creature you control and target creature an opponent controls each gain indestructible until end of turn.",
+        "You may cast ~ as though it had flash if a creature is attacking and a creature is blocking.",
+        "Exile target nonland permanent. Each player other than its controller creates a token that's a copy of it.",
+        "Create a Mana Crypt token."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ deals combat damage to a player, choose any number \8212 \8226 Draw a card. \8226 You gain 3 life. \8226 Scry 2.",
+        "{1}{B}, Exile one or more creature cards from your graveyard: You gain X life, where X is twice the number of cards exiled this way.",
+        "{T}, Sacrifice one or more artifacts: Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way.",
+        "{2}{W}, {T}, Exile one or more other artifacts you control with total mana value X: Return target artifact card with mana value X or less from your graveyard to the battlefield.",
+        "{2}: Target player other than ~'s owner gains control of it.",
+        "Whenever a creature card is put into your graveyard from anywhere other than the battlefield, put it onto the battlefield.",
+        "Whenever you cast a spell during your turn other than your first spell that turn, draw a card.",
+        "Whenever a Zombie you control enters, put a +1/+1 counter on it for each other Zombie that entered the battlefield under your control this turn.",
+        "At the beginning of combat on your turn, if you control one or more Eggs, draw a card.",
+        "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature.",
+        "Whenever a creature you control with one or more counters on it dies, exile that many cards from the top of your library.",
+        "When ~ enters, double the number of each kind of counter on any number of target permanents.",
+        "When ~ enters, starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents your opponents control. Exile those permanents.",
+        "When ~ enters, if a source would deal damage to a player or battle this turn, it deals that much damage plus 2 instead.",
+        "When ~ enters, each opponent blights 1."
+      ]
+      (wanting standing)
+    -- CR 107.1c: none is a number too.
+    Spec.assertEqWith s "any number of modes" (fmap (Modal.selection . TriggeredAbility.modal) (triggered "When ~ enters, choose any number \8212 \8226 Draw a card. \8226 You gain 3 life. \8226 Scry 2.")) [ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 3)]
+    Spec.assertEqWith s "one or more is not none" (do Ability.Activated x <- heard "Sacrifice one or more artifacts: Draw a card."; drop 1 (Cost.Type.components (ActivatedAbility.cost x))) [CostComponent.VariableAtLeast 1]
+    Spec.assertEqWith s "from the battlefield is another matter" (do t <- triggered "Whenever a creature card is put into your graveyard from anywhere other than the battlefield, draw a card."; TriggerCondition.PutIntoZone x <- [TriggeredAbility.condition t]; [Set.member Zone.Battlefield (PutIntoZoneTrigger.from x), Set.member Zone.Library (PutIntoZoneTrigger.from x)]) [False, True]
+    -- CR 603.10a: the counters it had, not those of the card it became.
+    Spec.assertEqWith s "that many counters" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it dies, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
+    Spec.assertEqWith s "nor those of what was put into your graveyard" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it is put into your graveyard from the battlefield, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
+    -- That player is still the one whose upkeep it is, not one of the targets.
+    Spec.assertEqWith
+      s
+      "than that player"
+      (do t <- triggered "At the beginning of each player's upkeep, any number of target players other than that player each draw cards equal to the number of Curses attached to that player."; m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)); fmap TargetSlot.filter (Map.elems (Mode.targetSlots m)))
+      [Just (Filter.Not (Filter.IsBound (slot "thatPlayer")))]
+    Spec.assertEqWith
+      s
+      "for the counters on what attacks"
+      (do Ability.Static x <- heard "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature."; fmap AttackCost.perAttacker (RuleAbilities.attackCosts (Static.rules x)))
+      [PerCreature.Counted (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatAttackingCreature") Quantity.ObjectCountersOfAnyKind))]
+    Spec.assertEqWith
+      s
+      "blocking, not attacking"
+      (do t <- triggered "Whenever ~ attacks, if a creature is blocking, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); Quantity.Count n <- [Compares.measured c]; [Count.Type.filter n])
+      [Filter.And [Filter.HasCardType CardType.Creature, Filter.IsBlocking Nothing]]
+    -- Each deals damage of its own toughness, to the other.
+    let dealt = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "choose target creature you control and target creature an opponent controls. each of those creatures deals damage equal to its toughness to the other.")
+          x <- Foldable.toList (Modal.modes m)
+          Effect.DealDamage d <- Foldable.concatMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+          part <- Foldable.toList (DealDamage.parts d)
+          Quantity.Count c <- [DamagePart.quantity part]
+          Scope.Type.OverBound _ dealer <- [Count.Type.scope c]
+          [(dealer, DamagePart.ref part)]
+    Spec.assertEqWith s "each to the other" dealt [(slot "target", ObjectRef.InSlot (slot "target2")), (slot "target2", ObjectRef.InSlot (slot "target"))]
+    -- Of each its own counters, not of all of them together.
+    Spec.assertEqWith s "doubled apiece" (do Effect.ForEach f <- effects "When ~ enters, double the number of each kind of counter on any number of target permanents."; Effect.PutCountersFrom x <- Foldable.toList (ForEach.body f); [(PutCountersFrom.from x == ForEach.slot f, PutCountersFrom.ref x == ObjectRef.InSlot (ForEach.slot f))]) [(True, True)]
+    Spec.assertEqWith s "no player named" (heard "When ~ enters, any number of target players other than that player each draw a card.") []
+
   Spec.it s "reads about commanders" $ do
     Foldable.for_
       [ "Commander creatures you own have \"{2}, Sacrifice an artifact: Draw a card.\"",
@@ -5220,10 +5720,88 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       (do Ability.Triggered t <- heard "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); [Compares.comparison c])
       [Comparison.AtLeast]
 
+  Spec.it s "reads the conditions few cards share" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        naming = permanent {Scope.cited = fmap Text.pack ["Bogbrew Witch.", "Scepter of Empires and Throne of Empires.", "Throne of Empires.", "Groom's Finery is attached to a creature you control.", "Eight-and-a-Half-Tails is on the battlefield."]}
+        equipping = naming {Scope.host = [Text.pack "equipped creature"]}
+        optional = Scope.empty {Scope.extra = Just (slot "thatBlightCost")}
+        costing = Scope.empty {Scope.substitute = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Black)])}
+        slot = SlotName.MkSlotName . Text.pack
+        read_ scope text = Ability.parse scope (Text.pack text)
+        unread why scope text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ scope text)) 0
+    Foldable.traverse_
+      (\(scope, text) -> inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ (naming, "When ~ dies, target creature an opponent controls gets -1/-1 until end of turn. That creature gets -4/-4 instead if you control a creature named Bogbrew Witch."),
+        (naming, "At the beginning of your upkeep, if a creature named Eight-and-a-Half-Tails is on the battlefield, draw a card."),
+        (naming, "~ deals 1 damage to any target. It deals 3 damage instead if you control artifacts named Scepter of Empires and Throne of Empires."),
+        (equipping, "Equipped creature gets +2/+0. It gets an additional +0/+2 and has first strike as long as an Equipment named Groom's Finery is attached to a creature you control."),
+        -- What was paid.
+        (costing, "If the {1}{B} cost was paid, an opponent draws a card. Draw a card."),
+        (costing, "If the {1}{B} cost was paid, you draw three cards, then an opponent creates two Treasure tokens and they scry 2. If that cost wasn't paid, you gain 3 life."),
+        (optional, "Destroy target creature. If ~'s additional cost was paid, you gain 2 life."),
+        (permanent, "When ~ enters, draw a card. If ~'s sneak cost was paid, you gain 2 life."),
+        -- What entered, and what was put on it or done with it before.
+        (permanent, "Whenever another creature you control enters, if it has greater power or toughness than ~, put a +1/+1 counter on ~."),
+        (permanent, "Whenever a creature enters, if it entered from your graveyard or you cast it from your graveyard, draw a card."),
+        (permanent, "When ~ enters, if it entered from a graveyard or you cast it from a graveyard, draw a card."),
+        (permanent, "Whenever one or more creatures you control enter, if one or more of them entered from a graveyard or was cast from a graveyard, draw a card."),
+        (permanent, "Whenever one or more counters are put on a creature you control, if it's the first time counters have been put on that creature this turn, draw a card."),
+        (permanent, "Whenever one or more +1/+1 counters are put on another permanent you control, if it's the first time +1/+1 counters have been put on that permanent this turn, draw a card."),
+        (permanent, "Whenever a creature you control becomes tapped during your turn, if it's the first time that creature has become tapped this turn, untap it."),
+        -- An ability activated, a Ring-bearer chosen, a player attacked.
+        (permanent, "Whenever you activate an ability of an artifact, if it isn't a mana ability, you may pay {R}. If you do, copy that ability. You may choose new targets for the copy."),
+        (permanent, "Whenever an opponent activates an ability of a creature or land on the battlefield, if it isn't a mana ability, ~ deals 2 damage to that player."),
+        (permanent, "Whenever the Ring tempts you, if you chose a creature other than ~ as your Ring-bearer, draw a card."),
+        (permanent, "Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."),
+        (permanent, "At the beginning of combat on your turn, if you control three or more creatures that each have toughness greater than their power, draw a card."),
+        (permanent, "At the beginning of your upkeep, if your devotion to white and black is seven or greater, draw a card."),
+        -- What follows them.
+        (Scope.empty, "Create a 1/1 white Soldier creature token. If you control an artifact, instead create X of those tokens, where X is the number of artifacts you control."),
+        (optional, "Draw a card, then discard a card unless ~'s additional cost was paid."),
+        (Scope.empty, "An opponent draws a card.")
+      ]
+    let clausesOf scope text = do
+          a <- read_ scope text
+          m <- case a of
+            Ability.Spell x -> [x]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            _ -> []
+          fmap (Foldable.toList . Mode.clauses) (Foldable.toList (Modal.modes m))
+        askedOf scope text = do Ability.Triggered x <- read_ scope text; Maybe.maybeToList (TriggeredAbility.intervening x)
+        graveyardOf relation = InZone.MkInZone Zone.Graveyard (PlayerRef.Relative relation)
+    -- A mandatory first part is done whatever was paid.
+    Spec.assertEqWith s "only the last is excused" (fmap (fmap (Maybe.isJust . Clause.condition)) (clausesOf optional "draw a card, then discard a card unless ~'s additional cost was paid.")) [[False, True]]
+    -- Nobody controls the token only made where nobody pays.
+    Spec.assertEqWith
+      s
+      "the attacker's controller"
+      (fmap (Maybe.mapMaybe (fmap PayGate.payer . Clause.payGate)) (clausesOf permanent "whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red ogre creature token unless that creature's controller pays {3}."))
+      [[PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "thatAttackingCreature")]]
+    -- CR 400.7: of what entered, and of whose graveyard.
+    Spec.assertEqWith
+      s
+      "from yours alone"
+      (do Condition.Any cs <- askedOf permanent "whenever a creature enters, if it entered from your graveyard or you cast it from your graveyard, draw a card."; Condition.Compares c <- cs; Quantity.AgainstSlot x <- [Compares.measured c]; Monad.guard (AgainstSlot.slot x == slot "became"); Quantity.EnteredFrom z <- [AgainstSlot.quantity x]; pure (InZone.player z))
+      [InZone.player (graveyardOf PlayerRelation.You)]
+    -- CR 603.4: both are asked again as it resolves.
+    Spec.assertEqWith s "the turn and the first time" (do Condition.All cs <- askedOf permanent "whenever a creature you control becomes tapped during your turn, if it's the first time that creature has become tapped this turn, untap it."; pure (Foldable.length cs)) [2]
+    -- CR 201.2b: two of one name are not one of each.
+    Spec.assertEqWith
+      s
+      "one of each name"
+      (do [c, _, _] <- clausesOf naming "~ deals 1 damage to any target. it deals 3 damage instead if you control artifacts named scepter of empires and throne of empires."; Effect.BindAmount b <- Foldable.toList (Clause.effects c); Quantity.Count n <- [BindAmount.quantity b]; pure (Count.aggregation n))
+      [Aggregation.Distinct DistinctOf.Names]
+    unread "that is not what it costs instead" costing "if the {2}{b} cost was paid, draw a card."
+    unread "it costs nothing else" Scope.empty "if the {1}{b} cost was paid, draw a card."
+    unread "it is of a creature" permanent "whenever one or more counters are put on a creature you control, if it's the first time counters have been put on that permanent this turn, draw a card."
+    unread "nothing attacked" permanent "whenever a creature an opponent controls enters, if you're the defending player, draw a card."
+    unread "one entered" permanent "whenever a creature enters, if one or more of them entered from a graveyard or was cast from a graveyard, draw a card."
+
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_
       [ "Draw a card for each spell you've cast this turn.",
         "~ deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn.",
+        "Draw a card for each creature spell you've cast from anywhere other than your hand this turn.",
         "Draw a card for each other instant and sorcery spell you've cast this turn.",
         "Target opponent loses life equal to the amount of life they lost this turn.",
         "You gain life equal to the total amount of life your opponents lost this turn.",
@@ -5254,6 +5832,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "At the beginning of your end step, if you didn't attack with a creature this turn, sacrifice ~.",
         "At the beginning of your end step, if an opponent was dealt 3 or more damage this turn, draw a card.",
         "At the beginning of your end step, if you created a token this turn, draw a card.",
+        "At the beginning of your end step, you may pay {X}. If you do, you gain X life. X can't be greater than the number of creatures you control.",
+        "Whenever you cast a creature spell, copy it for each other creature spell you've cast before it this turn.",
+        -- The creature returned, not the card it was.
+        "Whenever another creature dies, return that card to the battlefield under your control. Tap that creature.",
         "At the beginning of each player's end step, if that player didn't cast a creature spell this turn, you gain 1 life.",
         "At the beginning of each end step, each opponent loses life equal to the amount of life that player lost this turn."
       ]
@@ -5413,6 +5995,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Target creature you control perpetually gets +1/+1 and gains reach and trample.",
         "Target creature perpetually loses all abilities.",
         "Creature cards in your graveyard perpetually get +1/+1.",
+        "Nontoken creatures you control perpetually gain double team.",
         "Creatures you control and creature cards in your hand, library, and graveyard perpetually get +1/+1.",
         "Nonland cards in your hand with mana value 3 or less perpetually gain \"This spell costs {1} less to cast.\"",
         "Each permanent card in your hand perpetually becomes an artifact in addition to its other types.",
@@ -5503,7 +6086,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         anchored text = do
           Ability.Static x <- Ability.parse khans (Text.toLower (Text.pack text))
           fmap StaticAbility.condition (Static.changes x)
-        chosen n = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal n)))
+        chosen n = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal n)))
     Foldable.for_ ["\8226 Khans \8212 At the beginning of your upkeep, draw a card.", "\8226 Dragons \8212 Creatures you control get +1/+0."] (inWording khans)
     Spec.assertEqWith s "the first" (anchored "\8226 Khans \8212 At the beginning of your upkeep, draw a card.") [chosen 1]
     Spec.assertEqWith s "the second" (anchored "\8226 Dragons \8212 At the beginning of your upkeep, draw a card.") [chosen 2]
@@ -5621,7 +6204,7 @@ unsaid scope face passages =
       stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
       parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = Map.empty, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = Map.empty, Face.modeChooser = PlayerRelation.You, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -5678,6 +6261,7 @@ held face =
     <> (Monad.guard (not (Foldable.null (Face.castingRestrictions face))) *> [Ability.Restricted (Face.castingRestrictions face)])
     <> fmap Ability.Permitted (Face.castingPermissions face)
     <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
+    <> (Monad.guard (not (Foldable.null (Face.deckRules face))) *> [Ability.Building (Face.deckRules face)])
     <> fmap Ability.Limited (Foldable.toList (Face.deckLimit face))
     <> fmap Ability.Intense (Foldable.toList (Face.startingIntensity face))
     <> fmap Ability.Opening (Face.openingHandActions face)

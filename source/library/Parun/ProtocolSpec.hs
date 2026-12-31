@@ -142,6 +142,7 @@ import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
@@ -154,6 +155,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.Seat as Seat
@@ -192,7 +194,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           pure answer
         played = do
           (_, gs) <- Engine.runGameAsked (Answerer.unwrap checking) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
-          Driver.drive [] checking 100000 (pure . (>= 10) . (TurnRegisters.turnNumber . GameState.turn)) gs
+          Driver.drive Program.foldProgramM [] checking 100000 (pure . (>= 10) . (TurnRegisters.turnNumber . GameState.turn)) gs
         checks = State.execState played []
     Spec.assertBool s (Set.isSubsetOf (Set.fromList (fmap Text.pack ["Concede", "DeclareMulligan", "ChooseAction", "ChooseManaSource", "ChooseDiscard"])) (Set.fromList (fmap fst checks))) "reached"
     Spec.assertEqWith
@@ -485,7 +487,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         faces = Just (R.Array [R.Text (Text.pack "Chaos")])
     Spec.assertEqWith s "CR 901.3a the planar die by its face" (spelled "result" (Prompt.Rethrow alice S.alice ((Nothing, chaos) :| []) 0 Nothing)) (Just (R.Text (Text.pack "Chaos")))
     Spec.assertEqWith s "CR 901.3a and in an offer over several dice" (spelled "results" (Prompt.RerollDice alice S.alice (chaos :| []) Nothing)) faces
-    Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing)) faces
+    Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 RollShift.eitherWay Nothing)) faces
     Spec.assertBool s (Foldable.all (Offered.withinOffer exiling) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
     Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [Just (o7, 3), Just (o9, 5), Nothing] && not (Offered.withinOffer dredge (Just (o7, 5)))) "each dredge offered, or none, and no card by another's number"
 
@@ -570,7 +572,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         bounds :: Prompt.Prompt r -> [Maybe R.Reply]
         bounds prompt = fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs prompt)) ["source", "least", "greatest"]
         kicker = Keyword.Kicker (Cost.Type.MkCost Nothing [])
-        adjust = Prompt.AdjustDieRoll alice S.alice (Right 4 :| [Right (-1)]) 2 Nothing
+        adjust = Prompt.AdjustDieRoll alice S.alice (Right 4 :| [Right (-1)]) 2 RollShift.eitherWay Nothing
         options = maybe (Left (Text.pack "no options")) Right (field "options" (PromptOffer.offerOf Protocol.namer gs adjust) >>= arrayOf) >>= traverse (Protocol.decodeAnswer adjust)
     Spec.assertEqWith s "CR 601.2b a kicker from none to its limit" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing (Just 1))) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
     Spec.assertEqWith s "CR 702.33c and with no greatest for any number of times" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing Nothing)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Nothing]
@@ -696,7 +698,7 @@ spec s registry = Spec.describe s "Protocol" $ do
 
   Spec.it s "a hidden card reaches no line sent to the other seat" $ do
     gs <- started s registry
-    let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging client)) chance) 10000 (pure . (>= 5) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
+    let logged = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging client)) chance) 10000 (pure . (>= 5) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
         sent = linesWithState logged
         to pid = filter (\(_, line) -> fmap (Question.seat . Request.question) (requestOf line) == Just pid) sent
         leaks (at, line) =
@@ -712,7 +714,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertBool s (Maybe.isNothing (Protocol.questionOf S.threePlayerGame (Prompt.RollDie 6))) "die"
   Spec.it s "a reply that cannot be read is asked again with the problem" $ do
     gs <- started s registry
-    let garbled = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging once)) chance) 10000 (pure . (>= 3) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
+    let garbled = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging once)) chance) 10000 (pure . (>= 3) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
         problems = fmap (fmap Request.problem . requestOf . snd) (linesWithState garbled)
     case problems of
       first : second : _ -> do
@@ -722,7 +724,7 @@ spec s registry = Spec.describe s "Protocol" $ do
 
   Spec.it s "an answer naming what the prompt does not offer is asked again" $ do
     gs <- started s registry
-    let strayed = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stray)) chance) 10000 (pure . (>= 3) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
+    let strayed = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stray)) chance) 10000 (pure . (>= 3) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
         discards = do
           Just request <- fmap (requestOf . snd) (linesWithState strayed)
           Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseDiscard")
@@ -740,7 +742,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     let (_, g1) = S.addPermanent forest S.alice gs
         (_, g2) = S.addPermanent forest S.alice g1
         board = snd (S.addHandCard bears S.alice g2)
-        logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stopsOnce)) chance) 10000 (pure . (>= 4) . (TurnRegisters.turnNumber . GameState.turn)) board) []
+        logged = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stopsOnce)) chance) 10000 (pure . (>= 4) . (TurnRegisters.turnNumber . GameState.turn)) board) []
         sent = fmap snd (linesWithState logged)
         afterStop = drop 1 (dropWhile (not . List.isInfixOf "\"kind\":\"ChooseManaSource\"") sent)
         undone = do
@@ -861,7 +863,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         (card, board) = S.addHandCard march S.alice g3
     assertWithdrawn s "ChooseX" card lands board
     -- The count is asked first (CR 601.2b), and a withdrawal there exiles nothing.
-    let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseX") card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
+    let logged = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseX") card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
         withdrawnAt = do
           (_, line) <- linesWithState logged
           Just request <- [requestOf line]
@@ -903,7 +905,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         (card, g3) = S.addHandCard shock S.alice g2
         upkeep = Game.overTurn (\registers -> registers {TurnRegisters.phase = Phase.Beginning BeginningStep.Untap}) g3
         ended = (== Phase.Beginning BeginningStep.DrawStep) . TurnRegisters.phase . GameState.turn
-        logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseManaSource") card))) chance) 100 (pure . ended) upkeep) []
+        logged = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseManaSource") card))) chance) 100 (pure . ended) upkeep) []
         offered = do
           Just request <- fmap (requestOf . snd) (linesWithState logged)
           let question = Request.question request
@@ -1316,7 +1318,7 @@ addPermanents printings gs = Foldable.foldr (\printing (oids, g) -> let (oid, g'
 -- and none of `lands` is tapped.
 assertWithdrawn :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> String -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> m ()
 assertWithdrawn s kind card lands board = do
-  let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack kind) card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
+  let logged = State.execState (Driver.drive Program.foldProgramM [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack kind) card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
       sent = linesWithState logged
       withdrawable line = case requestOf line of
         Just request -> Question.kind (Request.question request) == Text.pack kind && Maybe.isJust (Question.withdraw (Request.question request))

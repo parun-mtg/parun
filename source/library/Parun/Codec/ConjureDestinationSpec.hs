@@ -49,8 +49,15 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
     CommonSpec.assertCodec
       s
       ConjureDestination.codec
-      ConjureDestination.Exile
+      (ConjureDestination.Exile False)
       " {\"type\":\"Exile\"} "
+  -- The Mystical Archive's "exile it face down" (CR 406.3).
+  Spec.it s "ExileFaceDown" $
+    CommonSpec.assertCodec
+      s
+      ConjureDestination.codec
+      (ConjureDestination.Exile True)
+      " {\"type\":\"ExileFaceDown\"} "
   -- CR 110.5b's untapped is the elided default, so the arm that states nothing
   -- writes the bare tag: "conjure a card named Monastery Mentor onto the
   -- battlefield" prints no status.

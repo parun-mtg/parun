@@ -363,7 +363,7 @@ tactically s gs found =
       policy = Policy.tactical (S.fixtureRegistry [])
       go :: Int -> [x] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m [x]
       go left taken program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left > 0,
             TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) == turn -> do
               answer <- Answerer.unwrap policy asked
@@ -388,7 +388,7 @@ forceSpiked s registry = do
         pure action
       go :: (Stack.HasCallStack) => Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState PaymentDecision.PaymentDecision)
       go left program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left <= 0 -> Spec.assertFailure s "Alice is never offered Force Spike's payment"
           | otherwise -> case Asked.prompt asked of
               prompt@(Prompt.ChooseToPay _ payer _ PayOffer.AtClause {} _ _) | payer == S.alice -> pure (Asked.MkAsked [] (Asked.game asked) prompt)

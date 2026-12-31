@@ -24,6 +24,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.Conceded as Conceded
@@ -40,6 +41,7 @@ import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
+import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.FirstTurn as FirstTurn
@@ -172,10 +174,10 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         guestsRef <- IORef.newIORef (Map.mapWithKey (\seat _ -> Link.opening (Seating.wiredNaming begun) (foldMap (pure . Change.MkHostSees) (Link.hostSees hosted)) (Just seat)) (Seating.remote begun))
         breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
         concededRef <- IORef.newIORef Nothing
-        -- The seats that left the game at a priority (leaveNow), or leave
-        -- at their next concession question (concedeHeard), each at the
-        -- depth of the game it leaves, forgotten as that game ends (CR
-        -- 730.1a: the main game outlasts a subgame).
+        -- The seats that left the game (leaveNow), or leave it at the next
+        -- question they can (concedeHeard), each at the depth of the game it
+        -- leaves, forgotten as that game ends (CR 730.1a: the main game
+        -- outlasts a subgame).
         leftRef <- IORef.newIORef Map.empty
         -- The request pending, and the seats asked concession questions
         -- just before it (Command.concessionRun).
@@ -293,32 +295,36 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- A seat conceding where that decides the game ends it at once.
             concedeAs :: PlayerId.PlayerId -> IO a
             concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap seat))
-            -- A game dealt here asks a seat leaving at a priority its
-            -- concession question again (Command.rewinding), and each
-            -- asked after it, the replies kept since, its own among them,
-            -- taken back for those made then ('departing').
-            rewinds = case start of
-              MkDealt {} -> True
-              MkBranched {} -> False
+            -- Leaving at a priority, a seat is asked its concession question
+            -- again, and each asked after it (Command.rewinding), the replies
+            -- kept since, its own among them, taken back for those made then
+            -- ('departing'); at any other question, it leaves there, which is
+            -- kept as a step of its own.
             leaveNow seat = do
+              (run, _) <- IORef.readIORef runRef
+              case dropWhile (/= seat) run of
+                [] -> keepStep (Link.MkLeft seat)
+                since -> Monad.replicateM_ (Foldable.length since) retract
+              leaveAgain seat
+            leaveAgain seat = do
               -- Its clock stops, an exchange given up answering nothing.
               at <- Clock.getMonotonicTime
               IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
               leaves seat
-              (run, _) <- IORef.readIORef runRef
-              Monad.replicateM_ (Foldable.length (dropWhile (/= seat) run)) retract
               Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap seat))
-            -- A seat conceding while `request` is pending leaves at once
-            -- where that decides the game or the game rewinds at a
-            -- priority, else not (False).
+            -- A seat conceding while `request` is pending leaves at once, but
+            -- at a concession's own question (False), or before the game
+            -- begins: asked then who plays first, it leaves the next seat to
+            -- choose (Game.starter), and the game at its first question.
             concedeAt request seat
               | Web.Question.decisive request = concedeAs seat
-              | rewinds && Web.Question.atPriority request = leaveNow seat
+              | Web.Question.leavable request = leaveNow seat
+              | Maybe.isNothing (Request.view request) && seat == Question.seat (Request.question request) && count > 2 = leaveNow seat
               | otherwise = pure False
             -- The seat leaving the game the last prompt was asked in.
             leaves seat = IORef.readIORef depthRef >>= \depth -> IORef.modifyIORef' leftRef (Map.insert seat depth)
             -- A seat conceding while another decides, likewise, else
-            -- leaving at its next concession question; once only.
+            -- leaving at the next question it can (`before`); once only.
             concedeHeard seat = do
               already <- Map.member seat <$> IORef.readIORef leftRef
               Monad.unless already $ do
@@ -340,6 +346,14 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     IORef.writeIORef depthRef (Protocol.depthOf asked)
                     IORef.modifyIORef' leftRef (Map.filter (<= Protocol.depthOf asked))
                     arriving
+                    -- A seat that left here before the game was picked up
+                    -- leaves again; one that conceded since leaves now.
+                    left <- IORef.readIORef leftRef
+                    live <- Foldable.null <$> IORef.readIORef storedRef
+                    Monad.when (maybe False Web.Question.leavable (Protocol.requestFor asked)) $
+                      if live
+                        then Foldable.for_ (Foldable.find (\seat -> Map.lookup seat left == Just (Protocol.depthOf asked)) (Engine.Game.stillPlaying (Asked.game asked))) leaveNow
+                        else leftBefore
                     -- The page given its turn at every prompt, whoever
                     -- answers it, judged against this one.
                     breathe,
@@ -359,18 +373,28 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                       Monad.when (Foldable.null left) (announce others wired change),
                   Observer.after = \asked answer -> Game.underneath (IORef.modifyIORef' shortcutRef (Change.repeating asked answer))
                 }
+            -- A seat leaving where the next step of the game being made
+            -- again says one did.
+            leftBefore = do
+              due <- Link.nextLeft . snd . Link.handovers <$> IORef.readIORef storedRef
+              Foldable.for_ (fst due) $ \seat -> do
+                -- The seats handed over ahead of it first.
+                Monad.void playing
+                IORef.writeIORef storedRef (snd due)
+                leaveAgain seat
             -- Out of time in a game of three or more or a subgame,
             -- likewise.
-            expire seat request = Monad.when (rewinds && Web.Question.atPriority request && not (Web.Question.decisive request)) (leaveNow seat)
-            -- A seat that left, or leaves at its next concession question,
-            -- answers it yes, off its clock; a guest, whose concession is
-            -- heard at once, is asked it over no channel.
+            expire seat request = Monad.unless (Web.Question.decisive request) (Monad.void (concedeAt request seat))
+            -- A seat that left, asked its concession question again, answers
+            -- it yes, off its clock; a guest, whose concession is heard at
+            -- once, is asked it over no channel.
             departing live request = do
               left <- IORef.readIORef leftRef
               remotes <- Seating.remote <$> seatedNow
               let question = Request.question request
                   seat = Question.seat question
                   concession = Question.kind question == Text.pack "Concede"
+              Monad.when (Maybe.isNothing (Request.view request)) leftBefore
               case () of
                 _
                   | concession && Map.member seat left -> pure (Just (Right (R.Text (Text.pack "Concedes"))))
@@ -384,11 +408,10 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     now <- seatedNow
                     Monad.unless (Set.member seat (Seating.here now)) (Exception.Extra.throw Unseated.MkUnseated)
                     pure left
-               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (concedeAt request)) request
+               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (Monad.void . concedeAt request)) request
             -- The page stays live while another browser's seat decides,
             -- and while the engine works; a guest conceding at its own
-            -- question leaves at once where it can, else at its next
-            -- concession question, its pass read.
+            -- question leaves at once.
             remoteConceded request seat = Nothing <$ (concedeAt request seat >>= \left -> Monad.unless left (leaves seat))
             -- Who answers is read at each request: the seat's exchange over
             -- the link it has then, which reads its channel, else the page.
@@ -486,7 +509,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- A seat out of time, or conceding where that decides the
             -- game, ends it as it left.
             early = Monad.mplus (fmap (\seat -> (seat, Text.pack "ran out of time")) (Web.Clock.out (Seat.clocks finished))) (fmap (\seat -> (seat, Text.pack "conceded")) conceded)
-            leaving naming reader = fmap (\(seat, why) -> Ending.leftEarly naming count why seat reader) early
+            leaving naming reader = fmap (\(seat, why) -> Ending.leftEarly naming why (if seat == Command.idOf 1 then Command.idOf 2 else Command.idOf 1) seat reader) early
             said naming reader = maybe (either (\reason -> [Text.pack "The game stopped: " <> stopped reason <> Text.pack "."]) (\(result, gs) -> Wording.result naming reader result : Wording.departures naming reader gs) outcome) snd (leaving naming reader)
             -- A remote seat's exchange ends only when its channel closes.
             stopped reason = if not (Map.null (Seating.remote final)) && reason == Text.pack "end of input" then Text.pack "a player's connection closed" else reason
@@ -566,10 +589,9 @@ keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatR
 -- person plays (Web.Question.handsOver). A card tapped shows its text through
 -- `catalog`, and the home screen is through `leave`, given the board the
 -- question shows. Each tap made while the board was only watched is handled as
--- then (heedTaps). A concession that leaves at once where it can
--- (Web.Question.MkConceded) goes to `concede`, and answers nothing where it
--- did, else passes.
-exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
+-- then (heedTaps). A concession (Web.Question.MkConceded) goes to `concede`,
+-- the question left unanswered.
+exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> Protocol.Exchange IO
 exchange catalog page seatRef leave concede request =
   let -- The taps made while the seat watched, handled as then (Seat.heed).
       heedWatched = Browser.flush page >>= heedTaps catalog page seatRef leave concede
@@ -587,7 +609,7 @@ exchange catalog page seatRef leave concede request =
         let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held catalog pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
         let asked = Question.seat (Request.question pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state) (Seat.yieldsOf asked state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
         (event, value) <- Browser.next page
@@ -621,21 +643,20 @@ exchange catalog page seatRef leave concede request =
               Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
               case e of
                 Web.Question.MkSkip stop -> IORef.modifyIORef' seatRef $ \s -> s {Seat.skipping = Map.insert asked stop (Seat.skipping s)}
+                Web.Question.MkYielding seat kept -> IORef.modifyIORef' seatRef (Seat.yields seat kept)
                 _ -> pure ()
-              Monad.when (e == Web.Question.MkConcede) . IORef.modifyIORef' seatRef $ \s -> s {Seat.conceding = Set.insert asked (Seat.conceding s)}
               pure (Just answered)
             Web.Question.MkConceded -> do
-              left <- concedeAtOnce seatRef concede asked
-              -- Not left at once: passes, conceding at its next concession
-              -- question; one that may not pass (CR 733.2c) acts first.
-              case Web.Question.passIndex pending of
-                _ | left -> pure Nothing
-                Nothing -> asking pending {Request.problem = Just (Text.pack "You will concede once you have done something here.")} picked Nothing focus typed
-                Just i -> pure (Just (R.Number i))
+              concedeAtOnce seatRef concede asked
+              -- A guest's, which the host is told: it says what comes next
+              -- (Browser.heeding), and nothing here is answered meanwhile.
+              Browser.display page (message [Text.pack "You concede\x2026"])
+              Monad.forever (Browser.next page)
             -- A pick made from the card's sheet leaves the sheet open.
             Web.Question.MkPicking now -> do
               case e of
                 Web.Question.MkLevel l -> IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l}
+                Web.Question.MkYielding seat kept -> IORef.modifyIORef' seatRef (Seat.yields seat kept)
                 _ -> pure ()
               asking pending now (if isToggle e then reading else Nothing) (focusAfter e focus) (if e == Web.Question.MkFilter then value else typed)
             Web.Question.MkRefused problem -> asking pending {Request.problem = Just problem} picked Nothing focus typed
@@ -663,7 +684,9 @@ exchange catalog page seatRef leave concede request =
                 | Maybe.isNothing auto = Map.delete seat
                 | kind == Text.pack "ChooseManaSource" = Map.insert seat request
                 | otherwise = id
-          IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state)}
+          -- Asked anything, the seat is still in this game: one it conceded was
+          -- a subgame (CR 730.1a).
+          IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state), Seat.conceding = Set.delete seat (Seat.conceding state)}
           let -- The board as it stands, while the seat is not asked: redrawn only
               -- when what it shows changed, not at every pass of priority, and
               -- only while the screen faces the seat, or one the same person plays,
@@ -680,8 +703,7 @@ exchange catalog page seatRef leave concede request =
                     IORef.writeIORef seatRef now {Seat.watched = Just seen}
                     Browser.display page (fmap Screen.MkQuestion board)
                 pure (Just reply)
-              conceded = if Set.member seat (Seat.conceding state) && kind == Text.pack "Concede" then Just (R.Text (Text.pack "Concedes")) else Nothing
-          case (Monad.mplus conceded (Web.Question.automatic (Seat.level state) request), auto, skipped) of
+          case (Seat.automatic request state, auto, skipped) of
             (Just reply, _, _) -> watch reply
             (_, Just reply, _) -> watch reply
             (_, _, Just reply) -> watch reply
@@ -711,7 +733,7 @@ exchange catalog page seatRef leave concede request =
 askingPrinted :: Browser.Page Screen.Event -> (Web.Question.Event -> Screen.Event) -> [Web.Question.Event] -> IO ()
 askingPrinted page wrapped events = Monad.when (Foldable.any Web.Question.showsPrinted events) (Browser.askPrinted page (wrapped Web.Question.MkPrintedTexts))
 
--- | Seat `seat` conceding at once where it can (Web.Question.MkConceded),
+-- | Seat `seat` conceding (Web.Question.MkConceded),
 -- kept among those that conceded, then given to `concede`.
 concedeAtOnce :: IORef.IORef Seat.Seat -> (PlayerId.PlayerId -> IO a) -> PlayerId.PlayerId -> IO a
 concedeAtOnce seatRef concede seat = do
@@ -769,9 +791,8 @@ onlooking catalog page (change, held) relevelled leave =
 -- the seat the screen faces sees (Seat.current), `deciders` naming the seats
 -- the game waits on. A card tapped there shows its text through `catalog`, kept
 -- as the screen last drawn's (Seat.reread), an auto-pass level tapped is kept,
--- the menu leaves for the home screen through `leave`, and a concession is kept
--- for that seat's next concession question (exchange) and given to `concede` at
--- once.
+-- the menu leaves for the home screen through `leave`, and a concession is
+-- given to `concede` at once.
 watcher :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
 watcher catalog page seatRef leave concede deciders =
   let draw = do

@@ -29,6 +29,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -497,6 +498,7 @@ manaProduced effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects _ -> Nothing
@@ -715,6 +717,7 @@ playerChoice effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects _ -> Nothing
@@ -826,7 +829,9 @@ settles effect = case effect of
   Effect.RerollStoredResults _ -> Nothing
   Effect.ChooseCardName _ -> Nothing
   Effect.ChooseQuality choice -> case ChooseQuality.quality choice of
-    ChosenQuality.Colors range _ among -> Just (Settled.Colors range among)
+    ChosenQuality.Colors range _ among CardSelection.ByChoice -> Just (Settled.Colors range among)
+    -- CR 701.9b: nobody can count on a color drawn at random.
+    ChosenQuality.Colors _ _ _ CardSelection.AtRandom -> Nothing
     -- No mana addition in the pool reads a quality of these.
     ChosenQuality.Subtype {} -> Nothing
     ChosenQuality.CardType {} -> Nothing
@@ -944,6 +949,7 @@ settles effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects payload -> Just (Settled.Objects (BindObjects.slot payload) (BindObjects.objects payload) False)
@@ -1205,7 +1211,7 @@ movesLibraryCard effect = case effect of
     ConjureDestination.Library _ -> True
     ConjureDestination.Graveyard -> False
     ConjureDestination.Battlefield _ -> False
-    ConjureDestination.Exile -> False
+    ConjureDestination.Exile _ -> False
   Effect.CreateCopy {} -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False
@@ -1236,6 +1242,7 @@ movesLibraryCard effect = case effect of
   Effect.RemovePlayerCounters {} -> False
   Effect.PayAny _ -> False
   Effect.ChooseNumber _ -> False
+  Effect.ChooseCounterKind _ -> False
   Effect.BindAmount _ -> False
   Effect.BindPlayers _ -> False
   Effect.BindObjects _ -> False

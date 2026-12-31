@@ -20,10 +20,10 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.TeamId as Codec.TeamId
+import qualified Parun.Extra.Eq as Eq
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
@@ -110,26 +110,13 @@ verdictOf told outcome = case outcome of
   Right (Result.TeamWon team, gs) -> maybe (MkTeamWonBy team) (\seat -> if Teams.teamOf (GameSettings.teams (MatchScope.settings (GameState.match gs))) seat == Just team then MkWon else MkLost) told
   Right (Result.Drawn, _) -> MkDrawn
 
--- | How a game ended for `told`, of so many seats, or for no seat in
--- particular, as seat `leaver` left it before it was over, for the reason
--- `why` gives (a clock run out, Parun.Web.Clock; a concession that decides
--- the game, Parun.Web.Question.decisive): lost for that seat, won for the
--- other of two, and stopped for the rest; and what is said of it, a won or
--- lost game's result first, as `said` holds it.
-leftEarly :: Naming.Naming -> Natural.Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
-leftEarly naming count why leaver told =
-  let others = do
-        n <- [1 .. count]
-        let p = Command.idOf n
-        Monad.guard (p /= leaver)
-        pure p
-      left = Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."
-      stopped = Text.pack "The game stopped: " <> left
-   in case others of
-        [winner] -> (maybe (MkWonBy (pure winner)) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won (pure winner)), left])
-        _
-          | told == Just leaver -> (MkLost, [Wording.acts naming told leaver "loses" <> Text.pack ".", stopped])
-          | otherwise -> (MkStopped, [stopped])
+-- | How a game of two ended for `told`, or for no seat in particular, as seat
+-- `leaver` left it to `winner` before it was over, for the reason `why` gives (a
+-- clock run out, Parun.Web.Clock; a concession, Parun.Web.Question.decisive);
+-- and what is said of it, its result first.
+leftEarly :: Naming.Naming -> Text.Text -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
+leftEarly naming why winner leaver told =
+  (maybe (MkWonBy (pure winner)) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won (pure winner)), Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."])
 
 -- | How a game the page played came out.
 data Played
@@ -162,20 +149,23 @@ data Ending = MkEnding
 -- turn changed since the last sample, so the trail ends on the turn last
 -- seen though no life changed in it.
 sampled :: Natural.Natural -> [(PlayerId.PlayerId, Integer)] -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]) -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
-sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' |> (turn, now)
+sampled turn now trail' =
+  let sample = Eq.whole (turn, now)
+   in seq sample (if Seq.lookup (Seq.length trail' - 1) trail' == Just sample then trail' else trail' |> sample)
 
--- | What a page has seen of a game, from the views its seats were shown.
+-- | What a page has seen of a game, from the views its seats were shown. Held
+-- for the whole game, so it is strict, and holds on to no view ('see').
 data Seen = MkSeen
   { -- | How far each seat has read each game's log (Log.unseen), and under
     -- Nothing one watching with no seat.
-    marks :: Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural),
+    marks :: !(Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) Log.Mark),
     -- | The entries each has read so far, oldest first.
-    logged :: Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry),
+    logged :: !(Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry)),
     -- | Each seat's life whenever it or the turn changed (sampled).
-    sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]),
+    sampledLives :: !(Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])),
     -- | Those whose log tells the news to come next in the line it ends on, a
     -- shortcut's (Change.MkRepeated); never sent, that news coming first.
-    summed :: Set.Set (Maybe PlayerId.PlayerId)
+    summed :: !(Set.Set (Maybe PlayerId.PlayerId))
   }
   deriving (Eq, Show)
 
@@ -206,14 +196,15 @@ moved from to seen =
 
 -- | What was seen, with the entries of the view its seat has not read yet
 -- logged for that seat, unless its log sums them up already, and each seat's
--- life sampled. A view read again is no news, though its turn is told again.
+-- life sampled, each read from the view at once, since a view holds the game it
+-- is of. A view read again is no news, though its turn is told again.
 see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
 see naming shown seen =
   let (marks', unread) = Log.unseen naming (marks seen) shown
       now = fmap (\s -> (SeatView.player s, SeatView.life s)) (PlayerView.seats shown)
       seat = PlayerView.viewer shown
-      news = if Set.member seat (summed seen) then [] else unread
-   in MkSeen marks' (Map.alter (Just . flip Log.appended news . Maybe.fromMaybe Seq.empty) seat (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen)) (if Foldable.all Log.isTurn unread then summed seen else Set.delete seat (summed seen))
+      news = if Set.member seat (summed seen) then [] else Eq.whole unread
+   in MkSeen (Eq.whole marks') (Map.alter (Just . flip Log.appended news . Maybe.fromMaybe Seq.empty) seat (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen)) (if Foldable.all Log.isTurn unread then summed seen else Set.delete seat (summed seen))
 
 -- | What was seen, with this change of who plays a seat logged for `seat`,
 -- or for one watching with no seat, the seats called as `naming` names them;
@@ -349,7 +340,7 @@ view naming series between kept ending =
                Element.el "h2" [] [] [Element.string (maybe "Game log" (\seat -> "Game log, as " <> Text.unpack (Wording.player naming seat) <> " saw it") (Monad.guard (shared ending) >> viewer ending))],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) True (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Whether to leave a match under way, which gives it up.

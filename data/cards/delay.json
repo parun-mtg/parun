@@ -26,7 +26,7 @@
                     "type": "Counter",
                     "value": {
                       "instead": {
-                        "slot": "delayed",
+                        "slot": "exiled",
                         "zone": "Exile"
                       },
                       "ref": {
@@ -47,7 +47,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "delayed"
+                        "value": "exiled"
                       }
                     }
                   },
@@ -73,7 +73,7 @@
                               "value": "Suspend"
                             }
                           },
-                          "slot": "delayed"
+                          "slot": "exiled"
                         }
                       }
                     }

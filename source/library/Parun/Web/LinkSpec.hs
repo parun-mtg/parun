@@ -17,8 +17,10 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key.Type
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Question as Question
@@ -52,7 +54,7 @@ spec s =
                     Link.MkStart Viewpoint.Everything Ending.unseen Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty Nothing False []) Nothing,
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen Nothing,
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, (2, 40))), ((Nothing, 0), (1, (1, 7)))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
@@ -71,7 +73,7 @@ spec s =
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [] 1 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 50 (Just (PlayerId.MkPlayerId 1, 2))),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen) Nothing,
-                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters."), Log.MkDeed (Log.MkResolution (ObjectId.MkObjectId 7)) (Text.pack "Player 1's Shock") [Log.MkEvent Log.MkMajor (Text.pack "Shock deals 2 damage to you.")], Log.MkDeed (Log.MkCombatDamage (EventGroup.MkEventGroup 9)) (Text.pack "Combat damage") []]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []) Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []) Nothing,
@@ -88,7 +90,7 @@ spec s =
                     Link.MkRefused [Text.pack "3 Shock, and the match started with 4"],
                     Link.MkLeaves
                   ]
-            Spec.assertEq s (fmap (Link.decode build . Link.encode build) (messages <> between)) (fmap Right (messages <> between))
+            Spec.assertEq s (fmap (Link.decode . Link.encode build) (messages <> between)) (fmap Right (messages <> between))
 
           Spec.it s "tells a guest the match's score and their own list, and neither the host's list nor a deck's name" $ do
             let build = Text.pack "b"
@@ -97,13 +99,13 @@ spec s =
                 sent = fmap (Link.encode build) [Link.MkStart Viewpoint.Public Ending.unseen (Just match), Link.MkSideboards match (Just (named "20 Forest\n", named "19 Forest\n")), Link.MkSideboarded (named "20 Forest\n")]
                 doctored = Text.pack "{\"type\":\"sideboarded\",\"build\":\"b\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
             Spec.assertEqWith s "no name and no list of the host's" (filter (\line -> Foldable.any (\word -> Text.isInfixOf (Text.pack word) line) ["Secret", "Island"]) sent) []
-            Spec.assertEqWith s "none read" (Link.decode build doctored) (Right (Link.MkSideboarded (Text.pack "20 Forest\n")))
+            Spec.assertEqWith s "none read" (Link.decode doctored) (Right (Link.MkSideboarded (Text.pack "20 Forest\n")))
 
           Spec.it s "sends and reads a guest's list without its name" $ do
             let sent = Link.encode (Text.pack "b") (Link.MkHello Nothing (Just (Text.pack "Name: Secret Brew\n20 Forest\n")))
                 doctored = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
             Spec.assertBool s (not (Text.isInfixOf (Text.pack "Secret") sent)) "none sent"
-            Spec.assertEqWith s "none read" (Link.decode (Text.pack "b") doctored) (Right (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))))
+            Spec.assertEqWith s "none read" (Link.decode doctored) (Right (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))))
 
           Spec.it s "carries a seat's name only if it is on the list, sending or reading, from either side" $ do
             let build = Text.pack "b"
@@ -112,13 +114,13 @@ spec s =
                 guestNamed, hostNamed :: [Text.Text] -> [Maybe Text.Text]
                 guestNamed =
                   fmap
-                    ( \line -> case Link.decode build line of
+                    ( \line -> case Link.decode line of
                         Right (Link.MkHello name _) -> name
                         _ -> Just (Text.pack "unread")
                     )
                 hostNamed =
                   fmap
-                    ( \line -> case Link.decode build line of
+                    ( \line -> case Link.decode line of
                         Right (Link.MkMatchup [p] _) -> Link.who p
                         _ -> Just (Text.pack "unread")
                     )
@@ -141,12 +143,25 @@ spec s =
             Spec.assertEqWith s "asked" (Identity.runIdentity (Link.guest local (Link.MkAsk request banks))) (Link.MkReply (Link.MkAnswer (R.Number 300)))
             Spec.assertEqWith s "deciding" (Identity.runIdentity (Link.guest local (Link.MkDeciding (PlayerId.MkPlayerId 0) PlayerViewSpec.testView 1 banks))) (Link.MkWaitingOn (PlayerId.MkPlayerId 0) PlayerViewSpec.testView 1 banks)
 
+        Spec.describe s "drift" $ do
+          Spec.it s "names the page running the older version, by its numbers and not its digits" $ do
+            let said ours theirs = Link.drift (Text.pack ours) (Link.encode (Text.pack theirs) Link.MkConcede)
+                older whose ours theirs = Just (Text.pack (whose <> " runs an older version of Parun (this page " <> ours <> ", the other " <> theirs <> "), so the game may go wrong. Reload that page to update it."))
+            Spec.assertEqWith s "theirs" (said "0.2026.12.10/a.wasm" "0.2026.12.9/b.wasm") (older "The other player's page" "0.2026.12.10" "0.2026.12.9")
+            Spec.assertEqWith s "this one" (said "0.2026.12.9/b.wasm" "0.2026.12.10/a.wasm") (older "This page" "0.2026.12.9" "0.2026.12.10")
+            Spec.assertEqWith s "a build from before they named a version" (said "0.2026.12.9/b.wasm" "parun-0123456789abcdef.wasm") (older "The other player's page" "0.2026.12.9" "unknown")
+            Spec.assertEqWith s "the same version" (said "0.2026.12.9/b.wasm" "0.2026.12.9/a.wasm") (Just (Text.pack "The other player's page runs another build of this version of Parun, so the game may go wrong."))
+
+          Spec.it s "says nothing of this build, or of a line that names none" $ do
+            Spec.assertEqWith s "this build" (Link.drift (Text.pack "0.1/a.wasm") (Link.encode (Text.pack "0.1/a.wasm") Link.MkConcede)) Nothing
+            Spec.assertEqWith s "no build" (Link.drift (Text.pack "0.1/a.wasm") (Text.pack "{}")) Nothing
+
         Spec.describe s "decode" $ do
-          Spec.it s "refuses a message from another build" $ do
-            Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.decode (Text.pack "new") (Link.encode (Text.pack "old") (Link.MkReady True [])))) "refused"
+          Spec.it s "reads a message from another build" $ do
+            Spec.assertEq s (Link.decode (Link.encode (Text.pack "0.2026.12.30/old.wasm") (Link.MkReady True []))) (Right (Link.MkReady True []))
 
           Spec.it s "refuses a type it does not know" $ do
-            Spec.assertEq s (Link.decode (Text.pack "b") (Text.pack "{\"type\":\"shout\",\"build\":\"b\"}")) (Left (Text.pack "not a message: shout"))
+            Spec.assertEq s (Link.decode (Text.pack "{\"type\":\"shout\",\"build\":\"b\"}")) (Left (Text.pack "not a message: shout"))
 
         Spec.describe s "saved" $ do
           Spec.it s "reads back a kept game, each bot's level and style by its slot, its options, its clock, a reply added as a line with the time banks then" $ do
@@ -186,17 +201,17 @@ spec s =
                 let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just series) Nothing)) Map.empty steps Nothing
                 Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
 
-          Spec.it s "reads back a seat handed to a bot, and to someone new, in its place between the replies" $ do
+          Spec.it s "reads back a seat handed to a bot, and to someone new, and one leaving, in its place between the replies" $ do
             let build = Text.pack "b"
                 game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), (Link.MkLeft (PlayerId.MkPlayerId 2), Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
                 taken :: Maybe Name.Name -> (Link.Step, Link.Banks)
                 taken name = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkPerson name), Map.empty)
                 handover :: (Link.Step, Link.Banks)
                 handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkBot (Difficulty.MkHard, Persona.MkBalanced)), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
             Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
             let steps = fmap fst (Link.steps game)
-            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 3 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
+            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 4 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
             -- page.js keeps a handover's line, by this start, where a reply is
             -- taken back.
             Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep handover) && Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep (taken Nothing))) "the line's start"
@@ -229,15 +244,14 @@ spec s =
                 named name = Link.MkChanged (Change.MkSpectator 1 name Change.MkLeft)
                 sent = Link.encode build (named (Just (Text.pack "Zoe")))
             Spec.assertEqWith s "as sent" (Link.encode build (named (Just (Text.pack "Mallory")))) (Link.encode build (named Nothing))
-            Spec.assertEqWith s "as read" (Link.decode build (Text.replace (Text.pack "Zoe") (Text.pack "Mallory") sent)) (Right (named Nothing))
+            Spec.assertEqWith s "as read" (Link.decode (Text.replace (Text.pack "Zoe") (Text.pack "Mallory") sent)) (Right (named Nothing))
 
           Spec.it s "reads a change off its line as news, and no other line, a guest's question given up for each of those" $ do
             let build = Text.pack "b"
                 change = Change.MkHostSees Viewpoint.EverySeat
                 others = [Link.MkMatchup [] [], Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen Nothing, Link.MkConcede]
-            Spec.assertEqWith s "the change" (Link.newsIn build (Link.encode build (Link.MkChanged change))) (Just change)
-            Spec.assertEqWith s "no other" (fmap (Link.newsIn build . Link.encode build) others) [Nothing, Nothing, Nothing]
-            Spec.assertEqWith s "nor another build's" (Link.newsIn (Text.pack "new") (Link.encode build (Link.MkChanged change))) Nothing
+            Spec.assertEqWith s "the change" (Link.newsIn (Link.encode build (Link.MkChanged change))) (Just change)
+            Spec.assertEqWith s "no other" (fmap (Link.newsIn . Link.encode build) others) [Nothing, Nothing, Nothing]
 
           Spec.it s "fills each seat invited by the default bot once uninvited, keeping every other" $ do
             let game = Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 0)) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkFilledByInvite), (PlayerId.MkPlayerId 2, Link.MkFilledByGoldfish)]) [] Nothing

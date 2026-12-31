@@ -11,10 +11,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.FromReference as FromReference
 
 -- | A bare object keyed by the record's field names. The amount is omitted where
--- the filter names none, Parun.Codec.TargetSlot's posture for its own amount.
+-- the filter names none, Parun.Codec.TargetSlot's posture for its own amount,
+-- and the set where the pick is over every set.
 codec :: Codec.Codec FromReference.FromReference
 codec =
   Fields.object $
     FromReference.MkFromReference
       <$> Fields.required "filter" (Filter.codec Keyword.codec) FromReference.filter
       <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FromReference.amount
+      <*> Fields.defaulted "set" Nothing (Common.maybe Common.text) FromReference.set

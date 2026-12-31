@@ -11,7 +11,9 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
+import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.EqSpec as EqSpec
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
@@ -27,6 +29,8 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Ending as Ending
@@ -36,6 +40,28 @@ import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
+import qualified Parun.Web.Yields as Yields
+
+-- | That a page's state, held for the whole game, holds on to no view it was
+-- shown: each is read as it comes.
+readingSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
+readingSpec s = Spec.describe s "Parun.Web.Seat" . Spec.describe s "witness" $ do
+  let shown = PlayerViewSpec.testView
+      seat = Seat.newSeat (Naming.MkNaming (Map.singleton (PlayerId.MkPlayerId 1) (Text.pack "Maya"))) (Just (PlayerId.MkPlayerId 0)) Ending.unseen Stops.standard
+      reads' :: (Stack.HasCallStack) => String -> PlayerView.PlayerView -> IO ()
+      reads' part view = EqSpec.reaches (Seat.witness view seat) >>= \evaluated -> Spec.assertBool s evaluated part
+  Spec.it s "keeps each request it is asked at once" $ do
+    -- Read past those kept before, as no screen may ask for them.
+    evaluated <- EqSpec.reaches (Seat.keepAsked (Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 0) Text.empty R.Null Nothing Nothing) Nothing 0) seat {Seat.latest = EqSpec.unread})
+    Spec.assertBool s evaluated "the requests before"
+  Spec.it s "carries what was typed on to the next request's screen at once" $ do
+    let request = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 0) Text.empty R.Null Nothing Nothing) Nothing EqSpec.unread
+    evaluated <- EqSpec.reaches (Web.Question.replaced (Just request) request Web.Question.blank)
+    Spec.assertBool s evaluated "whether it is asked again"
+  Spec.it s "reads each seat's life at once" $
+    reads' "life" shown {PlayerView.seats = fmap (\x -> x {SeatView.life = EqSpec.unread}) (PlayerView.seats shown)}
+  Spec.it s "reads each entry of the log at once" $
+    reads' "the entry" shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame (PlayerId.MkPlayerId EqSpec.unread))]}
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Seat" $ do
@@ -178,6 +204,13 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "closed" (Seat.readOn Printed.MkComing catalog request after) Nothing
       Spec.assertEqWith s "level" (Seat.level after) Stops.auto
       Spec.assertEqWith s "watched" (Seat.watched after) Nothing
+
+    Spec.it s "keeps what a seat always passes for, each seat's its own, until it leaves" $ do
+      let yields = Map.singleton (Yields.MkYield Set.empty (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability)) (Text.pack "An ability")
+          (after, _) = Seat.heed Printed.MkComing catalog [Web.Question.MkYielding you yields] asked {Seat.watched = Just shown}
+      Spec.assertEqWith s "kept" (fmap (\seat -> Seat.yieldsOf seat after) [you, them]) [yields, Map.empty]
+      Spec.assertEqWith s "watched" (Seat.watched after) Nothing
+      Spec.assertEqWith s "left" (Seat.yieldsOf you (Seat.left you after)) Map.empty
 
     Spec.it s "switches the open sheet's view and redraws the board, closing it forgetting the view" $ do
       let choices events = Seat.readOn Printed.MkComing catalog request (fst (Seat.heed Printed.MkComing catalog events asked)) >>= Web.Card.choice

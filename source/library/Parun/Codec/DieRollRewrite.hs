@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "ExtraIgnoring" IgnoredRoll.codec DieRollRewrite.ExtraIgnoring (\x -> case x of DieRollRewrite.ExtraIgnoring y -> Just y; _ -> Nothing),
+      Arm.nullary "EachTwice" DieRollRewrite.EachTwice,
       Arm.nullary "FlipCoinInstead" DieRollRewrite.FlipCoinInstead
     ]
 
 tagOf :: DieRollRewrite.DieRollRewrite -> String
 tagOf x = case x of
   DieRollRewrite.ExtraIgnoring {} -> "ExtraIgnoring"
+  DieRollRewrite.EachTwice -> "EachTwice"
   DieRollRewrite.FlipCoinInstead -> "FlipCoinInstead"

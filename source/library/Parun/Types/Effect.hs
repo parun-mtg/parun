@@ -26,6 +26,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -102,6 +103,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.Planeswalk as Planeswalk
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -319,6 +321,8 @@ data Effect card ability
     PayAny PayAny.PayAny
   | -- | CR 107.1c / 608.2d: choose or randomize a number from zero to the payload's bound.
     ChooseNumber ChooseNumber.ChooseNumber
+  | -- | CR 608.2d: a player chooses one of these kinds of counter, bound for a later instruction.
+    ChooseCounterKind ChooseCounterKind.ChooseCounterKind
   | -- | CR 608.2h: bind the quantity's value, determined once.
     BindAmount BindAmount.BindAmount
   | -- | CR 608.2c: bind the players the PlayerRef names.
@@ -427,8 +431,8 @@ data Effect card ability
     ItBecomes Daytime.Daytime
   | -- | CR 702.55a: exile the object named, haunting the creature the slot names.
     ExileHaunting ExileHaunting.ExileHaunting
-  | -- | CR 730.1 / 730.1b: play a subgame and bind its winner into this slot; nothing for a draw.
-    PlaySubgame SlotName.SlotName
+  | -- | CR 730.1 / 730.1b: play a subgame and bind its winner.
+    PlaySubgame PlaySubgame.PlaySubgame
   | -- | CR 608.2d: the controller chooses a player in scope, not a target, unasked at one.
     ChoosePlayer ChoosePlayer.ChoosePlayer
   | -- | ChoosePlayer with the decision replaced by randomness, unasked at one candidate.

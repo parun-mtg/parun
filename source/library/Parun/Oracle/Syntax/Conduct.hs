@@ -170,7 +170,7 @@ doing =
 
 -- | "A player loses the game" (CR 104.3).
 losing :: Grammar TriggerCondition.TriggerCondition
-losing = Grammar.choice (fmap (\(who, relation) -> befalling [(who <> " loses the game", TriggerCondition.PlayerLosesGame (PlayerRef.Relative relation))]) Subject.players)
+losing = Grammar.choice (fmap (\(who, player) -> befalling [(who <> " loses the game", TriggerCondition.PlayerLosesGame player)]) (("enchanted player", PlayerRef.PlayerHostOfBound Target.selfSlot) : fmap (fmap PlayerRef.Relative) Subject.players))
 
 -- | "A spell or ability an opponent controls causes a land to be put into your
 -- graveyard from the battlefield": an event with a cause.
@@ -354,6 +354,7 @@ casting =
               alone "a Doctor spell or creature spell with doctor's companion" [Filter.Or [Filter.HasSubtype Subtype.Doctor, Filter.And [creature, Filter.HasKeyword Keyword.DoctorsCompanion]]],
               alone "an Equipment spell or a spell that targets a creature you control" [Filter.Or [Filter.HasSubtype Subtype.Equipment, Filter.TargetsMatching (Filter.And [Subject.battlefield, creature, Subject.yours])]],
               Grammar.exactly "you cast a spell other than your first spell each turn" (with (cast Subject.yours) {SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
+              Grammar.exactly "you cast a spell during your turn other than your first spell that turn" (with (cast Subject.yours) {SpellCast.scope = mine, SpellCast.while = Just (Subject.least (Quantity.SpellsCast (SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Relative PlayerRelation.You, SpellTally.turn = WhichTurn.ThisTurn})) 2)}),
               Befalling.befalling (Grammar.exactly "an opponent casts an instant spell other than the first instant spell that player casts each turn" (with (cast (Filter.And [Subject.theirs, Filter.HasCardType CardType.Instant])) {SpellCast.ordinal = Just 2, SpellCast.comparison = Comparison.AtLeast})),
               Befalling.befalling (Grammar.exactly "another player casts a spell from anywhere other than their hand" (with (cast (Filter.And [Filter.Not Subject.yours, afar])))),
               Befalling.befalling (Grammar.exactly "enchanted player casts a spell other than the first spell they cast each turn" (with (cast enchanteds) {SpellCast.while = Just (Subject.least (Quantity.Count (Count.MkCount (Scope.Type.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) enchanteds Aggregation.Members)) 2)})),

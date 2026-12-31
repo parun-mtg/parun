@@ -34,8 +34,8 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Stops as Stops
 
--- | The game as seat `seat`, over `channel`, data channel `link`, to the host of
--- this `build`, each seat called as `called` names the match-up's. Each request
+-- | The game as seat `seat`, over `channel`, data channel `link`, to the host,
+-- each seat called as `called` names the match-up's. Each request
 -- is answered on the page at the auto-pass level kept in `levelRef`, given up
 -- should the host say anything first but a change (the game ended as the seat's
 -- time ran out, say); a card tapped shows its text through `catalog`, the home
@@ -46,32 +46,29 @@ import qualified Parun.Web.Stops as Stops
 -- it. Answers how it came out. Once the channel closes, `rejoin` connects it
 -- anew, and the game goes on as the host asks again; it stops where `rejoin`
 -- does not connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> IORef.IORef Stops.Stops -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page catalog levelRef build channel link rejoin called seat seen placesRef matchRef leave = do
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> IORef.IORef Stops.Stops -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page catalog levelRef channel link rejoin called seat seen placesRef matchRef leave = do
   naming <- called <$> IORef.readIORef placesRef
   match <- IORef.readIORef matchRef
   seatRef <- IORef.newIORef . (\s -> s {Seat.series = match}) . Seat.newSeat naming (Just seat) seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
-    let -- A concession is the host's to take the seat out with, at once
-        -- where the game it hosts can (Command.rewinding).
+    let -- A concession is the host's to take the seat out with at once
+        -- (Command.rewinding).
         concede _ = Link.send channel Link.MkConcede
-        -- One the guest's own question asks passes too, which the host
-        -- reads where the seat cannot leave yet.
-        conceded asked = False <$ concede asked
         -- The clocks as the host says they read, the seat's own running
         -- until it answers.
         clocked deciding banks = Clock.getMonotonicTime >>= \at -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.heard at deciding banks})
         -- A change logged, on a question's screen at once, the question going
         -- on (Link.newsIn).
-        news line = case Link.newsIn build line of
+        news line = case Link.newsIn line of
           Nothing -> pure False
           Just change -> True <$ (noted [change] >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts))
         local banks request = do
           IORef.writeIORef decidingRef Nothing
           clocked seat banks
-          answered <- Browser.heeding page link news (Hotseat.exchange catalog page seatRef leave conceded request)
+          answered <- Browser.heeding page link news (Hotseat.exchange catalog page seatRef leave concede request)
           at <- Clock.getMonotonicTime
           IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
           pure (Monad.join answered)

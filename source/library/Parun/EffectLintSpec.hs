@@ -329,6 +329,7 @@ import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -558,7 +559,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> False
   Quantity.Type.ChosenColorsItIs -> False
   Quantity.Type.ChosenSubtypes -> False
-  Quantity.Type.ChosenNumber _ -> False
+  Quantity.Type.ChosenNumber {} -> False
   Quantity.Type.NotedNumber _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
@@ -1351,6 +1352,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ _ -> False
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
+  PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
@@ -1435,6 +1437,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ _ -> False
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
+  PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
@@ -1977,13 +1980,17 @@ effectObjectRefs effect =
         Effect.RemovePlayerCounters {} -> []
         Effect.PayAny {} -> []
         Effect.ChooseNumber {} -> []
+        Effect.ChooseCounterKind {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
         -- choice and Hew the Entwood's "any number" are two.
         Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
-        Effect.Tap tap -> read_ [Tap.ref tap]
+        -- The scenario
+        -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks
+        -- reaches SeveralPermanents.
+        Effect.Tap tap -> [([SeveralPermanents], Tap.ref tap)]
         -- The scenario
         -- mist-of-stagnation-untaps-a-permanent-per-graveyard-card-the-upkeep-player-chooses
         -- reaches SeveralPermanents.
@@ -2060,8 +2067,8 @@ effectObjectRefs effect =
         Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> read_ [ref]
         Effect.Ante (Ante.MkAnte _ ref _) -> read_ [ref]
         -- Proficient Pyrodancer's "a nonland permanent you own" and Scampire's "a
-        -- creature card in your graveyard".
-        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _) -> [(CardInGraveyard : permanentQuestions, ref)]
+        -- creature card in your graveyard"; what a sticker is moved off is a READ.
+        Effect.PutSticker (PutSticker.MkPutSticker _ ref _ _ _ _ _ from) -> (CardInGraveyard : permanentQuestions, ref) : read_ (Maybe.maybeToList from)
         Effect.SetOwner (SetOwner.MkSetOwner _ ref) -> read_ [ref]
         Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> read_ [one, other]
         -- No ObjectRef at all: the opcode names a library.
@@ -2134,6 +2141,8 @@ strayAllOf effect =
         Effect.PutCounters {} -> False
         -- Slots.objectRefObjects names every object of each ref (Lim-Dûl's Cohort).
         Effect.Prohibit {} -> False
+        -- The same, all phasing out in one event (Dream Fighter).
+        Effect.PhaseOut {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -2341,7 +2350,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
   -- A conjure of a card by name asks the reference for it, and one it lacks
   -- conjures nothing.
   Spec.it s "every card a conjure names is in the pool" $ do
@@ -2356,6 +2365,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
     Spec.assertBool s (not (Foldable.null asked)) "no card conjures one by name"
     Spec.assertEqWith s "conjured, but no pool card" (filter (not . Foldable.null . snd) (fmap (fmap (filter (\name -> Set.notMember name known))) asked)) []
+  -- A reference pick from a set the printing table lacks finds nothing.
+  Spec.it s "every set a reference pick names is in the printing table" $ do
+    let picks :: Effect.Effect card ability -> [FromReference.FromReference]
+        picks effect = case effect of
+          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> [from]
+          Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
+            NamedCopySource.Unchosen _ -> []
+            NamedCopySource.AtRandom from -> [from]
+            NamedCopySource.SameManaCostAs _ from -> [from]
+          Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.AtRandom from <- BecomeCopy.original x -> [from]
+          _ -> []
+        table = PrintingTable.printings (Registry.printings registry)
+        sets = Maybe.mapMaybe FromReference.set . picks
+        unknown = filter (\code -> Map.notMember code table) . sets
+        named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
+    Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
+    Spec.assertEqWith s "a set the table lacks" (named unknown) []
+    -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
+    Spec.assertEqWith s "a typo offends" (fmap (unknown . doctored) ["ECX", "ecl", "ECL"]) [[Text.pack "ECX"], [Text.pack "ecl"], []]
   -- Unprinted: several cards picked by choice from a spellbook, picked for the
   -- battlefield, or picked from the card reference. Resolve.Arms.Objects.conjure
   -- draws only a spellbook's random cards apart (Giant Secrets); a draft
@@ -2366,7 +2396,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Conjure x | Conjure.quantity x /= Conjure.defaultQuantity -> case Conjure.cards x of
             ConjureCards.Written written -> Foldable.length written > 1 && (onBattlefield (Conjure.destination x) || (Conjure.selection x == CardSelection.ByChoice && not (Conjure.drafted x)))
             ConjureCards.Duplicate _ -> False
-            ConjureCards.Reference _ -> True
+            -- A name alone leaves nothing to pick (Boneyard Aberration).
+            ConjureCards.Reference from -> case FromReference.filter from of
+              Filter.Type.HasName _ -> onBattlefield (Conjure.destination x)
+              _ -> True
           _ -> False
         onBattlefield destination = case destination of
           ConjureDestination.Battlefield _ -> True
@@ -2378,7 +2411,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         spellbook = ConjureCards.Written (() NonEmpty.:| [()])
     Spec.assertBool s (several (doctored spellbook CardSelection.ByChoice ConjureDestination.Hand)) "two cards of your choice offend"
     Spec.assertBool s (several (doctored spellbook CardSelection.AtRandom (ConjureDestination.Battlefield ConjureEntry.defaultValue))) "two onto the battlefield offend"
-    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
+    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
     Spec.assertBool s (not (several (doctored spellbook CardSelection.AtRandom ConjureDestination.Hand))) "two random spellbook cards do not"
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
@@ -3206,7 +3239,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement, a prohibition, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement, a prohibition, a phase-out, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3268,7 +3301,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [True, True, True, True]
     -- "The battlefield questions are allowed everywhere": accepted under
     -- Transform, MoveToZone and Untap (Teferi, Hero of Dominaria), rejected under
-    -- Reveal, which allows other questions, and under Tap, a read.
+    -- Reveal and Tap, which allow other questions.
     Spec.assertEqWith
       s
       "the battlefield subset is allowed by transform, move and untap and by neither other site"
@@ -3292,10 +3325,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
     Spec.assertEqWith s "a copy allows one card from among them, one chosen among, one permanent, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours, onePermanent, anyNumber])) [True, True, False, True, True, False, False, True]
-    -- An exact count other than one: a move's test (Split the Party) and an
-    -- untap's (Mist of Stagnation) reach it.
+    -- An exact count other than one: a move's test (Split the Party), a tap's
+    -- (Saji's Torrent) and an untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Untap exactlyTwo]) [False, True, False]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap exactlyTwo]) [False, True, False, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)
@@ -4126,16 +4159,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (defines (Modification.SwitchPowerToughness :: Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)))) "the lint sees a modification no token definition writes"
     Spec.assertEqWith s "a Create's rider defines only a chosen colour and creature type" (fmap (S.nameOf . Printing.card) offenders) []
   -- Effect.CreateCopy carries the SAME EntryRiders record Create and MoveToZone
-  -- do, but Parun.Engine.Resolve's arm reads only `counters`, `tapped`,
-  -- `attacking`, `blocking` and `attachedTo` (CR 122.6, 110.5b, 508.4, 509.4,
-  -- 303.4f). This is the fence for every other field.
+  -- do, but Parun.Engine.Resolve's arm reads only `counters`, `countersOf`,
+  -- `tapped`, `attacking`, `blocking` and `attachedTo` (CR 122.6, 110.5b, 508.4,
+  -- 509.4, 303.4f). This is the fence for every other field.
   --
   -- Each of the rest is inert rather than merely unwired: `under` by CR 111.2,
   -- `transformed` and `faceDown` because a token is not a card (CR 111.1) and
   -- copy rules decide a copy token's face (CR 707.8a), and `exiledFaceDown`
   -- because a token is created onto the battlefield.
-  Spec.it s "no CreateCopy carries an entry rider but counters, tapped, attacking, blocking and attachedTo" $ do
-    let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
+  Spec.it s "no CreateCopy carries an entry rider but counters, countersOf, tapped, attacking, blocking and attachedTo" $ do
+    let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.countersOf = EntryRiders.countersOf riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
         offends effect = case effect of
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> not (bare riders)
           _ -> False
@@ -4147,7 +4180,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- this would pass whatever the arm read. Littjara Mirrorlake is the card that
     -- prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any counters . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a copy token with counters on it"
-    Spec.assertEqWith s "a copy token reads only counters, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a copy token reads only counters, countersOf, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a meld rider other than CR 110.5b's tap state and CR 508.4's
   -- attacking (Mishra, Claimed by Gix's "It enters tapped and attacking"), which
   -- are all Parun.Engine.Resolve's Meld arm reads.
@@ -4423,7 +4456,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any engineOnlyOffends (CardSpec.cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
     let toTheLeft replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern ->
-            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
+            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
@@ -6490,8 +6523,6 @@ standingSourceReaders =
     -- No counter is removed from a source that has left, so "if you can't"
     -- holds.
     <> ["Cocoon"]
-    -- A count of exactly none, which a departed source meets.
-    <> ["Erg Raiders"]
     -- CR 701.54e: a creature off the battlefield is no Ring-bearer, as Sauron's
     -- ruling has it.
     <> ["Frodo, Adventurous Hobbit", "Sauron, the Necromancer"]
@@ -6769,7 +6800,7 @@ namesOneSeat player = case player of
   -- CR 726.3 / 727.3: at most one seat.
   PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
-  PlayerRef.Neighbor _ -> True
+  PlayerRef.Neighbor _ _ -> True
   -- A SET -- any number of players may have lost.
   PlayerRef.LostTheGame -> False
   -- Several parts, so several seats.

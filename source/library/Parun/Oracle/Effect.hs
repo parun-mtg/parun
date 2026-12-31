@@ -453,6 +453,7 @@ steps context cs = case cs of
       not (OrElse.villainous o),
       OrElse.selection o == CardSelection.ByChoice,
       OrElse.count o == 1,
+      not (OrElse.drafted o),
       Maybe.isNothing (OrElse.forEach o),
       o' == o {OrElse.siblings = Set.singleton i},
       Clause.optionality c == Clause.optionality d,
@@ -1627,6 +1628,7 @@ effect context e = case e of
   Effect.RemovePlayerCounters {} -> []
   Effect.PayAny {} -> []
   Effect.ChooseNumber {} -> []
+  Effect.ChooseCounterKind {} -> []
   Effect.BindAmount {} -> []
   Effect.BindPlayers {} -> []
   Effect.BindObjects {} -> []

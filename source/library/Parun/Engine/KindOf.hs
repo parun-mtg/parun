@@ -79,6 +79,7 @@ promptKindOf prompt = case prompt of
     CounterKindFor.AnotherOnPlayer _ -> PromptKind.ChooseAnotherCounter
     CounterKindFor.PlacedOn _ -> PromptKind.ChoosePlacedCounter
     CounterKindFor.CopiedBy _ -> PromptKind.ChooseCopiedCounter
+    CounterKindFor.NamedFor _ -> PromptKind.ChooseNamedCounter
   Prompt.ChooseMovedCounters {} -> PromptKind.ChooseMovedCounters
   Prompt.ChooseStoredRerolls {} -> PromptKind.ChooseStoredRerolls
   Prompt.ChooseMovedCountersAtLeastOne {} -> PromptKind.ChooseMovedCountersAtLeastOne

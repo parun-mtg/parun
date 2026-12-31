@@ -33,6 +33,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Clock as Clock
@@ -81,7 +82,6 @@ import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
-import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
@@ -267,7 +267,7 @@ game report client send stored kept watchers breathe playing prior registry sett
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   let count = Natural.length decks
       numbers = NonEmpty.zipWith const (NonEmpty.iterate (+ 1) 1) decks
-      ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw (untilBots playing send) (idOf chooser) (fmap idOf among))
+      ask chooser among = Exception.handle (\(Leaving.MkLeaving _) -> pure (Left ())) . fmap (Right . fmap ((+ 1) . PlayerId.unwrap)) $ Protocol.playOrDraw (untilBots playing send) (idOf chooser) (fmap idOf among)
   (starter, generator) <- State.runStateT (Game.starter report ask numbers playing) (Generator.fromKey seed)
   let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
       record = saved registry (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders (starter >>= fmap idOf . snd)
@@ -286,12 +286,15 @@ game report client send stored kept watchers breathe playing prior registry sett
           interrupted e@(Exception.ExceptionWithContext _ inner) = case inner of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
             _ -> Exception.rethrowIO e
+          leftAt gs depth pid = IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
+          noted :: Asked.Asked GameState.GameState r -> PlayerId.PlayerId -> IO ()
+          noted asked = leftAt (Asked.game asked) (Protocol.depthOf asked)
           conceded (Conceded.MkConceded n) = do
             let pid = PlayerId.MkPlayerId n
             asked <- IORef.readIORef pending
-            Foldable.for_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
+            Foldable.for_ asked $ \(gs, depth) -> leftAt gs depth pid
             pure (Left (Text.pack "conceded"))
-      outcome <- Exception.catches (Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup) [Exception.Handler interrupted, Exception.Handler conceded]
+      outcome <- Exception.catches (Game.run (rewinding noted leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup) [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries
       pure (outcome, record matchup timeline)
 
@@ -315,7 +318,7 @@ branch send stored kept watchers breathe playing prior registry goal scenario at
       stop = min (Natural.length (Scenario.timeline scenario)) at
       decided gs = Maybe.isJust (goal >>= \x -> Puzzle.judge x Puzzle.solver gs)
       conceded (Conceded.MkConceded _) = pure (Left (Text.pack "conceded"))
-  outcome <- Exception.catch (Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop decided onward scenario)) conceded
+  outcome <- Exception.catch (Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (playCatching leavingIO) (Game.reference reference) stop decided onward scenario)) conceded
   pure $ case outcome of
     Left reason -> Left reason
     Right (Left failure) -> Left (Text.pack "the scenario failed before the position: " <> Scenario.Runner.render failure)
@@ -324,30 +327,27 @@ branch send stored kept watchers breathe playing prior registry goal scenario at
       | otherwise -> Left (Text.pack "the game ran out of steps")
 
 -- | Each prompt answered once, but for a seat leaving, which `catchLeaving`
--- catches (Leaving.MkLeaving in IO): asked again the concession question asked of it
--- just before (Engine.priorityDecision asks every still-playing seat's right
--- before each priority), in the main game or a subgame (CR 730.1a), whose
--- program is the main game's suspended (Engine.playSubgame), the game
--- standing still since, so leaving then is leaving as it was asked. A seat
--- leaving with no such question just before stops play.
-rewinding :: (Monad m) => (forall b. m b -> (PlayerId.PlayerId -> m b) -> m b) -> Driver.Fold (Game.Play m)
-rewinding catchLeaving = Program.foldProgramResuming conceding (playCatching catchLeaving) (const (Game.stop (Text.pack "a player left the game at no concession question")))
-
--- | The seat a concession question asks, at any depth, which 'rewinding'
--- can ask again.
-conceding :: Asked.Asked g r -> Maybe PlayerId.PlayerId
-conceding asked = case Asked.prompt asked of
-  Prompt.Concede pid -> Just pid
-  _ -> Nothing
+-- catches (Leaving.MkLeaving in IO). At a priority, it is asked again the
+-- concession question asked of it just before (Engine.priorityDecision asks
+-- every still-playing seat's right before each priority), in the main game or a
+-- subgame (CR 730.1a), whose program is the main game's suspended
+-- (Engine.playSubgame), the game standing still since, so leaving then is
+-- leaving as it was asked. At any other question a seat answers it leaves there
+-- (Restart.leaving), `noted` told. Leaving at one of chance stops play.
+rewinding :: (Monad m) => (forall r. Asked.Asked GameState.GameState r -> PlayerId.PlayerId -> m ()) -> (forall b. m b -> (PlayerId.PlayerId -> m b) -> m b) -> Driver.Fold (Game.Play m)
+rewinding noted catchLeaving = Program.foldProgramResuming Restart.conceding (\pid asked again -> Restart.leaving pid asked again <$ Game.underneath (noted asked pid)) (playCatching catchLeaving) (const (Game.stop (Text.pack "a player left the game at a question of chance")))
 
 -- | `run` moved on by the prompt `asked`: the seats asked concession
 -- questions one after another, in order, up to the prompt
 -- pending, and whether one other than those follows them. Leaving at that
 -- prompt, a seat is asked its own again ('rewinding'), and each after it.
 concessionRun :: Asked.Asked g r -> ([PlayerId.PlayerId], Bool) -> ([PlayerId.PlayerId], Bool)
-concessionRun asked (run, closed) = case conceding asked of
-  Just pid -> (if closed then [pid] else run <> [pid], False)
-  Nothing -> (if closed then [] else run, True)
+concessionRun asked (run, closed) =
+  let now = case Restart.conceding asked of
+        Just pid -> if closed then [pid] else run <> [pid]
+        Nothing -> if closed then [] else run
+   in -- Evaluated at each prompt: put off, it would hold one run for each.
+      seq now (now, Maybe.isNothing (Restart.conceding asked))
 
 -- | A seat leaving caught in play, the generator as the play started.
 playCatching :: (forall c. m c -> (PlayerId.PlayerId -> m c) -> m c) -> Game.Play m b -> (PlayerId.PlayerId -> Game.Play m b) -> Game.Play m b

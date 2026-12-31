@@ -81,6 +81,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Saga as Saga
@@ -1383,7 +1384,7 @@ performSettleHanding = do
 -- holds from there to the settle's end; the CR 603.8 scan reads it where
 -- `readsLike` holds up to the scan.
 settlePasses :: Game.Type.Game (Bool, Shortcut.Handed)
-settlePasses = do
+settlePasses = Restart.from $ do
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
   -- a name grant's whole reference.
   learnReferenceNames
@@ -1746,8 +1747,19 @@ nextWindow marker = do
             Just True -> Just <$> openPriorityWindow
             Just False -> endCurrentStep >> nextWindow marker
 
+-- CR 104.3a / 800.4a: a player left while this decision had a question no
+-- narrower scope takes up again: priority is its holder's still, or passes to
+-- the next player in turn order if it was they who left, the pass count
+-- restarting (docs/decisions/whether-a-concession-restarts-the-pass-count.md).
+regranted :: LoopTrail.LoopTrail -> Game.Type.Game (PriorityWindow.PriorityWindow, Shortcut.Handed)
+regranted trail = do
+  holder <- State.gets priorityHolder
+  playing <- State.gets (Maybe.fromMaybe holder . TurnRegisters.priority . GameState.turn)
+  next <- State.gets (\gs -> if Foldable.elem playing (Game.stillPlaying gs) then playing else passPriorityFrom gs {GameState.turn = (GameState.turn gs) {TurnRegisters.passed = Set.empty}} playing)
+  (,) (PriorityWindow.Open trail) <$> grantAfterSettle Set.empty next
+
 unrecordedDecision :: Maybe Shortcut.Moment -> Shortcut.Deciding
-unrecordedDecision now handed trail = do
+unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
   -- CR 104.4b, checked HERE as well as at playGame's loop head: a
   -- resolution cycle repeats inside one priority round and never reaches it.
   Departure.checkMandatoryLoop
@@ -1989,7 +2001,7 @@ unrecordedDecision now handed trail = do
                         Action.Type.Play oid mName -> do
                           -- CR 116.2a: the special action, made under a
                           -- CR 601.3 permission (Cast.playLand).
-                          Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         Action.Type.Cast oid name facing -> do
                           -- CR 611.2a's spend of the permission is
@@ -2021,77 +2033,77 @@ unrecordedDecision now handed trail = do
                         -- (Event.takingSpecialAction), its player retaining
                         -- priority (CR 116.3).
                         Action.Type.TurnFaceUp oid procedure -> do
-                          Event.takingSpecialAction $ FaceDown.turnFaceUp performManaAbility p procedure oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ FaceDown.turnFaceUp performManaAbility p procedure oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2m / 709.5e. What CR 709.5h's trigger sees is
                         -- the DESIGNATION, which the settle gathers like any
                         -- other.
                         Action.Type.Unlock oid half -> do
-                          Event.takingSpecialAction $ Room.unlock performManaAbility p oid half
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Room.unlock performManaAbility p oid half
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2e. Through the CR 701.9a funnel rather than a
                         -- zone move, so an ability that triggers on a discard
                         -- sees it. Ordinary and NOT ToPayCyclingCost, CR
                         -- 702.29c's cause being a cycling ability's cost.
                         Action.Type.DiscardFromHand oid -> do
-                          Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2k / 702.170b.
                         Action.Type.Plot oid cost -> do
-                          Event.takingSpecialAction $ Plot.plot performManaAbility p oid cost
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Plot.plot performManaAbility p oid cost
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2h / 702.143b.
                         Action.Type.Foretell oid -> do
-                          Event.takingSpecialAction $ Foretell.foretell performManaAbility p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Foretell.foretell performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2f / 702.62a.
                         Action.Type.Suspend oid -> do
-                          Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2g / 702.139a. Takes no object: Player.companion
                         -- names the card, a card outside the game having no
                         -- object to name it with (CR 400.11).
                         Action.Type.PutCompanionIntoHand -> do
-                          Event.takingSpecialAction $ Companion.take performManaAbility p
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Companion.take performManaAbility p
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2i / 901.9.
                         Action.Type.RollPlanarDie -> do
-                          Event.takingSpecialAction $ Planechase.roll performManaAbility p
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Planechase.roll performManaAbility p
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- Pippa, Duchess of Dice's ruling: no stack, and
                         -- the player keeps priority (Parun.Engine.Action's
                         -- shownDieRerolls).
                         Action.Type.RerollShownDie stated die -> do
-                          Resolve.rerollShownDieWith playSubgame p stated die
+                          Restart.forPlayer p () $ Resolve.rerollShownDieWith playSubgame p stated die
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2j / 702.106c.
                         Action.Type.TurnConspiracyFaceUp oid -> do
-                          Event.takingSpecialAction $ Conspiracy.turnFaceUp p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Conspiracy.turnFaceUp p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c: ending an effect. CR 613.1's next
                         -- projection is what makes the ending visible; nothing
                         -- is undone.
                         Action.Type.EndEffect _ resolution -> do
-                          Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
+                          Restart.forPlayer p () . Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c: a payment that leaves the offer in place.
                         Action.Type.MakeLaterPayment _ createdAt -> do
-                          Event.takingSpecialAction $ do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
                             Foldable.for_ paid (Resolve.runLaterPayment playSubgame)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 307.5: Talon Gates' special action, its
                         -- effects run without the stack.
                         Action.Type.PerformAsASorcery oid -> do
-                          Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do
-                          _ <- Event.takingSpecialAction (Cost.payLifeForMana performManaAbility p life mana)
+                          Restart.forPlayer p () . Monad.void $ Event.takingSpecialAction (Cost.payLifeForMana performManaAbility p life mana)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2d.
                         Action.Type.Ignore oid name -> do
-                          Event.takingSpecialAction $ Ignore.ignore performManaAbility p oid name
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Ignore.ignore performManaAbility p oid name
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 605.3a's first window. Cost.tapForMana is the same
                         -- activation CR 605.3a's other two windows take, so this arm
@@ -2126,7 +2138,7 @@ unrecordedDecision now handed trail = do
                           Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         Action.Type.Activate oid ability -> do
-                          completed <- Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
+                          completed <- Restart.forPlayer p Nothing $ Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                 else do
                   -- CR 800.4a (last sentence): `p` departed in the settle
@@ -2195,7 +2207,7 @@ offerConcessions p = do
 -- turn" runs on past it (Hope of Ghirapur's ruling) and CR 724.1b's pending
 -- control waits for a turn actually taken.
 handoffTurn :: Game.Type.Game ()
-handoffTurn = takeNextTurn
+handoffTurn = Restart.from takeNextTurn
 
 -- CR 500.7 / 103.1: the seat the ordinary turn order resumes from -- the active
 -- player, unless an extra turn is under way, when it is the seat that turn was
@@ -2686,16 +2698,16 @@ advance = do
 -- CR 807.4b: a Grand Melee game's turns run at once, so there it is one unit
 -- of one running turn (runMarkedUnit), and Driver.drive's budget counts units.
 runStep :: Game.Type.Game ()
-runStep = do
+runStep = Restart.untilDecided $ do
   markers <- State.gets GameState.turnMarkers
   if Foldable.null markers
     then enterStep >>= Foldable.traverse_ runStepThatBegan
-    else runMarkedUnit
+    else Restart.from runMarkedUnit
 
 -- Everything runStep does before a step begins: the step, unless a skip took
 -- it (CR 614.1b) and moved on.
 enterStep :: Game.Type.Game (Maybe Phase.Phase)
-enterStep = crossing $ do
+enterStep = Restart.from . crossing $ do
   -- The turn's first step -- its untap step, or the end step of a turn whose
   -- phases are reversed -- is the one reached before fileTurnBegan files the
   -- turn below.
@@ -2833,12 +2845,16 @@ skipWholePhase phase = do
 -- One event group (Event.simultaneously), whose control changes are sampled
 -- inside it: a "this turn" delayed trigger the sweep ends sees them, its
 -- duration ending in the same action (Expiry.dropAtCleanup).
+--
+-- Whether those effects end at all is read once, before any does (Staying
+-- Power; staying-power-keeps-this-turn-effects-until-it-leaves).
 cleanupSecondAction :: Game.Type.Game ()
 cleanupSecondAction = Event.simultaneously $ do
   State.modify' Damage.removeAllDamage
-  State.modify' Expiry.dropAtCleanup
+  lasting <- State.gets PlayerEffect.turnEffectsLast
+  State.modify' (Expiry.dropAtCleanupIf (not lasting))
   Monad.void Event.sampleControl
-  State.modify' Mana.endManaRetention
+  Monad.unless lasting (State.modify' Mana.endManaRetention)
 
 -- CR 614.1b / CR 500.11: THIS STEP is skipped, so nothing step-grain happens:
 -- no CR 603.2b record, no turn-based actions, no priority, no end-of-STEP
@@ -2920,7 +2936,7 @@ resumeTurnBasedAction = do
 -- Everything a step does before its priority window: Nothing if the game ended
 -- first, else whether the step grants priority (CR 117.3a).
 startStep :: Phase.Phase -> Game.Type.Game (Maybe Bool)
-startStep phase = crossing $ do
+startStep phase = Restart.from . crossing $ do
   -- CR 104.4b: a loop may run through turns or steps rather than the stack.
   State.modify' (\gs -> Game.overBookkeeping (LoopTally.stepBegan phase (Set.fromList (Game.allStacks gs))) gs)
   -- CR 603.2b: the step began. Recorded BEFORE the step's turn-based actions,
@@ -2979,7 +2995,7 @@ afterTurnBasedActions phase = do
   pure (if finished then Nothing else Just grants)
 
 endStep :: Phase.Phase -> Game.Type.Game ()
-endStep phase = do
+endStep phase = Restart.from $ do
   restarted <- State.gets GameState.restartSignal
   case restarted of
     -- CR 728.4: a restart replaced the game during this step's priority round.
@@ -3096,7 +3112,7 @@ playSubgame = do
     Trans.lift
       ( Program.mapProgram
           (Asked.under parent)
-          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction playSubgame) Set.empty >> playGame) sub0)
+          (State.runStateT (Setup.startGameFromCards (Resolve.performHandAction playSubgame) Set.empty >> firstTurn >> playGame) sub0)
       )
   -- CR 730.4a. BEFORE the funnel, and the order is load-bearing: applyCrossings
   -- files CR 608.2h last known information (Event.leaveTheGame) by projecting the
@@ -3119,7 +3135,14 @@ playSubgame = do
 performManaAbility :: ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility = Resolve.performManaAbility playSubgame
 
+-- CR 800.4k: a starting player who left before the first turn begins no turn.
+firstTurn :: Game.Type.Game ()
+firstTurn = do
+  gs <- State.get
+  Monad.when (Maybe.isNothing (GameState.result gs) && Foldable.null (filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))) handoffTurn
+
 playFrom :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Game.Type.Game Result.Result
 playFrom matchup = do
   Setup.newGame (Resolve.performHandAction playSubgame) matchup
+  firstTurn
   playGame

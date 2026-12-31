@@ -156,12 +156,16 @@ moved e = case e of
 -- whether the player is you.
 actions :: (String -> String -> String) -> PlayerRef.PlayerRef -> [Grammar Effect]
 actions verb who = do
-  scope <- foldMap pure (whose who)
+  -- No scope is that of an owner, who exiles a card of their own choice all the
+  -- same.
+  (scoped, scope) <- case who of
+    PlayerRef.HolderOfBound Holder.Owner Hop.Itself _ -> [(False, ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))]
+    _ -> foldMap (pure . (,) True) (whose who)
   let their = if who == Reference.you then "your" else "their"
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles, detained, emptied, partly, disposes, banishes :: Grammar Effect
+      reveals, randomly, described, exiles, blindly, detained, emptied, partly, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
         exposing True $
@@ -203,6 +207,9 @@ actions verb who = do
       -- CR 701.24a.
       shuffled = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hidden scope Nothing NonEmpty.:| [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}]), ShuffleIntoLibrary.slot = Nothing}
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
+      -- "Exiles a card at random from their hand".
+      blindly =
+        Grammar.exactly (verb "exile" "exiles" <> "a card at random from " <> hand) (moving Zone.Exile Nothing (random 1))
       exiles =
         Grammar.embed
           (\((n, f), down) -> hidden_ down (moving Zone.Exile Nothing (picked f n)))
@@ -219,22 +226,25 @@ actions verb who = do
         Grammar.partial
           (\((), down) -> Just (hidden_ down (moving Zone.Exile Nothing whole)))
           (\e -> case e of Effect.MoveToZone m | hidden_ (EntryRiders.exiledFaceDown (MoveToZone.riders m)) (moving Zone.Exile Nothing whole) == e -> Just ((), EntryRiders.exiledFaceDown (MoveToZone.riders m)); _ -> Nothing)
-          (Grammar.both (Grammar.word (verb "exile" "exiles" <> "all cards from " <> hand)) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
+          (Grammar.both (Grammar.choice [Grammar.word (verb "exile" "exiles" <> "all cards from " <> hand), Scope.rarely (Grammar.word (verb "exile" "exiles" <> "all the cards from " <> hand))]) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
       hidden_ down e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = down}}
         _ -> e
       single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
-  [ reveals,
-    randomly,
-    Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
-    described,
-    Move.exiling (Reference.forgetting (Grammar.choice [exiles, emptied])),
-    Reference.forgetting detained,
-    partly,
-    Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
-    Reference.forgetting disposes
-    ]
-    <> (if who == Reference.you then [] else [Reference.forgetting banishes])
+  if scoped
+    then
+      [ reveals,
+        randomly,
+        Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
+        described,
+        Move.exiling (Reference.forgetting (Grammar.choice [exiles, blindly, emptied])),
+        Reference.forgetting detained,
+        partly,
+        Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
+        Reference.forgetting disposes
+      ]
+        <> (if who == Reference.you then [] else [Reference.forgetting banishes])
+    else [Move.exiling (Reference.forgetting (Grammar.choice [exiles, blindly]))]
 
 -- | "Discards all the cards in their hand, then draws that many cards" (CR
 -- 608.2h).
@@ -379,7 +389,7 @@ together =
       match es = case es of
         [_, Effect.Draw d] -> Just (Draw.quantity d)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "each player may discard their hand and draw " (Number.counted "card" "cards"))
+   in Grammar.embed make match (Grammar.before "each player may discard their hand and draw " (Grammar.choice [Number.counted "card" "cards", Grammar.before "cards equal to " Amount.amount]))
 
 -- | "You choose a nonland card from that player's graveyard or hand and exile
 -- it", the hand revealed before (CR 701.20a).

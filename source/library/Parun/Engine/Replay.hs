@@ -70,7 +70,7 @@ recording game =
   let go :: Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
       go program = case program of
         Program.Return (a, gs) -> Program.Return ((a, []), gs)
-        Program.Then asked k -> Program.Then asked (\answer -> fmap (\((a, rest), gs) -> ((a, encode (Asked.prompt asked) answer : rest), gs)) (go (k answer)))
+        Program.Then asked again k -> Program.Then asked (Program.rerun go again) (\answer -> fmap (\((a, rest), gs) -> ((a, encode (Asked.prompt asked) answer : rest), gs)) (go (k answer)))
    in State.StateT (go . State.runStateT game)
 
 -- | `recording`'s inverse: run `game` answering its questions from `answers`,
@@ -85,9 +85,9 @@ replayingRest answers game =
   let go :: [Response.Response] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
       go remaining program = case program of
         Program.Return (a, gs) -> Program.Return ((a, remaining), gs)
-        Program.Then asked k -> case remaining of
+        Program.Then asked again k -> case remaining of
           next : rest | Just answer <- decode (Asked.prompt asked) next -> go rest (k answer)
-          _ -> Program.Then asked (go [] . k)
+          _ -> Program.Then asked (Program.rerun (go []) again) (go [] . k)
    in State.StateT (go answers . State.runStateT game)
 
 -- Flatten an answer into the log.
@@ -161,6 +161,7 @@ encode p answer = case p of
     CounterKindFor.AnotherOnPlayer _ -> Response.ChoseAnotherPlayerCounter answer
     CounterKindFor.PlacedOn _ -> Response.ChosePlacedCounter answer
     CounterKindFor.CopiedBy _ -> Response.ChoseCopiedCounter answer
+    CounterKindFor.NamedFor _ -> Response.ChoseNamedCounter answer
   Prompt.ChooseMovedCounters {} -> Response.ChoseMovedCounters answer
   Prompt.ChooseStoredRerolls {} -> Response.ChoseStoredRerolls answer
   Prompt.ChooseMovedCountersAtLeastOne {} -> Response.ChoseMovedCountersAtLeastOne answer
@@ -487,6 +488,7 @@ decode p response = case p of
     (CounterKindFor.AnotherOnPlayer _, Response.ChoseAnotherPlayerCounter kind) -> Just kind
     (CounterKindFor.PlacedOn _, Response.ChosePlacedCounter kind) -> Just kind
     (CounterKindFor.CopiedBy _, Response.ChoseCopiedCounter kind) -> Just kind
+    (CounterKindFor.NamedFor _, Response.ChoseNamedCounter kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseMovedCounters {} -> case response of
     Response.ChoseMovedCounters counters -> Just counters

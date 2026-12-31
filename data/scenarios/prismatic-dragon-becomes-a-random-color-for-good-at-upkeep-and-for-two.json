@@ -1,0 +1,23 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Plains", "label": "s0"}, {"card": "Plains", "label": "s1"}, {"card": "Prismatic Dragon", "label": "d"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 701.9b, 105.3, 611.2a: Prismatic Dragon becomes a random color, replacing its last, indefinitely",
+  "note": "White until {2} draws blue, which outlasts the turn; its upkeep then draws green.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$d", "mana": ["$s0", "$s1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 5}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Colors", "object": "$d", "is": ["Blue"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Colors", "object": "$d", "is": ["Blue"]}}},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 5}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Colors", "object": "$d", "is": ["Green"]}}}
+  ]
+}

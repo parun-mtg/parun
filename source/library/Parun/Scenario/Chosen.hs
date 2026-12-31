@@ -142,6 +142,7 @@ chosen namer thing response =
         Response.ChoseAnotherPlayerCounter x -> word Codec.PlayerCounterKind.codec x
         Response.ChosePlacedCounter x -> counter x
         Response.ChoseCopiedCounter x -> counter x
+        Response.ChoseNamedCounter x -> counter x
         Response.ChoseMovedCounters x -> shares counter x
         Response.ChoseMovedCountersAtLeastOne x -> shares counter x
         Response.ChoseDistributedMovedCounters _ x -> kinds thing counter x

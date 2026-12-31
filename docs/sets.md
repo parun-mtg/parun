@@ -16,12 +16,17 @@ otherwise. Every other card of these sets is in the pool.
 | Legends (LEG) | Falling Star, a dexterity card |
 | Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
 | Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
+| Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
+| Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
+| Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |
+| Unsanctioned (UND), no list | Reading what no card data holds: Alexander Clamilton (printed lines) |
+| Unsanctioned (UND), no list | Until their issue lands: Bat-; Half-Squirrel, Half-; Humming-; Strutting Turkey; Surgeon General Commander (#16624); Abstract Iguanart, Squirrel Farm (#16625); Duh, Old Guard (#16626); Infinity Elemental (#16627); Sword of Dungeons & Dragons (#16628); B-I-N-G-O, Water Gun Balloon Game (#16629); AWOL; Look at Me, I'm the DCI (#16630); Look at Me, I'm R&D (#16631); Stet, Draconic Proofreader (#16632); Spirit of the Season; Syr Cadian, Knight Owl (#16633); B.O.B. (Bevy of Beebles) (#16634); Yet Another Aether Vortex (#16635); Underdome (#16636); Booster Tutor (#16504); Richard Garfield, Ph.D. (#16507) |
 | Black Lotus Unknown Planechase (OUNK) | Reading what a player wears, says, has done or is: Demo Tables, Explore the Local Scene, Game Knights Live, High Noon At Thunder Junction, LobbyCon, Multiversal Field Trip, New Player's Journey, Omega-Level Threat, Pin Collector's Booth, Pin Trading, Through the Wormhole |
 | Black Lotus Unknown Planechase (OUNK) | Art or taste: National Museum, The Art of Magic |
 | Black Lotus Unknown Planechase (OUNK) | Dexterity: Shrinking Plane, Windmill Farm |
 | Black Lotus Unknown Planechase (OUNK) | Reading what no card data holds: Clamilton Estate (printed lines), Multiversal High Council (universes), Secret Lair (foils), Fleem-for-All (a token with no published characteristics), The Big Aquarium (marine animals), Sorin's Remastered Manor (horror movie monsters) |
 | Black Lotus Unknown Planechase (OUNK) | Stroopwafel Cafe, whose Food is sacrificed from a library, which CR 701.21a doesn't allow |
-| Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); the six ranks, Captain through Navigator (#16509); Mad Labs (#16511) |
+| Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); the six ranks, Captain through Navigator (#16509) |
 | Secret Lair Showcase Planes (PSSC) | Imaginary Friends (#16507) |
 
 ## Unfiled leads

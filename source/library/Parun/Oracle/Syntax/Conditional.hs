@@ -37,6 +37,7 @@ import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
@@ -48,18 +49,25 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Create as Create
+import qualified Parun.Types.DamagePart as DamagePart
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerQuantity as PlayerQuantity
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
@@ -163,7 +171,28 @@ liningBoth g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.conditio
 
 -- | "Draw a card if you control an artifact", asked as this resolves.
 trailing :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x) && not (permits x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
+trailing = conditioned (Grammar.choice [Grammar.before " if " asked, excuse])
+
+-- | "Discard a card unless you control an artifact". Of what is done first and
+-- what "then" it says so of the last alone ('excusedLast').
+excused :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+excused g =
+  let joint = Text.isInfixOf (Text.pack ", then ")
+      single = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> not (joint (Text.dropEnd (Text.length rest) t))) (Grammar.parse g s t), Grammar.render = \s c -> filter (not . joint . fst) (Grammar.render g s c)}
+   in Grammar.mentioning " unless " (conditioned excuse single)
+
+-- | "Draw a card, then discard a card unless ~'s additional cost was paid", what
+-- is done first being the first grammar's.
+excusedLast :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+excusedLast first g =
+  Grammar.mentioning " unless " . Grammar.partial Just (Monad.mfilter ((== [False, True]) . fmap (Maybe.isJust . Clause.condition)) . Just) $
+    Sentence.two first (Grammar.before ", then " (excused g))
+
+excuse :: Grammar Condition.Type.Condition
+excuse = Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)
+
+conditioned :: Grammar Condition.Type.Condition -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+conditioned joined g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x) && not (permits x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) joined)
 
 -- | Whether it ends in leave to play cards, of which an "if" after it is part.
 permits :: Clause.Clause Card.Card Ability -> Bool
@@ -173,17 +202,17 @@ permits x = case List.unsnoc (Sentence.effects x) of
 
 -- | What is done where a condition fails, the condition, and what is done where
 -- it holds.
-type Branches = ([Effect], (Condition.Type.Condition, [Effect]))
+type Branches a = (a, (Condition.Type.Condition, a))
 
 -- | "A. If c, B instead", in sentences of the grammar given. Targets of its own
 -- the second has only where the condition is known as they are chosen (CR
 -- 601.2c). What the first would make neither the condition nor the second speaks
 -- of.
-replaced :: Grammar [Effect] -> Grammar Branches
+replaced :: Grammar [Effect] -> Grammar (Branches [Effect])
 replaced sentence =
-  let -- Announcing no target.
-      targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
-      other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.revised a])
+  let other a = Grammar.unbroken (Grammar.choice [sentence, Sentence.defining (Sentence.revised a), Scope.rarely (longer (take 1 a))])
+      -- "Create X of those tokens and you gain X life".
+      longer a = Grammar.partial (\(es, fs) -> Just (es <> fs)) (\es -> Monad.guard (Foldable.length es > 1) *> Just (splitAt 1 es)) (Grammar.both (Sentence.revised a) (Grammar.before " and " sentence))
       -- A new power and toughness alone leaves the rest of the first as it is
       -- said: "becomes an artifact creature with base power and toughness
       -- 4/3. If c, it has base power and toughness 1/1 instead".
@@ -193,13 +222,37 @@ replaced sentence =
         _ -> False
    in Grammar.admitting (const (not . partly)) $
         Grammar.choice
-          [ Sentence.against (Sentence.sealing sentence) (\a -> Grammar.before ". if " (Sentence.against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
-            Sentence.against (Sentence.sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
+          [ Sentence.against (Reference.stating id (Sentence.sealing sentence)) (\a -> Grammar.before ". if " (Sentence.against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
+            Sentence.against (Reference.stating id (Sentence.sealing sentence)) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
           ]
+
+-- | Words announcing no target.
+targetless :: Grammar a -> Grammar a
+targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
+
+-- | "Counter target spell unless its controller pays {2}. If c, counter that
+-- spell unless its controller pays {4} instead", given how what a player may pay
+-- for is said (CR 118.12a). What is done instead may have no price.
+repriced :: Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar (Branches (Clause.Clause Card.Card Ability))
+repriced unless sentence =
+  let free = Grammar.partial (Just . effected) uneffected sentence
+      other = Grammar.unbroken (Grammar.choice [unless, free])
+   in Sentence.against (Sentence.sealing unless) . const . targetless $
+        Grammar.choice
+          [ Grammar.both (Grammar.before ". if " (Grammar.after asked ", ")) (Grammar.choice [Grammar.after other " instead", Grammar.before "instead " other]),
+            Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (Grammar.before ". " (Grammar.after other " instead if ")) asked)
+          ]
+
+-- | Instructions as a clause of nothing else.
+effected :: [Effect] -> Clause.Clause Card.Card Ability
+effected = Sentence.clause Optionality.Mandatory Nothing
+
+uneffected :: Clause.Clause Card.Card Ability -> Maybe [Effect]
+uneffected x = let es = Sentence.effects x in Monad.guard (x == effected es) *> Just es
 
 -- | "If c, B. Otherwise, A", whose second part knows nothing of the first having
 -- been done. A card put one way or the other is 'parting'.
-forked :: Natural.Natural -> Grammar [Effect] -> Grammar Branches
+forked :: Natural.Natural -> Grammar [Effect] -> Grammar (Branches [Effect])
 forked place sentence =
   let ask = asks place
       asks at = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general at])
@@ -213,16 +266,23 @@ forked place sentence =
           (Sentence.undone first (Grammar.before ". if " (Grammar.both (Grammar.after (asks (place + 1)) ", ") sentence)))
    in Grammar.admitting (const (\(a, (c, _)) -> not (rehouses a && Maybe.isJust (Pile.opposite c)))) $
         Grammar.choice
-          [ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone first (Grammar.before ". otherwise, " sentence)),
+          [ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone (Reference.stating snd first) (Grammar.before ". otherwise, " sentence)),
             Grammar.mentioning ". if " (Scope.rarely denied)
           ]
 
 -- | Two parts as clauses, the condition worked out ahead of both where told to,
 -- for where the first to be done could change it (CR 608.2c).
-twice :: Bool -> (Branches -> [(Condition.Type.Condition, [Effect])]) -> ([(Condition.Type.Condition, [Effect])] -> Maybe Branches) -> Grammar Branches -> Grammar [Clause.Clause Card.Card Ability]
-twice bound arrange unarrange g =
-  let under (c, es) = (Sentence.clause Optionality.Mandatory Nothing es) {Clause.condition = Just c}
-      over x = Monad.mfilter ((== x) . under) (fmap (\c -> (c, Sentence.effects x)) (Clause.condition x))
+twice :: Bool -> (Branches (Clause.Clause Card.Card Ability) -> [(Condition.Type.Condition, Clause.Clause Card.Card Ability)]) -> ([(Condition.Type.Condition, Clause.Clause Card.Card Ability)] -> Maybe (Branches (Clause.Clause Card.Card Ability))) -> Grammar (Branches [Effect]) -> Grammar [Clause.Clause Card.Card Ability]
+twice bound arrange unarrange =
+  let clausal (a, (c, b)) = (effected a, (c, effected b))
+      plainly (a, (c, b)) = (,) <$> uneffected a <*> fmap ((,) c) (uneffected b)
+   in twiceOf bound arrange unarrange . Grammar.partial (Just . clausal) plainly
+
+-- | 'twice', of any clauses.
+twiceOf :: Bool -> (Branches (Clause.Clause Card.Card Ability) -> [(Condition.Type.Condition, Clause.Clause Card.Card Ability)]) -> ([(Condition.Type.Condition, Clause.Clause Card.Card Ability)] -> Maybe (Branches (Clause.Clause Card.Card Ability))) -> Grammar (Branches (Clause.Clause Card.Card Ability)) -> Grammar [Clause.Clause Card.Card Ability]
+twiceOf bound arrange unarrange g =
+  let under (c, x) = x {Clause.condition = Just c}
+      over x = fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)
       known = Grammar.partial (Just . fmap under . arrange) (traverse over Monad.>=> unarrange) g
       askedSlot = SlotName.MkSlotName (Text.pack "asked")
       againstSlot = SlotName.MkSlotName (Text.pack "against")
@@ -268,12 +328,19 @@ contradicting x y = case (Clause.condition x, Clause.condition y) of
 -- | 'replaced' as two clauses, the failing part first, or as three with the
 -- condition worked out ahead.
 instead :: Bool -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
-instead bound =
-  let arrange (a, (c, b)) = [(contrary c, a), (c, b)]
-      unarrange xs = case xs of
-        [(d, a), (c, b)] | Condition.opposes c d -> Just (a, (c, b))
-        _ -> Nothing
-   in Grammar.mentioning "instead" . twice bound arrange unarrange . replaced
+instead bound = Grammar.mentioning "instead" . twice bound failingFirst unfailingFirst . replaced
+
+-- | 'repriced' so.
+insteadPriced :: Bool -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+insteadPriced bound unless = Grammar.mentioning " unless " . Grammar.mentioning "instead" . twiceOf bound failingFirst unfailingFirst . repriced unless
+
+failingFirst :: Branches a -> [(Condition.Type.Condition, a)]
+failingFirst (a, (c, b)) = [(contrary c, a), (c, b)]
+
+unfailingFirst :: [(Condition.Type.Condition, a)] -> Maybe (Branches a)
+unfailingFirst xs = case xs of
+  [(d, a), (c, b)] | Condition.opposes c d -> Just (a, (c, b))
+  _ -> Nothing
 
 -- | 'forked' as two clauses, the failing part last, or as three with the
 -- condition worked out ahead.
@@ -329,9 +396,38 @@ exhumed sentence =
           )
           (Grammar.both (Grammar.both (Grammar.before "exile " (Grammar.choice (fmap from [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer]))) (Grammar.before ". if it was " (Grammar.after (Syntax.Cost.single Noun.Card) ", "))) sentence)
 
+-- | "You gain 2 life. Each opponent attacking that player does the same" (CR
+-- 508.6), of what is one player's to do.
+echoed :: Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+echoed told =
+  let -- The same, by whoever that is instead of you.
+      by who e = case e of
+        Effect.Draw d | Draw.player d == Reference.you -> Just (Effect.Draw d {Draw.player = who})
+        Effect.GainLife q | PlayerQuantity.player q == Reference.you -> Just (Effect.GainLife q {PlayerQuantity.player = who})
+        Effect.Create c | Create.creator c == Reference.you -> Just (Effect.Create c {Create.creator = who})
+        _ -> Nothing
+      make (c, slot) = do
+        es <- traverse (by (PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers PlayerRelation.Opponent slot))) (Sentence.effects c)
+        Monad.guard (c == Sentence.clause Optionality.Mandatory Nothing (Sentence.effects c))
+        Just [c, Sentence.clause Optionality.Mandatory Nothing es]
+      attacked e = case e of
+        Effect.Draw d -> among (Draw.player d)
+        Effect.GainLife q -> among (PlayerQuantity.player q)
+        Effect.Create c -> among (Create.creator c)
+        _ -> Nothing
+      among who = case who of PlayerRef.Attacking a -> Just (AttackingPlayers.attacked a); _ -> Nothing
+      match cs = case cs of
+        [a, b] -> (,) a <$> Maybe.listToMaybe (Maybe.mapMaybe attacked (Sentence.effects b))
+        _ -> Nothing
+   in Grammar.partial make (\cs -> Monad.mfilter ((== Just cs) . make) (match cs)) (Grammar.closed (Grammar.both told (Grammar.before ". each opponent attacking " Reference.thatPerson)) " does the same")
+
 -- | "If you do", of the clause at the place given.
 following :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
+following place = taking place . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
+
+-- | A clause for where the one at the place given was taken.
+taking :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+taking place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects)
 
 -- | "If you do, you may", of the clause at the place given.
 offering :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
@@ -366,6 +462,19 @@ done told after =
 -- nothing to ask of it: a card revealed, a quality chosen.
 merged :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 merged first second = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both first second))
+
+-- | "Any player may have ~ deal 5 damage to them. If no one does, target player
+-- draws three cards", the first at the place given (CR 608.2d).
+dared :: Natural.Natural -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+dared place sentence =
+  let anyone = Optionality.Optional (PlayerRef.Relative PlayerRelation.AnyPlayer) MayPass.AllSeatsFirst
+      dealt n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ObjectRef.InSlot Target.mayersSlot}}
+      offer =
+        Grammar.embed
+          (Sentence.clause anyone Nothing . pure . dealt)
+          (\c -> case Sentence.effects c of [Effect.DealDamage d] | [Quantity.Literal n] <- fmap DamagePart.quantity (Foldable.toList (DealDamage.parts d)) -> Just n; _ -> Nothing)
+          (Grammar.before ("any player may have " <> Reference.self <> " deal ") (Grammar.after Grammar.digits " damage to them"))
+   in Grammar.mentioning ". if no one does, " (Sentence.two offer (refusing place (Grammar.before ". if no one does, " sentence)))
 
 -- | "Target player mills two cards. If two cards that share a color were milled
 -- this way, repeat this process": what is done, again for as long as that is so of
@@ -406,14 +515,16 @@ unregenerated g =
           { Grammar.opens = Grammar.opens g,
             Grammar.parse = \s t -> do
               (cs, after, rest) <- Grammar.parse g s t
-              Monad.guard (all_ Regenerability.Regenerable cs)
+              Monad.guard (Foldable.any ((== Regenerability.Regenerable) . Destroy.regenerability) (destroyed cs))
               end <- Attempt.strip (Text.pack ". ") rest
               w <- Attempt.each (said after cs)
               left <- Attempt.strip w end
               pure (fmap (destroying Regenerability.CantBeRegenerated) cs, after, left),
             Grammar.render = \s cs -> do
               Monad.guard (all_ Regenerability.CantBeRegenerated cs)
-              let plain = fmap (destroying Regenerability.Regenerable) cs
+              -- Said of what is destroyed instead, where the first sentence said so of its
+              -- own.
+              plain <- fmap (destroying Regenerability.Regenerable) cs : (Monad.guard (Foldable.length (destroyed cs) == 2) *> fmap (\n -> zipWith (\k c -> if k == n then destroying Regenerability.Regenerable c else c) [0 :: Int ..] cs) [0 .. Foldable.length cs - 1])
               (t, after) <- Grammar.render g s plain
               w <- said s plain
               pure (t <> Text.pack ". " <> Text.toUpper (Text.take 1 w) <> Text.drop 1 w, after)

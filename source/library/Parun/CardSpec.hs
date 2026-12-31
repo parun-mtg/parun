@@ -165,8 +165,10 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -998,7 +1000,7 @@ objectRefPositions =
         ("undesignate", Effect.Undesignate (Undesignate.MkUndesignate (LosableDesignation.Mark Designation.Suspected) (plantedRef "us")), [plantedRef "us"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing (plantedRef "sl") Nothing), [plantedRef "sl"]),
         ("ante", Effect.Ante (Ante.MkAnte (PlayerRef.Relative PlayerRelation.You) (plantedRef "an") Nothing), [plantedRef "an"]),
-        ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False), [plantedRef "ps"]),
+        ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False (Just (plantedRef "ps-from"))), [plantedRef "ps", plantedRef "ps-from"]),
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
         ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
@@ -1049,7 +1051,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
-        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr"))), [plantedPlayer "cr"]),
+        ("choose-player-at-random", Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "chosen")) (Just (plantedPlayer "cr")) Nothing), [plantedPlayer "cr"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = plantedPlayer "gu", Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing Piling.Unpiled), [plantedPlayer "mu", plantedPlayer "mc"]),
@@ -1083,7 +1085,7 @@ playerRefPositions =
         ("take-extra-turn", Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = plantedPlayer "te", TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = Quantity.Type.Literal 1, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn}, [plantedPlayer "te"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary (Just (plantedPlayer "si")) (plantedRef "si") Nothing), [plantedPlayer "si"]),
         ("ante", Effect.Ante (Ante.MkAnte (plantedPlayer "ap") (plantedRef "ap") Nothing), [plantedPlayer "ap"]),
-        ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (plantedPlayer "pp") (plantedRef "pp") (Set.singleton StickerKind.Art) Nothing False Nothing False), [plantedPlayer "pp"]),
+        ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (plantedPlayer "pp") (plantedRef "pp") (Set.singleton StickerKind.Art) Nothing False Nothing False Nothing), [plantedPlayer "pp"]),
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (plantedPlayer "sp") (plantedRef "sp")), [plantedPlayer "sp"]),
         ("shuffle", Effect.Shuffle (plantedPlayer "sh"), [plantedPlayer "sh"]),
         ("divide", Effect.Divide (Divide.MkDivide one (plantedRef "dv") (plantedPlayer "dv") (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedPlayer "dv"]),
@@ -1102,6 +1104,7 @@ playerRefPositions =
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
+        ("choose-counter-kind", Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (NonEmpty.singleton CounterKind.Shield) (plantedPlayer "ck-chooser")), [plantedPlayer "ck-chooser"]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) False (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (plantedPlayer "gp-player") (plantedRef "gp-ref") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedPlayer "gp-player"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl-ref") (plantedPlayer "gl-player") False), [plantedPlayer "gl-player"]),
@@ -2135,7 +2138,8 @@ cardBranchesAreAsymmetric = Foldable.any (Foldable.any modeBranchesOffend . Moda
 -- And four shapes no card prints (OrElse.count's "Unprinted:"): a group happening
 -- more than once by choice, or more often than it has members (or never), a
 -- random villainous choice, and a random group naming a chooser. And a choice
--- made per member that isn't villainous (OrElse.forEach's "Unprinted:").
+-- made per member that isn't villainous (OrElse.forEach's "Unprinted:"), and a
+-- drafted group that is random or villainous (OrElse.drafted's).
 modeBranchesOffend :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 modeBranchesOffend mode =
   let indexed = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
@@ -2152,6 +2156,7 @@ modeBranchesOffend mode =
                 || OrElse.count orElse == 0
                 || toInteger (OrElse.count orElse) > toInteger (Set.size group)
                 || (not random && OrElse.count orElse /= 1)
+                || (OrElse.drafted orElse && (random || OrElse.villainous orElse))
                 || (Maybe.isJust (OrElse.forEach orElse) && not (OrElse.villainous orElse))
                 || (random && (OrElse.villainous orElse || OrElse.chooser orElse /= PlayerRef.Relative PlayerRelation.You))
    in Foldable.any offends indexed
@@ -3168,7 +3173,9 @@ namedTokens =
       -- That's Enough Slices' "a Pizza token", a Food artifact.
       CardName.MkCardName (Text.pack "Pizza"),
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
-      CardName.MkCardName (Text.pack "Rondvaartboot")
+      CardName.MkCardName (Text.pack "Rondvaartboot"),
+      -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
+      CardName.MkCardName (Text.pack "Spawn of Azar")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4229,7 +4236,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
   Quantity.Type.ChosenSubtypes -> []
-  Quantity.Type.ChosenNumber _ -> []
+  Quantity.Type.ChosenNumber {} -> []
   Quantity.Type.NotedNumber _ -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
@@ -4865,6 +4872,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ exempted -> [exempted]
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
+  PlayerEffect.TurnEffectsDontEnd -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []
@@ -6122,6 +6130,7 @@ effectFilters effect = case effect of
   Effect.RemovePlayerCounters removal -> frame Unframed (quantityFilters (RemovePlayerCounters.quantity removal))
   Effect.PayAny payload -> frame Unframed (foldMap quantityFilters (PayAny.upTo payload))
   Effect.ChooseNumber number -> frame Unframed (foldMap quantityFilters (ChooseNumber.upTo number))
+  Effect.ChooseCounterKind choice -> frame Unframed (foldMap counterKindFilters (ChooseCounterKind.among choice))
   Effect.BindAmount payload -> frame ResolutionAmountFramed (quantityFilters (BindAmount.quantity payload))
   Effect.BindPlayers _ -> []
   Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload)) <> foldMap pickedActFilters (BindObjects.act payload)
@@ -6200,7 +6209,7 @@ effectFilters effect = case effect of
   Effect.AttachAll (AttachAll.MkAttachAll ref destination) -> frame SourceHostFramed (objectRefFilters ref) <> [(AttachDestination, destination)]
   Effect.PlaySubgame _ -> []
   Effect.ChoosePlayer choice -> unframed (Foldable.toList (ChoosePlayer.who choice))
-  Effect.ChoosePlayerAtRandom _ -> []
+  Effect.ChoosePlayerAtRandom {} -> []
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.
   Effect.ChooseDamageSource choice -> [(ChosenSourceFramed, ChooseDamageSource.filter choice)]
@@ -6216,7 +6225,7 @@ effectFilters effect = case effect of
   Effect.TakeExtraTurn takeExtraTurn -> frame Unframed (quantityFilters (TakeExtraTurn.count takeExtraTurn))
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Ante (Ante.MkAnte _ ref _) -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.PutSticker (PutSticker.MkPutSticker _ ref _ cap _ _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (foldMap quantityFilters cap)
+  Effect.PutSticker (PutSticker.MkPutSticker _ ref _ cap _ _ _ from) -> frame SourceHostFramed (objectRefFilters ref <> foldMap objectRefFilters from) <> frame Unframed (foldMap quantityFilters cap)
   Effect.SetOwner (SetOwner.MkSetOwner _ ref) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> frame SourceHostFramed (objectRefFilters one <> objectRefFilters other)
   -- A PlayerRef carries no Filter, exactly as GainPlayerCounters' does not.
@@ -7206,10 +7215,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Sequential by a ruling or by the action itself: Liege of the
         -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
         -- one at a time, a repeated proliferate, and Kaboom!'s reveals; and
-        -- Sword-Point Diplomacy's per-card offer (2017-09-29).
+        -- Sword-Point Diplomacy's per-card offer (2017-09-29);
+        -- and a quality chosen anew for each member, the source holding one.
         inSequence loop effect =
           sequentialAction loop effect || case effect of
             Effect.PayAny {} -> True
+            Effect.ChooseQuality {} -> True
             Effect.CopyStackObject {} -> True
             Effect.Proliferate {} -> True
             Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
@@ -7769,7 +7780,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality _ -> True
           _ -> False
         offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
-        doctored = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}}
+        doctored = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}}
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (not (Foldable.null (CastingCosts.additionalCosts (Face.castingCosts face))) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"
@@ -8075,13 +8086,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Twiddle's own chooser, the unmarked "you" (CR 405.4): every offender
         -- below keeps it, so each assertion fails for the arm it names rather
         -- than for the chooser half.
-        branchTo n = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex n)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
-        nobody = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
+        branchTo n = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex n)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)
+        nobody = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)
         selfNaming, dangling, disagreeing, halfVillainous :: [(Int, Maybe OrElse.OrElse)]
         selfNaming = [(0, branchTo 0), (1, branchTo 1)]
         dangling = [(0, branchTo 7), (1, branchTo 7)]
-        disagreeing = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.AnyPlayer) False CardSelection.ByChoice 1 Nothing))]
-        halfVillainous = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) True CardSelection.ByChoice 1 Nothing))]
+        disagreeing = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.AnyPlayer) False CardSelection.ByChoice 1 False Nothing))]
+        halfVillainous = [(0, Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex 1)) (PlayerRef.Relative PlayerRelation.You) True CardSelection.ByChoice 1 False Nothing))]
     Spec.assertBool s (not (cardBranchesAreAsymmetric face)) "Twiddle's tap and untap name each other, and are accepted"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite [(1, Nothing)])) "a branch whose sibling names nobody back is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite selfNaming)) "two branches each naming themselves are rejected"
@@ -8095,7 +8106,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let face = S.combinedFace ceratops
         overAbility f ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = f (Mode.clauses mode)}) (Modal.modes (ActivatedAbility.modal ability))}}
         rewrite i orElse = face {Face.activatedAbilities = fmap (overAbility (Seq.adjust' (\clause -> clause {Clause.orElse = orElse}) i)) (Face.activatedAbilities face)}
-        naming ns = Just (OrElse.MkOrElse (Set.fromList (fmap ClauseIndex.MkClauseIndex ns)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)
+        naming ns = Just (OrElse.MkOrElse (Set.fromList (fmap ClauseIndex.MkClauseIndex ns)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)
     Spec.assertBool s (not (cardBranchesAreAsymmetric face)) "reach, trample and haste each name the other two, and are accepted"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite 2 (naming [0]))) "haste naming only reach is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (rewrite 2 (naming [0, 1, 2]))) "and haste naming itself among the three is rejected"
@@ -8113,6 +8124,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (drawing 0))) "none of the three drawn are rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (\orElse -> (drawing 1 orElse) {OrElse.villainous = True}))) "a random villainous choice is rejected"
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (\orElse -> (drawing 1 orElse) {OrElse.chooser = PlayerRef.Relative PlayerRelation.AnyPlayer}))) "and a random group naming a chooser is rejected"
+    let shortlisted orElse = orElse {OrElse.drafted = True}
+    Spec.assertBool s (not (cardBranchesAreAsymmetric (everyMember shortlisted))) "a choice among random branches is accepted"
+    Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (shortlisted . drawing 1))) "a random one among them is rejected"
+    Spec.assertBool s (cardBranchesAreAsymmetric (everyMember (\orElse -> (shortlisted orElse) {OrElse.villainous = True}))) "and so is a villainous one"
     let looped orElse = orElse {OrElse.forEach = Just (OrElseLoop.MkOrElseLoop (SlotName.MkSlotName (Text.pack "creatures")) (SlotName.MkSlotName (Text.pack "creature")))}
     Spec.assertBool s (not (cardBranchesAreAsymmetric (everyMember (\orElse -> (looped orElse) {OrElse.villainous = True})))) "CR 608.2f a villainous choice made per member is accepted"
     Spec.assertBool s (cardBranchesAreAsymmetric (everyMember looped)) "and one that isn't villainous is rejected"
@@ -8159,7 +8174,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.perEach = Just (Quantity.Type.Literal 2)}))) "a joint cost for each of something is rejected"
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.AnyPlayer}))) "a joint cost offered to every player is rejected"
     Spec.assertBool s (cardJointUnsplittable (overGate (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}))) "a joint cost offered to each opponent is rejected"
-    let chosen = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.orElse = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 Nothing)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}) (Face.triggeredAbilities face)}
+    let chosen = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.orElse = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}) (Face.triggeredAbilities face)}
     Spec.assertBool s (cardJointUnsplittable chosen) "a joint cost beside a CR 608.2d choice is rejected"
     Spec.assertBool s (not (cardJointUnsplittable (overGate (\gate -> (options withMana gate) {PayGate.grouping = PayerGrouping.Severally})))) "and a cost with mana offered severally is what every other card writes"
   -- Unprinted: a CR 118.12 choice of costs only some of which contain {X},

@@ -271,6 +271,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OnePer as OnePer
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PayBranch as PayBranch
@@ -355,7 +356,6 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
-import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -2222,20 +2222,25 @@ freezeRiders ::
   EntryRiders.EntryRiders Quantity.Type.Quantity ability ->
   EntryRiders.EntryRiders Natural.Type.Natural ability
 freezeRiders viewOf context gs resolving source riders =
-  riders
-    { -- CR 122.6 / 122.2: EntryRiders.countersOf's tally, read off the slot's
-      -- object as it last existed and folded in kind by kind, a kind recorded
-      -- at zero dropped as freezeCounters drops a zero count.
-      EntryRiders.counters =
-        Map.unionWith
-          (+)
-          (freezeCounters viewOf context gs resolving source (EntryRiders.counters riders))
-          (maybe Map.empty (Map.mapKeys EntryCounter.unconditional . Map.filter (> 0) . Filter.counters) (EntryRiders.countersOf riders >>= \slot -> Filter.soleInSlot Filter.slotObjects slot context >>= viewOf)),
-      EntryRiders.countersOf = Nothing,
-      -- CR 608.2h / 611.2d: a quantity that cannot be evaluated now leaves its
-      -- effect unstored.
-      EntryRiders.characteristics = Seq.fromList (Maybe.mapMaybe (Projection.freezeQuantities viewOf gs resolving source context) (Foldable.toList (EntryRiders.characteristics riders)))
-    }
+  -- A slot binding kinds of its own (Effect.ChooseCounterKind) names no object,
+  -- as in countersHad.
+  let tallyOf slot = case Binding.kindsOf slot (Slots.resolvingBindings resolving gs) of
+        Just bound -> Just bound
+        Nothing -> fmap Filter.counters (Filter.soleInSlot Filter.slotObjects slot context >>= viewOf)
+   in riders
+        { -- CR 122.6 / 122.2: EntryRiders.countersOf's tally, read off the slot's
+          -- object as it last existed and folded in kind by kind, a kind recorded
+          -- at zero dropped as freezeCounters drops a zero count.
+          EntryRiders.counters =
+            Map.unionWith
+              (+)
+              (freezeCounters viewOf context gs resolving source (EntryRiders.counters riders))
+              (maybe Map.empty (Map.mapKeys EntryCounter.unconditional . Map.filter (> 0)) (EntryRiders.countersOf riders >>= tallyOf)),
+          EntryRiders.countersOf = Nothing,
+          -- CR 608.2h / 611.2d: a quantity that cannot be evaluated now leaves its
+          -- effect unstored.
+          EntryRiders.characteristics = Seq.fromList (Maybe.mapMaybe (Projection.freezeQuantities viewOf gs resolving source context) (Foldable.toList (EntryRiders.characteristics riders)))
+        }
 
 -- freezeRiders' counts alone, for a carrier that is not an EntryRiders.
 freezeCounters ::
@@ -2351,15 +2356,16 @@ boundMembers legal resolving slot gs = case Slots.slotGroup slot resolving gs of
 
 -- | CR 108.1: up to @count@ distinct cards of the Oracle reference the pick
 -- admits, chosen at random and interned. The interpreter answers which cards
--- the filter admits, off the pre-effect board, and each answer is filtered
--- back: a reference admitting nothing yields nothing (CR 609.3).
+-- the filter and set admit, off the pre-effect board, and each answer is
+-- filtered back, its set taken on trust (Prompt.ReferenceCards): a reference
+-- admitting nothing yields nothing (CR 609.3).
 drawReferenceCards :: Resolution.Resolution -> Natural.Type.Natural -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
 drawReferenceCards resolution count from = do
   gs <- State.get
   let predicate = FromReference.filter from
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       amount = FromReference.amount from >>= evaluateForRecipient (Slots.effectViewOf resolution gs) context gs (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)
-  names <- Game.ask (Prompt.ReferenceCards predicate amount)
+  names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
   drawn <- Game.drawDistinct Prompt.RandomCard count (ListUtils.nubOrd names)
   Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) drawn
 
@@ -3664,8 +3670,7 @@ effectIsImpossible asked resolution gs effect =
           let holders = handChoosers resolution gs player
            in not (Foldable.null holders) && Foldable.all (\pid -> not (Foldable.any can (Slots.handCardsOf context gs pid filter_))) holders
         ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
-          let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
-              eachScopedEmpty = not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
+          let eachScopedEmpty = graveyardsEmpty can scope filter_
            in mustPick count && case chooser of
                 -- Short of the count, not merely empty: The Mimeoplasm's
                 -- ruling, and CR 118.3 (data/scenarios/nefarious-lich).
@@ -3673,12 +3678,18 @@ effectIsImpossible asked resolution gs effect =
                 Chooser.EachInScope -> eachScopedEmpty
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
+        -- (davriel-soul-broker-does-not-offer-what-cannot-be-done)
+        ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ _) -> graveyardsEmpty can scope filter_
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (not . Foldable.any can . choosableFromAmong resolution gs filter_ . stillPresent gs) (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates resolution gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
+      -- No graveyard in scope holds a card the filter admits.
+      graveyardsEmpty can scope filter_ =
+        let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
+         in not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
       -- The subject named, and no host Objects.attachTarget could choose moves it.
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf of
         Just subject -> Foldable.null (Attach.movable subject (Attach.hostsFor context subject filter_ gs) gs)
@@ -3991,6 +4002,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RemovePlayerCounters {} -> False
         Effect.PayAny {} -> False
         Effect.ChooseNumber {} -> False
+        Effect.ChooseCounterKind {} -> False
         Effect.BindAmount {} -> False
         Effect.BindPlayers {} -> False
         -- CR 608.2d: what is bound is what the option's later instructions act
@@ -4204,7 +4216,7 @@ effectIsImpossible asked resolution gs effect =
         -- put on a named object it owns, at its cost and cap. The two choosing
         -- refs are read as their candidate sets, since objectRefObjects answers
         -- nothing for them.
-        Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _) ->
+        Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _ from) ->
           let placers = Slots.playerRefPlayers resolution gs player
               named = case ref of
                 ObjectRef.ChosenPermanents choice -> Slots.chosenCandidates resolution gs choice
@@ -4217,7 +4229,7 @@ effectIsImpossible asked resolution gs effect =
                   Chooser.TheControllerInEach -> graveyardCards context (Resolution.legal resolution) (Resolution.source resolution) (Resolution.controller resolution) gs scope filter_
                 _ -> Slots.objectRefObjects resolution gs ref
               owns pid oid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (StickerSupply.offered pid oid kinds (ticketCapOf resolution gs cap) free gs))) named
+              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (StickerSupply.offered pid oid kinds (ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from) gs))) named
            in not (Foldable.null placers) && not (Foldable.any placeable placers)
         Effect.Shuffle {} -> False
         Effect.OfferCast {} -> False
@@ -4586,16 +4598,23 @@ withEnteringHeldOff act = do
       State.modify' (\g -> g {GameState.battlefield = Set.union (GameState.battlefield g) held})
       pure result
 
--- | Stamps the throw for ActivationRestriction.DuringThrow and Effect.Rethrow,
--- open for `act` and restored on the way out so a roll nested inside the
--- window's own resolution cannot leave it open.
-withThrowing :: ThrowResult.ThrowResult -> Game.Type.Game a -> Game.Type.Game a
-withThrowing landed act = do
-  previous <- State.get
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = Just landed, Scratch.rethrowRequested = False}})
+-- | Opens the throw being made (Scratch.throwing) for
+-- ActivationRestriction.DuringThrow and Effect.Rethrow while `act` runs,
+-- answering beside it who is to throw it again. Closed by dropping it alone: a
+-- roll nested in `act` can ask for a throw further out.
+withThrowing :: Game.Type.Game a -> Game.Type.Game (a, [PlayerId.PlayerId])
+withThrowing act = do
+  let set open = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = open}})
+  scratch <- State.gets GameState.scratch
+  let die = do
+        oid <- Scratch.thrownFor scratch >>= Recipient.objectOf
+        Monad.guard (Set.member oid (Scratch.rerolling scratch))
+        pure oid
+  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.askedBy = []} : Scratch.throwing scratch)
   result <- act
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = Scratch.throwing (GameState.scratch previous), Scratch.rethrowRequested = Scratch.rethrowRequested (GameState.scratch previous)}})
-  pure result
+  (here, outer) <- State.gets (List.splitAt 1 . Scratch.throwing . GameState.scratch)
+  set outer
+  pure (result, foldMap OpenThrow.askedBy here)
 
 -- CR 123.6e's "that sticker", on bindSlot's holder. Written only when a sticker
 -- was placed, so happenedBetween needs no copy-across.

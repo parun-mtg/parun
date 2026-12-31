@@ -265,6 +265,7 @@ button {
 #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
 #keys button,
+#notices button,
 .amount-row.shared {
   min-height: 44px;
   padding: 0.55em 1.1em;
@@ -279,7 +280,8 @@ button {
 
 #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
-#keys button {
+#keys button,
+#notices button {
   appearance: none;
   cursor: pointer;
   transition:
@@ -301,7 +303,8 @@ button {
   }
 }
 
-#app button.primary {
+#app button.primary,
+#notices button.primary {
   background: var(--act);
   border-color: var(--act);
   color: var(--on-act);
@@ -684,6 +687,39 @@ progress::-moz-progress-bar {
   background: color-mix(in srgb, var(--danger) 18%, var(--surface));
   border-bottom: 1px solid var(--danger);
   font-size: 0.85rem;
+}
+
+/* The page's notices (page.js), under the bar at the top, whose buttons stay
+   in reach, and over the game until dismissed, but under the settings menu. */
+#notices {
+  position: fixed;
+  z-index: 59;
+  top: calc(68px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: min(480px, 100vw - 16px);
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#notices > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--act);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+}
+
+#notices p {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 /* The engine is thinking: the page held still so a second tap cannot land,
@@ -3270,6 +3306,48 @@ summary.turn-label::-webkit-details-marker {
   background: radial-gradient(circle at 25px 50%, var(--on-act) 6px, transparent 7px) var(--act);
 }
 
+/* What the seat always passes for, each row clearing its ability; as wide as
+   the menu is without it, as the note is. */
+.auto-pass .yields {
+  width: 0;
+  min-width: 100%;
+  border-top: 1px solid var(--control);
+}
+
+.auto-pass .yields > .label {
+  margin: 0;
+  padding: 8px 1.1rem;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#app .auto-pass .yields > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 1.1rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.auto-pass .yields .ability {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.auto-pass .yields .clear {
+  flex: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
 /* The settings under the presets: the grid of stops, then the rest. */
 .auto-pass .customize > :is(summary, .note, .label),
 .auto-pass .automatic > summary {
@@ -5445,6 +5523,36 @@ body.dragging .sheet-backdrop {
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
   cursor: pointer;
+}
+
+/* One deed's entries, folded under its heading: a mark that turns while
+   open, and the whole row to tap. */
+.log-deed > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.log-deed > summary::-webkit-details-marker {
+  display: none;
+}
+
+.log-deed > summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.log-deed[open] > summary::after {
+  transform: rotate(45deg);
 }
 
 .log-list li.minor {

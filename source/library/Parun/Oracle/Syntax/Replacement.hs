@@ -74,6 +74,9 @@ import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayToEnterBy as PayToEnterBy
+import qualified Parun.Types.PhasePattern as PhasePattern
+import qualified Parun.Types.PhaseR as PhaseR
+import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -220,7 +223,7 @@ coveredBy p = fmap (\who -> (who, DamagePattern.whatRecipient p)) (Damage.unrela
 -- | "If [an event would happen], [another does] instead" (CR 614.1a), given what
 -- closes the event.
 replaced :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
-replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, gaining, losing, drawing saying, making, counting, multiplying, rolling, spared, paying])
+replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, gaining, losing, drawing saying, making, counting, multiplying, rolling, spared, paying, elapsing saying])
 
 -- | An event's words, its time, and what is done instead.
 occurring :: Timed -> Grammar a -> Grammar b -> Grammar (Maybe Condition.Type.Condition, (a, b))
@@ -387,6 +390,39 @@ redirected moved timed =
         _ -> Nothing
    in building make match (occurring timed moved (Grammar.choice goes))
 
+-- | What would leave the battlefield is exiled wherever it would go (CR 614.1a).
+confining :: Noun.Conjunct -> Replacement
+confining f =
+  ReplacementEffect.ZoneChangeR
+    ZoneChangeR.MkZoneChangeR
+      { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Nothing, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = f, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
+        ZoneChangeR.destination = Zone.Exile,
+        ZoneChangeR.revealing = False,
+        ZoneChangeR.shuffling = False,
+        ZoneChangeR.position = LibraryPosition.defaultValue,
+        ZoneChangeR.optional = False,
+        ZoneChangeR.counters = Nothing,
+        ZoneChangeR.riders = Seq.empty
+      }
+
+elsewhere :: String
+elsewhere = " would leave the battlefield, exile it instead of putting it anywhere else"
+
+-- | "If ~ would leave the battlefield, exile it instead of putting it anywhere
+-- else", as an ability something gains.
+confined :: Grammar Static.Replacement
+confined = Grammar.exactly ("if " <> Reference.self <> elsewhere) (printed Set.empty (Nothing, confining Filter.IsSource))
+
+-- | The same of what an instruction put onto the battlefield.
+confines :: Grammar Effect
+confines =
+  let make slot = Effect.Replace Replace.MkReplace {Replace.duration = Duration.Indefinite, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = confining (Filter.And [Filter.IsBound slot, Filter.IsInZone Zone.Battlefield])}
+      match e = case e of
+        Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r, Filter.And (Filter.IsBound slot : _) <- ZoneChangePattern.whatObject (ZoneChangeR.matching z) -> Just slot
+        _ -> Nothing
+      it = Grammar.admitting (\s slot -> Scope.arrived s == Just slot) (Grammar.choice [Reference.pronoun "it", Reference.that, Scope.rarely (Reference.pronoun "the creature")])
+   in Grammar.mentioning elsewhere (Grammar.embed make match (Grammar.before "if " (Grammar.after it elsewhere)))
+
 -- | What an instruction dealt damage to, which "dealt damage this way" names.
 damagedSlot :: SlotName.SlotName
 damagedSlot = SlotName.MkSlotName (Text.pack "damaged")
@@ -542,6 +578,26 @@ multiplying timed =
 -- ignore the lowest roll" (CR 706.6).
 rolling :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
 rolling timed = happening timed "you would roll one or more dice" "instead roll that many dice plus one and ignore the lowest roll" (ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.Related PlayerRelation.You, DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest})
+
+-- | "If an opponent would begin an extra turn, that player skips that turn
+-- instead" (CR 614.10), "if you would begin your draw step, you may skip that step
+-- instead. If you do, you gain 2 life" (CR 614.10b).
+elapsing :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
+elapsing saying timed =
+  let make (phases, (_, rewrite)) = ReplacementEffect.PhaseR PhaseR.MkPhaseR {PhaseR.phases = phases, PhaseR.rewrite = rewrite}
+      match r = case r of
+        ReplacementEffect.PhaseR p -> Just (PhaseR.phases p, (noun (PhaseR.phases p), PhaseR.rewrite p))
+        _ -> Nothing
+      noun = Turn.called . PhasePattern.whichPhase
+      run = Grammar.chunked (Grammar.word " and ") (instruction saying)
+      skipped literal closing rewrite = Grammar.both (Grammar.before literal (Grammar.after (Grammar.choice (fmap (\t -> Grammar.exactly t t) ["turn", "step", "phase"])) " instead")) (Grammar.before closing rewrite)
+      ways =
+        Grammar.choice
+          [ skipped "that player skips that " "" (Grammar.exactly "" PhaseRewrite.Skip),
+            skipped "you may skip that " ". if you do, " (Grammar.embed (PhaseRewrite.MaySkipFor . Seq.fromList) (\r -> case r of PhaseRewrite.MaySkipFor es -> Just (Foldable.toList es); _ -> Nothing) run)
+          ]
+   in Grammar.mentioning " would begin " . building make match $
+        Grammar.admitting (const (\(_, (phases, (name, _))) -> name == noun phases)) (occurring timed Turn.beginning ways)
 
 -- | One event and what is done instead, in these words alone.
 happening :: Timed -> String -> String -> Replacement -> Grammar (Maybe Condition.Type.Condition, Replacement)

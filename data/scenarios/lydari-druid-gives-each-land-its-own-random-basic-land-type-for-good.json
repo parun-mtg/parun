@@ -1,0 +1,30 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Forest", "label": "s0"}, {"card": "Forest", "label": "s1"}, {"card": "Forest", "label": "s2"}], "hand": [{"card": "Lydari Druid", "label": "druid"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Bayou", "label": "bayou"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 701.9b, 305.7, 611.2a: Lydari Druid draws a basic land type for each land, and each keeps its own",
+  "note": "A single draw shared by all, or the last draw read by every land, would make the lands alike. They are still changed on bob's turn.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$druid", "mana": ["$s0", "$s1", "$s2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "OrderForEach", "with": [0, 1, 2]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s0", "subtypes": ["Plains"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s1", "subtypes": ["Island"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s2", "subtypes": ["Swamp"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$bayou", "subtypes": ["Mountain"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s0", "subtypes": ["Plains"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s1", "subtypes": ["Island"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$s2", "subtypes": ["Swamp"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$bayou", "subtypes": ["Mountain"]}}}
+  ]
+}

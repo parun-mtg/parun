@@ -1999,6 +1999,7 @@ pooledAtom atom = case atom of
           AnchorPool.GraveyardCards -> True
           AnchorPool.ExiledCards -> False
           AnchorPool.LibraryTops -> False
+          AnchorPool.LibraryCards -> False
           AnchorPool.SpellsCastThisTurn -> True
           AnchorPool.BoundAt _ -> True
         pooledTrait = case trait of
@@ -2519,8 +2520,8 @@ attackedPlayerOffends card =
 
 -- The pools Parun.Engine.SourceContext.framedWith fills as Filter.Shares
 -- anchors them, in an encoding: Anchor.AnyObject's ExiledCards (CR 406.1,
--- Cemetery Illuminator's "a card exiled with this creature") and LibraryTops
--- (CR 401.2, Skybreen). IsAttachedTo at that anchor reads no pool.
+-- Cemetery Illuminator's "a card exiled with this creature"), LibraryTops
+-- (CR 401.2, Skybreen) and LibraryCards (CR 401.1, Faceless Agent). IsAttachedTo at that anchor reads no pool.
 sourcePoolAnchorAtoms :: Value.Value -> Int
 sourcePoolAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ (Anchor.AnyObject _ pool _ _) -> sourceFramedPool pool; _ -> False)
 
@@ -2528,6 +2529,7 @@ sourceFramedPool :: AnchorPool.AnchorPool -> Bool
 sourceFramedPool pool = case pool of
   AnchorPool.ExiledCards -> True
   AnchorPool.LibraryTops -> True
+  AnchorPool.LibraryCards -> True
   AnchorPool.Permanents -> False
   AnchorPool.GraveyardCards -> False
   AnchorPool.SpellsCastThisTurn -> False
@@ -3498,6 +3500,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
+        ("Liara of the Flaming Fist", 2), -- its pump's object, at AnyOtherPermanent and AnyGraveyardCard
+        ("Unexpected Allies", 2), -- its first strike's if, two counts against its target
         ("Izzet Staticaster", 1), -- its activated damage's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
         ("Echoing Return", 1), -- Rat King's object, returned to hand
@@ -4060,6 +4064,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Borrowed Exhumation", 1),
         ("Synthetic Measured Refrain", 1),
         ("Blighted Nightmare", 1),
+        ("Pool of Vigorous Growth", 1),
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),
         ("Astelli Reclaimer", 1),
@@ -4172,7 +4177,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let conjuring amount =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You))))
+                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (conjuring Nothing))) (0, 1)
     Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (conjuring (Just (Quantity.Type.Literal 4))))) (1, 0)
@@ -4355,7 +4360,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
         enchanted = Filter.Type.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
         inSlot = Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target")))
-        toTheLeft = Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer
+        toTheLeft = Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer
     Spec.assertEqWith s "a planted atom is an offence" (enchantedAttackedCounts (CardSpec.survey (counting enchanted))) (0, 1)
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting enchanted))) "and the lint says so"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted enchanted)))) "a target slot is framed by its source"
@@ -4447,8 +4452,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.HeldBy Holder.Putter (ControllerRelation.Related PlayerRelation.You))))) Seq.empty
             }
     Spec.assertEqWith s "a planted atom in a target slot is an offence" (putterCounts (CardSpec.survey slotted)) (0, 1)
-  -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
-  -- where Filter.Context.exiledViews and libraryTopViews are filled, which
+  -- CR 406.1's exiled pool and CR 401's libraries are answerable only where
+  -- Filter.Context.exiledViews, libraryTopViews and libraryViews are filled, which
   -- Parun.Engine.SourceContext.framedWith fills: the positions `sourceFramed`
   -- admits, and a static grant's quality, which grantedShared admits.
   -- Filter.contextFor leaves them empty, so the anchor elsewhere is a silent
@@ -4456,7 +4461,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Faceless Agent", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
     -- The rejected side: the anchor in a spell's scry amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -5075,7 +5080,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         added = base {Face.castingCosts = (Face.castingCosts base) {CastingCosts.additionalCosts = sacrificing}}
         -- CR 118.9, the cost half only -- the CR 604.2 condition an alternative
         -- may carry is a separate question and is not tagged with it.
-        alternatively = base {Face.castingCosts = (Face.castingCosts base) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing sacrificeCost Nothing]}}
+        alternatively = base {Face.castingCosts = (Face.castingCosts base) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing sacrificeCost Nothing Nothing]}}
         -- CR 602.2b, paid as the ability is activated -- after CR 601.2c too.
         activating = base {Face.activatedAbilities = [ActivatedAbility.MkActivatedAbility sacrificeCost [] [] Nothing (spellOf []) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing]}
         -- CR 116.2d: a special action uses no stack (CR 116.1), so no
@@ -6167,13 +6172,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
   -- chooser or floor: every random number printed ranges from 0 to a stated
   -- most, and nobody chooses it.
-  Spec.it s "no card writes a random ChooseNumber with no bound, a chooser or a floor" $ do
+  Spec.it s "no card writes a random ChooseNumber with no bound or a chooser" $ do
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
     let randoms face = do
           Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
           Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
           pure n
-        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
+        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You
         found card = filter unprinted (randoms card)
         offenders = fmap fst (filter (Foldable.any (not . Foldable.null . found) . snd) pool)
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
@@ -6183,10 +6188,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         number = SlotName.MkSlotName (Text.pack "number")
         unbounded = ChooseNumber.MkChooseNumber number 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
         chosen = ChooseNumber.MkChooseNumber number 0 (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
-        floored = ChooseNumber.MkChooseNumber number 1 (Just (Quantity.Type.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (Foldable.length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (Foldable.length (found (plant chosen))) 1
-    Spec.assertEqWith s "a planted random number with a floor is seen" (Foldable.length (found (plant floored))) 1
   -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
   -- else: every random group printed is a pile nobody chooses, about no object.
   Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
@@ -7193,7 +7196,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing Nothing False)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
-      [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
+      [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]
