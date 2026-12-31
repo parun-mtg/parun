@@ -361,6 +361,8 @@ stated ofSource sourceStatus =
           holding permanents (controlling PlayerRelation.You (Grammar.before "you control " yours)),
           holding permanents (controlling PlayerRelation.Opponent (Grammar.before "an opponent controls " (one Noun.Permanent))),
           holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after CounterWord.quantifier " cards in hand"))),
+          -- "You have no land cards in your hand".
+          holding (Count.members Zone.Hand Reference.you) (Grammar.before "you have " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your hand")),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           Syntax.Scope.rarely (holding (Count.members Zone.Hand Reference.you) (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your hand"))),
