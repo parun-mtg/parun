@@ -52786,6 +52786,7 @@
       "155": {"card":"Brainstorm"},
       "106": {"card":"Cabal Coffers","rarity":"uncommon"},
       "177": {"card":"Cabal Ritual"},
+      "541": {"card":"Call from the Grave","rarity":"rare"},
       "250": {"card":"Captain Sisay","rarity":"rare"},
       "5": {"card":"Cathar Commando"},
       "6": {"card":"Cathars' Crusade","rarity":"rare"},
@@ -67328,6 +67329,16 @@
       "1": {"card":"Plains","rarity":"rare"},
       "3": {"card":"Swamp","rarity":"rare"}
     },
+    "PAST": {
+      "1": {"card":"Aswan Jaguar"},
+      "2": {"card":"Call from the Grave"},
+      "12": {"card":"Gem Bazaar"},
+      "4": {"card":"Goblin Polka Band"},
+      "5": {"card":"Necropolis of Azar"},
+      "11": {"card":"Pandora's Box"},
+      "8": {"card":"Prismatic Dragon"},
+      "9": {"card":"Rainbow Knights"}
+    },
     "PAVR": {
       "A9": {"card":"Angel of Glory's Rise","rarity":"rare"},
       "111": {"card":"Killing Wave","rarity":"rare"},
@@ -79470,6 +79481,9 @@
       "236s": {"card":"Wooded Foothills","rarity":"rare"},
       "49s": {"card":"Wrath of the Skies","rarity":"rare"}
     },
+    "PMIC": {
+      "1": {"card":"Aswan Jaguar"}
+    },
     "PMID": {
       "1p": {"card":"Adeline, Resplendent Cathar","rarity":"rare"},
       "1s": {"card":"Adeline, Resplendent Cathar","rarity":"rare"},
@@ -85442,6 +85456,13 @@
     },
     "PSDG": {
       "1": {"card":"Arden Angel","rarity":"rare"},
+      "2": {"card":"Ashuza's Breath","rarity":"rare"},
+      "3": {"card":"Camato Scout","rarity":"rare"},
+      "4": {"card":"Hapato's Might","rarity":"rare"},
+      "5": {"card":"Lydari Druid","rarity":"rare"},
+      "6": {"card":"Lydari Elephant","rarity":"rare"},
+      "7": {"card":"Murgish Cemetery","rarity":"rare"},
+      "8": {"card":"Saji's Torrent","rarity":"rare"},
       "10": {"card":"Velukan Dragon","rarity":"rare"}
     },
     "PSHM": {

@@ -328,31 +328,41 @@ stepAt phase relation = TriggerCondition.StepBegins (StepBegins.MkStepBegins pha
 -- where that is not the battlefield alone (CR 113.6).
 header :: Grammar (Maybe Condition.Condition) -> Grammar ((TriggerCondition.TriggerCondition, Maybe Condition.Condition), Set.Set Zone.Zone)
 header intervening =
-  Grammar.choice
-    [ Grammar.partial (Just . flip (,) Set.empty) (\(c, zones) -> Monad.guard (Set.null zones) *> Just c) $
-        Grammar.choice
-          [ Grammar.partials
-              [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (moving c && Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
-                (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
-                (const Nothing, unbounded During),
-                (const Nothing, unbounded Fighting),
-                (const Nothing, unbounded Main),
-                (const Nothing, unbounded Theirs)
-              ]
-              ( Grammar.both (Grammar.choice [qualified, condition]) $
-                  Grammar.choice
-                    [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) intervening),
-                      Grammar.exactly " during your turn, " (Left During),
-                      Grammar.exactly " during combat, " (Left Fighting),
-                      Grammar.exactly " during your main phase, " (Left Main),
-                      Grammar.exactly " for the first time each turn, " (Left First),
-                      Grammar.exactly " for the first time during each of their turns, " (Left Theirs)
-                    ]
-              ),
-            Grammar.after gated ", "
-          ],
-      Grammar.after exiled ", "
-    ]
+  let within_ (c, gate) = do
+        (bare, Just turn) <- bounded c During
+        g <- gate
+        Just (bare, Just (Condition.All [turn, g]))
+      apart (c, gate) = case gate of
+        Just (Condition.All [turn, g]) | turn == Condition.Syntax.yourTurn, gateable c -> Just (c, Just g)
+        _ -> Nothing
+   in Grammar.choice
+        [ Grammar.partial (Just . flip (,) Set.empty) (\(c, zones) -> Monad.guard (Set.null zones) *> Just c) $
+            Grammar.choice
+              [ Grammar.partials
+                  [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (moving c && Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
+                    (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
+                    (const Nothing, unbounded During),
+                    (const Nothing, unbounded Fighting),
+                    (const Nothing, unbounded Main),
+                    (const Nothing, unbounded Theirs)
+                  ]
+                  ( Grammar.both (Grammar.choice [qualified, condition]) $
+                      Grammar.choice
+                        [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) intervening),
+                          Grammar.exactly " during your turn, " (Left During),
+                          Grammar.exactly " during combat, " (Left Fighting),
+                          Grammar.exactly " during your main phase, " (Left Main),
+                          Grammar.exactly " for the first time each turn, " (Left First),
+                          Grammar.exactly " for the first time during each of their turns, " (Left Theirs)
+                        ]
+                  ),
+                Grammar.after gated ", ",
+                -- "Becomes tapped during your turn, if it's the first time ...".
+                Grammar.mentioning " during your turn, if " . Grammar.partial within_ apart $
+                  Grammar.both (Grammar.after condition " during your turn, ") intervening
+              ],
+          Grammar.after exiled ", "
+        ]
 
 -- | Whether the event is an entering or a leaving, whose filter says what the
 -- object was ('qualified').
@@ -1000,7 +1010,7 @@ damaging =
       permanents t = DamageRecipient.Permanent t (Filter.And [])
       -- Whom "that player" is, or that "that creature" is the one dealt damage.
       person = Befalling.noting (\s -> s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing})
-      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing})
+      victim = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing, Scope.worded = [([Text.pack "the other creature"], Target.becameSlot)]})
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
@@ -1174,8 +1184,9 @@ sacrificed opened relation =
       match c = case c of
         TriggerCondition.PermanentSacrificed t -> Just (PlayerActsOn.filter (SacrificeTrigger.acts t))
         _ -> Nothing
-      -- "That card" is the one it became.
-      card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot)]})
+      -- "That card" is the one it became, and "its mana value" what it last was (CR
+      -- 603.10a).
+      card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot), ([Text.pack "its"], Trigger.departedPermanent)]})
    in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent)), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
@@ -1659,7 +1670,7 @@ declared =
             (Grammar.before "you attack while " Condition.Syntax.condition),
           Befalling.befalling (Grammar.exactly "you attack a player" (whom (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer))),
           Grammar.exactly "one or more creatures attack you" (whom Nothing (related PlayerRelation.You)),
-          Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted),
+          Befalling.befalling (Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted)),
           Befalling.assailed (Grammar.exactly "a player attacks enchanted player with one or more creatures" (whom (Just PlayerRelation.AnyPlayer) enchanted)),
           Befalling.assailed (Befalling.befalling (Grammar.exactly "a player attacks one of your opponents" (whom (Just PlayerRelation.AnyPlayer) (related PlayerRelation.Opponent))))
         ]
@@ -1674,6 +1685,18 @@ placed =
       itself = Befalling.noting (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.befallen = []}) (Grammar.exactly Reference.self Filter.IsSource)
       other = Befalling.describing [Target.becameSlot] (Grammar.admitting (\_ f -> f /= Filter.IsSource) (Cost.articled Noun.Permanent))
       often = Grammar.choice [Grammar.exactly "" TriggerFrequency.EveryTime, Grammar.exactly " for the first time each turn" TriggerFrequency.FirstTimeEachTurn]
+      -- The first counters put on it in the turn, which no later ones change.
+      initial kind f =
+        TriggerCondition.CountersChange
+          CounterTrigger.MkCounterTrigger
+            { CounterTrigger.kind = Right kind,
+              CounterTrigger.motion = CounterMotion.Put PlayerRelation.AnyPlayer,
+              CounterTrigger.holder = holder f,
+              CounterTrigger.threshold = Nothing,
+              CounterTrigger.grouping = CounterGrouping.EachPermanent,
+              CounterTrigger.frequency = TriggerFrequency.FirstTimeEachTurn,
+              CounterTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
+            }
       put grouping relation headed =
         Grammar.embed
           ( \((kind, f), frequency) ->
@@ -1718,6 +1741,14 @@ placed =
               -- Lore counters are chapters' (CR 715.2b), said by their numbers.
               (Grammar.admitting (const ((/= WhichCounters.OfKind CounterKind.Lore) . snd)) (Grammar.before "the " (Grammar.both (Grammar.after nth " ") (Grammar.after kinds (" counter is put on " <> Reference.self))))),
           put CounterGrouping.EachCounter PlayerRelation.AnyPlayer (Grammar.before "a " (Grammar.after kinds " counter is put on ")),
+          Scope.rarely . Grammar.mentioning ", if it's the first time " . Befalling.amounting . Grammar.choice $ do
+            (words_, kind) <- [("counters", WhichCounters.OfAnyKind), ("+1/+1 counters", WhichCounters.OfKind CounterKind.PlusOnePlusOne)]
+            (noun, isCreature) <- [("creature", True), ("permanent", False)]
+            [ Grammar.embed
+                (initial kind)
+                (\c -> case c of TriggerCondition.CountersChange t | CounterHolder.Permanent f _ <- CounterTrigger.holder t -> Just f; _ -> Nothing)
+                (Grammar.before ("one or more " <> words_ <> " are put on ") (Grammar.after (Grammar.admitting (\_ f -> isCreature == Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)) other) (", if it's the first time " <> words_ <> " have been put on that " <> noun <> " this turn")))
+              ],
           put CounterGrouping.EachCounter PlayerRelation.You (Grammar.before "you put a " (Grammar.choice [Grammar.after kinds " counter on ", Grammar.exactly "counter on " WhichCounters.OfAnyKind]))
         ]
 
@@ -2137,8 +2168,10 @@ happening =
               (TriggerCondition.AbilityActivated f, TriggerCondition.AbilityActivated h) -> Set.fromList (Noun.conjuncts f) == Set.fromList (Noun.conjuncts h)
               _ -> False
             what = Grammar.choice [Grammar.exactly "an ability" False, Grammar.exactly "a loyalty ability" True]
-            sources = Grammar.choice [Grammar.embed Just id (Grammar.before " of " (Cost.articled Noun.Permanent)), Grammar.exactly "" Nothing]
-            others = Grammar.choice [Grammar.exactly " that isn't a mana ability" True, Grammar.exactly "" False]
+            sources = Grammar.choice [Grammar.embed Just id (Grammar.before " of " (Cost.articled Noun.Permanent)), Grammar.exactly "" Nothing, Scope.rarely (Grammar.embed Just id (Grammar.before " of " (Grammar.after (Cost.articled Noun.Permanent) " on the battlefield")))]
+            -- An ability is no mana ability or is one for good, so that an "if" asks
+            -- nothing the event does not (CR 605.1a).
+            others = Grammar.choice [Grammar.exactly " that isn't a mana ability" True, Grammar.exactly "" False, Scope.rarely (Grammar.exactly ", if it isn't a mana ability" True)]
          in Befalling.about [Trigger.thatAbility] $
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
@@ -2152,6 +2185,8 @@ happening =
                Befalling.amounting (Grammar.exactly "you choose to put one or more cards on the bottom of your library while scrying" (acts PlayerRelation.You PlayerAction.ScryToBottom)),
                Grammar.exactly "you scry or surveil" (TriggerCondition.AnyOf [acts PlayerRelation.You PlayerAction.Scry, acts PlayerRelation.You PlayerAction.Surveil]),
                Grammar.exactly "the Ring tempts you" (acts PlayerRelation.You PlayerAction.TemptedByRing),
+               -- CR 701.54a: it is chosen as the Ring tempts you, and at no other time.
+               Befalling.about [Target.selfSlot] (Grammar.exactly ("the Ring tempts you, if you chose a creature other than " <> Reference.self <> " as your Ring-bearer") (TriggerCondition.PermanentActs (performing PermanentAction.ChosenAsRingBearer (ActingPermanent.Matching (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsSource]))))),
                Grammar.exactly "you commit a crime" (TriggerCondition.PlayerCommitsCrime PlayerRelation.You),
                Grammar.exactly "you face a dilemma" (TriggerCondition.PlayerFacesDilemma PlayerRelation.You),
                Grammar.exactly "you fully unlock a Room" (TriggerCondition.RoomFullyUnlocked PlayerRelation.You),

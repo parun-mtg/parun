@@ -16,6 +16,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -116,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing))
+      (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}}}} "
   -- CR 614.1c: an as-enters choice made by an opponent.
   Spec.it s "ChooseQuality by an opponent (Callous Oppressor)" $

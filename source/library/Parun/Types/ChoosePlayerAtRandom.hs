@@ -2,6 +2,7 @@
 
 module Parun.Types.ChoosePlayerAtRandom where
 
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -12,6 +13,8 @@ data ChoosePlayerAtRandom = MkChoosePlayerAtRandom
   { scope :: PlayerScope.PlayerScope,
     slot :: SlotName.SlotName,
     -- | Players left out of the pick; a reference naming nobody excludes nobody.
-    excluding :: Maybe PlayerRef.PlayerRef
+    excluding :: Maybe PlayerRef.PlayerRef,
+    -- | Narrows the pick to the players this holds for, PlayerRef.Candidate read as each.
+    whose :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

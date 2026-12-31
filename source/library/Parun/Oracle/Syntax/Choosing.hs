@@ -82,7 +82,7 @@ chosen e = case e of
 -- | What later words call a quality.
 kind :: Quality -> Maybe Scope.Choice
 kind q = case q of
-  ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ -> Just Scope.Color
+  ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ _ -> Just Scope.Color
   ChosenQuality.Subtype s | SubtypeChoice.ordinal s == ChoiceOrdinal.First -> Just (Scope.Subtype (SubtypeChoice.family s))
   ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
   ChosenQuality.CardName _ -> Just Scope.CardName
@@ -111,7 +111,7 @@ everyone =
 -- of the creature type of your choice get +2/+2 until end of turn".
 demanded :: (Eq card, Eq ability) => Grammar [Effect.Effect card ability] -> Grammar [Effect.Effect card ability]
 demanded g =
-  let choices = [(Scope.Color, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing), (Scope.Subtype SubtypeFamily.CreatureType, ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType))]
+  let choices = [(Scope.Color, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice), (Scope.Subtype SubtypeFamily.CreatureType, ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType))]
       chosenFor s = Scope.demanded s >>= \k -> lookup k choices
    in g
         { Grammar.parse = \s t -> fmap (\(es, after, rest) -> (foldMap (pure . choosing) (chosenFor after) <> es, after {Scope.demanded = Nothing}, rest)) (Grammar.parse g s t),
@@ -131,7 +131,7 @@ quality =
       besides =
         Grammar.embed
           (\t -> ChosenQuality.Subtype creature {SubtypeChoice.except = [t]})
-          (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s -> Just t; _ -> Nothing)
+          (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s, SubtypeChoice.selection s == CardSelection.ByChoice -> Just t; _ -> Nothing)
           (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) [minBound .. maxBound]))))
       entering =
         Grammar.partial
@@ -184,7 +184,7 @@ kindly =
         Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts (RandomCard.filter c)) <> [each])}})
         _ -> Nothing
       make e = do
-        sought <- traverse (\(n, each) -> fmap (\x -> (Sentence.clause Optionality.Mandatory Nothing [x]) {Clause.condition = Just (Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly n)}) (of_ each e)) [(1, land), (2, Filter.Not land)]
+        sought <- traverse (\(n, each) -> fmap (\x -> (Sentence.clause Optionality.Mandatory Nothing [x]) {Clause.condition = Just (Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly n)}) (of_ each e)) [(1, land), (2, Filter.Not land)]
         Just (Sentence.clause Optionality.Mandatory Nothing [choosing (ChosenQuality.Word words_)] : sought)
       match cs = case fmap Sentence.effects cs of
         [_, [Effect.MoveToZone m], _] | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (List.delete land (Noun.conjuncts (RandomCard.filter c)))}})

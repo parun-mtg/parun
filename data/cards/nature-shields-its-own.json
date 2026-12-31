@@ -46,36 +46,38 @@
               "type": "Unblocked",
               "value": {
                 "creature": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "Or",
-                      "value": [
-                        {
-                          "type": "IsAttackingPlayer",
-                          "value": {
-                            "type": "You"
-                          }
-                        },
-                        {
-                          "type": "IsAttackingPlaneswalker",
-                          "value": "You"
-                        },
-                        {
-                          "type": "IsAttackingBattle",
-                          "value": {
-                            "holder": "Protector",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
                 }
+              }
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "IsPlayer",
+                    "value": "You"
+                  },
+                  "scope": {
+                    "type": "OverPlayers",
+                    "value": {
+                      "type": "DefendingPlayerOfBound",
+                      "value": "thatAttackingCreature"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
               }
             }
           },

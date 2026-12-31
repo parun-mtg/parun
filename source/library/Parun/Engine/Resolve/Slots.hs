@@ -1399,8 +1399,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
   -- A DEFINITION only.
   Effect.ChooseGroup _ -> Map.empty
-  -- The slot is a DEFINITION.
-  Effect.ChoosePlayerAtRandom _ -> Map.empty
+  -- The slot is a DEFINITION; what the condition counts is READ.
+  Effect.ChoosePlayerAtRandom choice -> joinSlots (fmap quantitySlots (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice)))
   -- The slot is a DEFINITION.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
@@ -2202,7 +2202,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PlaySubgame _ -> True
   Effect.ChoosePlayer _ -> True
   Effect.ChooseGroup _ -> True
-  Effect.ChoosePlayerAtRandom _ -> True
+  Effect.ChoosePlayerAtRandom choice -> Foldable.all Quantity.slotsAreExhaustive (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
   Effect.ChooseDamageSource _ -> True
   Effect.ChooseCastSpell _ -> True
   Effect.ChoosePermanents choice -> Foldable.all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
@@ -2477,7 +2477,7 @@ hasRead wanted =
         Effect.PlaySubgame _ -> False
         Effect.ChoosePlayer _ -> False
         Effect.ChooseGroup _ -> False
-        Effect.ChoosePlayerAtRandom _ -> False
+        Effect.ChoosePlayerAtRandom choice -> Foldable.any (Quantity.hasRead wanted) (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
         Effect.ChooseDamageSource _ -> False
         Effect.ChooseCastSpell _ -> False
         Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))

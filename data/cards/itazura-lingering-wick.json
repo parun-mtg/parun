@@ -120,8 +120,10 @@
                               "quantity": {
                                 "type": "ChosenNumber",
                                 "value": {
-                                  "type": "InSlot",
-                                  "value": "chosen"
+                                  "player": {
+                                    "type": "InSlot",
+                                    "value": "chosen"
+                                  }
                                 }
                               },
                               "ref": {
