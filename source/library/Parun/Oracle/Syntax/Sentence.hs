@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -36,6 +37,8 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Count as Count.Type
@@ -65,6 +68,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PutCounters as PutCounters
@@ -108,7 +112,38 @@ two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> 
 
 -- | Instructions, and what X is in them.
 defining :: Grammar [Effect] -> Grammar [Effect]
-defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+defining g = Grammar.choice [Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind g, drawing g]
+
+-- | Instructions whose X is drawn before them: "tap X creatures, where X is a
+-- number from 0 to 5 chosen at random" (CR 701.9b).
+drawing :: Grammar [Effect] -> Grammar [Effect]
+drawing g =
+  let slot = SlotName.MkSlotName (Text.pack "number")
+      drawn (least, most) = Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot least (Just (Quantity.Literal most)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
+      bounds e = case e of
+        Effect.ChooseNumber (ChooseNumber.MkChooseNumber _ least (Just (Quantity.Literal most)) _ _) | drawn (least, most) == e -> Just (least, most)
+        _ -> Nothing
+      opening = ", where x is a number from "
+      clause_ =
+        Grammar.partial
+          (\(least, most) -> fmap (\n -> (n, most)) (Integer.toNatural least))
+          (\(least, most) -> Just (toInteger least, most))
+          (Grammar.before ", where X is a number from " (Grammar.after (Grammar.both (Grammar.after Grammar.digits " to ") Grammar.digits) " chosen at random"))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            Monad.guard (Text.isInfixOf (Text.pack opening) t)
+            (es, after, rest) <- Grammar.parse g s {Scope.defined = Just (Quantity.InSlot slot)} t
+            (range, _, end) <- Grammar.parse clause_ after rest
+            pure (drawn range : es, after {Scope.defined = Nothing, Scope.spent = True}, end),
+          Grammar.render = \s whole -> do
+            e : es <- [whole]
+            range <- foldMap pure (bounds e)
+            (t, after) <- Grammar.render g s es
+            Monad.guard (Scope.defined after == Just (Quantity.InSlot slot))
+            (closing, _) <- Grammar.render clause_ after range
+            [(t <> closing, after {Scope.defined = Nothing})]
+        }
 
 -- | A sentence that says what its X is, and one after it with that X: "It deals
 -- X damage to each opponent, where X is the number of artifacts you control. You
@@ -228,25 +263,37 @@ undone first second =
           }
 
 -- | An instruction said again in another amount alone: "it deals 4 damage",
--- "create five of those tokens".
+-- "that creature gets -4/-4", "create five of those tokens", "create X of those
+-- tokens".
 revised :: [Effect] -> Grammar [Effect]
 revised es =
-  let amounted n = traverse (SharedAmount.amounts (const (Just (Quantity.Literal n)))) es
+  let amounted q = traverse (SharedAmount.amounts (const (Just q))) es
       stated e = case e of
         Effect.DealDamage d | [p] <- Foldable.toList (DealDamage.parts d) -> Just (DamagePart.quantity p)
         Effect.Create c | Foldable.null (Create.also c) -> Just (Create.quantity c)
         Effect.CreateCopy c -> Just (CreateCopy.quantity c)
         _ -> Nothing
       copies n = case es of
-        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = Quantity.Literal n}]
+        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = n}]
         _ -> amounted n
-      said = Grammar.partial copies (\others -> case others of [e] | Just (Quantity.Literal n) <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      said = Grammar.partial copies (\others -> case others of [e] | Just n <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      tokens = Grammar.before "create " (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " of those tokens")
    in case es of
-        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after Grammar.digits " damage")) ["it", Reference.self]))
-        [Effect.Create c] | Foldable.null (Create.also c) -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after (Number.literal Grammar.digits) " damage")) ["it", Reference.self]))
+        [Effect.Create c] | Foldable.null (Create.also c) -> said tokens
         -- What each was then, not one the player has sacrificed.
         [Effect.PlayerSacrifices x] | PlayerSacrifices.quantity x == Quantity.Literal 1 -> Grammar.partial (\n -> Just [Effect.PlayerSacrifices x {PlayerSacrifices.quantity = Quantity.Literal n}]) (\others -> case others of [Effect.PlayerSacrifices y] | Quantity.Literal n <- PlayerSacrifices.quantity y, y == x {PlayerSacrifices.quantity = Quantity.Literal n} -> Just n; _ -> Nothing) (Grammar.before "that player sacrifices " (Grammar.after Number.several " of those creatures of their choice"))
-        [Effect.CreateCopy _] -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.CreateCopy _] -> said tokens
+        -- For as long as the first change.
+        [Effect.ModifyTarget x]
+          | Modification.ModifyPowerToughness _ <- ModifyTarget.modification x,
+            ObjectRef.InSlot slot <- ModifyTarget.ref x ->
+              let changed :: (Quantity.Quantity, Quantity.Quantity) -> Effect
+                  changed (p, t) = Effect.ModifyTarget x {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)}
+               in Grammar.partial
+                    (\(on, change) -> Monad.guard (on == slot) *> Just [changed change])
+                    (\others -> case others of [Effect.ModifyTarget y] | Modification.ModifyPowerToughness c <- ModifyTarget.modification y, change <- (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), changed change == Effect.ModifyTarget y -> Just (slot, change); _ -> Nothing)
+                    (Grammar.both (Grammar.after Reference.that " gets ") Number.change)
         _ -> Grammar.choice []
 
 -- | Sentences written first with what Oracle text says in one breath in one:
@@ -594,14 +641,14 @@ choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clau
 choosingOne g =
   let -- What was exiled is "that card" as what has just been is.
       stowed = Reference.noting (\slot s -> s {Scope.exiled = Just (slot, False)}) (Reference.targetCardExiled Oracle.Filter.Singular)
-      -- "The creature", or "the chosen spell": what words better than these name, so
-      -- that they are written only of a text wanted.
+      -- "The creature", "the chosen creature" or "the chosen spell": what words better
+      -- than these name, so that they are written only of a text wanted.
       titled words_ g_ =
         let said s = Foldable.null (Scope.called s) || Scope.called s == [Text.pack "spell"]
-            named slot s = if said s then s {Scope.worded = ([Text.pack words_], slot) : Scope.worded s} else s
-            asked s = Foldable.any (Text.isInfixOf (Text.pack (words_ <> " "))) (Scope.wanted s)
+            named slot s = if said s then s {Scope.worded = (fmap Text.pack words_, slot) : Scope.worded s} else s
+            asked s = Foldable.any (\t -> Foldable.any (\w -> Foldable.any (\end -> Text.isInfixOf (Text.pack (w <> end)) t) [" ", "."]) words_) (Scope.wanted s)
          in g_ {Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g_ s t), Grammar.render = \s slot -> fmap (fmap (\after -> if asked s then named slot after else after)) (Grammar.render g_ s slot)}
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, titled "the creature" (Reference.targetPermanent Oracle.Filter.Singular), titled "the chosen spell" Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

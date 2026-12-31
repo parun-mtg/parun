@@ -1,0 +1,229 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "AddLoyaltyToThis",
+                "value": 1
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "SelfCostReduction",
+                              "value": {
+                                "amount": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 1
+                                  }
+                                ],
+                                "perEach": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Dragon"
+                              },
+                              "scope": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
+                                }
+                              },
+                              "zone": "Hand"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "SelfAlternativeCost",
+                              "value": {
+                                "cost": {
+                                  "mana": []
+                                },
+                                "payingManaValue": "GenericMana"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Dragon"
+                              },
+                              "scope": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
+                                }
+                              },
+                              "zone": "Hand"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "AddLoyaltyToThis",
+                "value": 1
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Shivan Dragon"
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "RemoveLoyaltyFromThis",
+                "value": {
+                  "type": "Fixed",
+                  "value": 2
+                }
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "loyalty": {
+        "type": "Literal",
+        "value": 4
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Sarkhan, Wanderer to Shiv",
+      "oracleText": "[+1]: Dragon cards in your hand perpetually gain \"This spell costs {1} less to cast\", and \"You may pay {X} rather than pay this spell's mana cost, where X is its mana value.\"\n[+1]: Conjure a card named Shivan Dragon into your hand.\n[−2]: Sarkhan deals 3 damage to target creature.",
+      "typeLine": {
+        "subtypes": [
+          "Sarkhan"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Planeswalker"
+        ]
+      }
+    }
+  ]
+}

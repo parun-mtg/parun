@@ -171,6 +171,8 @@ data PlayerEffect
     BlankPlanarDieRollsAreChaos
   | -- | CR 500.1: this player's turns take their phases in reverse, each phase's steps as usual.
     PhasesReversed
+  | -- | CR 514.2: "until end of turn" and "this turn" effects don't end at the cleanup step.
+    TurnEffectsDontEnd
   | -- | CR 101.4: the turn order is reversed.
     TurnOrderReversed
   | -- | CR 504.1 / 613.11: draws a card in the draw step of each player in this relation to them.

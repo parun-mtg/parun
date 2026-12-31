@@ -135,6 +135,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SearchPlace as SearchPlace
@@ -791,7 +792,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith
       s
       "die adjustments"
-      (drawn (Prompt.AdjustDieRoll decider S.alice (Right 4 :| [Right (-1)]) 1 Nothing))
+      (drawn (Prompt.AdjustDieRoll decider S.alice (Right 4 :| [Right (-1)]) 1 RollShift.eitherWay Nothing))
       ( Set.fromList
           ( Nothing : do
               index <- [0, 1]

@@ -541,6 +541,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.PhasesReversed
       " {\"type\":\"PhasesReversed\"} "
+  -- CR 514.2: Staying Power.
+  Spec.it s "TurnEffectsDontEnd" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.TurnEffectsDontEnd
+      " {\"type\":\"TurnEffectsDontEnd\"} "
   -- CR 101.4 / Topsy Turvy.
   Spec.it s "TurnOrderReversed" $
     CommonSpec.assertCodec

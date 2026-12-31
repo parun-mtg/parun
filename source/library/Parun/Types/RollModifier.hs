@@ -2,8 +2,8 @@
 
 module Parun.Types.RollModifier where
 
-import qualified Numeric.Natural as Natural
 import qualified Parun.Types.RerollReach as RerollReach
+import qualified Parun.Types.RollShift as RollShift
 
 -- | CR 706.2b: HOW a modifier reaching a die roll from outside the roll's own
 -- instruction changes the natural result, sorted into the two steps that rule
@@ -14,6 +14,6 @@ data RollModifier
     -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md), not
     -- ignored (CR 706.6).
     Reroll RerollReach.RerollReach
-  | -- | CR 706.2b's SECOND step: move the result by this much, the direction chosen as applied.
-    IncreaseOrDecrease Natural.Natural
+  | -- | CR 706.2b's SECOND step: move one die's result, the way chosen as applied.
+    Shift RollShift.RollShift
   deriving (Eq, Ord, Show)

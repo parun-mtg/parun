@@ -126,9 +126,10 @@ shielding =
       -- "To and dealt by that creature".
       mutual =
         Grammar.partial
-          (\(k, r) -> Just [shield k (Just (To r)) Nothing, shield k Nothing (Just (By r))])
-          (\es -> case es of [Effect.PreventAllDamage p, _] | Just r <- PreventAllDamage.ref p, es == [shield (PreventAllDamage.kind p) (Just (To r)) Nothing, shield (PreventAllDamage.kind p) Nothing (Just (By r))] -> Just (PreventAllDamage.kind p, r); _ -> Nothing)
-          (Grammar.both (Grammar.after Damage.kinded " that would be dealt to and dealt by ") (Grammar.after (Reference.inSlot permanents) " this turn"))
+          (Just . both_)
+          (\es -> case es of [Effect.PreventAllDamage p, _] | Just r <- PreventAllDamage.ref p, whole <- (PreventAllDamage.kind p, (r, PreventAllDamage.duration p)), es == both_ whole -> Just whole; _ -> Nothing)
+          (Grammar.both (Grammar.after Damage.kinded " that would be dealt to and dealt by ") (Grammar.both (Reference.inSlot permanents) (Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " until your next turn" (Duration.UntilNextTurnOf Reference.you)])))
+      both_ (k, (r, t)) = fmap (lasting t) [shield k (Just (To r)) Nothing, shield k Nothing (Just (By r))]
       -- "Dealt this combat by it and each creature it's blocking".
       allied =
         Grammar.partial

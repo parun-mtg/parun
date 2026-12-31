@@ -1,0 +1,23 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Island", "label": "s0"}, {"card": "Island", "label": "s1"}, {"card": "Island", "label": "s2"}, {"card": "Craw Wurm", "label": "wurm"}], "hand": [{"card": "Camato Scout", "label": "scout"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Island"}, {"card": "Forest"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 614.1c, 701.9b, 702.14c: Camato Scout draws a basic land type as it enters and can't be blocked while the defending player controls one",
+  "note": "The five basic land types are drawn by position; the second is Island. Bob controls an Island and a Forest, so his Bears can block the Craw Wurm and not the Scout.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$scout", "mana": ["$s0", "$s1", "$s2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 5}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 2}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": []}},
+    {"turn": 3, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["Camato Scout", "$wurm"]}},
+    {"turn": 3, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$bears": ["Camato Scout"]}}},
+    {"turn": 3, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bears": ["$wurm"]}}},
+    {"turn": 3, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}}
+  ]
+}

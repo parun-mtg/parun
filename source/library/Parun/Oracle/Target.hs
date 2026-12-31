@@ -156,6 +156,10 @@ xSlot = SlotName.MkSlotName (Text.pack "X")
 sacrificedSlot :: SlotName.SlotName
 sacrificedSlot = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
+-- | What was sacrificed for an emerge cost (CR 702.119a).
+emergedSlot :: SlotName.SlotName
+emergedSlot = SlotName.MkSlotName (Text.pack "thatEmergeSacrifice")
+
 -- | The card a cost discarded, as it last was (CR 608.2h).
 discardedSlot :: SlotName.SlotName
 discardedSlot = SlotName.MkSlotName (Text.pack "thatDiscardedCard")

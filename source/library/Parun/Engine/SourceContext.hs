@@ -13,7 +13,6 @@ module Parun.Engine.SourceContext where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -43,6 +42,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Zone as Zone
 
 -- | Objects are read through `viewOf`.
 sourceContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
@@ -106,6 +106,9 @@ framedWith viewOf choices source gs context =
       -- pool; a top CR 401.5 holds back is none, per the
       -- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
       Filter.libraryTopViews = Seq.fromList (Maybe.mapMaybe (\pid -> Game.shownTop pid gs >>= viewOf) (Map.keys (GameState.players gs))),
+      -- CR 401.1: every card in every library, for a group anchor over that
+      -- pool. A nest confines it to one player's.
+      Filter.libraryViews = Seq.fromList (Maybe.mapMaybe viewOf (Foldable.concatMap (\pid -> Game.topDown Zone.Library pid gs) (Map.keys (GameState.players gs)))),
       -- CR 601.2i / 801.11: every spell cast this turn in range, for a group
       -- anchor over that pool; framedBySlots reads it too.
       Filter.castViews = Count.castViewsThisTurn viewOf context gs,
@@ -151,7 +154,7 @@ choicesOf acquisition source gs =
       SourceChoices.colors = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs),
       SourceChoices.subtype = Game.choiceWithLastKnown Chosen.Subtype acquisition source gs,
       SourceChoices.cardType = Game.choiceWithLastKnown Chosen.CardType acquisition source gs,
-      SourceChoices.number = NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs,
+      SourceChoices.number = Game.choiceWithLastKnown Chosen.Number acquisition source gs,
       SourceChoices.acquisition = acquisition,
       SourceChoices.resolution = Nothing
     }
@@ -164,7 +167,7 @@ withChoices choices context =
     { Filter.sourceChosenColors = SourceChoices.colors choices,
       Filter.sourceChosenSubtype = SourceChoices.subtype choices,
       Filter.sourceChosenCardType = SourceChoices.cardType choices,
-      Filter.sourceChosenNumber = SourceChoices.number choices,
+      Filter.sourceChosenNumbers = SourceChoices.number choices,
       Filter.sourceChosenNames = SourceChoices.names choices,
       Filter.sourceAcquisition = Just (SourceChoices.acquisition choices)
     }

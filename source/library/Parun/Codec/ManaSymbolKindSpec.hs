@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
+import qualified Parun.Types.ManaType as ManaType
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSymbolKind" $ do
@@ -17,12 +18,12 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbolKind" $ do
       ManaSymbolKind.codec
       ManaSymbolKind.VariableSymbol
       " {\"type\":\"VariableSymbol\"} "
-  Spec.it s "ColorlessSymbol" $
+  Spec.it s "PlainSymbol" $
     CommonSpec.assertCodec
       s
       ManaSymbolKind.codec
-      ManaSymbolKind.ColorlessSymbol
-      " {\"type\":\"ColorlessSymbol\"} "
+      (ManaSymbolKind.PlainSymbol ManaType.Colorless)
+      " {\"type\":\"PlainSymbol\",\"value\":{\"type\":\"Colorless\"}} "
   Spec.it s "PhyrexianSymbol" $
     CommonSpec.assertCodec
       s

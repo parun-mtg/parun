@@ -25,8 +25,8 @@ data SourceChoices = MkSourceChoices
     subtype :: Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype),
     -- | CR 205.2a: the chosen card types, in the order chosen.
     cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
-    -- | CR 607.2d: the last chosen number.
-    number :: Maybe Natural.Natural,
+    -- | CR 607.2d: the numbers chosen, the last one newest.
+    number :: Maybe (NonEmpty.NonEmpty Natural.Natural),
     -- | CR 607.5: the acquisition of the source's abilities these belong to.
     acquisition :: Acquisition.Acquisition,
     -- | CR 603.7 / 608.2c: the resolution whose entrants alone are read; Nothing reads all.

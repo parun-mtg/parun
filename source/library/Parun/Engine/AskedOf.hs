@@ -37,7 +37,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseStoredRerolls _ pid _ _ -> Just pid
   Prompt.Rethrow _ pid _ _ _ -> Just pid
   Prompt.RerollDice _ pid _ _ -> Just pid
-  Prompt.AdjustDieRoll _ pid _ _ _ -> Just pid
+  Prompt.AdjustDieRoll _ pid _ _ _ _ -> Just pid
   Prompt.ChooseRollModifier _ pid _ -> Just pid
   Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin _ pid -> Just pid
@@ -243,7 +243,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseExplore decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.Rethrow decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.RerollDice decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.AdjustDieRoll decider _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.AdjustDieRoll decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRollModifier decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDefender decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseManaSource decider _ _ _ _ -> Just (Decider.unwrap decider)
