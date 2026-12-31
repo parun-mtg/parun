@@ -264,7 +264,7 @@ settledParts parts settled =
 --
 -- A cancelled event is unreachable: no DieRollRewrite replaces the roll with
 -- nothing.
-proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
+proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
 proposeDiceRoll reflip pid sides named ignore = do
   let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.ignoredAtWill = [], Throw.instead = False}
   if named == 0

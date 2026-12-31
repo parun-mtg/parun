@@ -24,8 +24,8 @@ data Settle = MkSettle
     throwRecorded :: Maybe (Throw.Throw -> Game.Game (LandedThrow.LandedThrow [Natural.Natural])),
     -- | CR 706.1: roll and record a die of this many sides, for its result; Nothing if no thrower.
     rollDie :: PlayerId.PlayerId -> Natural.Natural -> Game.Game (Maybe Natural.Natural),
-    -- | CR 705.1: the reflip window over these coins, those places told apart; the one to reflip.
-    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
+    -- | CR 705.1: the reflip window over these coins, those places told apart; the ones to reflip.
+    reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Natural] -> Game.Game [Natural.Natural],
     -- | CR 610.3 / 610.4: observe what the event just over ends or returns, before the next one.
     observed :: Game.Game (),
     -- | CR 607.1: run once as an object enters, before its replacements apply; notes for them.
@@ -40,7 +40,7 @@ none =
       entryEffects = \_ -> pure (),
       throwRecorded = Nothing,
       rollDie = \_ _ -> pure Nothing,
-      reflipWindow = \_ _ _ -> pure Nothing,
+      reflipWindow = \_ _ _ -> pure [],
       observed = pure (),
       entering = \_ -> pure ()
     }

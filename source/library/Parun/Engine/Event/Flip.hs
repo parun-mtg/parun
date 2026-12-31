@@ -106,7 +106,7 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- flips are always told apart, and every question over the coins names whose each
 -- is (CR 608.2d). docs/decisions/what-goblin-bookies-reflip-is.md says why a
 -- reflip is neither a new flip nor called again.
-flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
+flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
 flipSettled reflip flipper stated flips = do
   called <- Traversable.for flips $ \(member, settled, call) -> do
     units <- Traversable.for (Foldable.toList (Throw.units settled)) $ \coins -> do
@@ -134,7 +134,7 @@ callCoin flipper = do
 
 -- | `flipSettled`'s coins once they have landed: each flip's member, CR 706.6
 -- ignore and units, each unit its call and its coins' faces.
-landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, (Natural.Type.Natural, [PlayerId.PlayerId])), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
+landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, (Natural.Type.Natural, [PlayerId.PlayerId])), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
 landedCoins reflip flipper stated flips =
   let shown = ThrownBeside.MkThrownBeside flipper . fmap (fmap ThrowResult.CoinCameUp)
       -- Each coin beside everything a card can tell it by.
@@ -150,11 +150,11 @@ landedCoins reflip flipper stated flips =
           | Set.member coin seen -> firstOfEach seen rest
           | otherwise -> place : firstOfEach (Set.insert coin seen) rest
       places = firstOfEach Set.empty (zip [0 :: Natural.Type.Natural ..] (fmap snd coins))
-      -- The flips with the coin at this place showing this face.
-      reflipped place face =
+      -- These flips with the coin at this place showing this face.
+      reflipped held (place, face) =
         let numberUnit at (call, faces) = fmap ((,) call) (Traversable.mapAccumL (\at' old -> (at' + 1, if at' == place then face else old)) at faces)
             numberFlip at (about, units) = fmap ((,) about) (Traversable.mapAccumL numberUnit at units)
-         in snd (Traversable.mapAccumL numberFlip (0 :: Natural.Type.Natural) flips)
+         in snd (Traversable.mapAccumL numberFlip (0 :: Natural.Type.Natural) held)
       wins = Foldable.any StatedFlip.wins stated
       flipped won = GameEvent.CoinFlipped CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = flipper, CoinFlipped.won = won}
       -- CR 705.2's win or loss where a call was made; otherwise no outcome, save
@@ -182,12 +182,12 @@ landedCoins reflip flipper stated flips =
    in LandedThrow.MkLandedThrow
         { LandedThrow.showing = shown (fmap fst coins),
           LandedThrow.offers = do
-            again <- maybe (pure Nothing) (\faces -> reflip flipper faces places) (NonEmpty.nonEmpty (fmap fst coins))
+            again <- maybe (pure []) (\faces -> reflip flipper faces places) (NonEmpty.nonEmpty (fmap fst coins))
             case again of
-              Nothing -> pure (False, landedCoins reflip flipper stated flips)
-              Just place -> do
-                face <- Game.ask Prompt.FlipCoin
-                (_, settled) <- LandedThrow.offers (landedCoins reflip flipper stated (reflipped place face))
+              [] -> pure (False, landedCoins reflip flipper stated flips)
+              _ -> do
+                faces <- Traversable.for again (\place -> fmap ((,) place) (Game.ask Prompt.FlipCoin))
+                (_, settled) <- LandedThrow.offers (landedCoins reflip flipper stated (Foldable.foldl' reflipped flips faces))
                 pure (True, settled),
           LandedThrow.keep = do
             survivors <- keepingFlips (0 :: Natural.Type.Natural) flips

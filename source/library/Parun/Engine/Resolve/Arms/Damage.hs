@@ -159,6 +159,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.Resolution as Resolution
@@ -179,6 +180,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
@@ -1664,19 +1666,20 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 --
 -- A permanent that IS a die is "any die" too (Pippa, Duchess of Dice's
 -- rulings). The controller chooses one (CR 608.2d) and `rerollShownDie` rerolls
--- it as theirs; inside a roll the die or coin under way is a further answer,
--- asked only where a Die creature stands. With no roll under way and no die,
+-- it as theirs; inside a roll the die or coin under way is a further answer, and
+-- so is each of a throw further out, thrown again once what is nested in it is
+-- done (docs/decisions/when-an-outer-throw-is-thrown-again.md). With nothing but
+-- the throw under way, nothing is asked, and with no roll under way and no die,
 -- nothing happens.
 --
 -- A Die creature whose own reroll is being thrown (Scratch.rerolling) is not
 -- offered over that throw: rerolling it IS rethrowing it (CR 706.2b), the
 -- answer Nothing gives
 -- (cr-706-2b-goblin-bookie-inside-a-die-creature-s-reroll-rerolls-that-throw).
--- Over a throw nested in its window it is, and its throw is the one asked for
--- (docs/decisions/when-a-die-creatures-outer-reroll-is-thrown-again.md).
+-- Over a throw nested in its window it is, and its throw is the one asked for.
 --
--- Not implemented: choosing a die or coin thrown further out that is no Die
--- creature's (#16595).
+-- Not implemented: choosing a die or coin another player threw at the same time
+-- as a throw further out (#16700).
 --
 -- Not implemented: choosing a Die creature while a modifier of its reroll is
 -- being paid for, when Scratch.throwing doesn't hold it (#16596).
@@ -1684,26 +1687,33 @@ rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Na
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
   let scratch = GameState.scratch gs
-      furtherOut = Set.fromList (Maybe.mapMaybe OpenThrow.die (drop 1 (Scratch.throwing scratch)))
+      outer = zip [0 :: Natural.Type.Natural ..] (drop 1 (Scratch.throwing scratch))
+      furtherOut = Set.fromList (Maybe.mapMaybe (OpenThrow.die . snd) outer)
       dice = filter (\x -> Set.notMember x (Scratch.rerolling scratch) || Set.member x furtherOut) (Game.diceOnBattlefield gs)
-      -- The innermost open throw `wanted` admits is thrown again.
-      asking wanted =
-        let asked open = case open of
-              [] -> []
-              throw : outer
-                | wanted throw -> throw {OpenThrow.askedBy = OpenThrow.askedBy throw <> [controller]} : outer
-                | otherwise -> throw : asked outer
-         in State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = asked (Scratch.throwing (GameState.scratch g))}})
+      -- Everything thrown further out but the Die creatures' own dice, which
+      -- `dice` holds.
+      thrown = do
+        (index, throw) <- outer
+        (place, _) <- zip [0 :: Natural.Type.Natural ..] (ThrownBeside.results (OpenThrow.showing throw))
+        Monad.guard (Maybe.isNothing (OpenThrow.die throw) || place /= OpenThrow.place throw)
+        pure (RerolledDie.FurtherOut index place)
+      -- The `depth`th open throw, innermost first, throws again the die or coin
+      -- at `placed` of it.
+      asking :: Natural.Type.Natural -> (OpenThrow.OpenThrow -> Natural.Type.Natural) -> Game.Type.Game ()
+      asking depth placed =
+        let asked index throw = if index == depth then throw {OpenThrow.askedBy = OpenThrow.askedBy throw <> [(placed throw, controller)]} else throw
+         in State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = zipWith asked [0 ..] (Scratch.throwing (GameState.scratch g))}})
   if Foldable.null (Scratch.throwing scratch)
     then do
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who resolving offered Seq.empty Nothing) controller dice
       Foldable.for_ picked (rerollShownDie throwDice runSubgame controller)
     else do
-      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
+      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller (fmap RerolledDie.Shown dice <> thrown)
       case picked of
-        Nothing -> asking (const True)
-        Just oid
-          | Set.member oid furtherOut -> asking ((== Just oid) . OpenThrow.die)
+        Nothing -> asking 0 OpenThrow.place
+        Just (RerolledDie.FurtherOut index place) -> asking (index + 1) (const place)
+        Just (RerolledDie.Shown oid)
+          | Just (index, _) <- Foldable.find ((== Just oid) . OpenThrow.die . snd) outer -> asking (index + 1) OpenThrow.place
           | otherwise -> rerollShownDie throwDice runSubgame controller oid
 
 -- | Reroll the die permanent `oid` is, as `roller`'s CR 706.1 roll, through

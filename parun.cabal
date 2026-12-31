@@ -4098,6 +4098,7 @@ library
     Parun.Types.RequiredBlockers
     Parun.Types.RequiredDefender
     Parun.Types.RequirementArity
+    Parun.Types.RerolledDie
     Parun.Types.RerollReach
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
