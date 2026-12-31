@@ -131,8 +131,15 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.LettersInName (Text.pack "T"))
+      (Quantity.LettersInName (Just (Text.pack "T")))
       " {\"type\":\"LettersInName\",\"value\":\"T\"} "
+  Spec.it s "LettersInName counts the chosen letter" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.LettersInName Nothing)
+      " {\"type\":\"LettersInName\"} "
+  Spec.it s "WordsInName" $ CommonSpec.assertCodec s Quantity.codec Quantity.WordsInName " {\"type\":\"WordsInName\"} "
   Spec.it s "Literal" $
     CommonSpec.assertCodec
       s

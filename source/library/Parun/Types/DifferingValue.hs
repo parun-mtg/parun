@@ -3,6 +3,7 @@
 module Parun.Types.DifferingValue where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -17,6 +18,8 @@ import qualified Parun.Types.Subtype as Subtype
 data DifferingValue
   = -- | A name (CR 201.2b).
     MkName CardName.CardName
+  | -- | A word of a name, or the letter it begins with (CR 201.1).
+    MkWord Text.Text
   | -- | A power, toughness or mana value (CR 208.1, 202.3).
     MkNumber Integer
   | -- | A card type (CR 205.2a).

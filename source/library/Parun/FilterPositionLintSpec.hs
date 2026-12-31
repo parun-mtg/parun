@@ -779,6 +779,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
   Filter.Type.NameContains {} -> False
+  Filter.Type.NameBeginsWithChosenLetter {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -1436,6 +1437,8 @@ otherCandidateCounts card
                   byController = filter (Foldable.any (Foldable.any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
                   positioned
                     | typed "PlayerSacrifices" || typed "ChosenCardInHand" || typed "EachCardFromAmong" = Just (Foldable.concatMap (field "filter") (keyed "value"))
+                    -- The battlefield's sweep (Resolve.Slots.battlefieldMatching).
+                    | typed "EachMatching" = Just (keyed "value")
                     | typed "ChosenCardInGraveyard" = Just (Foldable.concatMap (field "filter") (byController (keyed "value")))
                     | typed "ChosenPermanents" = Just (Foldable.concatMap (field "filter") (onBattlefield (keyed "value")))
                     | typed "ChoosePermanents" = Just (Foldable.concatMap (field "filter") (onBattlefield (Foldable.concatMap (field "permanents") (keyed "value"))))
@@ -1689,6 +1692,9 @@ hasChosenColorTag = Text.pack "HasChosenColor"
 hasChosenSubtypeTag :: Text.Text
 hasChosenSubtypeTag = Text.pack "HasChosenSubtype"
 
+nameBeginsWithChosenLetterTag :: Text.Text
+nameBeginsWithChosenLetterTag = Text.pack "NameBeginsWithChosenLetter"
+
 hasChosenCardTypeTag :: Text.Text
 hasChosenCardTypeTag = Text.pack "HasChosenCardType"
 
@@ -1814,6 +1820,25 @@ writesCardType quality = case quality of
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
+
+-- Whether a choice of this quality answers NameBeginsWithChosenLetter,
+-- writesColors' twin. A number is a letter's position only where Letter wrote it.
+writesLetter :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
+writesLetter quality = case quality of
+  ChosenQuality.Colors {} -> False
+  ChosenQuality.Subtype {} -> False
+  ChosenQuality.CardType {} -> False
+  ChosenQuality.Number {} -> False
+  ChosenQuality.Parity -> False
+  ChosenQuality.Word _ -> False
+  ChosenQuality.Letter -> True
+  ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
+
+-- CR 607.2d's chosen letter in the source-framed positions, where
+-- Filter.Context.sourceChosenNumbers is filled.
+nameBeginsWithChosenLetterCounts :: CardSpec.Surveyed -> (Int, Int)
+nameBeginsWithChosenLetterCounts = chosenValueCounts sourceFramed writesLetter nameBeginsWithChosenLetterTag
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -2026,6 +2051,8 @@ pooledAtom atom = case atom of
           Trait.Sector -> False
           Trait.CardTypeSet -> False
           Trait.LandType -> False
+          Trait.NameWord -> False
+          Trait.NameInitial -> False
           Trait.Attacked -> False
      in framedPool && pooledTrait
   _ -> False
@@ -4237,11 +4264,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Abaddon's affected set is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace abaddon))) (1, 0)
     Spec.assertEqWith s "an affected set naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey granting)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
-  -- a bound group's matches, a leaves trigger or a static ability's set
+  -- a sweep, a bound group's matches, a leaves trigger or a static ability's set
   -- gathers a pool. See otherCandidateCounts.
-  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a group's, a leaves trigger's or a static ability's pool" $ do
+  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a sweep's, a group's, a leaves trigger's or a static ability's pool" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
-    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a sweep's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
     -- Juxtapose writes two, one per ChoosePermanents.
     let authors :: [(String, Int)]
@@ -4284,7 +4311,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Summon: Valefor", 1),
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
-            ("Witch-king, Bringer of Ruin", 1)
+            ("Witch-king, Bringer of Ruin", 1),
+            ("Zzzyxas's Abyss", 1) -- an EachMatching
           ]
     assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
     -- The rejected side: the same atom in an entry trigger's filter, which
@@ -7089,11 +7117,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- asking ability's SOURCE supplies its choice, and a silent False elsewhere.
   -- See chosenValueCounts for the positions and chosenValueOffends for the two
   -- offences.
-  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype or HasChosenCardType outside an admitted position" $ do
+  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType or NameBeginsWithChosenLetter outside an admitted position" $ do
     let offends faces =
           Foldable.any (chosenValueOffends hasChosenColorCounts hasChosenColorTag) faces
             || Foldable.any (chosenValueOffends hasChosenSubtypeCounts hasChosenSubtypeTag) faces
             || Foldable.any (chosenValueOffends hasChosenCardTypeCounts hasChosenCardTypeTag) faces
+            || Foldable.any (chosenValueOffends nameBeginsWithChosenLetterCounts nameBeginsWithChosenLetterTag) faces
     Spec.assertEqWith s "the atoms sit only where the source's choice is supplied" (fmap (S.nameOf . Printing.card . fst) (filter (offends . snd) pool)) []
     -- NOT vacuous: a card per admitted position is ACCEPTED rather than skipped,
     -- so a framing that stopped marking one would redden.
@@ -7120,6 +7149,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Story Circle", hasChosenColorCounts, "an activated ability's chosen damage source", (1, 0)),
         ("Avacyn, Guardian Angel", hasChosenColorCounts, "two activated abilities' damage shields", (2, 0)),
         ("Faith's Shield", hasChosenColorCounts, "a spell's stored player protection and two resolution grants after its own choice", (3, 0)),
+        ("Monkey Monkey Monkey", nameBeginsWithChosenLetterCounts, "a static ability's two counts after its entry choice", (2, 0)),
         ("Three Tree City", hasChosenSubtypeCounts, "a mana ability's AddMana count after its entry choice", (1, 0))
       ]
       $ \(name, counts, position, expected) -> do
@@ -7175,7 +7205,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
   -- in source-framed ones, which can.
-  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype and HasChosenCardType outside an admitted position" $ do
+  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType and NameBeginsWithChosenLetter outside an admitted position" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let base = S.combinedFace piker
@@ -7229,7 +7259,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
-        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag)
+        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
+        (Filter.Type.NameBeginsWithChosenLetter, ChosenQuality.Letter, nameBeginsWithChosenLetterCounts, nameBeginsWithChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

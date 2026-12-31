@@ -1,0 +1,373 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Face to Face",
+      "oracleText": "You and target opponent play a best two-out-of-three Rock, Paper, Scissors match. If you win, Face to Face deals 5 damage to that player.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Note",
+                    "value": {
+                      "type": "Number",
+                      "value": {
+                        "for": {
+                          "type": "Relative",
+                          "value": "You"
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Note",
+                    "value": {
+                      "type": "Number",
+                      "value": {
+                        "for": {
+                          "type": "InSlot",
+                          "value": "opponent"
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "RepeatIf",
+                    "value": {
+                      "condition": {
+                        "type": "All",
+                        "value": [
+                          {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtMost",
+                              "measured": {
+                                "type": "NotedNumber",
+                                "value": {
+                                  "type": "TotalFor",
+                                  "value": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          },
+                          {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtMost",
+                              "measured": {
+                                "type": "NotedNumber",
+                                "value": {
+                                  "type": "TotalFor",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "opponent"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "ifHolds": [],
+                      "process": [
+                        {
+                          "type": "ChooseQuality",
+                          "value": {
+                            "chooser": {
+                              "type": "EachPlayer",
+                              "value": {
+                                "players": {
+                                  "type": "Together",
+                                  "value": [
+                                    {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    {
+                                      "type": "InSlot",
+                                      "value": "opponent"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "quality": {
+                              "type": "Word",
+                              "value": [
+                                "rock",
+                                "paper",
+                                "scissors"
+                              ]
+                            },
+                            "secret": true
+                          }
+                        },
+                        {
+                          "type": "BindAmount",
+                          "value": {
+                            "quantity": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "ChosenNumber",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "You"
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Negate",
+                                          "value": {
+                                            "type": "ChosenNumber",
+                                            "value": {
+                                              "player": {
+                                                "type": "InSlot",
+                                                "value": "opponent"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Negate",
+                                  "value": {
+                                    "type": "Times",
+                                    "value": {
+                                      "factor": {
+                                        "type": "Literal",
+                                        "value": 3
+                                      },
+                                      "quantity": {
+                                        "type": "Quotient",
+                                        "value": {
+                                          "divisor": {
+                                            "type": "Literal",
+                                            "value": 3
+                                          },
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Plus",
+                                                "value": {
+                                                  "left": {
+                                                    "type": "ChosenNumber",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "You"
+                                                      }
+                                                    }
+                                                  },
+                                                  "right": {
+                                                    "type": "Negate",
+                                                    "value": {
+                                                      "type": "ChosenNumber",
+                                                      "value": {
+                                                        "player": {
+                                                          "type": "InSlot",
+                                                          "value": "opponent"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Literal",
+                                                "value": 3
+                                              }
+                                            }
+                                          },
+                                          "rounding": "Down"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "slot": "outcome"
+                          }
+                        },
+                        {
+                          "type": "Note",
+                          "value": {
+                            "type": "Number",
+                            "value": {
+                              "for": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "quantity": {
+                                "type": "Times",
+                                "value": {
+                                  "factor": {
+                                    "type": "InSlot",
+                                    "value": "outcome"
+                                  },
+                                  "quantity": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Literal",
+                                        "value": 2
+                                      },
+                                      "right": {
+                                        "type": "Negate",
+                                        "value": {
+                                          "type": "InSlot",
+                                          "value": "outcome"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "Note",
+                          "value": {
+                            "type": "Number",
+                            "value": {
+                              "for": {
+                                "type": "InSlot",
+                                "value": "opponent"
+                              },
+                              "quantity": {
+                                "type": "Quotient",
+                                "value": {
+                                  "divisor": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  },
+                                  "quantity": {
+                                    "type": "InSlot",
+                                    "value": "outcome"
+                                  },
+                                  "rounding": "Down"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "NotedNumber",
+                      "value": {
+                        "type": "TotalFor",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 2
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 5
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "opponent": {
+                "filter": {
+                  "type": "IsPlayer",
+                  "value": "Opponent"
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

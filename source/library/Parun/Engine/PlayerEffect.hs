@@ -31,6 +31,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -84,6 +85,7 @@ import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
@@ -989,18 +991,29 @@ searchingController pid gs =
         )
     )
 
--- CR 508.1a / 509.1a / 701.38a / 613.11: the row changing how `pid` declares
--- attackers or blockers or votes, among those `wanted` keeps -- the latest, CR
--- 613.11's timestamp order making the last one created the one that applies.
+-- CR 508.1a / 509.1a / 601.2c / 701.38a / 613.11: the row changing how `pid`
+-- declares attackers or blockers, chooses targets or votes, among those `wanted`
+-- keeps -- the latest, CR 613.11's timestamp order making the last one created
+-- the one that applies.
 choiceRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
 choiceRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
 
--- CR 508.1a / 509.1a / 701.38a: whether this effect hands that choice on, and to
+-- CR 508.1a / 509.1a / 601.2c / 701.38a: whether this effect hands that choice on, and to
 -- whom: Nothing for CR 109.5's "you" of the row, else the role's holder.
 handedBy :: HandedChoice.HandedChoice -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
 handedBy choice effect = case effect of
   PlayerEffect.YouChoose chooser handed | handed == choice -> Just chooser
   _ -> Nothing
+
+-- CR 601.2c / 603.3d / 115.7: who decides the targets `pid` chooses: the "you"
+-- of the latest row handing them on, `pid` still being the player what is legal
+-- is judged for (docs/decisions/what-gleemaxs-controller-chooses.md).
+--
+-- Unprinted: a row naming a role, which this passes over. Parun.CardSpec's
+-- "CR 509.1a / 601.2c no card hands a combat declaration to the defending player,
+-- or targets to a role" keeps it out of card data.
+targetDecider :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
+targetDecider pid gs = Decide.deciderFor (Maybe.fromMaybe pid (RowSource.controller . fst =<< choiceRow ((== Just Nothing) . handedBy HandedChoice.Targets) pid gs)) gs
 
 -- CR 701.23: the objects whose rows have `pid` exile each card they find while
 -- searching their own library, in timestamp order. Each is a replacement of

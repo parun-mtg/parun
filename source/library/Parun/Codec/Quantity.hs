@@ -111,7 +111,8 @@ codec =
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
       Arm.payload "BoundCount" SlotName.codec Quantity.BoundCount (\x -> case x of Quantity.BoundCount y -> Just y; _ -> Nothing),
       Arm.payload "LettersOnNameStickers" Common.text Quantity.LettersOnNameStickers (\x -> case x of Quantity.LettersOnNameStickers y -> Just y; _ -> Nothing),
-      Arm.payload "LettersInName" Common.text Quantity.LettersInName (\x -> case x of Quantity.LettersInName y -> Just y; _ -> Nothing),
+      Arm.nullary "WordsInName" Quantity.WordsInName,
+      Arm.optionalPayload "LettersInName" Common.text Quantity.LettersInName (\x -> case x of Quantity.LettersInName y -> Just y; _ -> Nothing),
       Arm.payload "NameStickers" NameStickerTest.codec Quantity.NameStickers (\x -> case x of Quantity.NameStickers y -> Just y; _ -> Nothing),
       Arm.nullary "PowerOfStickers" Quantity.PowerOfStickers,
       Arm.nullary "ToughnessOfStickers" Quantity.ToughnessOfStickers,
@@ -428,6 +429,7 @@ tagOf x = case x of
   Quantity.VotesReceived {} -> "VotesReceived"
   Quantity.LettersOnNameStickers {} -> "LettersOnNameStickers"
   Quantity.LettersInName {} -> "LettersInName"
+  Quantity.WordsInName {} -> "WordsInName"
   Quantity.NameStickers {} -> "NameStickers"
   Quantity.PowerOfStickers {} -> "PowerOfStickers"
   Quantity.ToughnessOfStickers {} -> "ToughnessOfStickers"
