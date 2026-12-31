@@ -784,7 +784,7 @@ paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.
 paidCostRecord bindings = Map.restrictKeys bindings paidCostRecordSlots
 
 paidCostRecordSlots :: Set.Set SlotName.SlotName
-paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent, discardedCard, emergeSacrifice]
+paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent, discardedCard, emergeSacrifice, sacrificedPermanent]
 
 -- CR 608.2h: what of a permanent's bindings its last known information keeps
 -- (LastKnown.record) for an ability it triggers: its cost record, and what it
@@ -793,8 +793,8 @@ permanentRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName
 permanentRecord bindings = Map.restrictKeys bindings (Set.insert devoured paidCostRecordSlots)
 
 -- CR 400.7d / 609.7a: what of permanentRecord an ability the permanent TRIGGERS
--- carries, given the slots the ability reads. emergeSacrifice and devoured only
--- where it reads them: bound unread, they would be sources the ability refers
+-- carries, given the slots the ability reads. emergeSacrifice, devoured and
+-- sacrificedPermanent only where it reads them: bound unread, they would be sources the ability refers
 -- to
 -- (cr-609-7a-an-emerged-permanents-trigger-does-not-refer-to-the-creature-sacrificed).
 -- Not returnedPermanent
@@ -805,7 +805,7 @@ triggeredRecord :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName Bindin
 triggeredRecord reads_ bindings =
   Map.withoutKeys
     (permanentRecord bindings)
-    (Set.union (Set.fromList [returnedPermanent, discardedCard]) (Set.difference (Set.fromList [emergeSacrifice, devoured]) reads_))
+    (Set.union (Set.fromList [returnedPermanent, discardedCard]) (Set.difference (Set.fromList [emergeSacrifice, devoured, sacrificedPermanent]) reads_))
 
 -- CR 702.122b / 702.171c: the VEHICLE a creature just crewed, or the MOUNT it
 -- just saddled ("that Vehicle"). Not `triggerSource` (CR 113.7), which is the

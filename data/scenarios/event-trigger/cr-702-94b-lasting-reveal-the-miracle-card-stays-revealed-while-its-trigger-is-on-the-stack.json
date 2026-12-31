@@ -90,6 +90,21 @@
       "check": {
         "View": {
           "of": "Seers",
+          "object": "trigger of Thunderous Wrath",
+          "is": [
+            "alice",
+            "bob"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DrawStep",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Seers",
           "object": "Thunderous Wrath",
           "is": [
             "alice",

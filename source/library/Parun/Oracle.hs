@@ -397,9 +397,10 @@ passagesBy named face =
           -- "During your turn, ~ costs {3} less to cast."
           || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
           || (Text.isPrefixOf (Text.pack "if ") t && Text.isInfixOf (Text.pack ", you may cast ~ ") t)
-      -- What is done "if you do" ends with its paragraph (Witch's Mark).
+      -- What is done "if you do" ends with its paragraph (Witch's Mark), and so does
+      -- a mode (Bind to Secrecy).
       joined ts = case ts of
-        t : rest@(_ : _) -> t <> Text.pack (if Text.isInfixOf (Text.pack ". if you do, ") t then "\n" else " ") <> joined rest
+        t : rest@(_ : _) -> t <> Text.pack (if Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". if you do, ", "\8226 "] then "\n" else " ") <> joined rest
         _ -> Text.unwords ts
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart paragraphs

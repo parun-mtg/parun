@@ -1187,7 +1187,7 @@ sacrificed opened relation =
       -- "That card" is the one it became, and "its mana value" what it last was (CR
       -- 603.10a).
       card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot), ([Text.pack "its"], Trigger.departedPermanent)]})
-   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent)), Grammar.embed (make Batching.OneOrMore) match several]))
+   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Grammar.choice [Cost.articled Noun.Permanent, Befalling.included])), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
 -- after which no permanent is "it".
@@ -2138,7 +2138,6 @@ happening =
         TriggerCondition.PlayerActs t -> TriggerCondition.PlayerActs t {PlayerActsTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}
         c -> c
       plays relation = TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand {PlaysLand.player = relation, PlaysLand.from = Nothing, PlaysLand.filter = Filter.And [], PlaysLand.thisWay = False})
-      cast = TriggerCondition.SpellCast (SpellCast.matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       life direction turn frequency = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative turn)) Batching.EachOccurrence frequency Nothing Nothing Nothing)
       gaining verb direction =
         Befalling.bringing (lived direction) . Grammar.choice $
@@ -2206,7 +2205,6 @@ happening =
                Grammar.exactly "you play a land" (plays PlayerRelation.You),
                Befalling.befalling (Grammar.exactly "an opponent plays a land" (plays PlayerRelation.Opponent)),
                Befalling.befalling (Grammar.exactly "a player plays a land" (plays PlayerRelation.AnyPlayer)),
-               Grammar.exactly "you play a land or cast a spell" (TriggerCondition.AnyOf [plays PlayerRelation.You, cast]),
                gaining "gain" LifeDirection.Gained,
                gaining "lose" LifeDirection.Lost,
                Befalling.amounting (Grammar.exactly "you gain or lose life during your turn" (TriggerCondition.AnyOf (fmap (\d -> life d PlayerRelation.You TriggerFrequency.EveryTime) [LifeDirection.Gained, LifeDirection.Lost])))
