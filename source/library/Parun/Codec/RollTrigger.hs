@@ -9,6 +9,7 @@ import qualified Parun.Codec.RollKind as RollKind
 import qualified Parun.Codec.RollReading as RollReading
 import qualified Parun.Codec.RolledNumber as RolledNumber
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Comparison as Comparison.Type
 import qualified Parun.Types.RollKind as RollKind.Type
@@ -31,6 +32,7 @@ codec =
       <*> Fields.defaulted "comparison" Comparison.Type.Exactly Comparison.codec RollTrigger.comparison
       <*> Fields.required "result" RolledNumber.codec RollTrigger.result
       <*> Fields.defaulted "roll" RollKind.Type.AnyRoll RollKind.codec RollTrigger.roll
+      <*> Fields.defaulted "sides" Nothing (Common.maybe Common.natural) RollTrigger.sides
       <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec RollTrigger.reading
 
 printed :: RollTrigger.RollTrigger -> Either Text.Text RollTrigger.RollTrigger

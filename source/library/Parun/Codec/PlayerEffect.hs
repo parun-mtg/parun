@@ -169,6 +169,7 @@ codec =
           Arm.nullary "BlankPlanarDieRollsAreChaos" PlayerEffect.BlankPlanarDieRollsAreChaos,
           Arm.nullary "DrawsFromBottom" PlayerEffect.DrawsFromBottom,
           Arm.nullary "PhasesReversed" PlayerEffect.PhasesReversed,
+          Arm.nullary "TurnEffectsDontEnd" PlayerEffect.TurnEffectsDontEnd,
           Arm.nullary "TurnOrderReversed" PlayerEffect.TurnOrderReversed,
           Arm.payload "DrawsDuringDrawSteps" PlayerRelation.codec PlayerEffect.DrawsDuringDrawSteps (\x -> case x of PlayerEffect.DrawsDuringDrawSteps y -> Just y; _ -> Nothing),
           Arm.payload "EntriesTrigger" EntriesTrigger.codec PlayerEffect.EntriesTrigger (\x -> case x of PlayerEffect.EntriesTrigger y -> Just y; _ -> Nothing),
@@ -242,6 +243,7 @@ tagOf x = case x of
   PlayerEffect.BlankPlanarDieRollsAreChaos {} -> "BlankPlanarDieRollsAreChaos"
   PlayerEffect.DrawsFromBottom {} -> "DrawsFromBottom"
   PlayerEffect.PhasesReversed {} -> "PhasesReversed"
+  PlayerEffect.TurnEffectsDontEnd {} -> "TurnEffectsDontEnd"
   PlayerEffect.TurnOrderReversed {} -> "TurnOrderReversed"
   PlayerEffect.DrawsDuringDrawSteps {} -> "DrawsDuringDrawSteps"
   PlayerEffect.EntriesTrigger {} -> "EntriesTrigger"
