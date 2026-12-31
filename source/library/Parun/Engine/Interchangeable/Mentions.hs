@@ -874,6 +874,7 @@ deckRuleNames asking x = case x of
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
   DeckRule.MinimumReducedBy _ -> mempty
   DeckRule.NoneMatching matching -> filterNames asking matching
+  DeckRule.AlsoCommander _ -> mempty
 
 keywordCostRestrictionNames :: (Monoid r) => Asking r -> KeywordCostRestriction.KeywordCostRestriction -> r
 keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestrictionChildren (ruleVisitors asking)
@@ -1161,7 +1162,8 @@ manaAdditionNames asking = Const.getConst . Children.manaAdditionChildren (manaV
 manaRestrictionNames :: (Monoid r) => Asking r -> ManaRestriction.ManaRestriction -> r
 manaRestrictionNames asking = Const.getConst . Children.manaRestrictionChildren (manaVisitors asking)
 
--- Mana's type names no object and reads no history.
+-- Mana's type names no object, and reads no history but the casts an nth-spell
+-- restriction counts.
 manaVisitors :: (Monoid r) => Asking r -> Children.ManaChildren (Const.Const r)
 manaVisitors asking =
   Children.manaLeaves
@@ -1171,7 +1173,8 @@ manaVisitors asking =
       Children.manaSlot = Const.Const . slotNames asking,
       Children.manaDesignator = Const.Const . keywordDesignatorNames asking,
       Children.manaKeyword = Const.Const . keywordNames asking,
-      Children.manaDuration = Const.Const . durationNames asking
+      Children.manaDuration = Const.Const . durationNames asking,
+      Children.manaLooksBack = Const.Const . history asking
     }
 
 measuresNames :: (Monoid r) => Asking r -> Measures.Measures -> r
@@ -1464,6 +1467,7 @@ quantityNames asking x =
             | Set.null excluding -> mempty
             | otherwise -> history asking HistoryRead.LandPlays
           TurnTally.CountersLost _ -> history asking HistoryRead.CounterMoves
+          TurnTally.LifeGains -> history asking HistoryRead.LifeGains
         Quantity.LifeChanged tally -> turnHistory asking (LifeTally.turn tally) (case LifeTally.direction tally of LifeDirection.Gained -> HistoryRead.LifeGains; LifeDirection.Lost -> HistoryRead.LifeLosses)
         Quantity.PlayersDealtDamage tally -> turnHistory asking (DamageTally.turn tally) HistoryRead.Damage
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage

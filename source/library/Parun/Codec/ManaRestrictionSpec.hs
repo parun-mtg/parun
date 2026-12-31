@@ -111,6 +111,13 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
           ManaRestriction.prohibits = True
         }
       " {\"casts\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"prohibits\":true} "
+  -- Second City's "only to cast your second spell in a turn".
+  Spec.it s "the second spell" $
+    CommonSpec.assertCodec
+      s
+      ManaRestriction.codec
+      (ManaRestriction.onlyCasts (Filter.And [])) {ManaRestriction.nthCast = Just 2}
+      " {\"casts\":{\"type\":\"And\",\"value\":[]},\"nthCast\":2} "
   -- Jegantha, the Wellspring's "can't be spent to pay generic mana costs": a
   -- prohibition naming no payment, barring only the generic symbols.
   Spec.it s "no generic mana" $

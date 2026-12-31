@@ -1,0 +1,20 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.AlsoCommanderSpec where
+
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.AlsoCommander as AlsoCommander
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.AlsoCommander as AlsoCommander
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Subtype as Subtype
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.AlsoCommander" $ do
+  Spec.it s "a subtype" $
+    CommonSpec.assertCodec s AlsoCommander.codec (AlsoCommander.MkAlsoCommander (Set.singleton Subtype.Ral) Set.empty) " {\"subtypes\":[\"Ral\"]} "
+  Spec.it s "a name" $
+    CommonSpec.assertCodec s AlsoCommander.codec (AlsoCommander.MkAlsoCommander Set.empty (Set.singleton (CardName.MkCardName (Text.pack "King Tiro of Meletis")))) " {\"names\":[\"King Tiro of Meletis\"]} "

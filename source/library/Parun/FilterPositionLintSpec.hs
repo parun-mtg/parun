@@ -509,6 +509,11 @@ strayTogethers face =
           )
         - Foldable.sum
           ( do
+              Effect.Search searching <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (Search.searcher searching)))
+          )
+        - Foldable.sum
+          ( do
               Effect.ChooseQuality choice <- CardSpec.surveyedAuthoredEffects face
               QualityChooser.EachPlayer players _ <- [ChooseQuality.chooser choice]
               pure (count (Codec.encode PlayerRef.Codec.codec players))
@@ -6313,14 +6318,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- player named twice: an Effect.GainLife's player, summed into one event (CR
   -- 119.3, Angel of Destiny's ruling); an Effect.LoseLife's, every loss of which
   -- is one event; a draw's, a counted or random discard's,
-  -- a coin flip's or a token creation's, whose arms take the named players as a
-  -- set (CR 101.4, 608.2f); or a pay gate's payer, a quality's or an
+  -- a coin flip's, a token creation's or a search's, whose arms take the named
+  -- players as a set (CR 101.4, 608.2f); or a pay gate's payer, a quality's or an
   -- either-or's choosers or a "may"'s deciders, asked once per seat
   -- (Resolve.Common.apnapDecidersOf). Another reader may act once per naming,
   -- as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6337,6 +6342,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     spider <- S.printingOf s registry "Thran Spider"
     let spinning = CardSpec.survey (S.combinedFace spider)
     Spec.assertEqWith s "Thran Spider's two creators are passed" (CardSpec.surveyedAtoms (Text.pack "Together") spinning, strayTogethers spinning) (1, 0)
+    tiro <- S.printingOf s registry "King Tiro of Meletis"
+    let reigning = CardSpec.survey (S.combinedFace tiro)
+    Spec.assertEqWith s "King Tiro of Meletis's two searchers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") reigning, strayTogethers reigning) (1, 0)
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)

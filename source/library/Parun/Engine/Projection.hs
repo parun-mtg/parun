@@ -5752,6 +5752,7 @@ aggregationReads a = case a of
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty
+  Aggregation.OneOfEach _ -> Set.singleton Subtypes
   Aggregation.Greatest q -> quantityReads q
   Aggregation.Total q -> quantityReads q
 
