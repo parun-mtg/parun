@@ -330,6 +330,8 @@ library
     Parun.Codec.BecameUnattached
     Parun.Codec.BecomeCopy
     Parun.Codec.BecomeCopySpec
+    Parun.Codec.BecomesBlocked
+    Parun.Codec.BecomesBlockedSpec
     Parun.Codec.BecomesTapState
     Parun.Codec.BecomesTapStateSpec
     Parun.Codec.BecomesTargetedTrigger
@@ -3117,6 +3119,7 @@ library
     Parun.Types.BecameTarget
     Parun.Types.BecameUnattached
     Parun.Types.BecomeCopy
+    Parun.Types.BecomesBlocked
     Parun.Types.BecomesTapState
     Parun.Types.BecomesTargetedTrigger
     Parun.Types.BeginningStep

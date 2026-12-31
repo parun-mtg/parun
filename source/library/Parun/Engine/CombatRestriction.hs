@@ -771,6 +771,7 @@ gathered gs =
         CounterKind.Stun -> False
         CounterKind.Level -> False
         CounterKind.Hone -> False
+        CounterKind.BasePowerToughness _ _ -> False
         CounterKind.UnsafePowerToughness _ _ -> False
         CounterKind.Named _ -> False
       -- CR 701.60c: a suspected permanent "can't block". The menace half is in

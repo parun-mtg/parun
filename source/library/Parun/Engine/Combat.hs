@@ -2378,34 +2378,61 @@ blockAttacker chooser oid = do
       | canBlock controller oid gs -> do
           let (_, _, _, (_, most, _)) = blockScopeGiven board controller
           mAttacker <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) chooser (filter (blockable controller most) attacking)
-          Foldable.for_ mAttacker $ \attacker -> do
-            let targets = targetsOf attacker
-                pairs = fmap (\a -> (oid, a)) targets
-                moved = Foldable.foldl' (\m a -> Map.insertWith Set.union a (Set.singleton oid) m) (Combat.blockers c) targets
-                wasBlocking = Game.isBlocking oid gs || Set.member oid (Combat.blockingNothing c)
-                blocked =
-                  gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.combat =
-                              noteBlockedBy
-                                moved
-                                c
-                                  { Combat.blockers = moved,
-                                    Combat.blockingNothing = Set.delete oid (Combat.blockingNothing c),
-                                    Combat.joinedUnder = Map.insert oid controller (Combat.joinedUnder c)
-                                  }
-                          }
-                    }
-                declared h = if wasBlocking then h else Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared oid (Set.fromList targets))) h
-                becameBlocked h a =
-                  if isBlocked a gs
-                    then h
-                    else case Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere a gs of
-                      Nothing -> h
-                      Just defending -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked a defending (Map.findWithDefault Set.empty a moved))) h
-            State.put (Event.simultaneouslyPure (\g -> Foldable.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs g)) targets) blocked)
+          Foldable.for_ mAttacker (block controller oid . targetsOf)
     _ -> pure ()
+
+-- The creatures named become blocked by `oid`, whether or not it could block
+-- them (Noble Ox's ruling), where it is a creature the defending player
+-- controls: CR 509.3a's effect road with nothing chosen. CR 702.22h spreads the
+-- block across each attacker's band.
+becomeBlockedBy :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game ()
+becomeBlockedBy oid named = do
+  gs <- State.get
+  let c = TurnRegisters.combat (GameState.turn gs)
+      open controller attacker =
+        Map.member attacker (Combat.attackers c)
+          && not (Set.member oid (blockersOf attacker gs))
+          && Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs == Just controller
+      targetsFor controller = Set.toList (Set.fromList (filter (open controller) (Foldable.concatMap (\a -> a : Set.toList (Game.bandmatesOf a c)) named)))
+  case Projection.controllerOf oid gs of
+    Just controller
+      | Set.member oid (GameState.battlefield gs),
+        isCreatureObject oid gs,
+        targets@(_ : _) <- targetsFor controller ->
+          block controller oid targets
+    _ -> pure ()
+
+-- The write both effect roads share: `controller`'s `oid` blocks `targets`, one
+-- block and so one event group.
+block :: PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game ()
+block controller oid targets = do
+  gs <- State.get
+  let c = TurnRegisters.combat (GameState.turn gs)
+      pairs = fmap (\a -> (oid, a)) targets
+      moved = Foldable.foldl' (\m a -> Map.insertWith Set.union a (Set.singleton oid) m) (Combat.blockers c) targets
+      wasBlocking = Game.isBlocking oid gs || Set.member oid (Combat.blockingNothing c)
+      blocked =
+        gs
+          { GameState.turn =
+              (GameState.turn gs)
+                { TurnRegisters.combat =
+                    noteBlockedBy
+                      moved
+                      c
+                        { Combat.blockers = moved,
+                          Combat.blockingNothing = Set.delete oid (Combat.blockingNothing c),
+                          Combat.joinedUnder = Map.insert oid controller (Combat.joinedUnder c)
+                        }
+                }
+          }
+      declared h = if wasBlocking then h else Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared oid (Set.fromList targets))) h
+      becameBlocked h a =
+        if isBlocked a gs
+          then h
+          else case Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere a gs of
+            Nothing -> h
+            Just defending -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked a defending (Map.findWithDefault Set.empty a moved))) h
+  State.put (Event.simultaneouslyPure (\g -> Foldable.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs g)) targets) blocked)
 
 -- Every creature currently IN combat: the attackers, plus every blocking
 -- creature, Combat.blockingNothing's included (CR 509.1g;

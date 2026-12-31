@@ -92,10 +92,10 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla
 -- (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's card), Key (Corrupted
 -- Key), Luxior (Luxior, Ignited), Naga (Hish of the Snake Cult's text), Note
--- (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious
--- Aquarium's list), You (Liliana's Undead Minion) and planar types (Mojave
--- Desert). An object printed with one keeps it, but no enumeration of a family
--- reaches it.
+-- (Saheeli, Poet's Muse's token), Omenpath (Omenpath to Naya), Pigeon (New
+-- Coopenna), Shrimp (Auspicious Aquarium's list), Ulamog's (Processing
+-- Plant), You (Liliana's Undead Minion) and planar types (Mojave Desert). An
+-- object printed with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -120,9 +120,11 @@ printedOnly =
       Subtype.Naga,
       Subtype.Nautilid,
       Subtype.Note,
+      Subtype.Omenpath,
       Subtype.Pigeon,
       Subtype.Pony,
       Subtype.Shrimp,
+      Subtype.Ulamogs,
       Subtype.You,
       Subtype.Amsterdam,
       Subtype.Atlanta,
@@ -164,6 +166,7 @@ isLandType subtype = case subtype of
   Subtype.Locus -> True
   Subtype.Mine -> True
   Subtype.Mountain -> True
+  Subtype.Omenpath -> True
   Subtype.Plains -> True
   Subtype.Planet -> True
   Subtype.PowerPlant -> True
@@ -171,6 +174,7 @@ isLandType subtype = case subtype of
   Subtype.Swamp -> True
   Subtype.Tower -> True
   Subtype.Town -> True
+  Subtype.Ulamogs -> True
   Subtype.Urzas -> True
   _ -> False
 

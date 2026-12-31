@@ -312,6 +312,7 @@ printedHasAbility activated face trait = case trait of
   Nothing -> printedHasAnyAbility activated face
   Just (AbilityTrait.IsNamed name) -> printedHasNamedAbility name face
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
+  Just AbilityTrait.IsNotKeyword -> printedHasNonkeywordAbility face
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- regression fence, as printedHasAbility is. Count.keepNamedAbilities is the
@@ -328,9 +329,17 @@ printedHasNamedAbility name face =
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
+  not (Foldable.null activated)
+    || not (Map.null (Face.keywords face))
+    || not (Foldable.null (Face.enchant face))
+    || printedHasNonkeywordAbility face
+
+-- Count.characteristicsHaveNonkeywordAbility off the face's own lists.
+printedHasNonkeywordAbility :: Face.Face Card.Type.Card -> Bool
+printedHasNonkeywordAbility face =
   let types = TypeLine.types (Face.typeLine face)
-   in not (Foldable.null activated)
-        || not (Map.null (Face.keywords face))
+   in Foldable.any (Maybe.isNothing . ActivatedAbility.keyword) (Face.activatedAbilities face)
+        || Foldable.any Subtype.isBasicLandType (TypeLine.subtypes (Face.typeLine face))
         || Maybe.isJust (Face.characteristicPT face)
         || Maybe.isJust (Face.characteristicColors face)
         || not (Foldable.null (Face.triggeredAbilities face))
@@ -340,7 +349,6 @@ printedHasAnyAbility activated face =
         || Face.ruleAbilities face /= mempty
         || not (Foldable.null (Face.specialActions face))
         || Face.castingCosts face /= CastingCosts.none
-        || not (Foldable.null (Face.enchant face))
         || not (Foldable.null (Face.castingPermissions face))
         || not (Foldable.null (Face.castingRestrictions face))
         || Card.actsBeforeGame face

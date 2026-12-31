@@ -32,6 +32,7 @@ codec keywordCodec =
       Arm.nullary "Stun" CounterKind.Stun,
       Arm.nullary "Level" CounterKind.Level,
       Arm.nullary "Hone" CounterKind.Hone,
+      Arm.payload "BasePowerToughness" (Common.tuple (Common.maybe Common.integer) (Common.maybe Common.integer)) (uncurry CounterKind.BasePowerToughness) (\x -> case x of CounterKind.BasePowerToughness p t -> Just (p, t); _ -> Nothing),
       Arm.payload "PowerToughness" (Common.tuple Common.integer Common.integer) (uncurry CounterKind.powerToughness) (\x -> case x of CounterKind.UnsafePowerToughness p t -> Just (p, t); _ -> Nothing),
       Arm.payload "Named" CounterName.codec CounterKind.Named (\x -> case x of CounterKind.Named y -> Just y; _ -> Nothing)
     ]
@@ -52,5 +53,6 @@ tagOf x = case x of
   CounterKind.Stun {} -> "Stun"
   CounterKind.Level {} -> "Level"
   CounterKind.Hone {} -> "Hone"
+  CounterKind.BasePowerToughness {} -> "BasePowerToughness"
   CounterKind.UnsafePowerToughness {} -> "PowerToughness"
   CounterKind.Named {} -> "Named"

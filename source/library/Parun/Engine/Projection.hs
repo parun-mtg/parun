@@ -4545,6 +4545,11 @@ counterGathered gs =
                 CounterKind.Fade -> []
                 -- CR 122.1j: emitted by `honed` above.
                 CounterKind.Hone -> []
+                -- CR 613.4b, as Two by Four's ruling says; `at` stamps it (CR
+                -- 613.7c), so the later of it and any other base setter wins.
+                CounterKind.BasePowerToughness power toughness
+                  | n > 0 -> [at kind Layer.SetPT (Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (fmap Quantity.Type.Literal power) (fmap Quantity.Type.Literal toughness)))]
+                  | otherwise -> []
                 -- CR 122.1a: emitted by `pt` above.
                 CounterKind.UnsafePowerToughness _ _ -> []
                 -- CR 122.1c: not a keyword counter, so it must make no grant
@@ -5740,6 +5745,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.BasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.NonbasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.CreatureTypes -> Set.singleton Subtypes
+  Aggregation.Distinct DistinctOf.NoncreatureSubtypes -> Set.singleton Subtypes
   -- No Modification writes a mana cost.
   Aggregation.Distinct DistinctOf.ManaValues -> Set.empty
   Aggregation.Distinct DistinctOf.ManaCosts -> Set.empty

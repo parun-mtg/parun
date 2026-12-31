@@ -359,6 +359,7 @@ expansionOf keyword = case keyword of
   Keyword.Intimidate -> mempty
   Keyword.Landwalk _ -> mempty
   Keyword.Lifelink -> mempty
+  Keyword.Tantrum -> mempty
   Keyword.LivingMetal -> mempty
   Keyword.MoreThanMeetsTheEye _ -> mempty
   Keyword.Protection protection ->
@@ -2252,6 +2253,7 @@ numberOf keyword = case keyword of
   Keyword.Haste -> Nothing
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
+  Keyword.Tantrum -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Nothing
   Keyword.Reach -> Nothing
@@ -4348,6 +4350,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Landwalk _ -> True
   Keyword.LevelUp _ -> True
   Keyword.Lifelink -> True
+  Keyword.Tantrum -> True
   Keyword.LivingMetal -> True
   Keyword.LivingWeapon -> True
   Keyword.Melee -> True
@@ -4780,6 +4783,7 @@ familyOf keyword = case keyword of
   Keyword.Haste -> Nothing
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
+  Keyword.Tantrum -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
   Keyword.Reach -> Nothing
@@ -7442,7 +7446,9 @@ madnessCast payload =
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
-              OfferCast.verb = PermissionVerb.Cast,
+              -- A card that is a land by its front face is played (Madlands),
+              -- which Parun.Engine.Resolve.Effect's land offers confine to it.
+              OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
               OfferCast.slot = Nothing
             }

@@ -26,6 +26,7 @@ import qualified Parun.Codec.AttachAll as AttachAll
 import qualified Parun.Codec.AttachBound as AttachBound
 import qualified Parun.Codec.AttachTarget as AttachTarget
 import qualified Parun.Codec.BecomeCopy as BecomeCopy
+import qualified Parun.Codec.BecomesBlocked as BecomesBlocked
 import qualified Parun.Codec.Bid as Bid
 import qualified Parun.Codec.BindAmount as BindAmount
 import qualified Parun.Codec.BindLeaders as BindLeaders
@@ -236,7 +237,7 @@ codec cardCodec abilityCodec =
           Arm.payload "TurnFaceDown" (TurnFaceDown.codec abilityCodec) Effect.TurnFaceDown (\x -> case x of Effect.TurnFaceDown y -> Just y; _ -> Nothing),
           Arm.payload "TurnFaceUp" ObjectRef.codec Effect.TurnFaceUp (\x -> case x of Effect.TurnFaceUp y -> Just y; _ -> Nothing),
           Arm.payload "RemoveFromCombat" RemoveFromCombat.codec Effect.RemoveFromCombat (\x -> case x of Effect.RemoveFromCombat y -> Just y; _ -> Nothing),
-          Arm.payload "BecomesBlocked" SlotName.codec Effect.BecomesBlocked (\x -> case x of Effect.BecomesBlocked y -> Just y; _ -> Nothing),
+          Arm.payload "BecomesBlocked" BecomesBlocked.codec Effect.BecomesBlocked (\x -> case x of Effect.BecomesBlocked y -> Just y; _ -> Nothing),
           Arm.payload "BlockAttacker" ObjectRef.codec Effect.BlockAttacker (\x -> case x of Effect.BlockAttacker y -> Just y; _ -> Nothing),
           Arm.payload "ReselectAttack" ReselectAttack.codec Effect.ReselectAttack (\x -> case x of Effect.ReselectAttack y -> Just y; _ -> Nothing),
           Arm.payload "JoinAttack" JoinAttack.codec Effect.JoinAttack (\x -> case x of Effect.JoinAttack y -> Just y; _ -> Nothing),

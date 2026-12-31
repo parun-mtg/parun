@@ -186,6 +186,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Lifelink
       " {\"type\":\"Lifelink\"} "
+  Spec.it s "Tantrum" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Tantrum
+      " {\"type\":\"Tantrum\"} "
   -- CR 702.161a. Nullary on the wire, the rule stating no parameter.
   Spec.it s "LivingMetal" $
     CommonSpec.assertCodec
