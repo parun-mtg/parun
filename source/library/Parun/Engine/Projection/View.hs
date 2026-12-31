@@ -958,6 +958,7 @@ applicableCopyExceptions copied exceptions =
         CopyException.GainKeywords _ -> Just exception
         CopyException.LoseKeywords _ -> Just exception
         CopyException.GainThisAbility -> Just exception
+        CopyException.LoseThisAbility -> Just exception
         CopyException.CardTypes {} -> Just exception
         CopyException.AddSupertypes _ -> Just exception
         CopyException.RemoveSupertypes _ -> Just exception
@@ -988,6 +989,9 @@ exceptedCardTypes mode stated current = case mode of
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> foldMap (pure . CopyException.GainAbility) (this >>= thisAbility)
+  -- A Room's copied halves never have it to lose, the effect being another
+  -- card's.
+  CopyException.LoseThisAbility -> []
   CopyException.DontCopy retained -> case own of
     Just mine -> case retained of
       RetainedCharacteristic.Colors -> [CopyException.SetColors ChangeMode.Replace (PC.colors mine)]
@@ -1077,6 +1081,7 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
+  CopyException.LoseThisAbility -> pc
   CopyException.LoseKeywords _ -> pc
   CopyException.SetPowerToughness _ -> pc
   CopyException.CardTypes {} -> pc
@@ -1196,6 +1201,15 @@ applyCopyException this own snapshot exception = case exception of
       snapshot {PC.triggeredAbilities = PC.triggeredAbilities snapshot <> [TriggeredAbilitySource.ability triggered]}
     Just (Source.OfAbility activated) ->
       snapshot {PC.activatedAbilities = PC.activatedAbilities snapshot <> [keptActivated activated]}
+    _ -> snapshot
+  -- CR 707.9b: every instance of it, in the snapshot, so a copy of the copy
+  -- lacks it too (CR 707.2;
+  -- data/scenarios/copy/inchblade-companion-s-token-makes-no-token-of-its-own.json).
+  CopyException.LoseThisAbility -> case this of
+    Just (Source.OfTrigger triggered) ->
+      snapshot {PC.triggeredAbilities = filter (/= TriggeredAbilitySource.ability triggered) (PC.triggeredAbilities snapshot)}
+    Just (Source.OfAbility activated) ->
+      snapshot {PC.activatedAbilities = filter (/= ActivatedAbilitySource.ability activated) (PC.activatedAbilities snapshot)}
     _ -> snapshot
   -- CR 707.9a over a QUOTED ability, into the list CR 113.3's classification of
   -- it names. In the snapshot, so a Clone of the copy has it too (CR 707.2) and

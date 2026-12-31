@@ -116,6 +116,13 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
       CopyException.GainThisAbility
       " {\"type\":\"GainThisAbility\"} "
 
+  Spec.it s "LoseThisAbility round-trips as a bare tag" $
+    CommonSpec.assertCodec
+      s
+      (CopyException.codec Common.integer Common.text)
+      CopyException.LoseThisAbility
+      " {\"type\":\"LoseThisAbility\"} "
+
   Spec.it s "SetColors round-trips, ascending by colour" $
     CommonSpec.assertCodec
       s
