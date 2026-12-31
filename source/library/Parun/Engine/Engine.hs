@@ -998,7 +998,11 @@ placeBorne srcId pending = do
       -- chosen, so a slot saying "that player controls" is baked before either
       -- the mode gate or the target prompt reads it. NOT stored: the stack
       -- object keeps the printed ability, and CR 608.2b's re-check bakes again.
-      modal = Target.bakeModal (Binding.playerSlots (PendingTrigger.bindings pending)) (TriggeredAbility.modal ability)
+      --
+      -- CR 601.2c through CR 603.3d: a target only a kicked spell's clause reads
+      -- is chosen only if the spell was kicked
+      -- (data/scenarios/nantuko-slicer-unkicked-needs-no-card-in-an-opponents-graveyard.json).
+      modal = Cast.trimModal controller srcId gs (Target.bakeModal (Binding.playerSlots (PendingTrigger.bindings pending)) (TriggeredAbility.modal ability))
       -- A slot that reads a bound OBJECT ("the same name as that spell") or a
       -- CR 202.3 bound computed from the event's own amount cannot be baked, so
       -- the mode gate and the target prompt are both handed the whole

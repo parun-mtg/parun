@@ -98,6 +98,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyException as CopyException
@@ -352,7 +353,7 @@ conjure settle resolution chosen payload =
   let -- One conjurer's share of the arm: `conjuring` is who the cards are
       -- conjured for, owned by and, on the battlefield, controlled by, and `gs` the
       -- pre-effect board every count and pick reads, `attached` the hosts it names.
-      conjureFor gs attached (Conjure.MkConjure quantity cards selection drafted destination _ _) conjuring = do
+      conjureFor gs attached (Conjure.MkConjure _ _ selection drafted destination _ _ _) (ConjurePart.MkConjurePart quantity cards) conjuring = do
         let viewOf = Slots.effectViewOf resolution gs
             context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
             -- Every arrival but the battlefield's is no zone change (CR 400.6,
@@ -495,7 +496,7 @@ conjure settle resolution chosen payload =
         attached <- case Conjure.destination payload of
           ConjureDestination.Battlefield entry -> traverse (hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
           _ -> pure Nothing
-        conjured <- batch (Foldable.concat <$> traverse (conjureFor gs attached payload) conjurers)
+        conjured <- batch (Foldable.concat <$> traverse (\conjuring -> Foldable.concat <$> traverse (\part -> conjureFor gs attached payload part conjuring) (Conjure.parts payload)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) conjured
 
 -- | CR 303.4i / 301.5e: the hosts an entry rider's slot names, for

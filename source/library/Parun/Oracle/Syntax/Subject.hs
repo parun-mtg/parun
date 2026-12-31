@@ -37,6 +37,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterTrigger as CounterTrigger
+import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -122,6 +123,7 @@ filters c =
             AttachmentEnd.Neither f -> [f]
             _ -> []
         TriggerCondition.Exploits t -> ExploitTrigger.exploited t : acting (ExploitTrigger.exploiter t)
+        TriggerCondition.Crews (CrewRole.Enlister f) -> [f]
         TriggerCondition.TurnedFaceUp t -> acting (TurnedFaceUpTrigger.permanent t)
         TriggerCondition.PermanentSacrificed t -> [PlayerActsOn.filter (SacrificeTrigger.acts t)]
         TriggerCondition.SelfPreventsDamage f -> [f]

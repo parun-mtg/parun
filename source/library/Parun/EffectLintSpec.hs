@@ -134,6 +134,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSides as ControlSides
@@ -1915,7 +1916,7 @@ effectObjectRefs effect =
         -- The WRITTEN arm is a token's case above: the card is minted text, not a
         -- ref. A DUPLICATE names an object already in the game, and reads it the
         -- way CreateCopy's arm below reads its own.
-        Effect.Conjure (Conjure.MkConjure _ cards _ _ _ _ _) -> case cards of
+        Effect.Conjure x -> flip Foldable.concatMap (Conjure.parts x) $ \part -> case ConjurePart.cards part of
           ConjureCards.Written {} -> []
           ConjureCards.Duplicate ref -> read_ [ref]
           -- A reference pick names no object at all.
@@ -2263,6 +2264,15 @@ requiredCardTypes predicate = case predicate of
   Filter.Type.HasCardType cardType -> Set.singleton cardType
   _ -> Set.empty
 
+-- The reference picks among everything a conjure conjures.
+conjuredFromReference :: Conjure.Conjure card -> [FromReference.FromReference]
+conjuredFromReference =
+  let fromReference cards = case cards of
+        ConjureCards.Reference from -> Just from
+        ConjureCards.Written _ -> Nothing
+        ConjureCards.Duplicate _ -> Nothing
+   in Maybe.mapMaybe (fromReference . ConjurePart.cards) . Conjure.parts
+
 effectLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 208.1 / 208.2: a printed power or toughness box holds a number, or a value
@@ -2359,7 +2369,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Filter.Type.Or fs -> Foldable.concatMap names fs
           _ -> []
         conjures effect = case effect of
-          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> names (FromReference.filter from)
+          Effect.Conjure x -> Foldable.concatMap (names . FromReference.filter) (conjuredFromReference x)
           _ -> []
         known = Set.fromList (Foldable.concatMap (fmap Face.name . Foldable.toList . Card.Type.faces . Printing.card . fst) pool)
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
@@ -2369,7 +2379,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every set a reference pick names is in the printing table" $ do
     let picks :: Effect.Effect card ability -> [FromReference.FromReference]
         picks effect = case effect of
-          Effect.Conjure x | ConjureCards.Reference from <- Conjure.cards x -> [from]
+          Effect.Conjure x -> conjuredFromReference x
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> []
             NamedCopySource.AtRandom from -> [from]
@@ -2393,21 +2403,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card conjures several picked cards but random or drafted spellbook cards off the battlefield" $ do
     let several :: Effect.Effect card ability -> Bool
         several effect = case effect of
-          Effect.Conjure x | Conjure.quantity x /= Conjure.defaultQuantity -> case Conjure.cards x of
+          Effect.Conjure x -> Foldable.any (among x) (Conjure.parts x)
+          _ -> False
+        among x part =
+          ConjurePart.quantity part /= Conjure.defaultQuantity && case ConjurePart.cards part of
             ConjureCards.Written written -> Foldable.length written > 1 && (onBattlefield (Conjure.destination x) || (Conjure.selection x == CardSelection.ByChoice && not (Conjure.drafted x)))
             ConjureCards.Duplicate _ -> False
-            -- A name alone leaves nothing to pick (Boneyard Aberration).
+            -- A name alone leaves nothing to pick (Boneyard Aberration, and
+            -- Marwyn's Kindred onto the battlefield).
             ConjureCards.Reference from -> case FromReference.filter from of
-              Filter.Type.HasName _ -> onBattlefield (Conjure.destination x)
+              Filter.Type.HasName _ -> False
               _ -> True
-          _ -> False
         onBattlefield destination = case destination of
           ConjureDestination.Battlefield _ -> True
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any several . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "several picks are random or drafted, off the battlefield" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored Giant Secrets offends each way, and as printed does not.
-    let doctored cards selection destination = Effect.Conjure (Conjure.MkConjure (Quantity.Type.Literal 2) cards selection False destination Nothing (PlayerRef.Relative PlayerRelation.You))
+    let doctored cards selection destination = Effect.Conjure (Conjure.MkConjure (Quantity.Type.Literal 2) cards selection False destination Nothing (PlayerRef.Relative PlayerRelation.You) [])
         spellbook = ConjureCards.Written (() NonEmpty.:| [()])
     Spec.assertBool s (several (doctored spellbook CardSelection.ByChoice ConjureDestination.Hand)) "two cards of your choice offend"
     Spec.assertBool s (several (doctored spellbook CardSelection.AtRandom (ConjureDestination.Battlefield ConjureEntry.defaultValue))) "two onto the battlefield offend"

@@ -4054,7 +4054,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "a view of no seat's lays the first seat in turn order at the foot, and calls nobody you" $ do
     let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing Nothing []) (const Nothing) (const Nothing)
         start = S.withMonarch S.bob (inMain S.fourPlayerGame)
-        drew = S.withEvents [GameEvent.Drew (Drew.MkDrew S.alice 1 False)] start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.alice}}
+        drew = S.withEvents [GameEvent.Drew (Drew.MkDrew S.alice 1 False (ObjectId.MkObjectId 1))] start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.alice}}
         shown = PlayerView.viewFor Viewpoint.Everything
         page gs = foldMap Html.toText ([Board.turnBar Wording.unnamed [] [] (shown gs), Board.view Wording.unnamed marks Map.empty (shown gs)] <> Board.hand Wording.unnamed marks (shown gs))
         openings gs = fmap (Text.takeWhile (/= '>')) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (page gs)))

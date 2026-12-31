@@ -103,12 +103,13 @@ conjuring who drafted ((n, (cards, selection)), to) =
         Conjure.drafted = drafted,
         Conjure.destination = to,
         Conjure.slot = Nothing,
-        Conjure.conjurer = who
+        Conjure.conjurer = who,
+        Conjure.also = []
       }
 
 conjured :: Effect -> Maybe (Conjured, ConjureDestination.ConjureDestination)
 conjured e = case e of
-  Effect.Conjure c -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
+  Effect.Conjure c | Foldable.null (Conjure.also c) -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
   _ -> Nothing
 
 -- | "Conjure a card named Ornithopter into your hand", after which "it", "that
@@ -126,7 +127,7 @@ drafts verb who =
       match (c, to) = case c of
         (n, (cards, CardSelection.ByChoice)) -> Just ((n, cards), to)
         _ -> Nothing
-      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
+      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True), Grammar.exactly " and exile it" (ConjureDestination.Exile False)]
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
         Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept

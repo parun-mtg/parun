@@ -91,6 +91,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -1158,7 +1159,7 @@ nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\word -> (word, Integer.t
 -- 121.1).
 draws :: String -> String -> PlayerScope.PlayerScope -> Grammar TriggerCondition.TriggerCondition
 draws opened their relation =
-  let make n = TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = relation, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = Nothing, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing})
+  let make n = TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = relation, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = Nothing, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing, PlayerDrawsNthCard.card = Nothing})
       match c = case c of
         TriggerCondition.PlayerDrawsNthCard t -> Just (PlayerDrawsNthCard.nth t)
         _ -> Nothing
@@ -1170,9 +1171,19 @@ draws opened their relation =
         TriggerCondition.PlayerDrawsNthCard t -> Grammar.exactly (opened <> " a card except the first one " <> (if their == "your" then "you" else "they") <> " draw in each of " <> their <> " draw steps") (TriggerCondition.PlayerDrawsNthCard t {PlayerDrawsNthCard.exceptFirstInDrawStep = True})
         c -> Grammar.exactly (opened <> " a card") c
       unexcepted c = case c of
-        TriggerCondition.PlayerDrawsNthCard t | PlayerDrawsNthCard.exceptFirstInDrawStep t -> Nothing
+        TriggerCondition.PlayerDrawsNthCard t | PlayerDrawsNthCard.exceptFirstInDrawStep t || Maybe.isJust (PlayerDrawsNthCard.card t) -> Nothing
         _ -> match c
-   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.choice [Grammar.embed make unexcepted (Grammar.before opened (Grammar.choice [Grammar.exactly " a card" Nothing, counted, once_])), excepting])
+      -- "You draw a Dragon card", which is "it" after.
+      describing f = case make Nothing of
+        TriggerCondition.PlayerDrawsNthCard t -> TriggerCondition.PlayerDrawsNthCard t {PlayerDrawsNthCard.card = Just f}
+        c -> c
+      described =
+        Befalling.about [Trigger.handArrival] $
+          Grammar.partial
+            (\f -> describing f <$ Monad.guard (f /= Filter.And []))
+            (\c -> case c of TriggerCondition.PlayerDrawsNthCard t | Just f <- PlayerDrawsNthCard.card t, describing f == c -> Just f; _ -> Nothing)
+            (Grammar.before (opened <> " ") (Cost.articled Noun.Card))
+   in Grammar.choice [Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.choice [Grammar.embed make unexcepted (Grammar.before opened (Grammar.choice [Grammar.exactly " a card" Nothing, counted, once_])), excepting]), described]
 
 -- | "An opponent sacrifices a creature" (CR 701.21a), after which no permanent
 -- is "it".
@@ -1478,7 +1489,16 @@ acting =
             Verb.make = \a -> TriggerCondition.Exploits ExploitTrigger.defaultValue {ExploitTrigger.exploiter = a},
             Verb.match = \c -> case c of TriggerCondition.Exploits t -> Just (ExploitTrigger.exploiter t); _ -> Nothing
           }
-      crews words_ role = Verb.MkVerb words_ [Verb.Itself] [] id (const (TriggerCondition.Crews role)) (const (Just ActingPermanent.Self))
+      crews =
+        Verb.MkVerb
+          { Verb.said = " crews a Vehicle",
+            Verb.of_ = every,
+            Verb.slots = [],
+            Verb.noted = \s -> s {Scope.worded = [([Text.pack "that Vehicle"], SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled"))]},
+            Verb.make = TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew,
+            Verb.match = \c -> case c of TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew a)) -> Just a; _ -> Nothing
+          }
+      becomesCrewed words_ role = Verb.MkVerb words_ [Verb.Itself] [] id (const (TriggerCondition.Crews role)) (const (Just ActingPermanent.Self))
       attackingYou = Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)
       attackingYours = Filter.Or [attackingYou, Filter.IsAttackingPlaneswalker PlayerRelation.You]
       -- CR 508.7a: whom it was declared attacking, not whom it attacks by now.
@@ -1520,9 +1540,9 @@ acting =
                 acts " phases out" [Verb.Itself] PermanentAction.PhaseOut,
                 mana,
                 exploits,
-                crews " crews a Vehicle" (CrewRole.Crewer KeywordFamily.Crew),
-                crews " becomes crewed" (CrewRole.Vehicle TriggerFrequency.EveryTime),
-                crews " becomes crewed for the first time each turn" (CrewRole.Vehicle TriggerFrequency.FirstTimeEachTurn)
+                crews,
+                becomesCrewed " becomes crewed" (CrewRole.Vehicle TriggerFrequency.EveryTime),
+                becomesCrewed " becomes crewed for the first time each turn" (CrewRole.Vehicle TriggerFrequency.FirstTimeEachTurn)
               ]
                 <> fmap (uncurry bereft) losses
                 <> targeted

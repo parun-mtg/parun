@@ -588,6 +588,8 @@ library
     Parun.Codec.ConjureDestination
     Parun.Codec.ConjureDestinationSpec
     Parun.Codec.ConjureEntry
+    Parun.Codec.ConjurePart
+    Parun.Codec.ConjurePartSpec
     Parun.Codec.ConjureSpec
     Parun.Codec.Connive
     Parun.Codec.ControlChanged
@@ -756,6 +758,8 @@ library
     Parun.Codec.CreatePartSpec
     Parun.Codec.CreateSpec
     Parun.Codec.Crew
+    Parun.Codec.CrewerTrigger
+    Parun.Codec.CrewerTriggerSpec
     Parun.Codec.Crewing
     Parun.Codec.CrewingSpec
     Parun.Codec.CrewRole
@@ -3267,6 +3271,7 @@ library
     Parun.Types.ConjureCards
     Parun.Types.ConjureDestination
     Parun.Types.ConjureEntry
+    Parun.Types.ConjurePart
     Parun.Types.Connive
     Parun.Types.Consequence
     Parun.Types.ContinuousEffect
@@ -3367,6 +3372,7 @@ library
     Parun.Types.CreateEmblem
     Parun.Types.CreatePart
     Parun.Types.Crew
+    Parun.Types.CrewerTrigger
     Parun.Types.Crewing
     Parun.Types.CrewRole
     Parun.Types.Crown

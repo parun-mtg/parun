@@ -115,6 +115,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -2532,7 +2533,7 @@ boundSlots effect = case effect of
   -- The tokens this Create minted (CR 603.7c).
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- The conjured cards.
-  Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
+  Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _) -> foldMap Set.singleton mSlot
   -- The copy tokens minted.
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
   -- CR 400.7h: the spell the offered cast put on the stack.
@@ -3596,11 +3597,13 @@ triggeredAbilitySlots ability =
     )
 
 conjureQuantities :: Conjure.Conjure card -> [Quantity.Type.Quantity]
-conjureQuantities conjure =
-  Conjure.quantity conjure : case Conjure.cards conjure of
-    ConjureCards.Written {} -> []
-    ConjureCards.Duplicate {} -> []
-    ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
+conjureQuantities =
+  let ofPart part =
+        ConjurePart.quantity part : case ConjurePart.cards part of
+          ConjureCards.Written {} -> []
+          ConjureCards.Duplicate {} -> []
+          ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
+   in Foldable.concatMap ofPart . Conjure.parts
 
 -- The slot naming what a conjured card enters attached to (CR 303.4i).
 conjureHost :: Conjure.Conjure card -> Maybe SlotName.SlotName

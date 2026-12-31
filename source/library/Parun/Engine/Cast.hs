@@ -3608,11 +3608,14 @@ isCastAnnouncementCondition condition = case condition of
 -- 601.2c's step? The cost announcements (Cost.stampPaidCosts, stampCastUsing)
 -- must be settled above this step. Anything but a cast-announcement condition
 -- is treated as APPLYING, so this only ever narrows the declared slots.
+--
+-- A triggered ability's source may have left before the ability is put on the
+-- stack, so it is read as it last existed (CR 113.7a).
 clauseAppliesAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseAppliesAt pid sid gs clause = case Clause.condition clause of
   Nothing -> True
   Just condition
-    | isCastAnnouncementCondition condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) sid) gs sid condition
+    | isCastAnnouncementCondition condition -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) sid) gs sid condition
     | otherwise -> True
 
 -- CR 601.2i: files the game as the spell becomes cast, if a Quantity.AsCast

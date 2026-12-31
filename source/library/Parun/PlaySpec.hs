@@ -138,7 +138,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
-    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
+    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
@@ -206,7 +206,7 @@ spec s registry = Spec.describe s "Play" $ do
     -- Turn 1 begins at its first step (Turn.pregame), under its own heading.
     let opening = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
         (marks, _) = Log.unseen Wording.unnamed Map.empty opening
-        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False)]
+        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False (ObjectId.MkObjectId 1))]
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
     Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn
@@ -214,7 +214,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 104.3a a log read past where a player leaving takes the game back to tells what came instead" $ do
     let entry n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n)
-        drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False)
+        drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False (ObjectId.MkObjectId 1))
         viewed logged = (PlayerView.viewFor (Viewpoint.Seat S.alice) S.threePlayerGame) {PlayerView.Type.begun = True, PlayerView.Type.witnessed = logged}
         kept = [entry 0 (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice)), entry 1 (drew S.alice)]
         (marks, _) = Log.unseen Wording.unnamed Map.empty (viewed (kept <> [entry 2 (drew S.bob), entry 3 (drew S.carol)]))

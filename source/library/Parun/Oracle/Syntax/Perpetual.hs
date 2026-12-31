@@ -293,7 +293,8 @@ doubleTeam =
               Conjure.drafted = False,
               Conjure.destination = ConjureDestination.Hand,
               Conjure.slot = Just slot,
-              Conjure.conjurer = Reference.you
+              Conjure.conjurer = Reference.you,
+              Conjure.also = []
             }
       losing = fmap (\x -> modify (ObjectRef.InSlot x) (Modification.LoseNamedAbility name)) [Target.selfSlot, slot]
       does = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (Sentence.clause Optionality.Mandatory Nothing (conjuring : losing)), Mode.targetSlots = Map.empty}]
