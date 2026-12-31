@@ -17,6 +17,7 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
@@ -83,13 +84,13 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       EventShape.TappedToPay
       " {\"type\":\"TappedToPay\"} "
-  -- CR 708.7: payloadless too.
-  Spec.it s "TurnedFaceUp" $
+  -- CR 701.44a: Herald's Reveille's explore.
+  Spec.it s "PermanentActed" $
     CommonSpec.assertCodec
       s
       (EventShape.codec Keyword.codec)
-      EventShape.TurnedFaceUp
-      " {\"type\":\"TurnedFaceUp\"} "
+      (EventShape.PermanentActed PermanentAction.Explore)
+      " {\"type\":\"PermanentActed\",\"value\":\"Explore\"} "
   -- CR 510.2: Indulge // Excess's combat damage to a player.
   Spec.it s "SourceDealtDamage" $
     CommonSpec.assertCodec

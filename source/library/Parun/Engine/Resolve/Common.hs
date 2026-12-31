@@ -3683,6 +3683,9 @@ effectIsImpossible asked resolution gs effect =
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (not . Foldable.any can . choosableFromAmong resolution gs filter_ . stillPresent gs) (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates resolution gs choice))
+        -- A pick of one from what is only read, once every slot it reads is filled
+        -- (cogwork-progenitor-seeks-nothing-with-no-artifact-to-exile).
+        ObjectRef.OneAmong CardSelection.ByChoice inner -> Foldable.all bound (Map.keys (Slots.objectRefSlots inner)) && not (Foldable.any can (Slots.objectRefObjects resolution gs inner))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
@@ -5379,7 +5382,7 @@ exploreSpent settle resolving spent oid = do
       -- done, so this comes after every branch above, and outside the library
       -- case, since it fires even when the actions were impossible. An empty
       -- library revealed neither a land card nor a nonland card.
-      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [] Nothing)))
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [pid] Nothing)))
 
 -- Steps an instruction performs one after another (CR 701.34a, 701.44d,
 -- 701.50c), the board filed between them for CR 603.4 and CR 603.8

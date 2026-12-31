@@ -1223,7 +1223,7 @@ eitherMeasure :: Grammar.Grammar s Conjunct
 eitherMeasure =
   let either_ comparison n = Filter.Or (fmap (\m -> Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n))) [Measure.Power, Measure.Toughness])
       how comparison suffix = Grammar.embed (either_ comparison) (\f -> case f of Filter.Or [Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)), _] -> Just n; _ -> Nothing) (Grammar.after Grammar.digits suffix)
-   in Grammar.choice [how Comparison.AtLeast " or greater", how Comparison.AtMost " or less"]
+   in Grammar.choice [how Comparison.AtLeast " or greater", how Comparison.AtMost " or less", how Comparison.Exactly ""]
 
 -- | A measure of something against another of its own, the pronoun given: "power
 -- greater than its toughness".
@@ -1325,14 +1325,14 @@ outnumbered :: Grammar.Grammar Scope.Scope Conjunct
 outnumbered = surpassed " "
 
 -- | 'outnumbered', with the words given before the comparison: "mana value is
--- less than the number of Mountains you control".
+-- less than the number of Mountains you control", "less than X".
 surpassed :: String -> Grammar.Grammar Scope.Scope Conjunct
 surpassed verb =
   let against (comparison, joint) =
         Grammar.embed
           (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison n))
           (\f -> case f of Filter.Measures (Measures.MkMeasures m c n) | c == comparison -> Just (m, n); _ -> Nothing)
-          (Grammar.both (Grammar.after characteristic (verb <> joint)) standard)
+          (Grammar.both (Grammar.after characteristic (verb <> joint)) (Grammar.choice [standard, variable]))
    in Grammar.choice
         ( fmap against [(Comparison.AtMost, "less than or equal to "), (Comparison.LessThan, "less than "), (Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to "), (Comparison.AtLeast, "greater than or equal to ")]
             <> fmap (Scope.rarely . against) [(Comparison.AtMost, "equal to or less than "), (Comparison.AtLeast, "equal to or greater than ")]

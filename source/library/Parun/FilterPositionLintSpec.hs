@@ -4058,6 +4058,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
       [ ("Betor, Ancestor's Voice", 1),
+        ("Brazen Boarding", 1),
         ("Hammerhead Tyrant", 1),
         ("Lazotep Quarry", 1),
         ("Jet Collector", 1),

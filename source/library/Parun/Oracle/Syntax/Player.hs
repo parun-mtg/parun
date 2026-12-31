@@ -140,7 +140,7 @@ action person who =
       verb_ base third = unspaced base third <> " "
       plain = Number.counted "card" "cards"
       their = if who == Reference.you then "your" else "their"
-      cards = Grammar.choice [besides, plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      cards = Grammar.choice [besides, plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount, Scope.rarely (Grammar.before "a number of cards equal to " Count.amount)]
       -- "X cards plus an additional card for each card in your hand".
       besides =
         Grammar.mentioning " plus an additional card for each " $

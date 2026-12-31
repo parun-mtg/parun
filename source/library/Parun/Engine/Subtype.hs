@@ -84,15 +84,16 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
--- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Cephalid and Nautilid
--- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
--- Cloud (Barry's Land), Cow (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb
--- Thomas), Die (Pippa, Duchess of Dice's token), Elves (Elvish Impersonators),
--- Fan (The Sphere's token), Gorilla (Gorilla Tactics' token), Key (Corrupted
--- Key), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp
--- (Auspicious Aquarium's list) and planar types (Mojave Desert). An object
--- printed with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card, a playtest card or a digital card, in no CR 205.3
+-- list: Alicorn and Pony (Princess Twilight Sparkle), Brainiac (Painiac),
+-- Cephalid and Nautilid (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken),
+-- Chorus (Ribald Shanty), Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow
+-- (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of
+-- Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's token),
+-- Gorilla (Gorilla Tactics' token), Key (Corrupted Key), Note (Saheeli, Poet's
+-- Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's list) and
+-- planar types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -100,6 +101,7 @@ printedOnly =
       Subtype.Brainiac,
       Subtype.Cephalid,
       Subtype.Chicken,
+      Subtype.Chorus,
       Subtype.Clamfolk,
       Subtype.Cloud,
       Subtype.Cow,
@@ -438,6 +440,7 @@ correlatedCardTypes subtype
       -- CR 205.3k: instants and sorceries SHARE the spell types.
       Subtype.Adventure -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Arcane -> Set.fromList [CardType.Instant, CardType.Sorcery]
+      Subtype.Chorus -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Lesson -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Omen -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Trap -> Set.fromList [CardType.Instant, CardType.Sorcery]

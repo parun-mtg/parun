@@ -2017,6 +2017,8 @@ doing =
   let you = ControllerRelation.Related PlayerRelation.You
       everyTurn = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
       nothing = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- "It" is the land or the spell, which one slot holds.
+      played_ = Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.castSpell]
       land = Filter.HasCardType CardType.Land
       -- "An Island" is a land (CR 205.3i).
       landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]; _ -> False) . Noun.conjuncts
@@ -2096,8 +2098,8 @@ doing =
         targeted
           <> fmap stuck stickers
           <> [ lands,
-               nothing (Grammar.exactly "you play a card" (card Nothing)),
-               nothing (Grammar.exactly "you play a card from exile" (card (Just Zone.Exile))),
+               played_ (Grammar.exactly "you play a card" (card Nothing)),
+               played_ (Grammar.exactly "you play a card from exile" (card (Just Zone.Exile))),
                nothing (Grammar.exactly "you play a legendary land or cast a legendary spell" (TriggerCondition.AnyOf [played Nothing legendary, cast Nothing (Filter.And [yours, legendary])])),
                Befalling.about [Target.becameSlot] (creating Batching.EachOccurrence (Cost.articled Noun.Permanent)),
                nothing (creating Batching.OneOrMore (Grammar.before "one or more " plural)),

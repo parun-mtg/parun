@@ -159,6 +159,7 @@ data Subtype
   | -- CR 205.3k
     Adventure
   | Arcane
+  | Chorus
   | Lesson
   | Omen
   | Trap
@@ -809,6 +810,7 @@ subtypeWord subtype = case subtype of
   -- CR 205.3k: the spell types.
   Adventure -> Text.pack "Adventure"
   Arcane -> Text.pack "Arcane"
+  Chorus -> Text.pack "Chorus"
   Lesson -> Text.pack "Lesson"
   Omen -> Text.pack "Omen"
   Trap -> Text.pack "Trap"

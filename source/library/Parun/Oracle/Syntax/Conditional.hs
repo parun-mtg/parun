@@ -292,8 +292,26 @@ twiceOf bound arrange unarrange g =
           let still = Condition.fixed k
               probed = Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot askedSlot) comparison (if still then k else Quantity.InSlot againstSlot))
            in Just (Sentence.clause Optionality.Mandatory Nothing (Effect.BindAmount (BindAmount.MkBindAmount q askedSlot) : (Monad.guard (not still) *> [Effect.BindAmount (BindAmount.MkBindAmount k againstSlot)])) : fmap under (arrange (a, (probed, b))))
+        -- Each of several, all asked at once.
+        Condition.Type.All cs@(_ : _ : _) | Just each <- traverse numbered cs -> do
+          let probed = Condition.Type.All (zipWith (\n (_, comparison, k) -> Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot n) comparison k)) askedSlots each)
+          Just (Sentence.clause Optionality.Mandatory Nothing (zipWith (\n (q, _, _) -> Effect.BindAmount (BindAmount.MkBindAmount q n)) askedSlots each) : fmap under (arrange (a, (probed, b))))
+        _ -> Nothing
+      askedSlots = askedSlot : fmap (\n -> SlotName.MkSlotName (Text.pack ("asked" <> show n))) [2 :: Integer ..]
+      numbered c = case c of
+        Condition.Type.Compares (Compares.MkCompares q comparison k) | Condition.fixed k -> Just (q, comparison, k)
         _ -> Nothing
       unbind cs = case cs of
+        x : rest
+          | Just bound_ <- traverse (\e -> case e of Effect.BindAmount (BindAmount.MkBindAmount q slot) -> Just (slot, q); _ -> Nothing) (Sentence.effects x),
+            Foldable.length bound_ > 1,
+            Foldable.and (zipWith (\(slot, _) n -> slot == n) bound_ askedSlots) -> do
+              (a, (c, b)) <- traverse over rest >>= unarrange
+              probes <- case c of
+                Condition.Type.All ds | Foldable.length ds == Foldable.length bound_ -> traverse numbered ds
+                _ -> Nothing
+              Monad.guard (Foldable.and (zipWith (\(slot, _) (q, _, _) -> q == Quantity.InSlot slot) bound_ probes))
+              Just (a, (Condition.Type.All (zipWith (\(_, q) (_, comparison, k) -> Condition.Type.Compares (Compares.MkCompares q comparison k)) bound_ probes), b))
         x : rest
           | Effect.BindAmount (BindAmount.MkBindAmount q slot) : more <- Sentence.effects x,
             slot == askedSlot -> do

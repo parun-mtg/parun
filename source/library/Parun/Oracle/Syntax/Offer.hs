@@ -572,7 +572,9 @@ casting =
         let worded s = Grammar.choice (foldMap (\(slot, many) -> Monad.guard (not many) *> [Grammar.exactly "the exiled card" (ObjectRef.InSlot slot)]) (Scope.hidden s))
          in Reference.noting (\r s -> case r of ObjectRef.InSlot slot -> Pile.holding Oracle.Filter.Singular slot s; _ -> s) Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the exiled card"], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s r -> Grammar.render (worded s) s r}
       once = Grammar.partial (\ref -> Just (CastRepetition.Once, ref)) (\(again, ref) -> Monad.guard (again == CastRepetition.Once) *> Just ref)
-      card = Grammar.choice [Pile.ofNumber Oracle.Filter.Singular Pile.held, Reference.inSlot Reference.culled, concealed, Reference.inSlot (Reference.banished False ["that card", "it"]), Scope.rarely (Reference.inSlot (Reference.banished False ["the exiled card"]))]
+      card = Grammar.choice [Pile.ofNumber Oracle.Filter.Singular Pile.held, Reference.inSlot Reference.culled, concealed, Reference.inSlot (Reference.banished False ["that card", "it"]), Scope.rarely (Reference.inSlot (Reference.banished False ["the exiled card"])), paid]
+      -- What was exiled to pay the cost (CR 400.7j).
+      paid = Grammar.admitting (\s _ -> Scope.banishing s && Maybe.isNothing (Scope.exiled s)) (Grammar.exactly "it" (ObjectRef.InSlot Target.exiledSlot))
       limited =
         Grammar.choice
           [ Grammar.exactly "" Nothing,

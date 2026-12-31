@@ -152,7 +152,14 @@ untargeted graveyards place number_ =
       certain = Grammar.partial (\(n, f) -> case n of HowMany.Exactly q -> Just (q, f); HowMany.UpTo _ -> Nothing) (\(q, f) -> Just (HowMany.Exactly q, f)) (picked number_)
       -- CR 201.2b.
       apart (words_, different) = Grammar.embed (chosen different) (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing) (Grammar.after (picked number_) (words_ <> place))
+      -- "With total mana value X or less".
+      capped =
+        Grammar.partial
+          (\(p, cap) -> case (chosen Set.empty p, cap) of (ObjectRef.ChosenCardInGraveyard c, Just _) -> Just (ObjectRef.ChosenCardInGraveyard c {ChosenCardInGraveyard.total = cap}); _ -> Nothing)
+          (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just ((ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c), ChosenCardInGraveyard.total c); _ -> Nothing)
+          (Grammar.after (Grammar.both (picked number_) Reference.totalled) place)
    in [ apart ("", Set.empty),
+        capped,
         apart (" with different names", Set.singleton DifferentIn.Names),
         Grammar.embed random (\r -> case r of ObjectRef.RandomCardInGraveyard c -> Just (RandomCardInGraveyard.count c, RandomCardInGraveyard.filter c); _ -> Nothing) (Grammar.choice [Grammar.after certain (" at random" <> place), Scope.rarely (Grammar.after certain (place <> " at random"))])
       ]
