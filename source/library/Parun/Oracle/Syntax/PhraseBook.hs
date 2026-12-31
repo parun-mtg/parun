@@ -769,7 +769,6 @@ entries =
     entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
     entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),
     entry "note its power" (Instructed [Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Measure Measure.Power) (slot "noted"))]),
-    entry "+X/+0, where X is the noted number" (Resized (ModifyPowerToughness.MkModifyPowerToughness (Quantity.InSlot (slot "noted")) (Quantity.Literal 0))),
     after [destroyed] "conjure a duplicate of each nontoken artifact destroyed this way into your hand" $
       Instructed [duplicating (those destroyed (Filter.Not Filter.IsToken)) (Quantity.Literal 1) (slot "duplicate") you],
     entry "as ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed this way" . replacing . entering Filter.IsSource $
@@ -929,6 +928,10 @@ entries =
     entry "its controller can't cast spells this turn" $
       Instructed [Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Named targetsController, AffectPlayers.effect = PlayerEffect.CantCastSpells}],
     entry "its mana value is X" (Asked (ofTarget (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot Target.xSlot))))),
+    entry "that card's toughness is 1 or greater" (Asked (least 1 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.becameSlot (Quantity.Measure Measure.Toughness))))),
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "your library has more cards in it than target opponent's library" . Asked $
+      let stock who = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Library who)) (Filter.And []) Aggregation.Members)
+       in Condition.Compares (Compares.MkCompares (stock you) Comparison.GreaterThan (stock (PlayerRef.InSlot (slot "target")))),
     entry "it has the same name as that card" (Asked (ofTarget (Filter.Shares Trait.Name (Anchor.Bound Nothing (slot "thatGraveyardedCard"))))),
     entry "it would destroy a land you control" (Asked (ofTarget (Filter.WouldDestroy (Filter.And [Filter.HasCardType CardType.Land, yours])))),
     entry "that spell targets a commander you control" (Asked (ofTarget (Filter.TargetsMatching (Filter.And [Filter.IsInZone Zone.Battlefield, Filter.IsCommander, yours])))),
@@ -1312,6 +1315,16 @@ entries =
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    after [slot "sought"] "exile that card face down" $
+      Instructed [placing (ObjectRef.InSlot (slot "sought")) Zone.Exile Nothing EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}],
+    entry "put all cards you own exiled with it into your hand. at the beginning of the end step of your next turn, discard those cards" $
+      let yourEnd = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn you))
+          discards = Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.InSlot (slot "handed"), TheseDiscard.discarded = Nothing})
+       in Instructed
+            [ placing (exiledWith (Just owned)) Zone.Hand (Just (slot "handed")) EntryRiders.defaultValue,
+              Reflexive.delay ((Onset.FromNextTurnOf (Just you), Nothing), yourEnd) Nothing (Reflexive.taking [discards])
+            ],
+    entry "they didn't reveal a card this way" (Asked (Condition.Compares (Compares.MkCompares (Quantity.BoundCount (slot "revealed")) Comparison.Exactly (Quantity.Literal 0)))),
     after [exiled] "that card is still exiled" (Asked (least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.IsBound exiled, Count.aggregation = Aggregation.Members}))),
     entry "that shares a card type with one of the discarded cards" . Described $
       Filter.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt Target.becameSlot) SelfInclusion.IncludesCandidate (Filter.And [])),
@@ -2553,9 +2566,10 @@ titles = offered (\m -> case m of Titled a -> Just a; _ -> Nothing)
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =
   let -- What the last of them puts onto the battlefield is "that creature" after,
-      -- what it creates one after another "those tokens", and what it conjures
-      -- "the duplicates".
+      -- what it creates one after another "those tokens", what it conjures "the
+      -- duplicates", and what it notes "the noted number".
       entered es s = case reverse es of
+        Effect.BindAmount b : _ | BindAmount.slot b == slot "noted" -> s {Scope.noted = Just (BindAmount.slot b)}
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
         Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
         Effect.Conjure c : _ | ConjureCards.Duplicate _ <- Conjure.cards c, Just to <- Conjure.slot c -> s {Scope.antecedent = [to], Scope.called = [Text.pack "duplicate", Text.pack "card"], Scope.gathered = Nothing, Scope.plural = True, Scope.filled = Set.insert to (Scope.filled s)}
