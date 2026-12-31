@@ -24,7 +24,7 @@ codec =
         <> [ Arm.payload "NamedBySource" SourcePlayer.codec ControllerRelation.NamedBySource (\x -> case x of ControllerRelation.NamedBySource y -> Just y; _ -> Nothing),
              Arm.payload "InSlot" SlotName.codec ControllerRelation.InSlot (\x -> case x of ControllerRelation.InSlot y -> Just y; _ -> Nothing),
              Arm.payload "Among" (Common.set PlayerId.codec) ControllerRelation.Among (\x -> case x of ControllerRelation.Among y -> Just y; _ -> Nothing),
-             Arm.payload "Neighbor" Neighbor.anchored (uncurry ControllerRelation.Neighbor) (\x -> case x of ControllerRelation.Neighbor y z -> Just (y, z); _ -> Nothing)
+             Arm.payload "Neighbor" (Neighbor.anchored Neighbor.sided) (uncurry ControllerRelation.Neighbor) (\x -> case x of ControllerRelation.Neighbor y z -> Just (y, z); _ -> Nothing)
            ]
     )
 
