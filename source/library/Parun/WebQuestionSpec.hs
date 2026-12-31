@@ -1772,11 +1772,20 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           page = pageOf (question gs "ChooseCardFromAmong" [(Text.pack "options", R.Array (fmap named [seen, down, library]))])
       Spec.assertEqWith s "the one it sees alone" (readers page) [Text.pack "Read Hill Giant"]
       Spec.assertEqWith s "nor by a long press" (Text.count (Text.pack "data-read") (Html.toText (Html.element (Text.pack "div") [] (filter (Text.isPrefixOf (Text.pack "<div class=\"readable\">") . Html.toText) (Html.elements (Text.pack "div") page))))) 1
-    Spec.it s "CR 702.52a a yes or no about a card has the button beside its heading" $ do
+    Spec.it s "CR 702.52a a draw's dredge cards, each its own, and not the draw" $ do
+      imp <- S.printingOf s registry "Stinkweed Imp"
+      troll <- S.printingOf s registry "Golgari Grave-Troll"
+      let (one, g1) = S.addObjectIn Zone.Graveyard imp S.alice (Setup.emptyGame S.bothPlayers)
+          (two, gs) = S.addObjectIn Zone.Graveyard troll S.alice g1
+          page = pageOf (requestFor gs (Prompt.ChooseDredge (Decider.MkDecider S.alice) S.alice ((one, 5) :| [(two, 6)])))
+      Spec.assertEqWith s "one each" (readers page) (fmap Text.pack ["Read Stinkweed Imp", "Read Golgari Grave-Troll"])
+      Spec.assertEqWith s "each its own" (fmap (sends "click" page) ["Read Stinkweed Imp", "Read Golgari Grave-Troll"]) (fmap (Just . Question.Web.MkRead) [one, two])
+      Spec.assertEqWith s "a long press on one reads it" (sends "read" page "Dredge Golgari Grave-Troll (mill 6)") (Just (Question.Web.MkRead two))
+    Spec.it s "CR 701.43a a yes or no about a card has the button beside its heading" $ do
       imp <- S.printingOf s registry "Stinkweed Imp"
       let (one, gs) = S.addObjectIn Zone.Graveyard imp S.alice (Setup.emptyGame S.bothPlayers)
           decider = Decider.MkDecider S.alice
-          asks = [requestFor gs (Prompt.ChooseDredge decider S.alice one 5), requestFor gs (Prompt.ReturnCommander decider S.alice one Seq.empty), question gs "ChooseOptional" [(Text.pack "source", named one)]]
+          asks = [requestFor gs (Prompt.ChooseExert decider S.alice one Nothing), requestFor gs (Prompt.ReturnCommander decider S.alice one Seq.empty), question gs "ChooseOptional" [(Text.pack "source", named one)]]
       Spec.assertEqWith s "one each" (fmap (readers . pageOf) asks) (replicate 3 [Text.pack "Read Stinkweed Imp"])
       Spec.assertEqWith s "it" (fmap (\request -> sends "click" (pageOf request) "Read Stinkweed Imp") asks) (replicate 3 (Just (Question.Web.MkRead one)))
 

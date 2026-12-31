@@ -1706,7 +1706,7 @@ form naming request texts picked focused typed =
             Just asked <- headingOf naming shown request,
             Just (draw, cards) <- dredges shown request ->
               Html.element (Text.pack "h2") [] (Mana.rich asked)
-                : fmap (\(option, label) -> button (MkAnswer option) label) cards
+                : fmap (\(option, label) -> offering (Protocol.arrayOf option >>= Maybe.listToMaybe >>= Offer.objectOf) (button (MkAnswer option) label)) cards
                   <> [Element.el "div" ["passes"] [] [uncurry (primary . MkAnswer) draw]]
         kind
           | Foldable.elem kind ["ChooseOptional", "ReverseManaAbilities"],
