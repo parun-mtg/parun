@@ -104,17 +104,8 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Graveyard"
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Creature"
                               },
                               "slot": "discarded"
                             }

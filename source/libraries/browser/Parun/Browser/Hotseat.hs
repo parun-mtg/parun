@@ -587,7 +587,7 @@ exchange catalog page seatRef leave concede request =
         let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held catalog pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
         let asked = Question.seat (Request.question pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written (Catalog.cardNamed catalog)) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state) (Seat.yieldsOf asked state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
         (event, value) <- Browser.next page
@@ -621,6 +621,7 @@ exchange catalog page seatRef leave concede request =
               Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
               case e of
                 Web.Question.MkSkip stop -> IORef.modifyIORef' seatRef $ \s -> s {Seat.skipping = Map.insert asked stop (Seat.skipping s)}
+                Web.Question.MkYielding seat kept -> IORef.modifyIORef' seatRef (Seat.yields seat kept)
                 _ -> pure ()
               Monad.when (e == Web.Question.MkConcede) . IORef.modifyIORef' seatRef $ \s -> s {Seat.conceding = Set.insert asked (Seat.conceding s)}
               pure (Just answered)
@@ -636,6 +637,7 @@ exchange catalog page seatRef leave concede request =
             Web.Question.MkPicking now -> do
               case e of
                 Web.Question.MkLevel l -> IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l}
+                Web.Question.MkYielding seat kept -> IORef.modifyIORef' seatRef (Seat.yields seat kept)
                 _ -> pure ()
               asking pending now (if isToggle e then reading else Nothing) (focusAfter e focus) (if e == Web.Question.MkFilter then value else typed)
             Web.Question.MkRefused problem -> asking pending {Request.problem = Just problem} picked Nothing focus typed
@@ -681,7 +683,7 @@ exchange catalog page seatRef leave concede request =
                     Browser.display page (fmap Screen.MkQuestion board)
                 pure (Just reply)
               conceded = if Set.member seat (Seat.conceding state) && kind == Text.pack "Concede" then Just (R.Text (Text.pack "Concedes")) else Nothing
-          case (Monad.mplus conceded (Web.Question.automatic (Seat.level state) request), auto, skipped) of
+          case (Monad.mplus conceded (Seat.automatic request state), auto, skipped) of
             (Just reply, _, _) -> watch reply
             (_, Just reply, _) -> watch reply
             (_, _, Just reply) -> watch reply

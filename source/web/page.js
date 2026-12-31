@@ -19,6 +19,9 @@ if (level !== null) engineUrl.searchParams.set("level", level);
 // Your name last chosen (Parun.Browser.keepName) names your seat.
 const named = localStorage.getItem("parun-name");
 if (named) engineUrl.searchParams.set("name", named);
+// The build's version (script/web-parts.sh), told another player's page.
+const version = document.getElementById("version").textContent;
+engineUrl.searchParams.set("version", version);
 const engine = new Worker(engineUrl, { type: "module" });
 // The decks saved in this browser go to the engine first (engine.js), each
 // kept as parun-deck:<slug>, with the game in progress kept as parun-game
@@ -61,6 +64,72 @@ function note(line) {
     document.querySelector(".splash .loading-ring")?.classList.add("stopped");
   }
 }
+
+// A notice over the page until dismissed, with a button for what it asks, if
+// anything; one saying the same is replaced.
+const notices = document.getElementById("notices");
+function notify(text, action) {
+  for (const old of notices.children) if (old.firstChild.textContent === text) old.remove();
+  const notice = document.createElement("div");
+  const said = document.createElement("p");
+  said.textContent = text;
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.textContent = "Dismiss";
+  dismiss.addEventListener("click", () => notice.remove());
+  notice.append(said, ...(action ? [action] : []), dismiss);
+  notices.append(notice);
+  return notice;
+}
+// A page left open, an installed app's above all, looks for a newer build as
+// it loads, as it comes back into sight and hourly: version.txt, beside the
+// page, says the version now served. One that cannot be read says nothing,
+// and each newer one is told of once.
+let newest = version;
+function newer(a, b) {
+  const [xs, ys] = [a, b].map((v) => v.split(".").map(Number));
+  const at = xs.findIndex((x, i) => x !== (ys[i] ?? -1));
+  return at >= 0 && xs[at] > (ys[at] ?? -1);
+}
+let offer = null;
+async function lookForNewer() {
+  try {
+    const response = await fetch("./version.txt", { cache: "no-store" });
+    const served = (await response.text()).trim();
+    if (!response.ok || !/^\d+(\.\d+)*$/.test(served) || !newer(served, newest)) return;
+    newest = served;
+  } catch {
+    return;
+  }
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.className = "primary";
+  reload.textContent = "Reload";
+  offer?.remove();
+  offer = notify("A newer version of Parun is out.", reload);
+  const said = offer.querySelector("p");
+  let warned = false;
+  reload.addEventListener("click", async () => {
+    // A game another build played is not picked up (Parun.Web.Link.unsaved),
+    // and one with another page loses its connection.
+    if (!warned && (localStorage.getItem(gameKey) !== null || links.size > 0)) {
+      warned = true;
+      said.textContent = "Reloading now loses the game in progress.";
+      reload.textContent = "Reload anyway";
+      return;
+    }
+    reload.disabled = true;
+    // The page itself afresh, past the browser's cache and the service
+    // worker's (sw.js), which the reload may otherwise read.
+    await fetch(location.pathname, { cache: "reload" }).catch((problem) => console.warn(problem));
+    location.reload();
+  });
+}
+lookForNewer();
+setInterval(lookForNewer, 60 * 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) lookForNewer();
+});
 
 // The settings menu: theme (the system's unless one is picked), card size,
 // motion and reminder text, each kept and applied as an attribute of the page's root. It
@@ -814,12 +883,13 @@ function apply(json) {
     if (element.hasAttribute("data-focus")) element.focus({ preventScroll: element.hasAttribute("data-reveal") });
   }
   arrived = [];
-  // A sheet that just opened takes the focus, on its first action; closed,
+  // A sheet that just opened takes the focus, on its first action, but not on
+  // always passing for an ability (Parun.Web.Question's sheetFor); closed,
   // it gives the focus back to the card that had it.
   const sheet = openSheet();
   if (sheet && !hadSheet) {
     returnTo = focused?.matches?.(".card, .stack-item, [data-read], .read") ? focused : null;
-    sheet.querySelector(".sheet-actions button, button.close")?.focus({ preventScroll: true });
+    sheet.querySelector(".sheet-actions button:not(.yielding), button.close")?.focus({ preventScroll: true });
   } else if (sheet && held && !document.activeElement?.matches(`.sheet ${held}`)) {
     sheet.querySelector(held)?.focus({ preventScroll: true });
   } else if (!sheet && hadSheet) {
@@ -923,8 +993,9 @@ for (const type of events) {
     const tapped = type === "click" ? event.target.closest("button") : null;
     if (type === "change") typedWaits = true;
     if (tapped) {
-      // So does a way to pass, in the same menu.
-      if (!chosen && tapped.closest("details.auto-pass")) tapped.closest("details.auto-pass").open = false;
+      // So does a way to pass, in the same menu, but not an ability cleared
+      // from those always passed for.
+      if (!chosen && !tapped.closest(".yields") && tapped.closest("details.auto-pass")) tapped.closest("details.auto-pass").open = false;
       tapWaits = typedWaits;
       document.body.classList.add("busy");
       if (tapped.hasAttribute("data-pending")) tapped.setAttribute("aria-busy", "true");
@@ -1551,6 +1622,7 @@ engine.onmessage = ({ data }) => {
     else localStorage.removeItem("parun-event");
   }
   else if ("link" in data) linkStep(data.link);
+  else if ("warning" in data) notify(data.warning);
   else if ("game" in data) keepGame(data.game);
   else if ("locate" in data) locate(data.locate);
   else if ("download" in data) download(data.download);

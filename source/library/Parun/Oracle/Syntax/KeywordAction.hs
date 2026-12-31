@@ -9,8 +9,11 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -30,7 +33,9 @@ import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Counter as Counter
@@ -42,7 +47,9 @@ import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.KindStep as KindStep
@@ -62,6 +69,7 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Zone as Zone
@@ -78,22 +86,7 @@ stack =
   let spell = Reference.inSlot (Grammar.choice [Reference.targetSpellThat Retargeting.aims, Retargeting.targetAbility, Retargeting.targetEither Retargeting.aims, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Reference.asWorded])
       -- "Each spell you don't control" (CR 109.2b).
       everySpell = Grammar.embed ObjectRef.EachSpell (\r -> case r of ObjectRef.EachSpell f -> Just f; _ -> Nothing) (Grammar.before "each " (Noun.filtered Reference.spellHeld))
-      -- "If that spell is countered this way, exile it instead of putting it into
-      -- its owner's graveyard" (CR 701.6a).
-      going =
-        Grammar.choice
-          [ Grammar.exactly "" Nothing,
-            Grammar.before ". if that spell is countered this way, " . Grammar.spelled $
-              fmap
-                (Bifunctor.bimap Text.pack Just)
-                [ ("exile it instead of putting it into its owner's graveyard", onto Zone.Exile),
-                  ("put it into its owner's hand instead of into that player's graveyard", onto Zone.Hand),
-                  ("put it on top of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Top}),
-                  ("put it on the bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Bottom}),
-                  ("put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.CounteringPlayerChooses, CounterDestination.only = Just Filter.IsCard})
-                ]
-          ]
-      onto zone = CounterDestination.MkCounterDestination {CounterDestination.zone = zone, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing}
+      going = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id diverted]
       -- What is exiled so, which "that card" then is.
       named = Reference.fillingSuch (Maybe.isJust . banished) "exiled" (banished Monad.>=> CounterDestination.slot) (\slot e -> case e of Effect.Counter c -> Effect.Counter c {Counter.instead = fmap (\d -> d {CounterDestination.slot = slot}) (Counter.instead c)}; _ -> e) (\slot _ s -> s {Scope.exiled = Just (slot, False)})
       banished e = case e of
@@ -104,6 +97,77 @@ stack =
           (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
           (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
           (Grammar.before "counter " (Grammar.both (Grammar.choice [spell, everySpell]) going))
+
+-- | "Counter all other spells", "counter all spells your opponents control and all
+-- abilities your opponents control", which may be counted after: "for each spell
+-- countered this way".
+swept :: Grammar Effect
+swept =
+  let ways =
+        [ ("counter all other spells", ObjectRef.EachSpell (Filter.Not Filter.IsSource), ("spell countered", "spells countered")),
+          ("counter all spells your opponents control and all abilities your opponents control", ObjectRef.EachOnStack (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)), ("spell and ability countered", "spells and abilities countered"))
+        ]
+      one (literal, r, noun) =
+        Reference.foretold [" countered this way"] "countered" (\e -> case e of Effect.Counter c -> Counter.slot c; _ -> Nothing) (\slot e -> case e of Effect.Counter c -> Effect.Counter c {Counter.slot = slot}; _ -> e) (\slot _ -> Scope.tallying False noun (Quantity.InSlot slot)) $
+          Grammar.exactly literal (Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing})
+   in Reference.forgetting (Grammar.choice (fmap one ways))
+
+-- | "If that spell is countered this way, exile it instead of putting it into its
+-- owner's graveyard" (CR 701.6a), or "if a permanent spell is", of what is said to
+-- be countered.
+diverted :: Grammar CounterDestination.CounterDestination
+diverted =
+  let onto zone = CounterDestination.MkCounterDestination {CounterDestination.zone = zone, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing}
+      ends =
+        Grammar.spelled $
+          fmap
+            (Bifunctor.first Text.pack)
+            [ ("exile it instead of putting it into its owner's graveyard", onto Zone.Exile),
+              ("put it into its owner's hand instead of into that player's graveyard", onto Zone.Hand),
+              ("put it on top of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Top}),
+              ("put it on the bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Bottom}),
+              -- A copy is no card (CR 707.10a).
+              ("put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.CounteringPlayerChooses, CounterDestination.only = Just Filter.IsCard}),
+              ("put that card onto the battlefield under your control instead of into its owner's graveyard", (onto Zone.Battlefield) {CounterDestination.only = Just Filter.IsCard})
+            ]
+      -- What only such a spell is put there for.
+      such =
+        Grammar.partial
+          (\(f, to) -> Just to {CounterDestination.only = Just (Noun.conjunction (foldMap Noun.conjuncts (CounterDestination.only to) <> Noun.conjuncts f))})
+          (\to -> fmap (\f -> let (cards, rest) = List.partition (== Filter.IsCard) (Noun.conjuncts f) in (Noun.conjunction rest, to {CounterDestination.only = Monad.guard (not (Foldable.null cards)) *> Just Filter.IsCard})) (CounterDestination.only to))
+          (Grammar.both (Grammar.after (Cost.articled Noun.Spell) " is countered this way, ") ends)
+   in Grammar.before ". if " (Grammar.choice [Grammar.before "that spell is countered this way, " ends, Grammar.admitting (const ((/= Just Filter.IsCard) . CounterDestination.only)) such])
+
+-- | "Counter target spell unless its controller pays {3}. If that spell is
+-- countered this way, exile it instead ...", given what comes before.
+diverting :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+diverting g =
+  let make (c, to) = case Foldable.toList (Clause.effects c) of
+        [Effect.Counter e] | Maybe.isNothing (Counter.instead e) -> Just c {Clause.effects = Seq.singleton (Effect.Counter e {Counter.instead = Just to})}
+        _ -> Nothing
+      match c = case Foldable.toList (Clause.effects c) of
+        [Effect.Counter e] -> fmap ((,) c {Clause.effects = Seq.singleton (Effect.Counter e {Counter.instead = Nothing})}) (Counter.instead e)
+        _ -> Nothing
+   in Grammar.mentioning " countered this way, " (Grammar.partial make match (Grammar.both g diverted))
+
+-- | "If a permanent's ability is countered this way, destroy that permanent", of
+-- an ability just countered (CR 113.7a), given how an instruction is said.
+silencing :: Grammar [Effect] -> Grammar [Effect]
+silencing g =
+  let slot = SlotName.MkSlotName (Text.pack "permanent")
+      sourced to e = case e of
+        Effect.Counter c -> Effect.Counter c {Counter.sources = to}
+        _ -> e
+      sources e = case e of
+        Effect.Counter c -> Counter.sources c
+        _ -> Nothing
+      named s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = [Text.pack "permanent"], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert slot (Scope.filled s), Scope.unread = Set.insert slot (Scope.unread s)}
+      asked = Reference.noting (const named) (Grammar.word ". if a permanent's ability is countered this way, ")
+      make ((e, ()), es) = Monad.guard (Maybe.isNothing (sources e)) *> Just (sourced (Just slot) e : es)
+      match es = case es of
+        e : rest | sources e == Just slot -> Just ((sourced Nothing e, ()), rest)
+        _ -> Nothing
+   in Grammar.mentioning "'s ability is countered this way, " (Grammar.partial make match (Grammar.both (Grammar.both stack asked) g))
 
 -- | "For each kind of counter on target permanent, put another counter of that
 -- kind on it or remove one from it" (CR 122.1).
@@ -269,7 +333,18 @@ pairing =
 -- | One action done over, each time an instruction of its own (CR 608.2c):
 -- "investigate twice".
 repeated :: Grammar [Effect]
-repeated =
+repeated = Grammar.choice [counted, Grammar.only differing]
+
+-- | "Proliferate a number of times equal to the difference", after an "if" that one
+-- number is less than another.
+differing :: Grammar Effect
+differing =
+  let make q = Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = q, ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.body = Seq.singleton (Effect.Proliferate Nothing), ForEachNumber.payGate = Nothing, ForEachNumber.individually = True}
+      named s = Grammar.choice (foldMap (\q -> [Grammar.exactly "proliferate a number of times equal to the difference" (make q)]) (Scope.difference s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["proliferate a number"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s e -> Grammar.render (named s) s e}
+
+counted :: Grammar [Effect]
+counted =
   let verbs = Grammar.choice [Grammar.exactly "investigate" (Minting.investigated Reference.you), Grammar.exactly "proliferate" (Effect.Proliferate Nothing), Grammar.exactly "populate" (Effect.Populate Nothing)]
    in Grammar.partial
         (\(e, n) -> Just (List.genericReplicate n e))

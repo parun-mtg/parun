@@ -2,7 +2,8 @@
 
 -- | The menu in a question's foot (Parun.Web.Question's table): the other ways
 -- to pass, where the seat may pass, and its stops (Parun.Web.Stops): the
--- presets, a switch for holding priority, and the rest under a disclosure.
+-- presets, a switch for holding priority, what it always passes for
+-- (Parun.Web.Yields), and the rest under a disclosure.
 module Parun.Web.StopsMenu where
 
 import qualified Control.Monad as Monad
@@ -13,14 +14,17 @@ import qualified Data.Text as Text
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Stops as Stops
+import qualified Parun.Web.Yields as Yields
 
--- | The menu, sending by `leave` the settings each button leaves: beside a
+-- | The menu, sending by `leave` the settings each button leaves, and by
+-- `yielding` what the seat still always passes for: beside a
 -- Pass, an arrow over these other ways to pass and then the stops, folded; by
 -- itself, the stops, named for their preset. They say Custom, no preset
 -- pressed, for settings no preset has.
-view :: (Stops.Stops -> msg) -> Maybe [Html.Html msg] -> Stops.Stops -> Html.Html msg
-view leave ways current =
+view :: (Stops.Stops -> msg) -> (Yields.Yields -> msg) -> Maybe [Html.Html msg] -> Yields.Yields -> Stops.Stops -> Html.Html msg
+view leave yielding ways yields current =
   let named = maybe (Text.pack "Custom") Stops.label (Stops.presetOf current)
       preset p = pressed (Stops.stops p == current) (Stops.stops p) (Stops.label p)
       settings =
@@ -28,15 +32,39 @@ view leave ways current =
           (fmap leave)
           [ -- page.js closes the menu on a tap in here, of the settings alone.
             choosing ["presets"] "Automatic passing" (fmap preset Stops.presets),
-            switch (Stops.holds current) current {Stops.holds = not (Stops.holds current)} "Hold priority after I cast",
-            Element.el "details" ["customize"] [] (Element.el "summary" [] [] [Element.string "Customize"] : custom current)
+            switch (Stops.holds current) current {Stops.holds = not (Stops.holds current)} "Hold priority after I cast"
           ]
+          <> fmap (fmap yielding) (yielded yields)
+          <> [fmap leave (Element.el "details" ["customize"] [] (Element.el "summary" [] [] [Element.string "Customize"] : custom current))]
       menu classes label = Element.el "details" ("auto-pass" : classes) [] . (label :) . List.singleton . Element.el "div" ["stops"] []
    in case ways of
         Nothing -> menu [] (Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> named)] [Element.string "Stops: ", Element.text named]) settings
         Just others ->
           menu ["joined"] (Element.el "summary" [] [Element.attr "title" (Text.pack "More ways to pass"), Element.attr "aria-label" (Text.pack "More ways to pass")] []) $
             others <> [Element.el "details" ["automatic"] [] (Element.el "summary" [] [] [Element.string "Automatic passing: ", Element.text named] : settings)]
+
+-- | What the seat always passes for, each a button leaving the others;
+-- nothing where there is none.
+yielded :: Yields.Yields -> [Html.Html Yields.Yields]
+yielded yields =
+  let row (yield, label) =
+        Element.button
+          []
+          (Map.delete yield yields)
+          [ Element.el "span" ["sr-only"] [] [Element.string "Stop always passing for "],
+            Element.el "span" ["ability"] [] (Mana.rich label),
+            Element.el "span" ["clear"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "Clear"]
+          ]
+   in Monad.guard (not (Map.null yields))
+        *> [ Element.el
+               "div"
+               ["yields"]
+               [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack alwaysPassing)]
+               (Element.el "p" ["label"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string alwaysPassing] : fmap row (Map.toList yields))
+           ]
+
+alwaysPassing :: String
+alwaysPassing = "Always passing for"
 
 -- | What the disclosure holds: the grid, the note on what passing tells, and
 -- the settings beside it.

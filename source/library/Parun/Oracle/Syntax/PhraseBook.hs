@@ -5,11 +5,14 @@
 -- and Parun.OracleReadingSpec holds each to it.
 module Parun.Oracle.Syntax.PhraseBook where
 
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -27,23 +30,36 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.Create as Create
+import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamageTally as DamageTally
+import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
@@ -52,21 +68,31 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.LifeLossCause as LifeLossCause
+import qualified Parun.Types.Lookback as Lookback
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -74,11 +100,13 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -90,23 +118,38 @@ import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PlayersWho as PlayersWho
+import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
+import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- | What a phrase stands for, by the place in the grammar it is offered at.
@@ -120,6 +163,8 @@ data Meaning
     Described (Filter.Filter Keyword.Keyword)
   | -- | An event, after its "when" or "whenever".
     Happens TriggerCondition.TriggerCondition
+  | -- | A rule for players (CR 604.1).
+    Governed PlayerStaticAbility.PlayerStaticAbility
   | -- | An instruction.
     Instructed [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
   | -- | The set a card of the reference is picked from, by its code
@@ -130,13 +175,83 @@ data Meaning
 data Entry = MkEntry
   { -- | Cased as it reads in the middle of a sentence, the source being "~".
     phrase :: Text.Text,
-    meaning :: Meaning
+    meaning :: Meaning,
+    -- | The slots it reads, which the words before it filled.
+    heeds :: [SlotName.SlotName]
   }
   deriving (Eq, Ord, Show)
 
 entries :: [Entry]
 entries =
-  [ entry "a Faerie is championed with ~" . Happens . TriggerCondition.CausedBy $
+  [ after [slot "permanent"] "activated abilities of that permanent can't be activated this turn" $
+      Instructed [Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot (slot "permanent")), Prohibit.what = Prohibition.Activate}],
+    after [destroyed] "a permanent you controlled or a token was destroyed this way" . Asked . Condition.Compares $
+      Compares.MkCompares
+        (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound destroyed, Count.filter = Filter.Or [yours, Filter.IsToken], Count.aggregation = Aggregation.Members})
+        Comparison.AtLeast
+        (Quantity.Literal 1),
+    after [exiled] "an opponent chooses a nonland card exiled this way. you may cast up to two spells from among the other cards exiled this way without paying their mana costs" $
+      let nonland = Filter.Not (Filter.HasCardType CardType.Land)
+          picks = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [Filter.IsBound exiled, nonland], ChosenPermanents.chooser = PlayerRef.Relative PlayerRelation.Opponent, ChosenPermanents.count = HowMany.one, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Exile, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
+       in Instructed
+            [ Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = picks, ChoosePermanents.slot = chosen, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False},
+              Effect.OfferCast (freely (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong exiled (Filter.Not (Filter.IsBound chosen))))) {OfferCast.repetition = CastRepetition.UpTo UpToCasts.MkUpToCasts {UpToCasts.casts = Quantity.Literal 2, UpToCasts.total = Nothing}}
+            ],
+    after [destroyed] "for each permanent destroyed this way, its controller reveals cards from the top of their library until an artifact or creature card is revealed and exiles that card. those players put the exiled cards onto the battlefield, then shuffle" $
+      let victim = slot "victim"
+          revealed = slot "revealed"
+          sought = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature]
+          whose = PlayerRef.HolderOfBound Holder.Controller Hop.Itself victim
+          exiledCards = slot "exiledCards"
+          walked = ObjectRef.TopOfLibraryUntil TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = whose, TopOfLibraryUntil.filter = sought, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}
+       in Instructed
+            [ loop
+                (ObjectRef.InSlot destroyed)
+                victim
+                True
+                [ Effect.Reveal Reveal.MkReveal {Reveal.ref = walked, Reveal.slot = Just revealed, Reveal.revealer = Nothing},
+                  placing (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong revealed sought)) Zone.Exile (Just exiledCards) EntryRiders.defaultValue
+                ],
+              placing (ObjectRef.InSlot exiledCards) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner},
+              Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (destroyed :| []))
+            ],
+    after [destroyed] "for each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card. put those cards onto the battlefield tapped, then shuffle" $
+      let held = Filter.HoldsBoundAtLeast HoldsBound.MkHoldsBound {HoldsBound.holder = Holder.Controller, HoldsBound.reading = BoundReading.AsBound, HoldsBound.atLeast = 1, HoldsBound.slot = destroyed, HoldsBound.filter = Filter.And []}
+       in Instructed
+            [ Effect.Search
+                Search.MkSearch
+                  { Search.searcher = you,
+                    Search.owner = you,
+                    Search.zones = Set.singleton Zone.Library,
+                    Search.outsideTheGame = False,
+                    Search.quantity = Just (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer), Count.filter = held, Count.aggregation = Aggregation.Members}),
+                    Search.filter = Filter.Or [Filter.And [Filter.HasCardType CardType.Land, Filter.HasSupertype Supertype.Basic], Filter.HasSubtype Subtype.Desert],
+                    Search.descriptions = Seq.empty,
+                    Search.upTo = False,
+                    Search.destination = SearchDestination.BattlefieldTapped,
+                    Search.counters = Map.empty,
+                    Search.under = Nothing,
+                    Search.subject = Nothing,
+                    Search.slot = Nothing,
+                    Search.handSlot = Nothing,
+                    Search.librarySlot = Nothing,
+                    Search.differentIn = Set.empty,
+                    Search.exactly = False,
+                    Search.andOr = False,
+                    Search.portion = Nothing,
+                    Search.selection = CardSelection.ByChoice,
+                    Search.total = Nothing,
+                    Search.sharing = Nothing
+                  }
+            ],
+    after [discarded] "each player who discarded a card with the greatest mana value among cards discarded this way loses life equal to that mana value" $
+      let leaders = slot "leaders"
+          greatest = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound discarded, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}
+       in Instructed
+            [ Effect.BindLeaders BindLeaders.MkBindLeaders {BindLeaders.among = discarded, BindLeaders.measure = Measure.ManaValue, BindLeaders.slot = leaders},
+              Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.EachInSlot leaders, LifeLoss.quantity = greatest, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}
+            ],
+    entry "a Faerie is championed with ~" . Happens . TriggerCondition.CausedBy $
       CausedBy.MkCausedBy
         { CausedBy.controller = PlayerRelation.AnyPlayer,
           CausedBy.toController = False,
@@ -150,6 +265,50 @@ entries =
                   LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Exile PlayerRelation.AnyPlayer)
                 }
         },
+    entry "an Assassin crewed it this turn" . Asked . least 1 $
+      recorded EventShape.TappedToPay [Filter.HasSubtype Subtype.Assassin, Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Crew) Nothing],
+    entry "create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn" $
+      Instructed
+        [ foreach
+            False
+            ( let arrived = EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn}
+                  landed = recorded arrived [Filter.HasCardType CardType.Land, Filter.HeldByRecipient Holder.Controller]
+               in least 2 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers PlayerRef.Candidate, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest landed})
+            )
+            (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))
+        ],
+    entry "draw a card for each opponent who drew two or more cards this turn" $
+      Instructed
+        [ foreach
+            True
+            (least 2 (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) PlayerRef.Candidate))
+            [Effect.Draw Draw.MkDraw {Draw.player = you, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}]
+        ],
+    entry "each opponent who lost life this turn sacrifices a creature with the greatest power among creatures they control" $
+      Instructed
+        [ Effect.PlayerSacrifices
+            PlayerSacrifices.MkPlayerSacrifices
+              { PlayerSacrifices.players = PlayerRef.Relative PlayerRelation.Opponent,
+                PlayerSacrifices.who = Just Filter.LostLifeThisTurn,
+                PlayerSacrifices.filter = Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))],
+                PlayerSacrifices.also = [],
+                PlayerSacrifices.quantity = Quantity.Literal 1,
+                PlayerSacrifices.permanents = Nothing,
+                PlayerSacrifices.buried = Nothing,
+                PlayerSacrifices.selection = CardSelection.ByChoice
+              }
+        ],
+    entry "each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells" $
+      let nonartifact = Filter.Not (Filter.HasCardType CardType.Artifact)
+       in Governed
+            PlayerStaticAbility.MkPlayerStaticAbility
+              { PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+                PlayerStaticAbility.condition = Just (least 1 (recorded (EventShape.SpellCast CastWindow.ThisTurn) [Filter.HeldByRecipient Holder.Controller, nonartifact])),
+                PlayerStaticAbility.functionsFrom = Set.empty,
+                PlayerStaticAbility.name = Nothing,
+                PlayerStaticAbility.effect = PlayerEffect.CantCastMatching nonartifact Nothing
+              },
+    entry "it came under your control this turn" (Asked (least 1 (Quantity.ControlGained ControlWindow.ThisTurn you))),
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
     entry "choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. create a copy of the card with the chosen name. you may cast the copy" $
       Instructed
@@ -174,6 +333,12 @@ entries =
         (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = you, CastFrom.from = Nothing, CastFrom.ordinal = Just 2})
         Comparison.AtLeast
         (Quantity.Literal 1),
+    entry "one of their opponents was dealt damage this turn" . Asked . least 1 $
+      Quantity.PlayersDealtDamage
+        DamageTally.MkDamageTally
+          { DamageTally.dealt = DealtDamage.MkDealtDamage {DealtDamage.recipient = PlayerRef.RelativeToBound PlayerRelation.Opponent Trigger.thatPlayer, DealtDamage.kind = Nothing, DealtDamage.by = Nothing},
+            DamageTally.turn = WhichTurn.ThisTurn
+          },
     entry "a land you control enters from anywhere other than your hand" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
       Filter.And
         [ Filter.HasCardType CardType.Land,
@@ -196,6 +361,24 @@ entries =
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    entry "that didn't attack or enter this turn" . Described . Filter.Not $
+      Filter.Or
+        [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing),
+          Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}
+        ],
+    entry "the number of creatures that were exiled under your opponents' control this turn" . Amount $
+      recorded
+        (EventShape.MovedBetween MovedBetween.MkMovedBetween {MovedBetween.from = Zone.Battlefield, MovedBetween.to = Zone.Exile})
+        [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)],
+    entry "the number of your opponents who were dealt combat damage by ~ or a Dragon this turn" . Amount $
+      Quantity.Count
+        Count.MkCount
+          { Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent),
+            Count.filter = Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.Or [Filter.IsSource, Filter.HasSubtype Subtype.Dragon])) False 1 Lookback.ThisTurn,
+            Count.aggregation = Aggregation.Members
+          },
+    entry "you cast a spell, if it's the second creature spell you cast this turn" . Happens . TriggerCondition.SpellCast $
+      (SpellCast.matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) {SpellCast.ordinal = Just 2},
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
@@ -284,7 +467,12 @@ moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacemen
 moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
 
 entry :: String -> Meaning -> Entry
-entry = MkEntry . Text.pack
+entry literal m = MkEntry {phrase = Text.pack literal, meaning = m, heeds = []}
+
+-- | An entry for words that speak of what an instruction before did, in the slots
+-- named as the grammar names them.
+after :: [SlotName.SlotName] -> String -> Meaning -> Entry
+after slots literal m = (entry literal m) {heeds = slots}
 
 yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
@@ -294,6 +482,22 @@ acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger
 
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You
+
+least :: Integer -> Quantity.Quantity -> Condition.Condition
+least k q = Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Literal k))
+
+-- | How many the turn's record has of a description (CR 608.2i).
+recorded :: EventShape.EventShape Keyword.Keyword -> [Filter.Filter Keyword.Keyword] -> Quantity.Quantity
+recorded shape fs = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHistory shape, Count.filter = Filter.And fs, Count.aggregation = Aggregation.Members}
+
+-- | One such token, created by you.
+created :: Card.Card -> Create.Create Card.Card (GrantedAbility.GrantedAbility Card.Card)
+created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
+
+-- | What is done for each opponent of whom that holds, one after another or not.
+foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+foreach individually whose =
+  loop (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.Opponent, PlayersWho.who = Nothing, PlayersWho.whose = Just whose}) (slot "that") individually
 
 amounts :: Grammar.Grammar Scope.Scope Quantity.Quantity
 amounts = offered (\m -> case m of Amount q -> Just q; _ -> Nothing)
@@ -310,6 +514,34 @@ events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions = offered (\m -> case m of Instructed es -> Just es; _ -> Nothing)
 
+-- | The slots the instructions these entries follow fill, and one of their own.
+exiled, destroyed, discarded, chosen :: SlotName.SlotName
+exiled = slot "exiled"
+destroyed = slot "destroyed"
+discarded = slot "discarded"
+chosen = slot "chosen"
+
+-- | You may cast it without paying its mana cost.
+freely :: ObjectRef.ObjectRef -> OfferCast.OfferCast
+freely ref = (offering chosen) {OfferCast.ref = Just ref, OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True}}
+
+-- | 'moving', into a slot and with what a permanent enters with.
+placing :: ObjectRef.ObjectRef -> Zone.Zone -> Maybe SlotName.SlotName -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+placing ref zone to riders = case moving zone ref Nothing LibraryPlacement.defaultValue of
+  Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = to, MoveToZone.riders = riders}
+  e -> e
+
+-- | The same for each of some objects, in turn or not.
+loop :: ObjectRef.ObjectRef -> SlotName.SlotName -> Bool -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+loop ref each inTurn body = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.fromList body, ForEach.individually = inTurn, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
+
+-- | What is known once the words have been read.
+noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar.Grammar Scope.Scope a -> Grammar.Grammar Scope.Scope a
+noting after_ g = g {Grammar.parse = \s t -> fmap (\(a, s1, rest) -> (a, after_ a s1, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap (after_ a)) (Grammar.render g s a)}
+
+rules :: Grammar.Grammar Scope.Scope PlayerStaticAbility.PlayerStaticAbility
+rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)
+
 sets :: Grammar.Grammar Scope.Scope Text.Text
 sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
@@ -318,8 +550,13 @@ sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 offered :: (Ord a) => (Meaning -> Maybe a) -> Grammar.Grammar Scope.Scope a
 offered kind =
   let kept = Maybe.mapMaybe (\e -> fmap ((,) (phrase e)) (kind (meaning e))) entries
+      heeded = Map.fromList (fmap (\e -> (phrase e, Set.fromList (heeds e))) entries)
+      -- What it speaks of was done.
+      told p s = maybe True (\slots -> Set.isSubsetOf slots (Set.union (Scope.filled s) (Set.fromList (fmap Scope.done (Scope.wrought s))))) (Map.lookup p heeded)
+      heeding p s = s {Scope.unread = Set.difference (Scope.unread s) (Map.findWithDefault Set.empty p heeded)}
       meanings = Map.fromList kept
       phrases = Map.fromList (fmap (\(p, a) -> (a, p)) kept)
    in Grammar.partial (\p -> Map.lookup p meanings) (\a -> Map.lookup a phrases)
-        . Grammar.admitting (\s p -> Scope.forgone s /= Just p)
+        . noting heeding
+        . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s)
         $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)

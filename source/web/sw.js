@@ -11,6 +11,8 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin) return;
+  // The page's look for a newer build (page.js), which no kept copy answers.
+  if (event.request.cache === "no-store") return;
   event.respondWith(addressed.test(url.pathname) ? kept(event.request, url) : fresh(event.request));
 });
 

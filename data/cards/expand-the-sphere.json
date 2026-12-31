@@ -40,11 +40,7 @@
                       },
                       "slot": "looked"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -71,11 +67,7 @@
                       "slot": "lands",
                       "zone": "Battlefield"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -84,17 +76,8 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "EachCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "Not",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "lands"
-                            }
-                          },
-                          "slot": "looked"
-                        }
+                        "type": "InSlot",
+                        "value": "looked"
                       },
                       "zone": "Library"
                     }
@@ -102,6 +85,41 @@
                 ]
               },
               {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "LessThan",
+                    "measured": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            },
+                            {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
+                            }
+                          ]
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "lands"
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 2
+                    }
+                  }
+                },
                 "effects": [
                   {
                     "type": "ForEachNumber",
@@ -123,8 +141,29 @@
                           "right": {
                             "type": "Negate",
                             "value": {
-                              "type": "BoundCount",
-                              "value": "lands"
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    },
+                                    {
+                                      "type": "IsInZone",
+                                      "value": "Battlefield"
+                                    }
+                                  ]
+                                },
+                                "scope": {
+                                  "type": "OverBound",
+                                  "value": "lands"
+                                }
+                              }
                             }
                           }
                         }
