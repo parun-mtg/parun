@@ -40,6 +40,7 @@ import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.ShortcutPick as ShortcutPick
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -194,7 +195,11 @@ response f answer = case answer of
   Response.ChoseRevealOnEntry x -> fmap Response.ChoseRevealOnEntry (traverse f x)
   Response.ChoseEnlist x -> fmap Response.ChoseEnlist (traverse f x)
   Response.ChoseEncode x -> fmap Response.ChoseEncode (traverse f x)
-  Response.ChoseRerolledDie x -> fmap Response.ChoseRerolledDie (traverse f x)
+  Response.ChoseRerolledDie x ->
+    let within die = case die of
+          RerolledDie.Shown oid -> fmap RerolledDie.Shown (f oid)
+          RerolledDie.FurtherOut _ _ -> pure die
+     in fmap Response.ChoseRerolledDie (traverse within x)
   Response.ChoseTurnUpAttachment _ -> pure answer
   Response.ChoseColor _ -> pure answer
   Response.ChoseDesignation _ -> pure answer

@@ -356,6 +356,7 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -4606,19 +4607,20 @@ withEnteringHeldOff act = do
       State.modify' (\g -> g {GameState.battlefield = Set.union (GameState.battlefield g) held})
       pure result
 
--- | Opens the throw being made (Scratch.throwing) for
--- ActivationRestriction.DuringThrow and Effect.Rethrow while `act` runs,
--- answering beside it who is to throw it again. Closed by dropping it alone: a
--- roll nested in `act` can ask for a throw further out.
-withThrowing :: Game.Type.Game a -> Game.Type.Game (a, [PlayerId.PlayerId])
-withThrowing act = do
+-- | Opens the throw being made (Scratch.throwing), as it shows and over the die
+-- or coin at this place, for ActivationRestriction.DuringThrow and
+-- Effect.Rethrow while `act` runs, answering beside it which places are to be
+-- thrown again and by whom. Closed by dropping it alone: a roll nested in `act`
+-- can ask for a throw further out.
+withThrowing :: Natural.Type.Natural -> ThrownBeside.ThrownBeside -> Game.Type.Game a -> Game.Type.Game (a, [(Natural.Type.Natural, PlayerId.PlayerId)])
+withThrowing place showing act = do
   let set open = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = open}})
   scratch <- State.gets GameState.scratch
   let die = do
         oid <- Scratch.thrownFor scratch >>= Recipient.objectOf
         Monad.guard (Set.member oid (Scratch.rerolling scratch))
         pure oid
-  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.askedBy = []} : Scratch.throwing scratch)
+  set (OpenThrow.MkOpenThrow {OpenThrow.die = die, OpenThrow.place = place, OpenThrow.showing = showing, OpenThrow.askedBy = []} : Scratch.throwing scratch)
   result <- act
   (here, outer) <- State.gets (List.splitAt 1 . Scratch.throwing . GameState.scratch)
   set outer
