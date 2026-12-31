@@ -5319,6 +5319,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Foldable.for_
       [ "Draw a card for each spell you've cast this turn.",
         "~ deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn.",
+        "Draw a card for each creature spell you've cast from anywhere other than your hand this turn.",
         "Draw a card for each other instant and sorcery spell you've cast this turn.",
         "Target opponent loses life equal to the amount of life they lost this turn.",
         "You gain life equal to the total amount of life your opponents lost this turn.",
@@ -5349,6 +5350,10 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "At the beginning of your end step, if you didn't attack with a creature this turn, sacrifice ~.",
         "At the beginning of your end step, if an opponent was dealt 3 or more damage this turn, draw a card.",
         "At the beginning of your end step, if you created a token this turn, draw a card.",
+        "At the beginning of your end step, you may pay {X}. If you do, you gain X life. X can't be greater than the number of creatures you control.",
+        "Whenever you cast a creature spell, copy it for each other creature spell you've cast before it this turn.",
+        -- The creature returned, not the card it was.
+        "Whenever another creature dies, return that card to the battlefield under your control. Tap that creature.",
         "At the beginning of each player's end step, if that player didn't cast a creature spell this turn, you gain 1 life.",
         "At the beginning of each end step, each opponent loses life equal to the amount of life that player lost this turn."
       ]
