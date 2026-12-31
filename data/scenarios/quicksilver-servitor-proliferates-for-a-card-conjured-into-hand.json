@@ -1,26 +1,8 @@
 {
-  "description": "Quicksilver Servitor proliferates as its controller casts a card conjured into their hand this turn",
-  "note": "docs/decisions/whether-conjuring-a-card-is-a-zone-change.md: a conjured card is put into its zone, though from nowhere.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Quicksilver Servitor",
@@ -28,7 +10,6 @@
           },
           {
             "card": "Grizzly Bears",
-            "label": "bear",
             "counters": [
               {
                 "key": {
@@ -36,7 +17,8 @@
                 },
                 "value": 1
               }
-            ]
+            ],
+            "label": "bear"
           }
         ],
         "hand": [
@@ -45,10 +27,6 @@
             "label": "lap"
           }
         ],
-        "manaPool": "UR"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -62,67 +40,86 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UR",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Quicksilver Servitor proliferates as its controller casts a card conjured into their hand this turn",
+  "note": "docs/decisions/whether-conjuring-a-card-is-a-zone-change.md: a conjured card is put into its zone, though from nowhere.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$lap"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "Mox Opal"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $serv",
             "Mox Opal"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseProliferate",
@@ -133,21 +130,24 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Counters": {
-          "object": "$bear",
+          "count": 2,
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "count": 2
+          "object": "$bear"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

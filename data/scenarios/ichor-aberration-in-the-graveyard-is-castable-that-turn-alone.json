@@ -1,37 +1,8 @@
 {
-  "description": "Ichor Aberration may be cast from the graveyard only on the turn its owner proliferated",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "graveyard": [
-          {
-            "card": "Ichor Aberration",
-            "label": "ichor"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Contentious Plan",
-            "label": "plan"
-          }
-        ],
         "battlefield": [
           {
             "card": "Island",
@@ -53,10 +24,19 @@
             "card": "Island",
             "label": "i4"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
+        "graveyard": [
+          {
+            "card": "Ichor Aberration",
+            "label": "ichor"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Contentious Plan",
+            "label": "plan"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -70,46 +50,61 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Ichor Aberration may be cast from the graveyard only on the turn its owner proliferated",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$plan",
           "mana": [
             "$i1",
             "$i2",
             null
-          ]
+          ],
+          "object": "$plan"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Offered",
-          "player": "alice",
           "is": [
             "Pass",
             "PlayLand Island#12",
@@ -117,36 +112,41 @@
             "ActivateManaAbility $s1",
             "ActivateManaAbility $i3",
             "ActivateManaAbility $i4"
-          ]
+          ],
+          "of": "Offered",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
-          "object": "$ichor",
           "mana": [
             "$i1",
             "$i2",
             "$s1"
-          ]
+          ],
+          "object": "$ichor"
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$ichor",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

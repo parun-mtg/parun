@@ -1,11 +1,14 @@
 {
-  "description": "Norn's Fetchling seeks a nonland card instead of conjuring with an opponent at 3 poison counters",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "hand": [
+          {
+            "card": "Norn's Fetchling",
+            "label": "fetch"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -21,16 +24,16 @@
             "card": "Island"
           }
         ],
-        "hand": [
-          {
-            "card": "Norn's Fetchling",
-            "label": "fetch"
-          }
-        ],
-        "manaPool": "WW"
+        "manaPool": "WW",
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 3
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -45,71 +48,68 @@
             "card": "Island"
           }
         ],
-        "counters": [
-          {
-            "key": "Poison",
-            "value": 3
-          }
-        ]
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Norn's Fetchling seeks a nonland card instead of conjuring with an opponent at 3 poison counters",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$fetch"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "ChooseOptional": "Exercises"
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$shock"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Hand",
           "is": [
             "Shock"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

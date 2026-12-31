@@ -1,24 +1,12 @@
 {
-  "description": "Surgical Metamorph costs {3}{U} for alice, the starting player",
-  "note": "Three mana is all there is.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
+        "battlefield": [
           {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
+            "card": "Maze of Ith",
+            "label": "forest"
           }
         ],
         "hand": [
@@ -27,16 +15,6 @@
             "label": "meta"
           }
         ],
-        "manaPool": "UUU",
-        "battlefield": [
-          {
-            "card": "Maze of Ith",
-            "label": "forest"
-          }
-        ]
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -50,20 +28,42 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UUU",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Surgical Metamorph costs {3}{U} for alice, the starting player",
+  "note": "Three mana is all there is.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
           "object": "$meta"
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

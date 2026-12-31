@@ -1,12 +1,15 @@
 {
-  "description": "Skullpiercer Gnat's combat damage makes a random nonland card in bob's hand give him a poison counter as he casts it",
-  "note": "Bob's Mountain is refused as the random card. His Shock, not chosen, gives him nothing; the Raging Goblin does.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Skullpiercer Gnat",
+            "label": "gnat",
+            "ready": true
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -21,28 +24,17 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Skullpiercer Gnat",
-            "label": "gnat",
-            "ready": true
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "library": [
+        "battlefield": [
           {
-            "card": "Island"
+            "card": "Mountain",
+            "label": "m1"
           },
           {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
+            "card": "Mountain",
+            "label": "m2"
           }
         ],
         "hand": [
@@ -59,160 +51,168 @@
             "label": "gob"
           }
         ],
-        "battlefield": [
+        "library": [
           {
-            "card": "Mountain",
-            "label": "m1"
+            "card": "Island"
           },
           {
-            "card": "Mountain",
-            "label": "m2"
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Skullpiercer Gnat's combat damage makes a random nonland card in bob's hand give him a poison counter as he casts it",
+  "note": "Bob's Mountain is refused as the random card. His Shock, not chosen, gives him nothing; the Raging Goblin does.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$gnat"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "PlayerCounters": {
-          "player": "bob",
+          "count": 1,
           "kind": "Poison",
-          "count": 1
+          "player": "bob"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "CombatDamage",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "CombatDamage",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$land"
         }
-      }
+      },
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$gob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$shock",
-          "targets": [
-            "$alice"
-          ],
           "mana": [
             "$m1",
             null
+          ],
+          "object": "$shock",
+          "targets": [
+            "$alice"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "Shock"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PlayerCounters": {
-          "player": "bob",
+          "count": 1,
           "kind": "Poison",
-          "count": 1
+          "player": "bob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$gob",
           "mana": [
             "$m2"
-          ]
+          ],
+          "object": "$gob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PlayerCounters": {
-          "player": "bob",
+          "count": 2,
           "kind": "Poison",
-          "count": 2
+          "player": "bob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PlayerCounters": {
-          "player": "alice",
+          "count": 0,
           "kind": "Poison",
-          "count": 0
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }

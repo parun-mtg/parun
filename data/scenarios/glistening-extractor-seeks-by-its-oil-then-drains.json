@@ -1,12 +1,23 @@
 {
-  "description": "Glistening Extractor seeks a card with mana value equal to its oil counters before it removes one, and does nothing once it has none",
-  "note": "One counter is left: the seek reads 1, not the 0 left after the removal, for which Ornithopter would be the card.",
   "board": {
     "active": "alice",
-    "step": "Upkeep",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Glistening Extractor",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "oil"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ext"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -30,24 +41,9 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Glistening Extractor",
-            "label": "ext",
-            "counters": [
-              {
-                "key": {
-                  "type": "Named",
-                  "value": "oil"
-                },
-                "value": 1
-              }
-            ]
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -61,77 +57,81 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "Upkeep"
   },
+  "description": "Glistening Extractor seeks a card with mana value equal to its oil counters before it removes one, and does nothing once it has none",
+  "note": "One counter is left: the seek reads 1, not the 0 left after the removal, for which Ornithopter would be the card.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
       "player": "alice",
       "refuse": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$orni"
         }
-      }
+      },
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$shock"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Shock",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Counters": {
-          "object": "$ext",
+          "count": 0,
           "kind": {
             "type": "Named",
             "value": "oil"
           },
-          "count": 0
+          "object": "$ext"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
     }
   ]
 }

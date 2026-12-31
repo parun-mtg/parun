@@ -1,12 +1,15 @@
 {
-  "description": "Blightwing Whelp's combat damage seeks a card whose mana value is the damaged player's poison counters, its toxic 1 counted",
-  "note": "Bob starts at 1 and the damage makes 2, so Shock (1) and Gray Ogre (3) are refused.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Blightwing Whelp",
+            "label": "whelp",
+            "ready": true
+          }
+        ],
         "library": [
           {
             "card": "Shock",
@@ -28,16 +31,15 @@
             "label": "bear2"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Blightwing Whelp",
-            "label": "whelp",
-            "ready": true
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 1
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -52,91 +54,89 @@
             "card": "Island"
           }
         ],
-        "counters": [
-          {
-            "key": "Poison",
-            "value": 1
-          }
-        ]
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Blightwing Whelp's combat damage seeks a card whose mana value is the damaged player's poison counters, its toxic 1 counted",
+  "note": "Bob starts at 1 and the damage makes 2, so Shock (1) and Gray Ogre (3) are refused.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$whelp"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "PlayerCounters": {
-          "player": "bob",
+          "count": 2,
           "kind": "Poison",
-          "count": 2
+          "player": "bob"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "CombatDamage",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "CombatDamage",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$shock"
         }
-      }
+      },
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
       "player": "alice",
       "refuse": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$ogre"
         }
-      }
+      },
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$bears"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Hand",
           "is": [
             "Grizzly Bears"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     }
   ]
 }

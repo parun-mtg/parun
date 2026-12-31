@@ -1,11 +1,24 @@
 {
-  "description": "Quicksilver Servitor does not proliferate as its controller casts a card drawn on an earlier turn",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Quicksilver Servitor",
+            "label": "serv"
+          },
+          {
+            "card": "Mountain",
+            "label": "m"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Divination",
+            "label": "div"
+          }
+        ],
         "library": [
           {
             "card": "Shock",
@@ -27,26 +40,10 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Quicksilver Servitor",
-            "label": "serv"
-          },
-          {
-            "card": "Mountain",
-            "label": "m"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Divination",
-            "label": "div"
-          }
-        ],
-        "manaPool": "UUU"
+        "manaPool": "UUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -60,58 +57,61 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Quicksilver Servitor does not proliferate as its controller casts a card drawn on an earlier turn",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$div",
           "mana": [
             null
-          ]
+          ],
+          "object": "$div"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
+          "mana": [
+            "$m"
+          ],
           "object": "Shock",
           "targets": [
             "$bob"
-          ],
-          "mana": [
-            "$m"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "Shock"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

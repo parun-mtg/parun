@@ -1,12 +1,8 @@
 {
-  "description": "Surgical Metamorph costs {2}{U} for bob, who did not start, and copies a land as an artifact land",
-  "note": "Three mana is all there is.",
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -20,22 +16,14 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "library": [
+        "battlefield": [
           {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
+            "card": "Maze of Ith",
+            "label": "forest"
           }
         ],
         "hand": [
@@ -44,51 +32,60 @@
             "label": "meta"
           }
         ],
-        "manaPool": "UUU",
-        "battlefield": [
+        "library": [
           {
-            "card": "Maze of Ith",
-            "label": "forest"
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UUU",
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Surgical Metamorph costs {2}{U} for bob, who did not start, and copies a land as an artifact land",
+  "note": "Three mana is all there is.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$meta"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "ChooseCopyTarget": "$forest"
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Types": {
           "object": "Surgical Metamorph",
@@ -97,7 +94,10 @@
             "Land"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

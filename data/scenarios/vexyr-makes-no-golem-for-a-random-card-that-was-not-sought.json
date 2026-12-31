@@ -1,11 +1,25 @@
 {
-  "description": "Vexyr, Ich-Tekik's Heir makes no Golem where Higure's avatar puts a random card into the hand, which is no seek",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Vexyr, Ich-Tekik's Heir",
+            "label": "vexyr"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "command": [
+          {
+            "card": "Higure, the Still Wind Avatar",
+            "label": "higure"
+          }
+        ],
         "library": [
           {
             "card": "Craw Wurm",
@@ -20,26 +34,9 @@
             "label": "i"
           }
         ],
-        "command": [
-          {
-            "card": "Higure, the Still Wind Avatar",
-            "label": "higure"
-          }
-        ],
-        "battlefield": [
-          {
-            "card": "Vexyr, Ich-Tekik's Heir",
-            "label": "vexyr"
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "bears",
-            "ready": true
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -53,42 +50,42 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Vexyr, Ich-Tekik's Heir makes no Golem where Higure's avatar puts a random card into the hand, which is no seek",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bears"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "RandomObject",
           "with": "$wurm"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -97,31 +94,34 @@
             "$air"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Craw Wurm",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     }
   ]
 }

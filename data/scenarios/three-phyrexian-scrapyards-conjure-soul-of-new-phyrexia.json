@@ -1,25 +1,8 @@
 {
-  "description": "Three Phyrexian Scrapyards sacrificed, the one tapped for the cost among them, conjure a Soul of New Phyrexia onto the battlefield",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Phyrexian Scrapyard",
@@ -34,10 +17,6 @@
             "label": "c"
           }
         ],
-        "manaPool": "BB"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -51,60 +30,81 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "BB",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "Three Phyrexian Scrapyards sacrificed, the one tapped for the cost among them, conjure a Soul of New Phyrexia onto the battlefield",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$a",
           "ability": 2,
-          "mana": [
-            null
-          ],
           "costOrder": [
             0,
             1
-          ]
+          ],
+          "mana": [
+            null
+          ],
+          "object": "$a"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Soul of New Phyrexia",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Phyrexian Scrapyard",
-          "count": 3
+          "count": 3,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
