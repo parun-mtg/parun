@@ -3476,6 +3476,44 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         "Your Cloudfin Raptor's ability: its condition is no longer true"
       ]
     tells
+      "CR 608.3b an Aura's"
+      "aura/cr-608-3b-the-aura-spell-whose-graveyard-target-left-does-not-resolve"
+      [99]
+      [ "Turn 1: your turn",
+        "You get mana from Swamp and Swamp.",
+        "You cast Animate Dead.",
+        "Animate Dead targets Goblin Piker.",
+        "Player 2 sacrifices Tormod's Crypt.",
+        "Tormod's Crypt is put into Player 2's graveyard from the battlefield.",
+        "Player 2 activates Tormod's Crypt's ability.",
+        "Tormod's Crypt's ability targets Player 2.",
+        "Player 2's Tormod's Crypt's ability",
+        "  Goblin Piker moves from Player 2's graveyard to exile.",
+        "  Tormod's Crypt moves from Player 2's graveyard to exile.",
+        "Your Animate Dead: no legal target",
+        "  Animate Dead is put into your graveyard from the stack."
+      ]
+    tells
+      "CR 608.2a a sourceless ability's"
+      "speed/cr-608-2a-gomif-gone-before-the-trigger-resolves-speed-stops-at-4"
+      [8]
+      [ "Turn 1: your turn",
+        "You get mana from Mountain.",
+        "You cast Lightning Bolt.",
+        "Lightning Bolt targets Player 2.",
+        "Your Lightning Bolt",
+        "  Lightning Bolt deals 3 damage to Player 2.",
+        "  Lightning Bolt is put into your graveyard from the stack.",
+        "You get mana from Mountain.",
+        "You cast Shock.",
+        "Shock targets Gomif, Fast Racer.",
+        "Your Shock",
+        "  Shock deals 2 damage to Gomif, Fast Racer.",
+        "  Shock is put into your graveyard from the stack.",
+        "Gomif, Fast Racer is put into your graveyard from the battlefield.",
+        "Your ability: its condition is no longer true"
+      ]
+    tells
       "a question in the middle"
       "darksteel-pendant-pays-one-and-taps-to-scry-one"
       [3, 4]
@@ -3554,6 +3592,19 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         "Combat damage",
         "  Serra Angel deals 4 damage to Player 2.",
         "  You gain 4 life."
+      ]
+    tells
+      "CR 728.1 a game restarted by a resolution never heads it"
+      "conspiracy/cr-728-1-702-106e-a-restart-shows-every-seat-the-face-down-conspiracy-it-revealed"
+      [7]
+      [ "Before the first turn",
+        "Your library is shuffled.",
+        "Player 2's library is shuffled.",
+        "You draw 7 cards.",
+        "Player 2 draws 7 cards.",
+        "You keep.",
+        "Player 2 keeps.",
+        "Turn 1: your turn"
       ]
 
   Spec.it s "CR 601.2c / 602.2b the log tells a spell's and an activated ability's targets after the cast or activation" $ do
