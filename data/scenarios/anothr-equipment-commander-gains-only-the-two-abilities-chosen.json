@@ -1,0 +1,171 @@
+{
+  "description": "CR 607.2d: Ano'thr has the two abilities chosen as it entered, and not the others",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bonesplitter",
+            "label": "bone"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ano'thr, Equipment Commander",
+            "label": "an"
+          }
+        ],
+        "manaPool": "RW",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseWord",
+          "with": "Equip costs you pay cost {1} less, and equipped creatures you control get +1/+1"
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$an"
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$bone",
+          "ability": 0,
+          "targets": [
+            "$bear"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bear",
+          "power": 5,
+          "toughness": 3
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "object": "$bear",
+          "keyword": {
+            "type": "Haste"
+          },
+          "count": 0
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      },
+      "step": "PrecombatMain",
+      "player": "alice",
+      "turn": 1
+    }
+  ]
+}

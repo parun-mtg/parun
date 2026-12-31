@@ -96,7 +96,7 @@
                               }
                             }
                           },
-                          "slot": "gained"
+                          "slot": "most"
                         }
                       },
                       {
@@ -119,7 +119,7 @@
                                   "measure": "ManaValue",
                                   "operand": {
                                     "type": "AmountInSlot",
-                                    "value": "gained"
+                                    "value": "most"
                                   }
                                 }
                               },

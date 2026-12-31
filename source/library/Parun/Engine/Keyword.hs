@@ -3353,7 +3353,7 @@ optionalCost keyword = case keyword of
   Keyword.Gift something -> Just (OptionalCost.MkOptionalCost (giftCost something) (Just 1))
   Keyword.Replicate cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   Keyword.Casualty casualty -> Just (OptionalCost.MkOptionalCost (casualtyCost (Casualty.amount casualty)) (Just 1))
-  Keyword.Bargain -> Just (OptionalCost.MkOptionalCost bargainCost (Just 1))
+  Keyword.Bargain -> Just (OptionalCost.MkOptionalCost (bargainCost bargained) (Just 1))
   Keyword.Teamwork n -> Just (OptionalCost.MkOptionalCost (teamworkCost n) (Just 1))
   Keyword.Conspire -> Just (OptionalCost.MkOptionalCost conspireCost (Just 1))
   _ -> Nothing
@@ -3415,13 +3415,17 @@ casualtyCost amount =
     }
 
 -- CR 702.166a's additional cost, with casualtyCost's control and EMPTY mana
--- part.
-bargainCost :: Cost.Cost Keyword.Keyword
-bargainCost =
+-- part. The Filter is what may be sacrificed.
+bargainCost :: Filter.Filter Keyword.Keyword -> Cost.Cost Keyword.Keyword
+bargainCost what =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
-      Cost.components = [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment, Filter.IsToken]) Set.empty)]
+      Cost.components = [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) what Set.empty)]
     }
+
+-- CR 702.166a: an artifact, enchantment or token.
+bargained :: Filter.Filter Keyword.Keyword
+bargained = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment, Filter.IsToken]
 
 -- CR 702.174a's additional cost: "you may choose an opponent". An EMPTY mana
 -- part, casualtyCost's reason.
@@ -5142,6 +5146,7 @@ keywordCount n = case n of
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
   KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
+  KeywordCount.Devotion devotion -> Quantity.Devotion devotion
   KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature, named by CR 111.4.

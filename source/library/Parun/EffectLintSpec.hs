@@ -1395,6 +1395,8 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize _ -> False
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
+  PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1478,6 +1480,8 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize _ -> False
   PlayerEffect.IncreaseMaximumHandSize _ -> False
   PlayerEffect.IncreaseDevotion _ -> False
+  PlayerEffect.PoisonTolerance _ -> False
+  PlayerEffect.BargainsAnyPermanent -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False

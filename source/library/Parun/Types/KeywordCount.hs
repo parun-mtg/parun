@@ -4,6 +4,7 @@ module Parun.Types.KeywordCount where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -25,4 +26,6 @@ data KeywordCount keyword
     LifeTotal PlayerRef.PlayerRef
   | -- | CR 122.1: how many counters of a kind are on the object carrying the keyword.
     ObjectCounters (CounterKind.CounterKind keyword)
+  | -- | CR 700.5: a player's devotion.
+    Devotion Devotion.Devotion
   deriving (Eq, Ord, Show)

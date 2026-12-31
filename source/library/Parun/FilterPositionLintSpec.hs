@@ -4098,6 +4098,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Angel of Eternal Dawn", 1),
         ("Betor, Ancestor's Voice", 1),
         ("Brazen Boarding", 1),
+        ("Devoted Jeskai", 1),
+        ("Devoted Sultai", 1),
         ("Hammerhead Tyrant", 1),
         ("Lazotep Quarry", 1),
         ("Jet Collector", 1),
@@ -4303,6 +4305,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Flare of Malice", 1),
             ("Gix's Command", 1),
             ("Highcliff Felidar", 1),
+            ("Intruder's Inquisition", 1), -- a ChosenCardInHand
             ("Ol\243rin's Searing Light", 1),
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger

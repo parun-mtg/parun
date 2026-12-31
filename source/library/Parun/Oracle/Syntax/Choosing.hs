@@ -29,6 +29,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
@@ -52,9 +53,11 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -103,6 +106,14 @@ choose =
 -- | "Choose left or right", for the source's other ability to ask of.
 sided :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 sided = Grammar.exactly "choose left or right" (Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "left" :| [Text.pack "right"]), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing})
+
+-- | "Choose an opponent at random", whom "that player" then is (CR 608.2d).
+randomly :: Grammar (Effect.Effect card ability)
+randomly =
+  let slot = SlotName.MkSlotName (Text.pack "opponent")
+      pick = ChoosePlayerAtRandom.MkChoosePlayerAtRandom {ChoosePlayerAtRandom.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayerAtRandom.slot = slot, ChoosePlayerAtRandom.excluding = Nothing, ChoosePlayerAtRandom.whose = Nothing}
+   in Reference.noting (\_ s -> s {Scope.person = Just slot, Scope.whom = Nothing}) $
+        Grammar.partial (const (Just (Effect.ChoosePlayerAtRandom pick))) (\e -> case e of Effect.ChoosePlayerAtRandom p -> Monad.guard (p == pick); _ -> Nothing) (Grammar.word "choose an opponent at random")
 
 -- | "Each player chooses a creature type", any of which is one "chosen this way".
 everyone :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)

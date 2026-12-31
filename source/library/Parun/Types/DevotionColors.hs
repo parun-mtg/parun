@@ -11,4 +11,6 @@ data DevotionColors
     Listed (Set.Set Color.Color)
   | -- | CR 700.5 / 608.2d: the colours last chosen for the source, none reading 0.
     SourceChosen
+  | -- | CR 107.4e / 700.5: every hybrid mana symbol, whatever its colours ("devotion to hybrid").
+    Hybrid
   deriving (Eq, Ord, Show)

@@ -234,9 +234,12 @@ type Cast = ((Duration.Duration, AffectedPlayers.AffectedPlayers PlayerRef.Playe
 next :: Maybe SlotName.SlotName -> Grammar Cast
 next slot = Grammar.before "the next " (lasting (Duration.UntilUsed slot WhileLimit.UntilEndOfTurn) (Pricing.casting Oracle.Filter.Singular thisTurn))
 
--- | "The next Dragon creature spell you cast", this turn or later.
+-- | "The next Dragon creature spell you cast", "the next noncreature spell target
+-- opponent casts", this turn or later.
 eventual :: Grammar Cast
-eventual = Grammar.before "the next " (lasting (Duration.UntilUsed Nothing WhileLimit.Unlimited) (Pricing.casting Oracle.Filter.Singular (scoped " you cast" PlayerRelation.You)))
+eventual =
+  let who = Grammar.choice [scoped " you cast" PlayerRelation.You, bearing (Grammar.before " " (Grammar.after Reference.targetPlayer " casts"))]
+   in Grammar.before "the next " (lasting (Duration.UntilUsed Nothing WhileLimit.Unlimited) (Pricing.casting Oracle.Filter.Singular who))
 
 -- | "Creature spells you cast this turn", "until your next turn, spells your
 -- opponents cast".
