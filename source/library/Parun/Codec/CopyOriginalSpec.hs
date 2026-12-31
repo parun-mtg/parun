@@ -30,6 +30,12 @@ spec s = Spec.describe s "Parun.Codec.CopyOriginal" $ do
       (CopyOriginal.codec Common.text)
       (CopyOriginal.Named (CardName.MkCardName (Text.pack "Lightning Bolt")))
       " {\"type\":\"Named\",\"value\":\"Lightning Bolt\"} "
+  Spec.it s "ChosenName" $
+    CommonSpec.assertCodec
+      s
+      (CopyOriginal.codec Common.text)
+      CopyOriginal.ChosenName
+      " {\"type\":\"ChosenName\"} "
   Spec.it s "Defined" $
     CommonSpec.assertCodec
       s

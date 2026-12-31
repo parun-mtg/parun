@@ -425,6 +425,7 @@ import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -729,6 +730,7 @@ filterChildren children predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameContains _ -> pure predicate
   Filter.NameHasChosenLetter _ -> pure predicate
+  Filter.NameBeginsWithAny _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate
@@ -1660,8 +1662,11 @@ effectChildren c effect = case effect of
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
-    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier likeness) ->
+    let onLikeness x = case x of
+          NameLikeness.SameManaCost ref -> NameLikeness.SameManaCost <$> onObjectRef c ref
+          NameLikeness.SameManaValue ref -> NameLikeness.SameManaValue <$> onObjectRef c ref
+     in fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier <*> traverse onLikeness likeness)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser among) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser <*> traverse (onSlot c) among)
   Effect.Bolster (Bolster.MkBolster quantity named) -> fmap Effect.Bolster (Bolster.MkBolster <$> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
@@ -1838,6 +1843,7 @@ copyOriginalChildren :: (Applicative f) => EffectChildren card ability f -> Copy
 copyOriginalChildren c original = case original of
   CopyOriginal.OfObject ref -> fmap CopyOriginal.OfObject (onObjectRef c ref)
   CopyOriginal.Named name -> pure (CopyOriginal.Named name)
+  CopyOriginal.ChosenName -> pure CopyOriginal.ChosenName
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
   CopyOriginal.AtRandom from -> fmap CopyOriginal.AtRandom (fromReferenceChildren c from)
 
@@ -3076,7 +3082,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
-  ChosenQuality.Letter _ -> pure quality
+  ChosenQuality.Letter {} -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 

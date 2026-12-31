@@ -46,7 +46,9 @@
                     "value": {
                       "quality": {
                         "type": "Letter",
-                        "value": "BCDFGHJKLMNPQRSTVWXYZ"
+                        "value": {
+                          "among": "BCDFGHJKLMNPQRSTVWXYZ"
+                        }
                       }
                     }
                   },

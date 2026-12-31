@@ -1780,7 +1780,7 @@ readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
-  Filter.NameHasChosenLetter _ -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.NameHasChosenLetter _ -> Maybe.isNothing (sourceChosenNumbers context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
   Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
@@ -2457,11 +2457,14 @@ matches context view predicate = case predicate of
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
+  -- Any of the letters chosen, for a card choosing two (Leading Performance).
   Filter.NameHasChosenLetter place ->
-    let has n name = case place of
+    let holds n name = case place of
           LetterPlace.AtStart -> NameWords.beginsWithLetterAt n (CardName.unwrap name)
           LetterPlace.InFirstWord -> NameWords.firstWordHasLetterAt n name
-     in maybe False (\n -> Foldable.any (has n) (names view)) (sourceChosenNumber context)
+          LetterPlace.Anywhere -> Foldable.any ((== Just n) . NameWords.letterPosition) (Text.unpack (CardName.unwrap name))
+     in Foldable.any (\n -> Foldable.any (holds n) (names view)) (foldMap NonEmpty.toList (sourceChosenNumbers context))
+  Filter.NameBeginsWithAny letters -> Foldable.any (maybe False (\c -> Text.elem c (Text.toUpper letters)) . NameWords.initial . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False
   -- for a code the rule does not name, which Parun.Codec.Expansion.make keeps
@@ -3436,6 +3439,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasName _ -> []
   Filter.NameContains _ -> []
   Filter.NameHasChosenLetter _ -> []
+  Filter.NameBeginsWithAny _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
@@ -3605,6 +3609,7 @@ statesAQuality predicate = case predicate of
   Filter.HasName _ -> True
   Filter.NameContains _ -> True
   Filter.NameHasChosenLetter _ -> True
+  Filter.NameBeginsWithAny _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
@@ -3803,6 +3808,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasName _ -> False
   Filter.NameContains _ -> False
   Filter.NameHasChosenLetter _ -> True
+  Filter.NameBeginsWithAny _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
   -- reads the context.
@@ -3963,6 +3969,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasName {} -> False
   Filter.NameContains {} -> False
   Filter.NameHasChosenLetter {} -> False
+  Filter.NameBeginsWithAny {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
