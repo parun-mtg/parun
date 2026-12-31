@@ -818,7 +818,7 @@ function apply(json) {
   // it gives the focus back to the card that had it.
   const sheet = openSheet();
   if (sheet && !hadSheet) {
-    returnTo = focused?.matches?.(".card, .stack-item") ? focused : null;
+    returnTo = focused?.matches?.(".card, .stack-item, [data-read], .read") ? focused : null;
     sheet.querySelector(".sheet-actions button, button.close")?.focus({ preventScroll: true });
   } else if (sheet && held && !document.activeElement?.matches(`.sheet ${held}`)) {
     sheet.querySelector(held)?.focus({ preventScroll: true });
@@ -979,7 +979,10 @@ async function copy(button) {
   setTimeout(() => delete button.dataset.copied, 1500);
 }
 
-// A pointer resting on a card (a mouse, not a finger) previews its sheet
+// What previews: a card, or a prompt's option that stands for one
+// (Parun.Web.Question's withReader).
+const previewed = ".card, .stack-item, [data-read]";
+// A pointer resting on one (a mouse, not a finger) previews its sheet
 // almost at once, and leaving the card ends the preview (Parun.Web.Card's
 // "peek" and "unpeek"). Where the sheet of the card tapped opens beside it
 // (placeSheet), a card the keyboard focuses previews too, until the focus
@@ -1018,7 +1021,7 @@ function endPeek() {
   return true;
 }
 root.addEventListener("pointerover", (event) => {
-  const card = event.target.closest?.(".card, .stack-item");
+  const card = event.target.closest?.(previewed);
   if (!hovering.matches || event.pointerType === "touch" || !card || card === resting) return;
   resting = card;
   const at = { x: event.clientX, y: event.clientY };
@@ -1033,7 +1036,7 @@ root.addEventListener("pointermove", (event) => {
   placePeek();
 });
 root.addEventListener("pointerout", (event) => {
-  const card = event.target.closest?.(".card, .stack-item");
+  const card = event.target.closest?.(previewed);
   if (!card || card.contains(event.relatedTarget)) return;
   if (resting === card) resting = null;
   // The card previewed, or the one a patch put in its place.
@@ -1053,17 +1056,17 @@ window.addEventListener("resize", () => {
   if (pointer !== null) endPeek();
 });
 root.addEventListener("focusin", (event) => {
-  const card = event.target.closest?.(".card, .stack-item");
-  if (inspecting.matches && card && card !== peeking && !card.closest(".sheet-backdrop") && card.matches(":focus-visible")) peek(card, null);
+  const card = event.target.closest?.(previewed);
+  if (inspecting.matches && card && card !== peeking && !card.closest(".sheet-backdrop") && event.target.matches(":focus-visible")) peek(card, null);
 });
 root.addEventListener("focusout", (event) => {
-  const card = event.target.closest?.(".card, .stack-item");
-  if (card && peeking === card && pointer === null && !event.relatedTarget?.closest?.(".card, .stack-item")) unpeek(card);
+  const card = event.target.closest?.(previewed);
+  if (card && peeking === card && pointer === null && !event.relatedTarget?.closest?.(previewed)) unpeek(card);
 });
 
-// A long press on a card (a finger can't rest on one) or a right click
-// opens its sheet without what a tap does (Parun.Web.Card's "read", on a
-// tile marked data-read), so a card a prompt picks is read before it is
+// A long press on one (a finger can't rest on it) or a right click
+// opens its sheet without what a tap does (Parun.Web.Card's "read", on what
+// is marked data-read), so a card a prompt picks is read before it is
 // picked; the click ending the press is dropped, wherever the sheet put it.
 const holdTime = 450;
 const holdSlop = 10;
@@ -1405,7 +1408,8 @@ function unkey() {
 // Gives the main button Enter, then numbers 1 to 9 and 0 the buttons an open
 // card sheet offers, then, unless it is over the table, the prompt's: in the order
 // shown, but the main button, any with a key of the view's, the damage
-// rows' amounts, cards' tiles and the menu beside Pass. A prompt's numbers follow its own
+// rows' amounts, cards' tiles, the buttons reading a card and the menu
+// beside Pass. A prompt's numbers follow its own
 // buttons, so the same kind of prompt numbers alike; a meaning that recurs
 // has its letter.
 function rekey() {
@@ -1417,7 +1421,7 @@ function rekey() {
   const main = sheet ? null : mainButton();
   if (main && !main.hasAttribute("aria-keyshortcuts")) give(main, "Enter");
   const candidates = [...root.querySelectorAll(".sheet-backdrop:not(.peek) .sheet-actions button"), ...(sheet ? [] : root.querySelectorAll(".prompt button"))];
-  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass") && !button.classList.contains("card"));
+  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass") && !button.matches(".card, .read"));
   // Buttons that are numbers themselves (choosing X) each take their own digit.
   if (numbered.length > 0 && numbered.every((button) => /^\d+$/.test(button.textContent))) {
     for (const button of numbered) if (/^\d$/.test(button.textContent)) give(button, button.textContent);

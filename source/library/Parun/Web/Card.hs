@@ -138,6 +138,11 @@ picking = Foldable.any (\m -> Foldable.elem m ["choosable", "chosen", "focused",
 unseen :: Html.Html msg
 unseen = Element.el "span" ["card-back"] [] [Element.string "Hidden card"]
 
+-- | Whether an object is a back, with no sheet to read: a face-down card in a
+-- public zone the seat may not look at (CR 406.3a).
+hidden :: ObjectView.ObjectView -> Bool
+hidden o = Maybe.isNothing (ObjectView.characteristics o) && Maybe.isNothing (ObjectView.face o)
+
 -- | An object's tile: its name and cost, type line, keywords, and a foot of
 -- its status and stats.
 tile :: Naming.Naming -> PlayerView.PlayerView -> Cue msg -> ObjectView.ObjectView -> Html.Html msg
@@ -147,7 +152,7 @@ tile naming view cue o = case ObjectView.characteristics o of
   -- or arrive (Parun.Engine.Visibility.witnessed): objectData names nothing
   -- a seat could follow through a hidden zone.
   Nothing
-    | Maybe.isNothing (ObjectView.face o) ->
+    | hidden o ->
         Element.el
           "button"
           (["card", "back"] <> marks cue <> tapped o)
