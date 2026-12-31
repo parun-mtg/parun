@@ -2299,6 +2299,9 @@ governing =
       top audience = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = audience, Shows.matching = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
+          own "you draw cards from the bottom of your library rather than the top" PlayerEffect.DrawsFromBottom,
+          -- Lantern of Undersight.
+          Scope.rarely (own "you draw cards from the bottom of your library instead of the top of your library" PlayerEffect.DrawsFromBottom),
           own "you may play an additional land on each of your turns" (lands 1),
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),

@@ -1294,6 +1294,8 @@ step =
             <> fmap (each draw) [("your draw step", PlayerRelation.You), ("each player's draw step", PlayerRelation.AnyPlayer), ("each other player's draw step", PlayerRelation.AnotherPlayer), ("each opponent's draw step", PlayerRelation.Opponent)]
             <> fmap (each end) [("your end step", PlayerRelation.You), ("each end step", PlayerRelation.AnyPlayer), ("the end step", PlayerRelation.AnyPlayer), ("each player's end step", PlayerRelation.AnyPlayer), ("each opponent's end step", PlayerRelation.Opponent), ("your opponents' end step", PlayerRelation.Opponent)]
             <> fmap (each combat) [("combat on your turn", PlayerRelation.You), ("each combat", PlayerRelation.AnyPlayer), ("combat on each player's turn", PlayerRelation.AnyPlayer), ("combat on each opponent's turn", PlayerRelation.Opponent)]
+            -- Aggressive Crag.
+            <> [Scope.rarely (each combat ("your combat step", PlayerRelation.You))]
             <> fmap ofChosen [("upkeep", upkeep), ("draw step", draw), ("end step", end)]
             <> [ Grammar.exactly "your first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.You),
                  Befalling.befalling (Grammar.exactly "each player's first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.AnyPlayer)),
