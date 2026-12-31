@@ -462,7 +462,14 @@ granted quotation =
         _ -> False
       one = Grammar.partial (\ms -> case ms of [m] -> Just m; _ -> Nothing) (Just . pure) quotation
       item = Grammar.choice [Grammar.embed Modification.GainKeyword keywordOf Syntax.Keyword.keyword, one]
-   in Grammar.choice
+      -- A text whose every quotation is joined to what is before it has none that
+      -- comes first, which is not worded to find so.
+      leading g = g {Grammar.render = \s ms -> Monad.guard (Scope.quoted s || not (Foldable.any quoted (take 1 ms)) || Foldable.all opens (Reference.sought s)) *> Grammar.render g s ms}
+      opens text = Foldable.any (not . Text.isSuffixOf (Text.pack "and ")) (before (Text.splitOn (Text.pack "\"") text))
+      before pieces = case pieces of
+        outside : _ : rest -> outside : before rest
+        _ -> []
+   in leading . Grammar.choice $
         [ Grammar.partial (Just . fmap Modification.GainKeyword) (traverse keywordOf) (Syntax.Keyword.several "and"),
           -- The keywords alone are read above.
           Grammar.admitting (const (Foldable.any quoted)) (Grammar.listed "and" item),
