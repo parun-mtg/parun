@@ -11,4 +11,6 @@ data AbilityTrait
     IsNamed AbilityName.AbilityName
   | -- | CR 605.1: it is a mana ability, activated (CR 605.1a) or triggered (CR 605.1b).
     IsManaAbility
+  | -- | CR 702.1: it is no keyword ability (TL;DR).
+    IsNotKeyword
   deriving (Eq, Ord, Show)

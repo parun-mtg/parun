@@ -160,11 +160,12 @@ topCards whose =
             Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of ",
             Grammar.before "cards equal to " (Grammar.after Count.amount " from the top of ")
           ]
-      -- "The bottom creature card of your library".
+      -- "The bottom creature card of your library", "the bottom card of target
+      -- opponent's library".
       lowest =
         Grammar.embed
           (\(f, who) -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Bottom, TopOfLibrary.filter = f})
-          (\r -> case r of ObjectRef.TopOfLibrary t | TopOfLibrary.count t == Quantity.Literal 1, TopOfLibrary.end t == LibraryPosition.Bottom, TopOfLibrary.filter t /= Filter.And [] -> Just (TopOfLibrary.filter t, TopOfLibrary.player t); _ -> Nothing)
+          (\r -> case r of ObjectRef.TopOfLibrary t | TopOfLibrary.count t == Quantity.Literal 1, TopOfLibrary.end t == LibraryPosition.Bottom -> Just (TopOfLibrary.filter t, TopOfLibrary.player t); _ -> Nothing)
           (Grammar.before "the bottom " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " of ") whose))
    in Grammar.choice
         [ Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose),

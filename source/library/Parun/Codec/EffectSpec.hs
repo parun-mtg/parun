@@ -36,6 +36,7 @@ import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
@@ -2107,8 +2108,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.BecomesBlocked (SlotName.MkSlotName (Text.pack "target")))
-      " {\"type\":\"BecomesBlocked\",\"value\":\"target\"} "
+      (Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing))
+      " {\"type\":\"BecomesBlocked\",\"value\":{\"attackers\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   Spec.it s "SwitchBlockers" $
     CommonSpec.assertJsonCodec
       s

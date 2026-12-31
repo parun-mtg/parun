@@ -48,7 +48,12 @@
                       "body": [
                         {
                           "type": "BecomesBlocked",
-                          "value": "attacker"
+                          "value": {
+                            "attackers": {
+                              "type": "InSlot",
+                              "value": "attacker"
+                            }
+                          }
                         },
                         {
                           "type": "DealDamage",
