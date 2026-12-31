@@ -268,11 +268,16 @@ date game =
 -- | The name a downloaded game is saved under, by when it ended on the
 -- page's clock then, to the second: "parun-game-2026-11-21-140500.json".
 fileName :: Game -> Text.Text
-fileName game =
-  let (days, seconds) = divMod (div (ended game) 1000 + offset game * 60) 86400
+fileName game = fileNamed "game" (ended game) (offset game)
+
+-- | The name a file of this kind is saved under, by when it was: milliseconds
+-- since the Unix epoch and minutes ahead of UTC.
+fileNamed :: String -> Integer -> Integer -> Text.Text
+fileNamed kind at ahead =
+  let (days, seconds) = divMod (div at 1000 + ahead * 60) 86400
       (year, month, day) = civil days
       twoDigits n = (if n < 10 then "0" else "") <> show n
-   in Text.pack ("parun-game-" <> show year <> "-" <> twoDigits month <> "-" <> twoDigits day <> "-" <> twoDigits (div seconds 3600) <> twoDigits (mod (div seconds 60) 60) <> twoDigits (mod seconds 60) <> ".json")
+   in Text.pack ("parun-" <> kind <> "-" <> show year <> "-" <> twoDigits month <> "-" <> twoDigits day <> "-" <> twoDigits (div seconds 3600) <> twoDigits (mod (div seconds 60) 60) <> twoDigits (mod seconds 60) <> ".json")
 
 -- | The proleptic Gregorian year, month and day so many days after 1 January
 -- 1970 (Howard Hinnant's civil_from_days).

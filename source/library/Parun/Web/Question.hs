@@ -124,6 +124,25 @@ data Event
     MkSkip Until
   | -- | Narrows a long choice to the options matching the text typed (combo).
     MkFilter
+  | -- | Asks what the bot would do (Advice).
+    MkAdvise
+  | -- | Stops the bot thinking about that.
+    MkUnadvise
+  | -- | Says the bot's answer is wrong, or takes that back.
+    MkDispute
+  deriving (Eq, Show)
+
+-- | Where asking what the bot would do at a question stands.
+data Advice
+  = -- | Not to be asked: a game with no bot, or an online one.
+    MkUnoffered
+  | MkOffered
+  | MkThinking
+  | -- | The bot's answer in words (Parun.Web.Suggestion), and whether the
+    -- player says it is wrong, so that theirs saves a file with both.
+    MkAdvised Text.Text Bool
+  | -- | Why the bot gives none.
+    MkUnadvised Text.Text
   deriving (Eq, Show)
 
 -- | A screen the game's menu leads to, the game set aside meanwhile.
@@ -438,13 +457,14 @@ data Screen = MkScreen
     -- | The match the game is one of, if any (Parun.Play.Series).
     series :: Maybe Series.Series,
     -- | What the seat always passes for.
-    alwaysPassed :: Yields.Yields
+    alwaysPassed :: Yields.Yields,
+    advice :: Advice
   }
   deriving (Eq, Show)
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty Nothing Map.empty
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty Nothing Map.empty MkUnoffered
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -479,7 +499,33 @@ view naming request screen =
          )
       <> fmap (\p -> Element.el "p" ["controlling"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're deciding for " <> Wording.player naming p <> Text.pack ", whom you control.")]) (Maybe.maybeToList (Question.for (Request.question request)))
       <> foldMap (\shown -> fmap nudge (Offer.memberNotes naming shown (Question.offer (Request.question request)) <> Offer.besideNotes naming shown (Question.offer (Request.question request)))) (Request.view request)
+      <> advised (advice screen)
       <> form naming request (written screen) (selected screen) (focus screen) (query screen)
+
+-- | What the bot would do, once asked (asksAdvice): that it is thinking, its
+-- answer, which gives none, and the way to say it is wrong.
+advised :: Advice -> [Html.Html Event]
+advised stands =
+  let saying = Element.el "div" ["advice"] [Element.attr "role" (Text.pack "status")]
+   in case stands of
+        MkUnoffered -> []
+        MkOffered -> []
+        MkThinking -> [saying [Element.el "p" [] [] [Icon.loading ["small"], Element.string "The bot is thinking\x2026"], Element.button [] MkUnadvise [Element.string "Stop"]]]
+        MkUnadvised why -> [saying [Element.el "p" [] [] [Element.text (Text.pack "The bot has no answer: " <> why <> Text.pack ".")]]]
+        MkAdvised answer wrong ->
+          [ saying $
+              [ Element.el "p" [] [] (Element.string "The bot would answer: " : [Element.el "strong" [] [] (Mana.rich answer)]),
+                pressable [] [] (pressedIf wrong) MkDispute [Element.string "The bot is wrong here"]
+              ]
+                <> (Monad.guard wrong *> [Element.el "p" ["advice-note"] [] [Element.string "Answer as you would, and the game so far is saved to your device with both answers."]])
+          ]
+
+-- | The button asking what the bot would do, where it may be asked.
+asksAdvice :: Advice -> [Html.Html Event]
+asksAdvice stands =
+  let label = Text.pack "What would the bot do?"
+   in Monad.guard (stands /= MkUnoffered)
+        *> [Element.el "button" ["advise"] ([Element.attr "type" (Text.pack "button"), Element.attr "title" label, Element.attr "aria-label" label, Element.on "click" MkAdvise] <> (Monad.guard (stands == MkThinking) *> [Element.attr "disabled" Text.empty])) [Icon.icon [] Icon.MkBot]]
 
 -- | The newest turn begun since the seat last decided, unless it never has:
 -- passing for the seat can carry it into the next turn, which this says
@@ -510,9 +556,13 @@ combatPairs naming shown =
   let -- CR 509.1h: still blocked once every blocker is removed from combat.
       blockedBy bs
         | Set.null bs = Text.pack " is blocked."
-        | otherwise = Text.pack " is blocked by " <> Wording.listing (fmap (lowered . Wording.choosable naming shown) (Set.toList bs)) <> Text.pack "."
-      lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
+        | otherwise = Text.pack " is blocked by " <> Wording.listing (fmap (inSentence . Wording.choosable naming shown) (Set.toList bs)) <> Text.pack "."
    in fmap (\attacker -> nudge (Wording.choosable naming shown attacker <> maybe (Text.pack " is unblocked.") blockedBy (Map.lookup attacker (PlayerView.blockers shown)))) (filter (\_ -> (PlayerView.phase shown > Phase.Combat CombatStep.DeclareAttackers) && (PlayerView.phase shown <= Phase.Combat CombatStep.EndOfCombat)) (Map.keys (PlayerView.attackers shown)))
+
+-- | A name that addresses the seat, within a sentence: "Your Grizzly Bears"
+-- as "your Grizzly Bears", "You" as "you".
+inSentence :: Text.Text -> Text.Text
+inSentence t = if Foldable.any (\you -> t == Text.pack you || Text.isPrefixOf (Text.pack (you <> " ")) t) ["You", "Your"] then Text.pack "y" <> Text.drop 1 t else t
 
 -- | Above a prompt, whose turn it is and its step, in the turn's colour
 -- while it is the seat's.
@@ -619,7 +669,7 @@ table naming request screen ways controls given prompt =
         foldMap (\b -> [Board.turnBar naming (logPanel naming board (viewerOf request) screen) (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
-          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel (MkYielding (Question.seat (Request.question request))) ways (alwaysPassed screen) (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request screen b marks r) (logNews naming (viewerOf request) screen)
+          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel (MkYielding (Question.seat (Request.question request))) ways (alwaysPassed screen) (level screen)] <> asksAdvice (advice screen))] (reading screen) (\r -> board >>= \b -> sheetFor naming request screen b marks r) (logNews naming (viewerOf request) screen)
 
 -- | The side column: the prompt, labelled, which a wide screen shows last
 -- (style.css), and the log's news (logNews). Then the sheet open, if any:
@@ -1152,6 +1202,9 @@ step naming request picked event typed =
           | otherwise -> MkRefused (Text.pack "Concede once the game has begun.")
         -- The seat keeps what is typed (query).
         MkFilter -> MkPicking picked
+        MkAdvise -> MkPicking picked
+        MkUnadvise -> MkPicking picked
+        MkDispute -> MkPicking picked
         MkSkip _ -> maybe (MkRefused $ Text.pack "There is no pass to make.") (MkReplied . R.Number) $ passIndex request
         MkAuto -> maybe (MkRefused $ Text.pack "Auto can't pay the rest of this cost. Choose a source.") MkReplied $ auto request
 
