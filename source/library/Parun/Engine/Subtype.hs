@@ -86,22 +86,27 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 
 -- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
 -- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
--- Baller), Brainiac (Painiac), Cephalid and Nautilid (Khod, Etlan Shiis Envoy),
--- Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow
--- (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of
--- Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla
--- (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's card), Key (Corrupted
--- Key), Luxior (Luxior, Ignited), Naga (Hish of the Snake Cult's text), Note
--- (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious
--- Aquarium's list), You (Liliana's Undead Minion) and planar types (Mojave
--- Desert). An object printed with one keeps it, but no enumeration of a family
--- reaches it.
+-- Baller), Attendee and Svega (Svega, the Unconventional), Autobot (Optimus
+-- Prime, Inspiring Leader), Brainiac (Painiac), Cephalid and Nautilid (Khod,
+-- Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud
+-- (Barry's Land), Cow (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
+-- (Pippa, Duchess of Dice's token), Dungeon, Master and Fighter (Dungeon
+-- Master), Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla
+-- (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's card), Inzerva
+-- (Inzerva, Master of Insights), Key (Corrupted Key), Luxior (Luxior, Ignited),
+-- Monopoly (Mr. Monopoly, On the Go), Naga (Hish of the Snake Cult's text),
+-- Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp
+-- (Auspicious Aquarium's list), You (Liliana's Undead Minion) and planar types
+-- (Mojave Desert). An object printed with one keeps it, but no enumeration of a
+-- family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
     [ Subtype.Alicorn,
       Subtype.Armored,
       Subtype.Athlete,
+      Subtype.Attendee,
+      Subtype.Autobot,
       Subtype.Brainiac,
       Subtype.Cephalid,
       Subtype.Chicken,
@@ -111,18 +116,24 @@ printedOnly =
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
+      Subtype.DungeonType,
       Subtype.Elves,
       Subtype.Fan,
+      Subtype.Fighter,
       Subtype.Gorilla,
       Subtype.Gunk,
+      Subtype.Inzerva,
       Subtype.Key,
       Subtype.Luxior,
+      Subtype.Master,
+      Subtype.Monopoly,
       Subtype.Naga,
       Subtype.Nautilid,
       Subtype.Note,
       Subtype.Pigeon,
       Subtype.Pony,
       Subtype.Shrimp,
+      Subtype.Svega,
       Subtype.You,
       Subtype.Amsterdam,
       Subtype.Atlanta,
@@ -272,6 +283,7 @@ correlatedCardTypes subtype
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker
       Subtype.Dovin -> Set.singleton CardType.Planeswalker
+      Subtype.DungeonType -> Set.singleton CardType.Planeswalker
       Subtype.Dyfed -> Set.singleton CardType.Planeswalker
       Subtype.Ellywick -> Set.singleton CardType.Planeswalker
       Subtype.Elminster -> Set.singleton CardType.Planeswalker
@@ -285,6 +297,7 @@ correlatedCardTypes subtype
       Subtype.Grist -> Set.singleton CardType.Planeswalker
       Subtype.Guff -> Set.singleton CardType.Planeswalker
       Subtype.Huatli -> Set.singleton CardType.Planeswalker
+      Subtype.Inzerva -> Set.singleton CardType.Planeswalker
       Subtype.Jace -> Set.singleton CardType.Planeswalker
       Subtype.Jared -> Set.singleton CardType.Planeswalker
       Subtype.Jaya -> Set.singleton CardType.Planeswalker
@@ -299,7 +312,9 @@ correlatedCardTypes subtype
       Subtype.Lolth -> Set.singleton CardType.Planeswalker
       Subtype.Lukka -> Set.singleton CardType.Planeswalker
       Subtype.Luxior -> Set.singleton CardType.Planeswalker
+      Subtype.Master -> Set.singleton CardType.Planeswalker
       Subtype.Minsc -> Set.singleton CardType.Planeswalker
+      Subtype.Monopoly -> Set.singleton CardType.Planeswalker
       Subtype.Mordenkainen -> Set.singleton CardType.Planeswalker
       Subtype.Nahiri -> Set.singleton CardType.Planeswalker
       Subtype.Narset -> Set.singleton CardType.Planeswalker
@@ -317,6 +332,7 @@ correlatedCardTypes subtype
       Subtype.Sifa -> Set.singleton CardType.Planeswalker
       Subtype.Sivitri -> Set.singleton CardType.Planeswalker
       Subtype.Sorin -> Set.singleton CardType.Planeswalker
+      Subtype.Svega -> Set.singleton CardType.Planeswalker
       Subtype.Szat -> Set.singleton CardType.Planeswalker
       Subtype.Tamiyo -> Set.singleton CardType.Planeswalker
       Subtype.Tasha -> Set.singleton CardType.Planeswalker

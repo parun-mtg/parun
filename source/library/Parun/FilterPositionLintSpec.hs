@@ -1317,7 +1317,7 @@ amountedSlotAtoms value = case value of
     let pairs = Object.unwrap o
         keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
         tagged names = Foldable.any (\v -> case v of Value.String t -> Foldable.elem (String.unwrap t) (fmap Text.pack names); _ -> False) (keyed "type")
-        referenceAtoms = Foldable.sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom"] then keyed "value" else []))
+        referenceAtoms = Foldable.sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom", "Choosing"] then keyed "value" else []))
         restrictionAtoms = Foldable.sum (fmap (amountedAtoms "affected") (if tagged ["CantAttack", "CantBlock", "CantBeBlockedBy"] then keyed "value" else []))
         pairwiseAtoms = Foldable.sum (fmap (amountedAtoms "blockers") (if tagged ["CantBeBlockedBy"] then keyed "value" else []))
         freeCastAtoms = Foldable.sum (fmap (amountedAtoms "spells") (if tagged ["PayRatherThanManaCost"] then keyed "value" else []))
@@ -1336,7 +1336,7 @@ amountedSlotAtoms value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
--- A conjure reference pick's value, a combat restriction's
+-- A reference pick's value, a combat restriction's
 -- (Parun.Types.AffectedUnless or Parun.Types.CantBeBlockedBy), a free-cast grant's (Parun.Types.FreeCast),
 -- a cast permission's (Parun.Types.CastFromZone), a cast ban's
 -- (Parun.Types.PlayerEffect's CantCastMatching), an enter-as-copy offer's
@@ -4110,6 +4110,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Measured Refrain", 1),
         ("Blighted Nightmare", 1),
         ("Pool of Vigorous Growth", 1),
+        ("Svega, the Unconventional", 1),
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),
         ("Astelli Reclaimer", 1),

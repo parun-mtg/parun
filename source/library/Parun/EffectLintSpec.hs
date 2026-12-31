@@ -2393,6 +2393,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Conjure x -> conjuredFromReference x
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> []
+            NamedCopySource.Choosing from -> [from]
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
           Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
@@ -2434,16 +2435,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (undrawn (doctored ChangeCount.One)) "a random one-target change offends"
     Spec.assertBool s (undrawn (doctored ChangeCount.EveryAlike)) "a random change of every target alike offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
-  -- with a count other than one); Garth One-Eye copies one.
-  Spec.it s "no card copies more than one unchosen name" $ do
+  -- or Choosing with a count other than one); Garth One-Eye copies one.
+  Spec.it s "no card copies more than one name its controller chooses" $ do
     let severalUnchosen effect = case effect of
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> OfferNamedCopy.count x /= 1
+            NamedCopySource.Choosing _ -> OfferNamedCopy.count x /= 1
             NamedCopySource.AtRandom _ -> False
             NamedCopySource.SameManaCostAs _ _ -> False
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any severalUnchosen . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a chosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored two-copy Garth offends.
     Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne))) "two unchosen copies offend"
   -- Unprinted: anything but a mana-spent read aimed at a payment's mana
