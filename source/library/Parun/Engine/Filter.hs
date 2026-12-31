@@ -1833,6 +1833,7 @@ measureOf measure = case measure of
   -- CR 702.164b: 0 for an object with no ability of the family.
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
+  Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
 
 -- CR 306.5a: the printed loyalty of an object in zone `at`, Nothing on the
 -- battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -2427,7 +2428,6 @@ matches context view predicate = case predicate of
     Set.member n (names view)
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
-  Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   Filter.NameHasLetter letters -> Foldable.any ((> 0) . NameWords.letterCount letters . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False
@@ -3344,6 +3344,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ActivatedAbilityCount -> []
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
+      Measure.NameWords -> []
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []
@@ -3387,7 +3388,6 @@ manaValueThresholds predicate = case predicate of
   Filter.ProducesColorOf _ -> []
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
-  Filter.NameWordsAtLeast _ -> []
   Filter.NameHasLetter _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
@@ -3555,7 +3555,6 @@ statesAQuality predicate = case predicate of
   Filter.ProducesColorOf _ -> True
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
-  Filter.NameWordsAtLeast _ -> True
   Filter.NameHasLetter _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
@@ -3750,7 +3749,6 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameWordsAtLeast _ -> False
   Filter.NameHasLetter _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
@@ -3909,7 +3907,6 @@ talliesWhatHappened predicate = case predicate of
   Filter.ProducesColorOf {} -> False
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
-  Filter.NameWordsAtLeast {} -> False
   Filter.NameHasLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False

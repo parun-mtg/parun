@@ -117,7 +117,7 @@ nounReferences = referring [] []
 -- granting it (CR 201.5a), which is written "^".
 referring :: [Text.Text] -> [Text.Text] -> Text.Text -> Text.Text
 referring names given text =
-  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
+  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room", "contraption"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       -- Each of the nouns looked for only where any of them may be.
       calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t

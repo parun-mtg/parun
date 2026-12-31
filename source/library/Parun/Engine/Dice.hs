@@ -35,6 +35,7 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RerollReach as RerollReach
+import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.ShownDie as ShownDie
@@ -93,8 +94,21 @@ adjustOffers sides modifiers =
   let shiftOf (stated, modifier) = case ModifiedRoll.modifier modifier of
         RollModifier.Reroll _ -> Nothing
         RollModifier.Shift shift ->
-          if Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, shift) else Nothing
+          if not (RollShift.mandatory shift) && Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, shift) else Nothing
    in Maybe.mapMaybe shiftOf modifiers
+
+-- | CR 706.2a: how far the modifiers in force that nobody is asked about move
+-- the result of each die of `sides`.
+mandatoryShift :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> Integer
+mandatoryShift sides modifiers =
+  let moved (_, modifier) = case ModifiedRoll.modifier modifier of
+        RollModifier.Reroll _ -> 0
+        RollModifier.Shift shift
+          | RollShift.mandatory shift && Foldable.all (== sides) (ModifiedRoll.sides modifier) -> case NonEmpty.head (RollShift.ways shift) of
+              RollAdjustment.Increase -> toInteger (RollShift.amount shift)
+              RollAdjustment.Decrease -> negate (toInteger (RollShift.amount shift))
+          | otherwise -> 0
+   in Foldable.sum (fmap moved modifiers)
 
 -- | CR 706.2b: which of the competing modifiers `roller` applies next, each
 -- tagged with its payer and the object that states it, and the rest. Every

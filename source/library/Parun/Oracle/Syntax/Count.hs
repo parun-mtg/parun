@@ -732,7 +732,7 @@ differing =
       both_ = Grammar.partial (\a -> fmap ((,) a) (tougher a)) (\(a, b) -> Monad.guard (tougher a == Just b) *> Just a) (Grammar.after characteristic " and toughness")
    in Grammar.choice
         [ Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (told s) s t, Grammar.render = \s q -> Grammar.render (told s) s q},
-          Grammar.embed apart match (Grammar.before (literal <> " between ") (Grammar.choice [both_, Grammar.both term (Grammar.before " and " term)]))
+          Grammar.embed apart match (Grammar.before (literal <> " between ") (Grammar.choice [both_, Chance.results, Grammar.both term (Grammar.before " and " term)]))
         ]
 
 -- | A number worked out from others (CR 107.1): "1 plus the number of artifacts

@@ -141,7 +141,6 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasName (CardName.MkCardName (Text.pack "The Underworld Cookbook")))
       " {\"type\":\"HasName\",\"value\":\"The Underworld Cookbook\"} "
-  Spec.it s "NameWordsAtLeast" $ CommonSpec.assertCodec s codec (Filter.NameWordsAtLeast 3) " {\"type\":\"NameWordsAtLeast\",\"value\":3} "
   Spec.it s "HasNameOriginallyPrintedIn" $
     CommonSpec.assertCodec
       s

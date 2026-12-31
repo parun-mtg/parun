@@ -15,6 +15,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -389,3 +390,35 @@ counted =
         (\(e, n) -> Just (List.genericReplicate n e))
         (\es -> case es of e : _ | Foldable.all (== e) es -> Just (e, List.genericLength es); _ -> Nothing)
         (Grammar.both (Grammar.after verbs " ") Number.times)
+
+-- | "Assemble two Contraptions" (the Unstable FAQ).
+assembled :: Grammar [Effect]
+assembled = assembling (Grammar.exactly "assemble " Nothing)
+
+-- | "It assembles a Contraption", by a permanent (the Unstable FAQ).
+rigged :: Grammar [Effect]
+rigged = assembling (Grammar.partial (Just . Just) id (Grammar.after (Reference.subject Oracle.Filter.Singular) " assembles "))
+
+-- | Contraptions assembled by the player or permanent given, one at a time (the
+-- Unstable FAQ): "a Contraption", "X Contraptions", "a number of Contraptions
+-- equal to the result", "a Contraption for each Contraption you control".
+assembling :: Grammar (Maybe ObjectRef.ObjectRef) -> Grammar [Effect]
+assembling assembler =
+  let one = Effect.Assemble
+      make (ref, q) = case q of
+        Quantity.Literal n -> List.genericReplicate n (one ref)
+        _ -> [Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = q, ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"), ForEachNumber.body = Seq.singleton (one ref), ForEachNumber.payGate = Nothing, ForEachNumber.individually = True}]
+      match es = case es of
+        [Effect.ForEachNumber n] | [Effect.Assemble ref] <- Foldable.toList (ForEachNumber.body n) -> Just (ref, ForEachNumber.upTo n)
+        Effect.Assemble ref : _ | Foldable.all (== one ref) es -> Just (ref, Quantity.Literal (List.genericLength es))
+        _ -> Nothing
+      single = Grammar.exactly "a Contraption" (Quantity.Literal 1)
+      whole = Grammar.partial (Just . fst) (\q -> Just (q, ()))
+      several =
+        Grammar.choice
+          [ single,
+            Grammar.after (Grammar.choice [Number.manifold, Number.stepped Number.x]) " Contraptions",
+            Grammar.before "a number of Contraptions equal to " Count.amount,
+            whole (Count.perEach (Grammar.both single (Grammar.exactly "" ())))
+          ]
+   in Grammar.mentioning " Contraption" (Grammar.embed make match (Grammar.both assembler several))

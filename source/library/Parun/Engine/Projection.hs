@@ -4849,6 +4849,7 @@ measureReads measure = case measure of
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
+  Measure.NameWords -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -4892,7 +4893,6 @@ filterReads f = case f of
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameWordsAtLeast _ -> Set.empty
   Filter.Type.NameHasLetter _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
@@ -5245,7 +5245,6 @@ filterReadsPeers f = case f of
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
-  Filter.Type.NameWordsAtLeast _ -> False
   Filter.Type.NameHasLetter _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False

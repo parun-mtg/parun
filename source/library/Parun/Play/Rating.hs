@@ -65,7 +65,7 @@ body face =
 -- | One for each keyword that makes a creature better in combat, at most two.
 keywords :: Face.Face Card.Card -> Integer
 keywords face =
-  let good = Set.fromList [Keyword.Flying, Keyword.Menace, Keyword.Trample, Keyword.Deathtouch, Keyword.Lifelink, Keyword.FirstStrike, Keyword.DoubleStrike]
+  let good = Set.fromList [Keyword.Flying, Keyword.Menace, Keyword.Trample, Keyword.Deathtouch, Keyword.Lifelink, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.TripleStrike]
    in min 2 (toInteger (Set.size (Set.intersection good (Face.keywordSet face))))
 
 isBasic :: Face.Face Card.Card -> Bool

@@ -89,10 +89,10 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
 -- Cloud (Barry's Land), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa,
 -- Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's
--- token), Gorilla (Gorilla Tactics' token), Key (Corrupted Key), Note (Saheeli,
--- Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's
--- list) and planar types (Mojave Desert). An object printed with one keeps it,
--- but no enumeration of a family reaches it.
+-- token), Gorilla (Gorilla Tactics' token), Key (Corrupted Key), Killbot
+-- (Curious Killbot), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna),
+-- Shrimp (Auspicious Aquarium's list) and planar types (Mojave Desert). An
+-- object printed with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -109,6 +109,7 @@ printedOnly =
       Subtype.Fan,
       Subtype.Gorilla,
       Subtype.Key,
+      Subtype.Killbot,
       Subtype.Nautilid,
       Subtype.Note,
       Subtype.Pigeon,

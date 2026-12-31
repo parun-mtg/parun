@@ -44,6 +44,8 @@ data Measure
     TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
+  | -- | CR 123.6a: how many words its names together have, a blank not being one.
+    NameWords
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -66,6 +68,7 @@ every =
     ModesChosen,
     TargetCount,
     ActivatedAbilityCount,
-    CastOrdinal
+    CastOrdinal,
+    NameWords
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]
