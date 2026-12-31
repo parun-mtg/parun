@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.PhraseBook where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -206,6 +207,7 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -246,6 +248,8 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -378,9 +382,12 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TriggerLimit as TriggerLimit
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
@@ -531,20 +538,37 @@ entries =
                 False
                 [placing (ObjectRef.AllOf (theirs :| [seeking who nonland (Quantity.Literal 1)])) Zone.Exile (Just exiled) EntryRiders.defaultValue, dealing (eachOf who) total]
             ],
-    -- By whichever procedure (CR 708.7).
-    entry "~ costs {2} less to turn face up" . Governed . forbidding PlayerRelation.You $
-      PlayerEffect.ModifyCost
-        CostModifier.MkCostModifier
-          { CostModifier.subject = CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing),
-            CostModifier.matching = Filter.IsSource,
-            CostModifier.whichTargets = Nothing,
-            CostModifier.leastTargets = 1,
-            CostModifier.perTarget = Nothing,
-            CostModifier.perEach = Nothing,
-            CostModifier.countedAgainst = CountedAgainst.ChangeSource,
-            CostModifier.onlyNth = Nothing,
-            CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
-          },
+    -- Those there are then (CR 611.2c), by whichever procedure (CR 708.7).
+    entry "each face-down creature you control gains \"~ costs {2} less to turn face up\" and \"when ~ is turned face up, if it's a creature, put a +1/+1 counter on it\"" $
+      let cheaper =
+            forbidding PlayerRelation.You $
+              PlayerEffect.ModifyCost
+                CostModifier.MkCostModifier
+                  { CostModifier.subject = CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing),
+                    CostModifier.matching = Filter.IsSource,
+                    CostModifier.whichTargets = Nothing,
+                    CostModifier.leastTargets = 1,
+                    CostModifier.perTarget = Nothing,
+                    CostModifier.perEach = Nothing,
+                    CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+                    CostModifier.onlyNth = Nothing,
+                    CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                  }
+          grown = Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.PlusOnePlusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.InSlot Target.selfSlot, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+          countered =
+            TriggeredAbility.MkTriggeredAbility
+              { TriggeredAbility.condition = TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue,
+                TriggeredAbility.modal = Modal.MkModal {Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton (clause [grown]), Mode.targetSlots = Map.empty}, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty},
+                TriggeredAbility.intervening = Just (least 1 (Quantity.Count (amongst_ Target.selfSlot Aggregation.Members) {Count.filter = Filter.HasCardType CardType.Creature})),
+                TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+                TriggeredAbility.name = Nothing,
+                TriggeredAbility.limit = TriggerLimit.Unlimited,
+                TriggeredAbility.functionsFrom = Set.empty,
+                TriggeredAbility.keyword = Nothing,
+                TriggeredAbility.fixed = []
+              }
+          given a = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainAbility a, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.IsFaceDown, Filter.HasCardType CardType.Creature, yours]), ModifyTarget.each = Nothing}
+       in Instructed (fmap given [GrantedAbility.Player cheaper, GrantedAbility.Triggered countered]),
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
@@ -2458,6 +2482,17 @@ rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)
 sets :: Grammar.Grammar Scope.Scope Text.Text
 sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
+-- | Phrases that end in a quotation, given all there are. Oracle text prints the
+-- sentence's period inside it, and what is quoted calls its holder "this
+-- permanent".
+quoting :: [Text.Text] -> Grammar.Grammar s Text.Text -> Grammar.Grammar s Text.Text
+quoting every g =
+  let mark = Text.pack "\""
+      quoted = filter (Text.isSuffixOf mark) every
+      outside t = Maybe.fromMaybe t (Foldable.asum (fmap (\p -> fmap ((p <> Text.pack ".") <>) (Text.stripPrefix (Text.dropEnd 1 p <> Text.pack ".\"") t)) quoted))
+      held t = Text.intercalate mark (zipWith ($) (cycle [id, Text.replace (Text.pack "~") (Text.pack "this permanent")]) (Text.splitOn mark t))
+   in if Foldable.null quoted then g else g {Grammar.parse = \s t -> Grammar.parse g s (outside t), Grammar.render = \s p -> fmap (Bifunctor.first held) (Grammar.render g s p)}
+
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.
 offered :: (Ord a) => (Meaning -> Maybe a) -> Grammar.Grammar Scope.Scope a
@@ -2471,5 +2506,5 @@ offered kind =
       aimed = Map.fromList (Maybe.mapMaybe (\e -> if Foldable.null (aims e) then Nothing else Just (phrase e, aims e)) entries)
       -- Two may mean the same.
       phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
-      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) . quoting (fmap fst kept) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
    in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}
