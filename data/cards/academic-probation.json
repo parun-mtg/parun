@@ -37,11 +37,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "AffectPlayers",
                     "value": {
