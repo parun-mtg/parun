@@ -3,10 +3,10 @@
 -- What triggers once something is done as an ability resolves (CR 603.12).
 module Parun.Oracle.Syntax.Prompting where
 
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
