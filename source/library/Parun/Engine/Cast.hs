@@ -3741,8 +3741,8 @@ closeTargetSlotNames declared have =
 -- Waterveil's awaken clause alone reads "land".
 --
 -- A slot read by NO clause and named by no sibling is read by a delayed ability
--- the mode arms, or not at all: the CardSpec D4 lint (`modalSlotsOffend`) holds
--- every declared slot of a mode to one of those reads.
+-- the mode arms, or by a trigger's targeting alone (Oath of Druids' "target
+-- player"): it goes only where every clause arming one goes.
 --
 -- The modal's shared clauses read every mode's slots, so each mode's own
 -- clauses are joined by them.
@@ -3756,12 +3756,12 @@ trimModeTargetSlotsBy applies shared mode =
       -- CR 603.7a / 603.7c: a declared slot no clause reads is a delayed
       -- ability's (Hunter's Insight's "that creature"), filled when an applying
       -- clause arms one.
-      arms = Foldable.any (Foldable.any isArm . Clause.effects) applying
+      arms among = Foldable.any (Foldable.any isArm . Clause.effects) among
       isArm effect = case effect of
         Effect.ArmDelayedTrigger {} -> True
         _ -> False
       unread = Set.difference (Map.keysSet (Mode.targetSlots mode)) (Set.unions (fmap clauseTargetSlotNames clauses))
-      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if arms then unread else Set.empty)
+      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if arms applying || not (arms clauses) then unread else Set.empty)
       needed = closeTargetSlotNames (Mode.targetSlots mode) direct
    in mode {Mode.targetSlots = Map.restrictKeys (Mode.targetSlots mode) needed}
 

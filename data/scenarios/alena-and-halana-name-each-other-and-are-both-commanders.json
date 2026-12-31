@@ -1,0 +1,50 @@
+{
+  "description": "CR 702.124j: Alena, Frontline Rush and Halana, Covering Fire name each other, so both are designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Alena, Frontline Rush",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Halana, Covering Fire",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Alena, Frontline Rush",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Alena, Frontline Rush",
+        "Halana, Covering Fire"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Alena, Frontline Rush"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

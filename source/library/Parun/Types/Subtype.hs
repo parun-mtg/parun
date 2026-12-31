@@ -26,6 +26,7 @@ data Subtype
   | Lander
   | Map
   | Mutagen
+  | Note
   | Powerstone
   | Spacecraft
   | Stone
@@ -450,6 +451,7 @@ data Subtype
   | Shapeshifter
   | Shark
   | Sheep
+  | Shrimp
   | Shiar
   | Siren
   | Skeleton
@@ -663,6 +665,7 @@ subtypeWord subtype = case subtype of
   Lander -> Text.pack "Lander"
   Map -> Text.pack "Map"
   Mutagen -> Text.pack "Mutagen"
+  Note -> Text.pack "Note"
   Powerstone -> Text.pack "Powerstone"
   Spacecraft -> Text.pack "Spacecraft"
   Stone -> Text.pack "Stone"
@@ -1203,6 +1206,7 @@ creatureTypeWord subtype = case subtype of
   Shapeshifter -> Just (Text.pack "Shapeshifter")
   Shark -> Just (Text.pack "Shark")
   Sheep -> Just (Text.pack "Sheep")
+  Shrimp -> Just (Text.pack "Shrimp")
   Shiar -> Just (Text.pack "Shi'ar")
   Siren -> Just (Text.pack "Siren")
   Skeleton -> Just (Text.pack "Skeleton")

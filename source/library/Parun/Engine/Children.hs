@@ -679,7 +679,9 @@ data Children keyword f = MkChildren
     -- | A colour a node states as a colour word (CR 612.2): the mana symbols it
     -- looks for (CR 107.4), the mana spent it counts (CR 601.2h), the unspent
     -- mana it counts (CR 106.4).
-    colorWord :: Color.Color -> f Color.Color
+    colorWord :: Color.Color -> f Color.Color,
+    -- | A subtype a node states as a word (CR 612.2), outside any filter.
+    subtypeWord :: Subtype.Subtype -> f Subtype.Subtype
   }
 
 -- | Every child left as it is: the base a walk overrides.
@@ -696,7 +698,8 @@ leaves =
       redirected = pure,
       scope = pure,
       player = pure,
-      colorWord = pure
+      colorWord = pure,
+      subtypeWord = pure
     }
 
 -- | Every nested Filter, connective or nest alike, handed to one recursion.
@@ -1034,6 +1037,7 @@ quantityChildren children quantity =
         TurnTally.PlanarDieRolls -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
         TurnTally.CountersLost _ -> pure tally
+        TurnTally.LifeGains -> pure tally
    in case quantity of
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity
@@ -1167,6 +1171,7 @@ aggregationChildren children aggregation = case aggregation of
   Aggregation.Distinct _ -> pure aggregation
   Aggregation.MostSharing _ -> pure aggregation
   Aggregation.DistinctNames -> pure aggregation
+  Aggregation.OneOfEach subtypes -> fmap Aggregation.OneOfEach (traverseSet (subtypeWord children) subtypes)
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
 
@@ -4434,7 +4439,9 @@ data ManaChildren f = MkManaChildren
     -- | The keyword a rider grants the spell its mana paid for (CR 106.6).
     manaKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | How long a rider's grant lasts (CR 611.2).
-    manaDuration :: Duration.Duration -> f Duration.Duration
+    manaDuration :: Duration.Duration -> f Duration.Duration,
+    -- | A read of the game's history an nth-spell restriction makes (CR 601.2i).
+    manaLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
 manaLeaves :: (Applicative f) => ManaChildren f
@@ -4448,7 +4455,8 @@ manaLeaves =
       manaSpent = pure,
       manaAsThough = pure,
       manaKeyword = pure,
-      manaDuration = pure
+      manaDuration = pure,
+      manaLooksBack = const (pure ())
     }
 
 -- | A mana addition's children (CR 106.1). Its retention is left as it is.
@@ -4487,7 +4495,7 @@ manaProductionChildren c production = case production of
 -- whether it pays generic mana or costs containing a symbol are left as they
 -- are.
 manaRestrictionChildren :: (Applicative f) => ManaChildren f -> ManaRestriction.ManaRestriction -> f ManaRestriction.ManaRestriction
-manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordAbilities unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining) =
+manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordAbilities unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining nthCast) =
   ManaRestriction.MkManaRestriction
     <$> traverse (manaCriterion c) casts
     <*> traverse (manaCriterion c) activations
@@ -4499,6 +4507,7 @@ manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations k
     <*> pure prohibits
     <*> pure paysGeneric
     <*> pure paysCostsContaining
+    <*> traverse (\n -> n <$ manaLooksBack c HistoryRead.Casts) nthCast
 
 -- | A mana rider's children (CR 106.6).
 manaRiderChildren :: (Applicative f) => ManaChildren f -> ManaRider.ManaRider -> f ManaRider.ManaRider

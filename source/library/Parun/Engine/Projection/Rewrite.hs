@@ -835,7 +835,8 @@ rewriteQuantity pairs quantity = case quantity of
       ( Children.quantityChildren
           (Children.descendingQuantities (Identity.Identity . rewriteQuantity pairs))
             { Children.nest = Identity.Identity . WordSwap.rewrite pairs,
-              Children.colorWord = Identity.Identity . TextWord.Engine.colorAfter pairs
+              Children.colorWord = Identity.Identity . TextWord.Engine.colorAfter pairs,
+              Children.subtypeWord = Identity.Identity . TextWord.Engine.subtypeAfter pairs
             }
           quantity
       )

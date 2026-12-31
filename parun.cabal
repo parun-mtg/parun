@@ -205,6 +205,8 @@ library
     Parun.Codec.AloneAmongSpec
     Parun.Codec.AloneUnless
     Parun.Codec.AloneUnlessSpec
+    Parun.Codec.AlsoCommander
+    Parun.Codec.AlsoCommanderSpec
     Parun.Codec.AlternativeCost
     Parun.Codec.AlternativeCostSpec
     Parun.Codec.AlternativeKeywordCost
@@ -3032,6 +3034,7 @@ library
     Parun.Types.AimedPlayers
     Parun.Types.AloneAmong
     Parun.Types.AloneUnless
+    Parun.Types.AlsoCommander
     Parun.Types.AlternativeCost
     Parun.Types.AlternativeKeywordCost
     Parun.Types.Amass
