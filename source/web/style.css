@@ -5175,6 +5175,11 @@ body.dragging .sheet-backdrop {
   font-size: 13px;
 }
 
+#app .prompt .advice > button[aria-pressed="true"] {
+  background: var(--act-soft);
+  border-color: var(--act-line);
+}
+
 .prompt h2 {
   font-size: 17px;
   font-weight: 700;
