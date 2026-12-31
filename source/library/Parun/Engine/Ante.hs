@@ -2,6 +2,7 @@
 
 module Parun.Engine.Ante where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
@@ -15,8 +16,12 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OwnershipChange as OwnershipChange
+import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Result as Result
@@ -38,6 +43,17 @@ cardsOf obj =
           Just card <- fmap Game.cardOfComponent (Foldable.toList components)
           Just identity <- [ComponentCard.identity card]
           pure (ComponentCard.printing card, identity)
+
+-- | CR 103.2a: the player whose starting deck held a card this object is, if
+-- any did (Holder.StartingDeck), whoever owns it now.
+startingDeckOf :: Object.Object -> GameState.GameState -> Maybe PlayerId.PlayerId
+startingDeckOf obj gs =
+  let cards = Set.fromList (fmap snd (cardsOf obj))
+   in fmap fst (Foldable.find (not . Set.disjoint cards . Player.startingCards . snd) (Map.toList (GameState.players gs)))
+
+-- | 'startingDeckOf', or CR 608.2h's record of a departed object.
+startingDeckWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+startingDeckWithLastKnown oid gs = Monad.join (Game.liveOrLastKnown (\obj -> startingDeckOf obj gs) LastKnown.startingDeckOf oid gs)
 
 -- | CR 108.3, 407.3.
 ownerChanged :: Object.Object -> Bool

@@ -534,6 +534,7 @@ lastKnownRiderSpec s registry =
                     LastKnown.designationValues = Map.empty,
                     LastKnown.goadedBy = Set.empty,
                     LastKnown.commander = False,
+                    LastKnown.startingDeckOf = Nothing,
                     LastKnown.record = Map.empty,
                     LastKnown.couldProduce = Set.empty,
                     LastKnown.perpetual = [],

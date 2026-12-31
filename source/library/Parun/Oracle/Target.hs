@@ -759,6 +759,7 @@ player context ref = case ref of
           Holder.PlayedBy -> "player"
           Holder.Protector -> "protector"
           Holder.Exiler -> "exiler"
+          Holder.StartingDeck -> "player"
           Holder.Putter -> "player"
      in (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
   -- "You and target opponent each" (Commander William Riker), one instruction

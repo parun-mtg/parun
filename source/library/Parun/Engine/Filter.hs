@@ -567,6 +567,9 @@ data View = MkView
     -- Parun.Engine.Commander.isCommander, never from a projection: the
     -- designation is no characteristic.
     commander :: Bool,
+    -- CR 103.2a: whose starting deck the candidate's card is from, off
+    -- Parun.Engine.Ante.startingDeckOf. No characteristic either.
+    startingDeckOf :: Maybe PlayerId.PlayerId,
     -- CR 113.3b: the facts IsActivatedAbility's criteria ask (abilityMeets) of
     -- an ACTIVATED ability on the stack, rather than CR 113.3c's triggered one.
     -- Read from Object.source (Parun.Engine.Game.activatedAbilityFacts), no
@@ -898,6 +901,7 @@ nobodyView =
       controller = Nothing,
       owner = Nothing,
       commander = False,
+      startingDeckOf = Nothing,
       zone = Nothing,
       castFrom = Nothing,
       castFromPileOf = Nothing,
@@ -1986,6 +1990,7 @@ heldBy holder view = case holder of
   Holder.PlayedBy -> Foldable.asum [landPlayedBy view, castBy view]
   Holder.Protector -> protector view
   Holder.Exiler -> exiledBy view
+  Holder.StartingDeck -> startingDeckOf view
   Holder.Putter -> putter view
 
 -- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' test of a
@@ -2040,6 +2045,7 @@ sharesAnchored trait anchor =
         Anchor.Bound (Just Holder.PlayedBy) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
         Anchor.Bound (Just Holder.Exiler) _ -> Nothing
+        Anchor.Bound (Just Holder.StartingDeck) _ -> Nothing
         Anchor.Bound (Just Holder.Putter) _ -> Nothing
         Anchor.Bound Nothing slot -> case trait of
           -- A slot naming nothing leaves the bound side empty.

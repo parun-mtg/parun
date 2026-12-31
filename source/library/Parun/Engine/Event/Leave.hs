@@ -10,6 +10,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Copy as Copy
@@ -350,6 +351,8 @@ lastKnownFrom gs oid obj =
         (Object.goadedBy obj)
         -- CR 903.3's designation, read while the object still names its card.
         (Commander.isCommander oid gs)
+        -- CR 103.2a's starting deck, forced so the record keeps no board.
+        (let from = Ante.startingDeckOf obj gs in Foldable.foldl' (flip seq) from from)
         -- CR 400.7d's and CR 702.82b's records.
         (Binding.permanentRecord (Object.bindings obj))
         -- CR 106.7.

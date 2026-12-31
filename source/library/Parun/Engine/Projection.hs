@@ -4733,6 +4733,7 @@ holderReads holder = case holder of
   Holder.PlayedBy -> Set.empty
   Holder.Protector -> Set.empty
   Holder.Exiler -> Set.empty
+  Holder.StartingDeck -> Set.empty
   Holder.Putter -> Set.empty
 
 -- What a comparison's operand reads off a projection: the source's or the
