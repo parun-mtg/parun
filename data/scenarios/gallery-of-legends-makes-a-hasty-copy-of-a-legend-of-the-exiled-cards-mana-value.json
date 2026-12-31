@@ -77,7 +77,7 @@
       "refuse": {
         "Answer": {
           "prompt": "ChooseCardName",
-          "with": "Grand Marshal Macie"
+          "with": "Katerina of Myra's Marvels"
         }
       },
       "step": "PrecombatMain",

@@ -74,15 +74,15 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "NameHasChosenLetter",
+                      "value": "AtStart"
+                    },
+                    {
                       "type": "HeldBy",
                       "value": {
                         "holder": "Controller",
                         "relation": "You"
                       }
-                    },
-                    {
-                      "type": "NameHasChosenLetter",
-                      "value": "AtStart"
                     }
                   ]
                 }
