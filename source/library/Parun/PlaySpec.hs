@@ -175,9 +175,9 @@ spec s registry = Spec.describe s "Play" $ do
       s
       "told to Player 2"
       (told (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))
-      [ Text.pack "Player 1's library is shuffled.",
+      [ Text.pack "Player 1 plays first.",
+        Text.pack "Player 1's library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
-        Text.pack "Player 1 plays first.",
         Text.pack "Player 1 draws 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "Player 1 mulligans, bottoming 1 card.",
@@ -199,8 +199,8 @@ spec s registry = Spec.describe s "Play" $ do
       "logged for Player 1"
       (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
       [ Log.MkPregame,
-        Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You play first."),
+        Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You draw 7 cards."),
         Log.MkEvent Log.MkMajor (Text.pack "You keep.")
       ]
@@ -224,9 +224,9 @@ spec s registry = Spec.describe s "Play" $ do
       s
       "logged for Player 1"
       (Log.events Wording.unnamed (Just S.alice) (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))))
-      [ Text.pack "Your library is shuffled.",
+      [ Text.pack "You play first.",
+        Text.pack "Your library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
-        Text.pack "You play first.",
         Text.pack "You draw 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "You mulligan, bottoming 1 card.",
