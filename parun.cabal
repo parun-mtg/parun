@@ -2745,6 +2745,7 @@ library
     Parun.Oracle.Syntax.KeywordAction
     Parun.Oracle.Syntax.Lending
     Parun.Oracle.Syntax.Library
+    Parun.Oracle.Syntax.Licensing
     Parun.Oracle.Syntax.Mana
     Parun.Oracle.Syntax.Melding
     Parun.Oracle.Syntax.Minting

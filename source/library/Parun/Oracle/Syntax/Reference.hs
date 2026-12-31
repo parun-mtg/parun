@@ -299,7 +299,17 @@ theTargeted =
 
 -- | "That spell".
 thatSpell :: Grammar SlotName.SlotName
-thatSpell = thatCalled (const [Text.pack "spell"])
+thatSpell =
+  let g = thatCalled (const [Text.pack "spell"])
+      -- A card named since is none, so that it is the spell named before.
+      carded s = Foldable.elem (Text.pack "card") (Scope.called s) && Foldable.notElem (Text.pack "spell") (Scope.called s) && Foldable.any (cast s) (Scope.befallen s)
+      cast s slot = slot == Trigger.castSpell || Foldable.elem slot (Scope.spells s)
+      within s = if carded s then s {Scope.antecedent = filter (cast s) (Scope.befallen s), Scope.plural = False} else s
+      left s after = if carded s then after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s} else after
+   in g
+        { Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, left s after, rest)) (Grammar.parse g (within s) t),
+          Grammar.render = \s slot -> fmap (fmap (left s)) (Grammar.render g (within s) slot)
+        }
 
 thatCalled :: (Scope.Scope -> [Text.Text]) -> Grammar SlotName.SlotName
 thatCalled nouns =
@@ -1541,6 +1551,7 @@ player =
     [ Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) (Grammar.choice [targetPlayer, thatPlayer, defender]),
       holder,
       whomever,
+      exiler,
       choosing,
       -- "They" after these are not whoever was named before.
       noting (\_ s -> s {Scope.person = Nothing}) $
@@ -1554,6 +1565,13 @@ player =
             otherOpponents
           ]
     ]
+
+-- | "The exiled card's owner", of what another ability of the source exiled, said
+-- as it leaves (CR 607.2a).
+exiler :: Grammar PlayerRef.PlayerRef
+exiler =
+  noting (\_ s -> s {Scope.whom = Just (PlayerRef.OwnersOfExiledBy ExiledPile.OwnAbilities Target.selfSlot), Scope.person = Nothing}) $
+    Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly "the exiled card's owner" (PlayerRef.OwnersOfExiledBy ExiledPile.OwnAbilities Target.selfSlot))
 
 -- | "Each friend" or "each foe", as each player was chosen to be.
 allied :: Grammar PlayerRef.PlayerRef

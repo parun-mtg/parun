@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -29,6 +30,7 @@ import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Licensing as Licensing
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -313,6 +315,8 @@ unqualified =
       own ruled ruling Static.unchanging,
       own ruled ruling Casting.rules,
       own ruled ruling Causing.rules,
+      own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) (Licensing.changing Effect.quotation),
+      Grammar.embed (\(rs, t) -> Joined (fmap Rule rs <> [Triggered t])) (\a -> case a of Joined as | Just (rs, Triggered t) <- List.unsnoc as -> fmap (\ys -> (ys, t)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (Trigger.speaking (Licensing.triggering Effect.modal)),
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Building (\a -> case a of Building rs -> Just rs; _ -> Nothing) building,
@@ -428,7 +432,7 @@ activated =
         Joined [Activated a, Rule r] -> Just (a {ActivatedAbility.name = Nothing}, Just r)
         _ -> Nothing
       pricing = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Pricing.activation (Pricing.named itself))]
-   in Grammar.embed make match (Quotation.activatedBeside pricing Effect.activated)
+   in Grammar.embed make match (Chance.interrupted (Quotation.activatedBeside pricing Effect.activated))
 
 -- | "Equip {4}. This ability costs {3} less to activate if you're the monarch."
 equipping :: Grammar Ability

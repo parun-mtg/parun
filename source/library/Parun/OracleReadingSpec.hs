@@ -110,6 +110,7 @@ import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
@@ -2296,8 +2297,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Copy that card. You may cast the copy.",
         "~ becomes a copy of that card.",
         "Create a token that's a copy of them.",
-        -- The exile is done whether or not the copy is cast.
-        "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life.",
         "When you next cast an instant or sorcery spell, copy that spell."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
@@ -4331,6 +4330,89 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "if you don't, of an exile too" (untaken "You may cast target instant card from your graveyard. If that spell would be put into your graveyard, exile it instead. If you don't, draw a card.") []
     -- "Otherwise" is of what is asked of the spell, and nothing is asked here.
     Spec.assertEqWith s "nothing asked" (untaken (until_ <> "You may cast that card without paying its mana cost. Otherwise, put it into your hand.")) []
+
+  -- CR 607.2, CR 608.2g, CR 611.3d, CR 707.12.
+  Spec.it s "reads copies cast, spells asked of later and a land or a spell played" $ do
+    let creature = Set.singleton (Filter.HasCardType CardType.Creature)
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = creature}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        reveal = "Whenever an opponent casts a spell from their hand, reveal the top card of your library. If it shares a card type with that spell, "
+        hasted = "Target opponent exiles cards from the top of their library until they exile a creature card. You may cast that card without paying its mana cost. If you cast a creature spell this way, it gains haste."
+        copied = "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life."
+        plain = "You may cast an instant spell from your hand without paying its mana cost. If you cast a spell this way, draw a card."
+        banished = "You may cast target instant card from your graveyard. If that spell would be put into your graveyard, exile it instead. If you cast a spell this way, draw a card."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Exile target spell with mana value 4 or less.",
+        "Exile the top ten cards of your library. Choose an instant or sorcery card exiled this way and copy it three times. You may cast the copies without paying their mana costs.",
+        "Exile three cards at random from your graveyard. Choose a nonland card from among them and copy it. You may cast the copy without paying its mana cost.",
+        "Exile target instant card from your graveyard. For each card exiled this way, copy it, and you may cast the copy without paying its mana cost.",
+        "Exile target instant card from your graveyard. Creatures you control get +X/+0 until end of turn, where X is that card's mana value. Whenever a creature you control deals combat damage to a player this turn, copy the exiled card. You may cast the copy without paying its mana cost.",
+        copied,
+        banished,
+        plain,
+        hasted,
+        "Target player reveals their hand. You choose an instant card from it and exile that card. You may cast that card for as long as it remains exiled. At the beginning of the next end step, if you haven't cast the card, return it to its owner's hand.",
+        "Search target opponent's library for a card and exile it. Then that player shuffles. Until your next turn, you may play that card. At the beginning of your next upkeep, if you haven't played it, put it into its owner's graveyard.",
+        "Exile target nonland permanent. For as long as that card remains exiled, its owner may play it. A spell cast by an opponent this way costs {2} more to cast.",
+        "You may cast up to three spells from among face-up cards your opponents own from exile without paying their mana costs.",
+        "Return target creature card from your graveyard to the battlefield. If that creature would leave the battlefield, exile it instead of putting it anywhere else.",
+        "Return target creature to its owner's hand, then that player exiles a card from their hand."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "Whenever ~ attacks, exile an instant card at random from your graveyard. Then copy each card exiled with ~. You may cast any number of the copies without paying their mana costs.",
+        "Whenever ~ attacks, copy each exiled card you own with a kick counter on it. You may cast the copies.",
+        "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs: Copy those exiled cards. You may cast up to three of the copies without paying their mana costs.",
+        "Exile any number of historic cards from your graveyard with total mana value 30 or greater: Draw a card.",
+        "{T}: Roll a d20. Activate only as a sorcery.\n1\8212\&9 | Draw a card.\n10\8212\&20 | You gain 2 life.",
+        "At the beginning of each player's upkeep, that player exiles a card at random from their hand. The player may play that card this turn. At the beginning of the next end step, if the player hasn't played the card, they put it into their graveyard.",
+        reveal <> "that opponent may cast the revealed card without paying its mana cost.",
+        "When ~ leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+        "When ~ leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.",
+        "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast that you don't own with mana value 3 or less.",
+        "Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token.",
+        "Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn.",
+        "During each player's turn, that player may play a land or cast a spell from among cards exiled with ~, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library.",
+        "During each player's turn, that player may cast a spell from among the cards they don't own exiled with ~, and mana of any type can be spent to cast it.",
+        "You may play lands and cast Ninja spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.",
+        "You may cast creature spells from the top of your library. If you cast a creature spell this way, it gains haste until end of turn."
+      ]
+    -- What a quoted ability calls what has it.
+    Foldable.for_
+      [ (Scope.empty, "this creature", "Until end of turn, target creature gains haste and \"If @ would leave the battlefield, exile it instead of putting it anywhere else.\""),
+        (permanent, "this permanent", "Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When @ is put into a graveyard from the battlefield, exile it and you gain 2 life.\""),
+        (permanent, "this permanent", "You may cast Aura and Equipment spells from the top of your library. When you cast an Equipment spell this way, it gains \"When @ enters, attach it to target creature you control.\"")
+      ]
+      ( \(scope, noun, text) -> do
+          let named with = Text.replace (Text.pack "@") (Text.pack with) (Text.pack text)
+              read_ = Ability.parse scope (Text.toLower (named Reference.self))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (named noun) . Ability.render (Text.pack Reference.self) scope {Scope.wanted = Just (Text.toLower (named noun))}) read_) (text <> ": worded otherwise")
+      )
+    let modesOf scope text = do
+          ability <- Ability.parse scope (Text.toLower (Text.pack text))
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.toList (Modal.modes modal)
+        taken = fmap (fmap Clause.ifTaken . Foldable.toList . Mode.clauses) . modesOf Scope.empty
+        any_ = Just . IfTaken.AnyTaken . NonEmpty.singleton . ClauseIndex.MkClauseIndex
+    -- "If you do" is of the copy cast, the exile being done whether or not it is;
+    -- and "if you cast a spell this way" is not of what becomes of the spell.
+    Spec.assertEqWith s "if the copy is cast" (taken copied) [[Nothing, Nothing, any_ 1]]
+    Spec.assertEqWith s "if a spell is cast so" (taken banished) [[Nothing, Nothing, any_ 0]]
+    Spec.assertEqWith s "of a bare offer" (taken plain) [[Nothing, any_ 0]]
+    -- Of the spell, whatever the card was.
+    Spec.assertEqWith s "if a creature spell is" (fmap (fmap (Maybe.isJust . Clause.condition) . Foldable.toList . Mode.clauses) (modesOf Scope.empty hasted)) [[False, False, True]]
+    -- A card revealed is not "that spell".
+    let countered text = do
+          clause <- modesOf permanent text >>= Foldable.toList . Mode.clauses
+          Maybe.mapMaybe (\e -> case e of Effect.Counter c -> Just (Counter.ref c); _ -> Nothing) (Foldable.toList (Clause.effects clause))
+    Spec.assertEqWith s "that spell" (countered (reveal <> "counter that spell.")) [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatSpell"))]
+    -- "A creature spell this way" says which only of a rule for creature spells.
+    Spec.assertEqWith s "of other spells too" (Ability.parse permanent (Text.pack "you may cast artifact spells from the top of your library. if you cast a creature spell this way, it gains haste until end of turn.")) []
 
   -- CR 603.1, CR 603.2.
   Spec.it s "reads what a trigger watches for" $ do

@@ -387,6 +387,39 @@ redirected moved timed =
         _ -> Nothing
    in building make match (occurring timed moved (Grammar.choice goes))
 
+-- | What would leave the battlefield is exiled wherever it would go (CR 614.1a).
+confining :: Noun.Conjunct -> Replacement
+confining f =
+  ReplacementEffect.ZoneChangeR
+    ZoneChangeR.MkZoneChangeR
+      { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Nothing, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = f, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
+        ZoneChangeR.destination = Zone.Exile,
+        ZoneChangeR.revealing = False,
+        ZoneChangeR.shuffling = False,
+        ZoneChangeR.position = LibraryPosition.defaultValue,
+        ZoneChangeR.optional = False,
+        ZoneChangeR.counters = Nothing,
+        ZoneChangeR.riders = Seq.empty
+      }
+
+elsewhere :: String
+elsewhere = " would leave the battlefield, exile it instead of putting it anywhere else"
+
+-- | "If ~ would leave the battlefield, exile it instead of putting it anywhere
+-- else", as an ability something gains.
+confined :: Grammar Static.Replacement
+confined = Grammar.exactly ("if " <> Reference.self <> elsewhere) (printed Set.empty (Nothing, confining Filter.IsSource))
+
+-- | The same of what an instruction put onto the battlefield.
+confines :: Grammar Effect
+confines =
+  let make slot = Effect.Replace Replace.MkReplace {Replace.duration = Duration.Indefinite, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = confining (Filter.And [Filter.IsBound slot, Filter.IsInZone Zone.Battlefield])}
+      match e = case e of
+        Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r, Filter.And (Filter.IsBound slot : _) <- ZoneChangePattern.whatObject (ZoneChangeR.matching z) -> Just slot
+        _ -> Nothing
+      it = Grammar.admitting (\s slot -> Scope.arrived s == Just slot) (Grammar.choice [Reference.pronoun "it", Reference.that, Scope.rarely (Reference.pronoun "the creature")])
+   in Grammar.mentioning elsewhere (Grammar.embed make match (Grammar.before "if " (Grammar.after it elsewhere)))
+
 -- | What an instruction dealt damage to, which "dealt damage this way" names.
 damagedSlot :: SlotName.SlotName
 damagedSlot = SlotName.MkSlotName (Text.pack "damaged")

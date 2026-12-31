@@ -52,37 +52,6 @@
                     }
                   },
                   {
-                    "type": "Replace",
-                    "value": {
-                      "duration": {
-                        "type": "Indefinite"
-                      },
-                      "effect": {
-                        "type": "ZoneChangeR",
-                        "value": {
-                          "destination": "Exile",
-                          "matching": {
-                            "whatObject": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "returned"
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      "origin": "Other",
-                      "uses": "Unlimited"
-                    }
-                  },
-                  {
                     "type": "ArmDelayedTrigger",
                     "value": {
                       "ability": {
@@ -129,6 +98,37 @@
                         }
                       },
                       "name": "exile it"
+                    }
+                  },
+                  {
+                    "type": "Replace",
+                    "value": {
+                      "duration": {
+                        "type": "Indefinite"
+                      },
+                      "effect": {
+                        "type": "ZoneChangeR",
+                        "value": {
+                          "destination": "Exile",
+                          "matching": {
+                            "whatObject": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "returned"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "origin": "Other",
+                      "uses": "Unlimited"
                     }
                   }
                 ]

@@ -144,6 +144,13 @@ move =
           put Zone.Hand (between "return " (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.exactly Reference.self (ObjectRef.EachSpell Filter.IsSource))) " to its owner's hand"),
           Reference.forgetting (put Zone.Exile (Grammar.before "exile " picks)),
           put Zone.Exile (Grammar.before "exile " (Reference.inSlot (Grammar.choice (fmap Reference.targetStrewn [Oracle.Filter.Singular, Oracle.Filter.Plural])))),
+          put Zone.Exile (Grammar.before "exile " (Reference.inSlot Reference.targetSpell)),
+          -- A card exiled goes to its owner's graveyard (CR 400.3), whoever puts it
+          -- there.
+          Reference.forgetting . Grammar.choice $
+            [ put Zone.Graveyard (between "put " (Reference.inSlot (Reference.banished False ["it", "that card"])) " into its owner's graveyard"),
+              Scope.rarely (put Zone.Graveyard (between "they put " (Reference.inSlot (Reference.banished False ["it", "that card"])) " into their graveyard"))
+            ],
           Reference.forgetting (Grammar.embed detaining (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.admitting (\s _ -> Scope.permanent s) (between "exile " picks (" until " <> Reference.self <> " leaves the battlefield")))),
           Reference.forgetting (put Zone.Hand (between "return " Picking.one " to its owner's hand")),
           Reference.forgetting (put Zone.Hand (between "return " Picking.several " to their owner's hand")),
@@ -264,8 +271,10 @@ exiling g =
       back slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = maybe (Scope.plural s) snd (Scope.exiled s), Scope.exiled = Nothing}
       within zone name = Reference.fillingSuch (Maybe.isJust . zoned zone) name (zoned zone Monad.>=> MoveToZone.slot) set
       lost e after = case zoned Zone.Exile e of
-        Just m | Maybe.isNothing (MoveToZone.slot m), ObjectRef.InSlot slot <- MoveToZone.ref m -> after {Scope.adrift = Just slot}
+        Just m | Maybe.isNothing (MoveToZone.slot m) -> after {Scope.adrift = Just (case MoveToZone.ref m of ObjectRef.InSlot slot -> slot; _ -> nameless)}
         _ -> after
+      -- What no slot held.
+      nameless = SlotName.MkSlotName Text.empty
       both = within Zone.Battlefield "returned" back (within Zone.Exile "exiled" away g)
    in both
         { Grammar.parse = \s t -> fmap (\(e, after, rest) -> (e, lost e after, rest)) (Grammar.parse both s t),
