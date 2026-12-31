@@ -1187,7 +1187,7 @@ sacrificed opened relation =
       -- "That card" is the one it became, and "its mana value" what it last was (CR
       -- 603.10a).
       card = Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that card"], Target.becameSlot), ([Text.pack "its"], Trigger.departedPermanent)]})
-   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent)), Grammar.embed (make Batching.OneOrMore) match several]))
+   in Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [card (Grammar.embed (make Batching.EachOccurrence) match (Grammar.choice [Cost.articled Noun.Permanent, Befalling.included])), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
 -- after which no permanent is "it".

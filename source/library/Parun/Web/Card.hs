@@ -194,7 +194,7 @@ artName view o =
         Just source -> artName view source
         Nothing -> Map.lookup oid (Wording.snapshots view) >>= named
    in case ObjectView.ability o of
-        Just a -> AbilityView.source a >>= ofSource
+        Just a -> Monad.mplus (AbilityView.source a >>= ofSource) (fmap CardName.unwrap (AbilityView.hiddenSource a))
         Nothing -> ObjectView.characteristics o >>= named
 
 -- | The tile's object and what page.js reads off it: the objects it was

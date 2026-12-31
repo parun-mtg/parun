@@ -10,6 +10,8 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -30,7 +32,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
           { TopOfLibrary.player = PlayerRef.Relative PlayerRelation.You,
             TopOfLibrary.count = Quantity.Literal 3,
             TopOfLibrary.deck = Nothing,
-            TopOfLibrary.end = LibraryPosition.Top
+            TopOfLibrary.end = LibraryPosition.Top,
+            TopOfLibrary.filter = Filter.And []
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":3}} "
@@ -44,7 +47,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
           { TopOfLibrary.player = PlayerRef.Relative PlayerRelation.You,
             TopOfLibrary.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
             TopOfLibrary.deck = Nothing,
-            TopOfLibrary.end = LibraryPosition.Top
+            TopOfLibrary.end = LibraryPosition.Top,
+            TopOfLibrary.filter = Filter.And []
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
@@ -57,7 +61,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
           { TopOfLibrary.player = PlayerRef.Relative PlayerRelation.You,
             TopOfLibrary.count = Quantity.Literal 3,
             TopOfLibrary.deck = Just SideDeck.Planar,
-            TopOfLibrary.end = LibraryPosition.Top
+            TopOfLibrary.end = LibraryPosition.Top,
+            TopOfLibrary.filter = Filter.And []
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":3},\"deck\":\"Planar\"} "
@@ -70,7 +75,8 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
           { TopOfLibrary.player = PlayerRef.Relative PlayerRelation.You,
             TopOfLibrary.count = Quantity.Literal 3,
             TopOfLibrary.deck = Nothing,
-            TopOfLibrary.end = LibraryPosition.Bottom
+            TopOfLibrary.end = LibraryPosition.Bottom,
+            TopOfLibrary.filter = Filter.And []
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":3},\"end\":\"Bottom\"} "
@@ -81,3 +87,17 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"count\":3} ") >>= Codec.decode TopOfLibrary.codec))
       "expected a decode failure"
+  -- Bank Job's "the bottom creature card of your library".
+  Spec.it s "MkTopOfLibrary, counting only what a filter admits" $
+    CommonSpec.assertCodec
+      s
+      TopOfLibrary.codec
+      ( TopOfLibrary.MkTopOfLibrary
+          { TopOfLibrary.player = PlayerRef.Relative PlayerRelation.You,
+            TopOfLibrary.count = Quantity.Literal 1,
+            TopOfLibrary.deck = Nothing,
+            TopOfLibrary.end = LibraryPosition.Bottom,
+            TopOfLibrary.filter = Filter.HasCardType CardType.Creature
+          }
+      )
+      " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"end\":\"Bottom\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "

@@ -6116,10 +6116,42 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
             Effect.MoveToZone x -> [Left (MoveToZone.ref x, MoveToZone.slot x)]
             Effect.ModifyTarget x -> [Right (ModifyTarget.ref x)]
             _ -> []
-        became = SlotName.MkSlotName (Text.pack "moved")
+        became = SlotName.MkSlotName (Text.pack "handed")
     Spec.assertEqWith s "returned" (slots "return target creature to its owner's hand. it perpetually gets +1/+1.") [Left (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")), Just became), Right (ObjectRef.InSlot became)]
     Spec.assertEqWith s "not moved" (slots "tap target creature. it perpetually gets +1/+1.") [Right (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))]
     Spec.assertEqWith s "the source" (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "{r}: return ~ from your graveyard to the battlefield. ~ perpetually gets +1/+1.")) []
+
+  -- What is done to cards in hands and libraries perpetually, or on the way to it.
+  Spec.it s "reads what becomes of cards chosen, sought and returned" $
+    Foldable.for_
+      [ "Exile the bottom creature card of your library.",
+        "Seek two cards. You may shuffle them into your library. If you do, seek two cards.",
+        "Exile target creature you control. It perpetually gets +1/+1.",
+        "Return target card from your graveyard to your hand. If it's a creature card, it perpetually gets +1/+1.",
+        "Choose up to two creature cards in your hand. They perpetually gain flying.",
+        "You may choose a creature card in your hand. If you do, it perpetually gets +1/+1. Otherwise, draw a card."
+      ]
+      (inWording Scope.empty)
+
+  -- CR 608.2c: a spell's paragraph after its modes is done whichever is chosen.
+  Spec.it s "reads a paragraph after a spell's modes as part of none of them" $ do
+    let modal text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          [(fmap (Foldable.length . Mode.clauses) (Foldable.toList (Modal.modes m)), Foldable.length (Modal.shared m))]
+        modes = "Choose one \8212 \8226 Draw a card. \8226 You gain 3 life."
+    Spec.assertEqWith s "a paragraph of its own" (modal (modes <> "\nProliferate.")) [([1, 1], 1)]
+    Spec.assertEqWith s "a sentence more of the last mode" (fmap snd (modal (modes <> " Proliferate."))) [0]
+    inWording Scope.empty (modes <> "\nProliferate.")
+
+  -- CR 113.10b: each is named for its event, so that neither is lost with the
+  -- other.
+  Spec.it s "names a triggered ability that its source loses for its event" $ do
+    let names text = do
+          Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          [fmap AbilityName.unwrap (TriggeredAbility.name t)]
+    Spec.assertEqWith s "a cast" (names "When you cast ~, draw a card and ~ perpetually loses this ability.") [Just (Text.pack "castTrigger")]
+    Spec.assertEqWith s "an entry" (names "When ~ enters, draw a card and ~ perpetually loses this ability.") [Just (Text.pack "trigger")]
+    Spec.assertEqWith s "one it keeps" (names "When ~ enters, draw a card.") [Nothing]
 
   -- CR 706.3a: what follows a line of a table is part of it until the next line.
   Spec.it s "reads a table of results by its lines" $ do
