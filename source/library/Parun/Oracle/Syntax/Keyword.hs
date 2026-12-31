@@ -242,8 +242,9 @@ equippingOnly =
   let creature = Filter.HasCardType CardType.Creature
       confined f = case filter (/= creature) (Noun.conjuncts f) of
         [] -> Nothing
-        -- CR 702.6e's variant, no quality.
+        -- CR 702.6e's variant, no quality, alone or beside a creature.
         [Filter.HasCardType CardType.Planeswalker] -> Nothing
+        [Filter.Or kinds] | List.sort kinds == List.sort [creature, Filter.HasCardType CardType.Planeswalker] -> Nothing
         fs -> Just (Noun.conjunction fs)
       host = Grammar.partial confined Just described
    in priced (Grammar.before "equip " host) (\f c -> Keyword.Type.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Just f, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})

@@ -783,6 +783,7 @@ costedKeywords :: [Cost.Type.Cost Keyword.Keyword -> Keyword.Keyword]
 costedKeywords =
   [ \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing},
     \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Planeswalker, Equip.timesEachTurn = Nothing},
+    \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.CreatureOrPlaneswalker, Equip.timesEachTurn = Nothing},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Plain},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Commander},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.FixedCommander},

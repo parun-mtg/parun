@@ -31,6 +31,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
+import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.LegalityTable as LegalityTable
@@ -237,6 +238,16 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "in the deck" found [Violation.TooManyCopies Nothing recall 1 0]
     limited <- violations s registry RuleFamily.Limited [("Can't Quite Recall", 1), ("Island", 39)] []
     Spec.assertEqWith s "in a limited deck" limited [Violation.TooManyCopies Nothing recall 1 0]
+
+  Spec.it s "Chandra's Dragonmech can't be in the deck of a player on Team Speed Demons" $ do
+    let mech = "Chandra's Dragonmech"
+        found team = fmap (\deck -> Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) Nothing deck {Deck.eventTeam = team}) (deckOf s registry [(mech, 4), ("Mountain", 56)] [])
+    barred <- found (Just EventTeam.SpeedDemons)
+    Spec.assertEqWith s "on Team Speed Demons" barred [Violation.TooManyCopies Nothing (nameOf mech) 4 0]
+    other <- found (Just EventTeam.Cloudspire)
+    Spec.assertEqWith s "on Team Cloudspire" other []
+    neither <- found Nothing
+    Spec.assertEqWith s "on no team" neither []
 
   -- Nazgûl's ruling of 2023-06-16: in limited play the rest stay in the
   -- sideboard (CR 100.4b), so the deck alone is counted.
@@ -630,6 +641,18 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "Maular leading a blue eight-drop" large []
     small <- ledViolations s registry RuleFamily.Commander ["Maular, the Next Evolution"] [("Mahamoti Djinn", 1), ("Forest", 98)] []
     Spec.assertEqWith s "Maular leading a blue six-drop" small [Violation.OutsideColorIdentity (nameOf "Mahamoti Djinn")]
+
+  Spec.it s "CR 903.5e: Arvad of the Weatherlight admits legendary permanent cards of any colour identity" $ do
+    permanent <- ledViolations s registry RuleFamily.Commander ["Arvad of the Weatherlight"] [("Krenko, Mob Boss", 1), ("Plains", 98)] []
+    Spec.assertEqWith s "Arvad leading a red legendary creature" permanent []
+    others <- ledViolations s registry RuleFamily.Commander ["Arvad of the Weatherlight"] [("Goblin Piker", 1), ("Jaya's Immolating Inferno", 1), ("Plains", 97)] []
+    Spec.assertEqWith s "Arvad leading a red creature and a red legendary sorcery" others [Violation.OutsideColorIdentity (nameOf "Goblin Piker"), Violation.OutsideColorIdentity (nameOf "Jaya's Immolating Inferno")]
+
+  Spec.it s "CR 903.5e: Daxiver, Izzet Electromancer admits instant and sorcery cards of any colour identity" $ do
+    spells <- ledViolations s registry RuleFamily.Commander ["Daxiver, Izzet Electromancer"] [("Doom Blade", 1), ("Wrath of God", 1), ("Island", 97)] []
+    Spec.assertEqWith s "Daxiver leading a black instant and a white sorcery" spells []
+    creature <- ledViolations s registry RuleFamily.Commander ["Daxiver, Izzet Electromancer"] [("Llanowar Elves", 1), ("Island", 98)] []
+    Spec.assertEqWith s "Daxiver leading a green creature" creature [Violation.OutsideColorIdentity (nameOf "Llanowar Elves")]
 
   Spec.it s "CR 903.5e: The Everforger admits artifact creature and Equipment cards of any colour identity" $ do
     kinds <- ledViolations s registry RuleFamily.Commander ["The Everforger"] [("Porcelain Legionnaire", 1), ("Embercleave", 1), ("Island", 97)] []

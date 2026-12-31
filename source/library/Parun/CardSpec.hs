@@ -3197,7 +3197,9 @@ namedTokens =
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
       CardName.MkCardName (Text.pack "Spawn of Azar"),
       -- Waste Land's "a Wastes token", a land.
-      CardName.MkCardName (Text.pack "Wastes")
+      CardName.MkCardName (Text.pack "Wastes"),
+      -- Critter, Behind the Camera's "Equipment token named Camera".
+      CardName.MkCardName (Text.pack "Camera")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3391,6 +3393,7 @@ keywordCountFilters n = case n of
   KeywordCount.Power -> []
   KeywordCount.PlayerCounters _ -> []
   KeywordCount.LifeTotal _ -> []
+  KeywordCount.Devotion _ -> []
   KeywordCount.ObjectCounters kind -> fmap snd (counterKindFilters kind)
 
 -- Every Filter a keyword carries, its costs' components included. Exhaustive,
@@ -4844,6 +4847,8 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize limit -> fmap snd (quantityFilters limit)
   PlayerEffect.IncreaseMaximumHandSize _ -> []
   PlayerEffect.IncreaseDevotion _ -> []
+  PlayerEffect.PoisonTolerance _ -> []
+  PlayerEffect.BargainsAnyPermanent -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and
@@ -8629,11 +8634,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
-  -- the Compleat); Parun.Legality reads the field and never the text.
+  -- have", Can't Quite Recall's "Forbidden", megalegendary's reminder (Vazal,
+  -- the Compleat) or Chandra's Dragonmech's bar on an event team; Parun.Legality
+  -- reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only"]
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only", "You can't include this card in your deck if"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
