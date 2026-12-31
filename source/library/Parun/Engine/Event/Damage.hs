@@ -167,9 +167,8 @@ damageOf event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.AbilityActivated _ -> Nothing

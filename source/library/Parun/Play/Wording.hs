@@ -155,7 +155,6 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RuleChange as RuleChange
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SideDeck as SideDeck
@@ -170,7 +169,9 @@ import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerAudience as TriggerAudience
@@ -939,9 +940,13 @@ event naming reader view logged =
         GameEvent.Mentored m -> said [name (Mentored.mentor m), Text.pack "mentors", name (Mentored.mentored m)]
         GameEvent.Exploited e -> said [name (Exploited.exploiter e), Text.pack "exploits", name (Exploited.exploited e)]
         GameEvent.Convoked c -> by (Convoking.convokedBy c) "convokes" "convoke" (Convoking.spell c)
-        GameEvent.Crewed c -> by (Crewing.crewedBy c) "crews" "crew" (Crewing.vehicle c)
         GameEvent.BecameCrewed c -> said [name (Crewing.vehicle c), Text.pack "becomes crewed"]
-        GameEvent.Saddled c -> by (Saddling.saddledBy c) "saddles" "saddle" (Saddling.mount c)
+        GameEvent.TappedForKeyword t ->
+          let verb = case TappedForKeyword.keyword t of
+                TapKeyword.Crew -> "crews"
+                TapKeyword.Saddle -> "saddles"
+                TapKeyword.Station -> "stations"
+           in said [name (TappedForKeyword.creature t), Text.pack verb, name (TappedForKeyword.permanent t)]
         GameEvent.Enlisted e -> said [name (Enlisted.enlister e), Text.pack "enlists", name (Enlisted.enlisted e)]
         GameEvent.PermanentSacrificed p -> said [acts naming reader (PermanentWasSacrificed.player p) "sacrifices", name (PermanentWasSacrificed.permanent p)]
         GameEvent.ControlChanged c -> said [acts naming reader (ControlChanged.after c) "gains control of", name (ControlChanged.object c)]

@@ -157,7 +157,7 @@ data TriggerCondition
     AttachedCreatureMentors
   | -- | CR 702.110b: a creature exploited a creature (Parun.CardTriggerSpec).
     Exploits ExploitTrigger.ExploitTrigger
-  | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed or saddled, or became crewed.
+  | -- | CR 702.122b / 702.122e / 702.171c / 702.184a: a creature crewed, saddled or stationed, or the bearer became crewed.
     --
     -- An intervening "if" counts Parun.Engine.Binding.crewers, only the
     -- creatures that paid for this activation (data/scenarios/crew's "a second

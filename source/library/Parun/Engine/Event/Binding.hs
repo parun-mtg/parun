@@ -98,7 +98,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -137,7 +136,6 @@ import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellCast as SpellCast
@@ -147,6 +145,7 @@ import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -582,13 +581,12 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- Self it is the bearer, and under Matching no printed payload names it.
   (TriggerCondition.Exploits {}, GameEvent.Exploited (Exploited.MkExploited _ exploited)) ->
     Binding.setExploitedCreature exploited Map.empty
-  -- CR 702.122b's Vehicle, or CR 702.171c's Mount. Gated on the watched
-  -- keyword, so under CR 603.1b's AnyOf the other keyword's event stamps
-  -- nothing.
-  (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew _)), GameEvent.Crewed ev) ->
-    Binding.setCrewedOrSaddled (Crewing.vehicle ev) Map.empty
-  (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle _)), GameEvent.Saddled ev) ->
-    Binding.setCrewedOrSaddled (Saddling.mount ev) Map.empty
+  -- CR 702.122b's Vehicle, CR 702.171c's Mount or CR 702.184a's permanent, and
+  -- the creature tapped for it. Gated on the watched keyword, so under CR
+  -- 603.1b's AnyOf the other keyword's event stamps nothing.
+  (TriggerCondition.Crews (CrewRole.Crewer watched), GameEvent.TappedForKeyword ev)
+    | CrewerTrigger.keyword watched == TappedForKeyword.keyword ev ->
+        Binding.setCrewedOrSaddled (TappedForKeyword.permanent ev) (Map.singleton Binding.tappedPermanent (Binding.toObject (TappedForKeyword.creature ev)))
   -- CR 702.154c's enlisted creature, under enlist's own slot.
   (TriggerCondition.Crews (CrewRole.Enlister _), GameEvent.Enlisted ev) ->
     Map.singleton Binding.tappedPermanent (Binding.toObject (Enlisted.enlisted ev))
@@ -1538,11 +1536,12 @@ eventBindingSlots cond = case cond of
   -- CR 702.110b: the exploited creature need not be the bearer, and every
   -- GameEvent.Exploited carries it.
   TriggerCondition.Exploits {} -> Set.singleton Binding.exploitedCreature
-  -- CR 702.122e's crewers; on the crewer's side the Vehicle (CR 702.122b) or
-  -- the Mount (CR 702.171c).
+  -- CR 702.122e's crewers; on the crewer's side the Vehicle (CR 702.122b), the
+  -- Mount (CR 702.171c) or the permanent stationed (CR 702.184a), and the
+  -- crewer.
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle _ -> Set.singleton Binding.crewers
-    CrewRole.Crewer _ -> Set.singleton Binding.crewedOrSaddled
+    CrewRole.Crewer _ -> Set.fromList [Binding.crewedOrSaddled, Binding.tappedPermanent]
     CrewRole.Enlister _ -> Set.singleton Binding.tappedPermanent
   -- CR 701.21a's sacrificing player and CR 603.10a's departed permanent.
   -- CR 400.7e's new object is NOT guaranteed, so eventBindingSlotsSometimes

@@ -123,7 +123,6 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeCause as SacrificeCause
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -135,6 +134,8 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapCause as TapCause
+import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Timestamp as Timestamp
@@ -564,19 +565,6 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
             }
       )
       " {\"type\":\"Convoked\",\"value\":{\"convokedBy\":[15,16],\"spell\":14}} "
-  -- CR 702.122b: the Vehicle and the creatures tapped to pay its crew cost, two
-  -- crewers so a codec that dropped all but one goes red.
-  Spec.it s "Crewed" $
-    CommonSpec.assertCodec
-      s
-      GameEvent.codec
-      ( GameEvent.Crewed
-          Crewing.MkCrewing
-            { Crewing.vehicle = ObjectId.MkObjectId 11,
-              Crewing.crewedBy = Set.fromList [ObjectId.MkObjectId 12, ObjectId.MkObjectId 13]
-            }
-      )
-      " {\"type\":\"Crewed\",\"value\":{\"crewedBy\":[12,13],\"vehicle\":11}} "
   -- CR 702.122e: the Vehicle whose crew ability resolved, and CR 702.122b's
   -- creatures that crewed it. The Vehicle is not among them -- rule 702.122a's
   -- "other" creatures -- so the fixture keeps the two sides apart.
@@ -591,19 +579,19 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
             }
       )
       " {\"type\":\"BecameCrewed\",\"value\":{\"crewedBy\":[10],\"vehicle\":9}} "
-  -- CR 702.171c: the Mount and the creatures tapped to pay its saddle cost, two
-  -- saddlers so a codec that dropped all but one goes red.
-  Spec.it s "Saddled" $
+  -- CR 702.171c: the Mount and a creature tapped to pay its saddle cost.
+  Spec.it s "TappedForKeyword" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      ( GameEvent.Saddled
-          Saddling.MkSaddling
-            { Saddling.mount = ObjectId.MkObjectId 17,
-              Saddling.saddledBy = Set.fromList [ObjectId.MkObjectId 18, ObjectId.MkObjectId 19]
+      ( GameEvent.TappedForKeyword
+          TappedForKeyword.MkTappedForKeyword
+            { TappedForKeyword.keyword = TapKeyword.Saddle,
+              TappedForKeyword.permanent = ObjectId.MkObjectId 17,
+              TappedForKeyword.creature = ObjectId.MkObjectId 18
             }
       )
-      " {\"type\":\"Saddled\",\"value\":{\"mount\":17,\"saddledBy\":[18,19]}} "
+      " {\"type\":\"TappedForKeyword\",\"value\":{\"keyword\":\"Saddle\",\"permanent\":17,\"creature\":18}} "
   -- CR 701.21a: the sacrificing player and the permanent, in that order, and the
   -- id is the PRE-MOVE one -- the record is written before the zone change, which
   -- is CR 603.10a's look-back.

@@ -324,9 +324,8 @@ unpredictable event = case event of
   GameEvent.Mentored {} -> False
   GameEvent.Exploited {} -> False
   GameEvent.Convoked {} -> False
-  GameEvent.Crewed {} -> False
   GameEvent.BecameCrewed {} -> False
-  GameEvent.Saddled {} -> False
+  GameEvent.TappedForKeyword {} -> False
   GameEvent.Enlisted {} -> False
   GameEvent.PermanentSacrificed {} -> False
   GameEvent.AbilityTriggered {} -> False

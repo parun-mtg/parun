@@ -264,6 +264,7 @@ stated =
     Grammar.only Static.unlimited,
     Changing.licid,
     Changing.assembled,
+    Perpetual.sharing,
     Return.unveiled,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)

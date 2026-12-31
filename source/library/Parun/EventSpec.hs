@@ -159,7 +159,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.alice goblinCard Nothing 2 TapState.Untapped Nothing)
+        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.alice goblinCard Nothing 2 TapState.Untapped Map.empty Nothing)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.alice goblinCard Nothing Zone.Hand LibraryPosition.defaultValue Nothing)
     Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "nothing reached the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 0
@@ -177,7 +177,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.bob goblinCard Nothing 2 TapState.Untapped Nothing)
+        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.bob goblinCard Nothing 2 TapState.Untapped Map.empty Nothing)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.bob goblinCard Nothing Zone.Hand LibraryPosition.defaultValue Nothing)
     Spec.assertEqWith s "bob's two conjured cards are on the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 2
     Spec.assertEqWith s "and the other road put one in his hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob intoHand)) 1

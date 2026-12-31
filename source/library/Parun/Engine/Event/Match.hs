@@ -133,7 +133,6 @@ import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -194,7 +193,6 @@ import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -206,6 +204,7 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -598,6 +597,13 @@ countersMoved gs you counterTrigger event =
         (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover))
           | wanted kind && Foldable.all (\admitted -> maybe False (PlayerRelation.holds (Game.teams gs) admitted you) remover) relation -> Just (Right oid, before, after)
         _ -> Nothing
+
+-- CR 110.1: whether counters removed came off a permanent. A placement is
+-- confined to one by countersMoved.
+leftPermanent :: GameEvent.GameEvent -> Bool
+leftPermanent event = case event of
+  GameEvent.CountersRemoved change -> ObjectSnapshot.zone (CounterChange.snapshot change) == Zone.Battlefield
+  _ -> True
 
 -- CR 122.1: whether the trigger names a counter of this kind on an object.
 admitsKind :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> CounterKind.CounterKind Keyword.Type.Keyword -> Bool
@@ -1109,9 +1115,8 @@ anyTriggerReads event = case event of
   GameEvent.Mentored {} -> True
   GameEvent.Exploited {} -> True
   GameEvent.Convoked {} -> False
-  GameEvent.Crewed {} -> True
   GameEvent.BecameCrewed {} -> True
-  GameEvent.Saddled {} -> True
+  GameEvent.TappedForKeyword {} -> True
   GameEvent.Enlisted {} -> True
   GameEvent.PermanentSacrificed {} -> True
   GameEvent.AbilityTriggered {} -> True
@@ -1687,7 +1692,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches (putterContext (Event.Binding.counterPutter event)) view f) (Event.Binding.postEventView board atEvent gs oid)
+                -- CR 110.1: a suspended card losing a time counter in exile is no
+                -- permanent.
+                (CounterHolder.Permanent f _, Right oid) -> leftPermanent event && maybe False (\view -> Filter.matches (putterContext (Event.Binding.counterPutter event)) view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
@@ -1976,8 +1983,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
              in exploiterAdmitted && admits exploited exploitedFilter
           _ -> False
         -- CR 702.122e: a Vehicle becomes crewed as a crew ability of it
-        -- resolves. CR 702.122b / 702.171c: a Crewer is read off the event's
-        -- set, since nothing on the battlefield afterwards records what was
+        -- resolves. CR 702.122b / 702.171c / 702.184a: a Crewer is read off the
+        -- event, since nothing on the battlefield afterwards records what was
         -- tapped to pay.
         TriggerCondition.Crews role ->
           let acted permanent oid = case permanent of
@@ -1990,8 +1997,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     -- The crewing being matched is already logged, so "the first
                     -- time" is "the only one so far".
                     TriggerFrequency.FirstTimeEachTurn -> crewingsOf bearer gs <= 1
-                (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew crewer), GameEvent.Crewed ev) -> Foldable.any (acted crewer) (Crewing.crewedBy ev)
-                (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle crewer), GameEvent.Saddled ev) -> Foldable.any (acted crewer) (Saddling.saddledBy ev)
+                (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger keyword crewer crewed), GameEvent.TappedForKeyword ev) ->
+                  keyword == TappedForKeyword.keyword ev && acted crewer (TappedForKeyword.creature ev) && acted (ActingPermanent.Matching crewed) (TappedForKeyword.permanent ev)
                 (CrewRole.Enlister enlisted, GameEvent.Enlisted ev) -> Enlisted.enlister ev == bearer && acted (ActingPermanent.Matching enlisted) (Enlisted.enlisted ev)
                 _ -> False
         -- CR 702.112b, the permanent read as it stands (CR 608.2h), a

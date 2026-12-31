@@ -245,7 +245,6 @@ import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -260,7 +259,9 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.TapCause as TapCause
+import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -1547,8 +1548,7 @@ representativeEvents cond =
         -- whichever side the arm reads; CR 702.154c's for an Enlister likewise.
         TriggerCondition.Crews role -> one $ case role of
           CrewRole.Vehicle _ -> GameEvent.BecameCrewed (Crewing.MkCrewing departed (Set.singleton departed))
-          CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle _) -> GameEvent.Saddled (Saddling.MkSaddling departed (Set.singleton departed))
-          CrewRole.Crewer _ -> GameEvent.Crewed (Crewing.MkCrewing departed (Set.singleton departed))
+          CrewRole.Crewer t -> GameEvent.TappedForKeyword (TappedForKeyword.MkTappedForKeyword (CrewerTrigger.keyword t) departed departed)
           CrewRole.Enlister _ -> GameEvent.Enlisted (Enlisted.MkEnlisted departed departed)
         -- CR 701.21a's own event. The pair need not match, `departed` being no
         -- artifact on the empty board: the arm binds the event's player under
@@ -2022,8 +2022,8 @@ everyTriggerCondition =
     TriggerCondition.Exploits ExploitTrigger.defaultValue,
     TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Filter.Type.And [])),
     TriggerCondition.Crews (CrewRole.Vehicle TriggerFrequency.EveryTime),
-    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Crew)),
-    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Saddle)),
+    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self TapKeyword.Crew)),
+    TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self TapKeyword.Saddle)),
     TriggerCondition.Crews (CrewRole.Enlister (Filter.Type.And [])),
     -- ALL THREE relations, on the Declaration rows' reasoning above: an
     -- eventBindings arm that had cased on the relation and stamped nothing under
