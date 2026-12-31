@@ -220,8 +220,8 @@ replaced sentence =
         _ -> False
    in Grammar.admitting (const (not . partly)) $
         Grammar.choice
-          [ Sentence.against (Sentence.sealing sentence) (\a -> Grammar.before ". if " (Sentence.against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
-            Sentence.against (Sentence.sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
+          [ Sentence.against (Reference.stating id (Sentence.sealing sentence)) (\a -> Grammar.before ". if " (Sentence.against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
+            Sentence.against (Reference.stating id (Sentence.sealing sentence)) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
           ]
 
 -- | "If c, B. Otherwise, A", whose second part knows nothing of the first having
@@ -240,7 +240,7 @@ forked place sentence =
           (Sentence.undone first (Grammar.before ". if " (Grammar.both (Grammar.after (asks (place + 1)) ", ") sentence)))
    in Grammar.admitting (const (\(a, (c, _)) -> not (rehouses a && Maybe.isJust (Pile.opposite c)))) $
         Grammar.choice
-          [ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone first (Grammar.before ". otherwise, " sentence)),
+          [ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone (Reference.stating snd first) (Grammar.before ". otherwise, " sentence)),
             Grammar.mentioning ". if " (Scope.rarely denied)
           ]
 

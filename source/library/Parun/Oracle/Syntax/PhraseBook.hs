@@ -73,6 +73,7 @@ import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
@@ -150,6 +151,7 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
@@ -427,6 +429,38 @@ entries =
     entry "the mana value of a commander you own on the battlefield or in the command zone" (Amount (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot chosenCommander (Quantity.Measure Measure.ManaValue)))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "for each opponent, choose a creature with the greatest power among creatures that player controls. destroy those creatures" $
+      Instructed
+        [ Effect.ForEach
+            ForEach.MkForEach
+              { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing),
+                ForEach.members = LoopMembers.Every,
+                ForEach.slot = slot "player",
+                ForEach.body =
+                  Seq.singleton $
+                    Effect.ChoosePermanents
+                      ChoosePermanents.MkChoosePermanents
+                        { ChoosePermanents.permanents =
+                            anyOne $
+                              Filter.And
+                                [ Filter.HasCardType CardType.Creature,
+                                  Filter.HeldByBound Holder.Controller (slot "player"),
+                                  Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))
+                                ],
+                          ChoosePermanents.slot = slot "chosen",
+                          ChoosePermanents.pileChooser = Nothing,
+                          ChoosePermanents.rest = Nothing,
+                          ChoosePermanents.linked = False,
+                          ChoosePermanents.act = Nothing,
+                          ChoosePermanents.secret = False
+                        },
+                ForEach.individually = False,
+                ForEach.payGate = Nothing,
+                ForEach.outcomes = Map.empty,
+                ForEach.order = LoopOrder.Apnap
+              },
+          Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot (slot "chosen"), Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}
+        ],
     entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
@@ -490,8 +524,16 @@ entries =
     entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))),
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
+    -- CR 903.3.
+    entry "the greatest mana value of a commander they own on the battlefield or in the command zone" . Amount . Quantity.Count $
+      Count.MkCount Scope.Type.Anywhere (Filter.And [Filter.IsCommander, Filter.HeldByRecipient Holder.Owner, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]) (Aggregation.Greatest (Quantity.Measure Measure.ManaValue)),
     entry "that's an artifact or that has mana value 3 or less" (Described (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))])),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "the power of the creature they exiled" . Amount . Quantity.Count $
+      Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "chosen")) (Filter.HeldByRecipient Holder.Controller) (Aggregation.Total (Quantity.Measure Measure.Power)),
+    entry "they may play those cards until the end of their next turn" $
+      Instructed
+        [let they = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Target.becameSlot in playing (Duration.UntilEndOfNextTurnOf they) they (ObjectRef.InSlot (slot "exiled")) ManaSpending.AsProduced],
     entry "they attacked you and/or a planeswalker you control" . Asked . Condition.Compares $
       let attacked kind = Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked (Just kind) (Just PlayerRelation.You) Nothing)
        in Compares.MkCompares
@@ -590,6 +632,10 @@ playing duration who cards how =
 
 moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacement.LibraryPlacement -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
+
+-- | One permanent of your choice.
+anyOne :: Filter.Filter Keyword.Keyword -> ChosenPermanents.ChosenPermanents
+anyOne f = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = f, ChosenPermanents.chooser = you, ChosenPermanents.count = HowMany.one, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
 
 entry :: String -> Meaning -> Entry
 entry literal m = MkEntry {phrase = Text.pack literal, meaning = m, heeds = []}

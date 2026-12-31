@@ -97,11 +97,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "DealDamage",
                     "value": {
@@ -148,11 +144,7 @@
                         }
                       ]
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "Create",
                     "value": {
@@ -217,11 +209,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "GainLife",
                     "value": {
@@ -273,11 +261,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "BindAmount",
                     "value": {
@@ -315,13 +299,9 @@
                           }
                         }
                       },
-                      "slot": "n"
+                      "slot": "counted"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "Draw",
                     "value": {
@@ -331,14 +311,10 @@
                       },
                       "quantity": {
                         "type": "InSlot",
-                        "value": "n"
+                        "value": "counted"
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "Discard",
                     "value": {
@@ -350,7 +326,7 @@
                         },
                         "quantity": {
                           "type": "InSlot",
-                          "value": "n"
+                          "value": "counted"
                         }
                       }
                     }

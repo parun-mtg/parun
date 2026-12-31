@@ -562,7 +562,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -1070,6 +1070,28 @@ shunning =
         _ -> Nothing
       creatures = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
    in Grammar.embed make match (Grammar.both (Grammar.after creatures " can't attack you or block ") creatures)
+
+-- | "Creatures with power greater than the number of cards in your hand can't
+-- attack", whose number the rule holds (CR 508.1c).
+overgrown :: Grammar Statics
+overgrown =
+  let creatures = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      barred (f, q) = mempty {rules = mempty {RuleAbilities.combatRestrictions = [CombatRestriction.CantAttack AffectedUnless.MkAffectedUnless {AffectedUnless.affected = Affected.Matching f, AffectedUnless.unless = Nothing, AffectedUnless.name = Nothing, AffectedUnless.amount = Just q}]}}
+      match s = case RuleAbilities.combatRestrictions (rules s) of
+        [CombatRestriction.CantAttack a] | Affected.Matching f <- AffectedUnless.affected a -> fmap ((,) f) (AffectedUnless.amount a)
+        _ -> Nothing
+      within q s = s {Scope.limit = Just q}
+      restored s after = after {Scope.limit = Scope.limit s}
+      measured =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens creatures,
+            Grammar.parse = \s t -> do
+              (f, after, rest) <- Grammar.parse creatures (within Nothing s) t
+              q <- foldMap pure (Monad.join (Scope.limit after))
+              pure ((f, q), restored s after, rest),
+            Grammar.render = \s (f, q) -> fmap (fmap (restored s)) (Grammar.render creatures (within (Just q) s) f)
+          }
+   in Grammar.whereSaid ["than the number of "] (Grammar.embed barred match (Grammar.after measured " can't attack"))
 
 -- | "If a creature you control attacks, ~ also attacks if able", "if ~ attacks,
 -- all creatures you control attack if able" (CR 508.1d).
