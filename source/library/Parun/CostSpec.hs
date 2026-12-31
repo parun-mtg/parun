@@ -1746,16 +1746,19 @@ millikinSpec s registry =
     -- CR 601.2h's two passes: Millikin's own activation asks nothing
     -- (data/scenarios/cost/cr-601-2h-millikin-*.json). The control stays here: the
     -- same board and answerer over two parts that share the FIRST pass, which are
-    -- asked, a payment no printing makes.
+    -- asked, a payment no printing makes. A {T} and a {Q} aren't: only one order
+    -- of them can be paid.
     Spec.it s "CR 601.2h two parts of the one pass are ordered by the payer" $ do
       millikin <- S.printingOf s registry "Millikin"
       let (millikinId, board) = millikinBoard millikin 3
-          sharedPass = State.execState (Engine.runGame recordingOrders board (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice millikinId [CostComponent.TapThis, CostComponent.UntapThis])) []
+          asked components = State.execState (Engine.runGame recordingOrders board (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice millikinId components)) []
+          artifact = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasCardType CardType.Artifact) Set.empty)
       Spec.assertBool
         s
         (Cost.orderObservable (fmap pure [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)]))
         "both parts are order-sensitive, so it is the CR 601.2h partition and not orderSensitive that leaves nothing to ask"
-      Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (Foldable.length sharedPass) 1
+      Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (Foldable.length (asked [CostComponent.TapThis, artifact])) 1
+      Spec.assertEqWith s "a {T} and a {Q} leave one order, so it is not asked" (Foldable.length (asked [CostComponent.TapThis, CostComponent.UntapThis])) 0
 
 -- Millikin on the battlefield, settled and untapped, with `cards` copies of it
 -- in alice's library, and alice holding priority in her own precombat main

@@ -682,7 +682,10 @@ describedBy heard named =
       keywords = Map.withoutKeys (Face.keywords face) (Set.fromList (exert : fmap fst awakened))
       -- Those only the grammar words: "bushido X, where X is ...".
       beyond = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList (Map.withoutKeys keywords (Map.keysSet spelled)))
-      spelled = Map.filterWithKey (\k _ -> not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k]))) keywords
+      -- A keyword the text says in a sentence about the source (Fruitcake
+      -- Elemental's "is indestructible") is worded as the grammar words it.
+      asserted k = Foldable.any (\(passage, meanings) -> take 1 meanings == [Ability.Keywords [k]] && Text.isPrefixOf (Text.pack "~ is ") passage) heard
+      spelled = Map.filterWithKey (\k _ -> not (asserted k) && (not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k])))) keywords
       -- The option alone, where nothing says "when you do" of it.
       unlinked = Monad.guard (Foldable.null linked && Map.member exert (Face.keywords face)) *> [exert]
       exerting t = do

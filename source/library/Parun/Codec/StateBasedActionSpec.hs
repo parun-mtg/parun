@@ -28,3 +28,10 @@ spec s = Spec.describe s "Parun.Codec.StateBasedAction" $ do
       StateBasedAction.codec
       StateBasedAction.LegendRule
       " \"LegendRule\" "
+  -- CR 704 / Rules Lawyer.
+  Spec.it s "Every" $
+    CommonSpec.assertCodec
+      s
+      StateBasedAction.codec
+      StateBasedAction.Every
+      " \"Every\" "

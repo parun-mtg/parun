@@ -3339,6 +3339,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Magus of the Scroll", 1), -- its damage clause's gate
         ("Cursed Scroll", 1), -- its damage clause's gate
         ("Mindblaze", 1), -- its damage clause's gate
+        ("Mise", 1), -- its draw clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition

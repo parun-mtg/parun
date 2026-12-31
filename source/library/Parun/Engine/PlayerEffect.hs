@@ -1104,18 +1104,26 @@ prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 prohibitsCrimes :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsCrimes = forbids (== ForbiddenAct.CommitCrime)
 
--- CR 704.5i / 704.5j: does the state-based action not apply to `oid`, a
--- permanent `pid` controls? The printed rows are taken before `pid`, so a check
--- asking about every legend on the board walks them once.
+-- CR 704: does the state-based action not apply to `oid`, a permanent `pid`
+-- controls? The printed rows are taken before `pid`, so a check asking about
+-- every legend on the board walks them once.
 stateBasedActionDoesntApplyTo :: StateBasedAction.StateBasedAction -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
 stateBasedActionDoesntApplyTo action gs =
   let printed = printedRows gs
    in \pid oid -> Foldable.any (exemptsFrom action oid gs) (applyingGiven printed pid gs)
 
+-- CR 704: do no state-based actions apply to this player (Rules Lawyer)?
+exemptFromStateBasedActions :: PlayerId.PlayerId -> GameState.GameState -> Bool
+exemptFromStateBasedActions pid gs =
+  let exempts effect = case effect of
+        PlayerEffect.StateBasedActionDoesntApply StateBasedAction.Every _ -> True
+        _ -> False
+   in Foldable.any (exempts . snd) (applying pid gs)
+
 exemptsFrom :: StateBasedAction.StateBasedAction -> ObjectId.ObjectId -> GameState.GameState -> (RowSource.RowSource, PlayerEffect.PlayerEffect) -> Bool
 exemptsFrom action oid gs =
   let exempts (source, effect) = case effect of
-        PlayerEffect.StateBasedActionDoesntApply exempted matching -> exempted == action && matchesObjectFrom source matching oid gs
+        PlayerEffect.StateBasedActionDoesntApply exempted matching -> (exempted == action || exempted == StateBasedAction.Every) && matchesObjectFrom source matching oid gs
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
         PlayerEffect.TurnEffectsDontEnd -> False
@@ -4923,10 +4931,13 @@ precludes outcome pid gs =
         PlayerEffect.AdditionalSurveilCards _ -> False
         PlayerEffect.Cant _ -> False
         PlayerEffect.Shows _ -> False
-      team = Game.teams gs
-      members =
-        pid : filter (\other -> GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam team pid other) (GameState.seating gs)
-   in Foldable.any (\member -> Foldable.any (says . snd) (applying member gs)) members
+   in Foldable.any (\member -> Foldable.any (says . snd) (applying member gs)) (losingWith pid gs)
+
+-- CR 810.8: the players who lose as this one does: their whole team in
+-- Two-Headed Giant, else themselves alone.
+losingWith :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+losingWith pid gs =
+  pid : filter (\other -> GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (Game.teams gs) pid other) (GameState.seating gs)
 
 -- CR 609.4b / 613.11: the clauses saying what this player may spend their mana
 -- as though it were. The CLAUSES and not an answer, because the answer is
