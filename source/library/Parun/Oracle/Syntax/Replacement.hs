@@ -225,7 +225,7 @@ coveredBy p = fmap (\who -> (who, DamagePattern.whatRecipient p)) (Damage.unrela
 -- | "If [an event would happen], [another does] instead" (CR 614.1a), given what
 -- closes the event.
 replaced :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
-replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, gaining, losing, drawing saying, making, counting, multiplying, rolling, spared, paying, elapsing saying])
+replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, reanimating, gaining, losing, drawing saying, making, counting, multiplying, rolling, spared, paying, elapsing saying])
 
 -- | An event's words, its time, and what is done instead.
 occurring :: Timed -> Grammar a -> Grammar b -> Grammar (Maybe Condition.Type.Condition, (a, b))
@@ -399,20 +399,35 @@ redirected moved timed =
         _ -> Nothing
    in building make match (occurring timed moved (Grammar.choice (laden : fmap plain goes)))
 
+-- | "If a nontoken creature would enter and it wasn't cast, exile it instead" (CR
+-- 614.1a).
+reanimating :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
+reanimating timed =
+  let uncast = Filter.Not (Filter.WasCastFrom Nothing)
+      make f = let z = exiling (Noun.conjunction (Noun.conjuncts f <> [uncast])) in ReplacementEffect.ZoneChangeR z {ZoneChangeR.matching = (ZoneChangeR.matching z) {ZoneChangePattern.whenDestination = Just Zone.Battlefield}}
+      match r = case r of
+        ReplacementEffect.ZoneChangeR z | let fs = Noun.conjuncts (ZoneChangePattern.whatObject (ZoneChangeR.matching z)), Foldable.elem uncast fs -> Just (Noun.conjunction (List.delete uncast fs), ())
+        _ -> Nothing
+   in Grammar.mentioning " would enter and it wasn't cast" . building (make . fst) match $
+        occurring timed (Reference.forgetting (Grammar.after (Cost.articled Noun.Permanent) " would enter and it wasn't cast")) (Grammar.word "exile it instead")
+
 -- | What would leave the battlefield is exiled wherever it would go (CR 614.1a).
 confining :: Noun.Conjunct -> Replacement
-confining f =
-  ReplacementEffect.ZoneChangeR
-    ZoneChangeR.MkZoneChangeR
-      { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Nothing, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = f, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
-        ZoneChangeR.destination = Zone.Exile,
-        ZoneChangeR.revealing = False,
-        ZoneChangeR.shuffling = False,
-        ZoneChangeR.position = LibraryPosition.defaultValue,
-        ZoneChangeR.optional = False,
-        ZoneChangeR.counters = Nothing,
-        ZoneChangeR.riders = Seq.empty
-      }
+confining = ReplacementEffect.ZoneChangeR . exiling
+
+-- | What matches is exiled wherever it would go.
+exiling :: Noun.Conjunct -> ZoneChangeR.ZoneChangeR Effect
+exiling f =
+  ZoneChangeR.MkZoneChangeR
+    { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Nothing, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = f, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
+      ZoneChangeR.destination = Zone.Exile,
+      ZoneChangeR.revealing = False,
+      ZoneChangeR.shuffling = False,
+      ZoneChangeR.position = LibraryPosition.defaultValue,
+      ZoneChangeR.optional = False,
+      ZoneChangeR.counters = Nothing,
+      ZoneChangeR.riders = Seq.empty
+    }
 
 elsewhere :: String
 elsewhere = " would leave the battlefield, exile it instead of putting it anywhere else"
@@ -658,6 +673,7 @@ lasting saying =
           Grammar.embed (make Uses.Once) match nextDraw,
           -- "Permanents enter tapped this turn" (CR 611.2c).
           arriving (Grammar.partial (Just . (,) Duration.UntilEndOfTurn) (\(duration, r) -> Monad.guard (duration == Duration.UntilEndOfTurn) *> Just r) (Grammar.after Static.arrival " this turn")),
+          arriving (Grammar.partial (Just . (,) Duration.UntilEndOfTurn) (\(duration, r) -> Monad.guard (duration == Duration.UntilEndOfTurn) *> Just r) (Grammar.before "this turn, " Static.arrival)),
           arriving (Grammar.both Time.leading Static.arrival)
         ]
 
