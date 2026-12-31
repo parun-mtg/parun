@@ -73,6 +73,7 @@ import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.Answerer as Answerer
@@ -2324,6 +2325,92 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "her Growth over his Bolt" (controllers response) [Just S.alice, Just S.bob]
     Spec.assertEqWith s "her Growth over his Bolt passes" (asked Stops.standard response) passed
     Spec.assertEqWith s "CR 117.3b his Bolt with her Growth resolved asks" (asked Stops.standard (S.runPure S.identityAnswer response Stack.resolveTop)) Nothing
+
+  Spec.it s "an ability always passed for is passed on every copy of its card, unless it is aimed at the seat" $ do
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    fanatic <- S.printingOf s registry "Mogg Fanatic"
+    morphling <- S.printingOf s registry "Morphling"
+    pyromancer <- S.printingOf s registry "Prodigal Pyromancer"
+    warden <- S.printingOf s registry "Soul Warden"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    island <- S.printingOf s registry "Island"
+    forest <- S.printingOf s registry "Forest"
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    let abilities name = foldMap Face.activatedAbilities . Card.Type.faces <$> S.cardOf s registry name
+        placed gs (printing, pid) = let (oid, next) = S.addPermanent printing pid gs in (next, oid)
+        (b1, permanents) = Traversable.mapAccumL placed (Setup.emptyGame S.threePlayers) [(sorcerer, S.bob), (sorcerer, S.carol), (fanatic, S.bob), (fanatic, S.bob), (morphling, S.bob), (warden, S.carol), (bears, S.alice), (sorcerer, S.alice), (pyromancer, S.bob)]
+        (held, b2) = S.addHandCard bolt S.alice b1
+        board = S.landsFor forest S.bob 2 (S.landsFor island S.bob 3 b2)
+        aiming wanted p = case p of
+          Prompt.ChooseTargets _ _ _ offer -> fmap (Set.filter wanted . snd) offer
+          _ -> S.identityAnswer p
+        atPlayer pid = (== Just pid) . Recipient.playerOf
+        atObject oid = (== Just oid) . Recipient.objectOf
+        activating pid source ability wanted gs = S.runPure (aiming wanted) gs (Activate.activateAbility pid source ability)
+        priority decider pid gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) pid [Action.Pass, Action.Cast held (CardName.MkCardName (Text.pack "Lightning Bolt")) Facing.FaceUp])
+        asked = priority S.alice S.alice
+        -- Full control asks at every priority but one a seat always passes.
+        fresh = Seat.newSeat Wording.unnamed (Just S.alice) Ending.unseen Stops.full
+        -- Alice's page, reading the top of the stack's sheet, asked.
+        pageAt state request = do
+          top <- foldMap PlayerView.Type.stack (Request.view request) List.!? 0
+          Just (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.alwaysPassed = Seat.yieldsOf S.alice state, Question.Web.reading = Just (Card.MkReading (ObjectView.object top) [] True Nothing)})
+        press label page = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
+        tapped label state request = pageAt state request >>= press label
+        kept event state = case event of
+          Question.Web.MkYielding seat yields -> Seat.yields seat yields state
+          _ -> state
+        always label state gs = maybe state (\event -> kept event state) (tapped label state (asked gs))
+        yielding = always "Always pass for this" fresh
+        passed = Just (R.Number 0)
+    pings <- abilities "Prodigal Sorcerer"
+    flings <- abilities "Mogg Fanatic"
+    shifts <- abilities "Morphling"
+    case (permanents, pings, flings, shifts) of
+      ([bobs, carols, mogg, moggToo, shifter, _, hers, herOwn, burner], [ping], [fling], untap : fly : _) -> do
+        let first = activating S.bob bobs ping (atPlayer S.carol) board
+            another = activating S.carol carols ping (atPlayer S.bob)
+            state = yielding first
+        Spec.assertEqWith s "asked before" (Seat.automatic (asked first) fresh) Nothing
+        Spec.assertEqWith s "the same copy" (Seat.automatic (asked first) state) passed
+        Spec.assertEqWith s "another copy, another player's" (Seat.automatic (asked (another board)) state) passed
+        Spec.assertEqWith s "her own copy" (Seat.automatic (asked (activating S.alice herOwn ping (atObject hers) board)) state) passed
+        Spec.assertEqWith s "the same ability of another card" (Seat.automatic (asked (activating S.bob burner ping (atPlayer S.carol) board)) state) Nothing
+        Spec.assertEqWith s "aimed at her" (Seat.automatic (asked (activating S.bob bobs ping (atPlayer S.alice) board)) state) Nothing
+        Spec.assertEqWith s "aimed at her creature" (Seat.automatic (asked (activating S.bob bobs ping (atObject hers) board)) state) Nothing
+        Spec.assertEqWith s "over one aimed at her" (Seat.automatic (asked (another (activating S.bob bobs ping (atPlayer S.alice) board))) state) passed
+        Spec.assertEqWith s "under another ability" (Seat.automatic (asked (activating S.bob mogg fling (atPlayer S.carol) first)) state) Nothing
+        Spec.assertEqWith s "an empty stack" (Seat.automatic (asked board) state) Nothing
+        Spec.assertEqWith s "another seat's priority" (Seat.automatic (priority S.bob S.bob first) state) Nothing
+        Spec.assertEqWith s "CR 724.1 aimed at the player she chooses for" (Seat.automatic (priority S.alice S.carol first {GameState.control = S.turnControl S.alice S.carol}) state) Nothing
+        let untapping = activating S.bob shifter untap (const True) board
+            flying = activating S.bob shifter fly (const True) board
+        Spec.assertEqWith s "one of a card's abilities" (Seat.automatic (asked untapping) (yielding untapping)) passed
+        Spec.assertEqWith s "not another of them" (Seat.automatic (asked flying) (yielding untapping)) Nothing
+        let sacrificed source = activating S.bob source fling (atPlayer S.carol) board
+        Spec.assertEqWith s "CR 113.7a a source that left" (Seat.automatic (asked (sacrificed moggToo)) (yielding (sacrificed mogg))) passed
+        let (bear, ready) = S.addHandCard bears S.bob board
+            spell = S.runPure S.identityAnswer ready (S.cast S.bob bear)
+            triggered = S.runPure S.identityAnswer (S.runPure S.identityAnswer spell Stack.resolveTop) Engine.settleForPriority
+        Spec.assertEqWith s "a triggered ability" (Seat.automatic (asked triggered) (yielding triggered)) passed
+        Spec.assertEqWith s "a spell offers none" (tapped "Always pass for this" fresh (asked spell)) Nothing
+        let unnamed request = request {Request.view = fmap (\shown -> shown {PlayerView.Type.stack = fmap (\o -> o {ObjectView.ability = fmap (\a -> a {AbilityView.source = Nothing}) (ObjectView.ability o)}) (PlayerView.Type.stack shown)}) (Request.view request)}
+        Spec.assertEqWith s "nor does an ability with no source shown" (tapped "Always pass for this" fresh (unnamed (asked first))) Nothing
+        -- Tapped while asked, it passes that priority too; not one aimed at her.
+        let stepped gs = fmap (\event -> Question.Web.step Wording.unnamed (asked gs) Set.empty event Text.empty) (tapped "Always pass for this" fresh (asked gs))
+        Spec.assertEqWith s "the tap passes" (stepped first) (Just (Question.Web.MkReplied (R.Number 0)))
+        Spec.assertEqWith s "but not past one aimed at her" (stepped (activating S.bob bobs ping (atPlayer S.alice) board)) (Just (Question.Web.MkPicking Set.empty))
+        -- Cleared from the sheet, or from the list beside the stops, asked or watching.
+        Spec.assertEqWith s "cleared from the sheet" (Seat.automatic (asked first) (always "Stop always passing for this" state first)) Nothing
+        let screen = Question.Web.blank {Question.Web.alwaysPassed = Seat.yieldsOf S.alice state}
+            clearing = "Stop always passing for Prodigal Sorcerer \""
+            cleared page = do
+              path <- Html.search (Text.isPrefixOf (Text.pack clearing) . Html.spoken) page
+              Html.handler (Text.pack "click") path page
+        Spec.assertEqWith s "nothing listed" (cleared (Question.Web.view Wording.unnamed (asked board) Question.Web.blank)) Nothing
+        Spec.assertEqWith s "listed, asked" (cleared (Question.Web.view Wording.unnamed (asked board) screen)) (Just (Question.Web.MkYielding S.alice Map.empty))
+        Spec.assertEqWith s "listed, watching" (Question.Web.watching Wording.unnamed (Just S.alice) [] False (asked board) screen >>= cleared) (Just (Question.Web.MkYielding S.alice Map.empty))
+      _ -> Spec.assertFailure s "the cards' abilities changed"
 
   Spec.it s "the stops menu's switch holds priority or not, asked or watching, and says the settings it leaves" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])

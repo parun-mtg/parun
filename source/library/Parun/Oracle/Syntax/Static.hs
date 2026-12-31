@@ -2278,4 +2278,4 @@ forbidden =
       -- CR 506.1.
       combat = Condition.Type.During (DuringPhase.MkDuringPhase PhaseSelector.CombatPhase (TurnScope.PlayersTurn Count.anyone))
       said = related (Grammar.choice [anyone (Grammar.after spells " can't be cast"), Grammar.both (Grammar.after Forbidding.whoever " ") Forbidding.act])
-   in Grammar.choice [said, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", combat) said]
+   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", combat) said]

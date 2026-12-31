@@ -20,12 +20,14 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Picking as Picking
+import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Card as Card
@@ -470,7 +472,12 @@ spell quotation who =
             Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just itself) (\r -> Monad.guard (r == itself) *> Just Target.selfSlot) (Reference.again Reference.source (Reference.pronoun "it"))
           ]
       itself = ObjectRef.EachOnStack Filter.IsSource
-      times = Grammar.choice [Grammar.exactly "" CopyStackObject.defaultQuantity, Grammar.exactly " twice" (Quantity.Literal 2), Grammar.after (Grammar.before " " (Grammar.admitting (const (\n -> Foldable.notElem n [Quantity.Literal 1, Quantity.Literal 2])) Number.manifold)) " times"]
+      times = Grammar.choice [Grammar.exactly "" CopyStackObject.defaultQuantity, Grammar.exactly " twice" (Quantity.Literal 2), Grammar.after (Grammar.before " " (Grammar.admitting (const (\n -> Foldable.notElem n [Quantity.Literal 1, Quantity.Literal 2])) Number.manifold)) " times", Grammar.before " for each " (Grammar.choice [preceding, Count.counting Oracle.Filter.Singular])]
+      preceding =
+        Grammar.embed
+          (\(n, slot) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Count n)))
+          (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Count n)) -> Just (n, slot); _ -> Nothing)
+          Record.earlier
       except = excepting quotation (nouns "the copy" "the copies" <> pronouns)
       yours = who == CopyStackObject.defaultCopier
       choosing =

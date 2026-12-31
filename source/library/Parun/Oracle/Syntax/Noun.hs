@@ -574,7 +574,7 @@ isQualifier f = case f of
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.HasKeywordFamily _ -> True
-  Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f
+  Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f || Past.isPast f
   Filter.Measures _ -> True
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
