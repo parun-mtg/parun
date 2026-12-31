@@ -402,12 +402,14 @@ discards cs = case Maybe.mapMaybe (\c -> case c of CostComponent.DiscardCards d 
   [ObjectCount.Exactly (CostAmount.Fixed 1)] -> True
   _ -> False
 
--- | Whether these exile a card from a hand, a graveyard or a library.
+-- | Whether these exile a card from a hand, a graveyard or a library, the source
+-- among them.
 banishes :: [Component] -> Bool
 banishes = Foldable.any $ \c -> case c of
   CostComponent.MoveCardsFromGraveyard m -> MoveCardsFromGraveyard.destination m == CostDestination.Exile
   CostComponent.MoveCardsFromHand m -> MoveCardsFromHand.destination m == CostDestination.Exile
   CostComponent.MoveTopOfLibrary _ -> True
+  CostComponent.MoveThisFrom m -> MoveThisFrom.destination m == CostDestination.Exile
   _ -> False
 
 -- | What a cost naming the object that grants its ability leaves "it" to name:
@@ -431,7 +433,7 @@ resolving =
               Grammar.partial
                 (\slot -> Monad.guard (slot == Target.selfSlot) *> Just part)
                 (\c -> Monad.guard (c == part) *> Just Target.selfSlot)
-                (Grammar.before verb (Reference.pronoun "it"))
+                (Grammar.before verb (Grammar.choice [Reference.pronoun "it", Grammar.admitting (\s _ -> Scope.permanent s && Foldable.null (Scope.antecedent s)) (Grammar.exactly "it" Target.selfSlot)]))
          in Grammar.choice [verbed "sacrifice " CostComponent.SacrificeThis, verbed "tap " CostComponent.TapThis]
    in Grammar.choice
         [ Grammar.embed (\m -> make m []) Cost.Type.mana (Grammar.before "pay " mana),

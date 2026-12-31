@@ -362,6 +362,8 @@ restrictions =
    in Grammar.choice
         [ Grammar.exactly "" [],
           Grammar.before " Activate only " (Grammar.after (Grammar.chunked (Grammar.word " and only ") one) "."),
+          -- CR 113.6b.
+          Grammar.exactly (" You may also activate this ability while " <> Reference.self <> " is in your graveyard.") [ActivationRestriction.OnlyIf Condition.thereOrBuried],
           times " Activate no more than twice each turn." 2,
           times " Activate no more than three times each turn." 3
         ]

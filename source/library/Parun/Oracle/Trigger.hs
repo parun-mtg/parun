@@ -92,6 +92,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTrait as TurnTrait
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -630,7 +631,7 @@ condition context c = case c of
       (subject, _) <- holder context (LifeTally.player tally)
       [subject <> lifeChanged tally]
     -- CR 500.7: "you haven't begun an extra turn this game".
-    (Quantity.TurnsBegun TurnKind.ExtraTurn who, Quantity.Literal 0) | comparison == Comparison.Exactly -> do
+    (Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan who, Quantity.Literal 0) | comparison == Comparison.Exactly -> do
       (subject, have) <- holder context who
       [subject <> Text.pack " " <> have <> Text.pack "n't begun an extra turn this game"]
     -- CR 103.8, as Oracle text writes it (Necropotence Avatar).
@@ -638,13 +639,13 @@ condition context c = case c of
     _ -> []
   -- CR 500.7: a condition of yours, then "and haven't begun an extra turn this
   -- game" (H.M.S. Bounty).
-  Condition.All [first, Condition.Compares (Compares.MkCompares (Quantity.TurnsBegun TurnKind.ExtraTurn (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 0))] -> do
+  Condition.All [first, Condition.Compares (Compares.MkCompares (Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 0))] -> do
     words' <- condition context first
     Monad.guard (Text.isPrefixOf (Text.pack "you ") words')
     [words' <> Text.pack " and haven't begun an extra turn this game"]
   -- CR 500.7: "it's your first, second, or third turn of the game" (Starting
   -- Town).
-  Condition.All [Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1)), Condition.Compares (Compares.MkCompares (Quantity.TurnsBegun TurnKind.AnyTurn (PlayerRef.Relative PlayerRelation.You)) Comparison.AtMost (Quantity.Literal k))]
+  Condition.All [Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1)), Condition.Compares (Compares.MkCompares (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan (PlayerRef.Relative PlayerRelation.You)) Comparison.AtMost (Quantity.Literal k))]
     | k > 0 -> do
         places <- traverse Prose.ordinal [1 .. k]
         [Text.pack "it's your " <> Prose.listing "or" places <> Text.pack " turn of the game"]

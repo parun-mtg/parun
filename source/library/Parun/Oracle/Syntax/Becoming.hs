@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -508,6 +509,7 @@ losing =
   Grammar.choice
     [ Grammar.exactly "all abilities" [Modification.LoseAllAbilities Nothing],
       Grammar.exactly "all other abilities" [Modification.LoseAllAbilities Nothing],
+      Grammar.exactly "all abilities except mana abilities" [Modification.LoseAllAbilities (Just AbilityKind.NonManaAbility)],
       Grammar.exactly "all creature types" [Modification.LoseEverySubtype CardType.Creature],
       Grammar.exactly "all \"bands with other\" abilities" [Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],
       Grammar.exactly "banding and all \"bands with other\" abilities" [Modification.LoseKeyword Keyword.Banding, Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],
@@ -626,6 +628,7 @@ isSayable m = case m of
   Modification.GainAbility _ -> True
   Modification.GainEnchant _ -> True
   Modification.LoseAllAbilities Nothing -> True
+  Modification.LoseAllAbilities (Just AbilityKind.NonManaAbility) -> True
   Modification.LoseKeyword _ -> True
   Modification.LoseKeywordFamily KeywordFamily.Hexproof -> True
   Modification.LoseKeywordFamily KeywordFamily.BandsWithOther -> True

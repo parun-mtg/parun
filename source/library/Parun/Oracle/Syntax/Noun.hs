@@ -370,6 +370,7 @@ adjectiveWords =
         (Text.pack "renowned", Filter.HasDesignation Designation.Renowned),
         -- CR 700.6.
         (Text.pack "historic", Oracle.Filter.historicFilter),
+        (Text.pack "party", Oracle.Filter.partyFilter),
         -- CR 708.2.
         (Text.pack "face-down", Filter.IsFaceDown)
       ]
@@ -724,7 +725,8 @@ qualifiers kind number =
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
       produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource]
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, prevalent, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      equalled = likened " with the same mana value as " (Filter.Shares Trait.ManaValue) (\f -> case f of Filter.Shares Trait.ManaValue a -> Just a; _ -> Nothing) (const (Grammar.choice []))
       prevalent :: Grammar.Grammar Scope.Scope Conjunct
       prevalent = Grammar.exactly " of the most prevalent creature type in your library" (Filter.Shares Trait.CreatureType (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
@@ -911,7 +913,7 @@ likened words_ make match more =
   let slots s = fmap (asItWas s) (ListUtils.nubOrd (filter (/= Target.selfSlot) ((if Scope.plural s then [] else take 1 (Scope.antecedent s)) <> Scope.befallen s)))
       subjects = ["creature", "permanent", "card", "land", "artifact", "enchantment", "planeswalker"]
       called s slot
-        | slot == Trigger.castSpell = ["spell"]
+        | slot == Trigger.castSpell || Foldable.elem slot (Scope.spells s) = ["spell"]
         | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) subjects in first <> filter (\noun -> Foldable.notElem noun first) subjects
       objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot) <> (Monad.guard (slot == Trigger.castSpell) *> [Scope.rarely (Grammar.exactly "the spell" (Anchor.Bound Nothing slot))])) (slots s)
       exiled = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities)

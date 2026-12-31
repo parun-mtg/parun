@@ -17,6 +17,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
@@ -60,7 +61,6 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Mode as Mode
@@ -76,8 +76,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
-import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -197,7 +195,8 @@ subject number =
               beside,
               these (cards number),
               one owned,
-              these mixed
+              these mixed,
+              these eachOf
             ]
 
 -- | "Creatures you control and creature cards in your hand".
@@ -208,6 +207,16 @@ mixed =
       (uncurry (:))
       (\rs -> case rs of r@(ObjectRef.EachMatching _) : others@(_ : _) -> Just (r, others); _ -> Nothing)
       (Grammar.both (Grammar.after (Reference.every "" Oracle.Filter.Plural) " and ") (cards Oracle.Filter.Plural))
+
+-- | "Each other Giant or Wizard you control and each Giant or Wizard card in your
+-- hand", which as a list takes a plural verb.
+eachOf :: Grammar [ObjectRef.ObjectRef]
+eachOf =
+  Grammar.mentioning " and each " $
+    Grammar.embed
+      (uncurry (:))
+      (\rs -> case rs of r@(ObjectRef.EachMatching _) : others@(_ : _) -> Just (r, others); _ -> Nothing)
+      (Grammar.both (Grammar.after (Reference.every "each " Oracle.Filter.Singular) " and ") (Grammar.before "each " (cards Oracle.Filter.Singular)))
 
 -- | A move, after which "it perpetually gets +1/+1" is of the card it became,
 -- a hand's being another object than what was returned to it (CR 400.7).
@@ -261,18 +270,7 @@ incorporated =
 
 -- | "Prismatic", which Arena words as mana spent on the card being of any color.
 prismatic :: Grammar [Modification]
-prismatic =
-  Grammar.exactly
-    "prismatic"
-    [ Modification.GainAbility . GrantedAbility.SelfSpendManaAsThough $
-        SpendManaAsThough.MkSpendManaAsThough
-          { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [minBound .. maxBound]),
-            SpendManaAsThough.only = False,
-            SpendManaAsThough.which = ManaFilter.Any,
-            SpendManaAsThough.scope = SpendScope.EveryPayment,
-            SpendManaAsThough.manaCost = False
-          }
-    ]
+prismatic = Grammar.exactly "prismatic" [Predefined.prismatic]
 
 -- | "Double team", the trigger Arena's reminder text words: "When this creature
 -- attacks, conjure a duplicate into your hand, then both of them perpetually lose

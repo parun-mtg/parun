@@ -104,6 +104,7 @@ import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -446,14 +447,21 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.TurnsBegun TurnKind.AnyTurn (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"TurnsBegun\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- Lupine Harbingers' "turns you've begun since it was foretold".
+  Spec.it s "TurnsBegunSinceForetold" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"TurnsBegunSinceForetold\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- H.M.S. Bounty's "haven't begun an extra turn this game".
   Spec.it s "ExtraTurnsBegun" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.TurnsBegun TurnKind.ExtraTurn (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ExtraTurnsBegun\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "IsFirstTurnOfGame is nullary" $
     CommonSpec.assertCodec

@@ -21,6 +21,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -130,11 +131,11 @@ data Object = MkObject
     playPermissions :: [ExilePlayPermission.ExilePlayPermission],
     -- | CR 702.170a: the turn this exiled card became plotted; a cast comes later (CR 702.170d).
     plotted :: Maybe Natural.Natural,
-    -- | CR 702.143a: the turn this exiled card was foretold, carried onto the spell (CR 702.143c).
+    -- | CR 702.143a: when this exiled card was foretold, carried onto the spell (CR 702.143c).
     --
     -- Apart from `exiledFaceDown`: a card already exiled face up can become
     -- foretold (CR 702.143d).
-    foretold :: Maybe Natural.Natural,
+    foretold :: Maybe Foretelling.Foretelling,
     -- | CR 702.143d: what a foretell cost an effect gave takes off its mana cost; Nothing for none.
     --
     -- The reduction and not the cost, which Parun.Engine.Cost prices for the

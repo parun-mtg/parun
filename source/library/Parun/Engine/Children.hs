@@ -1067,7 +1067,7 @@ quantityChildren children quantity =
         Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
         Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
-        Quantity.TurnsBegun kind ref -> fmap (Quantity.TurnsBegun kind) (player children ref)
+        Quantity.TurnsBegun kind since ref -> fmap (Quantity.TurnsBegun kind since) (player children ref)
         Quantity.TurnIs _ -> pure quantity
         Quantity.Devotion (Devotion.MkDevotion ref colors) -> fmap (\renamed -> Quantity.Devotion (Devotion.MkDevotion renamed colors)) (player children ref)
         Quantity.PartySize ref -> fmap Quantity.PartySize (player children ref)
@@ -2810,6 +2810,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
+    ForbiddenAct.BecomeDaytime _ -> pure effect
     ForbiddenAct.CommitCrime -> pure effect
     ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->

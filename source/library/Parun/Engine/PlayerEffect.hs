@@ -83,6 +83,7 @@ import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
@@ -1094,6 +1095,11 @@ prohibitsCounters pid kind gs =
 -- CR 726.3 only ALLOW a crowning.
 prohibitsBecomingMonarch :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
+
+-- CR 732.1 / 101.2: can the game not become this? The rule names no player, so
+-- one the effect reaches is enough.
+prohibitsDaytime :: Daytime.Daytime -> GameState.GameState -> Bool
+prohibitsDaytime designation = Foldable.any (Foldable.any ((== PlayerEffect.Cant (ForbiddenAct.BecomeDaytime designation)) . snd) . snd) . applyingEach
 
 -- CR 700.13 / 101.2: is `pid` forbidden from committing a crime?
 prohibitsCrimes :: PlayerId.PlayerId -> GameState.GameState -> Bool
@@ -4695,6 +4701,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False
@@ -4715,6 +4722,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False

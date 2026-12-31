@@ -59,6 +59,7 @@ import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.VotesReceived as VotesReceived
 
 -- | A number that may not be a literal number.
@@ -135,8 +136,8 @@ data Quantity
     PlayedWholePool PlayerRef.PlayerRef
   | -- | CR 102.1: 1 if that player is the active player, else 0.
     IsActivePlayer PlayerRef.PlayerRef
-  | -- | CR 500.7: how many turns of that kind of the game that player has begun.
-    TurnsBegun TurnKind.TurnKind PlayerRef.PlayerRef
+  | -- | CR 500.7: how many turns of that kind that player has begun since then.
+    TurnsBegun TurnKind.TurnKind TurnsSince.TurnsSince PlayerRef.PlayerRef
   | -- | CR 103.8 \/ 500.7: 1 if the turn has that trait (Turn.hasTrait), else 0.
     TurnIs TurnTrait.TurnTrait
   | -- | CR 700.5: that player's devotion to the payload's colours.

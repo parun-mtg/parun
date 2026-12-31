@@ -82,6 +82,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.WhichTurn as WhichTurnType
 import qualified Parun.Types.Zone as ZoneType
 
@@ -147,8 +148,9 @@ codec =
       Arm.payload "IsActivePlayer" PlayerRef.codec Quantity.IsActivePlayer (\x -> case x of Quantity.IsActivePlayer y -> Just y; _ -> Nothing),
       -- CR 500.7's count, flat as Parun.Codec.SkipWindow's whole turns: one tag
       -- per TurnKind.
-      Arm.payload "TurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.AnyTurn) (\x -> case x of Quantity.TurnsBegun TurnKind.AnyTurn y -> Just y; _ -> Nothing),
-      Arm.payload "ExtraTurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.ExtraTurn) (\x -> case x of Quantity.TurnsBegun TurnKind.ExtraTurn y -> Just y; _ -> Nothing),
+      Arm.payload "TurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan) (\x -> case x of Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan y -> Just y; _ -> Nothing),
+      Arm.payload "ExtraTurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan) (\x -> case x of Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan y -> Just y; _ -> Nothing),
+      Arm.payload "TurnsBegunSinceForetold" sinceForetold (\(kind, who) -> Quantity.TurnsBegun kind TurnsSince.BecameForetold who) (\x -> case x of Quantity.TurnsBegun kind TurnsSince.BecameForetold who -> Just (kind, who); _ -> Nothing),
       Arm.nullary "IsFirstTurnOfGame" (Quantity.TurnIs TurnTrait.FirstOfGame),
       Arm.nullary "IsExtraTurn" (Quantity.TurnIs TurnTrait.Extra),
       Arm.payload "PlayerCounters" PlayerCounterTally.codec Quantity.PlayerCounters (\x -> case x of Quantity.PlayerCounters y -> Just y; _ -> Nothing),
@@ -425,8 +427,9 @@ tagOf x = case x of
   Quantity.IsStartingPlayer {} -> "IsStartingPlayer"
   Quantity.PlayedWholePool {} -> "PlayedWholePool"
   Quantity.IsActivePlayer {} -> "IsActivePlayer"
-  Quantity.TurnsBegun TurnKind.AnyTurn _ -> "TurnsBegun"
-  Quantity.TurnsBegun TurnKind.ExtraTurn _ -> "ExtraTurnsBegun"
+  Quantity.TurnsBegun _ TurnsSince.BecameForetold _ -> "TurnsBegunSinceForetold"
+  Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan _ -> "TurnsBegun"
+  Quantity.TurnsBegun TurnKind.ExtraTurn TurnsSince.GameBegan _ -> "ExtraTurnsBegun"
   Quantity.TurnIs TurnTrait.FirstOfGame -> "IsFirstTurnOfGame"
   Quantity.TurnIs TurnTrait.Extra -> "IsExtraTurn"
   Quantity.PlayerCounters {} -> "PlayerCounters"
@@ -513,3 +516,11 @@ projectWasBlocking x = case x of
   Quantity.WasBlocking BlockCompanyType.AnyCompany -> Just Nothing
   Quantity.WasBlocking company -> Just (Just company)
   _ -> Nothing
+
+-- The kind is named only for turns not of every kind.
+sinceForetold :: Codec.Codec (TurnKind.TurnKind, PlayerRefType.PlayerRef)
+sinceForetold =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "kind" TurnKind.AnyTurn Arm.enum fst
+      <*> Fields.required "player" PlayerRef.codec snd

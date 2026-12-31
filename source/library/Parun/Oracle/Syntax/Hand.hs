@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Hand where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -14,6 +15,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Amount
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -28,6 +30,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -48,9 +51,13 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -165,7 +172,7 @@ actions verb who = do
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles, blindly, detained, emptied, partly, disposes, banishes :: Grammar Effect
+      reveals, randomly, described, exiles, blindly, detained, emptied, partly, parading, chosenly, greatest, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
         exposing True $
@@ -173,6 +180,13 @@ actions verb who = do
             (const (Just (revealing (Just Pile.revealedSlot) whole)))
             (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) whole -> Just (); _ -> Nothing)
             (Grammar.word (verb "reveal" "reveals" <> hand))
+      -- "Reveals all cards with mana value 2 or greater in their hand".
+      parading =
+        exposing False $
+          Grammar.embed
+            (revealing (Just Pile.revealedSlot) . hidden scope . Just)
+            (\e -> case e of Effect.Reveal r | ObjectRef.EachCardInHiddenZone c <- Reveal.ref r -> EachCardInHiddenZone.filter c; _ -> Nothing)
+            (Grammar.before (verb "reveal" "reveals" <> "all ") (Grammar.after (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))) (" in " <> hand)))
       -- "It" is one hand, and "that card" one card, where one player shows them.
       alone = case who of
         PlayerRef.Relative relation -> relation == PlayerRelation.You
@@ -204,6 +218,20 @@ actions verb who = do
           (discarding Nothing . cards scope . Just)
           (\e -> case discarded e of Just (ObjectRef.EachCardInHiddenZone c) -> EachCardInHiddenZone.filter c; _ -> Nothing)
           (Grammar.before (verb "discard" "discards" <> "all ") (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
+      -- "Discards a nonland card", of their own choice (CR 701.9b).
+      chosenly =
+        Grammar.embed
+          (discarding Nothing . flip picked HowMany.one)
+          (discarded Monad.>=> (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.filter c); _ -> Nothing))
+          (Grammar.before (verb "discard" "discards") (Grammar.admitting (const (\f -> f /= Filter.And [] && Foldable.notElem most (Noun.conjuncts f))) (Cost.articled Noun.Card)))
+      -- "Discards a card with the greatest mana value among cards in their hand".
+      greatest =
+        Grammar.embed
+          (\f -> discarding Nothing (picked (Noun.conjunction (filter (/= Filter.And []) [f] <> [most])) HowMany.one))
+          (discarded Monad.>=> (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (Noun.conjunction (List.delete most (Noun.conjuncts (ChosenCardInHand.filter c)))); _ -> Nothing))
+          (Grammar.before (verb "discard" "discards") (Grammar.closed (Cost.articled Noun.Card) (" with the greatest mana value among cards in " <> hand)))
+      -- No other a player may take has more.
+      most = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.ManaValue CandidateScope.EveryCandidate)))
       -- CR 701.24a.
       shuffled = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hidden scope Nothing NonEmpty.:| [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}]), ShuffleIntoLibrary.slot = Nothing}
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
@@ -240,6 +268,9 @@ actions verb who = do
         Move.exiling (Reference.forgetting (Grammar.choice [exiles, blindly, emptied])),
         Reference.forgetting detained,
         partly,
+        parading,
+        chosenly,
+        greatest,
         Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
         Reference.forgetting disposes
       ]
@@ -313,7 +344,7 @@ oneOf h =
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
       lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
       described = Grammar.choice [parted (Cost.articled Noun.Card), Scope.rarely (Grammar.after (Cost.articled Noun.Card) " from it")]
-   in lone (if Scope.entire h then described else Grammar.choice [Grammar.exactly "one of them" (Filter.And []), Grammar.exactly "one of those cards" (Filter.And [])])
+   in lone (if Scope.entire h then described else Grammar.choice (fmap (`Grammar.exactly` Filter.And []) ["one of them", "one of those cards", "a card from among those cards"]))
 
 -- | "You choose a nonland card from it. That player discards that card": the
 -- choice and what is done with what is chosen are one instruction. After "you
@@ -471,6 +502,53 @@ purge =
       that = slotted Reference.thatPlayer
    in Reference.forgetting . Grammar.embed make match . Grammar.before "search " $
         Grammar.both (Grammar.both owner (Grammar.both amount (Grammar.after described " and exile them"))) ended
+
+-- | "Search your hand and library for any number of cards with the same name,
+-- exile them, then shuffle", the name being that of a card just exiled.
+weed :: Grammar Effect
+weed =
+  let own s = foldMap (\(slot, several) -> Monad.guard (not several) *> [slot]) (Scope.exiled s)
+      make slot =
+        Effect.Search
+          Search.MkSearch
+            { Search.searcher = Reference.you,
+              Search.owner = Reference.you,
+              Search.zones = Set.fromList [Zone.Library, Zone.Hand],
+              Search.outsideTheGame = False,
+              Search.quantity = Nothing,
+              Search.filter = Filter.Shares Trait.Name (Anchor.Bound Nothing slot),
+              Search.descriptions = Seq.empty,
+              Search.upTo = True,
+              Search.destination = SearchDestination.Exile,
+              Search.counters = Map.empty,
+              Search.under = Nothing,
+              Search.subject = Nothing,
+              Search.slot = Nothing,
+              Search.handSlot = Just fromHandSlot,
+              Search.librarySlot = Nothing,
+              Search.differentIn = Set.empty,
+              Search.exactly = False,
+              Search.andOr = False,
+              Search.portion = Nothing,
+              Search.selection = CardSelection.ByChoice,
+              Search.total = Nothing,
+              Search.sharing = Nothing
+            }
+      match e = case e of
+        Effect.Search x | Filter.Shares Trait.Name (Anchor.Bound Nothing slot) <- Search.filter x, make slot == e -> Just slot
+        _ -> Nothing
+      g = Grammar.word "search your hand and library for any number of cards with the same name, exile them, then shuffle"
+      weeded s = s {Scope.filled = Set.insert fromHandSlot (Scope.filled s), Scope.unread = Set.insert fromHandSlot (Scope.unread s)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            slot <- Attempt.each (own s)
+            fmap (\((), after, rest) -> (make slot, weeded after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s e -> do
+            slot <- foldMap pure (match e)
+            Monad.guard (Foldable.elem slot (own s))
+            fmap (fmap weeded) (Grammar.render g s ())
+        }
 
 -- | "That land", by what the words before said it was: the name it shares (CR
 -- 201.2).

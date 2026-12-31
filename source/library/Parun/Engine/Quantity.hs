@@ -78,6 +78,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Happening as Happening
@@ -149,6 +150,7 @@ import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -534,8 +536,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (Turn.hasTurnRunning gs) pids then 1 else 0)
         -- CR 500.7: of exactly one player.
-        Quantity.TurnsBegun kind ref -> case playersOf ref of
-          Just [pid] -> Just (toInteger (Turn.turnsBegun kind pid gs))
+        --
+        -- CR 702.143c: since the object, a foretold card or the spell one
+        -- became, was foretold.
+        Quantity.TurnsBegun kind since ref -> case playersOf ref of
+          Just [pid] -> case since of
+            TurnsSince.GameBegan -> Just (toInteger (Turn.turnsBegun kind pid gs))
+            TurnsSince.BecameForetold -> do
+              obj <- mOid >>= \oid -> Game.lookupObject oid gs
+              let gone told = toInteger (Turn.turnsBegun kind pid gs) - toInteger (Turn.turnsBegun kind pid gs {GameState.turnsBegun = Foretelling.begun told})
+              Just (maybe 0 gone (Object.foretold obj))
           _ -> Nothing
         Quantity.TurnIs trait -> Just (if Turn.hasTrait trait gs then 1 else 0)
         -- CR 122.1: of exactly one player. A kind the player's map does not

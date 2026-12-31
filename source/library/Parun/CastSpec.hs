@@ -60,6 +60,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Gift as Gift
@@ -1697,7 +1698,7 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         (foretoldId, g2) = S.addExiledCard angel S.alice g1
         gs =
           g2
-            { GameState.objects = Map.adjust (\o -> o {Object.foretold = Just 0}) foretoldId (GameState.objects g2),
+            { GameState.objects = Map.adjust (\o -> o {Object.foretold = Just (Foretelling.MkForetelling 0 Map.empty)}) foretoldId (GameState.objects g2),
               GameState.turn =
                 (GameState.turn g2)
                   { TurnRegisters.phase = Phase.PrecombatMain,

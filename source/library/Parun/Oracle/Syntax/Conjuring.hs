@@ -30,6 +30,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -41,6 +42,7 @@ import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -62,15 +64,18 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneScope as ZoneScope
 
 type Grammar = Reference.Grammar
 
@@ -117,6 +122,45 @@ conjures :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effec
 conjures verb who =
   named . Grammar.embed (conjuring who False) conjured . Grammar.before (verb "conjure" "conjures") $
     Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
+
+-- | "Conjure a duplicate of a random creature card from an opponent's library into
+-- your hand", the card picked first
+-- (docs/decisions/which-opponents-library-clone-crafter-picks-from.md).
+fetches :: Grammar [Effect]
+fetches =
+  let random = SlotName.MkSlotName (Text.pack "random")
+      libraries f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.Opponent), EachCardInHiddenZone.filter = Just f}
+      make f =
+        [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.OneAmong CardSelection.AtRandom (libraries f), BindObjects.slot = random, BindObjects.act = Nothing},
+          conjuring Reference.you False ((Quantity.Literal 1, (ConjureCards.Duplicate (ObjectRef.InSlot random), Conjure.defaultSelection)), ConjureDestination.Hand)
+        ]
+      match es = case es of
+        [Effect.BindObjects b, _] | ObjectRef.OneAmong _ (ObjectRef.EachCardInHiddenZone c) <- BindObjects.objects b -> EachCardInHiddenZone.filter c
+        _ -> Nothing
+      get es = case es of
+        [_, Effect.Conjure c] -> Conjure.slot c
+        _ -> Nothing
+      set slot es = case es of
+        [b, Effect.Conjure c] -> [b, Effect.Conjure c {Conjure.slot = slot}]
+        _ -> es
+   in Reference.filling "conjured" get set (\slot _ -> held slot True [Text.pack "duplicate", Text.pack "card"] False) . Reference.forgetting $
+        Grammar.embed make match (Grammar.before "conjure a duplicate of a random " (Grammar.closed (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " from an opponent's library into your hand"))
+
+-- | "That player drafts a card from ~'s spellbook and reveals it" (CR 701.20a).
+unveils :: Grammar [Effect]
+unveils =
+  let slot = SlotName.MkSlotName (Text.pack "drafted")
+      make (who, cards) =
+        [ case conjuring (PlayerRef.InSlot who) True ((Quantity.Literal 1, (cards, CardSelection.ByChoice)), ConjureDestination.Hand) of
+            Effect.Conjure c -> Effect.Conjure c {Conjure.slot = Just slot}
+            e -> e,
+          Effect.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.InSlot slot, Reveal.slot = Nothing, Reveal.revealer = Nothing}
+        ]
+      match es = case es of
+        [Effect.Conjure c, _] | PlayerRef.InSlot who <- Conjure.conjurer c -> Just (who, Conjure.cards c)
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match $
+        Grammar.both (Grammar.after Reference.thatPlayer " drafts a card from ") (Grammar.after spellbook " and reveals it")
 
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
 -- which is put into its drafter's hand unless they are told to exile it.
