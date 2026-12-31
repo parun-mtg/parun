@@ -616,10 +616,10 @@ describedBy heard named =
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty || Foldable.length (Static.changes x) > 1); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
-      -- Two printed in one paragraph: "This land enters tapped. As it enters,
+      -- The first two printed in one paragraph: "This land enters tapped. As it enters,
       -- choose a color."
       entries = case Face.replacementEffects face of
-        rs@[a, b] | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a <> worded (Ability.Replacing [a, b]) <> worded (Ability.Replacing [b, a])) -> grouped Replacement rs [joints]
+        a : b : more | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a <> worded (Ability.Replacing [a, b]) <> worded (Ability.Replacing [b, a])) -> grouped Replacement [a, b] [joints] <> each Replacement entering more
         rs -> each Replacement entering rs
       together a b = do
         first <- entering a
