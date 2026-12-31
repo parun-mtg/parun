@@ -79,6 +79,7 @@ import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Behold as Behold
@@ -792,6 +793,7 @@ filterChildren children predicate = case predicate of
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
+  Filter.FromPerspective whose@(FilterPerspective.NamedBySource _) f -> fmap (Filter.FromPerspective whose) (nest children f)
   Filter.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n name f) -> Filter.HoldsBoundAtLeast <$> liftA2 (HoldsBound.MkHoldsBound holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttackedBy f -> fmap Filter.IsAttackedBy (nest children f)
@@ -972,6 +974,7 @@ counterKindChildren children kind = case kind of
   CounterKind.Stun -> pure kind
   CounterKind.Level -> pure kind
   CounterKind.Hone -> pure kind
+  CounterKind.BasePowerToughness _ _ -> pure kind
   CounterKind.UnsafePowerToughness _ _ -> pure kind
   CounterKind.Named _ -> pure kind
 
@@ -1080,7 +1083,7 @@ quantityChildren children quantity =
         Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
         Quantity.NamedOutsideTheGame name ref -> fmap (Quantity.NamedOutsideTheGame name) (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
-        Quantity.TurnsBegun kind ref -> fmap (Quantity.TurnsBegun kind) (player children ref)
+        Quantity.TurnsBegun kind since ref -> fmap (Quantity.TurnsBegun kind since) (player children ref)
         Quantity.TurnIs _ -> pure quantity
         Quantity.Devotion (Devotion.MkDevotion ref colors) -> fmap (\renamed -> Quantity.Devotion (Devotion.MkDevotion renamed colors)) (player children ref)
         Quantity.PartySize ref -> fmap Quantity.PartySize (player children ref)
@@ -1549,7 +1552,7 @@ effectChildren c effect = case effect of
   Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref characteristics) -> fmap Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown <$> onObjectRef c ref <*> onFaceDown c characteristics)
   Effect.TurnFaceUp ref -> fmap Effect.TurnFaceUp (onObjectRef c ref)
   Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat removed unblocking) -> fmap (\rewritten -> Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat rewritten unblocking)) (onObjectRef c removed)
-  Effect.BecomesBlocked named -> fmap Effect.BecomesBlocked (onSlot c named)
+  Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked attackers by) -> fmap Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked <$> onObjectRef c attackers <*> traverse (onSlot c) by)
   Effect.BlockAttacker ref -> fmap Effect.BlockAttacker (onObjectRef c ref)
   Effect.ReselectAttack (ReselectAttack.MkReselectAttack creature attacked) ->
     let onReselected reselected = case reselected of
@@ -2300,6 +2303,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Intimidate -> pure keyword_
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
+  Keyword.Tantrum -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
   Keyword.MoreThanMeetsTheEye cost -> fmap Keyword.MoreThanMeetsTheEye (keywordCost c cost)
   Keyword.Protection (Protection.MkProtection quality spares) -> fmap Keyword.Protection (Protection.MkProtection <$> keywordFilter c quality <*> traverse (keywordFilter c) spares)
@@ -2748,6 +2752,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.SetMaximumHandSize limit -> PlayerEffect.SetMaximumHandSize <$> playerQuantity c limit
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
+  PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
@@ -2759,7 +2764,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.CastAsThoughItHadFlash filter_ onlyFirst -> PlayerEffect.CastAsThoughItHadFlash <$> playerFilter c filter_ <*> traverse (onlyFirstChildren c HistoryRead.Casts) onlyFirst
   PlayerEffect.MayPlayAsThoughItHadFlash filter_ -> PlayerEffect.MayPlayAsThoughItHadFlash <$> playerFilter c filter_
   PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant abilities relaxes permanents) ->
-    fmap PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant <$> playerDesignator c abilities <*> pure relaxes <*> playerFilter c permanents)
+    fmap PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant <$> traverse (playerDesignator c) abilities <*> pure relaxes <*> playerFilter c permanents)
   PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes permanents ability) ->
     let -- CR 606.3: a once-per-turn grant is spent off the turn's activations.
         looksBack = case relaxes of
@@ -2830,6 +2835,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
+    ForbiddenAct.BecomeDaytime _ -> pure effect
     ForbiddenAct.CommitCrime -> pure effect
     ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
@@ -4128,6 +4134,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
   SourcePlayer.Owner -> Nothing
+  SourcePlayer.Controller -> Nothing
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities

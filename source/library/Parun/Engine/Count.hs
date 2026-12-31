@@ -799,6 +799,8 @@ aggregate quantityOf evaluated aggregation members =
         Aggregation.Distinct DistinctOf.BasicLandTypes -> toInteger (Set.size (Set.filter Subtype.isBasicLandType (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 205.3i: a creature type on an animated land adds nothing.
         Aggregation.Distinct DistinctOf.NonbasicLandTypes -> toInteger (Set.size (Set.filter (\subtype -> Subtype.isLandType subtype && not (Subtype.isBasicLandType subtype)) (Set.unions (fmap (Filter.subtypes . snd) members))))
+        -- CR 205.3m: a member's creature types add nothing.
+        Aggregation.Distinct DistinctOf.NoncreatureSubtypes -> toInteger (Set.size (Set.filter (not . Subtype.isCreatureType) (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 205.3m: a member's land or other subtypes add nothing.
         Aggregation.Distinct DistinctOf.CreatureTypes -> toInteger (Set.size (Set.filter Subtype.isCreatureType (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 202.3a: a member with no mana cost still has mana value 0.
@@ -809,7 +811,6 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 205.3j: a member's creature or other subtypes add nothing.
         Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> toInteger (Set.size (Set.filter Subtype.isPlaneswalkerType (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 122.1: a kind no member holds a counter of adds nothing.
-        Aggregation.Distinct DistinctOf.Subtypes -> toInteger (Set.size (Set.unions (fmap (Filter.subtypes . snd) members)))
         Aggregation.Distinct DistinctOf.Supertypes -> toInteger (Set.size (Set.unions (fmap (Filter.supertypes . snd) members)))
         Aggregation.Distinct DistinctOf.CounterKinds -> toInteger (Set.size (Set.unions (fmap (Map.keysSet . Map.filter (> 0) . Filter.counters . snd) members)))
         -- CR 201.2b counts names, not members: a Room with both doors unlocked
@@ -2325,12 +2326,23 @@ characteristicsHaveAbility activated pc trait = case trait of
   Nothing -> characteristicsHaveAnyAbility activated pc
   Just (AbilityTrait.IsNamed name) -> characteristicsHaveNamedAbility name pc
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
+  Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =
   not (Foldable.null activated)
     || not (Map.null (PC.keywords pc))
     || not (Foldable.null (PC.lentKeywords pc))
+    || not (Foldable.null (PC.enchant pc))
+    || characteristicsHaveNonkeywordAbility pc
+
+-- CR 702.1: does a projection have an ability no keyword names? CR 305.6's
+-- intrinsic mana ability is one; enchant (CR 702.5a) and an activated ability a
+-- keyword adds rules to (CR 702.177a) are not.
+characteristicsHaveNonkeywordAbility :: PC.ProjectedCharacteristics -> Bool
+characteristicsHaveNonkeywordAbility pc =
+  Foldable.any (Maybe.isNothing . ActivatedAbility.keyword) (PC.activatedAbilities pc)
+    || (Foldable.any Subtype.isBasicLandType (PC.subtypes pc) && not (Set.member AbilityKind.ManaAbility (PC.lostAbilities pc)))
     || Maybe.isJust (PC.characteristicPT pc)
     || Maybe.isJust (PC.characteristicColors pc)
     || not (Foldable.null (PC.triggeredAbilities pc))
@@ -2343,7 +2355,6 @@ characteristicsHaveAnyAbility activated pc =
     || not (Foldable.null (PC.grantedCostReductions pc))
     || not (Foldable.null (PC.grantedAlternativeCosts pc))
     || not (Foldable.null (PC.grantedSpendManaAsThough pc))
-    || not (Foldable.null (PC.enchant pc))
     || not (Foldable.null (PC.castingPermissions pc))
     || PC.counterability pc /= Counterability.Counterable
     || PC.copyability pc /= Copyability.Copyable

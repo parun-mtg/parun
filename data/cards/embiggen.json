@@ -68,19 +68,41 @@
                                     }
                                   },
                                   "right": {
-                                    "type": "Count",
+                                    "type": "Plus",
                                     "value": {
-                                      "aggregation": {
-                                        "type": "Distinct",
-                                        "value": "Subtypes"
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "CreatureTypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
                                       },
-                                      "filter": {
-                                        "type": "And",
-                                        "value": []
-                                      },
-                                      "scope": {
-                                        "type": "OverBound",
-                                        "value": "target"
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "NoncreatureSubtypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
                                       }
                                     }
                                   }
@@ -129,19 +151,41 @@
                                     }
                                   },
                                   "right": {
-                                    "type": "Count",
+                                    "type": "Plus",
                                     "value": {
-                                      "aggregation": {
-                                        "type": "Distinct",
-                                        "value": "Subtypes"
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "CreatureTypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
                                       },
-                                      "filter": {
-                                        "type": "And",
-                                        "value": []
-                                      },
-                                      "scope": {
-                                        "type": "OverBound",
-                                        "value": "target"
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "NoncreatureSubtypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
                                       }
                                     }
                                   }

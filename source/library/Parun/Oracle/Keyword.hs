@@ -192,6 +192,7 @@ printed self keyword = case keyword of
   Keyword.Intimidate -> [Text.pack "Intimidate"]
   Keyword.Landwalk f -> landwalk self f
   Keyword.Lifelink -> [Text.pack "Lifelink"]
+  Keyword.Tantrum -> [Text.pack "Tantrum"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
   Keyword.MoreThanMeetsTheEye c -> Cost.keyworded self (keywordWord self) (Text.pack "More Than Meets the Eye") c
   Keyword.Protection p -> case Protection.spares p of
@@ -626,6 +627,7 @@ standalone =
     Keyword.Indestructible,
     Keyword.Intimidate,
     Keyword.Lifelink,
+    Keyword.Tantrum,
     Keyword.LivingMetal,
     Keyword.Reach,
     Keyword.Shroud,

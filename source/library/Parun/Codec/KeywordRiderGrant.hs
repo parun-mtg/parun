@@ -14,6 +14,6 @@ codec :: Codec.Codec KeywordRiderGrant.KeywordRiderGrant
 codec =
   Fields.object $
     KeywordRiderGrant.MkKeywordRiderGrant
-      <$> Fields.required "abilities" (KeywordDesignator.codec Keyword.codec) KeywordRiderGrant.abilities
+      <$> Fields.optional "abilities" (KeywordDesignator.codec Keyword.codec) KeywordRiderGrant.abilities
       <*> Fields.required "relaxes" RiderClause.codec KeywordRiderGrant.relaxes
       <*> Fields.required "permanents" (Filter.codec Keyword.codec) KeywordRiderGrant.permanents

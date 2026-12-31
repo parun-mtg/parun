@@ -69,6 +69,7 @@ import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
@@ -1680,9 +1681,6 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 --
 -- Not implemented: choosing a die or coin another player threw at the same time
 -- as a throw further out (#16700).
---
--- Not implemented: choosing a Die creature while a modifier of its reroll is
--- being paid for, when Scratch.throwing doesn't hold it (#16596).
 rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
@@ -2056,18 +2054,17 @@ removeFromCombat resolution (RemoveFromCombat.MkRemoveFromCombat ref unblocking)
           Unblocking.SoleBlockedUnblocked -> Combat.removeUnblocking
      in Foldable.foldr remove gs (Slots.objectRefObjects resolution gs ref)
 
-becomesBlocked :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
-becomesBlocked legal slot =
-  State.modify' $ \gs ->
-    case Slots.legalOne slot legal of
-      Just recipient -> case Recipient.objectOf recipient of
-        Nothing -> gs -- a player recipient is not in combat
-        -- CR 509.1h: through Combat.becomeBlocked, which owns every write of
-        -- the blocked status and carries CR 509.3c's event. No creature blocks,
-        -- so there is nothing to ask.
-        Just target -> Combat.becomeBlocked target gs
-      -- CR 608.2b.
-      _ -> gs
+-- CR 509.1h: `attackers` become blocked as one event, by `by` or by nothing.
+becomesBlocked :: Resolution.Resolution -> BecomesBlocked.BecomesBlocked -> Game.Type.Game ()
+becomesBlocked resolution (BecomesBlocked.MkBecomesBlocked attackers by) = do
+  gs <- State.get
+  let named = Slots.objectRefObjects resolution gs attackers
+  case by of
+    -- Through Combat.becomeBlocked, which carries CR 509.3c's event. No creature
+    -- blocks, so there is nothing to ask.
+    Nothing -> Event.simultaneously (Foldable.traverse_ (State.modify' . Combat.becomeBlocked) named)
+    -- CR 608.2b.
+    Just slot -> Foldable.for_ (Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf) (\oid -> Combat.becomeBlockedBy oid named)
 
 -- CR 509.3a's effect road for each named creature, the resolving controller
 -- choosing. Combat.blockAttacker owns the choice and the events.

@@ -345,11 +345,12 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- The zone set of every search a face authors (CR 701.23a). A wildcard rather
 -- than one arm per effect, as storedPlayerScope takes: Parun.Types.Effect is the
--- open half's alphabet, and a new opcode is not a new search.
+-- open half's alphabet, and a new opcode is not a new search. One among cards
+-- outside the game alone, no zone (CR 400.11), is left out.
 searchZoneSets :: CardSpec.Surveyed -> [Set.Set Zone.Zone]
 searchZoneSets =
   let zonesOf effect = case effect of
-        Effect.Search search -> Just (Search.zones search)
+        Effect.Search search | not (Search.outsideTheGame search && Set.null (Search.zones search)) -> Just (Search.zones search)
         _ -> Nothing
    in Maybe.mapMaybe zonesOf . CardSpec.surveyedResolutionEffects
 
@@ -3500,6 +3501,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Harness the Storm", 1), -- its trigger's target slot
         ("Herald of Vengeance", 1), -- its destruction's ObjectRef, against last turn's sources of damage
         ("Bifurcate", 1), -- its search's filter
+        ("Grizzled Huntmaster", 1), -- its search's filter, against the card it exiled
+        ("Unexpected Conversion", 1), -- its search's filter, against the card it exiled
         ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
         ("March of Burgeoning Life", 1), -- its search's filter
         ("Hour of Glory", 1), -- its hand sweep's filter
@@ -4094,7 +4097,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       pool
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
-      [ ("Betor, Ancestor's Voice", 1),
+      [ ("Angel of Eternal Dawn", 1),
+        ("Betor, Ancestor's Voice", 1),
         ("Hammerhead Tyrant", 1),
         ("Lazotep Quarry", 1),
         ("Jet Collector", 1),
@@ -4290,6 +4294,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Culling Scales", 1), -- a target slot
             ("Desecrator Hag", 1), -- a ChosenCardInGraveyard
             ("Draconic Fealty", 1), -- a ChosenCardInHand
+            ("Citystalker Connoisseur", 1), -- a ChosenCardInHand
             ("Drop of Honey", 1),
             ("End of the Hunt", 1),
             ("Extract a Confession", 1),

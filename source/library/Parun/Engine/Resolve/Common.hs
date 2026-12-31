@@ -2270,9 +2270,9 @@ freezeCounters viewOf context gs resolving source =
 -- naming then. A PlayerRef naming no one seat is left standing and names
 -- nobody.
 --
--- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger,
--- its "may" and either-or askers and its effects' player and object
--- references, or one around a choice or a random pick (CR 608.2d), left
+-- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger, a
+-- granted ability's "may" and either-or askers and its effects' player and
+-- object references, or one around a choice or a random pick (CR 608.2d), left
 -- standing too; Parun.FilterPositionLintSpec's AtGrant sweep keeps both out of
 -- card data.
 bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> (ObjectRef.ObjectRef -> [ObjectId.ObjectId]) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
@@ -4945,22 +4945,23 @@ changeLifeByDelta settle pid delta =
 -- CR 400.11b: where a card a search found outside the game arrives, and whether
 -- it is shown (CR 701.23e), for a destination that can take one. Nothing for
 -- the rest, which then offers nothing out there: only Invasion of Arcavios and
--- Turtles Forever search outside the game (MTGJSON, 2026-08-23); a search
--- sending a card from out there onto the battlefield would refute it.
+-- Turtles Forever search outside the game, and Grizzled Huntmaster chooses there
+-- (MTGJSON, 2026-12-28); a search sending a card from out there onto the
+-- battlefield would refute it.
 --
 -- Just Nothing arrives nowhere: CR 400.11 keeps the card out there until a
--- later clause brings it in (Event.holdFound).
+-- later clause brings it in, if one does (Event.holdFound).
 outsideArrival :: SearchDestination.SearchDestination -> Maybe (Maybe OutsideDestination.OutsideDestination, Bool)
 outsideArrival destination = case destination of
   SearchDestination.RevealThenHand -> Just (Just OutsideDestination.Hand, True)
   SearchDestination.Hand -> Just (Just OutsideDestination.Hand, False)
   SearchDestination.Reveal -> Just (Nothing, True)
+  SearchDestination.Stay -> Just (Nothing, False)
   SearchDestination.Battlefield -> Nothing
   SearchDestination.BattlefieldTapped -> Nothing
   SearchDestination.Exile -> Nothing
   SearchDestination.BattlefieldAttachedOrHand -> Nothing
   SearchDestination.BattlefieldAttached -> Nothing
-  SearchDestination.Stay -> Nothing
   SearchDestination.RevealThenTop -> Nothing
   SearchDestination.Top {} -> Nothing
 

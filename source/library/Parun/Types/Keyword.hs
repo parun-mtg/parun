@@ -92,6 +92,8 @@ data Keyword
   | Trample -- 702.19
   | -- | 702.19c: trample over planeswalkers, a second tier to CR 702.19b's gate.
     TrampleOverPlaneswalkers
+  | -- | Tantrum (Toddler's Rage): trample's CR 702.19b division, for a blocking creature.
+    Tantrum
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)

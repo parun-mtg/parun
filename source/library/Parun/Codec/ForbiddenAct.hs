@@ -3,6 +3,7 @@
 module Parun.Codec.ForbiddenAct where
 
 import qualified Parun.Codec.AbilityKind as AbilityKind
+import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Codec.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Codec.LifeLossCause as LifeLossCause
@@ -33,6 +34,7 @@ codec =
           Arm.payload "MoreThanEachTurn" limit (uncurry ForbiddenAct.MoreThanEachTurn) (\x -> case x of ForbiddenAct.MoreThanEachTurn y z -> Just (y, z); _ -> Nothing),
           Arm.payload "PayToCastOrActivate" payment (uncurry ForbiddenAct.PayToCastOrActivate) (\x -> case x of ForbiddenAct.PayToCastOrActivate y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
+          Arm.payload "BecomeDaytime" Daytime.codec ForbiddenAct.BecomeDaytime (\x -> case x of ForbiddenAct.BecomeDaytime y -> Just y; _ -> Nothing),
           Arm.nullary "CommitCrime" ForbiddenAct.CommitCrime,
           Arm.payload "CausedTo" ForbiddenCausing.codec ForbiddenAct.CausedTo (\x -> case x of ForbiddenAct.CausedTo y -> Just y; _ -> Nothing),
           Arm.payload "BlockWithMoreThan" Common.natural ForbiddenAct.BlockWithMoreThan (\x -> case x of ForbiddenAct.BlockWithMoreThan y -> Just y; _ -> Nothing)
@@ -45,6 +47,7 @@ tagOf x = case x of
   ForbiddenAct.MoreThanEachTurn {} -> "MoreThanEachTurn"
   ForbiddenAct.PayToCastOrActivate {} -> "PayToCastOrActivate"
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"
+  ForbiddenAct.BecomeDaytime {} -> "BecomeDaytime"
   ForbiddenAct.CommitCrime -> "CommitCrime"
   ForbiddenAct.CausedTo {} -> "CausedTo"
   ForbiddenAct.BlockWithMoreThan {} -> "BlockWithMoreThan"

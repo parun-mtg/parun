@@ -50,6 +50,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve as Resolve
+import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Target as Target
@@ -2201,9 +2202,15 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- projection hands it over: its granter baked in (Projection.bakeGranter), so
   -- Trusty Boomerang's name for its granter is no slot read, and named for it
   -- (Projection.namedForGranter), so Archery Training's read is bound. Any two
-  -- ids serve, as a lend.
+  -- ids serve, as a lend. So are its AtGrant references (Common.bakeAtGrant),
+  -- so the card Pyromancy 101 exiled is no slot read either.
   Spec.it s "every slot an activated ability reads is bound for its activation, and every slot it declares is read" $ do
-    let baked ability = (Projection.namedForGranter (ObjectId.MkObjectId 0) (ObjectId.MkObjectId 1) ability) {ActivatedAbility.modal = Projection.bakeGranter (ObjectId.MkObjectId 0) (ActivatedAbility.modal ability)}
+    let baked granted =
+          let ability = settled granted
+           in (Projection.namedForGranter (ObjectId.MkObjectId 0) (ObjectId.MkObjectId 1) ability) {ActivatedAbility.modal = Projection.bakeGranter (ObjectId.MkObjectId 0) (ActivatedAbility.modal ability)}
+        settled ability = case Common.bakeAtGrant (const Nothing) (const []) (Modification.GainAbility (GrantedAbility.Activated ability)) of
+          Modification.GainAbility (GrantedAbility.Activated bakedAbility) -> bakedAbility
+          _ -> ability
         -- Each ability beside the face whose delayed abilities it can arm.
         faceAbilities face = fmap ((,) face) (Face.activatedAbilities (CardSpec.ownFace face) <> fmap baked (CardSpec.grantedActivatedAbilities face))
         -- Over withMinted, each ability against what its own activation binds:
@@ -2291,12 +2298,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           pure (slot, Referent.slotReferredTo (Face.delayedAbilities face) arm ability slot)
         reads_ = Foldable.concatMap (\(p, faces) -> fmap ((,) (S.nameOf (Printing.card p))) (Foldable.concatMap (Foldable.concatMap (armedBy . CardSpec.surveyedFace) . CardSpec.withMinted) faces)) pool
     Spec.assertBool s (Foldable.any (snd . snd) reads_) "the pool has a delayed ability reading a slot"
-    -- Three that only quote "that many" (Aurora Shifter), "it" (Cherished
-    -- Hatchling) or "this creature" (Merry Bards' Young Hero), in an ability
-    -- they give, and one that conjures a card with abilities of its own
+    -- Those that only quote "that many" (Aurora Shifter), "it" (Bloodrage Alpha,
+    -- Cherished Hatchling) or "this creature" (Merry Bards' Young Hero), in an
+    -- ability they give, and one that conjures a card with abilities of its own
     -- (Euru's Chitterspitter): another object's words.
     let quoting name slot = (CardName.MkCardName (Text.pack name), slot)
-    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Aurora Shifter" Binding.eventAmount, quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
+    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Aurora Shifter" Binding.eventAmount, quoting "Bloodrage Alpha" Binding.triggerSource, quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
@@ -2349,7 +2356,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any takesSeveral modals) "the pool has a slot that takes more than one target"
     Spec.assertEqWith s "no multi-target slot is read one at a time" (fmap fst (filter (modalCountsOffend . snd) modals)) []
   -- The rejecting direction, which the sweep above cannot show: a mode whose slot
-  -- takes two targets and whose only reader is Effect.BecomesBlocked, a bare SlotName.
+  -- takes two targets and whose only reader is Effect.BecomeProtector, a bare SlotName.
   Spec.it s "the lint itself catches a multi-target slot read one at a time" $ do
     let slot = SlotName.MkSlotName (Text.pack "creature")
         modeReading targetSlot readers =
@@ -2374,7 +2381,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             )
     Spec.assertBool
       s
-      (modalCountsOffend (modeWith two (Effect.BecomesBlocked slot)))
+      (modalCountsOffend (modeWith two (Effect.BecomeProtector slot)))
       "a two-target slot read as one object offends"
     Spec.assertBool
       s
@@ -2382,7 +2389,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and the same slot read through an ObjectRef does not"
     Spec.assertBool
       s
-      (not (modalCountsOffend (modeWith (TargetSlot.required Pool.Creatures Nothing) (Effect.BecomesBlocked slot))))
+      (not (modalCountsOffend (modeWith (TargetSlot.required Pool.Creatures Nothing) (Effect.BecomeProtector slot))))
       "nor does a one-target slot read as one object"
     -- An effect's own FILTER over the same two-target slot, the pair differing
     -- in the atom alone: IsBound takes the whole set the slot names
@@ -2404,7 +2411,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- players" the sweep above walks.
     Spec.assertBool
       s
-      (modalCountsOffend (modeWith (TargetSlot.anyNumber Pool.Creatures Nothing) (Effect.BecomesBlocked slot)))
+      (modalCountsOffend (modeWith (TargetSlot.anyNumber Pool.Creatures Nothing) (Effect.BecomeProtector slot)))
       "an unbounded slot read as one object offends too"
     -- The OTHER slot-naming arm of a number, on the offending board's own slot:
     -- an amount read is no arity claim, so the two-target slot is legal beside
@@ -2436,7 +2443,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and one number reading the slot both ways offends"
     Spec.assertBool
       s
-      (modalCountsOffend (modeReading two [amountReader, Effect.BecomesBlocked slot]))
+      (modalCountsOffend (modeReading two [amountReader, Effect.BecomeProtector slot]))
       "as does an object read beside an amount read of the same slot"
   -- CR 701.21a / 702.122a: the pay arm binds Binding.sacrificedPermanent for a
   -- total-power sacrifice and Binding.tappedForTotalPower for a tap, never

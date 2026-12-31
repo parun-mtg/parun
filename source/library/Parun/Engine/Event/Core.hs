@@ -3299,7 +3299,12 @@ resolveLifeGainSpent settle spent cause pid n =
         then pure 0
         else do
           outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
-          pure (maybe 0 snd (outcome >>= Replacement.asLifeGain))
+          settled <- State.get
+          -- You Compleat Me's ruling: no life above the maximum is gained. Last,
+          -- so no replacement raises a gain past it.
+          let total = maybe 0 Player.life (Map.lookup pid (GameState.players settled))
+              room = fmap (\most -> Integer.toNaturalSaturating (toInteger most - total)) (PlayerEffect.maximumLifeTotal pid settled)
+          pure (maybe id min room (maybe 0 snd (outcome >>= Replacement.asLifeGain)))
 
 -- CR 705.1's flips, one for each of `calls`, made at once by one player, each
 -- beside the object or player it is for. The one road every flip in the engine

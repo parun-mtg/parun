@@ -432,6 +432,10 @@ counterWord named kind =
         CounterKind.Stun -> [Text.pack "stun"]
         CounterKind.Level -> [Text.pack "level"]
         CounterKind.Hone -> [Text.pack "hone"]
+        CounterKind.BasePowerToughness p t -> case (p, t) of
+          (Just n, Nothing) -> [Text.pack ("base power " <> show n)]
+          (Nothing, Just n) -> [Text.pack ("base toughness " <> show n)]
+          _ -> []
 
 -- | A player counter's kind as the word before "counter": "poison" (CR 122.1).
 playerCounterWord :: PlayerCounterKind.PlayerCounterKind -> Text.Text
