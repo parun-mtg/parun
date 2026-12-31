@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -264,7 +265,16 @@ recovered final =
 fromHand :: Grammar Taken
 fromHand =
   let chosen (n, f) = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
-      held n = Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing) (Grammar.after (picked n) " from your hand")
+      held n = Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing) (besides n)
+      -- "A creature card from your hand that shares a creature type with ...". What
+      -- comes before is read once, whether or not that follows.
+      besides n =
+        let make ((k, f), g) = (k, maybe f (\also -> Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> [also])) g)
+            apart (k, f) = case List.partition (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts f) of
+              ([g], fs) -> [((k, Noun.conjunction fs), Just g)]
+              _ -> []
+            words_ = Grammar.both (Grammar.after (picked n) " from your hand") (Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Scope.rarely (Grammar.choice [Noun.akin n, Grammar.before " " PhraseBook.descriptions]))])
+         in (Grammar.partial (Just . make) (const Nothing) words_) {Grammar.render = \s x -> Foldable.concatMap (Grammar.render words_ s) ((x, Nothing) : apart x)}
       -- "Put ~ from your hand onto the battlefield", of an ability that functions there.
       itself = taking Oracle.Filter.Singular True (Just Zone.Hand) (Reference.inSlot (Grammar.after Reference.source " from your hand"))
    in Reference.forgetting (Grammar.choice (itself : fmap (\n -> taking n True Nothing (held n)) numbers))

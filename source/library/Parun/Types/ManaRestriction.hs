@@ -3,6 +3,7 @@
 module Parun.Types.ManaRestriction where
 
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -41,7 +42,9 @@ data ManaRestriction = MkManaRestriction
     -- | CR 106.6 / 107.4b: the mana may pay a cost's generic mana.
     paysGeneric :: Bool,
     -- | CR 106.6: the mana may also pay any cost containing one of these symbols.
-    paysCostsContaining :: Set.Set ManaSymbolKind.ManaSymbolKind
+    paysCostsContaining :: Set.Set ManaSymbolKind.ManaSymbolKind,
+    -- | CR 601.2i: `casts` admits only the nth spell its caster casts in the turn, whatever the others.
+    nthCast :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
@@ -59,7 +62,8 @@ none =
       foretells = Nothing,
       prohibits = False,
       paysGeneric = True,
-      paysCostsContaining = Set.empty
+      paysCostsContaining = Set.empty,
+      nthCast = Nothing
     }
 
 -- | CR 106.6: only casts that match this filter.

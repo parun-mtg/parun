@@ -541,7 +541,7 @@ statics quotation =
       -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
       contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (trailed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, wounded, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, wounded, outmatched, confined, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -994,8 +994,13 @@ qualifiedHost quotation =
       saidOf :: (Noun.Conjunct -> Noun.Conjunct -> [Either Modification Rule] -> a) -> (a -> Maybe (Affected.Affected, [Either Modification Rule])) -> Grammar a -> Grammar (Affected.Affected, [Either Modification Rule])
       saidOf arrange make g = (Grammar.partial make (const Nothing) g) {Grammar.render = \s (who, ms) -> halves who >>= \(f, h) -> Grammar.render g s (arrange f h ms)}
       before_ g_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both host g_))) (Grammar.choice [Grammar.before ", it " said, Grammar.before ", it's " (being quotation number)]))
-      after_ = saidOf (\f g ms -> ((f, ms), g)) (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
-   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " after_]), before_ equipped]
+      after_ g_ = saidOf (\f g ms -> ((f, ms), g)) (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Grammar.both (Grammar.after host " ") said) g_)
+      -- "Unless it shares a color with ...".
+      unlike = Grammar.before " unless it " (Grammar.partial negated negated (Noun.akinAs "shares " "doesn't share "))
+      negated f = Just (case f of Filter.Not g -> g; _ -> Filter.Not f)
+      -- Asked first, since what is said of the host has many wordings.
+      sharing = Grammar.admitting (const (\(who, _) -> case who of Affected.Matching f -> Foldable.any (Maybe.isJust . Noun.likenessOf) (Noun.conjuncts f); _ -> False))
+   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " (after_ (Grammar.before " as long as it's " quality))]), Grammar.mentioning " unless it " (sharing (after_ unlike)), before_ equipped]
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
@@ -1034,6 +1039,15 @@ outmatched =
           [ Grammar.both (Grammar.after weaker " can't block ") (Grammar.choice [Grammar.exactly "it" Filter.IsSource, others]),
             Grammar.both (Grammar.after (Grammar.admitting (const (not . whose)) creatures) " can't block ") others
           ]
+
+-- | "~ can be attached only to a creature with power 3 or greater" (CR 301.5c).
+confined :: Grammar (Affected.Affected, [Either Modification Rule])
+confined =
+  let make f = (Affected.Matching (Filter.Not f), [Right (CantBeAttached Filter.IsSource)])
+      match (who, _) = case who of
+        Affected.Matching (Filter.Not f) -> Just f
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before (Reference.self <> " can be attached only to ") (Syntax.Cost.articled Noun.Permanent))
 
 -- | Creatures whose power compares so with the source's.
 outpowered :: Comparison.Comparison -> Noun.Conjunct

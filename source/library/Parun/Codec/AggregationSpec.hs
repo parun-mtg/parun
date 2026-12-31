@@ -2,6 +2,7 @@
 
 module Parun.Codec.AggregationSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Aggregation as Aggregation
 import qualified Parun.JsonCodec.Common as Common
@@ -9,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Trait as Trait
 
 -- Instantiated at Integer, the simplest element codec available: Aggregation is
@@ -40,6 +42,12 @@ spec s = Spec.describe s "Parun.Codec.Aggregation" $ do
       (Aggregation.codec Common.integer)
       Aggregation.DistinctNames
       " {\"type\":\"DistinctNames\"} "
+  Spec.it s "OneOfEach" $
+    CommonSpec.assertCodec
+      s
+      (Aggregation.codec Common.integer)
+      (Aggregation.OneOfEach (Set.fromList [Subtype.Crab, Subtype.Whale]))
+      " {\"type\":\"OneOfEach\",\"value\":[\"Crab\",\"Whale\"]} "
   Spec.it s "Greatest" $
     CommonSpec.assertCodec
       s
