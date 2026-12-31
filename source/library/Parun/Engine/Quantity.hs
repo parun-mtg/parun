@@ -1503,11 +1503,14 @@ bakePlayerRef players objects ref = case ref of
 -- | The game-long tally a Quantity.Recorded names, off one player. Commander
 -- casts sum every commander's (Commander's Insignia's ruling for a partner
 -- pair); a cast in progress is not among them, Cast recording it only after CR
--- 601.2f has priced it.
+-- 601.2f has priced it. The tax is {2} for each cast of the commander cast the
+-- most (CR 903.8), whatever was paid instead
+-- (docs/decisions/what-commander-tax-a-commander-paid-for-another-way-has.md).
 recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
 recordOf record p = toInteger $ case record of
   PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
+  PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR

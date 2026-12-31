@@ -22,6 +22,18 @@ spec s = Spec.describe s "Parun.Codec.ExtraPhase" $ do
       ExtraPhase.codec
       ExtraPhase.ExtraUpkeep
       " \"ExtraUpkeep\" "
+  Spec.it s "ExtraUntap (Untap, Upkeep, Draw)" $
+    CommonSpec.assertCodec
+      s
+      ExtraPhase.codec
+      ExtraPhase.ExtraUntap
+      " \"ExtraUntap\" "
+  Spec.it s "ExtraDraw (Untap, Upkeep, Draw)" $
+    CommonSpec.assertCodec
+      s
+      ExtraPhase.codec
+      ExtraPhase.ExtraDraw
+      " \"ExtraDraw\" "
   Spec.it s "ExtraCombat" $
     CommonSpec.assertCodec
       s
