@@ -695,6 +695,7 @@ standing ofSource sourceStatus =
           Grammar.partial (const (Just (Comparing.least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == Comparing.least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
           -- CR 103.1.
           Grammar.choice (fmap (\verb -> Grammar.exactly ("you " <> verb <> " the starting player") (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0)) ["weren't", "aren't"]),
+          Grammar.exactly "you were the starting player" (Comparing.least 1 (Quantity.IsStartingPlayer Reference.you)),
           Grammar.embed
             (\slot -> Comparing.compares (Quantity.IsActivePlayer (PlayerRef.InSlot slot)) Comparison.Exactly 0)
             (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.InSlot slot)) _ _) -> Just slot; _ -> Nothing)
