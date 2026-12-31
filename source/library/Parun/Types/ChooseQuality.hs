@@ -22,7 +22,7 @@ data ChooseQuality = MkChooseQuality
     -- first or Distinct; a Distinct word in secret; or a number in the
     -- open. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser,
-    -- | CR 205.3m: confines a subtype choice to those the objects in a slot have.
+    -- | CR 205.3m / 105.2: confines a choice of subtype or colours to those a slot's objects have.
     --
     -- Unprinted: beside any other quality. Parun.Codec.ChooseQuality refuses it.
     among :: Maybe SubtypesHeld.SubtypesHeld

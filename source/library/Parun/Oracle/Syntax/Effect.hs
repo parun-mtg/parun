@@ -375,6 +375,7 @@ commands mood =
     Grammar.only Hand.weed,
     Conjuring.fetches,
     Conjuring.unveils,
+    Conjuring.stocks,
     Conjuring.crests,
     Casting.readied,
     Grammar.only Choosing.mana,

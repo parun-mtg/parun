@@ -395,7 +395,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                 ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand (Resolution.controller resolution))
                 -- Gathered in the order written, before anything moves, so the
                 -- members move as ONE batch (CR 608.2f).
-                ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse gather (NonEmpty.toList refs))
+                ObjectRef.AllOf refs -> Common.allOf gather resolution refs
                 -- Swept or asked ONCE off the pre-move state (CR 608.2c,
                 -- 608.2f). Only a slot read needing fromAmongMembers' single
                 -- binding belongs in an arm above.

@@ -94,6 +94,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseNumber as ChooseNumber
@@ -533,17 +534,26 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
 chooseQuality :: Resolution.Resolution -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
 chooseQuality resolution choice = do
   gs <- State.get
+  let heldBy :: (Ord a) => SubtypesHeld.SubtypesHeld -> (Filter.View -> Set.Set a) -> Game.Type.Game (Set.Set a)
+      heldBy held traits = do
+        members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) (SubtypesHeld.slot held)
+        let tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . traits) (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members))
+        -- A tie is the chooser's to break
+        -- (docs/decisions/who-breaks-a-tie-for-the-most-prevalent-creature-type.md).
+        pure (Map.keysSet (if SubtypesHeld.mostCommon held then Map.filter (== Foldable.foldl' max 0 tally) tally else tally))
   -- CR 205.3m / 608.2h: a slot confines the offer to the family's subtypes its
-  -- objects have; where they have none there is nothing to choose (CR 609.3).
+  -- objects have, or to the colours they are; where they have none there is
+  -- nothing to choose (CR 609.3).
   confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
     (Just held, ChosenQuality.Subtype subtypes) -> do
-      members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) (SubtypesHeld.slot held)
       let offered subtype = Subtype.Engine.inFamily (SubtypeChoice.family subtypes) subtype && maybe True (Foldable.elem subtype) (SubtypeChoice.among subtypes)
-          tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . Set.filter offered . Filter.subtypes) (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members))
-          -- A tie is the chooser's to break
-          -- (docs/decisions/who-breaks-a-tie-for-the-most-prevalent-creature-type.md).
-          had = Map.keysSet (if SubtypesHeld.mostCommon held then Map.filter (== Foldable.foldl' max 0 tally) tally else tally)
+      had <- heldBy held (Set.filter offered . Filter.subtypes)
       pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
+    (Just held, ChosenQuality.Colors range colorless among selection) -> do
+      had <- heldBy held (maybe id (Set.intersection . Set.fromList . NonEmpty.toList) among . Filter.colors)
+      let atMost = min (Natural.length had)
+          fitting = ChooseBetween.MkChooseBetween (atMost (ChooseBetween.least range)) (atMost (ChooseBetween.most range))
+      pure (fmap (\offers -> ChosenQuality.Colors fitting colorless (Just offers) selection) (NonEmpty.nonEmpty (Set.toList had)))
     (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)
       seats ref = Common.apnapDecidersOf ref resolution gs

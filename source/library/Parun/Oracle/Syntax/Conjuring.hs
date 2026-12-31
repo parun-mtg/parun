@@ -172,6 +172,22 @@ fetches =
    in Reference.filling "conjured" get set (\slot _ -> held slot True [Text.pack "duplicate", Text.pack "card"] False) . Reference.forgetting $
         Grammar.embed make match (Grammar.before "conjure a duplicate of a random " (Grammar.closed (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " from an opponent's library into your hand"))
 
+-- | "Conjure ~'s spellbook into your library twice, then shuffle": every card of
+-- it, two of each, as one action (CR 608.2f).
+stocks :: Grammar [Effect]
+stocks =
+  let make cards =
+        [ case conjuring Reference.you False ((Quantity.Literal (titled cards), (cards, CardSelection.ByChoice)), ConjureDestination.Library Nothing) of
+            Effect.Conjure c -> Effect.Conjure c {Conjure.also = [ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.quantity c, ConjurePart.cards = cards}]}
+            e -> e,
+          Effect.Shuffle Reference.you
+        ]
+      match es = case es of
+        [Effect.Conjure c, _] -> Just (Conjure.cards c)
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match $
+        Grammar.before "conjure " (Grammar.after spellbook " into your library twice, then shuffle")
+
 -- | "That player drafts a card from ~'s spellbook and reveals it" (CR 701.20a).
 unveils :: Grammar [Effect]
 unveils =
@@ -397,8 +413,10 @@ foremost e = case e of
 -- | "A duplicate of that card", "X duplicates of it".
 duplicates :: Grammar Conjured
 duplicates =
-  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.banished False ["that card"], Reference.source, Reference.victim, Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
+  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, cast, Reference.banished False ["that card"], Reference.source, Reference.victim, Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
       inGraveyard = Grammar.choice [Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.Opponent Nothing " in an opponent's graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " in a graveyard" Oracle.Filter.Singular]
+      -- "That card", of a spell just cast.
+      cast = Reference.thatCalled (\s -> Monad.guard (Foldable.elem (Text.pack "spell") (Scope.called s)) *> [Text.pack "card"])
       -- "The top card of their library".
       topmost = Grammar.admitting (const (\r -> case r of ObjectRef.TopOfLibrary t -> TopOfLibrary.count t == Quantity.Literal 1; _ -> False)) (Pile.topCards Pile.whoseLibrary)
       each = Grammar.choice [Grammar.before "each of " (Reference.targetPermanent Oracle.Filter.Plural), Reference.pronouns "each of those cards", Reference.pronouns "each of them"]
@@ -444,10 +462,6 @@ spellbound :: Grammar Conjured
 spellbound =
   let from n selection literal = Grammar.partial (\cards -> Just (Quantity.Literal n, (cards, selection))) (\(m, (cards, how)) -> Monad.guard (m == Quantity.Literal n && how == selection) *> Just cards) (Grammar.before literal spellbook)
       several = Grammar.partial (\(n, cards) -> Just (n, (cards, CardSelection.ByChoice))) (\(n, (cards, how)) -> Monad.guard (how == CardSelection.ByChoice) *> Just (n, cards)) (Grammar.both (Grammar.after Number.manifold " cards of your choice from ") spellbook)
-      titled :: ConjureCards.ConjureCards Card.Card -> Integer
-      titled cards = case cards of
-        ConjureCards.Reference r | Filter.Or fs <- FromReference.filter r -> List.genericLength fs
-        _ -> 1
       every :: Grammar Conjured
       every = Grammar.partial (\cards -> Just (Quantity.Literal (titled cards), (cards, CardSelection.ByChoice))) (\(n, (cards, how)) -> Monad.guard (n == Quantity.Literal (titled cards) && how == CardSelection.ByChoice && titled cards > 1) *> Just cards) (Grammar.before "each card from " spellbook)
       -- "A card with mana value equal to the number of counters on it from ~'s
@@ -459,6 +473,12 @@ spellbound =
           (Grammar.mentioning " with mana value equal to " (Grammar.both (Grammar.before "a card with mana value equal to " (Grammar.after Count.amount " from ")) spellbook))
       equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)
    in Grammar.choice [valued, from 1 CardSelection.AtRandom "a random card from ", from 1 CardSelection.ByChoice "a card of your choice from ", every, several]
+
+-- | How many cards a spellbook names.
+titled :: ConjureCards.ConjureCards Card.Card -> Integer
+titled cards = case cards of
+  ConjureCards.Reference r | Filter.Or fs <- FromReference.filter r -> List.genericLength fs
+  _ -> 1
 
 -- | "~'s spellbook", or "the Planets Spellbook", whose cards no words tell.
 spellbook :: Grammar (ConjureCards.ConjureCards Card.Card)
@@ -512,7 +532,7 @@ spellbooks face =
         _ -> []
    in Foldable.fold . take 1 . filter (not . Foldable.null) $ do
         e <- resolved <> foldMap entering (Face.replacementEffects face)
-        foldMap (pure . titlesOf . fst . snd . fst) (conjured e)
+        foldMap (pure . titlesOf . fst . snd . fst) (conjured (foremost e))
 
 -- | " into your hand", " onto the battlefield tapped", " into your library
 -- seventh from the top".
@@ -544,6 +564,7 @@ destination who =
           Grammar.embed (entry TapState.Untapped False . Just) (\d -> case d of ConjureDestination.Battlefield e -> ConjureEntry.attachedTo e; _ -> Nothing) (Grammar.before " onto the battlefield" Attaching.entering),
           Grammar.exactly (" into " <> their who "library") (ConjureDestination.Library Nothing),
           Grammar.exactly (" on top of " <> their who "library") (ConjureDestination.Library (Just (LibraryDepth.FromTop 1))),
+          Grammar.exactly (" onto the top of " <> their who "library") (ConjureDestination.Library (Just (LibraryDepth.FromTop 1))),
           deep (reach (Grammar.before " into the top " (Grammar.after Number.several (" cards of " <> their who "library at random")))),
           deep (nth (Grammar.before (" into " <> their who "library ") Library.nth))
         ]
@@ -570,7 +591,10 @@ seeks verb who =
           [ alone single,
             alone (Grammar.both (Grammar.after Number.manifold " ") (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))),
             -- "A land card and a nonland card".
-            Grammar.mentioning " and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
+            Grammar.mentioning " and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single)),
+            -- "A Mountain card, a Forest card, and a non-Mountain, non-Forest land
+            -- card".
+            Grammar.mentioning ", and a" (Grammar.partial (\(a, (b, c)) -> Just (a :| [b, c])) (\parts -> case parts of a :| [b, c] -> Just (a, (b, c)); _ -> Nothing) (Grammar.both (Grammar.after single ", ") (Grammar.both (Grammar.after single ", and ") single)))
           ]
       single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Noun.workedOut (Grammar.choice [Cost.articled Noun.Card, Searching.reckoning (Cost.articled Noun.Card)]))
       alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)

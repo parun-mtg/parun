@@ -36,6 +36,8 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 -- other abilities (CR 607.2d).
 data Choice
   = Color
+  | -- | Up to several of them, "a chosen color".
+    Colors
   | Subtype SubtypeFamily.SubtypeFamily
   | CardType
   | CardName
