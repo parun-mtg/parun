@@ -13,8 +13,12 @@ const shardOf = (name) => Buffer.from(name, "utf8").reduce((sum, byte) => sum + 
 for (const [name, shard] of Object.entries(examples)) {
   if (shardOf(name) !== shard) throw new Error(`${name} goes to shard ${shardOf(name)}, not ${shard}`);
 }
-const shards = Array.from({ length: count }, () => []);
-for (const file of fs.readdirSync("data/scenarios", { recursive: true })) {
-  if (file.endsWith(".json")) shards[shardOf(file.slice(0, -".json".length))].push(`scenarios/${file}`);
+module.exports = { shardOf };
+
+if (require.main === module) {
+  const shards = Array.from({ length: count }, () => []);
+  for (const file of fs.readdirSync("data/scenarios", { recursive: true })) {
+    if (file.endsWith(".json")) shards[shardOf(file.slice(0, -".json".length))].push(`scenarios/${file}`);
+  }
+  shards.forEach((files, k) => fs.writeFileSync(`${process.argv[2]}/shard-${k}`, files.sort().map((file) => `${file}\n`).join("")));
 }
-shards.forEach((files, k) => fs.writeFileSync(`${process.argv[2]}/shard-${k}`, files.sort().map((file) => `${file}\n`).join("")));

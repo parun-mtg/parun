@@ -114,10 +114,11 @@ data Start
 -- question. Leaving for the home screen goes through `leave`.
 --
 -- The game picks up after the steps in `stored`, each reply made again
--- (Protocol.resumed). Every step from there is given to `kept` with the time
--- banks, those since a concession question taken back through `retract`; each
--- clock as it starts to `keepRunning`; the seat each prompt asks to `decides`
--- first. Once over, `tell` is given each seat's and spectator's ending, and the
+-- (Protocol.resumed); one refused means the rules or cards have changed since,
+-- and stops the game, saying so. Every step from there is given to `kept` with
+-- the time banks, a reply refused and those since a concession question taken
+-- back through `retract`; each clock as it starts to `keepRunning`; the seat
+-- each prompt asks to `decides` first. Once over, `tell` is given each seat's and spectator's ending, and the
 -- `others`, as it is ready to play, what they may do to it (Running).
 game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] (Ending.Played, Maybe PlayerId.PlayerId))
 game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
@@ -143,7 +144,9 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
   -- deciding there, with the game then and its depth.
   watchRef <- IORef.newIORef (fmap (\level -> (Spectator.new (Seating.naming begun) level True Ending.unseen) {Spectator.series = match}) (Link.hostSees hosted))
   latestRef <- IORef.newIORef Nothing
-  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right (Ending.MkAbandoned, Nothing))) $ do
+  -- Why the replies stored no longer make the game they were kept from.
+  strayedRef <- IORef.newIORef Nothing
+  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> maybe (Right (Ending.MkAbandoned, Nothing)) (Left . pure) <$> IORef.readIORef strayedRef) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
     ready <- case start of
@@ -164,6 +167,8 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
       Left problems -> pure (Left problems)
       Right ((_, played), pooled) -> do
         storedRef <- IORef.newIORef (fmap fst stored)
+        -- Whether the last request was answered with a reply kept.
+        answeredRef <- IORef.newIORef False
         -- What each guest's seat was sent.
         guestsRef <- IORef.newIORef (Map.mapWithKey (\seat _ -> Link.opening (Seating.wiredNaming begun) (foldMap (pure . Change.MkHostSees) (Link.hostSees hosted)) (Just seat)) (Seating.remote begun))
         breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
@@ -190,7 +195,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               Foldable.traverse_ keepRunning . Web.Clock.keeping at epoch . Seat.clocks =<< IORef.readIORef seatRef
               ask request
             banks = Web.Clock.banks <$> Clock.getMonotonicTime <*> (Seat.clocks <$> IORef.readIORef seatRef)
-            keep reply = keepStep (Link.MkReplied reply)
+            keep reply = IORef.writeIORef answeredRef True >> keepStep (Link.MkReplied reply)
             keepStep step = do
               at <- Clock.getMonotonicTime
               IORef.readIORef seatRef >>= kept step . Web.Clock.allBanks at . Seat.clocks
@@ -397,11 +402,23 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             sentTo seat shown = do
               wired <- Seating.wiredNaming <$> seatedNow
               IORef.modifyIORef' guestsRef (Map.adjust (Ending.see wired shown) seat)
-            next = IORef.atomicModifyIORef' storedRef $ \left -> let (reply, rest) = Link.nextReply left in (rest, reply)
+            next = do
+              reply <- IORef.atomicModifyIORef' storedRef $ \left -> let (reply, rest) = Link.nextReply left in (rest, reply)
+              Monad.when (Maybe.isJust reply) $ IORef.writeIORef answeredRef True
+              pure reply
+            -- A reply kept and then refused is taken back before the seat is
+            -- asked again, so a game kept holds none.
+            unrefused live request = do
+              replied <- IORef.atomicModifyIORef' answeredRef ((,) False)
+              Monad.when (replied && Maybe.isJust (Request.problem request)) retract
+              live request
             -- What a seat sees as its reply is made again, and what a
             -- seat this page plays was asked.
             replayed request = do
               let seat = Question.seat (Request.question request)
+              Foldable.for_ (Request.problem request) $ \problem -> do
+                IORef.writeIORef strayedRef (Just (Text.pack "The game kept no longer replays, since the rules or cards have changed: " <> problem <> Text.pack "."))
+                Exception.Extra.throw Abandoned.MkAbandonedGame
               remotes <- Seating.remote <$> seatedNow
               if Map.member seat remotes
                 then Foldable.for_ (Request.view request) (sentTo seat)
@@ -452,7 +469,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               banksNow = banks,
               hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
             }
-        (reached, (scenario, picked)) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
+        (reached, (scenario, picked)) <- hearingGuests (played (Protocol.resumed next replayed keep (unrefused (departing answered))) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef

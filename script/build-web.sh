@@ -15,55 +15,21 @@ out=${1:-dist-web}
 # shellcheck source=script/web-parts.sh
 source "$(dirname "$0")/web-parts.sh"
 build_wasm
-node --check source/web/page.js
-node --check source/web/engine.js
-node --check source/web/data.js
-node --check source/web/sw.js
+check_page
 rm -rf "$out"
 mkdir -p "$out"
 put_wasm
-cp source/web/index.html source/web/style.css source/web/page.js source/web/engine.js source/web/data.js source/web/sw.js source/web/manifest.webmanifest source/web/icon.svg source/web/icon.png "$out/"
-# The version and commit the settings menu shows.
-version=$(awk '$1 == "version:" { print $2 }' parun.cabal)
-commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
-sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
-# The data directory the engine mounts, reproducibly packed in chunks, each
-# merged into /data as it arrives (engine.js): the decks, formats and puzzles; the
-# cards as four bundles (Parun.Registry.bundlePaths) of equal count, in path
-# order; the rules data; the scenarios' titles and manifest, fetched only for
-# their list, and the scenarios in shards, each fetched only to replay one of
-# its own (script/scenario-shards.js); the printed texts, fetched only for a
-# card's sheet; and what each set's boosters hold, fetched only to open some.
+put_page
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
-bundle_cards
-for k in 0 1 2 3; do
-  pack "cards-$k" -C "$staging" "cards-$k.bundle"
-done
-minified decks formats puzzles legalities.json printings.json sticker-sheets printed-texts.json scenario-manifest.json scenarios boosters
-pack decks -C "$staging/data" --exclude=README.md decks formats puzzles
-pack rules -C "$staging/data" legalities.json printings.json sticker-sheets
-pack printed -C "$staging/data" printed-texts.json
-pack boosters -C "$staging/data" boosters
-# Each scenario's description by its name (Parun.Scenario.Load.titlesPath),
-# so the replay lists every scenario by its title without decoding each.
-node -e '
-const fs = require("fs");
-const root = "data/scenarios";
-const names = fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".json")).sort();
-const titles = Object.fromEntries(names.map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(root + "/" + f, "utf8")).description]));
-fs.writeFileSync(process.argv[1], JSON.stringify(titles));
-' "$staging/scenario-titles.json"
-pack scenarios -C "$staging/data" scenario-manifest.json -C "$staging" scenario-titles.json
-node script/scenario-shards.js "$staging"
-shards=()
-listed=
-for k in $(seq 0 $(($(node -p 'require("./script/scenario-shards.json").count') - 1))); do
-  shards+=("scenarios-$k")
-  listed+="\"scenarios-$k\": \"./scenarios-$k.tar.gz\", "
-  pack "scenarios-$k" -C "$staging/data" --files-from="$staging/shard-$k"
-done
-sed -i "s|// @SHARDS@|$listed|" "$out/engine.js"
+put_cards
+put_decks
+put_rules
+put_printed
+put_boosters
+put_scenarios
+mapfile -t shards < <(shard_names)
+put_shards "${shards[@]}"
 
 # Content addressing, leaves first: a file's hash covers the names it refers
 # to, so a change anywhere renames every file that leads to it.
