@@ -265,6 +265,7 @@ button {
 #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
 #keys button,
+#notices button,
 .amount-row.shared {
   min-height: 44px;
   padding: 0.55em 1.1em;
@@ -279,7 +280,8 @@ button {
 
 #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
-#keys button {
+#keys button,
+#notices button {
   appearance: none;
   cursor: pointer;
   transition:
@@ -301,7 +303,8 @@ button {
   }
 }
 
-#app button.primary {
+#app button.primary,
+#notices button.primary {
   background: var(--act);
   border-color: var(--act);
   color: var(--on-act);
@@ -684,6 +687,39 @@ progress::-moz-progress-bar {
   background: color-mix(in srgb, var(--danger) 18%, var(--surface));
   border-bottom: 1px solid var(--danger);
   font-size: 0.85rem;
+}
+
+/* The page's notices (page.js), under the bar at the top, whose buttons stay
+   in reach, and over the game until dismissed, but under the settings menu. */
+#notices {
+  position: fixed;
+  z-index: 59;
+  top: calc(68px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: min(480px, 100vw - 16px);
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#notices > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--act);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+}
+
+#notices p {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 /* The engine is thinking: the page held still so a second tap cannot land,

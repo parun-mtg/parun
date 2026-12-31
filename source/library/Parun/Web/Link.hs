@@ -69,6 +69,7 @@ import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Route as Route
+import qualified Text.Read as Read
 
 -- | What one page tells the other.
 data Message
@@ -242,10 +243,28 @@ encode build message =
       place p = Value.object [Value.pair "who" (maybe Value.null Value.text (who p >>= Name.onList)), Value.pair "yours" (Value.boolean (yours p)), Value.pair "team" (maybe Value.null (\(n, crowned) -> Value.array [Codec.encode Common.natural n, Value.boolean crowned]) (team p)), Value.pair "deck" (Codec.encode Arm.enum (deck p)), Value.pair "ready" (maybe Value.null Value.boolean (ready p)), Value.pair "bot" (Value.boolean (bot p)), Value.pair "colours" (Codec.encode (Common.set Codec.Color.codec) (colours p))]
    in Common.render (Value.object (Value.pair "type" (Value.string tag) : Value.pair "build" (Value.text build) : fields))
 
--- | A line's message, or why it does not read: one from another build is
--- refused, since its requests and replies may not mean the same.
-decode :: Text.Text -> Text.Text -> Either Text.Text Message
-decode build line =
+-- | What to warn of where this line came from a build other than `build`, the
+-- one this page runs, its requests and replies perhaps not meaning the same:
+-- which page runs the older. A build is its version, a slash and its engine's
+-- file (engine.js); one that names no version is older than any that does.
+drift :: Text.Text -> Text.Text -> Maybe Text.Text
+drift build line = do
+  theirs <- either (const Nothing) Just (Common.parse line >>= Common.asObject >>= Common.field "build" >>= Common.asText)
+  Monad.guard (theirs /= build)
+  let version stamp = case Text.breakOn (Text.pack "/") stamp of
+        (named, file) | not (Text.null file) -> traverse ((Read.readMaybe :: String -> Maybe Natural.Type.Natural) . Text.unpack) (Text.splitOn (Text.pack ".") named)
+        _ -> Nothing
+      called = maybe (Text.pack "unknown") (Text.intercalate (Text.pack ".") . fmap (Text.pack . show)) . version
+      older whose = whose <> Text.pack " runs an older version of Parun (this page " <> called build <> Text.pack ", the other " <> called theirs <> Text.pack "), so the game may go wrong. Reload that page to update it."
+  Just $ case compare (version theirs) (version build) of
+    LT -> older (Text.pack "The other player's page")
+    GT -> older (Text.pack "This page")
+    EQ -> Text.pack "The other player's page runs another build of this version of Parun, so the game may go wrong."
+
+-- | A line's message, or why it does not read, whichever build sent it
+-- (drift).
+decode :: Text.Text -> Either Text.Text Message
+decode line =
   let place value = do
         fields <- Common.asObject value
         MkPlace (named (Common.optionalField "who" fields))
@@ -269,8 +288,6 @@ decode build line =
       natural = maybe (Left (Text.pack "not a seat")) (Right . PlayerId.MkPlayerId) . Integer.toNatural
    in do
         pairs <- Common.parse line >>= Common.asObject
-        theirs <- Common.field "build" pairs >>= Common.asText
-        Monad.unless (theirs == build) . Left $ Text.pack "the other page runs another build of Parun (" <> theirs <> Text.pack ", this one " <> build <> Text.pack "): reload both pages"
         tag <- Common.field "type" pairs >>= Common.asText
         let text key = Common.field key pairs >>= Common.asText
             options = Common.field "options" pairs >>= Codec.decode optionsCodec
@@ -498,8 +515,8 @@ guest local message = case message of
 
 -- | The change, if any, a line from the host tells of: news a guest being
 -- asked logs without giving its question up, as it would for any other line.
-newsIn :: Text.Text -> Text.Text -> Maybe Change.Change
-newsIn build line = case decode build line of
+newsIn :: Text.Text -> Maybe Change.Change
+newsIn line = case decode line of
   Right (MkChanged change) -> Just change
   _ -> Nothing
 
