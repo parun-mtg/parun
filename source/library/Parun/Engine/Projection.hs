@@ -3152,6 +3152,7 @@ filterReadsCards criterion =
         AnchorPool.ExiledCards -> True
         AnchorPool.GraveyardCards -> True
         AnchorPool.LibraryTops -> True
+        AnchorPool.LibraryCards -> True
         AnchorPool.Permanents -> False
         AnchorPool.SpellsCastThisTurn -> False
         AnchorPool.BoundAt _ -> False

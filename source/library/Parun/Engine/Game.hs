@@ -813,7 +813,7 @@ everyOrder act =
   let ordered :: Program.Program (Asked.Asked GameState.GameState) b -> [b]
       ordered program = case program of
         Program.Return outcome -> [outcome]
-        Program.Then asked continue -> case Asked.prompt asked of
+        Program.Then asked _ continue -> case Asked.prompt asked of
           Prompt.ChooseReplacement _ _ entries -> Foldable.concatMap (ordered . continue . fst) (zip [0 ..] entries)
           _ -> []
    in ordered . State.runStateT act

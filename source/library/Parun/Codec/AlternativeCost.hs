@@ -6,6 +6,7 @@ import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaSpecification as ManaSpecification
+import qualified Parun.Codec.ManaValuePayment as ManaValuePayment
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -24,4 +25,5 @@ codec =
     AlternativeCost.MkAlternativeCost
       <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) AlternativeCost.condition
       <*> Fields.required "cost" (Cost.codec Keyword.codec) AlternativeCost.cost
+      <*> Fields.defaulted "payingManaValue" Nothing (Common.maybe ManaValuePayment.codec) AlternativeCost.payingManaValue
       <*> Fields.defaulted "spendOnly" Nothing (Common.maybe ManaSpecification.codec) AlternativeCost.spendOnly

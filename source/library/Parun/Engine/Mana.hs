@@ -3541,7 +3541,7 @@ turnsOf affords restricted takeable_ oid tapping untapping =
 foreseen :: Game.Type.Game a -> GameState.GameState -> Maybe (a, GameState.GameState)
 foreseen act gs = case State.runStateT act gs of
   Program.Return outcome -> Just outcome
-  Program.Then _ _ -> Nothing
+  Program.Then {} -> Nothing
 
 -- The boards paying one of these totals of a mana ability of `oid`'s, lent by
 -- `lender`, out of the mana in the pool and what `sourceEndless` makes alone,

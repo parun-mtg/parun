@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -56,6 +57,8 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -282,12 +285,14 @@ counting number =
       mine holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
       -- What the turn's record has, whatever is left of it: whose it was is
       -- said by the words after.
-      past final make literal =
+      arriving = Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})
+      past = pastOf (dead number)
+      pastOf noun final make literal =
         counted $
           Grammar.partial
             (\f -> Just (make (Noun.conjunction (Noun.conjuncts f <> final))))
             (\c -> let fs = Noun.conjuncts (Count.filter c); rest = filter (\f -> Foldable.notElem f final) fs in Monad.guard (Foldable.all (\f -> Foldable.elem f fs) final && make (Count.filter c) == c) *> Just (Noun.conjunction rest))
-            (Grammar.after (dead number) literal)
+            (Grammar.after noun literal)
    in Grammar.choice
         [ counted (objects number),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) summed,
@@ -307,12 +312,15 @@ counting number =
           brought (plural Scope.One Scope.Many),
           unable number,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) hued,
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) pip,
           -- CR 702.82b, CR 702.51c.
           Grammar.exactly (plural "creature" "creatures" <> " it devoured") (Quantity.BoundCount (SlotName.MkSlotName (Text.pack "thatDevoured"))),
           Grammar.exactly (plural "creature" "creatures" <> " that convoked it") Quantity.Convokers,
           Scope.rarely (Grammar.exactly (plural "creature" "creatures" <> " that convoked " <> Reference.self) Quantity.Convokers),
           countersOver number,
-          past [mine Holder.Controller] (Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
+          -- "Other Zombie" too, of what is still there to be told from.
+          pastOf (Noun.filtered (Grammar.before "other " (Reference.other (Noun.phrase Noun.Permanent number)))) [mine Holder.Controller] arriving " that entered the battlefield under your control this turn",
+          past [mine Holder.Controller] arriving " that entered the battlefield under your control this turn",
           Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (counted (formerly number)),
           -- CR 700.8a.
           -- CR 102.2.
@@ -427,6 +435,18 @@ hued =
         _ -> Nothing
     )
     (Grammar.before "of " (Grammar.both (Grammar.after (Grammar.choice [Reference.pronoun "its", Reference.possessed Reference.that]) " ") (Grammar.spelled [(Text.pack "colors", Measure.ColorCount), (Text.pack "creature types", Measure.CreatureTypeCount)])))
+
+-- | "{R} in that spell's mana cost", after "for each": that symbol and no hybrid
+-- of it (CR 107.4a).
+pip :: Grammar Quantity.Quantity
+pip =
+  Grammar.embed
+    (\(kind, slot) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSymbolCount (ManaSymbolKind.PlainSymbol kind))))
+    (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSymbolCount (ManaSymbolKind.PlainSymbol kind))) -> Just (kind, slot); _ -> Nothing)
+    ( Grammar.both
+        (Grammar.after (Grammar.partial (\m -> case m of ManaSymbol.OfType t -> Just t; _ -> Nothing) (Just . ManaSymbol.OfType) Cost.symbol) " in ")
+        (Grammar.after (Reference.possessed Reference.that) " mana cost")
+    )
 
 -- | "+1/+1 counter on creatures you control", "counter among permanents you
 -- control" (CR 122.1), of them all together.

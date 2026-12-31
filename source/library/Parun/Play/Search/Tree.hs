@@ -127,7 +127,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
       go left at path script program =
         breathe >> case program of
           Program.Return (result, _) -> pure (reverse path, \x -> Evaluation.score x result)
-          Program.Then asked k
+          Program.Then asked _ k
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (reverse path, \pid -> Evaluation.cut weights pid (Asked.game asked))
             | Just (MkNode branches) <- at,
               Just (mover, choices) <- decisionOf asked -> do

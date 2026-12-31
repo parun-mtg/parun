@@ -28,6 +28,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
@@ -65,19 +66,19 @@ spec s registry = Spec.describe s "Driver" $ do
     Spec.assertEqWith s "transcript" (Maybe.catMaybes seen) recorded
   Spec.it s "drive stops when its predicate says so" $ do
     matchup <- S.redRed (S.printingOf s registry)
-    let stopped = State.evalState (Driver.drive [] casting 1000 (\gs -> pure (TurnRegisters.turnNumber (GameState.turn gs) >= 3)) (started matchup)) ()
+    let stopped = State.evalState (Driver.drive Program.foldProgramM [] casting 1000 (\gs -> pure (TurnRegisters.turnNumber (GameState.turn gs) >= 3)) (started matchup)) ()
     Spec.assertEqWith s "turn" (TurnRegisters.turnNumber (GameState.turn stopped)) 3
     Spec.assertBool s (Maybe.isNothing (GameState.result stopped)) "unfinished"
   Spec.it s "drive returns a finished game rather than outrunning it" $ do
     matchup <- S.landsOnly (S.printingOf s registry)
-    let finished = State.evalState (Driver.drive [] casting 100000 (const (pure False)) (started matchup)) ()
+    let finished = State.evalState (Driver.drive Program.foldProgramM [] casting 100000 (const (pure False)) (started matchup)) ()
         played = snd (Engine.runMatchPure S.castAnswer GameSettings.plain matchup)
     Spec.assertBool s (Maybe.isJust (GameState.result finished)) "finished"
     Spec.assertBool s (finished == played) "ended state"
   Spec.it s "a budget of 0 takes no step" $ do
     matchup <- S.redRed (S.printingOf s registry)
     let start = started matchup
-        after = State.evalState (Driver.drive [] casting 0 (const (pure False)) start) ()
+        after = State.evalState (Driver.drive Program.foldProgramM [] casting 0 (const (pure False)) start) ()
     Spec.assertBool s (after == start) "untouched"
 
 -- Answers as S.castAnswer does, logging who each prompt was for under `tag`.

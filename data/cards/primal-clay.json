@@ -24,10 +24,18 @@
                 "type": "ChoiceOf",
                 "value": [
                   {
+                    "cardTypes": [
+                      "Artifact",
+                      "Creature"
+                    ],
                     "power": 3,
                     "toughness": 3
                   },
                   {
+                    "cardTypes": [
+                      "Artifact",
+                      "Creature"
+                    ],
                     "keywords": [
                       {
                         "type": "Flying"
@@ -37,6 +45,10 @@
                     "toughness": 2
                   },
                   {
+                    "cardTypes": [
+                      "Artifact",
+                      "Creature"
+                    ],
                     "keywords": [
                       {
                         "type": "Defender"

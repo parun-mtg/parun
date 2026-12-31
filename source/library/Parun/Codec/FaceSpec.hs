@@ -363,7 +363,7 @@ populatedFace =
       Face.castingCosts =
         CastingCosts.none
           { CastingCosts.additionalCosts = [CostComponent.TapThis],
-            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
+            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing Nothing],
             CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
           },
       Face.modeCosts = Map.empty,
@@ -665,7 +665,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing]}}
+        baseFace {Face.castingCosts = (Face.castingCosts baseFace) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing Nothing]}}
         (CommonSpec.withMembers baseFaceJson "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}]")
     Spec.it s "costReductions" $
       CommonSpec.assertJsonCodec

@@ -362,7 +362,7 @@ undisturbed :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.
 undisturbed pid declared world =
   let go :: Int -> Bool -> Bool -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Bool, GameState.GameState)
       go left blocked responded program = case program of
-        Program.Then asked k ->
+        Program.Then asked _ k ->
           let gs = Asked.game asked
               continuing = go (left - 1) blocked responded . k
            in case (TurnRegisters.phase (GameState.turn gs), Asked.prompt asked) of
