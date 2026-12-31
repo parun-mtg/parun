@@ -84,62 +84,49 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
--- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
--- Baller), Attendee and Svega (Svega, the Unconventional), Autobot (Optimus
--- Prime, Inspiring Leader), Brainiac (Painiac), Cephalid and Nautilid (Khod,
--- Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud
--- (Barry's Land), Cow (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die
--- (Pippa, Duchess of Dice's token), Duck (Personal Decoy), Dungeon, Master and
--- Fighter (Dungeon Master), Elves (Elvish Impersonators), Fan (The Sphere's
--- token), Gorilla (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's
--- card), Inzerva (Inzerva, Master of Insights), Key (Corrupted Key), Killbot
--- (Curious Killbot), Luxior (Luxior, Ignited), Monopoly (Mr. Monopoly, On the
--- Go), Naga (Hish of the Snake Cult's text), Note (Saheeli, Poet's Muse's
--- token), Omenpath (Omenpath to Naya), Pigeon (New Coopenna), Shrimp
--- (Auspicious Aquarium's list), Ulamog's (Processing Plant), You (Liliana's
--- Undead Minion) and planar types (Mojave Desert). An object printed with one
--- keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest card, in no CR 205.3 list. An object
+-- printed with one keeps it, but no enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
-    [ Subtype.Alicorn,
-      Subtype.Armored,
-      Subtype.Athlete,
-      Subtype.Attendee,
-      Subtype.Autobot,
-      Subtype.Brainiac,
-      Subtype.Cephalid,
-      Subtype.Chicken,
-      Subtype.Clamfolk,
-      Subtype.Cloud,
-      Subtype.Cow,
-      Subtype.Cyborg,
-      Subtype.Deb,
-      Subtype.Die,
-      Subtype.DungeonType,
-      Subtype.Duck,
-      Subtype.Elves,
-      Subtype.Fan,
-      Subtype.Fighter,
-      Subtype.Gorilla,
-      Subtype.Gunk,
-      Subtype.Inzerva,
-      Subtype.Key,
-      Subtype.Killbot,
-      Subtype.Luxior,
-      Subtype.Master,
-      Subtype.Monopoly,
-      Subtype.Naga,
-      Subtype.Nautilid,
-      Subtype.Note,
-      Subtype.Omenpath,
-      Subtype.Pigeon,
-      Subtype.Pony,
-      Subtype.Shrimp,
-      Subtype.Svega,
-      Subtype.Ulamogs,
-      Subtype.You,
+    [ Subtype.Alicorn, -- Princess Twilight Sparkle
+      Subtype.Armored, -- Bolshack Dragon
+      Subtype.Athlete, -- Jeskai Baller
+      Subtype.Attendee, -- Svega, the Unconventional
+      Subtype.Autobot, -- Optimus Prime, Inspiring Leader
+      Subtype.Brainiac, -- Painiac
+      Subtype.Cephalid, -- Khod, Etlan Shiis Envoy
+      Subtype.Chicken, -- Robot Chicken
+      Subtype.Clamfolk, -- Clam-I-Am
+      Subtype.Cloud, -- Barry's Land
+      Subtype.Cow, -- Krazy Kow
+      Subtype.Cyborg, -- Rules Lawyer
+      Subtype.Deb, -- Deb Thomas
+      Subtype.Die, -- Pippa, Duchess of Dice's token
+      Subtype.DungeonType, -- Dungeon Master
+      Subtype.Duck, -- Personal Decoy
+      Subtype.Elves, -- Elvish Impersonators
+      Subtype.Fan, -- The Sphere's token
+      Subtype.Fighter, -- Dungeon Master's token
+      Subtype.Gorilla, -- Gorilla Tactics' token
+      Subtype.Gunk, -- Fludge, Gunk Guardian's card
+      Subtype.Inzerva, -- Inzerva, Master of Insights
+      Subtype.Key, -- Corrupted Key
+      Subtype.Killbot, -- Curious Killbot
+      Subtype.Luxior, -- Luxior, Ignited
+      Subtype.Master, -- Dungeon Master
+      Subtype.Monopoly, -- Mr. Monopoly, On the Go
+      Subtype.Naga, -- Hish of the Snake Cult's text
+      Subtype.Nautilid, -- Khod, Etlan Shiis Envoy
+      Subtype.Note, -- Saheeli, Poet's Muse's token
+      Subtype.Omenpath, -- Omenpath to Naya
+      Subtype.Pigeon, -- New Coopenna
+      Subtype.Pony, -- Princess Twilight Sparkle
+      Subtype.Shrimp, -- Auspicious Aquarium's list
+      Subtype.Svega, -- Svega, the Unconventional
+      Subtype.Ulamogs, -- Processing Plant
+      Subtype.You, -- Liliana's Undead Minion
+      -- The planar types (Mojave Desert).
       Subtype.Amsterdam,
       Subtype.Atlanta,
       Subtype.BlindEternities,

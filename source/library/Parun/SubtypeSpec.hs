@@ -12,6 +12,7 @@ module Parun.SubtypeSpec where
 import qualified Data.ByteString as ByteString
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -57,7 +58,73 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
-    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Key", "Note", "Cloud", "Omenpath", "Ulamog's", "Deb", "Dungeon", "Duck", "Inzerva", "Luxior", "Master", "Monopoly", "Svega", "You", "Gunk", "Alicorn", "Armored", "Athlete", "Attendee", "Autobot", "Brainiac", "Cephalid", "Chicken", "Clamfolk", "Cow", "Cyborg", "Die", "Elves", "Fan", "Fighter", "Gorilla", "Killbot", "Naga", "Nautilid", "Pigeon", "Pony", "Shrimp", "Amsterdam", "Atlanta", "Blind Eternities", "Bloomburrow", "Chicago", "City in a Bottle", "Clashablanca", "Duskmourn", "Hell", "Las Vegas", "MagicCon", "New Capenna", "New Coopenna", "New York", "Schoolyard", "Secret Lair", "Serra's Jace's Realm", "Sothera System", "Thunder Junction"])
+    -- One word to a line, in order, so two branches adding words merge.
+    Spec.assertEqWith
+      s
+      "words"
+      (List.sort (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)))
+      ( List.sort
+          ( fmap
+              Text.pack
+              [ "Alicorn",
+                "Amsterdam",
+                "Armored",
+                "Athlete",
+                "Attendee",
+                "Autobot",
+                "Atlanta",
+                "Blind Eternities",
+                "Bloomburrow",
+                "Brainiac",
+                "Cephalid",
+                "Chicago",
+                "Chicken",
+                "City in a Bottle",
+                "Clamfolk",
+                "Clashablanca",
+                "Cloud",
+                "Cow",
+                "Cyborg",
+                "Deb",
+                "Dungeon",
+                "Die",
+                "Duck",
+                "Inzerva",
+                "Duskmourn",
+                "Elves",
+                "Fan",
+                "Fighter",
+                "Gorilla",
+                "Gunk",
+                "Hell",
+                "Key",
+                "Killbot",
+                "Las Vegas",
+                "Luxior",
+                "Master",
+                "Monopoly",
+                "Svega",
+                "MagicCon",
+                "Naga",
+                "Nautilid",
+                "New Capenna",
+                "New Coopenna",
+                "New York",
+                "Note",
+                "Omenpath",
+                "Pigeon",
+                "Pony",
+                "Schoolyard",
+                "Secret Lair",
+                "Serra's Jace's Realm",
+                "Shrimp",
+                "Sothera System",
+                "Thunder Junction",
+                "Ulamog's",
+                "You"
+              ]
+          )
+      )
 
 -- CR 205.3's subtype lists: the rule, the marker(s) its list follows, and the
 -- card types correlatedCardTypes files the family under.
