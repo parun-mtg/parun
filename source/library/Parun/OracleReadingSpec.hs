@@ -5414,7 +5414,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         conceded = "An opponent chooses one \8212 \8226 You draw two cards. \8226 That player loses 5 life."
     Spec.assertEqWith s "who chose the mode" (losers conceded) [PlayerRef.InSlot (slot "modeChooser")]
     Spec.assertEqWith s "an opponent's choice of mode" (fmap (\a -> case a of Ability.Conceded _ -> True; _ -> False) (heard conceded)) [True]
-    Spec.assertEqWith s "yours is none of the same opponent's" (Foldable.length (filter (Foldable.elem (related PlayerRelation.Opponent) . foldMap (\f -> case f of Filter.And fs -> fs; _ -> [f]) . TargetSlot.filter . snd) (aimed "Choose two target creatures controlled by the same opponent. That player sacrifices one of them of their choice."))) 2
+    Spec.assertEqWith s "each an opponent's" (Foldable.length (filter (Foldable.elem (related PlayerRelation.Opponent) . foldMap (\f -> case f of Filter.And fs -> fs; _ -> [f]) . TargetSlot.filter . snd) (aimed "Choose two target creatures controlled by the same opponent. That player sacrifices one of them of their choice."))) 2
     unread "no one has chosen a target" "The first player may draw a card."
     unread "no two of one player's" "Destroy target creature. That player sacrifices one of them of their choice."
     unread "no such word" "Each opponent chooses fame or fortune. For each player who chose money, you draw a card."
