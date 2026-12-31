@@ -604,6 +604,7 @@ bakePerspective viewOf context gs candidate predicate =
         Filter.Type.CardsInZone zone margin inner -> truth (marginHolds context gs margin (cardsMatching viewOf context gs zone inner) candidate)
         -- CR 119.1 (Keeper of the Flame's scenarios).
         Filter.Type.HasLife margin -> truth (marginHolds context gs margin (\pid -> maybe 0 Player.life (Map.lookup pid (GameState.players gs))) candidate)
+        Filter.Type.HasPlayerCounters kind margin -> truth (marginHolds context gs margin (maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) . flip Map.lookup (GameState.players gs)) candidate)
         -- CR 109.5 reframed: the whole nest matched with the slot's one player
         -- as "you", the board atoms in it included. False where the slot names
         -- no one player.

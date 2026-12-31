@@ -31,6 +31,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
@@ -299,7 +300,7 @@ partnering = Grammar.partial (Just . Keyword.Type.PartnerWith) (const Nothing) (
 
 -- | "Suspend X--{X}{W}{W}. X can't be 0." (CR 107.3d).
 suspending :: Grammar Keyword.Type.Keyword
-suspending = Grammar.partial (\c -> Just (Keyword.Type.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Variable 1, Suspend.cost = c}))) (const Nothing) (Grammar.before "suspend x\8212" (Grammar.after Cost.cost ". x can't be 0."))
+suspending = Grammar.partial (\c -> Just (Keyword.Type.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Variable 1, Suspend.cost = c, Suspend.fromCommandZone = False}))) (const Nothing) (Grammar.before "suspend x\8212" (Grammar.after Cost.cost ". x can't be 0."))
 
 -- | "Prototype {2}{B}{B} \8212 3/3" (CR 719.1).
 prototyping :: Grammar Keyword.Type.Keyword
@@ -316,7 +317,7 @@ backing =
   let number = Grammar.before "backup " Grammar.digits
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens number,
-          Grammar.parse = \s t -> fmap (\(n, after, rest) -> (Keyword.Type.Backup Backup.MkBackup {Backup.count = Integer.toNaturalSaturating n, Backup.printedAbove = Scope.above s}, after, rest)) (Grammar.parse number s t),
+          Grammar.parse = \s t -> fmap (\(n, after, rest) -> (Keyword.Type.Backup Backup.MkBackup {Backup.count = Integer.toNaturalSaturating n, Backup.kind = CounterKind.PlusOnePlusOne, Backup.printedAbove = Scope.above s}, after, rest)) (Grammar.parse number s t),
           Grammar.render = \_ _ -> []
         }
 

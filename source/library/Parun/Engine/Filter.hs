@@ -1813,6 +1813,7 @@ measureOf measure = case measure of
   Measure.PrintedToughness -> printedToughness
   Measure.ManaValue -> manaValue
   Measure.ColorCount -> Just . toInteger . Set.size . colors
+  Measure.NameCount -> Just . toInteger . Set.size . names
   Measure.CreatureTypeCount -> Just . toInteger . Set.size . Set.filter Subtype.Engine.isCreatureType . subtypes
   Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
@@ -2775,6 +2776,7 @@ matches context view predicate = case predicate of
   -- CR 119.1: False wherever it is reached, likewise: no View carries a life
   -- total.
   Filter.HasLife _ -> False
+  Filter.HasPlayerCounters {} -> False
   -- False wherever it is reached, likewise: bakePerspective reframes it.
   Filter.FromPerspective (FilterPerspective.OfBound _) _ -> False
   -- CR 109.5 reframed to the candidate's own holder.
@@ -3370,6 +3372,7 @@ manaValueThresholds predicate = case predicate of
     Operand.Literal n -> case Measures.measure m of
       Measure.ManaValue -> [n]
       Measure.ColorCount -> []
+      Measure.NameCount -> []
       Measure.CreatureTypeCount -> []
       Measure.CardTypeCount -> []
       Measure.Loyalty -> []
@@ -3474,6 +3477,7 @@ manaValueThresholds predicate = case predicate of
   -- The margin bounds a COUNT OF CARDS in a zone, not a mana value.
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
+  Filter.HasPlayerCounters {} -> []
   Filter.FromPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast held -> manaValueThresholds (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
@@ -3643,6 +3647,7 @@ statesAQuality predicate = case predicate of
   Filter.IsControllerOfBound _ -> True
   Filter.CardsInZone {} -> True
   Filter.HasLife _ -> True
+  Filter.HasPlayerCounters {} -> True
   Filter.FromPerspective {} -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
@@ -3841,6 +3846,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsControllerOfBound _ -> False
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
+  Filter.HasPlayerCounters {} -> False
   Filter.FromPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast held -> readsSourceValues (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> readsSourceValues f
@@ -3996,6 +4002,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsControllerOfBound {} -> False
   Filter.CardsInZone {} -> False
   Filter.HasLife {} -> False
+  Filter.HasPlayerCounters {} -> False
   Filter.FromPerspective {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False

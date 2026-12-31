@@ -10,13 +10,16 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
@@ -65,12 +68,28 @@ canSuspend :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.
 canSuspend offBoard pid oid gs = case suspendOf offBoard oid gs of
   Nothing -> False
   Just ability ->
-    Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
+    Foldable.elem oid (suspendableFrom ability pid gs)
       && maybe False (\card -> Cast.couldBeginToCast pid oid (Face.name (Card.combined card)) gs) (Game.cardOfHandMember oid gs)
-      && Cost.actionPayableAt (PaymentSubject.SettingAside oid ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability) gs
+      && Cost.actionPayableAt (PaymentSubject.SettingAside oid ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (price pid oid ability gs) gs
+
+-- The cards a suspend ability may be used on, by where they lie: a hand (CR
+-- 702.62a), and the command zone for "commander suspend", whose owner alone may
+-- cast it from there (CR 903.8).
+suspendableFrom :: Suspend.Suspend Keyword.Type.Keyword -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+suspendableFrom ability pid gs =
+  Game.zoneMembers Zone.Hand pid gs
+    <> (if Suspend.fromCommandZone ability then commandersOf pid gs else [])
+
+commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+commandersOf pid gs = filter (\oid -> Commander.canCastFromCommandZone pid oid gs) (Set.toList (GameState.command gs))
+
+-- The suspend cost, with the commander tax where the card lies in the command
+-- zone (Commander.taxedCasts is 0 anywhere else).
+price :: PlayerId.PlayerId -> ObjectId.ObjectId -> Suspend.Suspend Keyword.Type.Keyword -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword
+price pid oid ability gs = Cost.plusCommanderTax (Cost.asSpellProjected pid oid gs) pid oid gs (Suspend.cost ability)
 
 suspendable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-suspendable offBoard pid gs = filter (\oid -> canSuspend offBoard pid oid gs) (Game.zoneMembers Zone.Hand pid gs)
+suspendable offBoard pid gs = filter (\oid -> canSuspend offBoard pid oid gs) (Game.zoneMembers Zone.Hand pid gs <> commandersOf pid gs)
 
 -- CR 702.62a / 702.62b.
 --
@@ -91,13 +110,13 @@ suspend :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Obj
 suspend perform pid oid = do
   before <- State.get
   Monad.when (canSuspend Map.empty pid oid before) $ do
-    let ability = Maybe.fromMaybe (Suspend.MkSuspend (SuspendCounters.Literal 0) Cost.unpayable) (suspendOf Map.empty oid before)
+    let ability = Maybe.fromMaybe (Suspend.MkSuspend (SuspendCounters.Literal 0) Cost.unpayable False) (suspendOf Map.empty oid before)
     -- CR 107.3d. The X prompt TERMINATES because a suspend cost's X is a generic
     -- mana symbol, so its demand grows without bound (Cost.greatestPayableX);
     -- Parun.CardSpec's "CR 107.3d every suspend cost's X is one the board can
     -- refuse" keeps any other out of the pool. No printed suspend line states a
     -- ceiling (Scryfall `keyword:suspend o:"suspend x"`, 2026-09-17).
-    paid <- Cost.payAction perform before (PaymentSubject.SettingAside oid ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability)
+    paid <- Cost.payAction perform before (PaymentSubject.SettingAside oid ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (price pid oid ability before)
     Foldable.for_ paid $ \announcedX -> do
       -- CR 107.3i: one announcement, both the N and the {X}.
       let counters = case Suspend.counters ability of

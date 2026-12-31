@@ -1739,6 +1739,14 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
             State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot n)
             outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
         Event.revealSecretChoice acquisition secret
+    -- One candidate is guessed unasked, and none is no guess (CR 609.3).
+    GuessSubject.Permanent among secret slot -> do
+      (asked, picked) <- Common.chosenPermanents Common.Present AnyNumberOf.Permanents resolution (Common.guessedAmong among guesser)
+      Foldable.for_ picked $ \oid -> do
+        State.modify' (guessed asked)
+        Common.bindObjects (Resolution.resolving resolution) (Just slot) [oid]
+        secretly <- State.gets (\gs -> Slots.objectRefObjects resolution gs (ObjectRef.InSlot secret))
+        outcome (secretly == [oid])
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do

@@ -78,13 +78,17 @@ data CandidateCost = MkCandidateCost
     -- | CR 603.7g: per optional addition paid, the source, its controller and the delayed ability.
     --
     -- Apart from `arms`, which offers the candidate only outside sorcery timing.
-    additionArms :: [(ObjectId.ObjectId, PlayerId.PlayerId, AbilityName.AbilityName)]
+    additionArms :: [(ObjectId.ObjectId, PlayerId.PlayerId, AbilityName.AbilityName)],
+    -- | CR 118.9: is it an alternative cost no other field here says, one a permission states?
+    --
+    -- Such a cost can equal the mana cost, so `cost` alone doesn't tell.
+    alternative :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing nothing but its keyword and its cost.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing [] []
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing [] [] False
 
 -- | CR 601.2b: what announcing this candidate makes of the spell.
 castAs :: CandidateCost -> CastAs.CastAs

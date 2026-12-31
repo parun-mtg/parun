@@ -30,6 +30,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
@@ -270,6 +271,7 @@ printed self keyword = case keyword of
   Keyword.SplitSecond -> [Text.pack "Split second"]
   Keyword.Suspend (Just sp) -> do
     text <- Cost.cost self (keywordWord self) (Suspend.cost sp)
+    Monad.guard (not (Suspend.fromCommandZone sp))
     case Suspend.counters sp of
       SuspendCounters.Literal n -> [numbered "Suspend" n <> Text.pack "\8212" <> text]
       SuspendCounters.Variable 0 -> [Text.pack "Suspend X\8212" <> text]
@@ -404,7 +406,7 @@ printed self keyword = case keyword of
   Keyword.Prototype p -> [Text.unwords [Text.pack "Prototype", Cost.manaCost (Prototype.cost p), Text.pack "\8212", Text.pack (show (Prototype.power p) <> "/" <> show (Prototype.toughness p))]]
   Keyword.ForMirrodin -> [Text.pack "For Mirrodin!"]
   Keyword.Toxic n -> [numbered "Toxic" n]
-  Keyword.Backup b -> [numbered "Backup" (Backup.count b)]
+  Keyword.Backup b -> Monad.guard (Backup.kind b == CounterKind.PlusOnePlusOne) *> [numbered "Backup" (Backup.count b)]
   Keyword.Bargain -> [Text.pack "Bargain"]
   -- CR 702.167a.
   Keyword.Craft c -> do
@@ -845,7 +847,7 @@ costedKeywords =
 numberedCostedKeywords :: [Maybe Natural.Natural -> Cost.Type.Cost Keyword.Keyword -> Maybe Keyword.Keyword]
 numberedCostedKeywords =
   [ \n c -> Just (Keyword.Reinforce Reinforce.MkReinforce {Reinforce.amount = n, Reinforce.cost = c}),
-    \n c -> fmap (\m -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal m, Suspend.cost = c})) n,
+    \n c -> fmap (\m -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal m, Suspend.cost = c, Suspend.fromCommandZone = False})) n,
     \n c -> fmap (\m -> Keyword.Impending Impending.MkImpending {Impending.counters = m, Impending.cost = c}) n
   ]
 

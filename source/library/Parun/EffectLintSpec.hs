@@ -1890,6 +1890,7 @@ effectObjectRefs effect =
         Effect.Guess guess -> case Guess.subject guess of
           GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
           GuessSubject.SecretNumber _ -> []
+          GuessSubject.Permanent {} -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

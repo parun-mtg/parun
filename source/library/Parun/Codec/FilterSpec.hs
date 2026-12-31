@@ -75,6 +75,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -315,6 +316,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CardsInZone Zone.Graveyard (ControlMargin.FewerThanYou 2) (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardsInZone\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"margin\":{\"type\":\"FewerThanYou\",\"value\":2},\"zone\":\"Graveyard\"}} "
+  Spec.it s "HasPlayerCounters" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.HasPlayerCounters PlayerCounterKind.Poison (ControlMargin.AtLeast 7))
+      " {\"type\":\"HasPlayerCounters\",\"value\":{\"kind\":\"Poison\",\"margin\":{\"type\":\"AtLeast\",\"value\":7}}} "
   Spec.it s "HasLife" $
     CommonSpec.assertCodec
       s

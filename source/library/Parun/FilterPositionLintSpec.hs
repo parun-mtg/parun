@@ -826,6 +826,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
+  Filter.Type.HasPlayerCounters {} -> False
   Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
@@ -3552,6 +3553,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Echoing Ruin", 1), -- its destroy's object, against its target
         ("Wake of Destruction", 1), -- its destroy's object, against its target
         ("Echoing Truth", 1), -- its return's object, against its target
+        ("Echoing Echo", 1), -- its echo grant's object, against its target
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source

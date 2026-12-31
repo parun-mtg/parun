@@ -52,6 +52,7 @@ import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Operand as Operand
 import qualified Parun.Codec.ParityOperand as ParityOperand
 import qualified Parun.Codec.PermanentAction as PermanentAction
+import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
@@ -90,6 +91,7 @@ import qualified Parun.Types.Lookback as Lookback.Type
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
@@ -142,6 +144,7 @@ codec keywordCodec =
       Arm.payload "Controls" (controls keywordCodec) (uncurry Filter.Controls) (\x -> case x of Filter.Controls n y -> Just (n, y); _ -> Nothing),
       Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),
       Arm.payload "HasLife" ControlMargin.codec Filter.HasLife (\x -> case x of Filter.HasLife y -> Just y; _ -> Nothing),
+      Arm.payload "HasPlayerCounters" playerCounters (uncurry Filter.HasPlayerCounters) (\x -> case x of Filter.HasPlayerCounters kind margin -> Just (kind, margin); _ -> Nothing),
       Arm.payload "FromPerspective" (fromPerspective keywordCodec) (uncurry Filter.FromPerspective) (\x -> case x of Filter.FromPerspective y f -> Just (y, f); _ -> Nothing),
       Arm.payload "HoldsBoundAtLeast" (HoldsBound.codec (codec keywordCodec)) Filter.HoldsBoundAtLeast (\x -> case x of Filter.HoldsBoundAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
@@ -384,6 +387,13 @@ measureParity =
 
 -- | CR 603.2's bound holder keyed by name: which of the candidate's players,
 -- and the slot binding the player it must be.
+playerCounters :: Codec.Codec (PlayerCounterKind.PlayerCounterKind, ControlMargin.ControlMargin)
+playerCounters =
+  Fields.object $
+    (,)
+      <$> Fields.required "kind" PlayerCounterKind.codec fst
+      <*> Fields.required "margin" ControlMargin.codec snd
+
 heldByBound :: Codec.Codec (Holder.Holder, SlotName.SlotName)
 heldByBound =
   Fields.object $
@@ -462,6 +472,7 @@ tagOf x = case x of
   Filter.Controls {} -> "Controls"
   Filter.CardsInZone {} -> "CardsInZone"
   Filter.HasLife {} -> "HasLife"
+  Filter.HasPlayerCounters {} -> "HasPlayerCounters"
   Filter.FromPerspective {} -> "FromPerspective"
   Filter.HoldsBoundAtLeast {} -> "HoldsBoundAtLeast"
   Filter.TappedForManaThisTurn {} -> "TappedForManaThisTurn"

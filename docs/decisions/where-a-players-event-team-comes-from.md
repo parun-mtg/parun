@@ -2,7 +2,8 @@
 
 - **Question**: Now THIS Is Aether Racing does one thing for a player on Team
   Cloudspire and another for one on Team Speed Demons. The CR never mentions
-  these teams, and Scryfall lists no rulings. Where does a player's team come
+  these teams, and Scryfall lists no rulings. Furnace Oriflamme asks the same
+  of the Mirran and Phyrexian teams. Where does a player's team come
   from, and what does a player on neither get?
 - **Rules**: CR 102.3, 808.1 (a different team: a seating within one game),
   601.2c; CR of 2026-11-06.
@@ -21,5 +22,6 @@
   `now-this-is-aether-racing-deals-3-damage-for-team-cloudspire` and
   `now-this-is-aether-racing-exiles-two-to-play-for-team-speed-demons`, and
   by `now-this-is-aether-racing-reads-each-deck-lists-event-team` from deck
-  lists.
-- **Issue**: #5304, #8584.
+  lists; `furnace-oriflamme-gives-a-mirran-haste` and
+  `furnace-oriflamme-gives-a-phyrexian-trample`.
+- **Issue**: #5304, #8584, #16710.

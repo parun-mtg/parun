@@ -1197,6 +1197,7 @@ measureNames asking x = case x of
   Measure.PrintedToughness -> mempty
   Measure.ManaValue -> mempty
   Measure.ColorCount -> mempty
+  Measure.NameCount -> mempty
   Measure.CreatureTypeCount -> mempty
   Measure.CardTypeCount -> mempty
   Measure.Loyalty -> mempty

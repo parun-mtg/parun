@@ -1133,6 +1133,11 @@ prohibitsDaytime designation = Foldable.any (Foldable.any ((== PlayerEffect.Cant
 prohibitsCrimes :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsCrimes = forbids (== ForbiddenAct.CommitCrime)
 
+-- CR 118.9 / 101.2: is `pid` forbidden from casting a spell for an alternative
+-- cost?
+prohibitsAlternativeCosts :: PlayerId.PlayerId -> GameState.GameState -> Bool
+prohibitsAlternativeCosts = forbids (== ForbiddenAct.CastForAlternativeCost)
+
 -- CR 704: does the state-based action not apply to `oid`, a permanent `pid`
 -- controls? The printed rows are taken before `pid`, so a check asking about
 -- every legend on the board walks them once.
@@ -4840,6 +4845,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
+        ForbiddenAct.CastForAlternativeCost -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs
@@ -4861,6 +4867,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
+        ForbiddenAct.CastForAlternativeCost -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs

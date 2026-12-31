@@ -1441,7 +1441,10 @@ candidateAllowed pid oid proposed candidate =
             && Face.minimumX face > 0
             && Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) [])
         Nothing -> False
-   in not fixedBelowFloor && not (PlayerEffect.prohibitsCasting pid oid choice board)
+      -- CR 118.9 / 101.2: does it pay some other cost than the mana cost, where
+      -- an effect says the caster can't?
+      barred = PlayerEffect.prohibitsAlternativeCosts pid board && maybe True (\face -> Maybe.isNothing (manaCostPaid face candidate)) (Game.faceOf oid board)
+   in not barred && not fixedBelowFloor && not (PlayerEffect.prohibitsCasting pid oid choice board)
 
 -- CR 107.3: the X a candidate's announcement leaves, on the board it produces
 -- (proposedFor). CR 107.3c's defined X must come first, whatever the candidate
@@ -1813,7 +1816,7 @@ withManaCost owed = widerSpending (ManaSpending.AnyTypeOn owed Nothing)
 -- Cost.plus appended.
 manaCostPaid :: Face.Face card -> CandidateCost.CandidateCost -> Maybe ManaCost.ManaCost
 manaCostPaid printedFace candidate = do
-  Monad.guard (Maybe.isNothing (CandidateCost.granted candidate) && Maybe.isNothing (CandidateCost.printedAlternative candidate))
+  Monad.guard (not (CandidateCost.alternative candidate) && Maybe.isNothing (CandidateCost.granted candidate) && Maybe.isNothing (CandidateCost.printedAlternative candidate))
   let face = maybe id Cost.prototypedFace (CandidateCost.prototyped candidate) printedFace
   ManaCost.MkManaCost owed <- case CandidateCost.keyword candidate of
     Nothing -> Face.manaCost face
@@ -3362,7 +3365,7 @@ underAlternative allowed face alternative candidate =
         Nothing -> Just cost
         Just paid -> do
           laid <- Cost.overPrinted paid face candidate
-          Monad.guard (allowed candidate {CandidateCost.cost = laid})
+          Monad.guard (allowed candidate {CandidateCost.cost = laid, CandidateCost.alternative = True})
           pure laid
 
 -- wayCosts at the gate, no spell's rider weighed: such a rider is no price.
