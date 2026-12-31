@@ -319,7 +319,7 @@ riding mine_ number_ =
       countered = Grammar.choice (Grammar.exactly "" [] : fmap (Grammar.before " with " . Grammar.after tallies) on)
       -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to, which
       -- the card a creature became is not.
-      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
+      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPlayer]))]
       placed = Grammar.choice [Grammar.both status controlled, Grammar.partial (\(under, how) -> Just (how, under)) (\(how, under) -> Monad.guard (how /= ((TapState.Untapped, Nothing), False)) *> Just (under, how)) (Grammar.both controlled status)]
       plain :: Grammar Riders
       plain = Grammar.embed make match (Grammar.both (Grammar.both placed countered) attached)
@@ -712,7 +712,16 @@ returns who =
           (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing)
           (Grammar.after (picked n) " from their hand")
       gone r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue
-      exiles = Grammar.embed gone (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "exiles " (Grammar.choice removed))
+      -- "Target opponent exiles a creature they control".
+      yielded = case who of
+        PlayerRef.InSlot slot ->
+          let choosing s = s {Scope.chooser = Just slot}
+              theirs = Filter.HeldByBound Holder.Controller slot
+              picks_ = Grammar.admitting (const (Foldable.elem theirs . Noun.conjuncts . snd)) Picking.numbers
+              after_ g = g {Grammar.parse = \s t -> fmap (\(r, after, rest) -> (r, after {Scope.chooser = Scope.chooser s}, rest)) (Grammar.parse g (choosing s) t), Grammar.render = \s r -> fmap (fmap (\after -> after {Scope.chooser = Scope.chooser s})) (Grammar.render g (choosing s) r)}
+           in [after_ (Grammar.embed (\(n, f) -> ObjectRef.ChosenPermanents (Picking.pick n f) {ChosenPermanents.chooser = PlayerRef.EachInSlot slot}) (\r -> case r of ObjectRef.ChosenPermanents c -> Just (ChosenPermanents.count c, ChosenPermanents.filter c); _ -> Nothing) picks_)]
+        _ -> []
+      exiles = Grammar.embed gone (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "exiles " (Grammar.choice (removed <> yielded)))
       tapped = Grammar.embed (laying TapState.Tapped) (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "returns " (Grammar.after (Grammar.choice subjects) " to the battlefield tapped"))
       -- What the source's own abilities exiled of each player's (CR 607.2a).
       linked = do
@@ -749,6 +758,7 @@ putting r =
         ObjectRef.ChosenCardInGraveyard c | ZoneScope.InSlot slot <- ChosenCardInGraveyard.players c, ChosenCardInGraveyard.chooser c == Chooser.EachInScope -> [PlayerRef.EachInSlot slot]
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
         ObjectRef.EachCardInExiledPile _ -> [PlayerRef.Relative PlayerRelation.AnyPlayer]
+        ObjectRef.ChosenPermanents c | PlayerRef.EachInSlot slot <- ChosenPermanents.chooser c -> [PlayerRef.InSlot slot]
         -- Permanents that player controls.
         ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []

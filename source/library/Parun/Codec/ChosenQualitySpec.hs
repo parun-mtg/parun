@@ -33,50 +33,68 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice)
       " {\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}} "
   Spec.it s "Colors as a range (Scuttlemutt)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly Nothing)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":5}} "
   Spec.it s "Colors offering colorless (Angelic Intervention)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless Nothing)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless Nothing CardSelection.ByChoice)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"colorless\":\"OrColorless\"}} "
   Spec.it s "Colors among a list (Mangara's Equity)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just (Color.Black :| [Color.Red])))
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just (Color.Black :| [Color.Red])) CardSelection.ByChoice)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"among\":[\"Black\",\"Red\"]}} "
   Spec.it s "Number (Shapeshifter)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+      (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}} "
   Spec.it s "Number with no maximum (Fluros of Myra's Marvels)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 1 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+      (ChosenQuality.Number ChoiceOrdinal.First 1 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":1}} "
   Spec.it s "Number at random (Haktos the Unscarred)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom ChoiceDistinct.MayRepeat)
+      (ChosenQuality.Number ChoiceOrdinal.First 2 (Just 4) CardSelection.AtRandom ChoiceDistinct.MayRepeat)
       " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\"}} "
   Spec.it s "Number, other than the earlier ones (The Toymaker's Trap)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Number 1 (Just 5) CardSelection.ByChoice ChoiceDistinct.Distinct)
+      (ChosenQuality.Number ChoiceOrdinal.First 1 (Just 5) CardSelection.ByChoice ChoiceDistinct.Distinct)
       " {\"type\":\"Number\",\"value\":{\"least\":1,\"most\":5,\"distinct\":\"Distinct\"}} "
+  -- Lydari Elephant's second number.
+  Spec.it s "Number at an ordinal" $
+    CommonSpec.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Number ChoiceOrdinal.Second 3 (Just 7) CardSelection.AtRandom ChoiceDistinct.MayRepeat)
+      " {\"type\":\"Number\",\"value\":{\"ordinal\":\"Second\",\"least\":3,\"most\":7,\"selection\":\"AtRandom\"}} "
+  Spec.it s "Colors at random (Gem Bazaar)" $
+    CommonSpec.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom)
+      " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"selection\":\"AtRandom\"}} "
+  Spec.it s "refuses random Colors of a range or beside colorless" $
+    Spec.assertEq
+      s
+      (fmap (\extra -> Either.isLeft (Common.parse (Text.pack ("{\"type\":\"Colors\",\"value\":{\"least\":1,\"selection\":\"AtRandom\"," <> extra <> "}}")) >>= Codec.decode (ChosenQuality.codec Keyword.codec))) ["\"most\":2", "\"most\":1,\"colorless\":\"OrColorless\"", "\"most\":1"])
+      [True, True, False]
   Spec.it s "refuses a random Number other than the earlier ones" $
     Spec.assertBool
       s

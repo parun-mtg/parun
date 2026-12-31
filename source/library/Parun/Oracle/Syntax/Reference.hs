@@ -17,6 +17,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -35,6 +36,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
@@ -198,6 +200,11 @@ noting named g =
       Grammar.render = \s slot -> fmap (fmap (named slot)) (Grammar.render g s slot)
     }
 
+-- | Instructions whose one amount, if it is no plain number, "that much" and
+-- "that many" then are.
+stating :: (a -> [Effect.Effect card ability]) -> Grammar a -> Grammar a
+stating get = noting (\a s -> maybe s (\q -> s {Scope.much = Just q}) (SharedAmount.stated (get a)))
+
 -- | The source by name.
 source :: Grammar SlotName.SlotName
 source = noting (\slot s -> bearing [Filter.IsSource] s {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = False}) (Grammar.choice [Grammar.exactly self Target.selfSlot, granting])
@@ -264,7 +271,7 @@ asWorded =
         | slot == Trigger.combatDamager = reading slot s
         | slot == Target.becameSlot, Just target <- Scope.creature s, Foldable.elem target (Scope.antecedent s) = reading slot s
         | otherwise = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
-   in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Monad.guard (unsaid s slot) *> Grammar.render (named s) s slot}
+   in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that ", "its"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Monad.guard (unsaid s slot) *> Grammar.render (named s) s slot}
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
 -- described.
@@ -1565,7 +1572,8 @@ player =
       -- "They" after these are not whoever was named before.
       noting (\_ s -> s {Scope.person = Nothing}) $
         Grammar.choice
-          [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+          [ Grammar.exactly "enchanted player" (PlayerRef.PlayerHostOfBound Target.selfSlot),
+            Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
             Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
             allied,

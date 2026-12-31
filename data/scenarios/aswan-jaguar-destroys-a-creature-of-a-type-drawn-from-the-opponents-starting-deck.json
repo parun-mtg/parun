@@ -1,0 +1,24 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Forest", "label": "s0"}, {"card": "Forest", "label": "s1"}, {"card": "Forest", "label": "s2"}, {"card": "Forest", "label": "s3"}, {"card": "Forest", "label": "s4"}, {"card": "Grizzly Bears", "label": "mine"}], "hand": [{"card": "Aswan Jaguar", "label": "j"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Serra Angel", "label": "angel"}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}], "startingDeck": [{"key": "Grizzly Bears", "value": 1}, {"key": "Serra Angel", "value": 1}, {"key": "Forest", "value": 5}]}
+    ]
+  },
+  "description": "CR 103.2a, 205.3m, 701.9b: Aswan Jaguar draws a creature type from the starting deck of target opponent and destroys creatures of it",
+  "note": "A deck is what a player starts the game with (CR glossary): bob's started with an Angel, a Bear and a Forest, wherever they are now; his Hill Giant came from elsewhere, so the offer is of two types. The second is Bear, and with two Bears to choose from the Angel is refused.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$j", "mana": ["$s0", "$s1", "$s2", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 2}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 2}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": []}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "Aswan Jaguar", "mana": ["$s0", "$s1", null], "targets": ["$angel"]}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "Aswan Jaguar", "mana": ["$s0", "$s1", null], "targets": ["$bears"]}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "bob", "zone": "Graveyard"}}}
+  ]
+}

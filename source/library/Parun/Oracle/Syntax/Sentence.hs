@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -36,6 +37,8 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Count as Count.Type
@@ -65,6 +68,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PutCounters as PutCounters
@@ -108,7 +112,38 @@ two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> 
 
 -- | Instructions, and what X is in them.
 defining :: Grammar [Effect] -> Grammar [Effect]
-defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+defining g = Grammar.choice [Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind g, drawing g]
+
+-- | Instructions whose X is drawn before them: "tap X creatures, where X is a
+-- number from 0 to 5 chosen at random" (CR 701.9b).
+drawing :: Grammar [Effect] -> Grammar [Effect]
+drawing g =
+  let slot = SlotName.MkSlotName (Text.pack "number")
+      drawn (least, most) = Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot least (Just (Quantity.Literal most)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
+      bounds e = case e of
+        Effect.ChooseNumber (ChooseNumber.MkChooseNumber _ least (Just (Quantity.Literal most)) _ _) | drawn (least, most) == e -> Just (least, most)
+        _ -> Nothing
+      opening = ", where x is a number from "
+      clause_ =
+        Grammar.partial
+          (\(least, most) -> fmap (\n -> (n, most)) (Integer.toNatural least))
+          (\(least, most) -> Just (toInteger least, most))
+          (Grammar.before ", where X is a number from " (Grammar.after (Grammar.both (Grammar.after Grammar.digits " to ") Grammar.digits) " chosen at random"))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            Monad.guard (Text.isInfixOf (Text.pack opening) t)
+            (es, after, rest) <- Grammar.parse g s {Scope.defined = Just (Quantity.InSlot slot)} t
+            (range, _, end) <- Grammar.parse clause_ after rest
+            pure (drawn range : es, after {Scope.defined = Nothing, Scope.spent = True}, end),
+          Grammar.render = \s whole -> do
+            e : es <- [whole]
+            range <- foldMap pure (bounds e)
+            (t, after) <- Grammar.render g s es
+            Monad.guard (Scope.defined after == Just (Quantity.InSlot slot))
+            (closing, _) <- Grammar.render clause_ after range
+            [(t <> closing, after {Scope.defined = Nothing})]
+        }
 
 -- | A sentence that says what its X is, and one after it with that X: "It deals
 -- X damage to each opponent, where X is the number of artifacts you control. You
@@ -263,13 +298,15 @@ revised es =
 
 -- | Sentences written first with what Oracle text says in one breath in one:
 -- changes to the same thing, a loss of life and then a gain, a draw and then a
--- discard.
+-- discard, a number and what reads it.
 inBreaths :: Grammar [Effect] -> Grammar [Effect] -> Grammar [Effect]
 inBreaths sentence g =
   let joined a b = case (a, b) of
         (Effect.ModifyTarget x, Effect.ModifyTarget y) -> ModifyTarget.ref x == ModifyTarget.ref y
         (Effect.LoseLife _, Effect.GainLife _) -> True
         (Effect.Draw d, Effect.Discard (Discard.Counted c)) -> Draw.player d == CountedDiscard.player c
+        -- A number has no words but those of what reads it.
+        (Effect.BindAmount _, _) -> True
         _ -> False
       breath e said = case said of
         (next : more) : others | joined e next -> (e : next : more) : others

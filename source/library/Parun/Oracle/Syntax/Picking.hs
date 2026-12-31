@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Picking where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -17,6 +18,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
@@ -88,7 +90,7 @@ among =
   let which = Grammar.choice [Reference.pronouns "one of them", Scope.rarely (Reference.pronouns "either of them")]
    in picking (Grammar.partial (\slot -> Just (HowMany.one, Filter.IsBound slot)) (\(n, f) -> case f of Filter.IsBound slot | n == HowMany.one -> Just slot; _ -> Nothing) which)
 
--- | "Two lands you control", "up to two lands", "any number of other creatures
+-- | "Two lands you control", "X creatures", "up to two lands", "any number of other creatures
 -- you control".
 several :: Grammar ObjectRef.ObjectRef
 several = picking many
@@ -104,10 +106,13 @@ lone =
       numbering (HowMany.UpTo (Just (Quantity.Literal 1))) (Grammar.before "up to one " (described Oracle.Filter.Singular))
     ]
 many =
-  let counted make held = Grammar.partial (\(n, f) -> Just (make n, f)) (\(m, f) -> fmap (\n -> (n, f)) (held m)) (Grammar.both (Grammar.after (Number.literal Number.several) " ") (described Oracle.Filter.Plural))
+  let counted number make held = Grammar.partial (\(n, f) -> Just (make n, f)) (\(m, f) -> fmap (\n -> (n, f)) (held m)) (Grammar.both (Grammar.after number " ") (described Oracle.Filter.Plural))
+      literally = Number.literal Number.several
    in Grammar.choice
-        [ counted HowMany.Exactly (\m -> case m of HowMany.Exactly n@(Quantity.Literal _) -> Just n; _ -> Nothing),
-          Grammar.before "up to " (counted (HowMany.UpTo . Just) (\m -> case m of HowMany.UpTo (Just n@(Quantity.Literal _)) -> Just n; _ -> Nothing)),
+        [ counted literally HowMany.Exactly (\m -> case m of HowMany.Exactly n@(Quantity.Literal _) -> Just n; _ -> Nothing),
+          -- An X the sentence says what it is (CR 107.3i).
+          counted (Grammar.admitting (\s n -> Maybe.isJust (Scope.defined s) || n /= Quantity.InSlot Target.xSlot) Number.x) HowMany.Exactly (\m -> case m of HowMany.Exactly (Quantity.Literal _) -> Nothing; HowMany.Exactly n -> Just n; _ -> Nothing),
+          Grammar.before "up to " (counted literally (HowMany.UpTo . Just) (\m -> case m of HowMany.UpTo (Just n@(Quantity.Literal _)) -> Just n; _ -> Nothing)),
           numbering (HowMany.UpTo Nothing) (Grammar.before "any number of " (described Oracle.Filter.Plural))
         ]
 

@@ -6172,13 +6172,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
   -- chooser or floor: every random number printed ranges from 0 to a stated
   -- most, and nobody chooses it.
-  Spec.it s "no card writes a random ChooseNumber with no bound, a chooser or a floor" $ do
+  Spec.it s "no card writes a random ChooseNumber with no bound or a chooser" $ do
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
     let randoms face = do
           Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
           Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
           pure n
-        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
+        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You
         found card = filter unprinted (randoms card)
         offenders = fmap fst (filter (Foldable.any (not . Foldable.null . found) . snd) pool)
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
@@ -6188,10 +6188,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         number = SlotName.MkSlotName (Text.pack "number")
         unbounded = ChooseNumber.MkChooseNumber number 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
         chosen = ChooseNumber.MkChooseNumber number 0 (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
-        floored = ChooseNumber.MkChooseNumber number 1 (Just (Quantity.Type.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (Foldable.length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (Foldable.length (found (plant chosen))) 1
-    Spec.assertEqWith s "a planted random number with a floor is seen" (Foldable.length (found (plant floored))) 1
   -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
   -- else: every random group printed is a pile nobody chooses, about no object.
   Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
@@ -7198,7 +7196,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing Nothing False)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
-      [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
+      [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]

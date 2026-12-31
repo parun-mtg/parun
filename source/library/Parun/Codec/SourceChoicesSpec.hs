@@ -46,8 +46,8 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
           SourceChoices.colors = Set.singleton Color.Red,
           SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) Subtype.Elf]),
           SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
-          SourceChoices.number = Just 5,
+          SourceChoices.number = Just (pure 5),
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
-      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
+      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":[5],\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "

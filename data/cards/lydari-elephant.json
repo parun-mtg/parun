@@ -1,0 +1,93 @@
+{
+  "faces": [
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "ChosenNumber",
+          "value": {
+            "ordinal": "First"
+          }
+        },
+        "toughness": {
+          "type": "ChosenNumber",
+          "value": {
+            "ordinal": "Second"
+          }
+        }
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lydari Elephant",
+      "oracleText": "As Lydari Elephant enters, choose two numbers from 3 to 7 at random. Lydari Elephant's power is equal to the first number chosen and its toughness equal to the second number chosen.",
+      "power": {
+        "type": "Star"
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "InOrder",
+                "value": [
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "quality": {
+                        "type": "Number",
+                        "value": {
+                          "least": 3,
+                          "most": 7,
+                          "selection": "AtRandom"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "quality": {
+                        "type": "Number",
+                        "value": {
+                          "least": 3,
+                          "most": 7,
+                          "ordinal": "Second",
+                          "selection": "AtRandom"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Elephant"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

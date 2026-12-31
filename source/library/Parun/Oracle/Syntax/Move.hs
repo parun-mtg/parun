@@ -18,9 +18,12 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
@@ -39,9 +42,11 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
@@ -274,8 +279,23 @@ exiling g =
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
       numerous s = Scope.plural s || Maybe.isJust (Scope.gathered s)
-      away slot _ s = s {Scope.exiled = Just (slot, numerous s)}
-      back slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = maybe (Scope.plural s) snd (Scope.exiled s), Scope.exiled = Nothing}
+      away slot e s = (many slot e s) {Scope.exiled = Just (slot, numerous s || emptied e)}
+      -- "That many" after it, but where an event's own number is so called. Tokens
+      -- exiled are no cards since (CR 111.7), nor is a melded permanent one.
+      many slot e s =
+        let whole = case fmap MoveToZone.ref (moved e) of
+              Just (ObjectRef.EachMatching _) -> Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverBound BoundReading.BeforeMove slot, Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Members}
+              _ -> Quantity.BoundCount slot
+         in s {Scope.much = Monad.mplus (Scope.much s) (Just whole)}
+      -- A whole hand.
+      emptied e = case fmap MoveToZone.ref (moved e) of
+        Just (ObjectRef.EachCardInHiddenZone _) -> True
+        Just ObjectRef.EachCardInYourHand -> True
+        _ -> False
+      moved e = case e of
+        Effect.MoveToZone m -> Just m
+        _ -> Nothing
+      back slot e s = (many slot e s) {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = maybe (Scope.plural s) snd (Scope.exiled s), Scope.exiled = Nothing}
       within zone name = Reference.fillingSuch (Maybe.isJust . zoned zone) name (zoned zone Monad.>=> MoveToZone.slot) set
       lost e after = case zoned Zone.Exile e of
         Just m | Maybe.isNothing (MoveToZone.slot m) -> after {Scope.adrift = Just (case MoveToZone.ref m of ObjectRef.InSlot slot -> slot; _ -> nameless)}

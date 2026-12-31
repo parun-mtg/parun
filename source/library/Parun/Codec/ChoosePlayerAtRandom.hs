@@ -2,6 +2,7 @@
 
 module Parun.Codec.ChoosePlayerAtRandom where
 
+import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.Codec.SlotName as SlotName
@@ -22,3 +23,4 @@ codec =
       <$> Fields.required "scope" PlayerScope.codec ChoosePlayerAtRandom.scope
       <*> Fields.required "slot" SlotName.codec ChoosePlayerAtRandom.slot
       <*> Fields.defaulted "excluding" Nothing (Common.maybe PlayerRef.codec) ChoosePlayerAtRandom.excluding
+      <*> Fields.defaulted "whose" Nothing (Common.maybe Condition.codec) ChoosePlayerAtRandom.whose
