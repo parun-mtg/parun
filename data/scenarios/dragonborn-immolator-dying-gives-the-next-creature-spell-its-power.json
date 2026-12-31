@@ -1,0 +1,274 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Dragonborn Immolator",
+            "label": "imm",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "B1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "B2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "B3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R5",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R6",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "R7",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "G1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "G2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Murder",
+            "label": "murder"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Dragonborn Immolator notes its power as it dies, and its boon perpetually gives the next creature spell that much power",
+  "note": "CR 603.10a: the power noted is the 4 it had on the battlefield, not the 2 its card has. The second creature spell finds the boon spent.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$R1",
+            "$R2",
+            "$R3",
+            null
+          ],
+          "object": "$imm"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$imm",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$B1",
+            "$B2",
+            "$B3",
+            null
+          ],
+          "object": "$murder"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$R4",
+            "$R5",
+            "$R6",
+            "$R7",
+            null
+          ],
+          "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Hill Giant",
+          "power": 7,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$G1",
+            "$G2"
+          ],
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Grizzly Bears",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Hill Giant",
+          "power": 7,
+          "toughness": 3
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

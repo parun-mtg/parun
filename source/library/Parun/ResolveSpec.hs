@@ -181,6 +181,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -482,7 +483,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let slot = SlotName.MkSlotName (Text.pack "thatSpell")
         quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}
         named among = Resolve.slotsOf (Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) among))
-    Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
+    Spec.assertEqWith s "the among slot is a read" (named (Just (SubtypesHeld.MkSubtypesHeld slot True))) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and the whole family reads none" (named Nothing) Map.empty
   -- The same fence for CR 509.4's blocking rider. A regression fence rather
   -- than behaviour the pool proves: Aetherplasm's slot is a trigger binding, so

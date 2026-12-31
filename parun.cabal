@@ -2073,6 +2073,8 @@ library
     Parun.Codec.SubtypeFamilySpec
     Parun.Codec.SubtypesAre
     Parun.Codec.SubtypesAreSpec
+    Parun.Codec.SubtypesHeld
+    Parun.Codec.SubtypesHeldSpec
     Parun.Codec.SubtypeSpec
     Parun.Codec.Superlative
     Parun.Codec.SuperlativeSpec
@@ -4258,6 +4260,7 @@ library
     Parun.Types.SubtypeChoice
     Parun.Types.SubtypeFamily
     Parun.Types.SubtypesAre
+    Parun.Types.SubtypesHeld
     Parun.Types.Superlative
     Parun.Types.Supertype
     Parun.Types.Surveil
