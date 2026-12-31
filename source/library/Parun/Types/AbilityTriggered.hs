@@ -9,6 +9,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
@@ -34,6 +35,8 @@ data AbilityTriggered = MkAbilityTriggered
     -- | CR 612.1: `ability` before any text change, keying its per-turn memory; else Nothing.
     printed :: !(Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))),
     -- | CR 607.5: its acquisition as it triggered, which its memory is keyed by beside `printed`.
-    acquisition :: !Acquisition.Acquisition
+    acquisition :: !Acquisition.Acquisition,
+    -- | Who is shown the ability, as TriggeredAbilitySource.audience; Nothing for every seat.
+    audience :: !(Maybe TriggerAudience.TriggerAudience)
   }
   deriving (Eq, Ord, Show)

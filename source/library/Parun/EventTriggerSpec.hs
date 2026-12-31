@@ -238,7 +238,7 @@ wellRestedSpec s registry =
           -- 603.3b's ordering prompt shows the two as written (Engine.entryOf),
           -- so its two entries are equal.
           granted = PC.triggeredAbilities (Projection.project pikerId stocked)
-          entryFor ability = Engine.entryOf (PendingTrigger.MkPendingTrigger (TriggerSource.OfObject pikerId) S.alice ability Map.empty Nothing Nothing EventGroup.first 1 Map.empty Nothing)
+          entryFor ability = Engine.entryOf (PendingTrigger.MkPendingTrigger (TriggerSource.OfObject pikerId) S.alice ability Map.empty Nothing Nothing EventGroup.first 1 Map.empty Nothing Nothing)
       case granted of
         [one, other] -> do
           Spec.assertBool s (one /= other) "each grant is named for its own Aura"
@@ -257,9 +257,9 @@ wellRestedSpec s registry =
         [] -> Spec.assertFailure s "Acrobatic Cheerleader should declare one triggered ability"
         ability : _ -> do
           let (oid, g0) = S.addPermanent cheerleader S.alice (Setup.emptyGame S.bothPlayers)
-              record = AbilityTriggered.MkAbilityTriggered (TriggerSource.OfObject oid) S.alice ability Nothing Map.empty Nothing Acquisition.Own
+              record = AbilityTriggered.MkAbilityTriggered (TriggerSource.OfObject oid) S.alice ability Nothing Map.empty Nothing Acquisition.Own Nothing
               spent = Event.recordEvent (GameEvent.AbilityTriggered record) g0 {GameState.history = (GameState.history g0) {History.triggeredThisGame = Seq.singleton record}}
-              pending n = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) S.alice ability Map.empty Nothing Nothing EventGroup.first n Map.empty Nothing
+              pending n = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) S.alice ability Map.empty Nothing Nothing EventGroup.first n Map.empty Nothing Nothing
           Spec.assertEqWith s "the second of two instances still triggers" (Foldable.length (Event.withinTriggerLimit spent [pending 2])) 1
           Spec.assertEqWith s "while a lone instance is spent" (Foldable.length (Event.withinTriggerLimit spent [pending 1])) 0
 

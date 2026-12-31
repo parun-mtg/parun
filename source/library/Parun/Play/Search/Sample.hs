@@ -35,6 +35,8 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -45,6 +47,8 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
@@ -321,7 +325,8 @@ remembering keep =
     }
 
 -- | A world `viewer` cannot tell from `gs`: each owner's unseen objects dealt
--- the prior's contents, one each, every id staying where it is. Following
+-- the prior's contents, one each, every id staying where it is, and each ability
+-- on the stack it is not shown ('blanked') doing nothing. Following
 -- Magarena's showRandomizedHiddenCards (docs/prior-art-lessons.md, 10.3).
 -- Parun.SearchSampleSpec proves the viewer's view is unchanged.
 sample :: (Monad m) => Prior -> Memory -> PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
@@ -332,5 +337,20 @@ sample (MkPrior prior) memory viewer gs =
         pure dealing {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects dealing) (zip (unseen memory viewer world owner) dealt)}
     )
     -- CR 733.2a: a playout proposes no shortcut, so none is looked for.
-    (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs)
+    (blanked viewer (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs))
     (Map.keys (GameState.players gs))
+
+-- | The game with the instructions of each triggered ability on the stack
+-- `viewer` is not shown (Visibility.triggerAudience) taken out, its modes and
+-- targets kept: what it will do is not the viewer's to foresee.
+blanked :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+blanked viewer gs =
+  let empty triggered =
+        let ability = TriggeredAbilitySource.ability triggered
+            modal = TriggeredAbility.modal ability
+         in triggered {TriggeredAbilitySource.ability = ability {TriggeredAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = Seq.empty}) (Modal.modes modal)}}}
+      blank' object = case Object.source object of
+        Source.OfTrigger triggered -> object {Object.source = Source.OfTrigger (empty triggered)}
+        _ -> object
+      unshown = filter (\oid -> Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible) (Engine.Game.allStacks gs)
+   in gs {GameState.objects = Foldable.foldl' (flip (Map.adjust blank')) (GameState.objects gs) unshown}

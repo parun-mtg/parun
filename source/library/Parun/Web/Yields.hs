@@ -37,16 +37,16 @@ type Yields = Map.Map Yield Text.Text
 yieldOf :: PlayerView.PlayerView -> ObjectView.ObjectView -> Maybe Yield
 yieldOf shown o = do
   stacked <- ObjectView.ability o
-  source <- AbilityView.source stacked >>= Wording.recalled shown
-  let named = Wording.cardNames source
+  which <- AbilityView.ability stacked
+  let named = maybe (foldMap Set.singleton (AbilityView.hiddenSource stacked)) Wording.cardNames (AbilityView.source stacked >>= Wording.recalled shown)
   Monad.guard (not (Set.null named))
-  Just (MkYield named (AbilityView.ability stacked))
+  Just (MkYield named which)
 
 -- | An ability on the stack in words: its source's name, then its text as
 -- `texts` words it (Card.quoted), if it has any.
 said :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
 said texts shown o =
-  let source = ObjectView.ability o >>= AbilityView.source >>= Wording.knownName shown
+  let source = ObjectView.ability o >>= \a -> Wording.sourceName shown (AbilityView.source a) (AbilityView.hiddenSource a)
    in Text.unwords (Maybe.maybeToList source <> Card.quoted texts shown o)
 
 -- | Whether the seat always passes the request, at a priority: such an ability
