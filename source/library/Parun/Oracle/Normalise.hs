@@ -225,9 +225,10 @@ withoutHeadingsBut kept =
       station = Text.pack "+ | "
       chapters = Foldable.all (\n -> not (Text.null n) && Text.all (\x -> Foldable.elem x ("IVX" :: String)) n) . Text.Extra.splitOn (',' :| " ")
       titled = Foldable.all (maybe False (not . Char.isLower . fst) . Text.uncons) . Text.words
+      -- Three periods end no sentence: "Would You Like A...?".
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
-          && not (Text.any (\x -> Foldable.elem x punctuation) (withoutThousandsSeparators heading))
+          && not (Text.any (\x -> Foldable.elem x punctuation) (Text.replace (Text.pack "...") Text.empty (withoutThousandsSeparators heading)))
           && not (Text.all (\x -> Foldable.elem x ("IVX" :: String)) heading)
           && Set.notMember (headingKey heading) kept
       withoutThousandsSeparators heading =
