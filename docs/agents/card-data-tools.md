@@ -50,7 +50,8 @@ throughout. Rules only: the incidents behind them are in git history.
   `oracleText` and names on stderr each card disagreeing with MTGJSON; re-run
   it after adding cards by hand. `script/ingest/printings.jq` over
   `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck
-  list's `(SET) NUMBER` suffix reads; its header has the command. Then
+  list's `(SET) NUMBER` suffix and a conjure from one expansion read; its
+  header has the command. Then
   `script/ingest/printed-texts.jq` regenerates `data/printed-texts.json`, the
   words printed on each, from the new table: the two must share a date. And
   `script/ingest/boosters.jq` rebuilds `data/boosters`, what each set's

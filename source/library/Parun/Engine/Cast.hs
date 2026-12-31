@@ -2980,7 +2980,7 @@ learnPlayAsCopyCards pid = do
   let effects = PlayerEffect.applying pid gs
       unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
-    names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
+    names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceCards = Map.insert predicate (Map.fromList (Maybe.catMaybes found)) (Bookkeeping.referenceCards (GameState.bookkeeping g))}})
 
