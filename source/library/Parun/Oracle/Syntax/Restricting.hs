@@ -216,6 +216,19 @@ unblockable =
       host = Grammar.partial (\r -> Monad.guard (r == ObjectRef.EachMatching Filter.IsHostOfSource) *> Just Filter.IsHostOfSource) (\f -> Monad.guard (f == Filter.IsHostOfSource) *> Just (ObjectRef.EachMatching f)) Reference.hosting
    in Grammar.choice [unblocked (Grammar.choice whom) " can't be blocked", unhindered (described "") " can't be blocked", unhindered host " can't be blocked", evading]
 
+-- | "Two target creatures you control that share a creature type can't be blocked
+-- this turn", said of each (CR 601.2c).
+unblockedPair :: Grammar [Effect]
+unblockedPair =
+  let barring slot = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = Duration.UntilEndOfTurn, ForbidBeingBlocked.affected = Filter.IsBound slot, ForbidBeingBlocked.blockers = Filter.And [], ForbidBeingBlocked.allowed = 0}
+      whom e = case e of
+        Effect.ForbidBeingBlocked f | Filter.IsBound slot <- ForbidBeingBlocked.affected f -> Just slot
+        _ -> Nothing
+      match es = case traverse whom es of
+        Just [a, b] -> Just (a, b)
+        _ -> Nothing
+   in Grammar.embed (\(a, b) -> [barring a, barring b]) match (Grammar.after Reference.kindredPair " can't be blocked this turn")
+
 -- | "Target creature can't block ~ this turn" (CR 509.1b).
 evading :: Grammar Effect
 evading =

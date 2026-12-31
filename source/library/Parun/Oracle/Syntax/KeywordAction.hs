@@ -8,6 +8,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -71,8 +72,11 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
+import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Zone as Zone
 
@@ -355,8 +359,14 @@ phased mood =
 pairing :: Grammar Effect
 pairing =
   let both s = case fmap snd (Scope.worded s) of
-        [a, b] -> Grammar.choice (fmap (\w -> Grammar.exactly w (Effect.Fight Fight.MkFight {Fight.first = a, Fight.second = b, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = False})) ["those creatures fight each other", "the chosen creatures fight each other"])
+        [a, b] -> fighting a b ["those creatures fight each other", "the chosen creatures fight each other"]
+        _ | Scope.plural s, [slot] <- Scope.antecedent s, Foldable.all (isTwo . TargetSlot.count) (Map.lookup slot (Scope.slots s)) -> fighting slot slot ["those creatures fight each other"]
         _ -> Grammar.choice []
+      fighting a b = Grammar.choice . fmap (\w -> Grammar.exactly w (Effect.Fight Fight.MkFight {Fight.first = a, Fight.second = b, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = False}))
+      -- One slot's two targets are told apart by nothing (CR 701.14b).
+      isTwo n = case n of
+        SlotCount.Printed c -> TargetCount.least c == 2 && TargetCount.most c == Just 2
+        _ -> False
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["those creatures ", "the chosen creatures "], Grammar.parse = \s t -> Grammar.parse (both s) s t, Grammar.render = \s e -> Grammar.render (both s) s e}
 
 -- | One action done over, each time an instruction of its own (CR 608.2c):
