@@ -98,7 +98,11 @@ choose =
       settle q s = case kind q of
         Nothing -> s
         Just k -> s {Scope.choices = Set.insert k (Scope.choices s), Scope.settled = Set.insert k (Scope.settled s)}
-   in Grammar.embed choosing chosen . Grammar.before "choose " . Reference.noting settle $ Grammar.admitting apart quality
+   in Grammar.choice [Grammar.embed choosing chosen . Grammar.before "choose " . Reference.noting settle $ Grammar.admitting apart quality, sided]
+
+-- | "Choose left or right", for the source's other ability to ask of.
+sided :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+sided = Grammar.exactly "choose left or right" (Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Word (Text.pack "left" :| [Text.pack "right"]), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing})
 
 -- | "Each player chooses a creature type", any of which is one "chosen this way".
 everyone :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)

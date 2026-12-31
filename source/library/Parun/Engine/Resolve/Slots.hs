@@ -3640,6 +3640,7 @@ copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChil
 namedCopyQuantities :: OfferNamedCopy.OfferNamedCopy -> [Quantity.Type.Quantity]
 namedCopyQuantities x = case OfferNamedCopy.names x of
   NamedCopySource.Unchosen {} -> []
+  NamedCopySource.Choosing from -> Maybe.maybeToList (FromReference.amount from)
   NamedCopySource.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
   NamedCopySource.SameManaCostAs ref from -> objectRefQuantities ref <> Maybe.maybeToList (FromReference.amount from)
 

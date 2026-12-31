@@ -57,6 +57,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -78,6 +79,7 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -496,6 +498,25 @@ amended put part said g =
             _ -> Grammar.render g s es
         }
 
+-- | "Put two target creature cards from graveyards onto the battlefield under your
+-- control. Each of them enters with an additional -1/-1 counter on it" (CR
+-- 122.6).
+settling :: Grammar [Effect] -> Grammar [Effect]
+settling g =
+  let held r = Map.foldrWithKey (\k n rest -> if Maybe.isNothing (EntryCounter.onlyIf k) then (n, EntryCounter.kind k) : rest else rest) [] (EntryRiders.counters r)
+      bare r = r {EntryRiders.counters = Map.empty}
+      laid ks r = Monad.guard (Map.null (EntryRiders.counters r)) *> Just r {EntryRiders.counters = Map.fromList (fmap (\(n, k) -> (EntryCounter.unconditional k, n)) ks)}
+      put ks e = case e of
+        Effect.MoveToZone m | MoveToZone.zone m == Zone.Battlefield -> fmap (\r -> Effect.MoveToZone m {MoveToZone.riders = r}) (laid ks (MoveToZone.riders m))
+        _ -> Nothing
+      part e = case e of
+        Effect.MoveToZone m | ks@(_ : _) <- held (MoveToZone.riders m) -> Just (Effect.MoveToZone m {MoveToZone.riders = bare (MoveToZone.riders m)}, ks)
+        _ -> Nothing
+      -- The instruction itself says so better.
+      said = Scope.rarely (Grammar.before ". each of them enters with " (Grammar.after (Grammar.listed "and" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied])) " on it"))
+      more = amended put part (Count.defining (const id) (const Nothing) said) g
+   in more {Grammar.render = \s es -> Grammar.render g s es <> (if Foldable.any (Maybe.isJust . part) es then Grammar.render more s es else [])}
+
 -- | "Return target creature card from your graveyard to the battlefield. If a
 -- Hero enters this way, it enters with two additional +1/+1 counters on it" (CR
 -- 122.6, CR 614.12).
@@ -532,13 +553,18 @@ fitting =
           (_, f) : _ | Foldable.all ((== f) . snd) ks -> Just (f, fmap fst ks)
           _ -> Nothing
       with = Grammar.before "it enters with " (Grammar.after (Grammar.listed "and" Syntax.Cost.further) " on it")
-      each = Grammar.partial keyed listed (Grammar.before ". It enters with " (Grammar.listed "and" (Grammar.both (Grammar.after Syntax.Cost.further " on it if it's ") kind)))
+      each = Grammar.partial keyed listed (Grammar.choice [Grammar.before ". It enters with " apiece, Grammar.before ". Each of them enters with " apiece])
+      apiece = Grammar.listed "and" (Grammar.both (Grammar.after Syntax.Cost.further " on it if it's ") kind)
+      ofCard :: Grammar Noun.Conjunct
+      ofCard = Grammar.exactly "its mana cost contains {X}" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol)
+      carded = Grammar.partial (\(f, ks) -> keyed (fmap (\k -> (k, f)) ks)) shared (Grammar.both (Grammar.before ". If " (Grammar.after ofCard ", it enters with ")) (Grammar.partial (\r -> case r of EntryRewrite.WithCounters c -> Just (fmap (\(k, n) -> (n, k)) (Map.toList (WithCounters.counters c))); _ -> Nothing) (Just . EntryRewrite.WithCounters . WithCounters.MkWithCounters . Map.fromList . fmap (\(n, k) -> (k, n))) (Static.ladenWith " on it" Syntax.Cost.further)))
       such opening closing = Grammar.partial (\(f, ks) -> keyed (fmap (\k -> (k, f)) ks)) shared (Grammar.both (Grammar.before opening (Grammar.after kind closing)) with)
    in amended put part . Count.defining (const id) (const Nothing) $
         Grammar.choice
           [ such ". If " " enters this way, ",
             Grammar.partial (\f -> Just (Just f, Map.empty)) (\(tapped, held) -> Monad.guard (Map.null held) *> tapped) (Grammar.before ". If " (Grammar.after kind " enters this way, it enters tapped")),
             each,
+            carded,
             Scope.rarely (such ". If it enters as " ", ")
           ]
 

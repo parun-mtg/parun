@@ -1318,7 +1318,7 @@ amountedSlotAtoms value = case value of
     let pairs = Object.unwrap o
         keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
         tagged names = Foldable.any (\v -> case v of Value.String t -> Foldable.elem (String.unwrap t) (fmap Text.pack names); _ -> False) (keyed "type")
-        referenceAtoms = Foldable.sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom"] then keyed "value" else []))
+        referenceAtoms = Foldable.sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom", "Choosing"] then keyed "value" else []))
         restrictionAtoms = Foldable.sum (fmap (amountedAtoms "affected") (if tagged ["CantAttack", "CantBlock", "CantBeBlockedBy"] then keyed "value" else []))
         pairwiseAtoms = Foldable.sum (fmap (amountedAtoms "blockers") (if tagged ["CantBeBlockedBy"] then keyed "value" else []))
         freeCastAtoms = Foldable.sum (fmap (amountedAtoms "spells") (if tagged ["PayRatherThanManaCost"] then keyed "value" else []))
@@ -1337,7 +1337,7 @@ amountedSlotAtoms value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
--- A conjure reference pick's value, a combat restriction's
+-- A reference pick's value, a combat restriction's
 -- (Parun.Types.AffectedUnless or Parun.Types.CantBeBlockedBy), a free-cast grant's (Parun.Types.FreeCast),
 -- a cast permission's (Parun.Types.CastFromZone), a cast ban's
 -- (Parun.Types.PlayerEffect's CantCastMatching), an enter-as-copy offer's
@@ -4099,6 +4099,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       enclosingAmountCounts
       [ ("Angel of Eternal Dawn", 1),
         ("Betor, Ancestor's Voice", 1),
+        ("Brazen Boarding", 1),
         ("Hammerhead Tyrant", 1),
         ("Lazotep Quarry", 1),
         ("Jet Collector", 1),
@@ -4124,6 +4125,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Measured Refrain", 1),
         ("Blighted Nightmare", 1),
         ("Pool of Vigorous Growth", 1),
+        ("Svega, the Unconventional", 1),
         -- A conjure names its bound, as the token copy above does.
         ("Roalesk, Prime Specimen", 1),
         ("Tajic, Legion's Valor", 1),
@@ -4303,6 +4305,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Flare of Malice", 1),
             ("Gix's Command", 1),
             ("Highcliff Felidar", 1),
+            ("Intruder's Inquisition", 1), -- a ChosenCardInHand
             ("Ol\243rin's Searing Light", 1),
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger
@@ -4403,7 +4406,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Archangel of Strife", 2), ("Beckoning Will-o'-Wisp", 1), ("Bitter Feud", 2), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Crown of Doom", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Creepy Crawler", 1), ("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
+    assertAuthors
+      s
+      registry
+      pool
+      "each author's slot is a resolution's"
+      slotAttackedCounts
+      [ ("Creepy Crawler", 1),
+        ("Echoing Assault", 1),
+        ("Goldengrave", 1),
+        ("Namor, Atlantean King", 1),
+        ("Ordruun Mentor", 1),
+        ("Ramses, Assassin Lord", 1),
+        ("Within Range", 1)
+      ]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4527,7 +4543,35 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Faceless Agent", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Menagerie Curator", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
+    assertAuthors
+      s
+      registry
+      pool
+      "each author's anchors are framed"
+      sourcePoolAnchorCounts
+      [ ("Ashiok's Erasure", 1),
+        ("Cemetery Gatekeeper", 1),
+        ("Cemetery Illuminator", 1),
+        ("Cemetery Protector", 1),
+        ("Circle of Confinement", 1),
+        ("Circu, Dimir Lobotomist", 1),
+        ("Crown of Convergence", 1),
+        ("Exclusion Ritual", 1),
+        ("Extraplanar Lens", 1),
+        ("Faceless Agent", 1),
+        ("Godsend", 1),
+        ("Grimoire Thief", 1),
+        ("Invader Parasite", 1),
+        ("Ixalan's Binding", 1),
+        ("Menagerie Curator", 1),
+        ("Mindreaver", 1),
+        ("Mirror Golem", 1),
+        ("Mourner's Shield", 1),
+        ("Semblance Anvil", 1),
+        ("Skybreen", 1),
+        ("Strata Scythe", 2),
+        ("Thought Prison", 2)
+      ]
     -- The rejected side: the anchor in a spell's scry amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

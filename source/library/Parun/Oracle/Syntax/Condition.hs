@@ -611,7 +611,8 @@ standing ofSource sourceStatus =
       named verb = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.closed Reference.source verb)
       status = Grammar.exactly "" ()
       sourced f = Comparing.least 1 (Quantity.Count (ofSource f))
-      attached literal subtype = Grammar.partial (const (Just (sourced (Filter.HasAttached (Filter.HasSubtype subtype))))) (\c -> Monad.guard (c == sourced (Filter.HasAttached (Filter.HasSubtype subtype))) *> Just ()) (being literal)
+      noted f literal = Grammar.partial (const (Just (sourced f))) (\c -> Monad.guard (c == sourced f) *> Just ()) (being literal)
+      attached literal subtype = noted (Filter.HasAttached (Filter.HasSubtype subtype)) literal
       hosted = Filter.AttachedTo (Filter.HasCardType CardType.Creature)
       -- "~ is an enchantment".
       typed =
@@ -679,7 +680,9 @@ standing ofSource sourceStatus =
             (Grammar.before "there are " (Grammar.both (Grammar.closed CounterWord.quantifier " ") Count.heaped)),
           attached "equipped" Subtype.Equipment,
           attached "enchanted" Subtype.Aura,
-          Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
+          noted hosted "attached to a creature",
+          -- CR 702.171b.
+          noted (Filter.HasDesignation Designation.Saddled) "saddled",
           typedOf,
           Grammar.choice (fmap (\subject -> about subject past) [named " ", itself "it "]),
           Grammar.exactly (Reference.self <> " didn't enter this turn") absent,
@@ -1076,6 +1079,8 @@ paid =
           )
           (Grammar.both (Grammar.after source " was kicked with its ") (Grammar.after Cost.mana " kicker"))
       manaAlone m = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      -- What no mana was spent on, cast or not (CR 601.2h).
+      free = asked (Comparing.compares (Quantity.ManaSpent ManaSpent.Total) Comparison.AtMost 0) (Grammar.word "it wasn't cast or no mana was spent to cast it")
       evidence = Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatCollectedEvidence"))
       spentOf wording kind = Quantity.ManaSpent (ManaSpent.OfType kind CostPortion.TotalCost wording)
       -- CR 207.2c's adamant, and "if {R} was spent to cast it".
@@ -1156,7 +1161,8 @@ paid =
       other = Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, k)) (Oracle.Keyword.family k)) [KeywordFamily.Emerge, KeywordFamily.Freerunning, KeywordFamily.Madness, KeywordFamily.Mayhem, KeywordFamily.Prowl, KeywordFamily.Sneak, KeywordFamily.Spectacle, KeywordFamily.Surge])
       gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
    in Grammar.choice
-        [ was " was kicked" (Comparing.least 1 kicked),
+        [ free,
+          was " was kicked" (Comparing.least 1 kicked),
           was " wasn't kicked" (Comparing.compares kicked Comparison.Exactly 0),
           withCost,
           -- CR 702.138b.
