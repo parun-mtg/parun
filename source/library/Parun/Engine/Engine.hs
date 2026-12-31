@@ -2830,12 +2830,16 @@ skipWholePhase phase = do
 -- One event group (Event.simultaneously), whose control changes are sampled
 -- inside it: a "this turn" delayed trigger the sweep ends sees them, its
 -- duration ending in the same action (Expiry.dropAtCleanup).
+--
+-- Whether those effects end at all is read once, before any does (Staying
+-- Power; staying-power-keeps-this-turn-effects-until-it-leaves).
 cleanupSecondAction :: Game.Type.Game ()
 cleanupSecondAction = Event.simultaneously $ do
   State.modify' Damage.removeAllDamage
-  State.modify' Expiry.dropAtCleanup
+  lasting <- State.gets PlayerEffect.turnEffectsLast
+  State.modify' (Expiry.dropAtCleanupIf (not lasting))
   Monad.void Event.sampleControl
-  State.modify' Mana.endManaRetention
+  Monad.unless lasting (State.modify' Mana.endManaRetention)
 
 -- CR 614.1b / CR 500.11: THIS STEP is skipped, so nothing step-grain happens:
 -- no CR 603.2b record, no turn-based actions, no priority, no end-of-STEP

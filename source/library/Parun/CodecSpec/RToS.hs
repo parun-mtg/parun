@@ -50,12 +50,14 @@ import qualified Parun.Codec.RevealedSpec
 import qualified Parun.Codec.RevealedThisWaySpec
 import qualified Parun.Codec.RiderClauseSpec
 import qualified Parun.Codec.RiderObligationSpec
+import qualified Parun.Codec.RollAdjustmentSpec
 import qualified Parun.Codec.RollDieSpec
 import qualified Parun.Codec.RollEndSpec
 import qualified Parun.Codec.RollExtremeSpec
 import qualified Parun.Codec.RollKindSpec
 import qualified Parun.Codec.RollModifierSpec
 import qualified Parun.Codec.RollReadingSpec
+import qualified Parun.Codec.RollShiftSpec
 import qualified Parun.Codec.RollTotalsThisTurnSpec
 import qualified Parun.Codec.RollTriggerSpec
 import qualified Parun.Codec.RolledNumberSpec
@@ -202,9 +204,11 @@ spec s = do
   Parun.Codec.RollDieSpec.spec s
   Parun.Codec.RollTotalsThisTurnSpec.spec s
   Parun.Codec.RerollReachSpec.spec s
+  Parun.Codec.RollAdjustmentSpec.spec s
   Parun.Codec.RollEndSpec.spec s
   Parun.Codec.RollExtremeSpec.spec s
   Parun.Codec.RollModifierSpec.spec s
+  Parun.Codec.RollShiftSpec.spec s
   Parun.Codec.RoomHalfSpec.spec s
   Parun.Codec.RoomIndexSpec.spec s
   Parun.Codec.RiderClauseSpec.spec s

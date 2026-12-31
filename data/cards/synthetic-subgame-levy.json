@@ -58,7 +58,9 @@
                 "effects": [
                   {
                     "type": "PlaySubgame",
-                    "value": "winner"
+                    "value": {
+                      "winner": "winner"
+                    }
                   },
                   {
                     "type": "LoseLife",

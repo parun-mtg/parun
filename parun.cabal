@@ -1710,6 +1710,8 @@ library
     Parun.Codec.PlayerViewSpec
     Parun.Codec.PlaysLand
     Parun.Codec.PlaysLandSpec
+    Parun.Codec.PlaySubgame
+    Parun.Codec.PlaySubgameSpec
     Parun.Codec.PlotFromZone
     Parun.Codec.PlotFromZoneSpec
     Parun.Codec.Plus
@@ -1878,6 +1880,8 @@ library
     Parun.Codec.RiderClauseSpec
     Parun.Codec.RiderObligation
     Parun.Codec.RiderObligationSpec
+    Parun.Codec.RollAdjustment
+    Parun.Codec.RollAdjustmentSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
     Parun.Codec.RolledNumber
@@ -1892,6 +1896,8 @@ library
     Parun.Codec.RollModifierSpec
     Parun.Codec.RollReading
     Parun.Codec.RollReadingSpec
+    Parun.Codec.RollShift
+    Parun.Codec.RollShiftSpec
     Parun.Codec.RollTotalsThisTurn
     Parun.Codec.RollTotalsThisTurnSpec
     Parun.Codec.RollTrigger
@@ -3980,6 +3986,7 @@ library
     Parun.Types.Playout
     Parun.Types.PlayPermissionOrigin
     Parun.Types.PlaysLand
+    Parun.Types.PlaySubgame
     Parun.Types.PlotFromZone
     Parun.Types.Plus
     Parun.Types.Polarity
@@ -4098,6 +4105,7 @@ library
     Parun.Types.RollKind
     Parun.Types.RollModifier
     Parun.Types.RollReading
+    Parun.Types.RollShift
     Parun.Types.RollTotalsThisTurn
     Parun.Types.RollTrigger
     Parun.Types.RoomHalf

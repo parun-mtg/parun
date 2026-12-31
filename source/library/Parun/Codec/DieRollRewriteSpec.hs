@@ -18,6 +18,13 @@ spec s = Spec.describe s "Parun.Codec.DieRollRewrite" $ do
       DieRollRewrite.codec
       (DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest)
       " {\"type\":\"ExtraIgnoring\",\"value\":\"Lowest\"} "
+  -- CR 706.6: Krark's Other Thumb.
+  Spec.it s "EachTwice" $
+    CommonSpec.assertCodec
+      s
+      DieRollRewrite.codec
+      DieRollRewrite.EachTwice
+      " {\"type\":\"EachTwice\"} "
   -- CR 614.6: Pokey, the Scallywagg.
   Spec.it s "FlipCoinInstead" $
     CommonSpec.assertCodec

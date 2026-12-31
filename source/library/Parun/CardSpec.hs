@@ -4867,6 +4867,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ exempted -> [exempted]
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
+  PlayerEffect.TurnEffectsDontEnd -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []

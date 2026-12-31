@@ -9286,8 +9286,13 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- payment agree. Proved by
                   -- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json
                   --
-                  -- A clause offers mana only where its "if" held at the OFFER,
-                  -- so one whose "if" only the cost makes true adds none.
+                  -- A clause offers mana only where its "if" held at the OFFER.
+                  -- One whose "if" an earlier effect of the ability makes true
+                  -- is priced once that has run
+                  -- (jack-in-the-mox-adds-the-colour-its-roll-names-without-the-stack);
+                  -- one whose "if" only the cost, or the mana an earlier clause
+                  -- adds, makes true adds none
+                  -- (ilysian-caryatid-growing-omnath-past-power-four-adds-no-more-mana).
                   -- MTGJSON's dump of 2026-08-23 prints no such clause; a land
                   -- whose cost removes the counter its "instead" reads would
                   -- refute this.
@@ -9355,7 +9360,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                                 followed = Foldable.concatMap (Foldable.toList . Clause.effects . fst) (take i (ManaOption.steps pricedChosen)) <> leading
                             bound1 <- ManaAbilityPerformer.effects perform oid reader controller bound leading
                             gsNow <- State.get
-                            (share, sharesNow) <- repriced i bound bound1 (Foldable.any (Maybe.isJust . ManaAbility.settles) followed) offeredShare gsNow
+                            (share, sharesNow) <- repriced i bound bound1 (Foldable.any (Maybe.isJust . ManaAbility.settles) followed || (Maybe.isJust (Clause.condition clause) && Foldable.any (Maybe.isNothing . ManaAbility.manaProduced) followed)) offeredShare gsNow
                             let chosenPlayers = Map.filter (not . Set.null) (fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toList) bound1)
                             parts <- traverse (\(ref, mana) -> traverse (\recipient -> fmap ((,) recipient) (pickShare sharesNow i ref recipient mana)) (Mana.recipientsOf controller chosenPlayers gsNow ref)) (Map.toList share)
                             let shares = Foldable.concat parts
