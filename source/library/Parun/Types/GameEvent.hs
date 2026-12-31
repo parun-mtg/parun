@@ -68,12 +68,12 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerPut as StickerPut
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Transformed as Transformed
@@ -199,12 +199,10 @@ data GameEvent
     Exploited Exploited.Exploited
   | -- | CR 702.51c: creatures convoked a spell, as they were tapped to pay for its mana.
     Convoked Convoking.Convoking
-  | -- | CR 702.122b: creatures crewed a Vehicle, as they were tapped to pay its crew cost.
-    Crewed Crewing.Crewing
+  | -- | CR 702.122b / 702.171c / 702.184a: a creature was tapped to pay a crew, saddle or station cost.
+    TappedForKeyword TappedForKeyword.TappedForKeyword
   | -- | CR 702.122e: a Vehicle BECAME CREWED, a crew ability of it resolving.
     BecameCrewed Crewing.Crewing
-  | -- | CR 702.171c: creatures saddled a Mount, as they were tapped to pay its saddle cost.
-    Saddled Saddling.Saddling
   | -- | CR 702.154c: a creature enlisted another, tapping it to pay its enlist cost (CR 508.1g).
     Enlisted Enlisted.Enlisted
   | -- | CR 701.21a: a permanent was sacrificed, written BEFORE the move with its pre-move id.

@@ -1,0 +1,89 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        }
+      ],
+      "name": "Mysterious Confluence",
+      "oracleText": "Choose a card at random from among Righteous Confluence, Mystic Confluence, Wretched Confluence, Fiery Confluence, Verdant Confluence, Brokers Confluence, Cabaretti Confluence, Maestros Confluence, Obscura Confluence, and Riveteers Confluence. Create a copy of that card. You may cast the copy without paying its mana cost. (Roll a D10 to determine the random card.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasName",
+                                "value": "Righteous Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Mystic Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Wretched Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Fiery Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Verdant Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Brokers Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Cabaretti Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Maestros Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Obscura Confluence"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Riveteers Confluence"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

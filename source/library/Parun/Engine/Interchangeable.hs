@@ -67,7 +67,6 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterLink as CounterLink
-import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.EntryLink as EntryLink
@@ -116,6 +115,8 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
+import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
@@ -383,11 +384,11 @@ actedOnBy oid gs =
           <> Set.fromList
             (fmap DamageEvent.source (filter (\dealt -> Recipient.objectOf (DamageEvent.target dealt) == Just oid) (Foldable.toList (Game.damageBeforeThisTurn gs))))
       crewers =
-        Set.unions
+        Set.fromList
           ( do
-              GameEvent.Crewed crewed <- events
-              Monad.guard (Crewing.vehicle crewed == oid)
-              pure (Crewing.crewedBy crewed)
+              GameEvent.TappedForKeyword tapped <- events
+              Monad.guard (TappedForKeyword.keyword tapped == TapKeyword.Crew && TappedForKeyword.permanent tapped == oid)
+              pure (TappedForKeyword.creature tapped)
           )
       convokers = Count.convokersOf oid events
       payers =

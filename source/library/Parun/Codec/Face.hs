@@ -66,6 +66,7 @@ import qualified Parun.Codec.PrintedReplacement as PrintedReplacement
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RulePermission as RulePermission
 import qualified Parun.Codec.SpecialAction as SpecialAction
+import qualified Parun.Codec.StartingHandSize as StartingHandSize
 import qualified Parun.Codec.StaticAbility as StaticAbility
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
@@ -135,7 +136,7 @@ codec cardCodec =
       -- starting player.
       <*> Fields.defaulted "claimsStartingPlayer" False Common.boolean Face.claimsStartingPlayer
       <*> Fields.defaulted "additionalHand" Nothing (Common.maybe Common.natural) Face.additionalHand
-      <*> Fields.defaulted "startingHandSize" Nothing (Common.maybe Common.natural) Face.startingHandSize
+      <*> Fields.defaulted "startingHandSize" Nothing (Common.maybe StartingHandSize.codec) Face.startingHandSize
       -- CR 407.3: False is the absence of the ante reminder.
       <*> Fields.defaulted "anteOnly" False Common.boolean Face.anteOnly
       -- CR 207.5: False is the absence of an instruction to circle two colours.

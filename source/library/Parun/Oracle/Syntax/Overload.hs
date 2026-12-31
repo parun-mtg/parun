@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
@@ -53,8 +54,8 @@ overloading g =
               then do
                 (t, after) <- foldMap (Grammar.render g s) (unpaid m)
                 -- What the changed text does is not written, so it must be read
-                -- out of what is.
-                Monad.guard (Foldable.any (\(read_, _, _) -> read_ == m) (Attempt.readings (parsing s (Text.toLower t))))
+                -- out of what is, a quotation in it as printed.
+                Monad.guard (Foldable.any (\(read_, _, _) -> read_ == m) (Attempt.readings (parsing s (Reference.unnamed (Text.toLower (Quotation.punctuated t))))))
                 pure (t, after)
               else Grammar.render g s m
         }

@@ -107,6 +107,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
@@ -157,7 +158,9 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordExpansion as KeywordExpansion
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -638,9 +641,11 @@ manaYieldSlotOffends ability =
       yieldReads = foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced (Modal.allEffects (ActivatedAbility.modal ability)))
    in ManaAbility.isManaAbility ability && not (Set.null (Set.difference (Set.intersection yieldReads manaPaymentSlots) (Mana.pricedCostSlots (ActivatedAbility.cost ability))))
 
--- CR 605.3a / 608.2c: does one mode of a mana ability have a yield read a slot
--- one of its effects binds, other than the one Parun.Engine.Mana.pricedEffectSlot
--- prices?
+-- CR 605.3a / 608.2c: does one mode of a mana ability have a yield, or the
+-- condition of a clause yielding, read a slot one of its effects binds, other
+-- than the one Parun.Engine.Mana.pricedEffectSlot prices? A condition asks only
+-- for an amount bound (Effect.BindAmount): a coin's or a die's result (Mana
+-- Screw) is known to no offer.
 --
 -- Unprinted: a yield reading cards a player other than the payer chooses, a
 -- fixed or capped number of them, cards from another zone, or cards only
@@ -653,7 +658,9 @@ manaYieldBindingOffends ability =
         let effects = Foldable.concatMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
             readOf addition = Map.keysSet (Resolve.quantitySlots (ManaAddition.count addition)) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
             offending = Set.intersection (foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced effects)) (foldMap Resolve.boundSlots effects)
-         in not (Set.null offending) && Just offending /= fmap (Set.singleton . fst) (Mana.pricedEffectSlot effects)
+            yields clause = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) (Clause.effects clause)
+            asked = foldMap (Mentions.conditionNames Mentions.slotReads) (Maybe.mapMaybe Clause.condition (filter yields (Foldable.toList (Mode.clauses mode))))
+         in not (Set.null offending) && Just offending /= fmap (Set.singleton . fst) (Mana.pricedEffectSlot effects) || not (Set.disjoint asked (Set.fromList (Maybe.mapMaybe (\effect -> case effect of Effect.BindAmount b -> Just (BindAmount.slot b); _ -> Nothing) effects)))
    in ManaAbility.isManaAbility ability && Foldable.any offends (Modal.modes (ActivatedAbility.modal ability))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
@@ -1432,6 +1439,16 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "exactly one card is rejected" (verdicts (onEffects (onChosen (\chosen -> chosen {ChosenCardInHand.count = HowMany.Exactly (Quantity.Type.Literal 1)})))) [True]
     Spec.assertEqWith s "an opponent's choice is rejected" (verdicts (onEffects (onChosen (\chosen -> chosen {ChosenCardInHand.player = PlayerRef.Relative PlayerRelation.Opponent})))) [True]
     Spec.assertEqWith s "a look in place of the reveal is rejected" (verdicts (onEffects looked)) [True]
+    -- Brood Astronomer's "If you control a Planet ..., add three mana ...
+    -- instead", its answer bound ahead of both clauses.
+    astronomer <- S.printingOf s registry "Brood Astronomer"
+    let slot = SlotName.MkSlotName (Text.pack "asked")
+        bound clause = clause {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Type.InSlot slot) Comparison.AtLeast (Quantity.Type.Literal 1)))}
+        binding clause = clause {Clause.condition = Nothing, Clause.effects = Seq.singleton (Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Type.Literal 1) slot))}
+        onMode clauses = foldMap (Seq.singleton . binding) (Seq.lookup 0 clauses) <> fmap bound clauses
+        asking ability = let modal = ActivatedAbility.modal ability in ability {ActivatedAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = onMode (Mode.clauses mode)}) (Modal.modes modal)}}
+    Spec.assertEqWith s "the real Astronomer is accepted" (fmap manaYieldBindingOffends (manaOf astronomer)) [False]
+    Spec.assertEqWith s "an answer bound ahead of its clauses is rejected" (fmap (manaYieldBindingOffends . asking) (manaOf astronomer)) [True]
   -- The granted half (namedGrantedActivationCriteria) on The Dominion Bracelet,
   -- whose one static ability grants "dominate" and the cost reduction naming
   -- it. Renaming either side dangles; so does splitting the grant across two
@@ -2856,6 +2873,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (staticBoundLendOffends face)) "the real Koh, the Face Stealer is accepted"
     Spec.assertBool s (not (CardSpec.anyFace staticBoundLendOffends (Printing.card lich))) "the real Havengul Lich is accepted"
     Spec.assertBool s (staticBoundLendOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap toBound (StaticAbility.modifications a)}) (Face.staticAbilities face)}) "a static lend of bound objects is rejected"
+    let keywords = Modification.GainKeywordsAmong (KeywordDesignator.OfKeyword Keyword.Flying) KeywordHolders.Bound (Filter.Type.And [])
+    Spec.assertBool s (staticBoundLendOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton keywords}) (Face.staticAbilities face)}) "and so is one of their keywords"
 
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
@@ -2962,7 +2981,8 @@ playerConditionReads = foldMap (Mentions.conditionNames Mentions.slotReads) . Pl
 playerEffectReads :: PlayerEffect.PlayerEffect -> Set.Set SlotName.SlotName
 playerEffectReads = Mentions.playerEffectNames Mentions.slotReads
 
--- Unprinted: a static lend of bound objects (LentCards.Bound), which names no
+-- Unprinted: a static lend of bound objects (LentCards.Bound, and
+-- KeywordHolders.Bound for their keywords), which names no
 -- resolution's slots, so Parun.Engine.Projection lends nothing for it. Only a
 -- resolving lend reads them (Resolve.Common's expandGrant, Havengul Lich).
 staticBoundLendOffends :: (CardSpec.Surveyable a) => a -> Bool
@@ -2971,9 +2991,11 @@ staticBoundLendOffends face =
       granted = do
         GrantedAbility.Static a <- Foldable.concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
         NonEmpty.toList (StaticAbility.modifications a)
-   in Foldable.elem LentCards.Bound $ do
-        Modification.GainCardAbilities lend <- printed <> granted
-        pure (CardAbilities.from lend)
+      bound modification = case modification of
+        Modification.GainCardAbilities lend -> CardAbilities.from lend == LentCards.Bound
+        Modification.GainKeywordsAmong _ holders _ -> holders == KeywordHolders.Bound
+        _ -> False
+   in Foldable.any bound (printed <> granted)
 
 -- CR 613.1f: Parun.Engine.Resolve.Common.expandGrant lends a resolving
 -- GainCardAbilities' activated abilities and keywords but no triggered

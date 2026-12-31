@@ -68,7 +68,7 @@ data Kept
 
 -- | "A legendary 3/3 red Elemental creature with haste": what an object becomes.
 data Description = MkDescription
-  { legendary :: Bool,
+  { supertype :: Maybe Supertype.Supertype,
     -- | The base power and toughness said before the rest.
     size :: Maybe (Quantity.Quantity, Quantity.Quantity),
     colors :: Maybe [Color.Color],
@@ -104,7 +104,7 @@ changes d =
         Monad.guard (Maybe.isNothing (size d) || not (Foldable.any isSize (gains d)))
         ts <- typed
         Just . arranged $
-          (Monad.guard (legendary d) *> [Modification.AddSupertype Supertype.Legendary])
+          foldMap (pure . Modification.AddSupertype) (supertype d)
             <> ts
             <> subtyped adding (subtypes d)
             <> foldMap (pure . coloured) (colors d)
@@ -140,7 +140,7 @@ descriptions :: [Modification] -> [Description]
 descriptions ms =
   let said =
         MkDescription
-          { legendary = Foldable.elem (Modification.AddSupertype Supertype.Legendary) ms,
+          { supertype = Maybe.listToMaybe (Maybe.mapMaybe (\m -> case m of Modification.AddSupertype x -> Just x; _ -> Nothing) ms),
             size = Nothing,
             colors = Maybe.listToMaybe (Maybe.mapMaybe (\m -> case m of Modification.Colors ColorScope.AsCharacteristic _ cs -> Just (inOrder (Set.toList cs)); _ -> Nothing) ms),
             subtypes = Maybe.mapMaybe (\m -> case m of Modification.CreatureSubtype _ s -> Just s; Modification.LandSubtype _ s -> Just s; Modification.Subtype _ s -> Just s; _ -> Nothing) ms,
@@ -311,12 +311,12 @@ described quotation amount number =
       -- What the object is by then is what a quoted ability of its own calls it.
       kinds = Reference.noting (\(ss, ts) s -> s {Scope.bearer = Scope.bearer s <> Set.fromList (fmap Filter.HasSubtype ss <> fmap Filter.HasCardType ts)}) (nouns number)
       with = Grammar.choice [Grammar.before " with " (given quotation amount), Grammar.exactly "" []]
-      make ((((l, z), cs), (ss, ts)), (gs, k)) = MkDescription {legendary = l, size = z, colors = cs, subtypes = ss, types = ts, gains = gs, kept = k}
-      match d = ((((legendary d, size d), colors d), (subtypes d, types d)), (gains d, kept d))
+      make ((((l, z), cs), (ss, ts)), (gs, k)) = MkDescription {supertype = l, size = z, colors = cs, subtypes = ss, types = ts, gains = gs, kept = k}
+      match d = ((((supertype d, size d), colors d), (subtypes d, types d)), (gains d, kept d))
       whole =
         Grammar.partial (Just . make) (Just . match) $
           Grammar.both
-            (Grammar.both (Grammar.both (Grammar.both (Grammar.choice [Grammar.exactly "" False, Grammar.exactly "legendary " True]) sizes) hues) kinds)
+            (Grammar.both (Grammar.both (Grammar.both (Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly "legendary " (Just Supertype.Legendary), Grammar.exactly "basic " (Just Supertype.Basic)]) sizes) hues) kinds)
             (Grammar.both with (keeping number))
       articled = case number of
         Oracle.Filter.Singular -> article whole
@@ -432,7 +432,7 @@ unretained ms =
         Modification.AddEverySubtype _ -> True
         _ -> False
    in do
-        plain <- foldMap pure (changes MkDescription {legendary = False, size = Nothing, colors = Nothing, subtypes = ss, types = ts, gains = [], kept = Unsaid})
+        plain <- foldMap pure (changes MkDescription {supertype = Nothing, size = Nothing, colors = Nothing, subtypes = ss, types = ts, gains = [], kept = Unsaid})
         let before = arranged (plain <> others)
         Monad.guard (fmap arranged (retained before) == Just (arranged ms))
         [before]

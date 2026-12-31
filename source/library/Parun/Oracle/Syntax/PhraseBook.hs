@@ -1783,6 +1783,31 @@ entries =
       Instructed
         [ Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing (ObjectRef.EachMatching (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller (slot "target")])) Nothing)
         ],
+    entry "secretly choose a creature or planeswalker that player controls. that player sacrifices a creature or planeswalker of their choice, then sacrifices the chosen permanent" $
+      let target = slot "target"
+          either_ = Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker]
+       in Instructed
+            [ Effect.ChoosePermanents ((choice you HowMany.one Zone.Battlefield (Filter.And [either_, Filter.HeldByBound Holder.Controller target]) chosen) {ChoosePermanents.secret = True}),
+              Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = PlayerRef.InSlot target, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = either_, PlayerSacrifices.also = [], PlayerSacrifices.quantity = Quantity.Literal 1, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice},
+              sacrificing (ObjectRef.InSlot chosen)
+            ],
+    -- The Vehicle may be no creature by then.
+    entry "at the beginning of the next end step, sacrifice that vehicle. when you sacrifice a creature this way, it deals damage equal to its power to any target" $
+      let sacrificed = slot "sacrificed"
+          power = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot sacrificed (Quantity.Measure Measure.Power))
+          endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn anyone))
+          anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
+          harm = case dealing (ObjectRef.InSlot (slot "target")) power of
+            Effect.DealDamage d -> Effect.DealDamage d {DealDamage.dealer = Just sacrificed}
+            e -> e
+          anything = Map.singleton (slot "target") (TargetSlot.required Pool.AnyTarget Nothing)
+          single mode = (Reflexive.taking []) {Modal.modes = Seq.singleton mode}
+          harming = single Mode.MkMode {Mode.clauses = Seq.singleton (clause [harm]), Mode.targetSlots = anything}
+          ending = single Mode.MkMode {Mode.clauses = Seq.fromList [clause [sacrificingThat], (clause [Reflexive.arm harming]) {Clause.condition = Just wasCreature}], Mode.targetSlots = Map.empty}
+          sacrificingThat = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot crewed) Sacrificer.EffectController Nothing (Just sacrificed))
+          crewed = slot "thatCrewedOrSaddled"
+          wasCreature = least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound sacrificed, Count.filter = Filter.HasCardType CardType.Creature, Count.aggregation = Aggregation.Members})
+       in Instructed [Reflexive.delay ((Onset.Immediately, Nothing), endStep) Nothing ending],
     aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "you and target opponent each secretly choose a creature that player controls. then those choices are revealed, and that player sacrifices those creatures" $
       Instructed
         [ Effect.ChoosePermanents ((choice you HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldByBound Holder.Controller (slot "target")]) (slot "yours")) {ChoosePermanents.secret = True}),
@@ -2473,7 +2498,7 @@ copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Li
 
 -- | A card of the reference conjured by you onto the battlefield, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
+conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

@@ -672,7 +672,7 @@ removeCountersAmong resolution (RemoveCountersAmong.MkRemoveCountersAmong count 
             let flat = Cost.flattenMixed division
             Foldable.for_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters (Just (Resolution.controller resolution)) permanent kind taken)
             pure (Foldable.sum flat)
-          takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Event.removePlayerCounters kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
+          takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Event.removePlayerCounters (Resolution.controller resolution) kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
           dividePlayers spread owed = do
             division <- case Cost.onlyMixedDivision spread owed carried of
               Just only -> pure only
@@ -1447,7 +1447,7 @@ removePlayerCounters resolution (RemovePlayerCounters.MkRemovePlayerCounters ref
   lost <- Traversable.for recipients $ \pid ->
     case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity of
       -- CR 122: through no replacement funnel, like removeCounters.
-      Just n | n > 0 -> State.state (Event.removePlayerCounters kind pid (Integer.toNaturalSaturating n))
+      Just n | n > 0 -> State.state (Event.removePlayerCounters (Resolution.controller resolution) kind pid (Integer.toNaturalSaturating n))
       _ -> pure 0
   -- What the players lost, bound even where nothing came off.
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot (Foldable.sum lost))
