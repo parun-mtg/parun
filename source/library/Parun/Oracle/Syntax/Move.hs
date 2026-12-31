@@ -215,6 +215,7 @@ move =
           -- CR 401.4.
           to Zone.Library Nothing (LibraryPlacement.EndChosenBy (Just Reference.you)) (between "put " one " on your choice of the top or bottom of its owner's library"),
           sacrifice Sacrificer.EffectController (Grammar.before "sacrifice " (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, those]))),
+          sacrifice Sacrificer.EffectController (Grammar.before "sacrifice " Reference.designated),
           Reference.forgetting (sacrifice Sacrificer.PermanentController (Grammar.before "sacrifice " (Grammar.admitting (const held) (Reference.every "all " Oracle.Filter.Plural)))),
           sacrifice Sacrificer.PermanentController (Grammar.after (Reference.possessed Reference.hosting) " controller sacrifices it"),
           sacrifice Sacrificer.PermanentController (Reference.inSlot (Grammar.choice [Grammar.after (Reference.pronoun "its") " controller sacrifices it", Grammar.after (Reference.possessed Reference.that) " controller sacrifices it"]))
@@ -258,6 +259,7 @@ returning =
           [ returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["it", "that card"])),
             Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["her"]))),
             returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["them", "those cards"])),
+            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished True ["each of them"]))),
             Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["the exiled card"]))),
             Scope.rarely (returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["the exiled cards"]))),
             -- The source by name, which it exiled.

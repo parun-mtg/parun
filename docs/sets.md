@@ -22,6 +22,9 @@ otherwise. Every other card of these sets is in the pool.
 | Happy Holidays (HHO), no list | Dexterity: Goblin Sleigh Ride |
 | Happy Holidays (HHO), no list | Reading what no card data holds: Topdeck the Halls (decorated cards) |
 | Happy Holidays (HHO), no list | Until their issue lands: Stocking Tiger (#16504); Chaos Wrap, Decorated Knight, Evil Presents, Heroes of Bloomburrow, Mishra's Toy Workshop, Some Disassembly Required (#16646) |
+| Heroes of the Realm (PHTR, PH17 to PH23), no list | Reading what a player says: The Secret Lair (a secret word) |
+| Heroes of the Realm (PHTR, PH17 to PH23), no list | Reading what no card data holds: Byode, Inverse Sun (universes) |
+| Heroes of the Realm (PHTR, PH17 to PH23), no list | Until their issue lands: Ersta, Friend to All; Heroes of Kamigawa; Myntasha, Honored One (#16504); Collectigull; Keeper of the Secret Lair; Treizeci, Sun of Serra; War of the Spark (#16682); Elusen, the Giving; Kharis & the Beholder; Ormacar, Relic Wraith; Sol, Advocate Eternal; Southport Keep; Wizard from Beyond (#16697) |
 | Celebration Cards (PCEL), no list | Reading what a player does or is, or people outside the game: Fraternal Exaltation, Phoenix Heart, Proposal, Splendid Genesis |
 | Promos (PAL04, H17, PTG, PUNH), no list | Reading what a player says, does, owns or is: Ashnod's Coupon; Goblin Mime; Granny's Payback; Grimlock, Dinobot Leader; Rarity |
 | Promos (PAL04, H17, PTG, PUNH), no list | Art: Nightmare Moon // Princess Luna |

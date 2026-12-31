@@ -766,10 +766,12 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           (View.keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
-          pc
-            { PC.power = maybe (PC.power pc) (setPT (PC.power pc) . Quantity.evaluate viewOf context gs oid) p,
-              PC.toughness = maybe (PC.toughness pc) (setPT (PC.toughness pc) . Quantity.evaluate viewOf context gs oid) t
-            }
+          let power = maybe (PC.power pc) (setPT (PC.power pc) . Quantity.evaluate viewOf context gs oid) p
+              toughness = maybe (PC.toughness pc) (setPT (PC.toughness pc) . Quantity.evaluate viewOf context gs oid) t
+           in -- The base moves with them, for an effect of this layer applying
+              -- to what has a given base (CR 208.4b, 613.8a; Andrios, Roaming
+              -- Explorer).
+              pc {PC.power = power, PC.toughness = toughness, PC.basePower = power, PC.baseToughness = toughness}
         Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) ->
           pc
             { PC.power = addPT (PC.power pc) (Quantity.evaluate viewOf context gs oid p),
@@ -6698,13 +6700,14 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
 
 -- CR 208.2: the accumulator's power and toughness as its printed ones, before
 -- layer 7b sets either (Finally! Left-Handed Magic Cards;
--- docs/decisions/what-a-creatures-printed-power-and-toughness-are.md). Forced
+-- docs/decisions/what-a-creatures-printed-power-and-toughness-are.md), and as
+-- its base so far, which layer 7b's own effects may read (CR 208.4b). Forced
 -- for stampBase's reason.
 stampPrinted :: (PC.ProjectedCharacteristics, a) -> (PC.ProjectedCharacteristics, a)
 stampPrinted (pc, decided) =
   let power = PC.power pc
       toughness = PC.toughness pc
-   in seq power (seq toughness (pc {PC.printedPower = power, PC.printedToughness = toughness}, decided))
+   in seq power (seq toughness (pc {PC.printedPower = power, PC.printedToughness = toughness, PC.basePower = power, PC.baseToughness = toughness}, decided))
 
 -- CR 208.4b: the accumulator's power and toughness as its base, at CR 208.5's
 -- gate for layer 7c, so a creature with no value there has a base of 0.
