@@ -254,6 +254,8 @@ data Effect card ability
     LoseGame PlayerRef.PlayerRef
   | -- | CR 104.2b / 801.14: the players named each win the game, within their range.
     WinGame PlayerRef.PlayerRef
+  | -- | CR 903.8: how often the players named have cast each commander from the command zone becomes 0.
+    ResetCommanderTax PlayerRef.PlayerRef
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.
@@ -556,6 +558,8 @@ data Effect card ability
     GrantLookAtExiled GrantLookAtExiled.GrantLookAtExiled
   | -- | CR 702.170c: the objects the ObjectRef names each become plotted.
     MakePlotted ObjectRef.ObjectRef
+  | -- | CR 903.3: each card representing the objects named becomes a commander of that object's owner.
+    PromoteToCommander ObjectRef.ObjectRef
   | -- | CR 702.143d: the objects named each become foretold this turn, with this reduction.
     MakeForetold MakeForetold.MakeForetold
   | -- | CR 702.185b: the objects named each become warped this turn. Engine-minted, never authored.

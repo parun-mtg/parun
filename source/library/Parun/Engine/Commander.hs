@@ -22,6 +22,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
@@ -33,7 +34,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
@@ -55,7 +55,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.RuleFamily as RuleFamily
-import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -281,13 +280,28 @@ printedKeyword keyword printing =
   Set.member keyword (Face.keywordSet (Card.frontFace (Printing.card printing)))
 
 -- | CR 903.3, called once per designation with the identity of the card put into
--- the command zone.
+-- the command zone, and by `promote`.
 designate :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameState -> GameState.GameState
 designate pid identity gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) pid (GameState.players gs)}
 
+-- | CR 903.3: make each card representing this object a commander of the
+-- object's owner, beside those the player has (Year-End Review). An attribute of
+-- the card, as a deck's own designation is:
+-- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md.
+promote :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+promote oid gs = case Game.lookupObject oid gs of
+  Nothing -> gs
+  Just obj -> Foldable.foldl' (\g (_, identity) -> designate (Object.owner obj) identity g) gs (Ante.cardsOf obj)
+
+-- | CR 903.8: this player has cast no commander from the command zone.
+forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
+
 -- | CR 903.11 / 903.12a: Brawl is one, and otherwise a designated commander
--- stands in for the variant, `Parun.Engine.Setup.startingLife`'s reason. A
+-- stands in for the variant, `Parun.Engine.Setup.startingLife`'s reason, one
+-- promoted during the game too
+-- (docs/decisions/whether-promoting-a-commander-makes-a-commander-game.md). A
 -- subgame keeps the designations, so a subgame of a Commander game is one:
 -- docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
 isCommanderGame :: GameState.GameState -> Bool
@@ -304,9 +318,9 @@ isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.
 --
--- Matches on the card's IDENTITY, looked up under its starting owner, the
--- player whose deck designated it. Another copy of the printing, or a copy
--- effect's object, which carries no identity (CR 707.10), is not the commander
+-- Matches on the card's IDENTITY, under whichever player it is a commander of
+-- (`designatorOf`). Another copy of the printing, or a copy effect's object,
+-- which carries no identity (CR 707.10), is not the commander
 -- (data/scenarios/commander's "CR 903.3 a second copy of the commander's card is
 -- not a commander").
 --
@@ -317,16 +331,16 @@ isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 commanderCardsOf :: ObjectId.ObjectId -> GameState.GameState -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
 commanderCardsOf oid gs = do
   obj <- Maybe.maybeToList (Game.lookupObject oid gs)
-  let cards = case Object.source obj of
-        Source.OfCard printingId -> [(printingId, Object.identity obj)]
-        -- CR 903.9c names "the card that represents it and is a commander", so a
-        -- merged permanent's component that is no card -- a token (CR 111.6) or
-        -- CR 731.2's copy of a spell (CR 707.10) -- is never one.
-        source -> fmap (\card -> (ComponentCard.printing card, ComponentCard.identity card)) (Maybe.mapMaybe Game.cardOfComponent (Foldable.toList (Game.componentsOf source)))
-      designated identity = maybe False (Set.member identity . Player.commander) (Map.lookup (CardIdentity.startingOwner identity) (GameState.players gs))
-  (printingId, Just identity) <- cards
-  Monad.guard (designated identity)
-  pure (printingId, identity)
+  -- CR 903.9c names "the card that represents it and is a commander", so a
+  -- merged permanent's component that is no card -- a token (CR 111.6) or CR
+  -- 731.2's copy of a spell (CR 707.10) -- is never one.
+  filter (\(_, identity) -> Maybe.isJust (designatorOf identity gs)) (Ante.cardsOf obj)
+
+-- | CR 903.3: whose commander this card is. The player whose deck designated
+-- it, or who owned it as it was promoted, who need not have started the game
+-- with it (CR 108.3, 407.3).
+designatorOf :: CardIdentity.CardIdentity -> GameState.GameState -> Maybe PlayerId.PlayerId
+designatorOf identity gs = fmap fst (Foldable.find (Set.member identity . Player.commander . snd) (Map.toList (GameState.players gs)))
 
 -- | CR 903.9c: the cards of a melded or merged permanent split off to the
 -- command zone, or none when the whole object moves instead: a single card, or a
@@ -347,7 +361,7 @@ designatedName identity gs =
         fmap printedName (Game.printingOf printingId gs)
    in Foldable.asum (fmap named (Map.keys (GameState.objects gs)))
 
--- | CR 903.10a, by the player whose deck designated each (CR 903.3) and its name.
+-- | CR 903.10a, by the player whose commander each is (CR 903.3) and its name.
 commanderDamageTo :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Type.Natural)
 commanderDamageTo pid gs =
   let tally = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))
@@ -356,7 +370,8 @@ commanderDamageTo pid gs =
         ( do
             (identity, amount) <- tally
             Just name <- [designatedName identity gs]
-            pure (CardIdentity.startingOwner identity, Map.singleton name amount)
+            Just whose <- [designatorOf identity gs]
+            pure (whose, Map.singleton name amount)
         )
 
 -- | CR 903.3e: the objects that are this player's commanders, in every zone, a

@@ -1015,9 +1015,9 @@ resetPlayers settings seats lifeModifier players =
               -- CR 702.131c / 702.195b.
               Player.designations = Set.empty,
               -- CR 903.8 counts casts "that game". Player.commander is
-              -- deliberately NOT reset beside it: rule 903.3's designation is made
-              -- from the deck before the game begins and the restart reuses the
-              -- same decks.
+              -- deliberately NOT reset beside it: rule 903.3's designation is an
+              -- attribute of the card, a promoted one's too
+              -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md).
               Player.commanderCasts = Map.empty,
               -- CR 903.10a counts "over the course of the game".
               Player.commanderDamage = Map.empty,
@@ -1464,10 +1464,12 @@ funnelBack finalSub parent =
       -- the parent's would leave that card in the library and still outside the
       -- game at once.
       --
-      -- Only that field, by CR 730.1b. Event.spendFromPool is the pool's only
-      -- writer once a game is under way, so what the subgame hands back differs
-      -- from the parent's by exactly the cards it spent, and `conspiraciesBack`
-      -- refunds chooseConspiracies'.
+      -- Only that field and Player.commander, an attribute of the card
+      -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md),
+      -- by CR 730.1b. Event.spendFromPool is the pool's only writer once a game
+      -- is under way, so what the subgame hands back differs from the parent's by
+      -- exactly the cards it spent, and `conspiraciesBack` refunds
+      -- chooseConspiracies'.
       --
       -- A player who DEPARTED inside the subgame keeps the parent's pool
       -- instead, less what survived it (below): CR 800.4a's departure took
@@ -1512,8 +1514,8 @@ funnelBack finalSub parent =
       carryPool pid player = case Map.lookup pid (GameState.players finalSub) of
         Nothing -> player
         Just inSub -> case Player.status inSub of
-          Status.Departed _ -> player {Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey (spendKept pid (Player.outsideTheGame inSub)) (Player.outsideTheGame player))}
-          Status.Playing -> player {Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+          Status.Departed _ -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey (spendKept pid (Player.outsideTheGame inSub)) (Player.outsideTheGame player))}
+          Status.Playing -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
       -- CR 730.5 / 400.11a: a conspiracy this player put into the subgame's
       -- command zone from their sideboard goes back to it. Only the sideboard can
       -- have put one there: CR 730.2 moves no main-game conspiracy in, and CR

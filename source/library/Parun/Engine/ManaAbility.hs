@@ -508,6 +508,7 @@ manaProduced effect = case effect of
   Effect.SetLifeTotal {} -> Nothing
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
+  Effect.ResetCommanderTax {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -554,6 +555,7 @@ manaProduced effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
+  Effect.PromoteToCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -733,6 +735,7 @@ playerChoice effect = case effect of
   Effect.SetLifeTotal {} -> Nothing
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
+  Effect.ResetCommanderTax {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -775,6 +778,7 @@ playerChoice effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
+  Effect.PromoteToCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -960,6 +964,7 @@ settles effect = case effect of
   Effect.SetLifeTotal {} -> Nothing
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
+  Effect.ResetCommanderTax {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -1002,6 +1007,7 @@ settles effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
+  Effect.PromoteToCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -1260,6 +1266,7 @@ movesLibraryCard effect = case effect of
   Effect.SetLifeTotal {} -> False
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
+  Effect.ResetCommanderTax {} -> False
   Effect.DrawGame {} -> False
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False
@@ -1324,6 +1331,7 @@ movesLibraryCard effect = case effect of
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False
+  Effect.PromoteToCommander _ -> False
   Effect.MakeForetold _ -> False
   Effect.MakeWarped _ -> False
   Effect.DoesNotUntapNext _ -> False
