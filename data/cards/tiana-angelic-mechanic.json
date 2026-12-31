@@ -39,33 +39,21 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "AnyOf",
-            "value": [
-              {
-                "type": "Crews",
-                "value": {
-                  "type": "Crewer",
+            "type": "Crews",
+            "value": {
+              "type": "Crewer",
+              "value": {
+                "crewer": {
+                  "type": "Matching",
                   "value": {
-                    "keyword": "Crew"
-                  }
-                }
-              },
-              {
-                "type": "Crews",
-                "value": {
-                  "type": "Crewer",
-                  "value": {
-                    "crewer": {
-                      "type": "Matching",
-                      "value": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "IsSource"
+                      },
+                      {
                         "type": "And",
                         "value": [
-                          {
-                            "type": "Not",
-                            "value": {
-                              "type": "IsSource"
-                            }
-                          },
                           {
                             "type": "HasSupertype",
                             "value": "Legendary"
@@ -83,12 +71,12 @@
                           }
                         ]
                       }
-                    },
-                    "keyword": "Crew"
+                    ]
                   }
-                }
+                },
+                "keyword": "Crew"
               }
-            ]
+            }
           },
           "modal": {
             "modes": [

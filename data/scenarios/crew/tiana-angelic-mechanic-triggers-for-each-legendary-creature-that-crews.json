@@ -245,6 +245,14 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 3
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
     }
   ]
 }

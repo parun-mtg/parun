@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Marwyn's Kindred conjures Marwyn, the Nurturer and then X Llanowar Elves onto the battlefield",
+  "description": "Marwyn's Kindred conjures Marwyn, the Nurturer and X Llanowar Elves onto the battlefield as one event",
   "note": "With X at 2. All three enter at once (CR 608.2f), so Marwyn sees both Elves (CR 603.6a) and gets two +1/+1 counters, and Bess, Soul Nourisher sees one event of three 1/1 creatures and gets one (CR 603.2c).",
   "timeline": [
     {

@@ -1173,7 +1173,8 @@ draws opened their relation =
       unexcepted c = case c of
         TriggerCondition.PlayerDrawsNthCard t | PlayerDrawsNthCard.exceptFirstInDrawStep t || Maybe.isJust (PlayerDrawsNthCard.card t) -> Nothing
         _ -> match c
-      -- "You draw a Dragon card", which is "it" after.
+      -- "You draw a Dragon card", which is "it" after. Another player's is
+      -- known only by its reveal (Sea of Sand).
       describing f = case make Nothing of
         TriggerCondition.PlayerDrawsNthCard t -> TriggerCondition.PlayerDrawsNthCard t {PlayerDrawsNthCard.card = Just f}
         c -> c
@@ -1183,7 +1184,7 @@ draws opened their relation =
             (\f -> describing f <$ Monad.guard (f /= Filter.And []))
             (\c -> case c of TriggerCondition.PlayerDrawsNthCard t | Just f <- PlayerDrawsNthCard.card t, describing f == c -> Just f; _ -> Nothing)
             (Grammar.before (opened <> " ") (Cost.articled Noun.Card))
-   in Grammar.choice [Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.choice [Grammar.embed make unexcepted (Grammar.before opened (Grammar.choice [Grammar.exactly " a card" Nothing, counted, once_])), excepting]), described]
+   in Grammar.choice ([Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.choice [Grammar.embed make unexcepted (Grammar.before opened (Grammar.choice [Grammar.exactly " a card" Nothing, counted, once_])), excepting])] <> (described <$ Monad.guard (relation == PlayerScope.Related PlayerRelation.You)))
 
 -- | "An opponent sacrifices a creature" (CR 701.21a), after which no permanent
 -- is "it".

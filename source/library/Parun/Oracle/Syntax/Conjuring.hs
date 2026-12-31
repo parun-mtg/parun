@@ -127,7 +127,7 @@ drafts verb who =
       match (c, to) = case c of
         (n, (cards, CardSelection.ByChoice)) -> Just ((n, cards), to)
         _ -> Nothing
-      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True), Grammar.exactly " and exile it" (ConjureDestination.Exile False)]
+      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
         Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept
