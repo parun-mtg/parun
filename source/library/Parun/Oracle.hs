@@ -199,10 +199,10 @@ scopeOf face =
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names or
-      -- the "and" of those of several things.
+      -- the "and" or comma of those of several things.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
-        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "])))
+        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "]) <> (Monad.guard (tells ["cards named "]) *> [", ", ", and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
@@ -386,9 +386,10 @@ passagesBy named face =
           -- "During your turn, ~ costs {3} less to cast."
           || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
           || (Text.isPrefixOf (Text.pack "if ") t && Text.isInfixOf (Text.pack ", you may cast ~ ") t)
-      -- What is done "if you do" ends with its paragraph (Witch's Mark).
+      -- What is done "if you do" ends with its paragraph (Witch's Mark), and the
+      -- last of several modes with its own (Blood on the Snow).
       joined ts = case ts of
-        t : rest@(_ : _) -> t <> Text.pack (if Text.isInfixOf (Text.pack ". if you do, ") t then "\n" else " ") <> joined rest
+        t : rest@(_ : _) -> t <> Text.pack (if Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". if you do, ", " \8226 "] then "\n" else " ") <> joined rest
         _ -> Text.unwords ts
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart paragraphs

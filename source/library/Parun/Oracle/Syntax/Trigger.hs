@@ -760,6 +760,8 @@ once =
           Befalling.own "becomes plotted" TriggerCondition.SelfBecomesPlotted,
           Befalling.own "is put into a graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
           lying $ Befalling.own "is put into your graveyard from your library" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.singleton Zone.Library}),
+          -- Whichever it was, a card in a graveyard by then.
+          Befalling.own "dies or is put into your graveyard from your hand or library" (TriggerCondition.AnyOf [TriggerCondition.Leaves dying, TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.from = Set.fromList [Zone.Hand, Zone.Library]}]),
           Befalling.departing Target.selfSlot $ Befalling.about [Target.becameSlot, Target.selfSlot] (Grammar.exactly ("you sacrifice " <> Reference.self) (TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You Filter.IsSource))),
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you lose control of " <> Reference.self) (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses ControlSubject.Self))),
           lying $ Befalling.about [Target.selfSlot] (Grammar.exactly ("you discard " <> Reference.self) (Befalling.discarding DiscardSubject.Self)),

@@ -210,6 +210,8 @@ choose context memory selection count =
         (ModeMemory.ObjectLifetime, _) -> []
         (ModeMemory.ThisTurn, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen this turn \8212"]
         (ModeMemory.ThisTurn, _) -> []
+        (ModeMemory.YourLastCombat, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that wasn't chosen during your last combat \8212"]
+        (ModeMemory.YourLastCombat, _) -> []
         (ModeMemory.NoMemory, _) -> case selection of
           ModeSelection.ChooseExactly n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " \8212"]
           ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot)

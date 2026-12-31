@@ -1049,7 +1049,7 @@ placeBorne srcId pending = do
       -- ThisTurn bars a mode stamped with this turn's number, so a cleanup
       -- step's trigger (CR 514.3a) still sees it
       -- (data/scenarios/monument-to-endurance-offers-each-mode-once-a-turn-and-again-next-turn.json).
-      remembered = Target.rememberedModes memoryKey modal srcId gs
+      remembered = Target.rememberedModes memoryKey modal controller srcId gs
       -- CR 612.1 / 607.5: a text change rewrites the ability, not which ability
       -- it is, and an ability copied again is a new one
       -- (data/scenarios/copy/cr-607-5-a-silent-hallcreeper-copying-another-has-every-mode-again.json).

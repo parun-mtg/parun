@@ -176,6 +176,21 @@ called =
     (\(n, (cards, _)) -> case cards of ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just (n, name); _ -> Nothing)
     (Grammar.both (Grammar.after (Number.counted "card" "cards") " named ") titled)
 
+-- | "Conjure cards named Urza's Mine and Urza's Tower into your library": one of
+-- each. A name with a comma of its own would not be told from two.
+several :: Grammar [Effect]
+several =
+  let one name to = conjuring Reference.you False ((Quantity.Literal 1, (reference (Filter.HasName name) Nothing, Conjure.defaultSelection)), to)
+      make (names, to) = Monad.guard (Foldable.length names > 1) *> Just (fmap (flip one to) names)
+      match es = do
+        each <- traverse conjured es
+        (_, to) <- Maybe.listToMaybe each
+        names <- traverse (\((_, (cards, _)), _) -> case cards of ConjureCards.Reference r | Filter.HasName name <- FromReference.filter r -> Just name; _ -> Nothing) each
+        Monad.mfilter ((== Just es) . make) (Just (names, to))
+      plain = Grammar.admitting (const (Text.all (/= ',') . CardName.unwrap)) titled
+   in Reference.forgetting . Grammar.partial make match . Grammar.before "conjure cards named " $
+        Grammar.both (Grammar.listed "and" plain) (destination Reference.you)
+
 -- | A card's name after "named", the source's own among them.
 titled :: Grammar CardName.CardName
 titled =
@@ -330,7 +345,7 @@ seeks verb who =
           [ alone single,
             alone (Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))),
             -- "A land card and a nonland card".
-            Grammar.mentioning " card and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
+            Grammar.mentioning " and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
           ]
       single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Cost.articled Noun.Card)
       alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)

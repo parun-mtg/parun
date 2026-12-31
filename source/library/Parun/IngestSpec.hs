@@ -248,6 +248,8 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s (read_ "\"layout\":\"meld\",\"meldsWith\":\"Y\"," [face ""]) (Right (Layout.Meld (CardName.MkCardName (Text.pack "Y")), 1))
     Spec.assertEq s (fmap (fmap (\(whole, _, _) -> CardName.unwrap (Face.name whole))) (Common.parse (Text.pack ("{\"melded\":" <> face "" <> "}")) >>= Ingest.melded)) (Right (Just (Text.pack "X")))
     Spec.assertEq s (Common.parse (Text.pack "{\"spellbook\":[\"Y\",\"Z\"]}") >>= Ingest.spellbook) (Right (fmap (CardName.MkCardName . Text.pack) ["Y", "Z"]))
+    -- MTGJSON joins the names of a card's faces, no one of which is its name.
+    Spec.assertEq s (Common.parse (Text.pack "{\"spellbook\":[\"Y // Z\"]}") >>= Ingest.spellbook) (Right [CardName.MkCardName (Text.pack "Y")])
     Spec.assertEq s (two "augment" "") (Left (Text.pack "layout: augment"))
     Spec.assertEq s (fmap (fmap Foldable.length) (Common.parse (Text.pack (face "")) >>= Ingest.printedFaces)) (Right (Layout.Normal, 1))
 

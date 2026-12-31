@@ -78,15 +78,6 @@
                         "value": "target"
                       }
                     }
-                  },
-                  {
-                    "type": "ArmDelayedTrigger",
-                    "value": {
-                      "name": "you draw a card",
-                      "onset": {
-                        "type": "FromNextTurnOf"
-                      }
-                    }
                   }
                 ]
               }
@@ -125,15 +116,6 @@
                         "value": "snowTarget"
                       }
                     }
-                  },
-                  {
-                    "type": "ArmDelayedTrigger",
-                    "value": {
-                      "name": "you draw a card",
-                      "onset": {
-                        "type": "FromNextTurnOf"
-                      }
-                    }
                   }
                 ]
               }
@@ -149,6 +131,21 @@
                 }
               }
             }
+          }
+        ],
+        "shared": [
+          {
+            "effects": [
+              {
+                "type": "ArmDelayedTrigger",
+                "value": {
+                  "name": "you draw a card",
+                  "onset": {
+                    "type": "FromNextTurnOf"
+                  }
+                }
+              }
+            ]
           }
         ]
       },

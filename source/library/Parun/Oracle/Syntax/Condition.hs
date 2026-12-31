@@ -661,6 +661,8 @@ standing ofSource sourceStatus =
           Grammar.exactly ("a counter was put on " <> Reference.self <> " this turn") (loaded PlayerRelation.AnyPlayer Nothing),
           -- CR 509.1h.
           Grammar.partial (const (Just (Comparing.least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == Comparing.least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
+          -- Alchemy's, which no CR rule names.
+          Comparing.compared Quantity.Intensity (Grammar.before (Reference.self <> "'s intensity is ") (Grammar.choice [Grammar.embed ((,) Comparison.Exactly) (\(c, k) -> Monad.guard (c == Comparison.Exactly) *> Just k) Grammar.digits, Grammar.embed ((,) Comparison.AtLeast) (\(c, k) -> Monad.guard (c == Comparison.AtLeast) *> Just k) (Grammar.after Grammar.digits " or more")])),
           -- CR 103.1.
           Grammar.exactly "you weren't the starting player" (Comparing.compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0),
           Grammar.embed
@@ -691,6 +693,10 @@ eminent = Condition.Any [there, Comparing.least 1 (Quantity.Count (Count.members
 -- | "~ is in your graveyard", which an ability functioning there says (CR 113.6b).
 buried :: Condition.Condition
 buried = Comparing.least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Filter.IsSource))
+
+-- | "~ is exiled", whoever owns it (CR 113.6b).
+banished :: Condition.Condition
+banished = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone Filter.IsSource))
 
 -- | CR 702.179e.
 maxSpeed :: Condition.Condition
@@ -1191,6 +1197,7 @@ opposite c = case c of
   Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Literal k)) -> Just (Comparing.compares q Comparison.AtMost (k - 1))
   Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)) -> Just (Comparing.compares q Comparison.AtLeast (k + 1))
   Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal 0)) | neverNegative q -> Just (Comparing.least 1 q)
+  Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal k)) -> Just (Condition.Any [Comparing.compares q Comparison.AtMost (k - 1), Comparing.least (k + 1) q])
   -- Every number is above another or is not (CR 107.1).
   Condition.Compares (Compares.MkCompares q comparison k) | not (isPrinted k) -> fmap (\d -> Condition.Compares (Compares.MkCompares q d k)) (lookup comparison [(Comparison.AtLeast, Comparison.LessThan), (Comparison.LessThan, Comparison.AtLeast), (Comparison.AtMost, Comparison.GreaterThan), (Comparison.GreaterThan, Comparison.AtMost)])
   Condition.All cs -> fmap Condition.Any (traverse opposite cs)

@@ -13,6 +13,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
@@ -276,7 +277,7 @@ commands mood =
     Grammar.only Doubling.exchange,
     Copying.duplicatePicked,
     Grammar.only Copying.duplicateRandom,
-    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Perpetual.handed [Zone.Exile] . Move.exiling . Perpetual.handed [Zone.Hand, Zone.Battlefield] $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
@@ -326,6 +327,7 @@ commands mood =
     Grammar.only Mana.hued,
     KeywordAction.repeated,
     Conjuring.heists,
+    Conjuring.several,
     Prevention.prevention rider
   ]
 
@@ -575,9 +577,11 @@ units place =
       settled = Reference.noting (\_ s -> s {Scope.lent = False})
       taking = Sentence.offered (Grammar.only Hand.option)
       -- "If you do" asks whether the copy was cast, which a clause that also
-      -- exiled the card could not say, or whether the Aura was attached, which one
-      -- that also sacrificed its host could not.
+      -- exiled the card, or worked out a number for the offer, could not say, or
+      -- whether the Aura was attached, which one that also sacrificed its host
+      -- could not.
       casting c = case Sentence.effects c of
+        Effect.BindAmount _ : rest | Foldable.any (\x -> case x of Effect.OfferCast _ -> True; _ -> False) rest -> True
         _ : rest@(_ : _) -> Foldable.any (\x -> case x of Effect.OfferCast o -> OfferCast.copied o; Effect.AttachTarget _ -> True; _ -> False) rest
         _ -> False
       unless = Payment.unless (Sentence.defining (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated)))
@@ -670,6 +674,7 @@ units place =
         -- CR 603.5.
         spanning 1 (Grammar.only (Grammar.partial (\c -> Just c {Clause.optionality = Sentence.may}) (\c -> Monad.guard (Clause.optionality c == Sentence.may) *> Just c {Clause.optionality = Optionality.Mandatory}) (Grammar.before "you may " unless))),
         spanning 2 (Payment.priceLast sooner unless),
+        spanning 2 (Payment.sparing place unless sentence),
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
         spanning 1 (Grammar.only (Payment.unpaid sentence)),
@@ -849,6 +854,7 @@ chosen =
           (dash "choose any number", ModeMemory.NoMemory, \n -> if n > 2 then Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 n)) else Nothing),
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
           (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
+          (dash "choose one that wasn't chosen during your last combat", ModeMemory.YourLastCombat, exactly 1),
           (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which
@@ -867,6 +873,8 @@ chosen =
         ModeSelection.ChooseInstead x -> fmap ((,) (ChooseInstead.condition x)) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
         _ -> []
       items = itemised "\8226 " mode
+      -- What follows whichever was chosen (CR 608.2c), with no target of its own.
+      following = Grammar.partial (\x -> Monad.guard (Map.null (Mode.targetSlots x)) *> Just (Foldable.toList (Mode.clauses x))) (\cs -> Just Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Map.empty}) mode
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -879,13 +887,20 @@ chosen =
                 <> fmap (\(more, _, rest) -> (ModeMemory.NoMemory, changed more, rest)) (Grammar.parse changing s t)
             (modes, after, end) <- Grammar.parse items s rest
             selection <- foldMap pure (select (List.genericLength modes))
-            pure (Sentence.payload selection memory modes, after, end),
+            let whole = Sentence.payload selection memory modes
+            pure (whole, after, end) <> do
+              more <- Attempt.strip (Text.pack "\n") end
+              (cs, final, rest_) <- Grammar.parse following s {Scope.supply = Scope.supply after} more
+              pure (whole {Modal.shared = Seq.fromList cs}, final, rest_),
           Grammar.render = \s m -> do
             let modes = Foldable.toList (Modal.modes m)
             (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
-            Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
-            fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
+            Monad.guard (Foldable.length modes > 1 && m == (Sentence.payload selection memory modes) {Modal.shared = Modal.shared m})
+            (t, after) <- Grammar.render items s modes
+            if Foldable.null (Modal.shared m)
+              then pure (header <> t, after)
+              else fmap (Bifunctor.first ((header <> t <> Text.pack "\n") <>)) (Grammar.render following s (Foldable.toList (Modal.shared m)))
         }
 
 -- | The modes of a spell with spree or tiered, each after its own cost (CR

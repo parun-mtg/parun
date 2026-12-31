@@ -541,7 +541,7 @@ statics quotation =
       -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
       contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (trailed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, unhealed, outmatched, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -1008,6 +1008,15 @@ luring =
         [Right (Lures (Just (Affected.Matching f)))] -> Just (f, who)
         _ -> Nothing
    in Grammar.embed make match (Grammar.before "all " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " able to block ") (Grammar.after (subject Oracle.Filter.Singular) " do so")))
+
+-- | "Damage isn't removed from ~ during cleanup steps" (CR 514.2).
+unhealed :: Grammar (Affected.Affected, [Either Modification Rule])
+unhealed =
+  let rule = [Right (Waived RuleWaiver.CleanupDamage)]
+      -- As a condition said of the source before it has it.
+      itself = Scope.rarely (Grammar.exactly "it" (Affected.Matching Filter.IsSource))
+   in Grammar.mentioning " during cleanup steps" . Grammar.embed (flip (,) rule) (\(who, said) -> Monad.guard (said == rule) *> Just who) $
+        Grammar.before "damage isn't removed from " (Grammar.after (Grammar.choice [subject Oracle.Filter.Singular, subject Oracle.Filter.Plural, itself]) " during cleanup steps")
 
 -- | "Creatures with power less than ~'s power can't block it", "creatures with
 -- flying can't block creatures you control": a rule on what is blocked, where the

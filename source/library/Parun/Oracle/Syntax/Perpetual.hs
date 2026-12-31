@@ -160,9 +160,12 @@ rebased =
       computed q = case q of
         Quantity.Literal _ -> False
         _ -> True
-   in Grammar.mentioning "'s base power perpetually becomes " . Grammar.embed make match $
+      -- What was moved since it was named is another object (CR 400.7).
+      still s r = case r of ObjectRef.InSlot x -> Set.notMember x (Scope.moved s); _ -> True
+      whose = Grammar.admitting still $ Grammar.choice [Reference.inSlot (Reference.pronoun "its"), Reference.possessed (Reference.subject Oracle.Filter.Singular)]
+   in Grammar.mentioning " base power perpetually becomes " . Grammar.embed make match $
         Grammar.both
-          (Grammar.after (Reference.subject Oracle.Filter.Singular) "'s base power perpetually becomes ")
+          (Grammar.after whose " base power perpetually becomes ")
           (Grammar.choice [Number.amount, Grammar.before "equal to " (Grammar.admitting (const computed) Count.amount)])
 
 subject :: Oracle.Filter.Number -> Grammar Subject
@@ -210,31 +213,36 @@ mixed =
       (Grammar.both (Grammar.after (Reference.every "" Oracle.Filter.Plural) " and ") (cards Oracle.Filter.Plural))
 
 -- | A move, after which "it perpetually gets +1/+1" is of the card it became,
--- a hand's being another object than what was returned to it (CR 400.7).
-handed :: Grammar Effect -> Grammar Effect
-handed g =
+-- one in a hand or on the battlefield being another object than what was returned
+-- there (CR 400.7), or "it gains" an ability in exile. Of moves to those zones.
+handed :: [Zone.Zone] -> Grammar Effect -> Grammar Effect
+handed zones g =
   let moved e = case e of
-        Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m, Maybe.isNothing (MoveToZone.slot m) -> Just (slot, MoveToZone.zone m == Zone.Hand)
+        Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m, Maybe.isNothing (MoveToZone.slot m) -> Just (slot, whither m)
         _ -> Nothing
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
       slotOf e = case e of
-        Effect.MoveToZone m | MoveToZone.zone m == Zone.Hand, ObjectRef.InSlot _ <- MoveToZone.ref m -> MoveToZone.slot m
+        Effect.MoveToZone m | whither m, ObjectRef.InSlot _ <- MoveToZone.ref m -> MoveToZone.slot m
         _ -> Nothing
+      whither m = Foldable.elem (MoveToZone.zone m) zones
+      exiles e = case e of
+        Effect.MoveToZone m -> MoveToZone.zone m == Zone.Exile
+        _ -> False
       marked e s = maybe s (\(slot, _) -> s {Scope.moved = Set.insert slot (Scope.moved s)}) (moved e)
       became slot s = s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.filled = Set.insert slot (Scope.filled s)}
       -- Said of it, and not of what is conjured or named between.
-      asked rest =
+      asked e rest =
         let (before, after) = Text.breakOn (Text.pack " perpetually ") rest
-         in not (Text.null after) && Foldable.any (\w -> Text.isSuffixOf (Text.pack w) before) [" it", " that card", " they", " those cards"] && not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) before) ["conjure", "choose ", "seek ", "draft "])
+         in if exiles e then Text.isPrefixOf (Text.pack ". it gains \"") rest else not (Text.null after) && Foldable.any (\w -> Text.isSuffixOf (Text.pack w) before) [" it", " its base power", " that card", " they", " those cards"] && not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) before) ["conjure", "choose ", "seek ", "draft "])
       fresh s = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap (SlotName.MkSlotName . Text.pack . ("moved" <>)) ("" : fmap show [2 :: Integer .. 9])))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (e, after, rest) <- Grammar.parse g s t
             case moved e of
-              Just (_, True) | asked rest -> do
+              Just (_, True) | asked e rest -> do
                 slot <- foldMap pure (fresh after)
                 pure (set (Just slot) e, let final = became slot (marked e after) in final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)
               _ -> pure (e, marked e after, rest),

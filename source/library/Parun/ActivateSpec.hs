@@ -75,6 +75,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeChoice as ModeChoice
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
@@ -1655,7 +1656,7 @@ rememberedModesGateSpec s registry = Spec.describe s "Three Bowls of Porridge (C
         (srcId, g0) = S.addPermanent porridge S.alice (S.landsInPlay mountain 2)
         remembering n =
           g0
-            { GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.singleton (Acquisition.Own, StackedAbility.Activated ability) (Map.fromList (fmap (\i -> (ModeIndex.MkModeIndex i, 1)) (take n [0 ..])))}) srcId (GameState.objects g0),
+            { GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.singleton (Acquisition.Own, StackedAbility.Activated ability) (Map.fromList (fmap (\i -> (ModeIndex.MkModeIndex i, Set.singleton (ModeChoice.MkModeChoice 1 Nothing))) (take n [0 ..])))}) srcId (GameState.objects g0),
               GameState.turn = (GameState.turn g0) {TurnRegisters.priority = Just S.alice}
             }
     Spec.assertEqWith s "offered with a mode left, and not with none" (fmap (Activatable.activatable S.alice srcId ability . remembering) [0, 2, 3]) [True, True, False]

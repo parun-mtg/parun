@@ -1518,6 +1518,7 @@ payGateBound modal =
           Monad.guard (Foldable.any sacrificesAsCost (payGateCostsOf modal))
           [Binding.sacrificedPermanent]
       )
+        <> (Monad.guard (Foldable.any discardsAsCost (payGateCostsOf modal)) *> [Binding.discardedCard])
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
         <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
         <> ( do

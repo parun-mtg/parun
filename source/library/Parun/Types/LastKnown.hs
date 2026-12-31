@@ -22,6 +22,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ModeChoice as ModeChoice
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -139,7 +140,7 @@ data LastKnown = MkLastKnown
     -- | CR 107.3 / 608.2h: Object.manaSpentOnX as it left.
     manaSpentOnX :: !(Maybe Mana.Mana),
     -- | CR 700.2b / 113.7a: the modes its abilities had chosen, still barred to a later trigger.
-    chosenModes :: !(Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex Natural.Natural)),
+    chosenModes :: !(Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex (Set.Set ModeChoice.ModeChoice))),
     -- | CR 702.30a: how far each player's echo window had run on it, for CR 608.2a's re-check.
     controlClock :: !(Map.Map PlayerId.PlayerId ControlClock.ControlClock),
     -- | CR 400.1: the zone it was in as it ceased.

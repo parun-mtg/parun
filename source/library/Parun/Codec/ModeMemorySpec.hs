@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.ModeMemory" $ do
       ModeMemory.codec
       ModeMemory.ThisTurn
       " \"ThisTurn\" "
+  Spec.it s "YourLastCombat" $
+    CommonSpec.assertCodec
+      s
+      ModeMemory.codec
+      ModeMemory.YourLastCombat
+      " \"YourLastCombat\" "
