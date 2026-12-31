@@ -38198,6 +38198,14 @@
       "138": {"card":"Young Blue Dragon // Sand Augury"},
       "197": {"card":"Young Red Dragon // Bathe in Gold"}
     },
+    "HHO": {
+      "6": {"card":"Fruitcake Elemental","rarity":"rare"},
+      "7": {"card":"Gifts Given","rarity":"rare"},
+      "7†": {"card":"Gifts Given","rarity":"rare"},
+      "12": {"card":"Naughty // Nice","rarity":"rare"},
+      "9": {"card":"Season's Beatings","rarity":"rare"},
+      "10": {"card":"Snow Mercy","rarity":"rare"}
+    },
     "HML": {
       "1": {"card":"Abbey Gargoyles","rarity":"uncommon"},
       "2a": {"card":"Abbey Matron"},
@@ -41481,6 +41489,7 @@
       "4": {"card":"Homeward Path","rarity":"rare"},
       "8": {"card":"Pendelhaven","rarity":"rare"},
       "6": {"card":"Prismatic Geoscope","rarity":"rare"},
+      "9": {"card":"Rules Lawyer","rarity":"rare"},
       "7": {"card":"Spellskite","rarity":"rare"}
     },
     "J18": {
@@ -67168,6 +67177,7 @@
       "5": {"card":"Forest","rarity":"rare"},
       "8": {"card":"Glacial Ray","rarity":"rare"},
       "2": {"card":"Island","rarity":"rare"},
+      "10": {"card":"Mise","rarity":"rare"},
       "4": {"card":"Mountain","rarity":"rare"},
       "1": {"card":"Plains","rarity":"rare"},
       "7": {"card":"Serum Visions","rarity":"rare"},
@@ -68164,6 +68174,10 @@
       "5": {"card":"Snakeskin Veil","rarity":"rare"}
     },
     "PCEL": {
+      "1": {"card":"1996 World Champion","rarity":"rare"},
+      "9": {"card":"Deb Thomas","rarity":"mythic"},
+      "6": {"card":"Robot Chicken","rarity":"mythic"},
+      "2": {"card":"Shichifukujin Dragon","rarity":"rare"},
       "8": {"card":"Zur the Enchanter","rarity":"rare"}
     },
     "PCHK": {
@@ -86613,6 +86627,9 @@
       "236s": {"card":"Yathan Roadwatcher","rarity":"rare"},
       "237p": {"card":"Zurgo, Thunder's Decree","rarity":"rare"},
       "237s": {"card":"Zurgo, Thunder's Decree","rarity":"rare"}
+    },
+    "PTG": {
+      "2": {"card":"Princess Twilight Sparkle","rarity":"mythic"}
     },
     "PTHB": {
       "207p": {"card":"Allure of the Unknown","rarity":"rare"},
@@ -105392,6 +105409,7 @@
       "19": {"card":"Enter the Dungeon","rarity":"rare"},
       "39": {"card":"Old Fogey","rarity":"rare"},
       "40": {"card":"Pippa, Duchess of Dice","rarity":"rare"},
+      "7": {"card":"Rules Lawyer","rarity":"rare"},
       "8": {"card":"Staying Power","rarity":"rare"}
     },
     "UMA": {
@@ -105867,6 +105885,7 @@
       "140": {"card":"Forest"},
       "137": {"card":"Island"},
       "35": {"card":"Johnny, Combo Player","rarity":"rare"},
+      "38": {"card":"Mise","rarity":"uncommon"},
       "139": {"card":"Mountain"},
       "106": {"card":"Old Fogey","rarity":"rare"},
       "106★": {"card":"Old Fogey","rarity":"rare"},
@@ -106269,6 +106288,7 @@
       "17": {"card":"Ordinary Pony"},
       "91": {"card":"Painiac"},
       "212": {"card":"Plains"},
+      "20": {"card":"Rules Lawyer","rarity":"rare"},
       "68": {"card":"Snickering Squirrel"},
       "93": {"card":"Steamflogger Boss","rarity":"rare"},
       "72": {"card":"Stinging Scorpion"},

@@ -4,6 +4,7 @@ module Parun.Engine.Sba where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -109,20 +110,33 @@ import qualified Parun.Types.Zone as Zone
 -- CR 704.5a's disjunct alone is waived for a player an effect says doesn't
 -- lose for having 0 or less life (Lich); CR 810.8a's example asks it of the
 -- team, which PlayerEffect.precludes does.
+--
+-- A player no state-based action applies to loses to none, nor does their
+-- team to the two that count the team's life and poison (CR 704.6a, 704.6b;
+-- Rules Lawyer's ruling).
 lossCauses :: GameState.GameState -> PlayerId.PlayerId -> [LossCause.LossCause]
 lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
   Just player ->
-    (Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)) *> [LossCause.NoLife])
-      <> ( do
-             Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
-             [LossCause.EmptyLibrary]
-         )
-      <> ( do
-             Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
-             [LossCause.Poison]
-         )
-      <> (Monad.guard (Commander.lethalDamage pid gs) *> [LossCause.CommanderDamage])
+    let exempt = PlayerEffect.exemptFromStateBasedActions pid gs
+        teamExempt = Foldable.any (\member -> PlayerEffect.exemptFromStateBasedActions member gs) (PlayerEffect.losingWith pid gs)
+        -- Asked of a cause met, so a check nobody loses to walks no effects.
+        applies cause = not $ case cause of
+          LossCause.NoLife -> teamExempt
+          LossCause.EmptyLibrary -> exempt
+          LossCause.Poison -> teamExempt
+          LossCause.CommanderDamage -> exempt
+     in filter applies $
+          (Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)) *> [LossCause.NoLife])
+            <> ( do
+                   Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
+                   [LossCause.EmptyLibrary]
+               )
+            <> ( do
+                   Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
+                   [LossCause.Poison]
+               )
+            <> (Monad.guard (Commander.lethalDamage pid gs) *> [LossCause.CommanderDamage])
 
 -- A player still in the game who meets any of lossCauses' state-based actions.
 -- A departed player keeps the state they left with, drewFromEmpty included
@@ -629,6 +643,10 @@ checkOnce given instead = do
       grants = Projection.controlGrants gs
       snapshot = Snapshot.given pcs offBoard grants gs
       pools = Target.poolsOf snapshot
+      -- Rules Lawyer: no state-based action applies to this permanent. Asked of
+      -- each action's few victims rather than of the board.
+      exempt = PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.Every gs
+      applies oid = not (Foldable.any (\controller -> exempt controller oid) (Projection.controllerOfGiven grants oid gs))
       classify oid = case Map.lookup oid pcs of
         Nothing -> Nothing
         Just pc
@@ -638,8 +656,8 @@ checkOnce given instead = do
           | destroyedBySba gs pc oid -> Just True
           | otherwise -> Nothing
       onBattlefield = Set.toList (GameState.battlefield gs)
-      toGraveyard = filter (\oid -> classify oid == Just False) onBattlefield
-      toDestroy = filter (\oid -> classify oid == Just True) onBattlefield
+      toGraveyard = filter (\oid -> classify oid == Just False && applies oid) onBattlefield
+      toDestroy = filter (\oid -> classify oid == Just True && applies oid) onBattlefield
       -- CR 704.5q / 122.3. Net P/T is preserved, so it can neither cause nor
       -- prevent a death, whatever the order.
       annihilateOne oid = case Game.lookupObject oid gs of
@@ -650,23 +668,24 @@ checkOnce given instead = do
               minus = Map.findWithDefault 0 CounterKind.MinusOneMinusOne cs
               n = min plus minus
            in if n > 0 then Just (oid, n) else Nothing
-      annihilations = Maybe.mapMaybe annihilateOne onBattlefield
+      annihilations = filter (applies . fst) (Maybe.mapMaybe annihilateOne onBattlefield)
       -- CR 704.5r / 122.4.
       overLimit = do
         oid <- onBattlefield
         (kind, n) <- CounterLimit.excess oid gs
+        Monad.guard (applies oid)
         pure (oid, kind, n)
       -- CR 704.5m: an Aura whose creature dies THIS pass survives it and falls
       -- off the next.
-      unattachedAuras = filter (\oid -> fallsOff pools oid && not (isBestowed gs oid)) onBattlefield
+      unattachedAuras = filter (\oid -> fallsOff pools oid && not (isBestowed gs oid) && applies oid) onBattlefield
       -- CR 702.103f: a bestowed Aura "ceases to be bestowed" instead, the
       -- exception to CR 704.5m, so the CONDITION is unattachedAuras's. What
       -- reaches it is a host still there that the Aura can no longer enchant,
       -- or an Aura with no enchant ability left; a host that leaves unbestows
       -- it as it goes (Event.Caused.unbestowFrom).
-      unbestowing = filter (\oid -> fallsOff pools oid && isBestowed gs oid) onBattlefield
+      unbestowing = filter (\oid -> fallsOff pools oid && isBestowed gs oid && applies oid) onBattlefield
       -- CR 704.5n and CR 704.5p.
-      detaching = filter (\oid -> becomesUnattached pcs grants gs oid || cannotBeAttached pcs gs oid) onBattlefield
+      detaching = filter (\oid -> (becomesUnattached pcs grants gs oid || cannotBeAttached pcs gs oid) && applies oid) onBattlefield
       -- CR 704.5h's window is "since the last SBA check", so the watermark is the
       -- log length AS THIS PASS BEGAN: every 704.5h victim was computed from that
       -- same pre-pass state, and the Moved events this pass itself appends carry
@@ -678,11 +697,11 @@ checkOnce given instead = do
       -- the ballot.
       legendsToResolve = legendGroups pcs gs
       -- CR 704.5k.
-      worldLosers = worldVictims pcs gs
+      worldLosers = filter applies (worldVictims pcs gs)
       -- CR 704.5z.
-      supersededRoles = roleVictims pcs grants gs
+      supersededRoles = filter applies (roleVictims pcs grants gs)
       -- CR 704.5aa.
-      revving = Speed.startingEngines pcs gs
+      revving = filter (\pid -> not (PlayerEffect.exemptFromStateBasedActions pid gs)) (Speed.startingEngines pcs gs)
       -- CR 704.5t / 309.6. Like CR 704.5s it reads the unscanned event log: the
       -- rule exempts a dungeon whose room ability has triggered but not yet
       -- left the stack, and this pass runs before placePendingTriggers puts a
@@ -692,7 +711,7 @@ checkOnce given instead = do
       -- graveyard with the batch below: Event.toJunkyard then sends a
       -- Contraption card on to the scrapyard, and any other card -- a copy's --
       -- stays in the graveyard, as the FAQ says.
-      unassembled = Contraption.unassembled pcs gs
+      unassembled = filter applies (Contraption.unassembled pcs gs)
       -- CR 704.6e / 314.6.
       spentSchemes = Archenemy.abandonedBySba gs
       -- CR 704.6f / 312.7, reading the unscanned events for CR 704.5t's reason.
@@ -711,19 +730,19 @@ checkOnce given instead = do
       -- runs with no cause (performStateBasedActions).
       told =
         filter
-          (\(_, oid) -> not (ObjectRestriction.cantBeSacrificed oid gs))
+          (\(_, oid) -> not (ObjectRestriction.cantBeSacrificed oid gs) && applies oid)
           (Saga.sacrificing (\oid -> Projection.controllerOf oid gs) pcs (Event.unscannedEvents gs) gs)
       -- CR 704.5v / 310.7 and CR 704.5w / 310.8. What has triggered off the
       -- unscanned log is an input for CR 704.5t's reason, CR 704.5v exempting
       -- a SIEGE that is the source of ANY such ability. CR 704.5w exempts
       -- nothing. See Battle.awaitingAbility.
-      routed = Battle.defeated pcs (Event.triggeredSources gs) gs
+      routed = filter applies (Battle.defeated pcs (Event.triggeredSources gs) gs)
       -- CR 704.5x / 704.5y / 310.11. A battle whose protector is a player this
       -- pass is about to remove is judged against the board the pass began in
       -- (CR 704.3).
       undefendedOne oid = do
         pc <- Map.lookup oid pcs
-        Monad.guard (Battle.isBattle pc)
+        Monad.guard (Battle.isBattle pc && applies oid)
         controller <- Projection.controllerOf oid gs
         Monad.guard (Battle.needsProtector (Game.teams gs) pc controller (Game.stillPlaying gs) (Battle.isBeingAttacked oid gs) (Object.protector =<< Game.lookupObject oid gs))
         pure (oid, pc, controller)
@@ -741,7 +760,8 @@ checkOnce given instead = do
   -- A permanent this pass is ALSO about to move is still asked about: the
   -- actions are simultaneous. A protector's stamp is then erased by
   -- Object.newIncarnation when the move lands.
-  let (sectorsFirst, sectorsLast) = SpaceSculptor.owed pcs gs
+  let sectorless = filter (applies . snd)
+      (sectorsFirst, sectorsLast) = Bifunctor.bimap sectorless sectorless (SpaceSculptor.owed pcs gs)
       askLegend (pid, candidates) = (pid, chooseLegend pid candidates)
       askProtector (oid, pc, controller) = (controller, fmap (fmap (CheckAnswer.ChoseProtector oid)) . Battle.designateProtector pc controller oid)
       askSector (pid, oid) = (pid, const (Nothing <$ SpaceSculptor.assign Event.recordEvent pid oid))
