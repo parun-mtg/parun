@@ -974,6 +974,20 @@ earlierPicks who gs =
 recordLoopPick :: LoopPick.LoopPick -> GameState.GameState -> GameState.GameState
 recordLoopPick pick gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = fmap (|> pick) (Scratch.loopPicks (GameState.scratch gs))}}
 
+-- CR 608.2d: what a guess at a secretly chosen permanent offers its guesser.
+guessedAmong :: Filter.Type.Filter Keyword.Type.Keyword -> PlayerRef.PlayerRef -> ChosenPermanents.ChosenPermanents
+guessedAmong among guesser =
+  ChosenPermanents.MkChosenPermanents
+    { ChosenPermanents.filter = among,
+      ChosenPermanents.chooser = guesser,
+      ChosenPermanents.count = HowMany.one,
+      ChosenPermanents.total = Nothing,
+      ChosenPermanents.zone = Zone.Battlefield,
+      ChosenPermanents.ownZones = Set.empty,
+      ChosenPermanents.selection = CardSelection.ByChoice,
+      ChosenPermanents.differentIn = Set.empty
+    }
+
 -- CR 608.2d's choice in a shared zone, one asker for every opcode: the
 -- candidates are read before the instruction acts (CR 608.2c), under the
 -- ability's own reading of the Filter whoever chooses (CR 109.5). Answers the
@@ -4153,6 +4167,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Guess guess -> case Guess.subject guess of
           GuessSubject.Cards cards -> choosesFromNothing (CardGuess.cards cards)
           GuessSubject.SecretNumber _ -> False
+          GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
         Effect.Proliferate {} -> False
@@ -4583,6 +4598,8 @@ recordRoll controller sides throwers results = do
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
     State.modify' (Event.recordEvent (settledResult RollReading.FinalResult sides thrower result))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult sides))
+    -- CR 611.2a: before anything else happens (Drop Tower's ruling).
+    State.modify' (Expiry.sweep (Expiry.Rolled DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
 
 -- | CR 706.1: the event of `by` rolling dice that came up `results`: a
 -- CountedAct of the highest, and their total

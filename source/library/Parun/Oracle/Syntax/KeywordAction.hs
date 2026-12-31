@@ -72,11 +72,13 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
+import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Undesignate as Undesignate
@@ -253,6 +255,7 @@ special =
           Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
           Grammar.exactly "open an Attraction" Effect.OpenAttraction,
           Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,
+          Grammar.choice (fmap stuck stickers),
           numbered "bolster" (\n -> Effect.Bolster (Bolster.MkBolster n Nothing)) (\e -> case e of Effect.Bolster (Bolster.MkBolster n Nothing) -> Just n; _ -> Nothing),
           numbered "adapt" Effect.Adapt (\e -> case e of Effect.Adapt n -> Just n; _ -> Nothing),
           -- CR 701.66a, CR 701.41a: each announces targets its words leave unsaid.
@@ -273,6 +276,18 @@ special =
             Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.choice [Grammar.exactly "" (replicated CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copies" (replicated CopyTargets.ChosenByController)]),
           Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
         ]
+
+-- | What a sticker of any kind, or of one, is called (CR 123.1).
+stickers :: [(String, [StickerKind.StickerKind])]
+stickers = [("a sticker", [minBound .. maxBound]), ("a name sticker", [StickerKind.Name]), ("an ability sticker", [StickerKind.Ability]), ("a power and toughness sticker", [StickerKind.PowerToughness]), ("an art sticker", [StickerKind.Art])]
+
+-- | "Put a sticker on a nonland permanent you own" (CR 123.3).
+stuck :: (String, [StickerKind.StickerKind]) -> Grammar Effect
+stuck (literal, kinds) =
+  Grammar.embed
+    (\r -> Effect.PutSticker PutSticker.MkPutSticker {PutSticker.player = Reference.you, PutSticker.ref = r, PutSticker.kinds = Set.fromList kinds, PutSticker.ticketCap = Nothing, PutSticker.free = False, PutSticker.bound = Nothing, PutSticker.optional = False, PutSticker.from = Nothing})
+    (\e -> case e of Effect.PutSticker p -> Just (PutSticker.ref p); _ -> Nothing)
+    (Grammar.before ("put " <> literal <> " on ") (Grammar.choice [Picking.one, Reference.inSlot (Reference.pronoun "it")]))
 
 -- | What is assimilated: "target creature card from a graveyard", "a creature
 -- card exiled with ~" (CR 701.72).

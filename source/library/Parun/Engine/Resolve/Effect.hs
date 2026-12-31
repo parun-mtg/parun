@@ -23,6 +23,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
+import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
@@ -206,6 +207,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -469,7 +471,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             priceable =
               fmap
                 (if CastOffer.reduction offer == 0 then laden else lessened . laden)
-                (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
+                (if alternative then (if PlayerEffect.prohibitsAlternativeCosts caster proposed then [] else applied) else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits
             -- rather than finding its own, so a prototyped cast that has it
             -- brings no normal one that lacks it
@@ -1228,8 +1230,9 @@ performHandAction runSubgame source player =
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
   rolled <- rollOne runSubgame pid 6
-  Foldable.for_ rolled $ \result ->
-    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+  Foldable.for_ rolled $ \result -> do
+    visited <- State.gets (Attraction.visited pid result)
+    State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}, VisitRoll.visited = visited}))
 
 -- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect and
 -- recorded; answers its result.
@@ -1628,7 +1631,7 @@ throwSettled runSubgame roll perDie = do
               settled <-
                 if numbered
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
-                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0, Throw.ignoredAtWill = 0})
+                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0, Throw.ignoredAtWill = []})
               case settled of
                 -- Each coin's event rides with the die it stood in for, ahead
                 -- of that die's later rerolls: a die CR 706.6 ignores never
@@ -1641,7 +1644,7 @@ throwSettled runSubgame roll perDie = do
                 Right again
                   -- One die per unit and none ignored: nothing the reroll decides
                   -- waits on its dice's offers, so they join the roll's.
-                  | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && Throw.ignoredAtWill again == 0 && not (Throw.instead again) -> do
+                  | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && Foldable.null (Throw.ignoredAtWill again) && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
                       pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
@@ -1951,10 +1954,10 @@ throwSettled runSubgame roll perDie = do
                 gs <- State.get
                 answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing False (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
                 pure (Replacement.at dice answer (NonEmpty.head offered))
-        let ignoring valueOf = Dice.ignoreLowest (Throw.thrower settled) valueOf (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked))
-        kept <- ignoring (\((total, _, _, _), _) -> if numbered then total else 0) (Throw.ignored settled) picked
-        -- CR 706.6: any of them, so all of one value and a tie the roller breaks.
-        ignoring (const 0) (Throw.ignoredAtWill settled) kept
+        let ignoring picker valueOf = Dice.ignoreLowest picker valueOf (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked))
+        kept <- ignoring (Throw.thrower settled) (\((total, _, _, _), _) -> if numbered then total else 0) (Throw.ignored settled) picked
+        -- CR 706.6: any of them, so all of one value and a tie the picker breaks.
+        Foldable.foldlM (\left picker -> ignoring picker (const 0) 1 left) kept (Throw.ignoredAtWill settled)
       -- A die without when its rerolls were made: the board each came up on and
       -- the group it records under are what a card can tell, and two rerolls
       -- alike in both record alike.

@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.IgnoredRoll" $ do
       IgnoredRoll.codec
       IgnoredRoll.One
       " \"One\" "
+  Spec.it s "OneByController" $
+    CommonSpec.assertCodec
+      s
+      IgnoredRoll.codec
+      IgnoredRoll.OneByController
+      " \"OneByController\" "

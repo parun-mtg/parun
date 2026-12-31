@@ -50,7 +50,7 @@ data Action
     --
     -- No half is carried: no printing has foretell on a multi-faced card.
     Foretell ObjectId.ObjectId
-  | -- | CR 116.2f / 702.62a: pay this card's suspend cost and exile it from your hand, suspended.
+  | -- | CR 116.2f / 702.62a: pay this card's suspend cost and exile it, suspended.
     --
     -- No half is carried: no printing has suspend on a multi-faced card.
     Suspend ObjectId.ObjectId

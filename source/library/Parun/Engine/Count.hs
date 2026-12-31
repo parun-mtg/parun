@@ -605,6 +605,7 @@ bakePerspective viewOf context gs candidate predicate =
         Filter.Type.CardsInZone zone margin inner -> truth (marginHolds context gs margin (cardsMatching viewOf context gs zone inner) candidate)
         -- CR 119.1 (Keeper of the Flame's scenarios).
         Filter.Type.HasLife margin -> truth (marginHolds context gs margin (\pid -> maybe 0 Player.life (Map.lookup pid (GameState.players gs))) candidate)
+        Filter.Type.HasPlayerCounters kind margin -> truth (marginHolds context gs margin (maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) . flip Map.lookup (GameState.players gs)) candidate)
         -- CR 109.5 reframed: the whole nest matched with the slot's one player
         -- as "you", the board atoms in it included. False where the slot names
         -- no one player.
@@ -812,6 +813,7 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 205.3j: a member's creature or other subtypes add nothing.
         Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> toInteger (Set.size (Set.filter Subtype.isPlaneswalkerType (Set.unions (fmap (Filter.subtypes . snd) members))))
         -- CR 122.1: a kind no member holds a counter of adds nothing.
+        Aggregation.Distinct DistinctOf.Supertypes -> toInteger (Set.size (Set.unions (fmap (Filter.supertypes . snd) members)))
         Aggregation.Distinct DistinctOf.CounterKinds -> toInteger (Set.size (Set.unions (fmap (Map.keysSet . Map.filter (> 0) . Filter.counters . snd) members)))
         -- CR 201.2b counts names, not members: a Room with both doors unlocked
         -- adds two (CR 709.5), a nameless one none.

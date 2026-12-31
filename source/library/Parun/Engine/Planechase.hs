@@ -448,7 +448,7 @@ rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type
 rollFor throw cause pid = do
   planechase <- State.gets isPlanechase
   Monad.when planechase $ do
-    settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = 0, Throw.instead = False}
+    settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = [], Throw.instead = False}
     kept <- Throwing.together [throw settled]
     -- Exactly one: a die Ichor Elixir adds comes with an ignore (CR 706.6).
     Foldable.for_ (Maybe.listToMaybe (Foldable.concat kept)) $ \rolled -> do
