@@ -6,10 +6,6 @@
           "cost": {
             "components": [
               {
-                "type": "VariableAtLeast",
-                "value": 1
-              },
-              {
                 "type": "MoveCardsFromGraveyard",
                 "value": {
                   "count": {
@@ -21,6 +17,10 @@
                     "value": "Creature"
                   }
                 }
+              },
+              {
+                "type": "VariableAtLeast",
+                "value": 1
               }
             ],
             "mana": [

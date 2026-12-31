@@ -65,6 +65,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
@@ -194,6 +195,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
@@ -210,6 +212,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -5375,6 +5378,86 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "casting" (Foldable.concatMap announced (Ability.parse Scope.empty (Text.pack "as an additional cost to cast ~, sacrifice any number of creatures."))) [slot "sacrificeCount"]
     -- What another ability asks of is not said by this one.
     Spec.assertEqWith s "life paid" (Foldable.length (heard "when ~ enters, you may pay any amount of life.")) 0
+
+  Spec.it s "reads the rest of \"one or more\", \"any number\" and \"other than\"" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.toLower . Text.pack
+        triggered text = do
+          Ability.Triggered x <- heard text
+          [x]
+        effects text = do
+          m <- Foldable.concatMap (Foldable.toList . Modal.modes . TriggeredAbility.modal) (triggered text)
+          c <- Foldable.toList (Mode.clauses m)
+          Foldable.toList (Clause.effects c)
+        slot = SlotName.MkSlotName . Text.pack
+    Foldable.for_
+      [ "Each player other than target player draws a card.",
+        "Choose target creature. You get {E}{E}, then you may pay any amount of {E}. The creature gets -1/-1 until end of turn for each {E} paid this way.",
+        "Choose target spell. You get {E}{E}, then you may pay any amount of {E}. Counter that spell unless its controller pays {1} for each {E} paid this way.",
+        "Choose target spell. Surveil 2, then counter the chosen spell unless its controller pays {1} for each card in your graveyard.",
+        "Choose target creature you control and target creature you don't control. If the creature you control entered this turn, put a +1/+1 counter on it. Then those creatures fight each other.",
+        "Choose target creature you control and target creature an opponent controls. Each of those creatures deals damage equal to its power to the other.",
+        "Target creature you control and target creature an opponent controls each gain indestructible until end of turn.",
+        "You may cast ~ as though it had flash if a creature is attacking and a creature is blocking.",
+        "Exile target nonland permanent. Each player other than its controller creates a token that's a copy of it.",
+        "Create a Mana Crypt token."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ deals combat damage to a player, choose any number \8212 \8226 Draw a card. \8226 You gain 3 life. \8226 Scry 2.",
+        "{1}{B}, Exile one or more creature cards from your graveyard: You gain X life, where X is twice the number of cards exiled this way.",
+        "{T}, Sacrifice one or more artifacts: Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way.",
+        "{2}{W}, {T}, Exile one or more other artifacts you control with total mana value X: Return target artifact card with mana value X or less from your graveyard to the battlefield.",
+        "{2}: Target player other than ~'s owner gains control of it.",
+        "Whenever a creature card is put into your graveyard from anywhere other than the battlefield, put it onto the battlefield.",
+        "Whenever you cast a spell during your turn other than your first spell that turn, draw a card.",
+        "Whenever a Zombie you control enters, put a +1/+1 counter on it for each other Zombie that entered the battlefield under your control this turn.",
+        "At the beginning of combat on your turn, if you control one or more Eggs, draw a card.",
+        "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature.",
+        "Whenever a creature you control with one or more counters on it dies, exile that many cards from the top of your library.",
+        "When ~ enters, double the number of each kind of counter on any number of target permanents.",
+        "When ~ enters, starting with you, each player chooses up to one permanent with mana value 3 or greater from among permanents your opponents control. Exile those permanents.",
+        "When ~ enters, if a source would deal damage to a player or battle this turn, it deals that much damage plus 2 instead.",
+        "When ~ enters, each opponent blights 1."
+      ]
+      (wanting standing)
+    -- CR 107.1c: none is a number too.
+    Spec.assertEqWith s "any number of modes" (fmap (Modal.selection . TriggeredAbility.modal) (triggered "When ~ enters, choose any number \8212 \8226 Draw a card. \8226 You gain 3 life. \8226 Scry 2.")) [ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 3)]
+    Spec.assertEqWith s "one or more is not none" (do Ability.Activated x <- heard "Sacrifice one or more artifacts: Draw a card."; drop 1 (Cost.Type.components (ActivatedAbility.cost x))) [CostComponent.VariableAtLeast 1]
+    Spec.assertEqWith s "from the battlefield is another matter" (do t <- triggered "Whenever a creature card is put into your graveyard from anywhere other than the battlefield, draw a card."; TriggerCondition.PutIntoZone x <- [TriggeredAbility.condition t]; [Set.member Zone.Battlefield (PutIntoZoneTrigger.from x), Set.member Zone.Library (PutIntoZoneTrigger.from x)]) [False, True]
+    -- CR 603.10a: the counters it had, not those of the card it became.
+    Spec.assertEqWith s "that many counters" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it dies, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
+    Spec.assertEqWith s "nor those of what was put into your graveyard" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it is put into your graveyard from the battlefield, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
+    -- That player is still the one whose upkeep it is, not one of the targets.
+    Spec.assertEqWith
+      s
+      "than that player"
+      (do t <- triggered "At the beginning of each player's upkeep, any number of target players other than that player each draw cards equal to the number of Curses attached to that player."; m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)); fmap TargetSlot.filter (Map.elems (Mode.targetSlots m)))
+      [Just (Filter.Not (Filter.IsBound (slot "thatPlayer")))]
+    Spec.assertEqWith
+      s
+      "for the counters on what attacks"
+      (do Ability.Static x <- heard "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature."; fmap AttackCost.perAttacker (RuleAbilities.attackCosts (Static.rules x)))
+      [PerCreature.Counted (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatAttackingCreature") Quantity.ObjectCountersOfAnyKind))]
+    Spec.assertEqWith
+      s
+      "blocking, not attacking"
+      (do t <- triggered "Whenever ~ attacks, if a creature is blocking, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); Quantity.Count n <- [Compares.measured c]; [Count.Type.filter n])
+      [Filter.And [Filter.HasCardType CardType.Creature, Filter.IsBlocking Nothing]]
+    -- Each deals damage of its own toughness, to the other.
+    let dealt = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "choose target creature you control and target creature an opponent controls. each of those creatures deals damage equal to its toughness to the other.")
+          x <- Foldable.toList (Modal.modes m)
+          Effect.DealDamage d <- Foldable.concatMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+          part <- Foldable.toList (DealDamage.parts d)
+          Quantity.Count c <- [DamagePart.quantity part]
+          Scope.Type.OverBound _ dealer <- [Count.Type.scope c]
+          [(dealer, DamagePart.ref part)]
+    Spec.assertEqWith s "each to the other" dealt [(slot "target", ObjectRef.InSlot (slot "target2")), (slot "target2", ObjectRef.InSlot (slot "target"))]
+    -- Of each its own counters, not of all of them together.
+    Spec.assertEqWith s "doubled apiece" (do Effect.ForEach f <- effects "When ~ enters, double the number of each kind of counter on any number of target permanents."; Effect.PutCountersFrom x <- Foldable.toList (ForEach.body f); [(PutCountersFrom.from x == ForEach.slot f, PutCountersFrom.ref x == ObjectRef.InSlot (ForEach.slot f))]) [(True, True)]
+    Spec.assertEqWith s "no player named" (heard "When ~ enters, any number of target players other than that player each draw a card.") []
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_

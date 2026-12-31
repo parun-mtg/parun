@@ -282,12 +282,14 @@ counting number =
       mine holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
       -- What the turn's record has, whatever is left of it: whose it was is
       -- said by the words after.
-      past final make literal =
+      arriving = Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})
+      past = pastOf (dead number)
+      pastOf noun final make literal =
         counted $
           Grammar.partial
             (\f -> Just (make (Noun.conjunction (Noun.conjuncts f <> final))))
             (\c -> let fs = Noun.conjuncts (Count.filter c); rest = filter (\f -> Foldable.notElem f final) fs in Monad.guard (Foldable.all (\f -> Foldable.elem f fs) final && make (Count.filter c) == c) *> Just (Noun.conjunction rest))
-            (Grammar.after (dead number) literal)
+            (Grammar.after noun literal)
    in Grammar.choice
         [ counted (objects number),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) summed,
@@ -312,7 +314,9 @@ counting number =
           Grammar.exactly (plural "creature" "creatures" <> " that convoked it") Quantity.Convokers,
           Scope.rarely (Grammar.exactly (plural "creature" "creatures" <> " that convoked " <> Reference.self) Quantity.Convokers),
           countersOver number,
-          past [mine Holder.Controller] (Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
+          -- "Other Zombie" too, of what is still there to be told from.
+          pastOf (Noun.filtered (Grammar.before "other " (Reference.other (Noun.phrase Noun.Permanent number)))) [mine Holder.Controller] arriving " that entered the battlefield under your control this turn",
+          past [mine Holder.Controller] arriving " that entered the battlefield under your control this turn",
           Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (counted (formerly number)),
           -- CR 700.8a.
           -- CR 102.2.
