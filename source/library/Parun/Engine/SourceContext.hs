@@ -85,7 +85,7 @@ framedWith viewOf choices source gs context =
       Filter.sourcePlayers =
         let acquisition = SourceChoices.acquisition choices
             positions = foldMap (Set.fromList . Map.elems) (Game.choiceWithLastKnown Chosen.NumberBy acquisition source gs)
-            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.Attacking, SourcePlayer.AttackedThisTurn, SourcePlayer.Owner] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
+            named = [SourcePlayer.Controller, SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.Attacking, SourcePlayer.AttackedThisTurn, SourcePlayer.Owner] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
          in Map.filter (not . Set.null) (Map.fromList (fmap (\which -> (which, sourcePlayersWithLastKnown (const viewOf) acquisition which source gs)) named)),
       -- CR 108.3: a live read; a source the state no longer holds answers
       -- Nothing.
@@ -194,6 +194,7 @@ sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.Attacking -> attackingPlayersOf viewOf oid gs
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
   SourcePlayer.Owner -> foldMap (Set.singleton . Object.owner) (Game.lookupObject oid gs)
+  SourcePlayer.Controller -> foldMap Set.singleton (Filter.controller =<< viewOf gs oid)
 
 -- | CR 805.10c: the attacking players an ability of this creature may mean: the
 -- controllers of the attackers it is blocking, of those it was blocking as it
@@ -228,3 +229,4 @@ sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Attacking -> attackingPlayersOf viewOf oid gs
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
   SourcePlayer.Owner -> foldMap Set.singleton (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
+  SourcePlayer.Controller -> foldMap Set.singleton (Filter.controller =<< viewOf gs oid)

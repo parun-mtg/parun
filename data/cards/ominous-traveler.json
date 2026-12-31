@@ -1,0 +1,255 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Ominous Traveler",
+      "oracleText": "When this creature enters, draft a card from Ominous Traveler's spellbook. That card perpetually gains prismatic and \"When you cast this spell, return a creature named Ominous Traveler you control to its owner's hand.\"",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Archghoul of Thraben"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bladestitched Skaab"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Champion of the Perished"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Dominating Vampire"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Falkenrath Pit Fighter"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Headless Rider"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Heron-Blessed Geist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Howlpack Piper"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Patrician Geist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Shipwreck Sifters"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Steelclad Spirit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stromkirk Bloodthief"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tovolar, Dire Overlord"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Vampire Socialite"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Wolfkin Outcast"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice",
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "SelfSpendManaAsThough",
+                              "value": {
+                                "asThough": [
+                                  {
+                                    "type": "Colored",
+                                    "value": "White"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Blue"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Black"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Red"
+                                  },
+                                  {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                  }
+                                ],
+                                "only": false,
+                                "which": {
+                                  "type": "Any"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "SpellCast",
+                                  "value": {
+                                    "scope": {
+                                      "type": "PlayersTurn",
+                                      "value": {
+                                        "type": "Relative",
+                                        "value": "AnyPlayer"
+                                      }
+                                    },
+                                    "spell": {
+                                      "type": "Self"
+                                    }
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "MoveToZone",
+                                              "value": {
+                                                "ref": {
+                                                  "type": "ChosenPermanents",
+                                                  "value": {
+                                                    "filter": {
+                                                      "type": "And",
+                                                      "value": [
+                                                        {
+                                                          "type": "HasCardType",
+                                                          "value": "Creature"
+                                                        },
+                                                        {
+                                                          "type": "HasName",
+                                                          "value": "Ominous Traveler"
+                                                        },
+                                                        {
+                                                          "type": "HeldBy",
+                                                          "value": {
+                                                            "holder": "Controller",
+                                                            "relation": "You"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "zone": "Hand"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

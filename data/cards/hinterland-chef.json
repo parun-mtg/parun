@@ -1,0 +1,238 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Hinterland Chef",
+      "oracleText": "When this creature enters, draft a card from Hinterland Chef's spellbook. It perpetually becomes a Food artifact in addition to its other types and gains \"{2}, {T}, Sacrifice this creature: You gain 3 life.\"",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Almighty Brushwagg"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Brushstrider"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Deathbonnet Sprout"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Frilled Sandwalla"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Gilded Goose"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Highland Game"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ironshell Beetle"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Kazandu Nectarpot"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Lotus Cobra"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Moldgraf Millipede"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Moss Viper"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Nessian Hornbeetle"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Scurrid Colony"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spore Crawler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Territorial Boar"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice",
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "CardType",
+                            "value": {
+                              "cardType": "Artifact",
+                              "mode": "InAddition"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "Subtype",
+                            "value": {
+                              "mode": "InAddition",
+                              "subtype": "Food"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Activated",
+                              "value": {
+                                "cost": {
+                                  "components": [
+                                    {
+                                      "type": "TapThis"
+                                    },
+                                    {
+                                      "type": "SacrificeThis"
+                                    }
+                                  ],
+                                  "mana": [
+                                    {
+                                      "type": "Generic",
+                                      "value": 2
+                                    }
+                                  ]
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "GainLife",
+                                              "value": {
+                                                "player": {
+                                                  "type": "Relative",
+                                                  "value": "You"
+                                                },
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 3
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Scout"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

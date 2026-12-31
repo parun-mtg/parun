@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
@@ -19,6 +20,8 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
+  Spec.it s "BecomeDaytime" $
+    CommonSpec.assertCodec s ForbiddenAct.codec (ForbiddenAct.BecomeDaytime Daytime.Night) " {\"type\":\"BecomeDaytime\",\"value\":\"Night\"} "
   Spec.it s "CommitCrime" $
     CommonSpec.assertCodec
       s

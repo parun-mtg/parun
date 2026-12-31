@@ -18,6 +18,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Types.Daytime as Daytime
@@ -129,6 +130,8 @@ becomes designation = do
   gs <- State.get
   case GameState.daytime gs of
     Just held | held == designation -> pure False
+    -- CR 101.2 (Angel of Eternal Dawn).
+    _ | PlayerEffect.prohibitsDaytime designation gs -> pure False
     held -> do
       State.put gs {GameState.daytime = Just designation}
       Monad.when (Maybe.isJust held) (State.modify' (Event.recordEvent (GameEvent.DaytimeChanged designation)))

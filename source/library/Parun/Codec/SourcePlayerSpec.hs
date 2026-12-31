@@ -58,3 +58,9 @@ spec s = Spec.describe s "Parun.Codec.SourcePlayer" $ do
       SourcePlayer.codec
       SourcePlayer.Owner
       " {\"type\":\"Owner\"} "
+  Spec.it s "Controller" $
+    CommonSpec.assertCodec
+      s
+      SourcePlayer.codec
+      SourcePlayer.Controller
+      " {\"type\":\"Controller\"} "

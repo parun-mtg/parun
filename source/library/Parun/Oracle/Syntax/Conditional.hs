@@ -69,6 +69,7 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Regenerability as Regenerability
@@ -486,13 +487,45 @@ merged first second = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Claus
 dared :: Natural.Natural -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
 dared place sentence =
   let anyone = Optionality.Optional (PlayerRef.Relative PlayerRelation.AnyPlayer) MayPass.AllSeatsFirst
-      dealt n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ObjectRef.InSlot Target.mayersSlot}}
+      dealt = burning (ObjectRef.InSlot Target.mayersSlot)
       offer =
         Grammar.embed
           (Sentence.clause anyone Nothing . pure . dealt)
           (\c -> case Sentence.effects c of [Effect.DealDamage d] | [Quantity.Literal n] <- fmap DamagePart.quantity (Foldable.toList (DealDamage.parts d)) -> Just n; _ -> Nothing)
           (Grammar.before ("any player may have " <> Reference.self <> " deal ") (Grammar.after Grammar.digits " damage to them"))
    in Grammar.mentioning ". if no one does, " (Sentence.two offer (refusing place (Grammar.before ". if no one does, " sentence)))
+
+-- | "Destroy target land unless its controller has ~ deal 2 damage to them", the
+-- offer first, at the place given (CR 608.2d).
+averted :: Natural.Natural -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+averted place sentence =
+  let make (es, (who, n)) = [Sentence.clause (Optionality.Optional who MayPass.AllSeatsFirst) Nothing [burning (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = who, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}) n], Sentence.clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| []))) es]
+      match cs = case cs of
+        [offer, refused]
+          | Optionality.Optional who _ <- Clause.optionality offer,
+            [Effect.DealDamage d] <- Sentence.effects offer,
+            [Quantity.Literal n] <- fmap DamagePart.quantity (Foldable.toList (DealDamage.parts d)) ->
+              Just (Sentence.effects refused, (who, n))
+        _ -> Nothing
+   in Grammar.mentioning (" has " <> Reference.self <> " deal ") . Grammar.embed make match $
+        Grammar.both sentence (Grammar.before " unless " (Grammar.both (Grammar.after Reference.player (" has " <> Reference.self <> " deal ")) (Grammar.after Grammar.digits " damage to them")))
+
+-- | 'averted', and what you may do where the damage was taken: "if they do, you may
+-- discard a card. If you do, draw a card".
+requited :: Natural.Natural -> Grammar [Effect] -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+requited place offered sentence =
+  let mine = Optionality.Optional Reference.you MayPass.AllSeatsFirst
+      accepted = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| []))
+      may = Grammar.embed (Sentence.clause mine accepted) (Just . Sentence.effects) (Grammar.before ". if they do, you may " offered)
+      then_ = taking (place + 2) (Grammar.before ". if you do, " sentence)
+   in Grammar.partial
+        (\(a, (b, c)) -> Just (a <> [b, c]))
+        (\cs -> case cs of [a, b, c, d] -> Just ([a, b], (c, d)); _ -> Nothing)
+        (Grammar.both (averted place sentence) (Grammar.both may then_))
+
+-- | That much damage from the source, to what is named.
+burning :: ObjectRef.ObjectRef -> Integer -> Effect
+burning ref n = Effect.DealDamage DealDamage.MkDealDamage {DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False, DealDamage.parts = Seq.singleton DamagePart.MkDamagePart {DamagePart.quantity = Quantity.Literal n, DamagePart.ref = ref}}
 
 -- | "Target player mills two cards. If two cards that share a color were milled
 -- this way, repeat this process": what is done, again for as long as that is so of

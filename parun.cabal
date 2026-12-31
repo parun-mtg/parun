@@ -3585,6 +3585,7 @@ library
     Parun.Types.ForEach
     Parun.Types.ForEachNumber
     Parun.Types.Foreseen
+    Parun.Types.Foretelling
     Parun.Types.Format
     Parun.Types.FreeCast
     Parun.Types.FromAnywhere
@@ -4326,6 +4327,7 @@ library
     Parun.Types.TurnRegisters
     Parun.Types.TurnResume
     Parun.Types.TurnScope
+    Parun.Types.TurnsSince
     Parun.Types.TurnTally
     Parun.Types.TurnTrait
     Parun.Types.TurnUpEvent

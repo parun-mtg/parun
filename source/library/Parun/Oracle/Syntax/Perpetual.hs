@@ -142,7 +142,7 @@ change quotation mood =
               ]
       -- What was moved since it was named is another object (CR 400.7).
       still s who = case who of
-        These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); _ -> False) rs)
+        These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); ObjectRef.EachMatching f -> Scope.gathered s == Just f && Maybe.isJust (Scope.exiled s); _ -> False) rs)
         OneOf _ -> True
         Beside one _ -> still s (These [one])
       said number = Grammar.both (Grammar.after (Grammar.admitting still (subject number)) " perpetually ") (Becoming.joined Becoming.separate (verb number))
@@ -220,9 +220,17 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               beside,
               these (cards number),
+              one banished,
               one owned,
-              these mixed
+              these mixed,
+              these eachOf
             ]
+
+-- | "They", the cards that several permanents just exiled have become (CR 400.7).
+banished :: Grammar ObjectRef.ObjectRef
+banished =
+  let g = Reference.inSlot . Grammar.admitting (\s slot -> Scope.exiled s == Just (slot, True)) $ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["they"], Grammar.parse = \s t -> foldMap (\(slot, _) -> Grammar.parse (Grammar.exactly "they" slot) s t) (Scope.exiled s), Grammar.render = \s slot -> Grammar.render (Grammar.exactly "they" slot) s slot}
+   in Grammar.admitting (\s _ -> Maybe.isJust (Scope.gathered s)) g
 
 -- | "Nonland card in that player's hand".
 theirs :: Grammar ObjectRef.ObjectRef
@@ -242,6 +250,16 @@ mixed =
       (uncurry (:))
       (\rs -> case rs of r@(ObjectRef.EachMatching _) : others@(_ : _) -> Just (r, others); _ -> Nothing)
       (Grammar.both (Grammar.after (Reference.every "" Oracle.Filter.Plural) " and ") (cards Oracle.Filter.Plural))
+
+-- | "Each other Giant or Wizard you control and each Giant or Wizard card in your
+-- hand", which as a list takes a plural verb.
+eachOf :: Grammar [ObjectRef.ObjectRef]
+eachOf =
+  Grammar.mentioning " and each " $
+    Grammar.embed
+      (uncurry (:))
+      (\rs -> case rs of r@(ObjectRef.EachMatching _) : others@(_ : _) -> Just (r, others); _ -> Nothing)
+      (Grammar.both (Grammar.after (Reference.every "each " Oracle.Filter.Singular) " and ") (Grammar.before "each " (cards Oracle.Filter.Singular)))
 
 -- | A move, after which "it perpetually gets +1/+1" is of the card it became,
 -- one in a hand or on the battlefield being another object than what was returned
