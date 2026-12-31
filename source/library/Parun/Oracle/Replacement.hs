@@ -39,7 +39,8 @@ replacement :: Target.Context -> PrintedReplacement.PrintedReplacement card abil
 replacement context r = case r of
   PrintedReplacement.MkPrintedReplacement condition (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) zones Nothing
     | Set.null zones -> case condition of
-        Nothing -> [Target.self context <> Text.pack " enters tapped."]
+        -- The older wording is what a playtest card prints (Lazotep Archway).
+        Nothing -> fmap (Target.self context <>) [Text.pack " enters tapped.", Text.pack " enters the battlefield tapped."]
         Just c -> do
           holding <- foldMap pure (Trigger.unless c)
           words' <- Trigger.condition context holding

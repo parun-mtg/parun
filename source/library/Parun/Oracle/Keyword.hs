@@ -231,6 +231,7 @@ printed self keyword = case keyword of
   Keyword.Morph m -> case Morph.variant m of
     MorphVariant.Plain -> Cost.keyworded self (keywordWord self) (Text.pack "Morph") (Morph.cost m)
     MorphVariant.Mega -> Cost.keyworded self (keywordWord self) (Text.pack "Megamorph") (Morph.cost m)
+    MorphVariant.Nega -> Cost.keyworded self (keywordWord self) (Text.pack "Negamorph") (Morph.cost m)
   Keyword.Amplify n -> [numbered "Amplify" n]
   Keyword.Provoke -> [Text.pack "Provoke"]
   Keyword.Storm -> [Text.pack "Storm"]
@@ -786,6 +787,7 @@ costedKeywords =
     Keyword.Flashback,
     \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Plain},
     \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Mega},
+    \c -> Keyword.Morph Morph.MkMorph {Morph.cost = c, Morph.variant = MorphVariant.Nega},
     Keyword.Entwine,
     Keyword.Replicate,
     Keyword.Recover,

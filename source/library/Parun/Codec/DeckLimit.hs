@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "UpTo" Common.natural DeckLimit.UpTo (\x -> case x of DeckLimit.UpTo y -> Just y; _ -> Nothing),
-      Arm.nullary "AnyNumber" DeckLimit.AnyNumber
+      Arm.nullary "AnyNumber" DeckLimit.AnyNumber,
+      Arm.nullary "NotInStartingDeck" DeckLimit.NotInStartingDeck
     ]
 
 tagOf :: DeckLimit.DeckLimit -> String
 tagOf x = case x of
   DeckLimit.UpTo {} -> "UpTo"
   DeckLimit.AnyNumber -> "AnyNumber"
+  DeckLimit.NotInStartingDeck -> "NotInStartingDeck"
