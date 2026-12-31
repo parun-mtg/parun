@@ -41,12 +41,13 @@
                       }
                     },
                     {
-                      "type": "WasCastFrom",
-                      "value": "Hand"
+                      "type": "ControllerIs",
+                      "value": "CastFromPile"
                     }
                   ]
                 }
-              }
+              },
+              "zone": "Hand"
             }
           },
           "modal": {
@@ -71,7 +72,7 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       }
                     ],
@@ -95,7 +96,7 @@
                               "value": [
                                 {
                                   "type": "IsBound",
-                                  "value": "revealed"
+                                  "value": "shown"
                                 },
                                 {
                                   "type": "Shares",
@@ -118,7 +119,7 @@
                               "value": {
                                 "player": {
                                   "type": "Relative",
-                                  "value": "AnyPlayer"
+                                  "value": "You"
                                 },
                                 "zone": "Library"
                               }
@@ -153,7 +154,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "shown"
                           }
                         }
                       }

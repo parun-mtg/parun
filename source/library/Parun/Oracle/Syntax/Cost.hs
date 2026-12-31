@@ -29,10 +29,12 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
@@ -48,6 +50,7 @@ import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
@@ -345,6 +348,7 @@ yielding =
       one c = case c of
         CostComponent.RevealCardsFromHand r -> worded (lone (CardsFromHand.count r)) "revealed card" (slot "thatRevealedCard")
         CostComponent.MoveCardsFromGraveyard m | MoveCardsFromGraveyard.destination m == CostDestination.Exile -> worded (lone (MoveCardsFromGraveyard.count m)) "exiled card" Target.exiledSlot
+        CostComponent.ExileCardsTotalling _ -> worded False "exiled card" (slot "thoseExiledCards")
         CostComponent.MoveCardsFromHand m | MoveCardsFromHand.destination m == CostDestination.Exile -> worded (MoveCardsFromHand.count m == CostAmount.Fixed 1) "exiled card" Target.exiledSlot
         CostComponent.MoveTopOfLibrary m -> worded (MoveTopOfLibrary.count m == 1) "exiled card" Target.exiledSlot
         CostComponent.DiscardCards d -> worded (lone (DiscardCards.count d)) "discarded card" Target.discardedSlot
@@ -642,12 +646,26 @@ component =
       producing, giving :: Grammar Component
       producing = Grammar.embed CostComponent.AddMana (\c -> case c of CostComponent.AddMana t -> Just t; _ -> Nothing) (Grammar.before "Add " (Grammar.spelled (fmap (\t -> (Cost.braced (Cost.manaType t), t)) types)))
       giving = Grammar.embed CostComponent.GainControl (\c -> case c of CostComponent.GainControl f -> Just f; _ -> Nothing) (Grammar.before "Gain control of " (articled Noun.Permanent))
+      -- "Exile any number of historic cards from your graveyard with total mana
+      -- value 30 or greater".
+      totalling :: Grammar Component
+      totalling =
+        Grammar.embed
+          (\(f, (tally, n)) -> CostComponent.ExileCardsTotalling ExileCardsTotalling.MkExileCardsTotalling {ExileCardsTotalling.threshold = CostAmount.Fixed (Integer.toNaturalSaturating n), ExileCardsTotalling.comparison = Comparison.AtLeast, ExileCardsTotalling.fewest = 0, ExileCardsTotalling.tally = tally, ExileCardsTotalling.whichCards = f, ExileCardsTotalling.zone = Zone.Graveyard})
+          (\c -> case c of CostComponent.ExileCardsTotalling x | CostAmount.Fixed n <- ExileCardsTotalling.threshold x -> Just (ExileCardsTotalling.whichCards x, (ExileCardsTotalling.tally x, toInteger n)); _ -> Nothing)
+          (Grammar.before "Exile any number of " (Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " from your graveyard with " amounting)))
+      amounting =
+        Grammar.choice
+          [ Grammar.partial (Just . (,) CardTally.ManaValue) (\(tally, n) -> Monad.guard (tally == CardTally.ManaValue) *> Just n) (Grammar.before "total mana value " (Grammar.after Grammar.digits " or greater")),
+            Grammar.partial (\(n, color) -> Just (CardTally.ManaSymbolsOf color, n)) (\(tally, n) -> case tally of CardTally.ManaSymbolsOf color -> Just (n, color); _ -> Nothing) (Grammar.both (Grammar.after Number.several " or more ") (Grammar.after (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])) " mana symbols among their mana costs"))
+          ]
       topping = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = CostAmount.Fixed 1, MoveCardsFromHand.whichCards = Filter.And [], MoveCardsFromHand.destination = CostDestination.LibraryTop}
    in Grammar.choice
         ( [ Grammar.exactly "{T}" CostComponent.TapThis,
             producing,
             giving,
             Grammar.exactly "Put a card from your hand on top of your library" topping,
+            totalling,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),

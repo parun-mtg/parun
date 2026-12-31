@@ -28,10 +28,6 @@
           "effect": {
             "type": "PayRatherThanManaCost",
             "value": {
-              "amount": {
-                "type": "Literal",
-                "value": 0
-              },
               "limit": "OnceEachTurn",
               "spells": {
                 "type": "And",
