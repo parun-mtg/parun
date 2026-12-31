@@ -748,7 +748,7 @@ once =
    in Grammar.choice
         [ Befalling.own "enters" enters,
           -- What an Aura enters attached to is one anyway (CR 303.4g).
-          Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters),
+          Grammar.admitting (\scope _ -> Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds scope)) (Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters)),
           Scope.rarely (Befalling.own "enter" enters),
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
