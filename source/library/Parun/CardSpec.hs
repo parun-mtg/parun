@@ -4091,12 +4091,12 @@ objectRefFilters ref = case ref of
   -- narrowing Condition's Quantities go through refFilters, TopOfLibrary's way.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who _) -> unframed (Foldable.toList who) <> refFilters ref
   -- Count on Luck's "the top card of your library" names a POSITION, so its
-  -- Filter is trivial where Bank Job's "bottom creature card" states one, and its
-  -- PlayerRef names players. Its DEPTH is a
-  -- Quantity, which reaches one through a Count -- "the top X cards" where X is
-  -- itself a fold -- so the depth goes through refFilters for the reason a damage
-  -- clause's quantity does, on BOTH of a Quantity's axes.
-  ObjectRef.TopOfLibrary top -> unframed [TopOfLibrary.filter top] <> refFilters ref
+  -- Filter is trivial, where Bank Job's "bottom creature card" states one, and
+  -- its PlayerRef names players. Its DEPTH is a Quantity, which reaches one through
+  -- a Count -- "the top X cards" where X is itself a fold -- so the depth goes
+  -- through refFilters for the reason a damage clause's quantity does, on BOTH of
+  -- a Quantity's axes.
+  ObjectRef.TopOfLibrary top -> unframed (filter (/= Filter.Type.And []) [TopOfLibrary.filter top]) <> refFilters ref
   -- Treasure Hunt's "until you reveal a nonland card" states its Filter directly
   -- as well as carrying the arm above's count, so both are linted: the
   -- match-defining Filter here, and whatever a Count or a CR 122.1b counter kind

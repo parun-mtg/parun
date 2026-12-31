@@ -62,7 +62,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "choice of fortunes keeps the two cards it found",
+  "description": "Choice of fortunes keeps the two cards it found",
   "note": "Declining the shuffle seeks no more.",
   "timeline": [
     {

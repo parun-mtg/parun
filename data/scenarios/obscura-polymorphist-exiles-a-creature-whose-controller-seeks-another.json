@@ -50,7 +50,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "obscura polymorphist exiles a creature whose controller seeks another",
+  "description": "Obscura polymorphist exiles a creature whose controller seeks another",
   "note": "The creature card comes from Bob's library into his hand; a land is not offered.",
   "timeline": [
     {

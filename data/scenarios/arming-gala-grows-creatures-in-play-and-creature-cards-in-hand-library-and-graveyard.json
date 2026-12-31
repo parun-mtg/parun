@@ -77,7 +77,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "arming gala grows creatures on the battlefield and creature cards in three zones at each end step",
+  "description": "Arming gala grows creatures in play and creature cards in hand library and graveyard",
   "note": "The instant and the other player's creature are what the trigger must leave alone.",
   "timeline": [
     {

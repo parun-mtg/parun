@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "menagerie curator draws for a creature type missing from its library",
+  "description": "Menagerie curator draws for a creature type missing from its library",
   "note": "Alice's library has an Elf and Bob's a Bear, so Grizzly Bears draws a card and an Elf spell does not.",
   "timeline": [
     {

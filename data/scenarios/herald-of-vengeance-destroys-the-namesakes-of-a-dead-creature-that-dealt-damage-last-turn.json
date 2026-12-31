@@ -126,7 +126,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "herald of vengeance destroys the namesakes of a dead creature that dealt damage last turn",
+  "description": "Herald of vengeance destroys the namesakes of a dead creature that dealt damage last turn",
   "note": "The Grizzly Bears that dealt the damage died later that turn, and the other Grizzly Bears share its name as it last existed. Hill Giant dealt no damage, and Alice keeps her own Grizzly Bears.",
   "timeline": [
     {

@@ -110,7 +110,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "racketeer boss gives two cards a treasure for their first casting",
+  "description": "Racketeer boss gives two cards a treasure for their first casting",
   "note": "Grizzly Bears makes one Treasure when first cast and none when cast again.",
   "timeline": [
     {
@@ -247,9 +247,16 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Count": {
+          "card": "Treasure Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -262,20 +269,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Treasure Token",
-          "count": 1,
-          "player": "alice",
-          "zone": "Battlefield"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]

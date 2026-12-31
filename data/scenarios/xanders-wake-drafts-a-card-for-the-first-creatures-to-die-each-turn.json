@@ -84,7 +84,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "xanders wake drafts a card for the first creatures to die each turn",
+  "description": "Xanders wake drafts a card for the first creatures to die each turn",
   "note": "Two creatures die at once and one later, and a single card is drafted.",
   "timeline": [
     {

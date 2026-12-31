@@ -65,7 +65,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "graven archfiend conjures nothing when no creature was sacrificed",
+  "description": "Graven archfiend conjures nothing when no creature was sacrificed",
   "note": "The additional cost was declined, so nothing triggers.",
   "timeline": [
     {

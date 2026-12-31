@@ -77,7 +77,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "diviner of fates seeks a card sharing a type with either of two discarded cards",
+  "description": "Diviner of fates seeks a card sharing a type with either of two discarded cards",
   "note": "A creature card and an instant are discarded at once. The land is offered for neither; the sorcery beside it isn't either.",
   "timeline": [
     {

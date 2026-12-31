@@ -91,7 +91,7 @@
     ],
     "step": "EndStep"
   },
-  "description": "herald of vengeance spares what dealt damage only this turn",
+  "description": "Herald of vengeance spares what dealt damage only this turn",
   "note": "The Goblin Fireslinger dealt its damage on the Herald's own turn, not on the one before.",
   "timeline": [
     {

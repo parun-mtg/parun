@@ -1868,7 +1868,8 @@ effectObjectRefs effect =
         -- Extract Brain's "target opponent chooses X cards from their hand" asks
         -- the hand's owner. Thieving Aven's heist looks at three at random in a
         -- library. Mapping the Maze's "in your hand or graveyard" is ChosenAmong.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard, RandomInLibrary, ChosenAmong], ref)]
+        -- Racketeer Boss's "up to two" of a hand is bound as a group.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, AnyCardsInHand, RandomInHand, RandomInGraveyard, RandomInLibrary, ChosenAmong], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of

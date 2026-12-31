@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "pass the torch is cast again by the creature it chose which then loses the ability",
+  "description": "Pass the torch is cast again by the creature it chose which then loses the ability",
   "note": "The Goblin's second hit two turns later asks nothing, though Pass the Torch is back in the graveyard; the creature chosen by the second casting has the ability instead.",
   "timeline": [
     {

@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "giant regrowth returns a creature card perpetually bigger",
+  "description": "Giant regrowth returns a creature card perpetually bigger",
   "note": "The bonus is still there once the card is cast.",
   "timeline": [
     {

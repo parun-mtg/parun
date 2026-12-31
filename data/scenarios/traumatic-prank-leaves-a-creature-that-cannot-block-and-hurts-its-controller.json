@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "traumatic prank leaves a creature that cannot block and hurts its controller",
+  "description": "Traumatic prank leaves a creature that cannot block and hurts its controller",
   "note": "The borrowed creature attacks its owner, and back under his control deals him 1 damage at his upkeep and is asked for no block.",
   "timeline": [
     {

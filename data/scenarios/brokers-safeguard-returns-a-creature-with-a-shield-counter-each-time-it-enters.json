@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "brokers safeguard returns a creature with a shield counter each time it enters",
+  "description": "Brokers safeguard returns a creature with a shield counter each time it enters",
   "note": "Unsummon and a second casting show that the ability went with the card.",
   "timeline": [
     {

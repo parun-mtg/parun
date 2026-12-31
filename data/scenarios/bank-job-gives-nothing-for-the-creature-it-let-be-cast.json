@@ -80,7 +80,7 @@
     ],
     "step": "EndStep"
   },
-  "description": "bank job gives nothing for the creature it let be cast",
+  "description": "Bank job gives nothing for the creature it let be cast",
   "note": "The exiled card was cast, so it is no longer exiled at the end step.",
   "timeline": [
     {

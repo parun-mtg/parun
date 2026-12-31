@@ -62,7 +62,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "sparas bodyguard takes the shield counter when no card is chosen",
+  "description": "Sparas bodyguard takes the shield counter when no card is chosen",
   "note": "Declining the choice puts the counter on the Bodyguard, which does not count itself.",
   "timeline": [
     {

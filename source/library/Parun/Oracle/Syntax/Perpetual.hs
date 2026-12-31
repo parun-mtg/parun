@@ -193,7 +193,7 @@ subject number =
           }
       itself s =
         Reference.noting (\slot x -> x {Scope.unread = Set.delete slot (Scope.unread x), Scope.antecedent = [slot]}) . Grammar.choice . fmap (Grammar.exactly "it") $
-          filter (== Target.becameSlot) (fmap snd (Scope.worded s)) <> foldMap (\(slot, many) -> [slot | not many]) (Scope.exiled s)
+          (Monad.guard (Foldable.null (Scope.antecedent s)) *> filter (== Target.becameSlot) (fmap snd (Scope.worded s))) <> foldMap (\(slot, many) -> Monad.guard (not many) *> [slot]) (Scope.exiled s)
       subtypes = Foldable.concatMap (\f -> case f of Filter.HasSubtype _ -> Noun.callings f; _ -> []) . Noun.conjuncts
       beside =
         Grammar.partial

@@ -100,7 +100,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "agent of raffine duplicates the top card of a library its owner then exiles face down",
+  "description": "Agent of raffine duplicates the top card of a library its owner then exiles face down",
   "note": "Carol has a library of her own, so the duplicate and the exile must be of the target. Hill Giant is cast with blue mana alone, which only prismatic allows, and nobody may look at the exiled card.",
   "timeline": [
     {

@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "cabaretti revels seeks a creature card with lesser mana value onto the battlefield",
+  "description": "Cabaretti revels seeks a creature card with lesser mana value onto the battlefield",
   "note": "The library has a creature card of the same mana value and a cheaper instant, and neither is offered.",
   "timeline": [
     {

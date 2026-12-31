@@ -60,7 +60,7 @@
     ],
     "step": "EndStep"
   },
-  "description": "bank job exiles the bottom creature card past a lower noncreature",
+  "description": "Bank job exiles the bottom creature card past a lower noncreature",
   "note": "Two cards that are no creatures lie under Hill Giant, and a creature card above it. Left in exile, it becomes a Treasure at the end step.",
   "timeline": [
     {

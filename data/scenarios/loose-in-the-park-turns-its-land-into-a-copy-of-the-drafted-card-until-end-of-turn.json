@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "loose in the park turns its land into a copy of the drafted card until end of turn",
+  "description": "Loose in the park turns its land into a copy of the drafted card until end of turn",
   "note": "The land is Enraged Ceratok and still a land, and is a Forest again next turn.",
   "timeline": [
     {

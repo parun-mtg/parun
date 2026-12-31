@@ -60,7 +60,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "syndicate recruiter mills into five mana values and conjures dig up the body",
+  "description": "Syndicate recruiter mills into five mana values and conjures dig up the body",
   "note": "The four milled cards bring the mana values in the graveyard to five.",
   "timeline": [
     {

@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "rope line attendant gives creature cards in hand a citizen as they enter",
+  "description": "Rope line attendant gives creature cards in hand a citizen as they enter",
   "note": "Every creature card in the hand has the ability.",
   "timeline": [
     {

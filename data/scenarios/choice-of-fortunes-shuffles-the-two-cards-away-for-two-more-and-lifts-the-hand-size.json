@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "choice of fortunes shuffles the two cards away for two more and lifts the hand size",
+  "description": "Choice of fortunes shuffles the two cards away for two more and lifts the hand size",
   "note": "The hand holds nine cards at the end step and none is discarded.",
   "timeline": [
     {
