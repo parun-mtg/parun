@@ -611,7 +611,7 @@ exiledTarget :: Oracle.Filter.Number -> Grammar SlotName.SlotName
 exiledTarget number =
   let ways s = do
         d <- filter (\d -> Scope.carded d && Foldable.elem (Text.pack "exiled") (Scope.participles d)) (Scope.wrought s)
-        [Reference.noting (\_ after -> after {Scope.unread = Set.delete (Scope.done d) (Scope.unread after)}) (Reference.targetCardAway (Filter.IsBound (Scope.done d)) " exiled this way" number)]
+        [Reference.noting (\_ after -> after {Scope.unread = Set.delete (Scope.done d) (Scope.unread after)}) (Reference.targetCardAway [Filter.IsBound (Scope.done d)] " exiled this way" number)]
       named s = Grammar.choice (ways s)
    in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
 

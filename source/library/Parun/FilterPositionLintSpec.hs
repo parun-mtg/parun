@@ -4143,6 +4143,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- A conjure names its bound, as the token copy above does.
         ("Cosmic Sovereign", 1),
         ("Roalesk, Prime Specimen", 1),
+        ("Anina, Natural Parallelist", 1),
+        ("Expansive Reapplication", 1),
+        ("Variable Solutions", 1),
         ("Tajic, Legion's Valor", 1),
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),

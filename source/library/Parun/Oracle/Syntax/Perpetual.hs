@@ -196,23 +196,32 @@ whichever said =
         ]
 
 -- | "Target creature's base power perpetually becomes 0", "becomes equal to its
--- toughness" (CR 613.4b).
+-- toughness", "its base power and toughness perpetually become 2/2" (CR 613.4b).
 rebased :: Grammar (Subject, [Modification])
 rebased =
-  let make (r, q) = (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just q) Nothing)])
+  let make (r, (p, t)) = (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) t)])
       match (who, ms) = case (who, ms) of
-        (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just q) Nothing)]) -> Just (r, q)
+        (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) t)]) -> Just (r, (p, t))
         _ -> Nothing
+      power = Grammar.partial (\p -> Just (p, Nothing)) (\(p, t) -> Monad.guard (Maybe.isNothing t) *> Just p)
+      size = Grammar.partial (Just . fmap Just) (\(p, t) -> fmap ((,) p) t)
       computed q = case q of
         Quantity.Literal _ -> False
         _ -> True
       -- What was moved since it was named is another object (CR 400.7).
       still s r = case r of ObjectRef.InSlot x -> Set.notMember x (Scope.moved s); _ -> True
       whose = Grammar.admitting still $ Grammar.choice [Reference.inSlot (Reference.pronoun "its"), Reference.possessed (Reference.subject Oracle.Filter.Singular)]
-   in Grammar.mentioning " base power perpetually becomes " . Grammar.embed make match $
-        Grammar.both
-          (Grammar.after whose " base power perpetually becomes ")
-          (Grammar.choice [Number.amount, Grammar.before "equal to " (Grammar.admitting (const computed) Count.amount)])
+   in Grammar.embed make match $
+        Grammar.choice
+          [ Grammar.mentioning " base power perpetually becomes " $
+              Grammar.both
+                (Grammar.after whose " base power perpetually becomes ")
+                (power (Grammar.choice [Number.amount, Grammar.before "equal to " (Grammar.admitting (const computed) Count.amount)])),
+            Grammar.mentioning " base power and toughness perpetually become " $
+              Grammar.both
+                (Grammar.after whose " base power and toughness perpetually become ")
+                (size (Grammar.both (Grammar.after Number.amount "/") Number.amount))
+          ]
 
 subject :: Oracle.Filter.Number -> Grammar Subject
 subject number =
@@ -247,6 +256,7 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
               one (Grammar.before "each " theirs),
+              one (possessed "each " number),
               one (Reference.inSlot exiled),
               one topmost,
               Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number)),
@@ -496,13 +506,17 @@ isChoice e = case e of
 
 -- | "All creature cards you own", wherever they are (CR 108.2).
 owned :: Grammar ObjectRef.ObjectRef
-owned =
+owned = possessed "all " Oracle.Filter.Plural
+
+-- | The same after the word given: "each creature card you own".
+possessed :: String -> Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
+possessed opener number =
   Reference.noting (\r -> Reference.bearing (case r of ObjectRef.EachCard f -> Noun.conjuncts f; _ -> [])) $
     Grammar.partial
       (\(f, qs) -> Just (everywhere (Noun.conjuncts f <> qs)))
       (\r -> case r of ObjectRef.EachCard (Filter.And (f : fs)) | f == yours -> let (qs, ns) = List.partition Noun.isQualifier fs in Just (Noun.conjunction ns, qs); _ -> Nothing)
       -- "Creature cards you own with mana value 2 or less".
-      (Grammar.before "all " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own") (Noun.qualifiers Noun.Card Oracle.Filter.Plural)))
+      (Grammar.before opener (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card number)) " you own") (Noun.qualifiers Noun.Card number)))
 
 yours :: Noun.Conjunct
 yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
@@ -564,7 +578,13 @@ later number g =
 -- intensify".
 intensifies :: Grammar Effect
 intensifies =
-  let one = Grammar.after (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it"))) " intensifies"
+  let one = Grammar.after (Reference.inSlot (Reference.again Reference.source it)) " intensifies"
+      -- Whatever else was named last, what has intensity is the source.
+      it =
+        Grammar.choice
+          [ Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it"),
+            Grammar.admitting (\s _ -> Foldable.notElem Target.selfSlot (Scope.antecedent s)) (Scope.rarely (Reference.noting (const (Reference.reading Target.selfSlot)) (Grammar.exactly "it" Target.selfSlot)))
+          ]
       named =
         Grammar.partial
           (\name -> Just (everywhere [Filter.HasName name]))

@@ -44,6 +44,7 @@ import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -52,6 +53,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -278,6 +280,21 @@ exiled =
       suspended words_ = Grammar.partial (Just . (<> [suspends]) . fst) (List.unsnoc Monad.>=> \(front, e) -> Monad.guard (e == suspends) *> Just (front, ())) (Grammar.both plain (Grammar.word words_))
    in Grammar.choice (plain : fmap suspended [" and it gains suspend", ". it gains suspend"])
 
+-- | "If it doesn't have suspend, it gains suspend", said of a card in exile (CR
+-- 702.62b), which is asked of the card itself.
+suspending :: Grammar Effect
+suspending =
+  let lacking = Filter.Not (Filter.HasKeywordFamily KeywordFamily.Suspend)
+      make slot = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot lacking), ModifyTarget.each = Nothing}
+      match e = case e of
+        Effect.ModifyTarget m | ObjectRef.EachCardFromAmong c <- ModifyTarget.ref m -> Just (EachCardFromAmong.slot c)
+        _ -> Nothing
+      -- What was exiled is no longer what the slot it was named by holds (CR
+      -- 400.7).
+      it = Grammar.choice [Reference.banished False ["it"], Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s)) (Reference.pronoun "it")]
+   in Grammar.mentioning "doesn't have suspend" . Grammar.embed make match $
+        Grammar.before "if " (Grammar.after it " doesn't have suspend, it gains suspend")
+
 -- | "Choose a counter on a permanent you control. Put a counter of that kind on
 -- target permanent you control if it doesn't have a counter of that kind on it",
 -- "for each kind of counter on permanents you control, you may put your choice of
@@ -333,11 +350,13 @@ aboard :: Grammar ObjectRef.ObjectRef
 aboard =
   let -- A token made since is what "it" is.
       banished several_ = Grammar.admitting (\s _ -> not (Scope.minted s)) . Reference.inSlot . Reference.banished several_
+      left s r = Maybe.isJust (Scope.exiled s) && Foldable.any (\slot -> r == ObjectRef.InSlot slot) (Scope.moved s)
    in Grammar.choice
         [ banished False ["it", "that card"],
           banished True ["each of them"],
-          Grammar.admitting (\s r -> fmap ObjectRef.InSlot (Scope.adrift s) /= Just r) Reference.bearer,
-          Reference.eachSuspended
+          Grammar.admitting (\s r -> fmap ObjectRef.InSlot (Scope.adrift s) /= Just r && not (left s r)) Reference.bearer,
+          Reference.eachSuspended,
+          Reference.inSlot Reference.targetCardUnearthed
         ]
 
 -- | "Put two +1/+1 counters on target creature" (CR 122), or placements on

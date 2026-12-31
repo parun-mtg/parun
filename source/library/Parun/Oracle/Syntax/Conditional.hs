@@ -165,6 +165,39 @@ foregone moment g =
         Just (Reflexive.delay when_ (Just c) m)
    in Grammar.partial make match (Reference.forgetting (Sentence.contingent moment gate (Sentence.alone g)))
 
+-- | "If X is 1, A. If X is 2, B. If X is 3, C. If X is 4 or more, do all of the
+-- above", what the clauses of three such sentences say, or with "D. Then do all of
+-- the above" as well, which is done first (CR 608.2c).
+tiered :: Bool -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+tiered more g =
+  let announced = Comparing.compares (Quantity.InSlot Target.xSlot)
+      either_ n k = Condition.Type.Any [announced Comparison.Exactly k, announced Comparison.AtLeast n]
+      under c x = Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}
+      bare x = x {Clause.condition = Nothing}
+      make (tiers, (n, first)) = do
+        above <- traverse (\(k, x) -> under (either_ n k) x) tiers
+        opening <- traverse (under (announced Comparison.AtLeast n)) first
+        Monad.guard (Foldable.length tiers == 3) *> Just (opening <> above)
+      match cs = do
+        let (first, above) = splitAt (Foldable.length cs - 3) cs
+        tiers <- traverse (\x -> do (k, n) <- Clause.condition x >>= split; Just (n, (k, bare x))) above
+        n <- fmap fst (Maybe.listToMaybe tiers)
+        let whole = (fmap snd tiers, (n, fmap bare first))
+        Monad.guard (make whole == Just cs) *> Just whole
+      split c = case c of
+        Condition.Type.Any [Condition.Type.Compares (Compares.MkCompares _ _ (Quantity.Literal k)), Condition.Type.Compares (Compares.MkCompares _ _ (Quantity.Literal n))] -> Just (k, n)
+        _ -> Nothing
+      said = Sentence.sealing g
+      tier = Grammar.both (Grammar.before "if X is " (Grammar.after Grammar.digits ", ")) said
+      above_ = Grammar.word "do all of the above"
+      closing
+        | more = Grammar.partial (\(x, ()) -> Just [x]) (\xs -> case xs of [x] -> Just (x, ()); _ -> Nothing) (Grammar.both said (Grammar.before ". then " above_))
+        | otherwise = Grammar.partial (const (Just [])) (\xs -> Monad.guard (Foldable.null xs) *> Just ()) above_
+      last_ = Grammar.both (Grammar.before "if X is " (Grammar.after Grammar.digits " or more, ")) closing
+   in Grammar.mentioning "do all of the above" . Grammar.admitting (\s _ -> Scope.announced s) . Grammar.partial make match $
+        -- Each a paragraph.
+        Grammar.choice (fmap (\joint -> Grammar.both (Grammar.after (Grammar.separated (Grammar.word joint) tier) joint) last_) [".\n", ". "])
+
 -- | A line of a table, governed by its results.
 lining :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 lining = governed Chance.row

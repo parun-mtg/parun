@@ -462,6 +462,15 @@ ended endings g =
 lived :: Grammar Ending
 lived = Grammar.choice [Grammar.exactly "" Plainly, Grammar.embed Priced (\e -> case e of Priced price -> Just price; _ -> Nothing) Pile.inLife]
 
+-- | "If you cast a spell this way, that creature enters with a finality counter
+-- on it" (CR 614.1c).
+entering :: Grammar Ending
+entering = Grammar.choice (fmap (\kind -> Grammar.before (". if you cast a spell this way, that " <> kind <> " enters with ") countersEntered) ["creature", "artifact", "artifact creature", "permanent"])
+
+-- | The counters a permanent enters with.
+countersEntered :: Grammar Ending
+countersEntered = Grammar.partial (\r -> case r of EntryRewrite.WithCounters x -> Just (Laden x); _ -> Nothing) (\e -> case e of Laden x -> Just (EntryRewrite.WithCounters x); _ -> Nothing) Static.laden
+
 -- | A rule with what mana may be spent under it (CR 118.14, CR 609.4b).
 funded :: Grammar CastFromZone.CastFromZone -> Grammar CastFromZone.CastFromZone
 funded g = Grammar.embed (\(c, how) -> c {CastFromZone.spending = how}) (\c -> Just (c {CastFromZone.spending = ManaSpending.AsProduced}, CastFromZone.spending c)) (Grammar.both g Pile.spendable)
@@ -478,15 +487,11 @@ termed number g =
       besides change = fmap (\cost -> case cost of CostComponent.MoveCardsFromGraveyard m -> CostComponent.MoveCardsFromGraveyard m {MoveCardsFromGraveyard.whichCards = Noun.conjunction (change (filter (/= Filter.And []) (Noun.conjuncts (MoveCardsFromGraveyard.whichCards m))))}; _ -> cost)
       whose = if number == Oracle.Filter.Plural then "their" else "its"
       costs = Grammar.before " by " (Grammar.choice [Grammar.after components (" in addition to paying " <> whose <> " other costs"), Scope.rarely (Grammar.after components (" in addition to " <> whose <> " other costs"))])
-      laden = Grammar.partial (\r -> case r of EntryRewrite.WithCounters x -> Just (Laden x); _ -> Nothing) (\e -> case e of Laden x -> Just (EntryRewrite.WithCounters x); _ -> Nothing) Static.laden
-      entering =
-        Grammar.choice $
-          [Grammar.before ". if you do, it enters with " laden]
-            <> fmap (\kind -> Scope.rarely (Grammar.before (". if you cast a spell this way, that " <> kind <> " enters with ") laden)) ["creature", "artifact", "artifact creature", "permanent"]
       ending =
         Grammar.choice
           [ lived,
-            entering,
+            Grammar.before ". if you do, it enters with " countersEntered,
+            Scope.rarely entering,
             Grammar.exactly ". if you cast a spell this way, that artifact enters tapped" Tapped,
             Grammar.embed Cheaper (\e -> case e of Cheaper n -> Just n; _ -> Nothing) (Grammar.before ". spells you cast this way cost {" (Grammar.after Grammar.digits "} less to cast")),
             Grammar.exactly ". you can't cast more than one spell this way each turn" Rationed,
@@ -506,7 +511,7 @@ played =
         Grammar.partial
           (\c -> fmap (\zone -> [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom c]) (CastFromZone.from c))
           (\es -> case es of [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom c] -> Monad.guard (CastFromZone.from c == Just zone) *> Just c; _ -> Nothing)
-          . ended lived
+          . ended (Grammar.choice [lived, entering])
           . castings
       -- "If you cast a creature spell this way, that creature enters with an
       -- additional +1/+1 counter on it", of some of the spells.

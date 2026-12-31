@@ -381,7 +381,20 @@ entering word taken =
 -- is as it enters (CR 611.2e).
 garbed :: Grammar Effect -> Grammar Effect
 garbed g =
-  let make (e, ((), (hues, kind))) = case e of
+  let -- "It's an artifact", and nothing else it was: its other card types are gone
+      -- (CR 205.1a).
+      changed kind = Seq.singleton (Modification.CardType ChangeMode.Replace kind)
+      recast (e, kind) = case e of
+        Effect.MoveToZone m
+          | MoveToZone.zone m == Zone.Battlefield,
+            Foldable.null (EntryRiders.characteristics (MoveToZone.riders m)) ->
+              Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = changed kind}})
+        _ -> Nothing
+      uncast e = case e of
+        Effect.MoveToZone m | [Modification.CardType ChangeMode.Replace kind] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, kind)
+        _ -> Nothing
+      replaced = Grammar.partial recast uncast (Grammar.both g (Grammar.before ". it's " (Grammar.spelled [(Text.pack "an artifact", CardType.Artifact), (Text.pack "an enchantment", CardType.Enchantment)])))
+      make (e, ((), (hues, kind))) = case e of
         Effect.MoveToZone m
           | MoveToZone.zone m == Zone.Battlefield,
             Foldable.null (EntryRiders.characteristics (MoveToZone.riders m)) ->
@@ -401,7 +414,7 @@ garbed g =
       described = Grammar.choice [plainly, hued]
       hued = Grammar.both (Grammar.before "a " (Grammar.after (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))) " ")) (Grammar.after kinds " in addition to its other colors and types")
       dressed = Grammar.partial make match (Grammar.both g (Grammar.before ". " (Grammar.both subject described)))
-   in Grammar.choice [Grammar.mentioning " in addition to its other " dressed, g]
+   in Grammar.choice [Grammar.mentioning " in addition to its other " dressed, Grammar.mentioning ". it's an " replaced, g]
 
 -- | "Each player exiles all creature cards from their graveyard, then sacrifices
 -- all creatures they control, then puts all cards they exiled this way onto the

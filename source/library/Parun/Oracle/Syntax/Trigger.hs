@@ -18,9 +18,11 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition.Syntax
 import qualified Parun.Oracle.Syntax.Conduct as Conduct
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Syntax.Count
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Event as Event
 import qualified Parun.Oracle.Syntax.Fighting as Fighting
@@ -743,6 +745,8 @@ once :: Grammar TriggerCondition.TriggerCondition
 once =
   let left verb = Befalling.departing Target.selfSlot . Befalling.about [Target.becameSlot, Target.selfSlot] . Grammar.exactly (Reference.self <> " " <> verb) . TriggerCondition.Leaves
       dying = LeavesTrigger.dies LeavingPermanent.Self
+      -- Cast by the player whose zone it was cast from.
+      ownPile = Comparing.least 1 (Quantity.Count (Syntax.Count.members Zone.Stack Syntax.Count.anyone (Filter.And [Filter.IsSource, Filter.ControllerIs Holder.CastFromPile])))
       -- The source is a card in your graveyard by then.
       lying = Befalling.noting (\s -> s {Scope.interred = Just (Target.selfSlot, True)})
       turnedUp verb rest = Grammar.exactly ("you " <> verb <> Reference.self <> rest) (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self)
@@ -781,6 +785,7 @@ once =
           Grammar.exactly (Reference.self <> " enters or the creature it haunts dies") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Haunted)]),
           Befalling.about [Target.selfSlot] $ Grammar.exactly ("you cycle " <> Reference.self) (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime)),
           Befalling.about [Target.selfSlot] $ Grammar.exactly ("you cast " <> Reference.self) (TriggerCondition.SpellCast SpellCast.self),
+          Befalling.about [Target.selfSlot] $ Grammar.exactly ("you cast " <> Reference.self <> " from your graveyard") (TriggerCondition.SpellCast SpellCast.self {SpellCast.zone = Just Zone.Graveyard, SpellCast.while = Just ownPile}),
           -- CR 904.9, CR 701.31d, CR 312.5.
           turnedUp "set " " in motion",
           turnedUp "planeswalk to " "",
