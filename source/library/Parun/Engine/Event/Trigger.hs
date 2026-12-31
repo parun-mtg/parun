@@ -46,6 +46,7 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
@@ -361,10 +362,6 @@ standingOf gs =
       --
       -- The controller is the OWNER off the stack (CR 113.8, CR 108.4) and the
       -- spell's controller on it.
-      --
-      -- Not implemented: Arena keeps a covercast trigger from a hidden zone
-      -- hidden from opponents; here it is put on the stack in the open
-      -- (#6391).
       statesHere zone = Foldable.any (Set.member zone . TriggeredAbility.functionsFrom) . Face.triggeredAbilities
       statingIn = Projection.statingPrintings KnownPrintings.triggersStating gs
       statedCandidate zone stating oid = case Game.lookupObject oid gs of
@@ -2012,7 +2009,7 @@ eventTriggersGiven scope standing events gs =
                in fmap fst (Foldable.find fires (halves cond))
             -- CR 400.7d: the costs paid for the spell the bearer was ride on
             -- every ability it triggers (bearerRecord).
-            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing
+            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing (Visibility.triggerAudience (controllerFor back) oid (Match.gameAfter (LoggedEvent.group logged) gs))
             -- CR 603.2d. A permanent entering doubles whichever side of the move
             -- the condition names
             -- (docs/decisions/a-silenced-entry-silences-its-departure.md), but
@@ -2176,7 +2173,7 @@ inherentTriggers held events gs =
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
-            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
+            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing Nothing
             -- CR 603.2d: a sourceless ability has no object to name.
             additional = case source of
               TriggerSource.OfObject oid -> PlayerEffect.additionalTriggers you oid ability (Match.gameAfter (LoggedEvent.group (NonEmpty.head block)) gs)
@@ -2627,7 +2624,7 @@ stateTriggersOn board =
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
             -- CR 400.7d and 608.2k, the event scan's stamps. A fence: no state
             -- trigger in data/cards/ reads either.
-            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing Nothing
             -- CR 603.2d, on a permanent; CR 603.8 holds each back while any is on
             -- the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
@@ -2733,6 +2730,7 @@ reflexiveFiring entry =
     -- no reflexive ability in data/cards/ arms another by name (2026-11-13).
     (DelayedTrigger.delayed entry)
     Nothing
+    Nothing
 
 -- CR 113.2c: how many instances of `ability` a bearer's list holds
 -- (PendingTrigger.copies).
@@ -2817,6 +2815,8 @@ delayedMatches grouped gs =
           1
           -- CR 113.7a: frozen as it was created (Projection.delayedReadBy).
           (DelayedTrigger.delayed entry)
+          Nothing
+          -- It triggers from no zone, its source aside.
           Nothing
    in (occurrences, pend)
 

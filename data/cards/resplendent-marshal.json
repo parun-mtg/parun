@@ -2,7 +2,7 @@
   "faces": [
     {
       "delayedAbilities": {
-        "counters when you do": {
+        "when you do": {
           "condition": {
             "type": "Reflexive"
           },
@@ -28,6 +28,12 @@
                               "type": "And",
                               "value": [
                                 {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                },
+                                {
                                   "type": "HasCardType",
                                   "value": "Creature"
                                 },
@@ -39,18 +45,12 @@
                                   }
                                 },
                                 {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
-                                },
-                                {
                                   "type": "Shares",
                                   "value": {
                                     "anchor": {
                                       "type": "Bound",
                                       "value": {
-                                        "slot": "exiled"
+                                        "slot": "thatExiledCard"
                                       }
                                     },
                                     "trait": {
@@ -134,82 +134,49 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "ArmDelayedTrigger",
                         "value": {
-                          "ref": {
-                            "type": "ChosenCardInGraveyard",
+                          "name": "when you do"
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "MoveCardsFromGraveyard",
                             "value": {
-                              "chooser": {
-                                "type": "TheController"
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
                               },
-                              "filter": {
+                              "whichCards": {
                                 "type": "And",
                                 "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
                                   {
                                     "type": "Not",
                                     "value": {
                                       "type": "IsBound",
                                       "value": "became"
                                     }
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
                                   }
                                 ]
-                              },
-                              "players": {
-                                "type": "Scoped",
-                                "value": {
-                                  "type": "You"
-                                }
                               }
                             }
-                          },
-                          "slot": "exiled",
-                          "zone": "Exile"
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "exiled"
-                            }
                           }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
                       }
-                    },
-                    "effects": [
-                      {
-                        "type": "ArmDelayedTrigger",
-                        "value": {
-                          "name": "counters when you do"
-                        }
-                      }
-                    ]
+                    }
                   }
                 ]
               }

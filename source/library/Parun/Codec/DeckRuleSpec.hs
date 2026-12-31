@@ -2,10 +2,12 @@
 
 module Parun.Codec.DeckRuleSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DeckRule as DeckRule
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Filter as Filter
@@ -27,3 +29,5 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
 
   Spec.it s "NoneMatching" $
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.NoneMatching (Filter.HasCardType CardType.Land)) " {\"type\":\"NoneMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  Spec.it s "AlsoCommander" $
+    CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Set.singleton Subtype.Ral) Set.empty)) " {\"type\":\"AlsoCommander\",\"value\":{\"subtypes\":[\"Ral\"]}} "

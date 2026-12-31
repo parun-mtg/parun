@@ -26,14 +26,17 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PickedAct as PickedAct
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
@@ -170,6 +173,22 @@ picked g =
                   fmap (fmap (named slot c)) (Grammar.render g s (with (ObjectRef.ChosenPermanents c)))
             _ -> []
         }
+
+-- | "Choose a creature you control", which "it", "that creature" and "that
+-- permanent" then are.
+chosen :: Grammar Effect
+chosen =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      make f = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = pick HowMany.one f, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      match e = case e of
+        Effect.ChoosePermanents p -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p))
+        _ -> Nothing
+      named e s =
+        let kinds = foldMap Noun.conjuncts (match e)
+            nouns = Foldable.concatMap Noun.callings kinds <> [Text.pack "permanent"]
+         in (Reference.bearing kinds s) {Scope.antecedent = [slot], Scope.called = nouns, Scope.worded = [([Text.pack "that permanent"], slot)], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert slot (Scope.filled s), Scope.unread = Set.insert slot (Scope.unread s)}
+   in Reference.noting named . Grammar.embed make match . Grammar.before "choose " $
+        Grammar.admitting (const (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) . Noun.conjuncts)) (Cost.articled Noun.Permanent)
 
 -- | An instruction to pick any number, which says how many it was done to where
 -- later words ask: "creature tapped this way", "that many".
