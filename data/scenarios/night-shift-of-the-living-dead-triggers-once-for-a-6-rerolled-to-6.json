@@ -38,8 +38,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 706.2b a 6 rerolled to 6 is two rolls of a 6",
-  "note": "Pippa's d6 comes up 6 and Wall of Fortune rerolls it to 6 again: the reroll is a roll of its own, so Night Shift of the Living Dead triggers twice, once for the reroll and once for the roll's final result. Night Shift's adjustment is declined.",
+  "description": "CR 706.2b a 6 rerolled to 6 is one roll of a 6",
+  "note": "Pippa's d6 comes up 6 and Wall of Fortune rerolls it to 6 again: a rerolled die counts as one roll, its last (Resolute Veggiesaur's ruling), so Night Shift of the Living Dead triggers once. Night Shift's adjustment is declined.",
   "timeline": [
     {
       "do": {
@@ -111,18 +111,11 @@
       "check": {
         "View": {
           "is": [
-            "trigger of $ns",
             "trigger of $ns"
           ],
           "of": "Stack"
         }
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -148,7 +141,7 @@
       "check": {
         "Count": {
           "card": "Zombie Employee Token",
-          "count": 2,
+          "count": 1,
           "player": "alice",
           "zone": "Battlefield"
         }

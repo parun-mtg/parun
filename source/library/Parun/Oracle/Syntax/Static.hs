@@ -150,6 +150,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Neighbor as Neighbor
@@ -159,6 +160,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -177,6 +179,8 @@ import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequiredDefender as RequiredDefender
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedAction as RestrictedAction
+import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
@@ -2697,4 +2701,13 @@ forbidden =
           (\e -> (binding PlayerRelation.AnyPlayer e) {PlayerStaticAbility.scope = enchanted})
           (\a -> Monad.guard (PlayerStaticAbility.scope a == enchanted) *> Just (PlayerStaticAbility.effect a))
           (Grammar.before "enchanted player " Forbidding.act)
-   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, ofEnchanted, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", fighting) said]
+      -- CR 706.2b.
+      shifting :: Grammar PlayerStaticAbility.PlayerStaticAbility
+      shifting =
+        let make (price, (n, limit)) = binding PlayerRelation.You (PlayerEffect.ModifyDieRoll ModifiedRoll.MkModifiedRoll {ModifiedRoll.sides = Nothing, ModifiedRoll.natural = Nothing, ModifiedRoll.modifier = RollModifier.Shift RollShift.MkRollShift {RollShift.amount = Integer.toNaturalSaturating n, RollShift.ways = RollShift.eitherWay, RollShift.mandatory = False}, ModifiedRoll.cost = Just price, ModifiedRoll.limit = limit})
+            match a = case PlayerStaticAbility.effect a of
+              PlayerEffect.ModifyDieRoll m | RollModifier.Shift shift <- ModifiedRoll.modifier m, Just price <- ModifiedRoll.cost m -> let read_ = (price, (toInteger (RollShift.amount shift), ModifiedRoll.limit m)) in Monad.guard (a == make read_) *> Just read_
+              _ -> Nothing
+            limits = Grammar.choice [Grammar.exactly "" PermissionLimit.Unlimited, Grammar.exactly ". do this only once each turn" PermissionLimit.OnceEachTurn]
+         in Grammar.embed make match (Grammar.before "after you roll a die, you may " (Grammar.both (Grammar.after (Syntax.Cost.paying Syntax.Cost.Base) ". if you do, ") (Grammar.before "increase or decrease the result by " (Grammar.both Grammar.digits limits))))
+   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, ofEnchanted, related Forbidding.kept, shifting, during ("your turn", Condition.yourTurn) said, during ("combat", fighting) said]

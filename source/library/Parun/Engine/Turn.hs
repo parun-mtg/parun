@@ -710,7 +710,7 @@ combatPhasesIn = Natural.length . Seq.filter (== Phase.Combat CombatStep.Beginni
 addedCombatPhase :: PhaseAnchor.PhaseAnchor -> GameState.GameState -> Maybe Natural.Type.Natural
 addedCombatPhase anchor gs =
   let registers = GameState.turn gs
-   in case combatPhasesIn . snd <$> afterAnchor anchor (mainPhasesBegun gs) (TurnRegisters.phase registers) (TurnRegisters.remaining registers) of
+   in case combatPhasesIn . snd <$> afterAnchor anchor (stepsBegun gs) (TurnRegisters.phase registers) (TurnRegisters.remaining registers) of
         Just phases | phases > 0 -> Just (phases - 1)
         _ -> Nothing
 
@@ -718,18 +718,13 @@ addedCombatPhase anchor gs =
 -- these phases are added to `remaining`, afterAnchor's arguments as they stand
 -- before the addition. A phase ahead of the added ones has that many more
 -- combat phases behind it; one after them has as many as it had.
-recountCombatPhase :: AddPhases.AddPhases -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Natural.Type.Natural -> Natural.Type.Natural
+recountCombatPhase :: AddPhases.AddPhases -> [Phase.Phase] -> Phase.Phase -> Seq.Seq Phase.Phase -> Natural.Type.Natural -> Natural.Type.Natural
 recountCombatPhase added begun phase remaining named = case afterAnchor (AddPhases.after added) begun phase remaining of
   Just (_, later) | named >= combatPhasesIn later -> named + combatPhasesIn (foldMap expandExtraPhase (AddPhases.phases added))
   _ -> named
 
--- | CR 505.1b: how many main phases have begun this turn, the one under way
--- included.
-mainPhasesBegun :: GameState.GameState -> Natural.Type.Natural
-mainPhasesBegun = Natural.length . filter isMainPhase . stepsBegun
-
 -- CR 500.8: `remaining` split directly after the phase `anchor` names, `begun`
--- main phases having begun this turn and `phase` under way. Nothing when that
+-- the steps begun this turn (stepsBegun) and `phase` under way. Nothing when that
 -- phase is neither under way nor ahead.
 --
 -- "This main phase" names the phase under way only where it is a main phase (CR
@@ -738,21 +733,31 @@ mainPhasesBegun = Natural.length . filter isMainPhase . stepsBegun
 -- CR 505.1b: the second main phase is the phase under way when two main phases
 -- have begun, the one under way among them, and a later main phase of the
 -- schedule when fewer have. Past it there is no second main phase to add after
--- (World at War's 2010-06-15 ruling).
-afterAnchor :: PhaseAnchor.PhaseAnchor -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
+-- (World at War's 2010-06-15 ruling). The first combat phase is found likewise
+-- (Swinging Ship's ruling).
+afterAnchor :: PhaseAnchor.PhaseAnchor -> [Phase.Phase] -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
 afterAnchor anchor begun phase remaining =
   let (current, rest) = thisPhase phase remaining
+      mains = Foldable.length (filter isMainPhase begun)
+      combats = Foldable.length (filter (== Phase.Combat CombatStep.BeginningOfCombat) begun)
    in case anchor of
         PhaseAnchor.ThisPhase -> Just (current, rest)
         PhaseAnchor.ThisMainPhase
           | isMainPhase phase -> Just (current, rest)
           | otherwise -> Nothing
         PhaseAnchor.SecondMainPhase
-          | begun == 2 && isMainPhase phase -> Just (current, rest)
-          | begun < 2 -> do
-              i <- Maybe.listToMaybe (drop (Natural.toIntSaturating (1 - begun)) (Seq.findIndicesL isMainPhase rest))
+          | mains == 2 && isMainPhase phase -> Just (current, rest)
+          | mains < 2 -> do
+              i <- Maybe.listToMaybe (drop (1 - mains) (Seq.findIndicesL isMainPhase rest))
               let (upTo, later) = Seq.splitAt (i + 1) rest
               Just (current <> upTo, later)
+          | otherwise -> Nothing
+        PhaseAnchor.FirstCombatPhase
+          | combats == 1 && wholePhaseOf phase == Just PhaseSelector.CombatPhase -> Just (current, rest)
+          | combats == 0 -> do
+              i <- Seq.findIndexL (== Phase.Combat CombatStep.BeginningOfCombat) rest
+              let (combat, later) = thisPhase (Phase.Combat CombatStep.BeginningOfCombat) (Seq.drop (i + 1) rest)
+              Just (current <> Seq.take (i + 1) rest <> combat, later)
           | otherwise -> Nothing
 
 -- CR 500.8: `remaining` with these phases added directly after the specified
@@ -762,7 +767,7 @@ afterAnchor anchor begun phase remaining =
 -- The list is inserted as one block, in written order: CR 500.8's "most
 -- recently created phase occurs first" governs two SEPARATE effects splicing at
 -- the same boundary.
-splicePhases :: AddPhases.AddPhases -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase)
+splicePhases :: AddPhases.AddPhases -> [Phase.Phase] -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase)
 splicePhases added begun phase remaining =
   let extras = foldMap expandExtraPhase (AddPhases.phases added)
    in fmap (\(upTo, later) -> upTo <> extras <> later) (afterAnchor (AddPhases.after added) begun phase remaining)

@@ -124,7 +124,9 @@ referring names given text =
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       -- Each of the nouns looked for only where any of them may be.
       calling needles t = if Text.isInfixOf (Text.pack "this ") t then written "~" needles t else t
-      called symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "named ")) name (Text.pack symbol) u) (written symbol names t) given
+      called symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "named ")) name (Text.pack symbol) u) (named_ symbol t) given
+      -- "Roll a six-sided die" is no roll of Six-Sided Die.
+      named_ symbol t = Foldable.foldl' (\u name -> replaceWordUnless (Text.isSuffixOf (Text.pack "roll a ")) name (Text.pack symbol) u) t names
       unquoted = called "~" . calling nouns
       quoted = called "^" . calling (Text.pack "this token" : Text.pack "this emblem" : nouns)
       -- A quotation never runs over a line break.
@@ -218,6 +220,9 @@ withoutHeadingsBut kept =
         Just mode -> bullet <> unbulleted ".:;(\"{" mode
         Nothing
           | (n, rest) <- Text.span Char.isDigit line, not (Text.null n), Just said <- Text.stripPrefix station rest -> n <> station <> unbulleted ".,:;(\"{" said
+          -- A line of a results table (CR 706.3a) printed with a dash
+          -- (Six-Sided Die), as the renderer writes one.
+          | (n, rest) <- Text.span Char.isDigit line, not (Text.null n), Just said <- Text.stripPrefix dash rest -> n <> Text.pack " | " <> said
           | otherwise -> unbulleted ".,:;(\"{" line
       unbulleted punctuation line = case Text.Extra.breakOn dash line of
         (heading, rest)

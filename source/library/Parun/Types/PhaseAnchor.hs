@@ -10,4 +10,6 @@ data PhaseAnchor
     ThisMainPhase
   | -- | CR 505.1b: the turn's second main phase, counting those that have occurred this turn.
     SecondMainPhase
+  | -- | CR 506.1: the turn's first combat phase, under way or ahead.
+    FirstCombatPhase
   deriving (Bounded, Enum, Eq, Ord, Show)

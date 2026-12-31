@@ -78,15 +78,24 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "Or",
+                              "type": "And",
                               "value": [
                                 {
-                                  "type": "HasSubtype",
-                                  "value": "Locus"
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Locus"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Sphere"
+                                    }
+                                  ]
                                 },
                                 {
-                                  "type": "HasSubtype",
-                                  "value": "Sphere"
+                                  "type": "HasCardType",
+                                  "value": "Land"
                                 }
                               ]
                             },

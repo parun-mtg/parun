@@ -127,11 +127,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.PlanarDieRolls (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"PlanarDieRollsThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "DiceRolledThisTurn of any result" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.DiceRolled Nothing) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DiceRolledThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "DiceRolledThisTurn" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.Tallied (TurnTally.DiceRolled Comparison.AtLeast 6) (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.Tallied (TurnTally.DiceRolled (Just (Comparison.AtLeast, 6))) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DiceRolledThisTurn\",\"value\":{\"comparison\":\"AtLeast\",\"result\":6,\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "AttractionsVisitedThisTurn" $
     CommonSpec.assertCodec

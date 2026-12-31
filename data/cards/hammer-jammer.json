@@ -71,10 +71,8 @@
           "condition": {
             "type": "PlayerRollsResult",
             "value": {
-              "comparison": "AtLeast",
               "result": {
-                "type": "Stated",
-                "value": 0
+                "type": "Unread"
               },
               "roller": "You"
             }
