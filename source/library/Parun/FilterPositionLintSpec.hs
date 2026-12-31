@@ -4101,6 +4101,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Angel of Eternal Dawn", 1),
         ("Betor, Ancestor's Voice", 1),
         ("Brazen Boarding", 1),
+        ("Devoted Jeskai", 1),
+        ("Devoted Sultai", 1),
         ("Hammerhead Tyrant", 1),
         ("Lazotep Quarry", 1),
         ("Jet Collector", 1),

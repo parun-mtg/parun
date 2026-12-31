@@ -105,7 +105,7 @@ import qualified Parun.Types.Zone as Zone
 -- member, so CR 704.5a takes the whole team at once. Poison is shared only in
 -- Two-Headed Giant (CR 810.10, 904.13c), where Game.counterSharers keeps the
 -- team's count on each member, so CR 704.6b's team at fifteen is every member
--- at fifteen (poisonThreshold).
+-- at fifteen (lostToPoison).
 --
 -- CR 704.5a's disjunct alone is waived for a player an effect says doesn't
 -- lose for having 0 or less life (Lich); CR 810.8a's example asks it of the
@@ -133,7 +133,7 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
                    [LossCause.EmptyLibrary]
                )
             <> ( do
-                   Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
+                   Monad.guard (lostToPoison gs pid player)
                    [LossCause.Poison]
                )
             <> (Monad.guard (Commander.lethalDamage pid gs) *> [LossCause.CommanderDamage])
@@ -148,16 +148,21 @@ losesNow gs pid =
 
 -- CR 704.5c: ten poison counters; CR 704.6b / 810.8d in Two-Headed Giant, where
 -- CR 704.5c is ignored, a team's fifteen, and CR 810.11 five more for each
--- member beyond the second.
-poisonThreshold :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
-poisonThreshold gs pid =
-  let teams = Teams.unwrap (Game.teams gs)
-   in case Map.lookup pid teams of
+-- member beyond the second. A player's poison tolerance adds to either, and a
+-- team's members' together
+-- (docs/decisions/whose-poison-tolerance-a-two-headed-giant-team-has.md).
+lostToPoison :: GameState.GameState -> PlayerId.PlayerId -> Player.Player -> Bool
+lostToPoison gs pid player =
+  let held = Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player)
+      teams = Teams.unwrap (Game.teams gs)
+      (most, sharing) = case Map.lookup pid teams of
         Just team
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              let members = Foldable.length (filter (== team) (Map.elems teams))
-               in 15 + 5 * Int.toNaturalSaturating (members - 2)
-        _ -> 10
+              let members = Map.keys (Map.filter (== team) teams)
+               in (15 + 5 * Int.toNaturalSaturating (Foldable.length members - 2), members)
+        _ -> (10, [pid])
+   in -- Tolerance only once it matters, so a check walks no effects for it.
+      held >= most && held >= most + Foldable.sum (fmap (\member -> PlayerEffect.poisonTolerance member gs) sharing)
 
 -- CR 704.5h. "Deathtouch source" is read from the event's deal-time bit (CR
 -- 702.2e), NOT re-derived now, so a source that has since lost deathtouch or
