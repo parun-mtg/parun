@@ -1,0 +1,238 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": []
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "AddMana",
+                          "value": {
+                            "production": {
+                              "type": "OfType",
+                              "value": {
+                                "type": "Colorless"
+                              }
+                            },
+                            "restriction": {
+                              "casts": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "AddMana",
+                          "value": {
+                            "production": {
+                              "type": "OfType",
+                              "value": {
+                                "type": "Colorless"
+                              }
+                            },
+                            "restriction": {
+                              "casts": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "StepBegins",
+              "value": {
+                "phase": {
+                  "type": "Combat",
+                  "value": "BeginningOfCombat"
+                },
+                "scope": {
+                  "type": "PlayersTurn",
+                  "value": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
+                }
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "CardType",
+                              "value": {
+                                "cardType": "Artifact",
+                                "mode": "InAddition"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "CardType",
+                              "value": {
+                                "cardType": "Creature",
+                                "mode": "InAddition"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "SetBasePowerToughness",
+                              "value": {
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 4
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 4
+                                }
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "GainKeyword",
+                              "value": {
+                                "type": "Flying"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Artifact"
+                          },
+                          {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
+                          }
+                        ]
+                      },
+                      "pool": {
+                        "type": "Permanents"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 4
+    }
+  ],
+  "art": 3,
+  "name": "Unglued Pea-Brained Dinosaur",
+  "names": [
+    "Unglued",
+    "Pea-Brained",
+    "Dinosaur"
+  ],
+  "number": 45,
+  "oracleText": "{TK}{TK} — {T}: Add {2}. Spend this mana only to cast creature spells.\n{TK}{TK}{TK}{TK} — At the beginning of combat on your turn, target noncreature artifact you control becomes a 4/4 artifact creature with flying until end of turn.\n{TK}{TK} — 2/4\n{TK}{TK}{TK}{TK}{TK} — 8/6",
+  "powerToughness": [
+    {
+      "power": 2,
+      "tickets": 2,
+      "toughness": 4
+    },
+    {
+      "power": 8,
+      "tickets": 5,
+      "toughness": 6
+    }
+  ]
+}

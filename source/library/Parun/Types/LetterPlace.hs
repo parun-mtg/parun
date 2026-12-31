@@ -8,4 +8,6 @@ data LetterPlace
     AtStart
   | -- | CR 123.6a: anywhere in the first word, a blank not being one.
     InFirstWord
+  | -- | Anywhere in the name.
+    Anywhere
   deriving (Bounded, Enum, Eq, Ord, Show)

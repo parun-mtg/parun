@@ -1048,6 +1048,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         []
                         []
+                        False
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1259,6 +1260,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 []
+                                False
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
@@ -1275,7 +1277,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.9b: the price the first open held permission states.
                       heldCost = case openHeld of
-                        permission : _ | Just alternative <- ExilePlayPermission.alternativeCost permission -> [untagged (permissionCost alternative face)]
+                        permission : _ | Just alternative <- ExilePlayPermission.alternativeCost permission -> [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
                         _ -> []
                       ifYours candidates = if yours then candidates else []
                    in ifYours (fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords)))
@@ -1316,7 +1318,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      untagged (withoutPayingManaCost face) : (if opensAnyCost face then ordinary else [])
+                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else [])
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost
                 -- INSTEAD of the printed cost, and only while CR 702.143a
                 -- permits the cast. That gate is a regression fence: every
@@ -1364,7 +1366,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 Just Zone.Exile
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
-                      [untagged (permissionCost alternative face)]
+                      [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
                 -- CR 702.185a: warp names "your hand" (the scenario
                 -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped

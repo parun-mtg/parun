@@ -37,7 +37,11 @@ otherwise. Every other card of these sets is in the pool.
 | Mystery Booster 2 (MB2), no list | Until their issue lands: 26 of the playtest names from A to L (#16673); 24 of those from M to Z (#16691) |
 | Unknown Event (UNK), no list | Reading what a player says, does or is, names A to D: A-Town (the city), Blue Screen of Death (the seconds taken), Drive to Work (a story told) |
 | Unknown Event (UNK), no list | Reading what no card data holds, names A to D: Agoraphobic Phyrexian (the event's own plane effects), Artist Alley (signatures on the card) |
-| Unknown Event (UNK), no list | Until their issue lands: 22 of the names from A to D (#16705), A Container of Booster Packs (#16504), Clear, Fair Magic (#16691); the names from E to Z (#16378) |
+| Unknown Event (UNK), no list | Until their issue lands: 22 of the names from A to D (#16705), A Container of Booster Packs (#16504), Clear, Fair Magic (#16691); the names from L to Z (#16378) |
+| Unknown Event (UNK), no list | Reading what a player says, does or owns, names E to K: Evy, Fang Keeper; Fear of Unsleeved Decks; Guess Who it Is! |
+| Unknown Event (UNK), no list | People outside the game, names E to K: Fifth Stage of Magic Design |
+| Unknown Event (UNK), no list | Reading what no card data holds, names E to K: Hero's Uncle (whether a card shows two characters teamed up) |
+| Unknown Event (UNK), no list | Until their issue lands: 16 of the names from E to K (#16714); Educated Detective; Gather, the Townsfolk; Growing Detective; Illuminating Detective (#16705); Fast // Furious; Fourth Stage of Magic Design; Gigi Wellplayed; Joven and Chandler (#16663); Gen, Confider of Ages (#16682) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
 | Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |
@@ -55,6 +59,12 @@ otherwise. Every other card of these sets is in the pool.
 | Unfinity (UNF), A to F, no list | Dexterity: Cover the Spot; Dart Throw; Devil K. Nevil; Form of the Approach of the Second Sun |
 | Unfinity (UNF), A to F, no list | Reading what a player owns: Animate Object |
 | Unfinity (UNF), A to F, no list | Until their issue lands: Animate Graveyard; Centrifuge (#16689); Claire D'Loon, Joy Sculptor; Far Out; Ferris Wheel (#16708) |
+| Unfinity (UNF), G to P, no list | Reading what a player says, does, sees or has: Impounding Lot-Bot; Mistakes Were Made; Mobile Clone; Now You See Me . . .; Pie-Eating Contest |
+| Unfinity (UNF), G to P, no list | People outside the game: Gobsmacked; Guess Your Fate; Phone a Friend; Photo Op; Pietra, Crafter of Clowns |
+| Unfinity (UNF), G to P, no list | Art: Goblin Girder Gang; Haberthrasher; Hat Trick; Ignacio of Myra's Marvels; Jermane, Pride of the Circus; Juggletron; Park Map; Park Re-Entry |
+| Unfinity (UNF), G to P, no list | Dexterity: Get Your Head in the Game; Knife and Death; Plate Spinning |
+| Unfinity (UNF), G to P, no list | Reading what no card data holds: Goblin Cruciverbalist (a dictionary); Hardy of Myra's Marvels, Meet and Greet "Sisay" (printed lines) |
+| Unfinity (UNF), G to P, no list | Until their issue lands: It Came from Planet Glurg (#8550); Opening Ceremony (#16504); Greatest Show in the Multiverse (#16625); Gift Shop, Push Your Luck (#16628); Lila, Hospitality Hostess; Nocturno of Myra's Marvels; Octo Opus (#16682); Omniclown Colossus, Plot Armor (#16689); Goblin Blastronauts; Grand Marshal Macie; Icing Manipulator; Log Flume; Memory Test (#16718) |
 | Unfinity (UNF), Q to Z, no list | Reading what a player says, does, wears or sees: Questionable Cuisine; Souvenir T-Shirt; Spelling Bee; Super-Duper Lost; Surprise Party; The Big Top; Trivia Contest |
 | Unfinity (UNF), Q to Z, no list | People outside the game: Rock Star; The Superlatorium; Ticking Mime Bomb |
 | Unfinity (UNF), Q to Z, no list | Art: Rat in the Hat; Scavenger Hunt; T.A.P.P.E.R.; Vorthos, Steward of Myth |

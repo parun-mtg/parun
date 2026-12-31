@@ -66,6 +66,11 @@ codec keywordCodec =
         | Maybe.isNothing most && selection == CardSelection.Type.AtRandom = Left (Text.pack "Number: a random number needs a most")
         | distinct == ChoiceDistinct.Distinct && selection == CardSelection.Type.AtRandom = Left (Text.pack "Number: a random number may repeat")
         | otherwise = Right (ordinal, least, most, selection, distinct)
+      letter =
+        Fields.object $
+          (,)
+            <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec fst
+            <*> Fields.defaulted "among" Nothing (Common.maybe Common.text) snd
       exiledCard =
         Fields.object $
           (,)
@@ -79,7 +84,7 @@ codec keywordCodec =
           Arm.payload "Number" number (\(ordinal, least, most, selection, distinct) -> ChosenQuality.Number ordinal least most selection distinct) (\x -> case x of ChosenQuality.Number ordinal least most selection distinct -> Just (ordinal, least, most, selection, distinct); _ -> Nothing),
           Arm.nullary "Parity" ChosenQuality.Parity,
           Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
-          Arm.optionalPayload "Letter" Common.text ChosenQuality.Letter (\x -> case x of ChosenQuality.Letter y -> Just y; _ -> Nothing),
+          Arm.optionalPayload "Letter" letter (uncurry ChosenQuality.Letter . Maybe.fromMaybe (ChoiceOrdinal.First, Nothing)) (\x -> case x of ChosenQuality.Letter ChoiceOrdinal.First Nothing -> Just Nothing; ChosenQuality.Letter ordinal among -> Just (Just (ordinal, among)); _ -> Nothing),
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing)
         ]

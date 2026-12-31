@@ -69,7 +69,7 @@ type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
 -- | The choice of a quality by you. A card's name is a choice of its own.
 choosing :: Quality -> Effect.Effect card ability
 choosing q = case q of
-  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
+  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}
   _ -> electing (QualityChooser.Player Reference.you) q
 
 -- | The choice of a quality by one player or each.
@@ -142,7 +142,7 @@ demanded g =
 -- ability where the ability says no more (CR 607.2d).
 letter :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 letter =
-  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter ChoiceOrdinal.First among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
       ending wanted g = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> wanted == Text.null (Text.dropWhile (== '.') rest)) (Grammar.parse g s t)}
    in Grammar.choice $ do
         linked <- [True, False]

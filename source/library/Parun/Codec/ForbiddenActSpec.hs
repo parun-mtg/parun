@@ -28,6 +28,12 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
       ForbiddenAct.codec
       ForbiddenAct.CommitCrime
       " {\"type\":\"CommitCrime\"} "
+  Spec.it s "CastForAlternativeCost" $
+    CommonSpec.assertCodec
+      s
+      ForbiddenAct.codec
+      ForbiddenAct.CastForAlternativeCost
+      " {\"type\":\"CastForAlternativeCost\"} "
   Spec.it s "GainLife" $
     CommonSpec.assertCodec s ForbiddenAct.codec ForbiddenAct.GainLife " {\"type\":\"GainLife\"} "
   Spec.it s "LoseLife" $

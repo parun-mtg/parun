@@ -163,6 +163,8 @@ data Modification ability
     ChosenColor ChangeMode.ChangeMode
   | -- | Layer 7d, CR 613.4d: switches the power and toughness that 7a, 7b and 7c left.
     SwitchPowerToughness
+  | -- | Its power and toughness are these whatever else applies, past CR 613.4's sublayers.
+    FixPowerToughness Integer Integer
   | -- | CR 510.1a: assigns this amount of combat damage rather than its power's.
     AssignCombatDamage CombatDamageAmount.CombatDamageAmount
   | -- | CR 510.1b-c: assigns its combat damage where the option says, by choice or regardless.

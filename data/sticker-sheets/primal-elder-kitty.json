@@ -1,0 +1,144 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "ModifyPowerToughness",
+                              "value": {
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": -1
+                                }
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {
+                "destinations": [
+                  {
+                    "zone": "Graveyard"
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "PutCounters",
+                          "value": {
+                            "kind": {
+                              "type": "PlusOnePlusOne"
+                            },
+                            "quantity": {
+                              "type": "AgainstSlot",
+                              "value": {
+                                "quantity": {
+                                  "type": "Measure",
+                                  "value": "Power"
+                                },
+                                "slot": "self"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        }
+                      ],
+                      "optionality": {
+                        "type": "Optional"
+                      }
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Primal Elder Kitty",
+  "names": [
+    "Primal",
+    "Elder",
+    "Kitty"
+  ],
+  "number": 33,
+  "oracleText": "{TK}{TK} — {1}: This creature gets +1/-1 until end of turn.\n{TK}{TK}{TK} — When this creature dies, you may put X +1/+1 counters on target creature, where X is this creature's power.\n{TK}{TK} — 5/1\n{TK}{TK}{TK}{TK} — 4/7",
+  "powerToughness": [
+    {
+      "power": 5,
+      "tickets": 2,
+      "toughness": 1
+    },
+    {
+      "power": 4,
+      "tickets": 4,
+      "toughness": 7
+    }
+  ]
+}

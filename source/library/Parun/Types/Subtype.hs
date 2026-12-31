@@ -269,6 +269,7 @@ data Subtype
   | Djinn
   | Doctor
   | Dog
+  | Donkey
   | Dragon
   | Drake
   | Dreadnought
@@ -1056,6 +1057,7 @@ creatureTypeWord subtype = case subtype of
   Djinn -> Just (Text.pack "Djinn")
   Doctor -> Just (Text.pack "Doctor")
   Dog -> Just (Text.pack "Dog")
+  Donkey -> Just (Text.pack "Donkey")
   Dragon -> Just (Text.pack "Dragon")
   Drake -> Just (Text.pack "Drake")
   Dreadnought -> Just (Text.pack "Dreadnought")

@@ -781,6 +781,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.NameContains {} -> False
   Filter.Type.NameAlliterates -> False
   Filter.Type.NameHasChosenLetter {} -> False
+  Filter.Type.NameBeginsWithAny {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -828,6 +829,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
+  Filter.Type.HasPlayerCounters {} -> False
   Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
@@ -1792,7 +1794,7 @@ writesColors quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter _ -> False
+  ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1805,7 +1807,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter _ -> False
+  ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1818,7 +1820,7 @@ writesCardType quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter _ -> False
+  ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -1832,7 +1834,7 @@ writesLetter quality = case quality of
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
-  ChosenQuality.Letter _ -> True
+  ChosenQuality.Letter {} -> True
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
 
@@ -3554,6 +3556,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Echoing Ruin", 1), -- its destroy's object, against its target
         ("Wake of Destruction", 1), -- its destroy's object, against its target
         ("Echoing Truth", 1), -- its return's object, against its target
+        ("Echoing Echo", 1), -- its echo grant's object, against its target
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
@@ -4100,6 +4103,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       enclosingAmountCounts
       [ ("Angel of Eternal Dawn", 1),
         ("Betor, Ancestor's Voice", 1),
+        ("Myra the Magnificent", 1),
         ("Brazen Boarding", 1),
         ("Devoted Jeskai", 1),
         ("Devoted Sultai", 1),
@@ -4244,7 +4248,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let conjuring amount =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You) [])))
+                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You) Nothing [])))
             }
     Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (conjuring Nothing))) (0, 1)
     Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (conjuring (Just (Quantity.Type.Literal 4))))) (1, 0)
@@ -4559,6 +4563,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Circle of Confinement", 1),
         ("Circu, Dimir Lobotomist", 1),
         ("Crown of Convergence", 1),
+        ("Darkstar Banisher", 1),
         ("Exclusion Ritual", 1),
         ("Extraplanar Lens", 1),
         ("Faceless Agent", 1),
@@ -4748,6 +4753,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
         ("Mystic Restraints", 1), -- Claustrophobia's wording
+        ("Motion Sickness", 1), -- Claustrophobia's wording
+        ("Last Voyage of the _____", 1), -- its leaving trigger's object
         ("Paralyze", 1), -- the entering tap
         ("Chromatic Armor", 1), -- the recipient of its damage prevention
         ("Dance of the Dead", 1), -- Animate Dead's return
@@ -7045,7 +7052,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}
             ),
             ( "CR 201.4a's own restriction on the choosing effect",
-              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten)] Map.empty}
+              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing)] Map.empty}
             ),
             -- THE counter-example to the ObjectRef position accepted below, and
             -- the reason StandingHostFramed is a constructor of its own (#3320):
@@ -7331,7 +7338,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
+        (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

@@ -1,0 +1,95 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Prowess"
+        },
+        {
+          "type": "Prowess"
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "pool": {
+                        "type": "AnyTarget"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 5
+    }
+  ],
+  "art": 3,
+  "name": "Cursed Firebreathing Yogurt",
+  "names": [
+    "Cursed",
+    "Firebreathing",
+    "Yogurt"
+  ],
+  "number": 22,
+  "oracleText": "{TK}{TK} — Prowess, prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn twice.)\n{TK}{TK}{TK}{TK}{TK} — {2}, {T}: This permanent deals 2 damage to any target.\n{TK}{TK} — 4/2\n{TK}{TK}{TK}{TK} — 4/8",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 2,
+      "toughness": 2
+    },
+    {
+      "power": 4,
+      "tickets": 4,
+      "toughness": 8
+    }
+  ]
+}
