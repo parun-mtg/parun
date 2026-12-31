@@ -75,6 +75,7 @@ import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -127,6 +128,7 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
+import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -401,9 +403,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
      in miller $ case MillTrigger.batching t of
           Batching.EachOccurrence -> Map.empty
           Batching.OneOrMore -> Binding.setEventAmount (Natural.length (admittedMilled gs bearer you t milled)) Map.empty
-  -- CR 121.1's drawing player.
-  (TriggerCondition.PlayerDrawsNthCard _, GameEvent.Drew (Drew.MkDrew drawer _ _)) ->
-    Binding.setTriggerPlayer drawer Map.empty
+  -- CR 121.1's drawing player, and the card where the condition describes it,
+  -- under Binding.handArrival because a hand is hidden (CR 400.2).
+  (TriggerCondition.PlayerDrawsNthCard t, GameEvent.Drew (Drew.MkDrew drawer _ _ card)) ->
+    Binding.setTriggerPlayer drawer (if Maybe.isJust (PlayerDrawsNthCard.card t) then Binding.setHandArrival card Map.empty else Map.empty)
   -- CR 607.2h: the card the linked static revealed, and the drawing player.
   (TriggerCondition.RevealedThisWay _, GameEvent.Revealed revealed) ->
     Binding.setTriggerPlayer (Revealed.player revealed) (Map.singleton Binding.revealedThisWay (Binding.toObject (Revealed.card revealed)))
@@ -581,12 +584,12 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- CR 702.122b's Vehicle, or CR 702.171c's Mount. Gated on the watched
   -- keyword, so under CR 603.1b's AnyOf the other keyword's event stamps
   -- nothing.
-  (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Crew), GameEvent.Crewed ev) ->
+  (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew _)), GameEvent.Crewed ev) ->
     Binding.setCrewedOrSaddled (Crewing.vehicle ev) Map.empty
-  (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Saddle), GameEvent.Saddled ev) ->
+  (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Saddle _)), GameEvent.Saddled ev) ->
     Binding.setCrewedOrSaddled (Saddling.mount ev) Map.empty
   -- CR 702.154c's enlisted creature, under enlist's own slot.
-  (TriggerCondition.Crews CrewRole.Enlister, GameEvent.Enlisted ev) ->
+  (TriggerCondition.Crews (CrewRole.Enlister _), GameEvent.Enlisted ev) ->
     Map.singleton Binding.tappedPermanent (Binding.toObject (Enlisted.enlisted ev))
   -- CR 702.122e: the creatures that paid THAT activation's crew cost, off the
   -- event, which keeps two activations in one turn apart. An empty set still
@@ -1447,8 +1450,8 @@ eventBindingSlots cond = case cond of
     (DiscardSubject.Discarder _, Batching.EachOccurrence) -> Set.fromList [Binding.triggerPlayer, Binding.became]
     (DiscardSubject.Self, Batching.EachOccurrence) -> Set.empty
   TriggerCondition.Mills t -> millSlots t
-  -- CR 121.1's drawing player.
-  TriggerCondition.PlayerDrawsNthCard {} -> Set.singleton Binding.triggerPlayer
+  -- CR 121.1's drawing player, and the card drawn where it is described.
+  TriggerCondition.PlayerDrawsNthCard t -> Set.insert Binding.triggerPlayer (if Maybe.isJust (PlayerDrawsNthCard.card t) then Set.singleton Binding.handArrival else Set.empty)
   TriggerCondition.Attacks t -> attackSlots t
   TriggerCondition.Leaves t -> fst (leavesSlots t)
   -- CR 509.3: guaranteed, since every such event carries both ids and
@@ -1539,7 +1542,7 @@ eventBindingSlots cond = case cond of
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle _ -> Set.singleton Binding.crewers
     CrewRole.Crewer _ -> Set.singleton Binding.crewedOrSaddled
-    CrewRole.Enlister -> Set.singleton Binding.tappedPermanent
+    CrewRole.Enlister _ -> Set.singleton Binding.tappedPermanent
   -- CR 701.21a's sacrificing player and CR 603.10a's departed permanent.
   -- CR 400.7e's new object is NOT guaranteed, so eventBindingSlotsSometimes
   -- claims it.

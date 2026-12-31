@@ -48,6 +48,7 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -262,7 +263,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False Nothing))
+      (TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False Nothing Nothing))
       " {\"type\":\"PlayerDrawsNthCard\",\"value\":{\"player\":{\"type\":\"You\"},\"nth\":2}} "
   -- CR 508.3a: the source's own "whenever this creature attacks", whose
   -- fields all default. Parun.Codec.AttackTriggerSpec has the other arms.
@@ -652,8 +653,8 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Saddle))
-      " {\"type\":\"Crews\",\"value\":{\"type\":\"Crewer\",\"value\":\"Saddle\"}} "
+      (TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.self KeywordFamily.Saddle)))
+      " {\"type\":\"Crews\",\"value\":{\"type\":\"Crewer\",\"value\":{\"keyword\":\"Saddle\"}}} "
   -- CR 603.10a's sacrifice family, narrowed both ways: Vengeful Tracker's
   -- "whenever an opponent sacrifices an artifact".
   Spec.it s "PermanentSacrificed round-trips both halves" $
