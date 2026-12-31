@@ -69,6 +69,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -249,7 +250,16 @@ additional =
       -- Card data writes "you may" as a choice of the cost or nothing, or as a
       -- count of at most one, which mana always is.
       bare = Grammar.admitting (\_ c -> Foldable.null (Cost.Type.components c)) payable
-      acted = Grammar.admitting (\_ c -> not (Foldable.null (Cost.Type.components c)) && not (Foldable.any numbers (Cost.Type.components c))) payable
+      acted = Grammar.admitting (\_ c -> not (Foldable.null (Cost.Type.components c)) && not (Foldable.any (\part -> numbers part || Maybe.isJust (announced part)) (Cost.Type.components c))) payable
+      -- How many counters are removed is settled before what the spell costs is
+      -- (CR 601.2b, CR 601.2f).
+      announced c = case c of
+        CostComponent.RemoveCounters r | (CountersFromPermanents.count r, CountersFromPermanents.spread r) == anyNumber -> Just (CostComponent.RemoveCounters r {CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Announced Target.xSlot), CountersFromPermanents.spread = CounterSpread.FromAmong})
+        _ -> Nothing
+      unannounced c = case c of
+        CostComponent.RemoveCounters r -> Just (CostComponent.RemoveCounters r {CountersFromPermanents.count = fst anyNumber, CountersFromPermanents.spread = snd anyNumber})
+        _ -> Nothing
+      anyNumber = (ObjectCount.Exactly (CostAmount.Fixed 0), CounterSpread.FromAmongAtLeast)
    in Grammar.before ("As an additional cost to cast " <> Reference.self <> ", ") $
         Grammar.choice
           [ Grammar.embed Paid (\a -> case a of Paid cs -> Just cs; _ -> Nothing) (Grammar.listed "and" (lowered component)),
@@ -259,6 +269,7 @@ additional =
               Grammar.choice
                 [ -- None is a number too.
                   Grammar.embed (Paid . pure) (\a -> case a of Paid [c] -> Just c; _ -> Nothing) (Grammar.admitting (const numbers) (lowered component)),
+                  Grammar.partial (fmap (Paid . pure) . announced) (\a -> case a of Paid [c] -> Monad.mfilter ((== Just c) . announced) (unannounced c); _ -> Nothing) (lowered component),
                   optional (Just 1) bare,
                   optional Nothing (Grammar.after payable " any number of times"),
                   oneOf (declinable acted),
@@ -646,6 +657,11 @@ component =
           (\((kind, n), f) -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = f, CountersFromPermanents.spread = CounterSpread.FromOne, CountersFromPermanents.partner = Nothing})
           (\c -> case c of CostComponent.RemoveCounters r | ObjectCount.Exactly n <- CountersFromPermanents.count r, CountersFromPermanents.whichPermanent r /= Filter.IsSource -> Just ((CountersFromPermanents.kind r, n), CountersFromPermanents.whichPermanent r); _ -> Nothing)
           (Grammar.before "Remove " (Grammar.both (Grammar.after lone_ " from ") (articled Noun.Permanent)))
+      -- CR 702.62b.
+      timing :: Grammar Component
+      timing =
+        let either_ = Filter.Or [Filter.And [Filter.IsInZone Zone.Battlefield, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)], Reference.suspendedOfYours]
+         in Grammar.exactly "Remove a time counter from a permanent you control or suspended card you own" (CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Fixed 1), CountersFromPermanents.kind = WhichCounters.OfKind CounterKind.Time, CountersFromPermanents.whichPermanent = either_, CountersFromPermanents.spread = CounterSpread.FromOne, CountersFromPermanents.partner = Just PermanentPartner.ExiledCards})
       lone_ =
         Grammar.choice
           [ Grammar.partial (\(n, kind) -> Just (WhichCounters.OfKind kind, n)) (\(which, n) -> case which of WhichCounters.OfKind kind -> Just (n, kind); WhichCounters.OfAnyKind -> Nothing) tallies,
@@ -696,6 +712,7 @@ component =
         ( [ Grammar.exactly "{T}" CostComponent.TapThis,
             producing,
             giving,
+            timing,
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             totalling,
             reaching,

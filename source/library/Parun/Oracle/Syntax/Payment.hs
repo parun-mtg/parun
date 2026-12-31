@@ -43,9 +43,11 @@ import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -58,6 +60,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -71,6 +74,7 @@ import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -265,6 +269,19 @@ unless priceable =
             Grammar.both (Grammar.after (Grammar.admitting (const (not . ofToken)) Reference.player) " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
+      -- "Each opponent loses 3 life unless that player discards a card": those who
+      -- don't pay (CR 118.12a). Read only where no other player was named.
+      each =
+        let refusers = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "thosePlayers"))
+            relations = fmap PlayerRef.Relative [PlayerRelation.Opponent, PlayerRelation.AnyPlayer]
+            swapped from to e = case e of
+              Effect.LoseLife l | LifeLoss.player l == from -> Just (Effect.LoseLife l {LifeLoss.player = to})
+              Effect.PlayerSacrifices p | PlayerSacrifices.players p == from -> Just (Effect.PlayerSacrifices p {PlayerSacrifices.players = to})
+              Effect.Discard (Discard.Counted d) | CountedDiscard.player d == from -> Just (Effect.Discard (Discard.Counted d {CountedDiscard.player = to}))
+              _ -> Nothing
+            make (es, costs) = Maybe.listToMaybe (Maybe.mapMaybe (\r -> fmap (paying PayBranch.IfNotPaid (r, costs)) (traverse (swapped r refusers) es)) relations)
+            match c = paid c >>= \((r, costs), es) -> Monad.guard (Foldable.elem r relations) *> fmap (flip (,) costs) (traverse (swapped refusers r) es)
+         in Grammar.admitting (\s _ -> Maybe.isNothing (Scope.person s)) $ Grammar.partial make match (Grammar.both (Grammar.ahead "each " priceable) (Grammar.before " unless " (Grammar.choice [Grammar.before "they " (Syntax.Cost.options Syntax.Cost.Plural), Grammar.before "that player " (Syntax.Cost.options Syntax.Cost.Third)])))
       -- "Its controller pays mana equal to its power" (CR 107.4b).
       generic :: NonEmpty (Cost.Type.Cost Keyword.Keyword)
       generic = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = mempty} :| []
@@ -294,6 +311,7 @@ unless priceable =
               (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
               (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
               (Grammar.both priceable (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
+            each,
             -- "Unless its controller pays life equal to its toughness" (CR 119.4).
             Grammar.mentioning " pays life equal to " $
               Grammar.partial

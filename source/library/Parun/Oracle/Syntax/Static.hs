@@ -1819,7 +1819,9 @@ chosenCounters =
         _ -> Nothing
       -- Card data keeps no order of them.
       either_ g = g {Grammar.render = \s ks -> Foldable.concatMap (Grammar.render g s) (List.permutations ks)}
-   in Grammar.partial make match (Grammar.after (either_ (Grammar.listed "or" Syntax.Cost.tallied)) " on it")
+      -- "A +1/+1, first strike, or vigilance counter on it".
+      single = Grammar.partial (Just . fmap ((,) (Quantity.Literal 1))) (traverse (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind)) (Grammar.before "a " (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " counter"))
+   in Grammar.partial make match (Grammar.after (either_ (Grammar.choice [Grammar.listed "or" Syntax.Cost.tallied, single])) " on it")
 
 -- | "Two different counters on it from among menace, deathtouch, and lifelink".
 variousCounters :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
@@ -2007,7 +2009,18 @@ arrivals =
           ]
       make ((zones, gate), r) = r {PrintedReplacement.functionsFrom = zones, PrintedReplacement.condition = gate}
       match r = ((PrintedReplacement.functionsFrom r, PrintedReplacement.condition r), r {PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.condition = Nothing})
-   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming])
+   in Grammar.mentioning " enter" (Grammar.choice [Grammar.embed make (Just . match) (Grammar.both gated arrival), storming, mirroring])
+
+-- | "For each kind of counter on ~, each other Dinosaur you control enters with a
+-- counter of that kind on it" (CR 614.1d).
+mirroring :: Grammar Replacement
+mirroring =
+  let make f = arriving f (EntryRewrite.WithCounterOfEachKind Filter.IsSource)
+      match r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e -> Just (EntryR.matching e)
+        _ -> Nothing
+      each = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching) (Reference.every "each " Oracle.Filter.Singular)
+   in Reference.forgetting (Grammar.embed make match (Grammar.before ("for each kind of counter on " <> Reference.self <> ", ") (Grammar.after each " enters with a counter of that kind on it")))
 
 -- | "If a creature you control would enter while you control an attacking
 -- creature, instead it enters tapped and attacking" (CR 614.1a, CR 508.4).

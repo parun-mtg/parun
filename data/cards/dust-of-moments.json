@@ -33,71 +33,16 @@
                         "value": 2
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": []
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "type": "RemoveCounters",
-                    "value": {
-                      "kind": {
-                        "type": "Time"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "EachCard",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsInZone",
-                              "value": "Exile"
-                            },
-                            {
-                              "type": "HasKeywordFamily",
-                              "value": "Suspend"
-                            },
-                            {
-                              "type": "HasCounters",
-                              "value": {
-                                "kind": {
-                                  "type": "Time"
-                                }
-                              }
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": []
                             }
-                          ]
-                        }
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "clauses": [
-              {
-                "effects": [
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "also": [
-                        {
-                          "kind": {
-                            "type": "Time"
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 2
-                          },
-                          "ref": {
+                          {
                             "type": "EachCard",
                             "value": {
                               "type": "And",
@@ -121,8 +66,21 @@
                               ]
                             }
                           }
-                        }
-                      ],
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "PutCounters",
+                    "value": {
                       "kind": {
                         "type": "Time"
                       },
@@ -131,15 +89,44 @@
                         "value": 2
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "HasCounters",
-                          "value": {
-                            "kind": {
-                              "type": "Time"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "HasCounters",
+                              "value": {
+                                "kind": {
+                                  "type": "Time"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "EachCard",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Exile"
+                                },
+                                {
+                                  "type": "HasKeywordFamily",
+                                  "value": "Suspend"
+                                },
+                                {
+                                  "type": "HasCounters",
+                                  "value": {
+                                    "kind": {
+                                      "type": "Time"
+                                    }
+                                  }
+                                }
+                              ]
                             }
                           }
-                        }
+                        ]
                       }
                     }
                   }
