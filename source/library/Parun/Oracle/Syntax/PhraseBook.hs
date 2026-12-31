@@ -517,31 +517,6 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
-    entry "whose name starts with the chosen letter" (Described (Filter.NameHasChosenLetter LetterPlace.AtStart)),
-    entry "that has the chosen letter in the first word of its name" (Described (Filter.NameHasChosenLetter LetterPlace.InFirstWord)),
-    entry "the number of Attractions you've visited this turn" (Amount (Quantity.Tallied TurnTally.AttractionsVisited you)),
-    entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
-      Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
-    entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
-      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (underYou (Filter.HasSubtype Subtype.Robot)),
-    entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
-      let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
-          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
-          vowels = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Foldable.foldr1 plus (fmap has ('A' :| "EIOUY"))))
-       in Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target"), LifeLoss.quantity = vowels, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
-    entry "+1/+1 for each supertype, card type, and subtype it has" $
-      let kinds distinct = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = Filter.And [], Count.aggregation = Aggregation.Distinct distinct}
-          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
-          each = Foldable.foldr1 plus (fmap kinds (DistinctOf.Supertypes :| [DistinctOf.CardTypes, DistinctOf.CreatureTypes, DistinctOf.NoncreatureSubtypes]))
-       in Resized (ModifyPowerToughness.MkModifyPowerToughness each each),
-    aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "the next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore" $
-      Instructed [Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.InSlot (slot "target"), DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController}}],
-    entry "you control an Employee, a Performer, or a Robot" (Asked (least 1 (underYou (Filter.Or (fmap Filter.HasSubtype staff))))),
-    entry "you control all three" (Asked (Condition.All (fmap (least 1 . underYou . Filter.HasSubtype) staff))),
-    entry "you may get {TK} or create a Treasure token" $
-      let ticket = Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Ticket, PlayerCounters.quantity = Quantity.Literal 1, PlayerCounters.also = []}
-          either_ n es = (clause es) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.orElse = Just (exclusive CardSelection.ByChoice 2 n)}
-       in Told [either_ 0 [ticket], either_ 1 (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))],
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
@@ -1318,6 +1293,31 @@ entries =
     -- CR 706.1a.
     entry "you roll a die's highest natural result" . Happens $
       TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Highest, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.NaturalResult},
+    entry "whose name starts with the chosen letter" (Described (Filter.NameHasChosenLetter LetterPlace.AtStart)),
+    entry "that has the chosen letter in the first word of its name" (Described (Filter.NameHasChosenLetter LetterPlace.InFirstWord)),
+    entry "the number of Attractions you've visited this turn" (Amount (Quantity.Tallied TurnTally.AttractionsVisited you)),
+    entry "the number of words in the name with the most words among permanents you control" . Amount . Quantity.Count $
+      Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = yours, Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.NameWords)},
+    entry "the result is equal to or less than the number of Robots you control" . Asked . Condition.Compares $
+      Compares.MkCompares (Quantity.InSlot (slot "result")) Comparison.AtMost (underYou (Filter.HasSubtype Subtype.Robot)),
+    entry "that creature's controller loses 1 life for each unique vowel in the creature's name" $
+      let has letter = Quantity.AtMost (AtMost.MkAtMost (Quantity.LettersInName (Just (Text.singleton letter))) (Quantity.Literal 1 :| []))
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          vowels = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Foldable.foldr1 plus (fmap has ('A' :| "EIOUY"))))
+       in Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target"), LifeLoss.quantity = vowels, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
+    entry "+1/+1 for each supertype, card type, and subtype it has" $
+      let kinds distinct = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = Filter.And [], Count.aggregation = Aggregation.Distinct distinct}
+          plus a b = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a b))
+          each = Foldable.foldr1 plus (fmap kinds (DistinctOf.Supertypes :| [DistinctOf.CardTypes, DistinctOf.CreatureTypes, DistinctOf.NoncreatureSubtypes]))
+       in Resized (ModifyPowerToughness.MkModifyPowerToughness each each),
+    aiming [(slot "target", TargetSlot.required Pool.Players Nothing)] "the next time target player would roll one or more dice this turn, instead they roll that many dice plus one and you choose one of those rolls to ignore" $
+      Instructed [Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.InSlot (slot "target"), DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController}}],
+    entry "you control an Employee, a Performer, or a Robot" (Asked (least 1 (underYou (Filter.Or (fmap Filter.HasSubtype staff))))),
+    entry "you control all three" (Asked (Condition.All (fmap (least 1 . underYou . Filter.HasSubtype) staff))),
+    entry "you may get {TK} or create a Treasure token" $
+      let ticket = Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = you, PlayerCounters.kind = PlayerCounterKind.Ticket, PlayerCounters.quantity = Quantity.Literal 1, PlayerCounters.also = []}
+          either_ n es = (clause es) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.orElse = Just (exclusive CardSelection.ByChoice 2 n)}
+       in Told [either_ 0 [ticket], either_ 1 (fmap (Effect.Create . created) (Foldable.toList (lookup (Text.pack "Treasure") Predefined.tokens)))],
     after [slot "shown"] "an opponent chooses a creature card from among them. put that card onto the battlefield and the rest into your graveyard" $
       Instructed
         [ holding (slot "chosen") (ObjectRef.ChosenCardFromAmong ((amongst (slot "shown") HowMany.one (Filter.HasCardType CardType.Creature)) {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent})),
