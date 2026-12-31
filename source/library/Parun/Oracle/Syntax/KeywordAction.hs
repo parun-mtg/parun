@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -50,13 +51,17 @@ import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Zone as Zone
@@ -196,9 +201,9 @@ acts mood =
    in Grammar.choice
         [ -- CR 702.26d.
           Grammar.embed
-            (\r -> Effect.PhaseOut PhaseOut.MkPhaseOut {PhaseOut.ref = r, PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})
+            vanishing
             (\e -> case e of Effect.PhaseOut p -> Just (PhaseOut.ref p); _ -> Nothing)
-            (doing "phase out" "phases out"),
+            (phased mood),
           -- CR 701.15a.
           Grammar.embed
             (\(r, d) -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = d, ModifyTarget.modification = Modification.Goaded Nothing, ModifyTarget.ref = r, ModifyTarget.each = Nothing})
@@ -222,6 +227,35 @@ acts mood =
               (Grammar.admitting (const (\((first, _), second) -> first /= second)) (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.that]))),
           pairing
         ]
+
+-- | "Target creature phases out. It can't phase in for as long as you control ~"
+-- (CR 702.26b). The prohibition is first, a permanent already phased out being
+-- none it finds.
+kept :: Mood.Mood -> Grammar [Effect]
+kept mood =
+  let barred ref d = Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Phase PhaseDirection.In, Prohibit.duration = d, Prohibit.affected = RestrictedCreatures.Named ref}
+      match es = case es of
+        [Effect.Prohibit p, Effect.PhaseOut o] -> Just (PhaseOut.ref o, Prohibit.duration p)
+        _ -> Nothing
+      isOne r = case r of
+        ObjectRef.InSlot _ -> True
+        _ -> False
+      held one pronoun_ = Grammar.both (Grammar.admitting (const ((== one) . isOne)) (phased mood)) . Grammar.before ". " $ Grammar.choice [Grammar.before (pronoun_ <> " can't phase in") Time.trailing, Grammar.after Time.leading (pronoun_ <> " can't phase in")]
+   in Grammar.mentioning " can't phase in" . Grammar.embed (\(r, d) -> [barred r d, vanishing r]) match $
+        Grammar.choice [held True "it", held False "they"]
+
+vanishing :: ObjectRef.ObjectRef -> Effect
+vanishing ref = Effect.PhaseOut PhaseOut.MkPhaseOut {PhaseOut.ref = ref, PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing}
+
+-- | What is said to phase out (CR 702.26b), of the source and another together too.
+phased :: Mood.Mood -> Grammar ObjectRef.ObjectRef
+phased mood =
+  let both_ =
+        Grammar.partial
+          (\(a, b) -> Just (ObjectRef.AllOf (ObjectRef.InSlot a :| [b])))
+          (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot a :| [b]) -> Just (a, b); _ -> Nothing)
+          (Grammar.both (Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " and ") (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.that, Reference.targetPermanent Oracle.Filter.Singular]), Reference.jointly]))
+   in Grammar.choice [Grammar.after (Reference.subject Oracle.Filter.Singular) (if mood == Mood.Had then " phase out" else " phases out"), Grammar.after (Reference.subject Oracle.Filter.Plural) " phase out", Grammar.after both_ " phase out"]
 
 -- | "Those creatures fight each other", of two targets chosen together (CR
 -- 701.14a).

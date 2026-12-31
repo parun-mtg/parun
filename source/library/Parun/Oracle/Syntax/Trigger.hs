@@ -1789,6 +1789,7 @@ watching =
           lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
           lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", ")),
           Grammar.embed ((,) (Onset.Immediately, Nothing)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Nothing)) *> Just c) (Grammar.before "when " (Grammar.after playedSo ", ")),
+          lasting Duration.UntilEndOfTurn (Grammar.exactly "at the beginning of each combat this turn, " (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.BeginningOfCombat) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))),
           -- CR 701.19a.
           lasting Duration.UntilEndOfTurn (Grammar.before "when " (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.exactly "it regenerates this way, " TriggerCondition.SelfRegenerates))),
           -- What the words before prevent this turn.

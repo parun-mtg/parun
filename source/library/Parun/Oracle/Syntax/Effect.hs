@@ -237,7 +237,8 @@ statements :: Mood.Mood -> [Grammar [Effect]]
 statements mood =
   [ Grammar.only (Doubling.totalling (mood == Mood.Had)),
     Grammar.only (Dealing.damage mood),
-    Grammar.only (KeywordAction.acts mood)
+    Grammar.only (KeywordAction.acts mood),
+    KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
     <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
@@ -421,12 +422,13 @@ sentence =
       contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
    in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
-            [ Sentence.defining together,
+            [ Dealing.redirecting (Sentence.defining together),
               Changing.retaining (Sentence.defining together),
               Sentence.overall together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only Sentence.rebounding,
+          Sentence.foregoing together,
           Grammar.only (Doing.severally together),
           Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),

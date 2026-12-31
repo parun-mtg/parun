@@ -4331,6 +4331,58 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- "Otherwise" is of what is asked of the spell, and nothing is asked here.
     Spec.assertEqWith s "nothing asked" (untaken (until_ <> "You may cast that card without paying its mana cost. Otherwise, put it into your hand.")) []
 
+  -- CR 120.4a, CR 120.10, CR 208.2b, CR 500.8, CR 614.10, CR 702.26b.
+  Spec.it s "reads what becomes of phases and turns, what phases out and excess damage" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        barring = "When ~ enters, target creature phases out. It can't phase in for as long as you control ~."
+        harmed whom = "~ deals 5 damage to any target. If excess damage was dealt to " <> whom <> " this way, draw a card."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "After this main phase, there are two additional combat phases. At the beginning of each combat this turn, untap all creatures that attacked this turn.",
+        "Untap all creatures that attacked this turn. If it's a main phase, there is an additional combat phase after this phase, followed by an additional main phase.",
+        "~ deals X damage to target creature, where X is the number of instant and sorcery cards in your graveyard. Excess damage is dealt to that creature's controller instead.",
+        "~ deals 4 damage to target creature. Excess damage is dealt to that creature's controller instead.",
+        "~ deals 5 damage to any target. If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens.",
+        "Target creature you control fights target creature an opponent controls. If the creature the opponent controls is dealt excess damage this way, add that much {R}.",
+        harmed "a creature"
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ barring,
+        "When ~ enters, each creature target opponent controls phases out. Until the end of your next turn, they can't phase in.",
+        "When ~ enters, it and up to one target creature you control phase out.",
+        "Whenever ~ blocks or becomes blocked by a creature, ~ and that creature phase out.",
+        "When ~ dies, return it to the battlefield under its owner's control at the beginning of the next end step and you skip your next draw step.",
+        "As ~ enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.",
+        "As ~ enters, it becomes your choice of a 3/3 artifact creature or a 1/6 Wall artifact creature with defender in addition to its other types.",
+        "If a player would begin an extra turn, that player skips that turn instead.",
+        "If an opponent would begin an extra turn, that player skips that turn instead.",
+        "If you would begin your turn while ~ is tapped, you may skip that turn instead. If you do, untap ~.",
+        "If you would begin your draw step, you may skip that step instead. If you do, you gain 2 life."
+      ]
+    -- What would begin is what is skipped.
+    Spec.assertEqWith s "a step is no turn" (Ability.parse permanent (Text.pack "if you would begin your draw step, you may skip that turn instead. if you do, you gain 2 life.")) []
+    let clausesOf scope text = do
+          ability <- Ability.parse scope (Text.toLower (Text.pack text))
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.toList (Modal.modes modal) >>= Foldable.toList . Mode.clauses
+        askedOf c = case c of
+          Condition.All cs -> Foldable.length cs
+          _ -> 1
+    -- "Any target" may be a planeswalker, which "a creature" leaves out.
+    Spec.assertEqWith s "a creature, asked" (fmap (fmap askedOf . Clause.condition) (clausesOf Scope.empty (harmed "a creature"))) [Nothing, Just 2]
+    Spec.assertEqWith s "a permanent, not" (fmap (fmap askedOf . Clause.condition) (clausesOf Scope.empty (harmed "a permanent"))) [Nothing, Just 1]
+    -- What has phased out is out of the prohibition's sight, so that comes first.
+    let named e = case e of
+          Effect.Prohibit _ -> "prohibited"
+          Effect.PhaseOut _ -> "phased out"
+          _ -> "other"
+    Spec.assertEqWith s "held before it goes" (fmap (fmap named . Foldable.toList . Clause.effects) (clausesOf permanent barring)) [["prohibited", "phased out"]]
+
   -- CR 607.2, CR 608.2g, CR 611.3d, CR 707.12.
   Spec.it s "reads copies cast, spells asked of later and a land or a spell played" $ do
     let creature = Set.singleton (Filter.HasCardType CardType.Creature)

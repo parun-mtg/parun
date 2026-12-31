@@ -41,6 +41,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.HandAction as HandAction
@@ -52,7 +54,9 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
@@ -118,10 +122,14 @@ face spellbook melded turned (printed, power, toughness) = do
   let chosen = foldMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell whole))
       beyond = Maybe.mapMaybe Pricing.counted (CastingCosts.costReductions (Face.castingCosts whole))
   Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (refuse "text: a cost for targets the spell does not choose")
-  -- A star is what an ability says it is, and nothing else is (CR 208.2a).
+  -- A star is what an ability says it is, and nothing else is (CR 208.2a, CR
+  -- 208.2b).
   let isStarred = maybe False (Foldable.elem Quantity.Star . SharedAmount.within)
       starred = (isStarred p, isStarred t)
-      defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
+      shapes r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e | EntryRewrite.ChoiceOf _ <- EntryR.rewrite e -> True
+        _ -> False
+      defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); Ability.Entering r | shapes r -> (True, True); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (refuse "power/toughness: a star no ability defines, or a number one does")
   Right whole
 
