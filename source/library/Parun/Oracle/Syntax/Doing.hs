@@ -32,6 +32,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
@@ -61,6 +62,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -74,9 +76,11 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
@@ -760,14 +764,14 @@ pricedly g =
               ForEach.outcomes = Map.empty,
               ForEach.order = LoopOrder.Apnap
             }
-      inside d s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = Noun.callings (Noun.conjunction (Scope.already d)), Scope.gathered = Nothing, Scope.plural = False, Scope.person = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}
+      inside s = s {Scope.antecedent = [slot], Scope.befallen = [], Scope.called = fmap Text.pack ["land", "creature", "permanent"], Scope.gathered = Nothing, Scope.plural = False, Scope.person = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}
    in Reference.forgetting . Grammar.mentioning " unless " $
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["for each "],
             Grammar.parse = \s t -> do
               d <- Attempt.each (loops s)
               ((), s1, t1) <- Grammar.parse (foreach d) s t
-              (c, after, rest) <- Grammar.parse g (inside d s1) t1
+              (c, after, rest) <- Grammar.parse g (inside s1) t1
               Monad.guard (Set.notMember slot (Scope.unread after))
               pure (loop (Scope.done d) c, after, rest),
             Grammar.render = \s e -> case e of
@@ -776,17 +780,51 @@ pricedly g =
                 let c = plain (ForEach.body f) (ForEach.payGate f)
                 Monad.guard (loop (Scope.done d) c == e)
                 (t1, s1) <- Grammar.render (foreach d) s ()
-                (t2, after) <- Grammar.render g (inside d s1) c
+                (t2, after) <- Grammar.render g (inside s1) c
                 pure (t1 <> t2, after)
               _ -> []
           }
+
+-- | "For each land destroyed this way, its controller may search their library for a
+-- basic land card and put it onto the battlefield", of whom each who does looks for
+-- as many as they controlled (CR 608.2h), given how a search by those who may is
+-- said.
+regrown :: Grammar Effect -> Grammar (Clause.Clause Card.Card Ability)
+regrown search =
+  let each d = Quantity.Count (Count.done d (Filter.HeldByRecipient Holder.Controller)) {Count.Type.scope = Scope.Type.OverBound BoundReading.BeforeMove (Scope.done d)}
+      make d e = case e of
+        Effect.Search x
+          | Search.quantity x == Just (Quantity.Literal 1) ->
+              Just
+                Clause.MkClause
+                  { Clause.ifTaken = Nothing,
+                    Clause.condition = Nothing,
+                    Clause.orElse = Nothing,
+                    Clause.optionality = Optionality.Optional (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (Scope.done d :| [])) MayPass.AllSeatsFirst,
+                    Clause.payGate = Nothing,
+                    Clause.simultaneous = False,
+                    Clause.effects = Seq.singleton (Effect.Search x {Search.quantity = Just (each d)})
+                  }
+        _ -> Nothing
+      match c = case Foldable.toList (Clause.effects c) of
+        [Effect.Search x] -> Just (Effect.Search x {Search.quantity = Just (Quantity.Literal 1)})
+        _ -> Nothing
+      ways s = do
+        d <- filter (\d -> not (Scope.carded d) && Maybe.isNothing (Scope.subject d)) (Scope.wrought s)
+        [Grammar.partial (make d . snd) (\c -> Monad.mfilter ((== Just c) . make d . snd) (fmap ((,) ()) (match c))) (Grammar.both (Grammar.after (foreach d) "its controller may ") search)]
+      named s = Grammar.choice (ways s)
+   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["for each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
 
 -- | "For each creature destroyed this way, ", all that was done, by any word for
 -- it.
 foreach :: Scope.Deed -> Grammar ()
 foreach d =
   let whole = Count.done d (Filter.And [])
-   in Grammar.partial (\n -> Monad.guard (n == whole) *> Just ()) (\() -> Just whole) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))
+      -- Every Plains is a land (CR 205.3i).
+      landed = Foldable.any (\f -> Foldable.elem f (Scope.already d)) (fmap Filter.HasSubtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+      lands = Count.done d (Filter.HasCardType CardType.Land)
+      said = if landed then lands else whole
+   in Grammar.partial (\n -> Monad.guard (n == whole || (landed && n == lands)) *> Just ()) (\() -> Just said) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))
 
 -- | "Choose a nonland card exiled this way. You may cast that card for as long as it
 -- remains exiled", of the one picked as this happens (CR 608.2d).

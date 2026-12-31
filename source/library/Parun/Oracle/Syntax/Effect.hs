@@ -65,6 +65,7 @@ import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Rewording as Rewording
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Syntax.Selecting as Selecting
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -255,7 +256,7 @@ commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
     Copying.duplicatePicked,
-    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Grammar.choice [Move.move, Return.garbed (Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told))])),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
@@ -600,6 +601,8 @@ units place =
         spanning 2 (Conditional.unregenerated (Grammar.choice [Conditional.instead False sentence, Conditional.dared place sentence])),
         spanning 2 (settled (Conditional.dared place sentence)),
         spanning 2 Payment.ransomed,
+        spanning 1 (Grammar.only (Doing.regrown (Searching.searched Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)))),
+        spanning 3 (Conditional.unregenerated (Conditional.instead True sentence)),
         spanning 1 (Grammar.only (Payment.redeemed sentence)),
         spanning 3 (Grammar.partial (Just . fmap (Sentence.clause Optionality.Mandatory Nothing . pure)) (traverse (\c -> case Sentence.effects c of [e] | c == Sentence.clause Optionality.Mandatory Nothing [e] -> Just e; _ -> Nothing)) Return.renewed),
         spanning 1 (Grammar.only Payment.enduring),

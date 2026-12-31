@@ -432,7 +432,7 @@ unregenerated g =
               Monad.guard (all_ Regenerability.CantBeRegenerated cs)
               -- Said of what is destroyed instead, where the first sentence said so of its
               -- own.
-              plain <- fmap (destroying Regenerability.Regenerable) cs : (Monad.guard (Foldable.length cs == 2) *> fmap (\n -> zipWith (\k c -> if k == n then destroying Regenerability.Regenerable c else c) [0 :: Int ..] cs) [0, 1])
+              plain <- fmap (destroying Regenerability.Regenerable) cs : (Monad.guard (Foldable.length (destroyed cs) == 2) *> fmap (\n -> zipWith (\k c -> if k == n then destroying Regenerability.Regenerable c else c) [0 :: Int ..] cs) [0 .. Foldable.length cs - 1])
               (t, after) <- Grammar.render g s plain
               w <- said s plain
               pure (t <> Text.pack ". " <> Text.toUpper (Text.take 1 w) <> Text.drop 1 w, after)
