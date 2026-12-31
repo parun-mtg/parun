@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Overload as Overload
 import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -72,12 +73,14 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -310,7 +313,13 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
-      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.graded]),
+      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
+      -- "When it enters this way", which was so as it entered.
+      Grammar.mentioning ". when it enters this way, " $
+        Grammar.partial
+          (\(r, m) -> Monad.guard (PrintedReplacement.condition r == Just Static.escaped) *> Just (Joined [Entering r, Triggered (escapedly m)]))
+          (\a -> case a of Joined [Entering r, Triggered t] | t == escapedly (TriggeredAbility.modal t) -> Just (r, TriggeredAbility.modal t); _ -> Nothing)
+          (Trigger.speaking (Grammar.both (Grammar.after (Static.entering Effect.quotation) ". When it enters this way, ") Effect.modal)),
       own (\a -> case a of Joined [Entering r, Static x] -> Just (r, x); _ -> Nothing) (\(r, x) -> Joined [Entering r, Static x]) Static.stayingTapped,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
@@ -415,7 +424,8 @@ handAction =
       opening g = g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, after {Scope.opening = False}, rest)) (Grammar.parse g s {Scope.opening = True} t), Grammar.render = \s a -> fmap (fmap (\after -> after {Scope.opening = False})) (Grammar.render g s {Scope.opening = True} a)}
    in Grammar.choice
         [ Grammar.exactly ("If " <> Reference.self <> " is in your opening hand, you may begin the game with it on the battlefield.") beginning,
-          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal))
+          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal)),
+          Grammar.after PhraseBook.openings "."
         ]
 
 -- | Whether a spell does no more than set up a delayed trigger.
@@ -512,6 +522,10 @@ awakening =
         _ -> Nothing
    in Grammar.mentioning " awaken " $
         Grammar.partial make match (Grammar.both Effect.modal (Grammar.before " Awaken " (Grammar.both (Grammar.after Grammar.digits "\8212") Cost.cost)))
+
+-- | What a permanent that escaped does as it enters.
+escapedly :: Modal.Modal Card.Card Effect.Ability -> TriggeredAbility.TriggeredAbility Card.Card Effect.Ability
+escapedly m = (Quotation.triggering (TriggerCondition.Enters EntersTrigger.defaultValue) m) {TriggeredAbility.intervening = Just Static.escaped, TriggeredAbility.checked = InterveningCheck.OnTriggerOnly}
 
 -- | One rule for players or several, and back.
 ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability

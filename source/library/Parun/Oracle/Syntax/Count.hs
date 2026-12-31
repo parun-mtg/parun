@@ -623,7 +623,7 @@ theSpell :: Grammar SlotName.SlotName
 theSpell =
   let spells s = ListUtils.nubOrd (filter (== Trigger.castSpell) (Scope.befallen s) <> Scope.spells s)
       only s = case spells s of [slot] -> Just slot; _ -> Nothing
-      named = Grammar.word "that spell"
+      named = Grammar.choice [Grammar.word "that spell", Scope.rarely (Grammar.word "the spell")]
       g =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens named,

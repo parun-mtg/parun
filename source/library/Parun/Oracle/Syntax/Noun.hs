@@ -53,6 +53,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
@@ -588,6 +589,7 @@ isQualifier f = case f of
   Filter.HasInsetFrame _ -> True
   Filter.MeasureParity _ _ -> True
   Filter.PaidWithManaFromSource -> True
+  Filter.WasCastFrom (Just Zone.Graveyard) -> True
   Filter.Not (Filter.MeasureParity _ _) -> True
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
@@ -726,7 +728,7 @@ qualifiers kind number =
       adventurous = Grammar.exactly (case number of Oracle.Filter.Singular -> " that has an Adventure"; Oracle.Filter.Plural -> " that have an Adventure") (Filter.HasInsetFrame Layout.Adventure)
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
-      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource]
+      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
       more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, prevalent, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
       prevalent :: Grammar.Grammar Scope.Scope Conjunct
       prevalent = Grammar.exactly " of the most prevalent creature type in your library" (Filter.Shares Trait.CreatureType (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
@@ -1339,13 +1341,16 @@ standard =
       inner s = s {Scope.limit = Nothing, Scope.reckoning = False}
       -- "That damage", which its slot holds already.
       befell = Grammar.partial (\q -> case q of Quantity.InSlot slot -> Just (Operand.AmountInSlot slot); _ -> Nothing) (\o -> case o of Operand.AmountInSlot slot -> Just (Quantity.InSlot slot); _ -> Nothing) (Number.thatMuch "that damage")
+      -- What is asked of each that may be the target, whose controller "its" is.
+      reckonedOf s = if Maybe.isJust (Scope.limit s) then Grammar.choice [ofCandidate, amount s] else amount s
+      ofCandidate = Grammar.exactly "the number of cards in its controller's graveyard" (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard PlayerRef.Candidate)) (Filter.And []) Aggregation.Members))
       counted =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.anything,
             Grammar.parse = \s t -> do
               -- Its own is 'outgrown'.
               Monad.guard (not (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) t) ["its ", "their "]))
-              (q, after, rest) <- Grammar.parse (amount s) (inner s) t
+              (q, after, rest) <- Grammar.parse (reckonedOf s) (inner s) t
               let sound = kept s after
               case Scope.limit s of
                 Just _ -> case own q of
@@ -1363,7 +1368,7 @@ standard =
                     Operand.EnclosingAmount -> Monad.join (Scope.limit s)
                     Operand.AmountInSlot slot -> Just (Maybe.fromMaybe (Quantity.InSlot slot) (lookup slot (Scope.reckoned s)))
                     _ -> stands o
-               in foldMap (fmap (fmap (kept s)) . Grammar.render (amount s) (inner s)) q
+               in foldMap (fmap (fmap (kept s)) . Grammar.render (reckonedOf s) (inner s)) q
           }
    in Grammar.choice [befell, counted]
 
