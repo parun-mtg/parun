@@ -103,6 +103,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.Planeswalk as Planeswalk
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -430,8 +431,8 @@ data Effect card ability
     ItBecomes Daytime.Daytime
   | -- | CR 702.55a: exile the object named, haunting the creature the slot names.
     ExileHaunting ExileHaunting.ExileHaunting
-  | -- | CR 730.1 / 730.1b: play a subgame and bind its winner into this slot; nothing for a draw.
-    PlaySubgame SlotName.SlotName
+  | -- | CR 730.1 / 730.1b: play a subgame and bind its winner.
+    PlaySubgame PlaySubgame.PlaySubgame
   | -- | CR 608.2d: the controller chooses a player in scope, not a target, unasked at one.
     ChoosePlayer ChoosePlayer.ChoosePlayer
   | -- | ChoosePlayer with the decision replaced by randomness, unasked at one candidate.
