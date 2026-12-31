@@ -109,6 +109,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -1726,10 +1727,29 @@ entering quotation =
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
+            always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price (". if you don't, " <> Reference.self <> " enters tapped")))),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price ". if you don't, it enters tapped")))
           ]
+
+-- | "A 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature
+-- with defender", one of which it is (CR 208.2b).
+shaped :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+shaped =
+  let make kinds ((power, toughness), (tribes, ks)) =
+        EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = toughness, EntryOption.keywords = Set.fromList ks, EntryOption.subtypes = Set.fromList tribes, EntryOption.cardTypes = Set.fromList kinds}
+      match o = Just ((EntryOption.power o, EntryOption.toughness o), (Set.toList (EntryOption.subtypes o), Set.toList (EntryOption.keywords o)))
+      tribe = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      one noun kinds =
+        Grammar.embed (make kinds) match . Grammar.before "a " . Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" Grammar.digits)) . Grammar.before " " $
+          Grammar.both (Grammar.after (Grammar.choice [Grammar.exactly "" [], Grammar.only (Grammar.after tribe " ")]) noun) (Grammar.choice [Grammar.exactly "" [], Grammar.before " with " (Syntax.Keyword.several "and")])
+      options noun kinds = Grammar.embed EntryRewrite.ChoiceOf (\r -> case r of EntryRewrite.ChoiceOf os -> Just os; _ -> Nothing) (Grammar.listed "or" (one noun kinds))
+   in Grammar.choice
+        [ -- What it is already goes unsaid.
+          options "creature" [],
+          Grammar.after (options "artifact creature" [CardType.Artifact, CardType.Creature]) " in addition to its other types"
+        ]
 
 -- | "A flying counter or a hexproof counter on it", one of which it enters with.
 chosenCounters :: Grammar (EntryRewrite.EntryRewrite Ability Effect)

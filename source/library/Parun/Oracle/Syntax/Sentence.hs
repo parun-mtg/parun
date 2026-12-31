@@ -30,6 +30,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
@@ -301,6 +302,15 @@ postponing g =
                   pure (t1 <> t2, s2)
             _ -> Grammar.render g s es
         }
+
+-- | "Return it to the battlefield at the beginning of the next end step and you
+-- skip your next draw step", which does not wait (CR 614.10).
+foregoing :: Grammar [Effect] -> Grammar [Effect]
+foregoing g =
+  let postponed = Grammar.admitting (const (Foldable.all isLater)) (postponing g)
+      skip = Turn.skipping "skip" "your" Reference.you
+   in Grammar.mentioning " and you skip " $
+        Grammar.partial (\(es, e) -> Just (es <> [e])) (\es -> case es of [a, b@(Effect.SkipPhase _)] | isLater a -> Just ([a], b); _ -> Nothing) (Grammar.both postponed (Grammar.before " and you " skip))
 
 -- | "Exile it at end of combat, then return it to the battlefield transformed
 -- under your control": both are done then, by one delayed ability (CR 603.7).
