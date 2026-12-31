@@ -111,6 +111,7 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -232,6 +233,11 @@ stated ofSource sourceStatus =
       hand = Count.members Zone.Hand Reference.you (Filter.And [])
       inanimate = Comparing.compares (Quantity.Count (ofSource (Filter.Not (Filter.HasCardType CardType.Creature)))) Comparison.AtLeast 1
       graveyard = Count.members Zone.Graveyard Reference.you
+      -- Those of a description in any of three zones of yours, each once.
+      owned f = Count.Type.MkCount Scope.Anywhere f Aggregation.Members
+      zones = [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), Filter.Or (fmap Filter.IsInZone [Zone.Graveyard, Zone.Hand, Zone.Library])]
+      everywhere f = Noun.conjunction (Noun.conjuncts f <> zones)
+      elsewhere f = let fs = Noun.conjuncts f in Monad.guard (Foldable.null (zones List.\\ fs)) *> Just (Noun.conjunction (fs List.\\ zones))
       -- A comparison of a count with a number, from a filter.
       holding :: (Noun.Conjunct -> Count.Count) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
       holding count = Grammar.admitting (const (not . supreme)) . holds count
@@ -368,7 +374,7 @@ stated ofSource sourceStatus =
    in Grammar.choice
         [ Grammar.exactly "it's your turn" yourTurn,
           -- CR 500.7.
-          Grammar.exactly "it's your first, second, or third turn of the game" (Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn Reference.you) Comparison.AtMost 3]),
+          Grammar.exactly "it's your first, second, or third turn of the game" (Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan Reference.you) Comparison.AtMost 3]),
           wasCast "" Nothing,
           wasCast " from your hand" (Just Zone.Hand),
           Grammar.exactly "you control your commander" commanding,
@@ -396,6 +402,7 @@ stated ofSource sourceStatus =
           -- "You have no land cards in your hand".
           holding (Count.members Zone.Hand Reference.you) (Grammar.before "you have " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your hand")),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
+          holding owned (Grammar.partial (\(n, f) -> Just (n, everywhere f)) (traverse elsewhere) (Grammar.before "there are " (Grammar.closed (many Noun.Card) " among cards in your graveyard, hand, and library"))),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           holding (Count.members Zone.Library Reference.you) (Grammar.before "there are " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your library")),
           Syntax.Scope.rarely (holding (Count.members Zone.Hand Reference.you) (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your hand"))),
@@ -735,7 +742,7 @@ haunts gate =
 
 -- | It's one of your first three turns, and you were the starting player.
 leading :: Condition.Condition
-leading = Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn Reference.you) Comparison.AtMost 3, Comparing.least 1 (Quantity.IsStartingPlayer Reference.you)]
+leading = Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan Reference.you) Comparison.AtMost 3, Comparing.least 1 (Quantity.IsStartingPlayer Reference.you)]
 
 -- | "~ is in your graveyard", which an ability functioning there says (CR 113.6b).
 buried :: Condition.Condition

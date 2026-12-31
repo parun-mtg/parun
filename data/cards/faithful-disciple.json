@@ -1,0 +1,149 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Vigilance"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Faithful Disciple",
+      "oracleText": "Vigilance\nWhen this creature dies, draft a card from Faithful Disciple's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "All That Glitters"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angelic Exaltation"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angelic Gift"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Anointed Procession"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Authority of the Consuls"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Banishing Light"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cathars' Crusade"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cleric Class"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Divine Visitation"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Duelist's Heritage"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Gauntlets of Light"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Glorious Anthem"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sigil of the Empty Throne"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spectral Steel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Teleportation Circle"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Cleric"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

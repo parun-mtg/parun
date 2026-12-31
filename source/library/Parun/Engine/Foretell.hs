@@ -25,6 +25,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -163,7 +164,7 @@ becomeForetold reduction newId gs =
   gs
     { GameState.objects =
         Map.adjust
-          (\o -> o {Object.foretold = Just (TurnRegisters.turnNumber (GameState.turn gs)), Object.foretellCostReduction = reduction})
+          (\o -> o {Object.foretold = Just (Foretelling.MkForetelling (TurnRegisters.turnNumber (GameState.turn gs)) (GameState.turnsBegun gs)), Object.foretellCostReduction = reduction})
           newId
           (GameState.objects gs)
     }

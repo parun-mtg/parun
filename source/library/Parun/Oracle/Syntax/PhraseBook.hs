@@ -84,6 +84,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
@@ -125,6 +126,7 @@ import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DamagedParty as DamagedParty
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
@@ -161,10 +163,12 @@ import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidAttack as ForbidAttack
+import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
@@ -189,6 +193,7 @@ import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -346,6 +351,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
@@ -400,7 +406,83 @@ data Entry = MkEntry
 
 entries :: [Entry]
 entries =
-  [ entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
+  [ entry "it can't become night" . Governed $ forbidding PlayerRelation.AnyPlayer (PlayerEffect.Cant (ForbiddenAct.BecomeDaytime Daytime.Night)),
+    entry "your opponents can't cast spells with mana value greater than the number of turns they have begun" . Governed . forbidding PlayerRelation.Opponent $
+      PlayerEffect.CantCastMatching (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan Operand.EnclosingAmount)) (Just (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan you)),
+    entry "it's in your graveyard" . Asked . least 1 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you), Count.filter = Filter.IsBound Target.becameSlot, Count.aggregation = Aggregation.Members},
+    entry "cast from among cards you drew this turn" (Described (drawnBy PlayerRelation.You)),
+    entry "cast from among cards your opponents drew this turn" (Described (drawnBy PlayerRelation.Opponent)),
+    after [exiled] "for as long as each of them remain exiled, its owner may play it" $
+      let each = slot "exiledCard"
+       in Instructed [loop (ObjectRef.InSlot exiled) each False [Effect.GrantPlayFromExile (granting (ObjectRef.InSlot each)) {GrantPlayFromExile.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself each}]],
+    after [slot "sought"] "put one of them onto the battlefield and shuffle the other into your library" $
+      let found = slot "sought"
+          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = found, ChosenCardFromAmong.filter = Filter.And [], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = chosen, BindObjects.act = Nothing},
+              placing (ObjectRef.InSlot chosen) Zone.Battlefield Nothing EntryRiders.defaultValue,
+              Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound chosen))), ShuffleIntoLibrary.slot = Nothing}
+            ],
+    entry "they choose another player. that player conjures a duplicate of that card into their hand. it perpetually gains prismatic" $
+      let discarder = Trigger.thatPlayer
+          other = slot "otherPlayer"
+          duplicate = slot "duplicate"
+       in Instructed
+            [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.AnyPlayer, ChoosePlayer.who = Nothing, ChoosePlayer.slot = other, ChoosePlayer.excluding = Just discarder, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = PlayerRef.InSlot discarder, ChoosePlayer.perspective = PlayerRef.InSlot discarder},
+              duplicating (ObjectRef.InSlot Target.becameSlot) (Quantity.Literal 1) duplicate (PlayerRef.InSlot other),
+              Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = prismatic, ModifyTarget.ref = ObjectRef.InSlot duplicate, ModifyTarget.each = Nothing}
+            ],
+    -- The card exiled first is one of them.
+    after [exiled, slot "fromHand"] "choose a creature card you own from outside the game. conjure a duplicate of that card into your hand for each card exiled from your hand this way" $
+      Instructed
+        [ Effect.Search
+            Search.MkSearch
+              { Search.searcher = you,
+                Search.owner = you,
+                Search.zones = Set.empty,
+                Search.outsideTheGame = True,
+                Search.quantity = Just (Quantity.Literal 1),
+                Search.filter = Filter.HasCardType CardType.Creature,
+                Search.descriptions = Seq.empty,
+                Search.upTo = False,
+                Search.destination = SearchDestination.Stay,
+                Search.counters = Map.empty,
+                Search.under = Nothing,
+                Search.subject = Nothing,
+                Search.slot = Just chosen,
+                Search.handSlot = Nothing,
+                Search.librarySlot = Nothing,
+                Search.differentIn = Set.empty,
+                Search.exactly = False,
+                Search.andOr = False,
+                Search.portion = Nothing,
+                Search.selection = CardSelection.ByChoice,
+                Search.total = Nothing,
+                Search.sharing = Nothing
+              },
+          duplicating (ObjectRef.InSlot chosen) weeded (slot "duplicate") you
+        ],
+    after [exiled, slot "fromHand"] "seek an instant or sorcery card for each card exiled from your hand this way" $
+      Instructed [moving Zone.Hand (seeking you (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) weeded) Nothing LibraryPlacement.defaultValue],
+    entry "the mana value of that card plus one" . Amount . Quantity.Arithmetic . Arithmetic.Plus $
+      Plus.MkPlus (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "target") (Quantity.Measure Measure.ManaValue))) (Quantity.Literal 1),
+    entry "it becomes a black Bird in addition to its other colors and types, has flying, and has base power and toughness 1/1" $
+      let become m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Trigger.castSpell, ModifyTarget.each = Nothing}
+       in Instructed
+            ( fmap
+                become
+                [ Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.singleton Color.Black),
+                  Modification.CreatureSubtype ChangeMode.InAddition Subtype.Bird,
+                  Modification.GainKeyword Keyword.Flying,
+                  Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))
+                ]
+            ),
+    after [exiled] "a card was exiled this way" (Asked (least 1 (Quantity.BoundCount exiled))),
+    entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
+    -- CR 400.7d: asked of the spell, the permanent not being foretold.
+    entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
+    entry "seek a card with the highest mana value among cards in your library with mana value less than or equal to the amount of life you gained this turn" $
       let gained = slot "gained"
           highest = slot "highest"
           valued comparison bound = Filter.Measures (Measures.MkMeasures Measure.ManaValue comparison (Operand.AmountInSlot bound))
@@ -991,8 +1073,8 @@ entries =
     entry "the greatest mana value of a commander they own on the battlefield or in the command zone" . Amount . Quantity.Count $
       Count.MkCount Scope.Type.Anywhere (Filter.And [Filter.IsCommander, Filter.HeldByRecipient Holder.Owner, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]) (Aggregation.Greatest (Quantity.Measure Measure.ManaValue)),
     entry "that's an artifact or that has mana value 3 or less" (Described (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))])),
-    entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
-    entry "the number of turns you've taken this game" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan you)),
+    entry "the number of turns you've taken this game" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.GameBegan you)),
     entry "you have one or more emblems" . Asked . least 1 $
       Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Command (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.IsEmblem, yours], Count.aggregation = Aggregation.Members},
     entry "the power of the creature they exiled" . Amount . Quantity.Count $
@@ -1936,6 +2018,49 @@ copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Li
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 foreach individually whose =
   loop (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.Opponent, PlayersWho.who = Nothing, PlayersWho.whose = Just whose}) (slot "that") individually
+
+-- | A rule for those players at all times.
+forbidding :: PlayerRelation.PlayerRelation -> PlayerEffect.PlayerEffect -> PlayerStaticAbility.PlayerStaticAbility
+forbidding who e = PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related who, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = e}
+
+-- | A spell, whoever casts it, that was a card such a player drew this turn, its
+-- owner (CR 121.1). A cost change's own "you" is the caster.
+drawnBy :: PlayerRelation.PlayerRelation -> Filter.Filter Keyword.Keyword
+drawnBy who = Filter.FromPerspective (FilterPerspective.NamedBySource SourcePlayer.Controller) (Filter.And [Filter.BeforeMove (Filter.LeftLibraryThisTurn LibraryDeparture.Drawn), Filter.HeldBy Holder.Owner (ControllerRelation.Related who)])
+
+-- | So many random cards of a description in a player's library.
+seeking :: PlayerRef.PlayerRef -> Filter.Filter Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef
+seeking who f n = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = n}
+
+-- | The cards 'Parun.Oracle.Syntax.Hand.weed' and what came before it exiled from
+-- your hand.
+weeded :: Quantity.Quantity
+weeded = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount exiled) (Quantity.BoundCount (slot "fromHand"))))
+
+-- | You may play those cards for as long as they remain exiled.
+granting :: ObjectRef.ObjectRef -> GrantPlayFromExile.GrantPlayFromExile
+granting ref =
+  GrantPlayFromExile.MkGrantPlayFromExile
+    { GrantPlayFromExile.duration = Duration.Indefinite,
+      GrantPlayFromExile.player = you,
+      GrantPlayFromExile.ref = ref,
+      GrantPlayFromExile.spending = ManaSpending.AsProduced,
+      GrantPlayFromExile.alternativeCost = Nothing,
+      GrantPlayFromExile.condition = Nothing,
+      GrantPlayFromExile.verb = PermissionVerb.Play,
+      GrantPlayFromExile.increase = 0,
+      GrantPlayFromExile.increaseUnless = Nothing,
+      GrantPlayFromExile.landEnters = TapState.Untapped,
+      GrantPlayFromExile.spellEnters = TapState.Untapped,
+      GrantPlayFromExile.upTo = Nothing,
+      GrantPlayFromExile.keywords = [],
+      GrantPlayFromExile.zone = GrantZone.Exile,
+      GrantPlayFromExile.matching = Filter.And []
+    }
+
+-- | So many duplicates of that, conjured into that player's hand and the slot.
+duplicating :: ObjectRef.ObjectRef -> Quantity.Quantity -> SlotName.SlotName -> PlayerRef.PlayerRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.also = []}
 
 amounts :: Grammar.Grammar Scope.Scope Quantity.Quantity
 amounts = offered (\m -> case m of Amount q -> Just q; _ -> Nothing)

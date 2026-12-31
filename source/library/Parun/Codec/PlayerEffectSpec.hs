@@ -218,6 +218,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.IncreaseDevotion 1)
       " {\"type\":\"IncreaseDevotion\",\"value\":1} "
+  Spec.it s "MaximumLifeTotal" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.MaximumLifeTotal 1)
+      " {\"type\":\"MaximumLifeTotal\",\"value\":1} "
   -- CR 500.5 / 703.4q / Upwelling: no mana type named.
   Spec.it s "DontLoseUnspentMana, Upwelling's whole pool" $
     CommonSpec.assertCodec
@@ -352,7 +358,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       ( PlayerEffect.KeywordRiderGrant
           KeywordRiderGrant.MkKeywordRiderGrant
-            { KeywordRiderGrant.abilities = KeywordDesignator.OfFamily KeywordFamily.Equip,
+            { KeywordRiderGrant.abilities = Just (KeywordDesignator.OfFamily KeywordFamily.Equip),
               KeywordRiderGrant.relaxes = RiderClause.InstantSpeed,
               KeywordRiderGrant.permanents = Filter.And []
             }

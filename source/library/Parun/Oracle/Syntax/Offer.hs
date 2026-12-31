@@ -39,9 +39,11 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
@@ -63,6 +65,8 @@ import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
@@ -106,6 +110,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Trait as Trait
@@ -691,6 +696,19 @@ freely = Grammar.embed (Sentence.clause Optionality.Mandatory Nothing . pure) (\
 -- | "You may play the exiled card without paying its mana cost if ..."
 provided :: Grammar (Clause.Clause Card.Card Ability)
 provided = Grammar.partial (\(c, x) -> Just c {Clause.condition = Just x}) (\c -> fmap ((,) c {Clause.condition = Nothing}) (Clause.condition c)) (Grammar.both freely (Grammar.before " if " (Reference.sourceAlone Condition.resolving)))
+
+-- | What both faces of one card say, so that no phrase of 'PhraseBook' may: a
+-- card taken from a damaged player's library, castable while a Wolf or Werewolf
+-- of yours has attacked this turn (CR 508.1a, CR 608.2i).
+raided :: Grammar [Effect]
+raided =
+  let attacked = PhraseBook.recorded (EventShape.AttackerDeclared AttackWindow.ThisTurn) [Filter.Or [Filter.HasSubtype Subtype.Wolf, Filter.HasSubtype Subtype.Werewolf], PhraseBook.yours]
+      taken = PhraseBook.seeking (PlayerRef.InSlot Trigger.thatPlayer) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)
+   in Grammar.exactly
+        "exile a nonland card from their library at random. during any turn you attacked with a Wolf or Werewolf, you may cast that card and mana of any type can be spent to cast it"
+        [ PhraseBook.placing taken Zone.Exile (Just PhraseBook.exiled) EntryRiders.defaultValue,
+          Effect.GrantPlayFromExile (PhraseBook.granting (ObjectRef.InSlot PhraseBook.exiled)) {GrantPlayFromExile.verb = PermissionVerb.Cast, GrantPlayFromExile.spending = ManaSpending.AnyType, GrantPlayFromExile.condition = Just (PhraseBook.least 1 attacked)}
+        ]
 
 -- | An offer in words only one card has.
 booked :: Grammar [Effect]

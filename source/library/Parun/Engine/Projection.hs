@@ -4555,6 +4555,11 @@ counterGathered gs =
                 CounterKind.Fade -> []
                 -- CR 122.1j: emitted by `honed` above.
                 CounterKind.Hone -> []
+                -- CR 613.4b, as Two by Four's ruling says; `at` stamps it (CR
+                -- 613.7c), so the later of it and any other base setter wins.
+                CounterKind.BasePowerToughness power toughness
+                  | n > 0 -> [at kind Layer.SetPT (Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (fmap Quantity.Type.Literal power) (fmap Quantity.Type.Literal toughness)))]
+                  | otherwise -> []
                 -- CR 122.1a: emitted by `pt` above.
                 CounterKind.UnsafePowerToughness _ _ -> []
                 -- CR 122.1c: not a keyword counter, so it must make no grant
@@ -4991,6 +4996,7 @@ filterReads f = case f of
   Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
   -- And the seat it is reframed to.
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
+  Filter.Type.FromPerspective (FilterPerspective.NamedBySource _) g -> holderReads Holder.Controller <> filterReads g
   -- Over-declared for Controls' reason: each bound object's holder plus the
   -- nest's reads.
   Filter.Type.HoldsBoundAtLeast held -> holderReads (HoldsBound.holder held) <> filterReads (HoldsBound.filter held)
@@ -5760,6 +5766,7 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.BasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.NonbasicLandTypes -> Set.singleton Subtypes
   Aggregation.Distinct DistinctOf.CreatureTypes -> Set.singleton Subtypes
+  Aggregation.Distinct DistinctOf.NoncreatureSubtypes -> Set.singleton Subtypes
   -- No Modification writes a mana cost.
   Aggregation.Distinct DistinctOf.ManaValues -> Set.empty
   Aggregation.Distinct DistinctOf.ManaCosts -> Set.empty
@@ -7484,6 +7491,8 @@ replacementsAffecting gs =
       -- abilities while the object is on the stack, and CR 113.6b's stated set
       -- overrides that in both directions. No mayStateZone prefilter: an
       -- unstated row belongs here, and the stack is short.
+      -- (conductive-current-burns-each-creature-and-gives-an-instant-two-more-damage
+      -- has a granted one.)
       fromSpellRow oid = case Game.lookupObject oid gs of
         Nothing -> []
         Just obj -> case View.abilityFaceOf oid obj gs of
@@ -7494,9 +7503,12 @@ replacementsAffecting gs =
                   if Set.null (PrintedReplacement.functionsFrom pr)
                     then isSpellStatic
                     else statesZoneOfRow Zone.Stack pr
+                -- CR 613.1f: a granted row is in the projection alone, asked for only
+                -- while something grants one.
+                acquired = if replacementGrantInForce then PC.replacementEffects (projectedHere oid) List.\\ Face.replacementEffects face else []
              in fmap
                   (rowElsewhere oid)
-                  (filter keeps (Face.replacementEffects face))
+                  (filter keeps (Face.replacementEffects face <> acquired))
       -- CR 702.35a's replacement, minted for a card in a hand rather than read
       -- off its printed list.
       --
@@ -7510,7 +7522,9 @@ replacementsAffecting gs =
       handGrantInForce = madnessGrantInForce gs
       -- One gather for every card in a hand or a graveyard the two walks
       -- project, and none where they project none.
-      keywordsHere = let forObject = projectFrom (gather gs) in \oid -> PC.keywords (forObject oid gs)
+      projectedHere = let forObject = projectFrom (gather gs) in \oid -> forObject oid gs
+      keywordsHere = PC.keywords . projectedHere
+      replacementGrantInForce = grantInForce grantsReplacement gs
       -- CR 702.52a's replacement, minted for a card in a graveyard off the
       -- projection's keywords (CR 613.1 names no zone;
       -- data/scenarios/zone-replacement's Yixlid Jailer scenario).
