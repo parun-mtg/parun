@@ -167,12 +167,13 @@ named =
         Effect.Conjure c -> not (Foldable.null (Conjure.also c))
         _ -> False
       -- Of targets, as many as were named.
-      numerous e s = further e || case fmap fst (conjured (foremost e)) of
-        Just (n, (ConjureCards.Duplicate (ObjectRef.InSlot _), _)) -> n /= Quantity.Literal 1 || Scope.plural s
-        Just (n, (ConjureCards.Duplicate (ObjectRef.TopOfLibrary _), _)) -> n /= Quantity.Literal 1
-        Just (_, (ConjureCards.Duplicate _, _)) -> True
-        Just (n, _) -> n /= Quantity.Literal 1
-        Nothing -> False
+      numerous e s =
+        further e || case fmap fst (conjured (foremost e)) of
+          Just (n, (ConjureCards.Duplicate (ObjectRef.InSlot _), _)) -> n /= Quantity.Literal 1 || Scope.plural s
+          Just (n, (ConjureCards.Duplicate (ObjectRef.TopOfLibrary _), _)) -> n /= Quantity.Literal 1
+          Just (_, (ConjureCards.Duplicate _, _)) -> True
+          Just (n, _) -> n /= Quantity.Literal 1
+          Nothing -> False
       banished slot e s = case fmap snd (conjured (foremost e)) of
         Just (ConjureDestination.Exile _) -> s {Scope.exiled = Just (slot, numerous e s)}
         _ -> s
