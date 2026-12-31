@@ -265,6 +265,15 @@ unless priceable =
             Grammar.both (Grammar.after (Grammar.admitting (const (not . ofToken)) Reference.player) " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
+      -- "Its controller pays mana equal to its power" (CR 107.4b).
+      generic :: NonEmpty (Cost.Type.Cost Keyword.Keyword)
+      generic = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = mempty} :| []
+      amounting :: Grammar (Bill, Maybe Price)
+      amounting =
+        Grammar.partial
+          (\(p, q) -> Just ((p, generic), Just (PerEach q)))
+          (\((p, cs), price) -> case price of Just (PerEach q) | cs == generic -> Just (p, q); _ -> Nothing)
+          (Grammar.both (Grammar.after Reference.player " pays mana equal to ") Count.amount)
       -- Nobody controls a token that is only created where nobody pays.
       ofToken p = case p of
         PlayerRef.HolderOfBound _ _ slot -> slot == SlotName.MkSlotName (Text.pack "token")
@@ -284,7 +293,7 @@ unless priceable =
           [ Grammar.embed
               (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
               (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
-              (Grammar.both priceable (Grammar.before " unless " (charging who))),
+              (Grammar.both priceable (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
             -- "Unless its controller pays life equal to its toughness" (CR 119.4).
             Grammar.mentioning " pays life equal to " $
               Grammar.partial
@@ -373,7 +382,7 @@ redeemed sentence =
 answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 answered sentences =
   let -- "They" are then who was asked.
-      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot _ -> s; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
+      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot slot -> s {Scope.person = Just slot}; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
       offer = Grammar.both (Grammar.after payer " may ") (Syntax.Cost.options Syntax.Cost.Base)
       eitherWay branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
    in announcing (Grammar.choice [eitherWay PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], eitherWay (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
