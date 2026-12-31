@@ -3756,12 +3756,12 @@ trimModeTargetSlotsBy applies shared mode =
       -- CR 603.7a / 603.7c: a declared slot no clause reads is a delayed
       -- ability's (Hunter's Insight's "that creature"), filled when an applying
       -- clause arms one.
-      arms among = Foldable.any (Foldable.any isArm . Clause.effects) among
+      arming = filter (Foldable.any isArm . Clause.effects) clauses
       isArm effect = case effect of
         Effect.ArmDelayedTrigger {} -> True
         _ -> False
       unread = Set.difference (Map.keysSet (Mode.targetSlots mode)) (Set.unions (fmap clauseTargetSlotNames clauses))
-      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if arms applying || not (arms clauses) then unread else Set.empty)
+      direct = Set.unions (fmap clauseTargetSlotNames applying) <> (if Foldable.null arming || Foldable.any applies arming then unread else Set.empty)
       needed = closeTargetSlotNames (Mode.targetSlots mode) direct
    in mode {Mode.targetSlots = Map.restrictKeys (Mode.targetSlots mode) needed}
 
