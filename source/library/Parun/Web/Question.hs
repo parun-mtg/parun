@@ -411,7 +411,9 @@ data Screen = MkScreen
     -- | How many of the newest entries arrived since the seat last decided.
     fresh :: Natural.Type.Natural,
     -- | The blocker an attacker's tile assigns to when tapped (MkFocus).
-    focus :: Maybe Natural.Type.Natural,
+    -- Strict, as `query` is: each screen's comes from the one before
+    -- ('replaced'), which most questions never read.
+    focus :: !(Maybe Natural.Type.Natural),
     level :: Stops.Stops,
     -- | The Oracle text of each object the seat sees (Card.written).
     written :: Map.Map ObjectId.ObjectId [Text.Text],
@@ -422,7 +424,7 @@ data Screen = MkScreen
     -- | Every timed seat's clock, on the turn bar (Parun.Web.Clock).
     clocks :: [Clock.Face],
     -- | What is typed into a long choice's filter (MkFilter).
-    query :: Text.Text,
+    query :: !Text.Text,
     -- | Whether this page hosts the game, so its menu leads to the table's
     -- screen (MkTable).
     hosts :: Bool,

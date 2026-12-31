@@ -40,7 +40,8 @@ import qualified Parun.Web.Stops as Stops
 -- | What the page keeps between request lines: the seat the screen last
 -- showed, the seats one person plays, whether another plays here, the
 -- seats that chose auto for the payment under way, what each seat has seen
--- happen, when it last answered, and the clocks.
+-- happen, when it last answered, and the clocks. What each request changes is
+-- strict: put off, a field no screen reads would hold every request so far.
 data Seat = MkSeat
   { facing :: Maybe PlayerId.PlayerId,
     -- | The seats the person at the screen plays, never handed the screen
@@ -52,28 +53,28 @@ data Seat = MkSeat
     -- | The seats that chose auto for the payment under way, each with the
     -- source question auto last answered for it, whose source's mana auto
     -- then chooses (Web.Question.paying).
-    paying :: Map.Map PlayerId.PlayerId Request.Request,
+    paying :: !(Map.Map PlayerId.PlayerId Request.Request),
     -- | How much the page answers for every seat it plays (Parun.Web.Stops).
     level :: Stops.Stops,
     -- | How far each seat asked to pass (Web.Question.MkSkip).
-    skipping :: Map.Map PlayerId.PlayerId Web.Question.Until,
+    skipping :: !(Map.Map PlayerId.PlayerId Web.Question.Until),
     -- | The seats that conceded (Web.Question.MkConcede).
-    conceding :: Set.Set PlayerId.PlayerId,
+    conceding :: !(Set.Set PlayerId.PlayerId),
     -- | The view last drawn while watching, less whose priority it was.
     watched :: Maybe PlayerView.PlayerView,
     -- | What its seats have seen: the seat the page plays's log is the one
     -- the end shows.
-    sighted :: Ending.Seen,
+    sighted :: !Ending.Seen,
     -- | How many entries each seat had logged when it last answered itself.
-    decided :: Map.Map PlayerId.PlayerId Int,
+    decided :: !(Map.Map PlayerId.PlayerId Int),
     -- | The request each seat the page plays was last asked.
-    latest :: Map.Map PlayerId.PlayerId Request.Request,
+    latest :: !(Map.Map PlayerId.PlayerId Request.Request),
     -- | The game as each seat the page plays sees it at a decision another
     -- seat makes since, and its depth (stand).
-    standing :: Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural.Natural),
+    standing :: !(Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural.Natural)),
     -- | Every timed seat's clock (Web.Clock): a guest's page keeps what the
     -- host last sent it (Web.Clock.heard).
-    clocks :: Web.Clock.Clocks,
+    clocks :: !Web.Clock.Clocks,
     -- | The screen last drawn, asking or watching, with the request it
     -- asked while unanswered, which the next carries
     -- (Web.Question.replaced); none since a hand-off.

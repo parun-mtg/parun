@@ -19,6 +19,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.TeamId as Codec.TeamId
+import qualified Parun.Extra.Eq as Eq
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Play.Command as Command
@@ -157,20 +158,23 @@ data Ending = MkEnding
 -- turn changed since the last sample, so the trail ends on the turn last
 -- seen though no life changed in it.
 sampled :: Natural.Natural -> [(PlayerId.PlayerId, Integer)] -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]) -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
-sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' |> (turn, now)
+sampled turn now trail' =
+  let sample = Eq.whole (turn, now)
+   in seq sample (if Seq.lookup (Seq.length trail' - 1) trail' == Just sample then trail' else trail' |> sample)
 
--- | What a page has seen of a game, from the views its seats were shown.
+-- | What a page has seen of a game, from the views its seats were shown. Held
+-- for the whole game, so it is strict, and holds on to no view ('see').
 data Seen = MkSeen
   { -- | How far each seat has read each game's log (Log.unseen), and under
     -- Nothing one watching with no seat.
-    marks :: Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural),
+    marks :: !(Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural)),
     -- | The entries each has read so far, oldest first.
-    logged :: Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry),
+    logged :: !(Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry)),
     -- | Each seat's life whenever it or the turn changed (sampled).
-    sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]),
+    sampledLives :: !(Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])),
     -- | Those whose log tells the news to come next in the line it ends on, a
     -- shortcut's (Change.MkRepeated); never sent, that news coming first.
-    summed :: Set.Set (Maybe PlayerId.PlayerId)
+    summed :: !(Set.Set (Maybe PlayerId.PlayerId))
   }
   deriving (Eq, Show)
 
@@ -201,14 +205,15 @@ moved from to seen =
 
 -- | What was seen, with the entries of the view its seat has not read yet
 -- logged for that seat, unless its log sums them up already, and each seat's
--- life sampled. A view read again is no news, though its turn is told again.
+-- life sampled, each read from the view at once, since a view holds the game it
+-- is of. A view read again is no news, though its turn is told again.
 see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
 see naming shown seen =
   let (marks', unread) = Log.unseen naming (marks seen) shown
       now = fmap (\s -> (SeatView.player s, SeatView.life s)) (PlayerView.seats shown)
       seat = PlayerView.viewer shown
-      news = if Set.member seat (summed seen) then [] else unread
-   in MkSeen marks' (Map.alter (Just . flip Log.appended news . Maybe.fromMaybe Seq.empty) seat (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen)) (if Foldable.all Log.isTurn unread then summed seen else Set.delete seat (summed seen))
+      news = if Set.member seat (summed seen) then [] else Eq.whole unread
+   in MkSeen (Eq.whole marks') (Map.alter (Just . flip Log.appended news . Maybe.fromMaybe Seq.empty) seat (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen)) (if Foldable.all Log.isTurn unread then summed seen else Set.delete seat (summed seen))
 
 -- | What was seen, with this change of who plays a seat logged for `seat`,
 -- or for one watching with no seat, the seats called as `naming` names them;

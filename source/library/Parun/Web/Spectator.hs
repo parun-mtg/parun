@@ -50,8 +50,8 @@ data Spectator = MkSpectator
     -- | The seat whose decision the game waits on.
     deciding :: Maybe PlayerId.PlayerId,
     -- | What it has watched happen, the log its ending keeps.
-    seen :: Ending.Seen,
-    clocks :: Clock.Clocks,
+    seen :: !Ending.Seen,
+    clocks :: !Clock.Clocks,
     -- | The seat at the foot of the table: the lowest numbered until one is
     -- chosen, since the board's first changes with the turn.
     footed :: Maybe PlayerId.PlayerId,

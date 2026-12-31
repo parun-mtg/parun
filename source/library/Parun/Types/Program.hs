@@ -65,7 +65,9 @@ foldProgramResuming keyOf catching lost answer =
         Then i k -> do
           answered <- catching (fmap (Right . k) (answer i)) (pure . Left)
           case answered of
-            Right rest -> go (foldMap (\key -> (key, program) : kept) (keyOf i)) rest
+            -- Evaluated at each instruction: put off, it would hold every
+            -- program the fold has been through.
+            Right rest -> let now = foldMap (\key -> (key, program) : kept) (keyOf i) in seq now (go now rest)
             Left key -> case dropWhile ((/= key) . fst) kept of
               (_, again) : earlier -> go earlier again
               [] -> lost key

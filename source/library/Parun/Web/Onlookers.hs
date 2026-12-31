@@ -25,13 +25,13 @@ data Onlookers = MkOnlookers
   { table :: Table.Table,
     -- | What each spectator let in has been shown, by its link's number: its
     -- log, and its ending's.
-    seen :: Map.Map Int Ending.Seen,
+    seen :: !(Map.Map Int Ending.Seen),
     -- | What each who took the seat offered has seen, until the seat is
     -- theirs ('welcome').
-    coming :: Map.Map Int Ending.Seen,
+    coming :: !(Map.Map Int Ending.Seen),
     -- | What each spectator and guest was last told (Link.telling), by link
     -- number.
-    told :: Map.Map Int Link.Told,
+    told :: !(Map.Map Int Link.Told),
     -- | The game as it last stood, if it has been told yet.
     standing :: Maybe Link.Standing,
     -- | What the host sees, where it watches from no seat.
