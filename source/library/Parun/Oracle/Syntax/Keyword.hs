@@ -189,11 +189,14 @@ chosenWalk = Grammar.partial (Just . Keyword.Type.Landwalk) (const Nothing) (Gra
 qualified :: [Grammar Keyword.Type.Keyword]
 qualified =
   let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal (Grammar.admitting (const (not . laden)) quality))
-      -- 'Keyword.quality' has no words for counters or for an object named before.
+      -- 'Keyword.quality' has no words for counters, for modified creatures or for an
+      -- object named before.
       laden f = case f of
         Filter.HasCounters {} -> True
         Filter.Shares _ (Anchor.Bound _ _) -> True
         Filter.OfBoundPlayer _ -> True
+        -- CR 700.9.
+        Filter.And fs -> Foldable.elem Oracle.Filter.modifiedFilter fs
         _ -> False
    in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
         Grammar.partial (Just . (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing))) (\k -> case k of Keyword.Type.Protection (Protection.MkProtection f Nothing) | laden f -> Just f; _ -> Nothing) (Grammar.before "protection from " (Grammar.admitting (const laden) quality)),

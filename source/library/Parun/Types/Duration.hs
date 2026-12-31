@@ -63,8 +63,8 @@ data Duration
     -- On a delayed trigger this is no stated duration (CR 603.7b), so the
     -- ability still fires once (Parun.Engine.Expiry.usesLeft).
     UntilPaid UntilPaid.UntilPaid
-  | -- | CR 611.2a: "the next ... this turn", until used; the slot binds the spell that uses it up.
-    UntilUsed (Maybe SlotName.SlotName)
+  | -- | CR 611.2a: "the next ...", until used or as limited; the slot binds the spell using it up.
+    UntilUsed (Maybe SlotName.SlotName) WhileLimit.WhileLimit
   | -- | CR 611.2a: "until" this event happens.
     UntilEvent DurationEvent.DurationEvent
   deriving (Eq, Ord, Show)

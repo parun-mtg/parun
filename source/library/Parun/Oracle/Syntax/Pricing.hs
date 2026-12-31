@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -92,6 +93,12 @@ repeated act =
       telling = Reference.noting (\(_, q) s -> s {Scope.variable = Just q})
    in Grammar.choice
         [ Grammar.partial (\c -> Just (c, Nothing)) (\(c, q) -> Monad.guard (Maybe.isNothing q) *> Just c) changed,
+          -- The X announced (CR 107.3a), where the words give no other.
+          Grammar.admitting (\s _ -> Scope.announced s) $
+            Grammar.partial
+              (\d -> Just ((one, d), Just (Quantity.InSlot Target.xSlot)))
+              (\((k, d), q) -> Monad.guard (k == one && q == Just (Quantity.InSlot Target.xSlot)) *> Just d)
+              (Grammar.before "{X}" (Grammar.after direction act)),
           Grammar.partial (Just . fmap Just) sequenceA (Grammar.both changed (Grammar.before " for each " tallied)),
           Grammar.partial
             (\(d, q) -> Just ((one, d), Just q))

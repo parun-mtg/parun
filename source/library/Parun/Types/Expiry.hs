@@ -16,6 +16,7 @@ import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- | CR 611.2: how long a stored effect lasts, as the game remembers it, with
 -- every seat concrete. Never in card JSON, only Parun.Engine.Expiry.arm making
@@ -84,8 +85,8 @@ data Expiry
     -- payment ends by this arm plus the source. The seat is CR 109.5's "you",
     -- baked at arming: the source's controller may have changed.
     WhenPaid PaidExpiry.PaidExpiry
-  | -- | CR 611.2a: ends once the effect it carries is used, or at cleanup; the slot is UntilUsed's.
-    WhenUsed (Maybe SlotName.SlotName)
+  | -- | CR 611.2a: ends once the effect it carries is used, or as limited; the slot is UntilUsed's.
+    WhenUsed (Maybe SlotName.SlotName) WhileLimit.WhileLimit
   | -- | CR 611.2a: Duration.UntilEvent, stored: ends when its event happens, never to resume.
     OnEvent EventExpiry.EventExpiry
   deriving (Eq, Ord, Show)

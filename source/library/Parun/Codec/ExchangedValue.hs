@@ -14,6 +14,7 @@ codec =
     tagOf
     [ Arm.payload "LifeTotal" PlayerRef.codec ExchangedValue.LifeTotal (\x -> case x of ExchangedValue.LifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "Power" ObjectRef.codec ExchangedValue.Power (\x -> case x of ExchangedValue.Power y -> Just y; _ -> Nothing),
+      Arm.payload "BasePower" ObjectRef.codec ExchangedValue.BasePower (\x -> case x of ExchangedValue.BasePower y -> Just y; _ -> Nothing),
       Arm.payload "Toughness" ObjectRef.codec ExchangedValue.Toughness (\x -> case x of ExchangedValue.Toughness y -> Just y; _ -> Nothing)
     ]
 
@@ -21,4 +22,5 @@ tagOf :: ExchangedValue.ExchangedValue -> String
 tagOf x = case x of
   ExchangedValue.LifeTotal {} -> "LifeTotal"
   ExchangedValue.Power {} -> "Power"
+  ExchangedValue.BasePower {} -> "BasePower"
   ExchangedValue.Toughness {} -> "Toughness"

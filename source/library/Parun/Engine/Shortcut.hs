@@ -394,6 +394,7 @@ hides acted = case acted of
   PlayerAction.Firebend -> False
   PlayerAction.CompleteDungeon -> False
   PlayerAction.Investigate -> False
+  PlayerAction.Conjure -> False
 
 -- Repeating -------------------------------------------------------------------
 

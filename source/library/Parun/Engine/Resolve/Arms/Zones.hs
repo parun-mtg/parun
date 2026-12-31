@@ -181,6 +181,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -1415,7 +1416,7 @@ discover applyLoopBody runSubgame resolution chosen (Discover.Type.MkDiscover re
     gs <- State.get
     Common.bindObjects (Resolution.resolving resolution) mSlot (Slots.matchingFromAmong (resolution {Resolution.controller = discoverer}) gs (Discover.stopsOn (toInteger n)) exiled)
     apply (Discover.afterWalk who (toInteger n))
-    State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Discover, CountedAct.player = discoverer, CountedAct.value = n, CountedAct.total = Nothing}))
+    State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Discover, CountedAct.player = discoverer, CountedAct.value = n, CountedAct.total = Nothing, CountedAct.cards = Seq.empty}))
 
 -- CR 608.2c: the process in written order, then its printed "if" asked live of
 -- the state that run left. While it holds, the "if"'s instructions and another
@@ -2123,6 +2124,7 @@ exchangeValues settle resolution (ExchangeValues.MkExchangeValues one other dura
           life <- Player.life <$> Map.lookup pid (GameState.players gs)
           pure (life, \new -> if Common.barsLifeChange gs pid (new - life) then Nothing else Just (Monad.void (Common.changeLifeByDelta settle pid (new - life))))
         ExchangedValue.Power ref -> creature ref Projection.powerOf (\new -> SetBasePowerToughness.MkSetBasePowerToughness (Just new) Nothing)
+        ExchangedValue.BasePower ref -> creature ref (\oid -> PC.basePower . Projection.project oid) (\new -> SetBasePowerToughness.MkSetBasePowerToughness (Just new) Nothing)
         ExchangedValue.Toughness ref -> creature ref Projection.toughnessOf (SetBasePowerToughness.MkSetBasePowerToughness Nothing . Just)
       creature ref characteristic setting = do
         oid <- single (Slots.objectRefObjects resolution gs ref)
