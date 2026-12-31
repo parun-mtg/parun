@@ -462,19 +462,12 @@ entries =
       Instructed [arriving Duration.UntilEndOfTurn Uses.Once (Filter.Or (fmap Filter.HasCardType [CardType.Creature, CardType.Planeswalker])) (EntryRewrite.AsCopy (copying (Filter.IsBound (slot "target")) []) {AsCopy.among = CopyDomain.InSlot (slot "target"), AsCopy.optional = False})],
     entry "that creature enters tapped and with a stun counter on it" $
       Instructed [arriving Duration.Indefinite Uses.Once (Filter.IsBound (slot "thatSpell")) (EntryRewrite.InOrder False (EntryRewrite.EntersTapState TapState.Tapped :| [with [(CounterKind.Stun, Quantity.Literal 1)]]))],
-    entry "it enters with an additional +1/+1 counter on it and gains hexproof until your next turn" $
-      Instructed
-        [ arriving Duration.Indefinite Uses.Once (Filter.IsBound (slot "thatSpell")) (with [(CounterKind.PlusOnePlusOne, Quantity.Literal 1)]),
-          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilNextTurnOf you, ModifyTarget.modification = Modification.GainKeyword (Keyword.Hexproof Nothing), ModifyTarget.ref = ObjectRef.InSlot (slot "thatSpell"), ModifyTarget.each = Nothing}
-        ],
     -- Counted before the spell resolves (CR 608.2h).
     after [slot "sacrificed"] "~ enters with two +1/+1 counters on it for each creature sacrificed this way" (Instructed (stocked (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal 2) (Quantity.Count (amongst_ (slot "sacrificed") Aggregation.Members))))))),
     after [slot "shown"] "~ enters with X +1/+1 counters on it, where X is the total mana value of all cards revealed this way" (Instructed (stocked (Quantity.Count (amongst_ (slot "shown") (Aggregation.Total (Quantity.Measure Measure.ManaValue)))))),
     entry "if ~ was kicked, it enters with flying and with X +1/+1 counters on it, where X is the discarded card's mana value" $
       let paid = Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)
        in Replaces PrintedReplacement.MkPrintedReplacement {PrintedReplacement.condition = Just (least 1 paid), PrintedReplacement.effect = entering Filter.IsSource (EntryRewrite.EntersWith EntersWith.MkEntersWith {EntersWith.counters = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.PlusOnePlusOne (Quantity.Count (amongst_ (slot "thatDiscardedCard") (Aggregation.Total (Quantity.Measure Measure.ManaValue)))))), EntersWith.keywords = Set.singleton Keyword.Flying, EntersWith.abilities = Seq.empty, EntersWith.creatureTypes = Set.empty}), PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.name = Nothing},
-    entry "~ enters with a +1/+1 counter on it for each instant and sorcery card exiled with it" . replacing . entering Filter.IsSource $
-      with [(CounterKind.PlusOnePlusOne, Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.Or (fmap Filter.HasCardType [CardType.Instant, CardType.Sorcery]), Filter.IsExiledWithSource ExiledPile.OwnAbilities], Count.aggregation = Aggregation.Members})],
     -- The spell itself is one (CR 601.2i).
     entry "~ enters with a +1/+1 counter on it for each other spell cast this turn" . replacing . entering Filter.IsSource $
       with [(CounterKind.PlusOnePlusOne, Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHistory (EventShape.SpellCast CastWindow.ThisTurn), Count.filter = Filter.Not Filter.BecameSource, Count.aggregation = Aggregation.Members})],
