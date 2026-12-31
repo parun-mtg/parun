@@ -41,7 +41,7 @@
                                 }
                               },
                               "objects": {
-                                "type": "DamageSourcesThisTurn",
+                                "type": "DamageSources",
                                 "value": {
                                   "by": {
                                     "type": "And",

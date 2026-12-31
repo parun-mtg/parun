@@ -262,7 +262,8 @@ spellController :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> 
 spellController obj oid gs = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid gs)
 
 -- CR 608.1: the resolution of the spell or ability `oid` as the log marks it,
--- beginning on this board; Nothing for what never is on the stack.
+-- beginning on this board; Nothing for what never is on the stack. Every seat
+-- reads the mark, so it leaves out a source some are not shown.
 resolutionOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Resolving.Resolving
 resolutionOf oid gs = do
   obj <- Game.lookupObject oid gs
@@ -272,7 +273,7 @@ resolutionOf oid gs = do
     Source.OfSpellCopy _ -> spell
     Source.OfCardCopy _ -> spell
     Source.OfAbility src -> Just (StackObjectKind.ActivatedAbility, Just (ActivatedAbilitySource.source src), Object.owner obj)
-    Source.OfTrigger src -> Just (StackObjectKind.TriggeredAbility, Just (TriggeredAbilitySource.source src), Object.owner obj)
+    Source.OfTrigger src -> Just (StackObjectKind.TriggeredAbility, TriggeredAbilitySource.source src <$ Monad.guard (Maybe.isNothing (TriggeredAbilitySource.audience src)), Object.owner obj)
     Source.OfInherentTrigger _ -> Just (StackObjectKind.TriggeredAbility, Nothing, Object.owner obj)
     Source.OfMeld _ -> Nothing
     Source.OfMerge _ -> Nothing
@@ -929,7 +930,8 @@ recordAbilityFinished controller obj = case Object.source obj of
                   AbilityTriggered.stackObject = Nothing,
                   AbilityTriggered.causers = Map.empty,
                   AbilityTriggered.printed = TriggeredAbilitySource.printed triggered,
-                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition triggered
+                  AbilityTriggered.acquisition = TriggeredAbilitySource.acquisition triggered,
+                  AbilityTriggered.audience = TriggeredAbilitySource.audience triggered
                 }
           )
       )

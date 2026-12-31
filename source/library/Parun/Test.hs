@@ -12,6 +12,7 @@ import qualified Parun.AbilitySlotLintSpec
 import qualified Parun.ActivateSpec
 import qualified Parun.ActivationProhibitionSpec
 import qualified Parun.AdventureSpec
+import qualified Parun.AdviceSpec
 import qualified Parun.AlternatingTeamsSpec
 import qualified Parun.AnteSpec
 import qualified Parun.ArchenemySpec
@@ -560,6 +561,7 @@ spec s dataRoot reference cards corpus = do
   Parun.SearchRolloutSpec.spec s registry
   Parun.SearchSpec.spec s registry
   Parun.SearchAimSpec.spec s registry
+  Parun.AdviceSpec.spec s registry
   Parun.SearchChoicesSpec.spec s registry
   Parun.SearchContestSpec.spec s registry
   Parun.SearchPolicySpec.spec s registry

@@ -1325,7 +1325,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.AttackedBy _ -> swept
         ObjectRef.HostOfBound _ -> swept
         ObjectRef.LastDamagerController _ -> swept
-        ObjectRef.DamageSourcesThisTurn _ -> swept
+        ObjectRef.DamageSources _ -> swept
         ObjectRef.FromAnywhere _ -> swept
         ObjectRef.AtGrant _ -> swept
         ObjectRef.Specific _ -> swept
@@ -1685,7 +1685,7 @@ objectRefRecipients resolution gs ref =
               admitted dealt = Filter.matches context (Filter.dealtByView dealt) by
               latest = Maybe.listToMaybe (reverse (filter admitted (Count.damageThisTurn ((== Just (Resolution.controller resolution)) . Game.damagedPlayer) gs)))
            in fmap Recipient.ToPlayer (filter reached (Maybe.maybeToList (latest >>= DamageEvent.dealtByController)))
-        ObjectRef.DamageSourcesThisTurn _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
+        ObjectRef.DamageSources _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.FromAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.AtGrant _ -> []
         ObjectRef.Specific _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)

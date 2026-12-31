@@ -264,7 +264,7 @@ notForSpells = mana (ManaProduction.OfType ManaType.Colorless) (Just (ManaRestri
 exileTop =
   Effect.MoveToZone
     MoveToZone.MkMoveToZone
-      { MoveToZone.ref = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top},
+      { MoveToZone.ref = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = Filter.And []},
         MoveToZone.zone = Zone.Exile,
         MoveToZone.riders = EntryRiders.defaultValue,
         MoveToZone.slot = Just exiled,

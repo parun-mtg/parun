@@ -112,7 +112,9 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
+import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageRewrite as DamageRewrite
+import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -138,6 +140,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
@@ -163,6 +166,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.KindsPut as KindsPut
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -237,6 +241,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Power as Power
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -279,6 +284,7 @@ import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
+import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.Subtype as Subtype
@@ -295,12 +301,14 @@ import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -512,6 +520,8 @@ entries =
                   LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Exile PlayerRelation.AnyPlayer)
                 }
         },
+    entry "an Employee enters under your control" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
+      Filter.And [Filter.HasSubtype Subtype.Employee, yours],
     entry "an Assassin crewed it this turn" . Asked . least 1 $
       recorded EventShape.TappedToPay [Filter.HasSubtype Subtype.Assassin, Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Crew) Nothing],
     entry "create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn" $
@@ -551,6 +561,14 @@ entries =
                 PlayerSacrifices.selection = CardSelection.ByChoice
               }
         ],
+    entry "destroy each permanent you don't control that has the same name as a permanent that dealt damage to you last turn" $
+      let dealers = slot "dealers"
+          toYou = SourceDealtDamage.MkSourceDealtDamage {SourceDealtDamage.kind = Nothing, SourceDealtDamage.recipients = Set.singleton (DamageRecipient.Player you)}
+          alike = Filter.Shares Trait.Name (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt dealers) SelfInclusion.IncludesCandidate (Filter.And []))
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.DamageSources DamageSources.MkDamageSources {DamageSources.dealt = toYou, DamageSources.by = Filter.IsInZone Zone.Battlefield, DamageSources.turn = WhichTurn.LastTurn}, BindObjects.slot = dealers, BindObjects.act = Nothing},
+              Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.EachMatching (Filter.And [Filter.Not yours, alike]), Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}
+            ],
     entry "each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells" $
       let nonartifact = Filter.Not (Filter.HasCardType CardType.Artifact)
        in Governed
@@ -755,6 +773,11 @@ entries =
       Filter.Or (fmap (\kind -> Filter.And [Filter.HasCardType kind, Filter.Not (Filter.Shares (Trait.CardType (Just (Set.singleton kind))) (Anchor.Bound Nothing (slot "thatSpell")))]) [CardType.Instant, CardType.Sorcery]),
     entry "one or more other cards are put into exile from anywhere" . Happens $
       TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.Not Filter.IsSource]), PutIntoZoneTrigger.batching = Batching.OneOrMore},
+    entry "put a 0/1 colorless Egg artifact creature token onto the battlefield" $
+      let egg = Predefined.face CardType.Artifact Subtype.Egg [] []
+          line = (Face.typeLine egg) {TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature]}
+          sized = egg {Face.typeLine = line, Face.power = Just (Power.MkPower (Quantity.Literal 0)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1))}
+       in Instructed [Effect.Create (created (Predefined.card Layout.Normal (sized :| [])))],
     entry "put any of those cards you didn't play into your graveyard" $
       Instructed [moving Zone.Graveyard (ObjectRef.InSlot (slot "exiled")) (Just Zone.Exile) LibraryPlacement.defaultValue],
     entry "put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order" $
@@ -790,6 +813,9 @@ entries =
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    after [exiled] "that card is still exiled" (Asked (least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.IsBound exiled, Count.aggregation = Aggregation.Members}))),
+    entry "that shares a card type with one of the discarded cards" . Described $
+      Filter.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt Target.becameSlot) SelfInclusion.IncludesCandidate (Filter.And [])),
     entry "that didn't attack or enter this turn" . Described . Filter.Not $
       Filter.Or
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing),
@@ -838,6 +864,8 @@ entries =
             Comparison.AtLeast
             (Quantity.Literal 1),
     -- CR 310.9e, with "each opponent" before it.
+    entry "they exile the top card of their library face down" $
+      Instructed [placing (top (PlayerRef.InSlot (slot "target")) (Quantity.Literal 1)) Zone.Exile Nothing EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}],
     entry "they protect" (Described (Filter.HeldBy Holder.Protector (ControllerRelation.Related PlayerRelation.Opponent))),
     entry "until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell" $
       Instructed
@@ -1557,7 +1585,7 @@ eachOf :: PlayerRef.PlayerRef -> ObjectRef.ObjectRef
 eachOf who = ObjectRef.Players (PlayersWho.MkPlayersWho who Nothing Nothing)
 
 top :: PlayerRef.PlayerRef -> Quantity.Quantity -> ObjectRef.ObjectRef
-top who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
+top who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = Filter.And []}
 
 -- | Damage by the source.
 dealing :: ObjectRef.ObjectRef -> Quantity.Quantity -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

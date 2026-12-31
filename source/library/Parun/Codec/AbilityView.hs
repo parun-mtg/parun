@@ -2,6 +2,7 @@
 
 module Parun.Codec.AbilityView where
 
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.StackedAbility as StackedAbility
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,4 +17,5 @@ codec =
   Fields.object $
     AbilityView.MkAbilityView
       <$> Fields.required "source" (Common.maybe ObjectId.codec) AbilityView.source
-      <*> Fields.required "ability" StackedAbility.codec AbilityView.ability
+      <*> Fields.defaulted "hiddenSource" Nothing (Common.maybe CardName.codec) AbilityView.hiddenSource
+      <*> Fields.required "ability" (Common.maybe StackedAbility.codec) AbilityView.ability
