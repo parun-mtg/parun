@@ -1122,7 +1122,7 @@ rolledNth n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {Roll
 
 shown :: TriggerCondition.TriggerCondition -> Maybe Integer
 shown c = case c of
-  TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just (toInteger n)
+  TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t, c == cameUp (toInteger n) -> Just (toInteger n)
   _ -> Nothing
 
 -- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".

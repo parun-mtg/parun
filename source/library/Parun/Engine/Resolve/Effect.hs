@@ -2012,6 +2012,11 @@ throwSettled runSubgame roll perDie = do
               (_, done) <- settledSlots closed Map.empty slots
               kept <- settling True roll perDie thrownFaces landed done
               recordRerolls (foldMap (\((_, _, _, pending), _) -> pending) kept)
+              -- Every roll of a rerolled die but its last
+              -- (as-luck-would-have-it-counts-both-rolls-of-a-rerolled-die).
+              Monad.when numbered . Foldable.for_ kept $ \((_, _, firsts, pending), _) ->
+                let landings = do (_, _, Right came, _) <- pending; pure came
+                 in Foldable.for_ (zipWith const (firsts <> landings) landings) (State.modify' . Event.recordEvent . uncurry (Common.replacedResult sides))
               let totals = fmap (\((total, _, _, _), _) -> total) kept
               -- CR 706.6 before the second step: an ignored roll is not offered
               -- for an adjustment.

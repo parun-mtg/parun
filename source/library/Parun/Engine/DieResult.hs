@@ -11,6 +11,7 @@ import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.Teams as Teams
@@ -36,6 +37,7 @@ answers teams you watched settled =
 answersPlanar :: Teams.Teams -> PlayerId.PlayerId -> RollTrigger.RollTrigger -> PlanarDieRolled.PlanarDieRolled -> Bool
 answersPlanar teams you watched rolled =
   RollTrigger.result watched == RolledNumber.Unread
+    && RollTrigger.reading watched == RollReading.FinalResult
     && Maybe.isJust (PlanarDieRolled.face rolled)
     && Maybe.isNothing (RollTrigger.sides watched)
     && Foldable.all (\n -> PlanarDieRolled.nth rolled == Just n) (RollTrigger.nth watched)

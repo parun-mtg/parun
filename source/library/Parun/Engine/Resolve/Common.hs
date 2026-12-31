@@ -4603,6 +4603,10 @@ rolledDice by results =
         CountedAct.cards = Seq.empty
       }
 
+-- | CR 706.2b: the natural result of a roll by `by` that a reroll replaced.
+replacedResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
+replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing}
+
 -- | CR 706.2: the natural result of one roll by `by` of a die with `sides`
 -- sides.
 naturalResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
