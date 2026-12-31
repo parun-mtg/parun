@@ -68,7 +68,7 @@ play page catalog levelRef channel link rejoin called seat seen placesRef matchR
         local banks request = do
           IORef.writeIORef decidingRef Nothing
           clocked seat banks
-          answered <- Browser.heeding page link news (Hotseat.exchange catalog page seatRef leave concede request)
+          answered <- Browser.heeding page link news (Hotseat.exchange catalog page Hotseat.unadvised seatRef leave concede request)
           at <- Clock.getMonotonicTime
           IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
           pure (Monad.join answered)

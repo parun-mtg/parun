@@ -1,0 +1,172 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Slimefoot, Thallid Transplant",
+      "oracleText": "Whenever a Swamp or Forest you control enters, draft a card from Slimefoot, Thallid Transplant's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Swamp"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Forest"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Deathbloom Thallid"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Deathbonnet Sprout"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fungal Plots"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Rhizome Lurcher"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Saproling Migration"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spore Crawler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sporecrown Thallid"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sporemound"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spore Swarm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Swarm Shambler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thallid Omnivore"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thallid Soothsayer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Verdant Embrace"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Verdant Force"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Yavimaya Sapherd"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Fungus"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

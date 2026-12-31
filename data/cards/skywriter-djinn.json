@@ -1,0 +1,211 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Skywriter Djinn",
+      "oracleText": "Flying\nDomain — When this creature enters, conjure a random card from Skywriter Djinn's spellbook into your hand. Then if you have fewer cards in hand than the number of basic land types among lands you control, repeat this process.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "RepeatIf",
+                        "value": {
+                          "condition": {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "LessThan",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      },
+                                      "zone": "Hand"
+                                    }
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Distinct",
+                                    "value": "BasicLandTypes"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Land"
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "AnyPlayer"
+                                      },
+                                      "zone": "Battlefield"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ifHolds": [],
+                          "process": [
+                            {
+                              "type": "Conjure",
+                              "value": {
+                                "cards": {
+                                  "type": "Reference",
+                                  "value": {
+                                    "filter": {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasName",
+                                          "value": "Befuddle"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Bury in Books"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Choking Tethers"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Contentious Plan"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Flood of Recollection"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Ghostform"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Hampering Snare"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Hard Evidence"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Keep Safe"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Majestic Metamorphosis"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "See the Truth"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Startle"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Stifle"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Suit Up"
+                                        },
+                                        {
+                                          "type": "HasName",
+                                          "value": "Teferi's Time Twist"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "destination": {
+                                  "type": "Hand"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Djinn"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -4671,7 +4671,7 @@ performDraw settle kind pid = do
           -- A draw step's draw handed to another player is no draw of that
           -- player's draw step (CR 504.1,
           -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json).
-          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth (kind == DrawKind.TurnBased pid))))
+          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth (kind == DrawKind.TurnBased pid) drawn)))
           -- CR 121.8: drawn while a spell is being cast or an ability
           -- activated, the card is kept face down and any reveal waits for
           -- `turnUpKeptDraws`.
