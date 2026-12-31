@@ -378,8 +378,16 @@ playing =
       afar = Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.ControllerIs Holder.CastFromPile])
       fromAfar = Filter.Not (Filter.And [Filter.EnteredThisTurn (EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Hand, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}), Filter.ControllerIs Holder.Owner])
       any_ = Filter.And []
+      -- "It" is whichever of the two was played.
+      whichever = Befalling.noting (\s -> s {Scope.called = [Text.pack "spell"]}) . Befalling.about [Trigger.castSpell]
    in Grammar.choice
-        [ fixed
+        [ whichever $
+            befalling
+              [("a player plays a land or casts a spell", TriggerCondition.AnyOf [played PlayerRelation.AnyPlayer Nothing any_, cast Nothing []])],
+          whichever $
+            fixed
+              [("you play a land or cast a spell", TriggerCondition.AnyOf [played PlayerRelation.You Nothing any_, cast Nothing [Subject.yours]])],
+          fixed
             [ ("you play a card exiled with " <> Reference.self, exiled PlayerRelation.You [Subject.yours]),
               ("you play a land or cast a spell from among cards exiled with " <> Reference.self, exiled PlayerRelation.You [Subject.yours]),
               ("you play a card with two or more card types", TriggerCondition.AnyOf [played PlayerRelation.You Nothing types, cast Nothing [Filter.IsCard, Subject.yours, types]]),
@@ -387,7 +395,6 @@ playing =
             ],
           befalling
             [ ("a player plays a card exiled with " <> Reference.self, exiled PlayerRelation.AnyPlayer []),
-              ("a player plays a land or casts a spell", TriggerCondition.AnyOf [played PlayerRelation.AnyPlayer Nothing any_, cast Nothing []]),
               ("an opponent plays a nonbasic land", played PlayerRelation.Opponent Nothing (Filter.Not (Filter.HasSupertype Supertype.Basic)))
             ]
         ]

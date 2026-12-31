@@ -242,6 +242,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.Distinct _ -> False
                 Aggregation.MostSharing _ -> False
                 Aggregation.DistinctNames -> False
+                Aggregation.OneOfEach _ -> False
           pids <- (if tallied || ref == PlayerRef.LostTheGame then historyPlayersFor else playersFor) viewOf context gs ref
           -- The predicate is baked per candidate (bakePerspective), where the
           -- board is.
@@ -263,6 +264,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.Distinct _ -> []
                 Aggregation.MostSharing _ -> []
                 Aggregation.DistinctNames -> []
+                Aggregation.OneOfEach _ -> []
               onePerSharers kind = Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
               folded how members = aggregate quantityOf (Filter.evaluatedView context) how (fmap ((,) Nothing . snd) members)
           pure
@@ -736,6 +738,28 @@ keep predicate context mv = case mv of
   Nothing -> Nothing
   Just v -> if Filter.matches context v predicate then Just v else Nothing
 
+-- The most of these sets that can each be given a member of its own no other is
+-- given: a maximum matching, grown by one augmenting path per set.
+oneOfEach :: (Ord a) => [Set.Set a] -> Int
+oneOfEach wanting =
+  let numbered = Map.fromList (zip [0 :: Int ..] wanting)
+      -- Seats `index`, moving the holder of a value it wants to another where
+      -- it must; the values tried so far come back either way.
+      seat (tried, held) index = tries (Set.toList (Map.findWithDefault Set.empty index numbered)) (tried, held)
+      tries values (tried, held) = case values of
+        [] -> (tried, Nothing)
+        value : rest
+          | Set.member value tried -> tries rest (tried, held)
+          | otherwise ->
+              let seen = Set.insert value tried
+               in case Map.lookup value held of
+                    Nothing -> (seen, Just (value, held))
+                    Just holder -> case seat (seen, held) holder of
+                      (_, Just (moved, reseated)) -> (seen, Just (value, Map.insert moved holder reseated))
+                      (further, Nothing) -> tries rest (further, held)
+      grow held index = maybe held (\(value, reseated) -> Map.insert value index reseated) (snd (seat (Set.empty, held) index))
+   in Map.size (Foldable.foldl' grow Map.empty (Map.keys numbered))
+
 -- An InHistory member has no object, only the view of a CR 608.2i snapshot, so
 -- Greatest and Total hand the reader both.
 --
@@ -811,6 +835,7 @@ aggregate quantityOf evaluated aggregation members =
                         then max without (1 + best (Set.union these used) others)
                         else without
            in toInteger (best Set.empty multiple)
+        Aggregation.OneOfEach subtypes -> toInteger (oneOfEach (fmap (Set.intersection subtypes . Filter.subtypes . snd) members))
         -- CR 107.2: a member whose quantity cannot be determined counts 0, and
         -- so does the maximum over an EMPTY matched set (Arni Brokenbrow's and
         -- In Search of Greatness' rulings, 2021-02-05;

@@ -191,6 +191,7 @@ stated =
     Grammar.only Restricting.barred,
     Lending.upcoming,
     Grammar.only Restricting.unblockable,
+    Restricting.unblockedPair,
     Grammar.only Restricting.undefending,
     Grammar.only Restricting.harmless,
     Offer.offered,
@@ -305,6 +306,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
@@ -967,6 +969,13 @@ itemised literal g =
                   3 -> 8
                   4 -> 6
                   _ -> 1
-            ts <- traverse (take few . List.sortOn Text.length . ListUtils.nubOrd . take 1024 . fmap fst . Grammar.render g s) items
+                some ts = take few (List.sortOn Text.length (ListUtils.nubOrd (take 1024 ts)))
+                -- The one the text wanted has, if any, for which the rest need not
+                -- be worked out.
+                said ts = case Scope.wanted s >>= \text -> Foldable.find (itemIn text) ts of
+                  Just t -> [t]
+                  Nothing -> some ts
+                itemIn text t = let item = Text.toLower (bullet <> t) in Text.isSuffixOf item text || Text.isInfixOf (item <> Text.pack " " <> bullet) text
+            ts <- traverse (said . fmap fst . Grammar.render g s) items
             pure (Text.unwords (fmap (bullet <>) ts), s)
         }

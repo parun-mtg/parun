@@ -1,0 +1,321 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        }
+      ],
+      "name": "Auspicious Aquarium",
+      "oracleText": "Each creature you control that's a Clamfolk, Crab, Crocodile, Fish, Homarid, Jellyfish, Kraken, Leviathan, Lobster, Merfolk, Nautilus, Octopus, Otter, Oyster, Seal, Serpent, Shark, Shrimp, Sponge, Squid, Starfish, Trilobite, Turtle, Walrus, or Whale gets +2/+2.\nAt the beginning of your upkeep, if you control twelve different creatures from the above list and don't control a Brushwagg, you win the game.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
+                },
+                {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Clamfolk"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Crab"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Crocodile"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Fish"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Homarid"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Jellyfish"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Kraken"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Leviathan"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Lobster"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Merfolk"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Nautilus"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Octopus"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Otter"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Oyster"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Seal"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Serpent"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Shark"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Shrimp"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Sponge"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Squid"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Starfish"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Trilobite"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Turtle"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Walrus"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Whale"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "ModifyPowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 2
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 2
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "intervening": {
+            "type": "All",
+            "value": [
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "Count",
+                    "value": {
+                      "aggregation": {
+                        "type": "OneOfEach",
+                        "value": [
+                          "Clamfolk",
+                          "Crab",
+                          "Crocodile",
+                          "Fish",
+                          "Homarid",
+                          "Jellyfish",
+                          "Kraken",
+                          "Leviathan",
+                          "Lobster",
+                          "Merfolk",
+                          "Nautilus",
+                          "Octopus",
+                          "Otter",
+                          "Oyster",
+                          "Seal",
+                          "Serpent",
+                          "Shark",
+                          "Shrimp",
+                          "Sponge",
+                          "Squid",
+                          "Starfish",
+                          "Trilobite",
+                          "Turtle",
+                          "Walrus",
+                          "Whale"
+                        ]
+                      },
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
+                          }
+                        ]
+                      },
+                      "scope": {
+                        "type": "InZone",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "zone": "Battlefield"
+                        }
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 12
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "Exactly",
+                  "measured": {
+                    "type": "Count",
+                    "value": {
+                      "aggregation": {
+                        "type": "Members"
+                      },
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasSubtype",
+                            "value": "Brushwagg"
+                          },
+                          {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
+                          }
+                        ]
+                      },
+                      "scope": {
+                        "type": "InZone",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "zone": "Battlefield"
+                        }
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "WinGame",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}
