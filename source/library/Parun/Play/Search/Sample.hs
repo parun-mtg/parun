@@ -28,6 +28,7 @@ import qualified Parun.Play.Generator as Generator
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator.Type
@@ -203,11 +204,21 @@ posterior meta shown =
    in Maybe.fromMaybe evenly (Foldable.asum [normalised (fmap (\(share, deck) -> (toRational share * likelihood deck, deck)) meta), normalised (fmap (Bifunctor.first toRational) meta)])
 
 -- | CR 400.2: the objects in `owner`'s hand and library `viewer` may not see,
--- in hand-then-library order.
+-- in hand-then-library order, then `owner`'s cards face down on the stack, on
+-- the battlefield (CR 708.5) and in exile (CR 406.3) it may not look at.
+--
+-- Dealing a secret choice, or a face-down conspiracy, anew is not implemented
+-- (#16604): each keeps what it is.
 hidden :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 hidden viewer gs owner =
   let unseeable oid = Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible
-   in filter unseeable (Foldable.toList (Map.findWithDefault mempty owner (GameState.hand gs)) <> Foldable.toList (Map.findWithDefault mempty owner (GameState.library gs)))
+      faceDown = do
+        (oid, object) <- Map.toList (GameState.objects gs)
+        Monad.guard (Object.exiledFaceDown object || Facing.isFaceDown (Object.facing object))
+        Monad.guard (Object.owner object == owner && Maybe.isJust (printingOf object gs))
+        Monad.guard (Foldable.elem (Engine.Game.zoneOf oid gs) (fmap Just [Zone.Stack, Zone.Battlefield, Zone.Exile]))
+        pure oid
+   in filter unseeable (Foldable.toList (Map.findWithDefault mempty owner (GameState.hand gs)) <> Foldable.toList (Map.findWithDefault mempty owner (GameState.library gs)) <> faceDown)
 
 -- | The 'hidden' objects of `owner`'s that `viewer` does not remember, which
 -- a world deals anew.

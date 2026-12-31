@@ -13,6 +13,7 @@ import qualified Parun.Codec.Entrant as Entrant
 import qualified Parun.Codec.Format as Format
 import qualified Parun.Codec.GameSettings as GameSettings
 import qualified Parun.Codec.Label as Label
+import qualified Parun.Codec.Misplay as Misplay
 import qualified Parun.Codec.Timed as Timed
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -36,6 +37,7 @@ fields =
     <*> startFields
     <*> Fields.defaulted "timeline" Seq.empty (Common.seq Timed.codec) Scenario.timeline
     <*> Fields.defaulted "final" Seq.empty (Common.seq Check.codec) Scenario.final
+    <*> Fields.defaulted "misplay" Nothing (Common.maybe Misplay.codec) Scenario.misplay
 
 -- | A board under "board", or the decks of a new game under "game"; exactly
 -- one. A game's format, if any, is under "format", the other options it was

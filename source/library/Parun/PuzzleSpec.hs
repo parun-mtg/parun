@@ -91,7 +91,7 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     puzzle <- decoded s attackFirst
     cards <- traverse (S.cardOf s registry) ["Goblin Piker", "Mountain"]
     let options = PlayOptions.none {PlayOptions.goldfish = Set.fromList [1, 2]}
-        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
+        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
     stopped <- ended (Just (Goal.WinBy 1))
     survived <- ended (Just (Goal.SurviveTo 3))
     onward <- ended Nothing

@@ -240,12 +240,23 @@ play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions 
 play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
-  (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) (pure options) prior registry settings decks seed
+  (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) prior registry settings decks seed
   Foldable.for_ (PlayOptions.save options) (\x -> save x recorded)
   case outcome of
     Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
     Left reason -> TextIO.hPutStrLn IO.stderr (Text.pack "Stopped: " <> reason <> Text.pack ".")
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
+
+-- | What a game under way keeps, read as it stands: for the observers it is
+-- given to.
+data Underway = MkUnderway
+  { -- | What each seat remembers of the cards it has seen (Sample.remembering).
+    memoriesNow :: IO (Map.Map PlayerId.PlayerId Sample.Memory),
+    -- | The scenario the game so far replays as.
+    soFar :: IO Scenario.Scenario,
+    -- | What it calls each seat.
+    labelled :: Map.Map PlayerId.PlayerId Label.Label
+  }
 
 -- | A game played with `client` among the decks, seat 1's first, who plays
 -- first told through `report` and logged, under `settings`' options and
@@ -257,10 +268,11 @@ play send options prior registry settings decks = do
 -- comes back. Each bot seat deals what it cannot see by `prior`, and its answer
 -- is taken from `stored` while it has one, and otherwise given to `kept`
 -- ('answerer'), its search waiting on `breathe` at each step and timed by
--- 'timed' at the think limit. `watchers` see every prompt too. `playing` reads
+-- 'timed' at the think limit. `watchers` see every prompt too, each answer once
+-- it is recorded. `playing` reads
 -- the options as they stand, whose bots alone may change during the game
 -- ('answerer').
-game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> (Underway -> [Observer.Observer (Game.Play IO)]) -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
 game report client send stored kept watchers breathe playing prior registry settings decks seed = do
   options <- playing
   let reference :: Registry.Registry IO
@@ -282,7 +294,7 @@ game report client send stored kept watchers breathe playing prior registry sett
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
-      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Sample.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
+      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Sample.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers MkUnderway {memoriesNow = IORef.readIORef memories, soFar = record matchup <$> IORef.readIORef entries, labelled = labels count}
           interrupted e@(Exception.ExceptionWithContext _ inner) = case inner of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
             _ -> Exception.rethrowIO e
@@ -302,15 +314,17 @@ game report client send stored kept watchers breathe playing prior registry sett
 -- before the stop, the game running out of steps first, or a concession
 -- that decides it (Conceded.MkConceded). It stops too once `goal`, if any, is
 -- met or failed (Puzzle.judge), the result Nothing if the game had none.
-branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> Maybe Goal.Goal -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Maybe Result.Result, GameState.GameState))
+branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> (Underway -> [Observer.Observer (Game.Play IO)]) -> IO () -> IO PlayOptions.PlayOptions -> Sample.Prior -> Registry.Registry Identity.Identity -> Maybe Goal.Goal -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Maybe Result.Result, GameState.GameState))
 branch send stored kept watchers breathe playing prior registry goal scenario at seed = do
   options <- playing
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   memories <- IORef.newIORef Map.empty
   aims <- IORef.newIORef Map.empty
-  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
-      observers = Sample.remembering (IORef.modifyIORef' memories) : watchers
+  entries <- IORef.newIORef Seq.empty
+  let called = Map.fromList (zip (fmap PlayerId.MkPlayerId [0 ..]) (Scenario.Runner.seatsOf scenario))
+      seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) [1 .. Natural.length called])
+      observers = [Record.recording called (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Sample.remembering (IORef.modifyIORef' memories)] <> watchers MkUnderway {memoriesNow = IORef.readIORef memories, soFar = (\played -> scenario {Scenario.timeline = Seq.take (Natural.toIntSaturating stop) (Scenario.timeline scenario) <> played, Scenario.final = Seq.empty}) <$> IORef.readIORef entries, labelled = called}
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
       decided gs = Maybe.isJust (goal >>= \x -> Puzzle.judge x Puzzle.solver gs)

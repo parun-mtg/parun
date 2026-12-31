@@ -56,6 +56,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
@@ -90,6 +92,19 @@ spec s registry =
             Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) gs)
             Spec.assertEqWith s "the opponent's unseen cards, as a whole" (List.sort (sources world (Sample.unseen Sample.blank viewer gs S.bob))) (List.sort (sources gs (Sample.unseen Sample.blank viewer gs S.bob)))
           Spec.assertBool s (Foldable.any (\world -> handOf world S.bob /= handOf gs S.bob) worlds) "some world deals the opponent another hand"
+
+        Spec.it s "CR 708.5 / 406.3 an opponent's face-down permanent, and their card exiled face down, look the same in a sampled world and are dealt anew" $ do
+          (gs, _) <- decision s registry
+          courser <- S.printingOf s registry "Centaur Courser"
+          let (onField, g1) = S.addPermanent courser S.bob gs
+              (exiled, g2) = S.addObjectIn Zone.Exile courser S.bob g1
+              turned = g2 {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) onField (Map.adjust (\o -> o {Object.exiledFaceDown = True}) exiled (GameState.objects g2))}
+          worlds <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Sample.sample Sample.known Sample.blank viewer turned) (S.seeded n))) [1 .. 8 :: Word.Word32]
+          Foldable.for_ worlds $ \world ->
+            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) turned)
+          Foldable.for_ [("the permanent", onField), ("the exiled card", exiled)] $ \(what, oid) ->
+            Spec.assertBool s (Foldable.any (\world -> printingsOf world [oid] /= [courser]) worlds) (what <> " is another card in some world")
+          Spec.assertEqWith s "each its own to the player who controls it" (List.intersect [onField, exiled] (Sample.hidden S.bob turned S.bob)) [exiled]
 
         Spec.it s "a meta's posterior moves to the deck playing a card the opponent showed, once they show it" $ do
           (bear, meta) <- bearsOrCoursers s registry
