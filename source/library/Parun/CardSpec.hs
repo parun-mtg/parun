@@ -5248,7 +5248,7 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
   DamageRewrite.PreventHalf _ -> []
-  DamageRewrite.PreventUpTo _ quantity -> quantityFilters quantity
+  DamageRewrite.PreventUpTo _ _ quantity -> quantityFilters quantity
   DamageRewrite.Scale scaling -> scalingFilters scaling
   -- CR 614.1a's instead-effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects

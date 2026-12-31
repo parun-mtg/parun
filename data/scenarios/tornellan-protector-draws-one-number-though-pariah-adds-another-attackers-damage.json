@@ -1,0 +1,21 @@
+{
+  "board": {
+    "active": "bob",
+    "step": "Upkeep",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Tornellan Protector", "label": "protector", "ready": true}, {"card": "Hill Giant", "label": "giant", "ready": true}, {"card": "Pariah", "attached": "giant"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "a", "ready": true}, {"card": "Grizzly Bears", "label": "b", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 510.2, 700.1: the targeted Hill Giant blocks one of two attackers and Pariah gives it the other's damage at the same time, so Tornellan Protector prevents one X of the 4",
+  "note": "Randomness answers 3, once: 1 damage is dealt. A number spanning one source alone would prevent it all.",
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": {"Activate": {"object": "$protector", "targets": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$a", "$b"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$giant": ["$a"]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "do": {"Answer": {"prompt": "RandomNumber", "with": 3}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"Answer": {"prompt": "AllocateDamage", "with": [2, 1]}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 20}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "bob", "check": {"Damage": {"object": "$giant", "damage": 1}}}
+  ]
+}

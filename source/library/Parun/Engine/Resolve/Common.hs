@@ -2024,13 +2024,13 @@ liveClass resolution gs =
   Filter.bakeRelations (\relation -> filter (PlayerRelation.holds (Game.teams gs) relation (Resolution.controller resolution)) (Game.stillPlaying gs))
     . storedClass resolution gs
 
--- CR 601.2c / 615.12: a stored CR 615.12 or CR 614.17 prohibition whose
--- DamagePattern.boundRecipient names a SLOT gets the recipient that slot named,
--- written into DamagePattern.whichRecipient, which every reader of the pattern
--- asks about.
+-- CR 601.2c / 615.12: a stored damage row, or CR 615.12 or CR 614.17
+-- prohibition, whose DamagePattern.boundRecipient names a SLOT gets the
+-- recipient that slot named, written into DamagePattern.whichRecipient, which
+-- every reader of the pattern asks about.
 --
 -- ONE PATTERN PER RECIPIENT, and an EMPTY answer where the slot named nobody
--- (CR 608.2b), which stores no continuous effect at all.
+-- (CR 608.2b), which stores no effect at all.
 bakeDamagePatternRecipient :: Resolution.Resolution -> GameState.GameState -> DamagePattern.DamagePattern -> [DamagePattern.DamagePattern]
 bakeDamagePatternRecipient resolution gs pattern_ = case DamagePattern.boundRecipient pattern_ of
   Nothing -> [pattern_]
@@ -2038,6 +2038,13 @@ bakeDamagePatternRecipient resolution gs pattern_ = case DamagePattern.boundReci
     fmap
       (\recipient -> pattern_ {DamagePattern.whichRecipient = Just recipient, DamagePattern.boundRecipient = Nothing})
       (Maybe.mapMaybe (Damage.watchedRecipient gs) (objectRefRecipients resolution gs (ObjectRef.InSlot slot)))
+
+-- `bakeDamagePatternRecipient` over a floating replacement row, which only a
+-- damage row's pattern gives a recipient to bake.
+bakeRowRecipient :: Resolution.Resolution -> GameState.GameState -> ReplacementEffect.ReplacementEffect card ability effect -> [ReplacementEffect.ReplacementEffect card ability effect]
+bakeRowRecipient resolution gs re = case re of
+  ReplacementEffect.DamageR r -> fmap (\pattern_ -> ReplacementEffect.DamageR r {DamageR.matching = pattern_}) (bakeDamagePatternRecipient resolution gs (DamageR.matching r))
+  _ -> [re]
 
 -- CR 609.7a: choose the SOURCE a prevention or redirection effect names, and
 -- answer the pair installDamageRow bakes. Nothing both for a row naming no
@@ -2146,7 +2153,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> []
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
-  DamageRewrite.PreventUpTo _ _ -> []
+  DamageRewrite.PreventUpTo {} -> []
   DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   -- The nested effects name objects through SLOTS, which replacementRowSlots

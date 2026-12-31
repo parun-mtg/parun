@@ -87,7 +87,7 @@ resolveDamage allowances spent earlier de =
 resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
 resolveDamageBatch events = do
   before <- State.get
-  (dealt, (prevented, _, insteads)) <- settleThreads Nothing mempty [] (fmap (\de -> (de, Set.empty)) events)
+  (dealt, (prevented, _, insteads, _)) <- settleThreads Nothing mempty [] (fmap (\de -> (de, Set.empty)) events)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored gs) <> Seq.fromList (Replacement.joinInsteads insteads)}})
   Replacement.spendPrevented prevented
   Foldable.for_ (Replacement.shieldsApplied prevented) $ \oid -> do
@@ -112,10 +112,14 @@ resolveDamageBatch events = do
 -- (cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first
 -- and its control)
 --
+-- Each random ceiling the threads meet is drawn first, a division reading it
+-- (Replacement.drawCeilings).
+--
 -- `done` is the damage earlier rounds settled. Once nothing waits, what of it a
 -- countdown still has points for settles again (`reopened`).
 settleThreads :: Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
-settleThreads named earlier done threads = do
+settleThreads named earlier0 done threads = do
+  earlier <- Replacement.drawCeilings earlier0 threads
   gs0 <- State.gets Game.eventBoard
   chosen <- case named of
     Just order -> pure (Just order)
