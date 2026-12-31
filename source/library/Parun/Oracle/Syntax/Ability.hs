@@ -371,7 +371,7 @@ unqualified =
       Grammar.embed
         (\(c, r) -> Joined [Additional c, Costing r])
         (\a -> case a of Joined [Additional c, Costing r] -> Just (c, r); _ -> Nothing)
-        (Grammar.both (Grammar.after (Reference.noting (\c -> case c of Cost.Paid cs -> Cost.numbered_ cs; _ -> id) (Grammar.admitting (\_ c -> case c of Cost.Paid _ -> True; _ -> False) Cost.additional)) ". ") (Grammar.after Pricing.own ".")),
+        (Grammar.both (Grammar.after (Reference.noting (\c -> case c of Cost.Paid cs -> Cost.numbered_ cs . Cost.removals cs; _ -> id) (Grammar.admitting (\_ c -> case c of Cost.Paid _ -> True; _ -> False) Cost.additional)) ". ") (Grammar.after Pricing.own ".")),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
       own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,

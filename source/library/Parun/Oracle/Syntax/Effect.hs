@@ -305,7 +305,7 @@ commands mood =
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,
-    Grammar.only Conjuring.placed,
+    Grammar.only (Return.garbed Conjuring.placed),
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
@@ -328,7 +328,7 @@ commands mood =
     Offer.raided,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
-    Grammar.only (Counters.numbered Counters.uncounting),
+    Counters.uncounted,
     Grammar.only (Counters.numbered Counters.clearing),
     Grammar.only (Counters.numbered Counters.sundry),
     Grammar.only Counters.moving,
@@ -358,6 +358,7 @@ commands mood =
     Grammar.only Mana.hued,
     KeywordAction.repeated,
     Conjuring.heists,
+    Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider
   ]
 
@@ -594,7 +595,7 @@ permitted =
 -- 'Payment.gated' reads.
 accepted :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 accepted place =
-  let whole = Sentence.two optional (Conditional.following place branching)
+  let whole = Sentence.two (Grammar.choice [optional, Counters.exacting]) (Conditional.following place branching)
       gated = Payment.gated branching
    in whole {Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse whole s t}
 

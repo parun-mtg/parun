@@ -617,9 +617,9 @@ noteWouldDraw :: PlayerId.PlayerId -> DrawKind.DrawKind -> GameState.GameState -
 noteWouldDraw pid kind g = g {GameState.turn = (GameState.turn g) {TurnRegisters.wouldDraw = Set.insert (pid, kind) (TurnRegisters.wouldDraw (GameState.turn g))}}
 
 -- Nothing departed, so `departed` is the arrival's own id and `from` is `zone`
--- itself. Harmless: from == to in a shared zone fails every departure test (CR
--- 603.6c) and every trigger naming an origin, and neither a token (CR 111.2) nor
--- a card conjured or brought in from outside the game (CR 400.11b) has a
+-- itself. Harmless: that fails every departure test (CR 603.6c,
+-- Game.leftOrigin) and every trigger naming an origin, and neither a token (CR
+-- 111.2) nor a card conjured or brought in from outside the game (CR 400.11b) has a
 -- `lastKnown` entry to find.
 recordMintedArrival :: Bool -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game ()
 recordMintedArrival fromNothing zone newId = do
@@ -634,15 +634,15 @@ recordMintedArrival fromNothing zone newId = do
   -- Moved.sightLeaving is read by no look-back here: none reaches a battlefield
   -- destination, and every battlefield-bound redirect in data/cards/ exiles, a
   -- public zone, so the public origin answers.
-  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.sightLeaving = Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then putter else Nothing, Moved.enteredTransformed = Game.entersTransformed (Object.face =<< Game.lookupObject newId placed) newId placed, Moved.fromNothing = fromNothing})))
+  State.modify' (recordEvent (GameEvent.Moved ((Moved.moved (ZoneChange.MkZoneChange newId newId zone zone) snapshot) {Moved.sightLeaving = if Game.isHiddenZone zone then Sight.Unseen else Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshotFrom cands newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = if zone == Zone.Battlefield then putter else Nothing, Moved.enteredTransformed = Game.entersTransformed (Object.face =<< Game.lookupObject newId placed) newId placed, Moved.fromNothing = fromNothing})))
 
 -- CR 406.2: cards minted straight into `zone`, put there as one event where it
--- is exile. No other zone's arrival is logged:
+-- is exile or a hand. No other zone's arrival is logged:
 -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
 -- (cr-406-2-a-card-conjured-into-exile-was-put-into-exile-but-not-from-anywhere,
 -- cr-406-2-ennis-grows-for-a-card-exiled-from-outside-the-game)
-recordExiled :: Bool -> Zone.Zone -> [ObjectId.ObjectId] -> Game.Type.Game ()
-recordExiled fromNothing zone minted = Monad.when (zone == Zone.Exile) (simultaneously (Foldable.traverse_ (recordMintedArrival fromNothing zone) minted))
+recordPlaced :: Bool -> Zone.Zone -> [ObjectId.ObjectId] -> Game.Type.Game ()
+recordPlaced fromNothing zone minted = Monad.when (zone == Zone.Exile || zone == Zone.Hand) (simultaneously (Foldable.traverse_ (recordMintedArrival fromNothing zone) minted))
 
 -- CR 121.2d / 805.6a: run `act` for each of these players, each about to
 -- perform their draws, in inActiveTeamOrder's order:

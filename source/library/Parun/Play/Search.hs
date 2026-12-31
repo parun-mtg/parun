@@ -71,7 +71,7 @@ import qualified Parun.Types.Zone as Zone
 -- Past its own mana sources and pool, and what a rule of thumb reads
 -- (Parun.Play.Tactics), it reads the whole game only through 'Sample.sample',
 -- which deals every card its seat cannot see and does not remember
--- (`recalled`), and the opponents' plays (`watched`) only through
+-- (`recalled`) and every secret choice it was not told, and the opponents' plays (`watched`) only through
 -- 'plausibility'. Each prompt a playout answers waits on `breathe` first,
 -- letting the caller's other work run, and each searched decision stops once
 -- `clock` runs out.

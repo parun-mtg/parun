@@ -16,7 +16,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
-import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -189,14 +188,15 @@ heeding texts g =
   let outside pieces = case pieces of
         before : _ : rest -> before : outside rest
         _ -> pieces
-      -- Inside a quotation the marks are apostrophes, the last of which closes.
-      pieces_ s t = case Text.Extra.breakOn (Text.pack " '") t of
-        (before, inner) | Scope.quoted s && not (Text.null inner) -> [before, Text.takeWhileEnd (/= '\'') inner]
-        _ -> outside (Text.splitOn (Text.pack "\"") t)
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (pieces_ s (Text.toLower t))) (texts s)
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
    in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+
+-- | Text in lower case with what a quotation inside another calls its holder, "this
+-- token", as the text read has it, "~".
+unnamed :: Text.Text -> Text.Text
+unnamed t = Foldable.foldl' (\text noun -> Text.replace (Text.pack ("this " <> noun)) (Text.pack self) text) t ["token", "emblem", "creature", "planeswalker", "land", "artifact", "enchantment", "permanent"]
 
 -- | Words after which the scope is changed as given.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
@@ -368,6 +368,12 @@ anaphor number literal =
 -- | A slot's object has been spoken of.
 reading :: SlotName.SlotName -> Scope.Scope -> Scope.Scope
 reading slot s = s {Scope.unread = Set.delete slot (Scope.unread s)}
+
+-- | "Each of those Vampires", several objects by what they were described as.
+eachOfThose :: Grammar SlotName.SlotName
+eachOfThose =
+  let named s = Grammar.choice (fmap (\w -> pronouns ("each of those " <> Text.unpack w <> "s")) (filter (/= Text.pack "creature") (Scope.called s)))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each of those "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
 
 -- | "Those tokens", where tokens were named last.
 thoseTokens :: Grammar SlotName.SlotName
@@ -950,19 +956,54 @@ targetDamaged =
               ]
           )
 
--- | "Target permanent or suspended card" (CR 702.62b), "target permanent with a
--- time counter on it or suspended card".
+-- | A suspended card (CR 702.62b), or one you own.
+suspended, suspendedOfYours :: Noun.Conjunct
+suspended = Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]
+suspendedOfYours = Filter.And [Filter.IsInZone Zone.Exile, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), Filter.HasKeywordFamily KeywordFamily.Suspend, timed]
+
+-- | With a time counter on it.
+timed :: Noun.Conjunct
+timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
+
+-- | "Target permanent or suspended card", "target permanent you control or
+-- suspended card you own".
 targetPermanentOrSuspended :: Grammar SlotName.SlotName
 targetPermanentOrSuspended =
-  let timed = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.Time
-      suspended = Filter.And [Filter.IsInZone Zone.Exile, Filter.HasKeywordFamily KeywordFamily.Suspend, timed]
-      slot f = TargetSlot.required (Pool.PermanentsAnd PermanentPartner.ExiledCards) (Just (Filter.Or [f, suspended]))
-      there = Filter.IsInZone Zone.Battlefield
-   in naming Oracle.Filter.Singular (announced (Grammar.choice [Grammar.exactly "target permanent or suspended card" (slot there), Grammar.exactly "target permanent with a time counter on it or suspended card" (slot (Filter.And [there, timed]))]))
+  let slot fs f = TargetSlot.required (Pool.PermanentsAnd PermanentPartner.ExiledCards) (Just (Filter.Or [Noun.conjunction (Filter.IsInZone Zone.Battlefield : fs), f]))
+   in naming Oracle.Filter.Singular . announced $
+        Grammar.choice
+          [ Grammar.exactly "target permanent or suspended card" (slot [] suspended),
+            Grammar.exactly "target permanent with a time counter on it or suspended card" (slot [timed] suspended),
+            Grammar.exactly "target nonland permanent or suspended card" (slot [Filter.Not (Filter.HasCardType CardType.Land)] suspended),
+            Grammar.exactly "target permanent you control or suspended card you own" (slot [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] suspendedOfYours)
+          ]
+
+-- | "Each suspended card you own", "each permanent and each suspended card".
+eachSuspended :: Grammar ObjectRef.ObjectRef
+eachSuspended =
+  let cards = Grammar.embed ObjectRef.EachCard (\r -> case r of ObjectRef.EachCard f -> Just f; _ -> Nothing) (Grammar.spelled [(Text.pack "each suspended card you own", suspendedOfYours), (Text.pack "each suspended card", suspended)])
+      joined =
+        Grammar.partial
+          (\(a, b) -> Just (ObjectRef.AllOf (a :| [b])))
+          (\r -> case r of ObjectRef.AllOf (a :| [b]) -> Just (a, b); _ -> Nothing)
+          (Grammar.both (every "each " Oracle.Filter.Singular) (Grammar.before " and " cards))
+   in Grammar.mentioning "each suspended card" . forgetting $ Grammar.choice [cards, joined]
 
 -- | "Target permanent or player".
 targetPermanentOrPlayer :: Grammar SlotName.SlotName
 targetPermanentOrPlayer = announced (Grammar.exactly "target permanent or player" (TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing))
+
+-- | "Another target permanent or opponent", "up to one target permanent or
+-- opponent".
+targetPermanentOrOpponent :: Grammar SlotName.SlotName
+targetPermanentOrOpponent =
+  let either_ = Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.Not (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer))]
+      slot f = TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) (Just f)
+   in announced $
+        Grammar.choice
+          [ Grammar.exactly "another target permanent or opponent" (slot (Filter.And [Filter.Not Filter.IsSource, either_])),
+            Grammar.exactly "up to one target permanent or opponent" (slot either_) {TargetSlot.count = SlotCount.Printed (TargetCount.upTo 1)}
+          ]
 
 -- | "For each opponent, tap up to one target creature that player controls", or
 -- "for each player, ...": the slots the words announce once for each of them (CR
@@ -1158,7 +1199,7 @@ bearer =
   Grammar.choice
     [ jointly,
       namesakes,
-      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", Scope.rarely (pronouns "each of those creatures"), targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", Scope.rarely (pronouns "each of those creatures"), Scope.rarely eachOfThose, targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       gathered ["each of them", "each of those creatures"],
       hosting,
       tenant (ObjectRef.EachMatching Filter.IsHostOfSource),

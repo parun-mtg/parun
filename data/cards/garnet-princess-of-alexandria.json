@@ -79,7 +79,7 @@
                               ]
                             }
                           },
-                          "slot": "sagas"
+                          "slot": "chosen"
                         }
                       },
                       {
@@ -94,17 +94,11 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "sagas"
-                          }
+                            "value": "chosen"
+                          },
+                          "tally": "removed"
                         }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "PutCounters",
                         "value": {
@@ -112,8 +106,8 @@
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
-                            "type": "BoundCount",
-                            "value": "sagas"
+                            "type": "InSlot",
+                            "value": "removed"
                           },
                           "ref": {
                             "type": "InSlot",
@@ -122,11 +116,8 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "optionality": {
+                      "type": "Optional"
                     }
                   }
                 ]

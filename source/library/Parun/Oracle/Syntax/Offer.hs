@@ -303,8 +303,8 @@ banished zone duration what =
               }
       }
 
--- | "You may cast target artifact card from your graveyard this turn" (CR
--- 611.2a), and what becomes of the spell.
+-- | "You may cast target artifact card from your graveyard this turn", or "it",
+-- the source (CR 611.2a), and what becomes of the spell.
 lent :: Grammar [Effect]
 lent =
   let make ((verb, (chosen_, free)), away) =
@@ -316,7 +316,8 @@ lent =
         Effect.GrantPlayFromExile g : rest | ObjectRef.InSlot chosen_ <- GrantPlayFromExile.ref g -> Monad.mfilter ((== es) . make) (Just ((GrantPlayFromExile.verb g, (chosen_, Maybe.isJust (GrantPlayFromExile.alternativeCost g))), not (Foldable.null rest)))
         _ -> Nothing
       verbs = Grammar.choice [Grammar.exactly "cast " PermissionVerb.Cast, Grammar.exactly "play " PermissionVerb.Play]
-      told = Grammar.both verbs (Grammar.both cardInGraveyard (Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]))
+      itself = Grammar.after (Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it")) " from your graveyard"
+      told = Grammar.both verbs (Grammar.both (Grammar.choice [cardInGraveyard, itself]) (Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]))
    in Reference.forgetting . Grammar.partial (Just . make) match $
         Grammar.both (Grammar.choice [Grammar.before "you may " (Grammar.after told " this turn"), Grammar.before "until end of turn, you may " told]) instead
 

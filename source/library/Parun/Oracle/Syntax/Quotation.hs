@@ -16,7 +16,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
@@ -112,8 +111,6 @@ quotation costed payload =
         Just (said, c) | Foldable.elem c (".," :: String) -> (said, Text.singleton c)
         Just (said, '\'') | Just more <- Text.stripSuffix stop said -> (more <> inner, stop)
         _ -> (body, Text.empty)
-      -- What a quotation inside it calls its holder, as the text wanted has it.
-      called t = if Text.isInfixOf inner t then Normalise.nounReferences t else t
       -- A way to word it, and that of the text wanted alone if it is one: the
       -- words around it are tried with each.
       worded s a =
@@ -124,9 +121,9 @@ quotation costed payload =
               foldMap pure (Text.stripSuffix stop t)
             -- Those that are a quotation of the text.
             quoting text = do
-              each <- quoted_ s (Text.toLower text)
+              each <- marked s (Text.toLower text)
               let (body, _) = closed each
-              take 1 . filter ((== body) . called . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
+              take 1 . filter ((== body) . Reference.unnamed . Text.toLower) $ ways (within s) {Scope.wanted = body <$ Scope.wanted s, Scope.aimed = body <$ Scope.aimed s}
          in case (Scope.aimed s, foldMap quoting (Scope.wanted s)) of
               (Just text, _) -> quoting text
               (Nothing, body : _) -> [body]
@@ -134,12 +131,14 @@ quotation costed payload =
               -- wordings otherwise being tried with all those around it.
               _ | Scope.quoted s && Maybe.isNothing (Scope.wanted s) && Foldable.any triggers a -> take 1 (ways (within s))
               _ -> ways (within s)
-      -- What is between marks, an inner one that opens after a space.
-      quoted_ s text =
-        let opening = if Scope.quoted s then Text.cons ' ' inner else markIn s
-            inside = Text.drop (Text.length opening) (snd (Text.Extra.breakOn opening text))
-            closings = filter (not . Text.null . snd) (ends s inside)
-         in fmap fst closings <> foldMap (\(_, end) -> quoted_ s (Text.drop 1 end)) (take 1 closings)
+      -- What is between marks: those of an inner quotation open after a space, and
+      -- close as `ends` says.
+      marked s text
+        | Scope.quoted s = Text.Extra.breakOnAll (' ' :| "'") text >>= fmap fst . ends s . Text.drop 2 . snd
+        | otherwise = quoted_ (Text.splitOn (markIn s) text)
+      quoted_ pieces = case pieces of
+        _ : inside : rest -> inside : quoted_ rest
+        _ -> []
       -- An apostrophe is no closing mark: a letter follows it.
       ends s t = filter (maybe True (not . Char.isAlphaNum . fst) . Text.uncons . Text.drop 1 . snd) (if Scope.quoted s then Text.Extra.breakOnAll ('\'' :| "") t else [Text.Extra.breakOn (markIn s) t])
    in Grammar.MkGrammar
@@ -370,7 +369,7 @@ restrictions =
         [ Grammar.exactly "" [],
           Grammar.before " Activate only " (Grammar.after (Grammar.chunked (Grammar.word " and only ") one) "."),
           -- CR 113.6b.
-          Grammar.exactly (" You may also activate this ability while " <> Reference.self <> " is in your graveyard.") [ActivationRestriction.OnlyIf Condition.thereOrBuried],
+          Grammar.exactly (" You may also activate this ability while " <> Reference.self <> " is in your graveyard.") [ActivationRestriction.OnlyIf Condition.abroad],
           times " Activate no more than twice each turn." 2,
           times " Activate no more than three times each turn." 3
         ]
@@ -407,7 +406,7 @@ triggered payload =
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Comparing.parting . Grammar.choice $ [Condition.resolving, Condition.ofNamed, Condition.astray, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Comparing.parting . Grammar.choice $ [Condition.resolving, Condition.ofNamed, Condition.astray, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried, Reference.noting (\_ s -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}) (Grammar.exactly (Reference.self <> " is in your graveyard or on the battlefield") Condition.abroad)]) ", "))]
       -- Not of the first instruction, whose "if" a trigger's own words end with.
       ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
       -- "Do this" is of the first instruction, which may be declined (CR 603.2h).

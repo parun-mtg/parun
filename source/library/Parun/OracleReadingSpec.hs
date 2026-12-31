@@ -3326,6 +3326,69 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 118.12a: a payment for each.
     Spec.assertEqWith s "unless you pay for it" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (Maybe.isJust (ForEachNumber.payGate f)); _ -> Nothing) (effects "at the beginning of your upkeep, remove all delay counters from ~. for each delay counter removed this way, you lose 1 life unless you pay {1}{w}.")) [True]
 
+  Spec.it s "reads what is said of counters on each of several, suspended cards and those who don't pay" $ do
+    let rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        slot = SlotName.MkSlotName . Text.pack
+        clauses text = do
+          ability <- Ability.parse permanent (Text.pack text)
+          modal <- case ability of
+            Ability.Triggered a -> [TriggeredAbility.modal a]
+            Ability.Activated a -> [ActivatedAbility.modal a]
+            _ -> []
+          mode <- Foldable.toList (Modal.modes modal)
+          Foldable.toList (Mode.clauses mode)
+        effects text = clauses text >>= Foldable.toList . Clause.effects
+    Foldable.traverse_
+      (rare permanent)
+      [ "Whenever ~ attacks, distribute two +1/+1 counters among one or two target creatures, then double the number of +1/+1 counters on each of those creatures.",
+        "Whenever ~ attacks, choose any number of target creatures. Double the number of +1/+1 counters on each of them.",
+        "{T}: Double the number of each kind of counter on each creature you control.",
+        "{T}: Remove a loyalty counter from each of any number of permanents you control. Exile that many cards from the top of your library.",
+        "Whenever ~ attacks, you may remove a lore counter from each of any number of Sagas you control. Put a +1/+1 counter on ~ for each lore counter removed this way.",
+        "Whenever you attack, you may remove a +1/+1 counter from each of two creatures you control. If you do, draw a card.",
+        "{T}: Remove two time counters from each permanent and each suspended card.",
+        "{T}: Put two time counters on each permanent with a time counter on it and each suspended card.",
+        "Whenever ~ attacks, put a time counter on it for each suspended card you own and each other permanent you control with a time counter on it.",
+        "{1}{R}, Remove a time counter from a permanent you control or suspended card you own: ~ gets +2/+0 until end of turn.",
+        "{T}: Return target nonland permanent or suspended card to its owner's hand.",
+        "{T}: Remove a counter from another target permanent or opponent.",
+        "{T}: Remove up to three stun counters from among all permanents.",
+        "{T}: Remove any number of counters from among permanents on the battlefield.",
+        "At the beginning of your upkeep, you may move any number of +1/+1 counters from ~ onto other creatures.",
+        "Whenever you put one or more counters on another creature, you may put the same number and kind of counters on ~.",
+        "{T}: Put your choice of a counter from among first strike, vigilance, and lifelink on ~.",
+        "{T}: Put a +1/+1 counter and a counter from among flying, first strike, or lifelink on target creature.",
+        "~ enters with your choice of a +1/+1, first strike, or vigilance counter on it.",
+        "For each kind of counter on ~, each other Dinosaur you control enters with a counter of that kind on it.",
+        "{T}: Look at the top seven cards of your library. You may put a creature card from among them onto the battlefield with a shield counter on it. Put the rest on the bottom of your library in a random order.",
+        "{T}: You may tap any number of untapped Vampires you control. If you do, put a +1/+1 counter on each of those Vampires.",
+        "At the beginning of your end step, each player loses 4 life unless they sacrifice a nontoken creature of their choice.",
+        "When ~ enters, each opponent sacrifices a permanent of their choice unless they pay {1}.",
+        "Whenever ~ attacks, for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+        "When ~ enters, put two +1/+1 counters on target creature. When you do, destroy up to one target artifact."
+      ]
+    rare Scope.empty "As an additional cost to cast ~, you may remove any number of +1/+1 counters from among creatures you control. ~ costs {2} less to cast for each counter removed this way."
+    let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        bearing = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1)
+        picked text = Maybe.mapMaybe (\e -> case e of Effect.ChoosePermanents c -> Just (ChosenPermanents.filter (ChoosePermanents.permanents c)); _ -> Nothing) (effects text)
+        pair = Filter.And [Filter.HasCardType CardType.Creature, yours, bearing CounterKind.PlusOnePlusOne]
+        lost text = Maybe.mapMaybe (\e -> case e of Effect.LoseLife l -> Just (LifeLoss.player l); _ -> Nothing) (effects text)
+    -- Only what has one to remove, of which so many must be there to pick (CR
+    -- 608.2d), and what is counted is what came off.
+    Spec.assertEqWith s "each with one" (picked "{t}: remove a loyalty counter from each of any number of permanents you control.") [Filter.And [yours, bearing CounterKind.Loyalty]]
+    Spec.assertEqWith s "two there" (Maybe.mapMaybe Clause.condition (clauses "whenever you attack, you may remove a +1/+1 counter from each of two creatures you control. if you do, draw a card.")) [Condition.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Battlefield Count.anyone pair)) Comparison.AtLeast (Quantity.Literal 2))]
+    Spec.assertEqWith s "that many removed" (Maybe.mapMaybe (\e -> case e of Effect.PutCounters p -> Just (PutCounters.quantity p); _ -> Nothing) (effects "whenever ~ attacks, you may remove a lore counter from each of any number of sagas you control. put a +1/+1 counter on ~ for each lore counter removed this way.")) [Quantity.InSlot (slot "removed")]
+    -- CR 118.12a: each opponent pays or not, and those who don't lose it.
+    Spec.assertEqWith s "who loses it" (lost "when ~ enters, each opponent loses 3 life unless that player discards a card.") [PlayerRef.EachInSlot (slot "thosePlayers")]
+    Spec.assertEqWith s "who pays" (Maybe.mapMaybe (fmap PayGate.payer . Clause.payGate) (clauses "when ~ enters, each opponent loses 3 life unless that player discards a card.")) [PlayerRef.Relative PlayerRelation.Opponent]
+    -- Once for every two put there.
+    Spec.assertEqWith s "when you do" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (ForEachNumber.upTo f); _ -> Nothing) (effects "when ~ enters, put two +1/+1 counters on target creature. when you do, destroy up to one target artifact.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot (slot "placed")) (Quantity.Literal 2)))]
+    -- CR 702.62b: yours alone, of those suspended.
+    Spec.assertEqWith s "yours, suspended" (Maybe.mapMaybe (\e -> case e of Effect.RemoveCounters r | ObjectRef.EachCard f <- RemoveCounters.ref r -> Just f; _ -> Nothing) (effects "{t}: remove two time counters from each suspended card you own.")) [Filter.And [Filter.IsInZone Zone.Exile, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), Filter.HasKeywordFamily KeywordFamily.Suspend, bearing CounterKind.Time]]
+    -- Of no event, there is no number or kind.
+    Spec.assertEqWith s "no counters put" (Foldable.length (Ability.parse permanent (Text.pack "when ~ enters, put the same number and kind of counters on ~."))) 0
+
   -- CR 107.3.
   Spec.it s "reads a token of X/X" $
     Foldable.for_

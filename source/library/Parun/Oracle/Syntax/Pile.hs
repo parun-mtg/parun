@@ -47,6 +47,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
@@ -761,7 +762,7 @@ conceded =
 
 -- | "Put one of them into your hand and the rest into your graveyard".
 put :: Manner -> Grammar [Effect]
-put = putAs "put "
+put = burdened . putAs "put "
 
 -- | "Puts those cards into their graveyard", said of whose library it was.
 puts :: Grammar [Effect]
@@ -780,6 +781,24 @@ tidied =
       mine literal = Scope.rarely (shuffled (Grammar.exactly ("shuffle " <> literal <> " into your library") Reference.you))
       others = ["the rest", "the rest of the revealed cards", "all other cards revealed this way"]
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player ", "the player ", "shuffle "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s es -> Grammar.render (worded s) s es}
+
+-- | What is put onto the battlefield, "with a shield counter on it" (CR 122.6).
+burdened :: Grammar [Effect] -> Grammar [Effect]
+burdened g =
+  let put_ (es, counters) = case es of
+        [Effect.MoveToZone m]
+          | MoveToZone.zone m == Zone.Battlefield,
+            Map.null (EntryRiders.counters (MoveToZone.riders m)) ->
+              Just [Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.counters = Map.fromList (fmap (\(n, kind) -> (EntryCounter.unconditional kind, n)) counters)}}]
+        _ -> Nothing
+      part es = case es of
+        [Effect.MoveToZone m]
+          | counted@(_ : _) <- Map.toList (EntryRiders.counters (MoveToZone.riders m)) ->
+              Just ([Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.counters = Map.empty}}], fmap (\(kind, n) -> (n, EntryCounter.kind kind)) counted)
+        _ -> Nothing
+      laden :: Grammar [Effect]
+      laden = Grammar.partial put_ (\es -> Monad.mfilter ((== Just es) . put_) (part es)) (Grammar.both g (Grammar.before " with " (Grammar.after (Grammar.listed "and" Cost.tallied) " on it")))
+   in Grammar.choice [g, Grammar.mentioning " counter on it" laden]
 
 putAs :: String -> Manner -> Grammar [Effect]
 putAs verb manner =

@@ -120,6 +120,7 @@ import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -2002,6 +2003,12 @@ spec s registry = Spec.describe s "PlayerView" $ do
       gs <- duress []
       let later = S.withLastTurn Seq.empty (S.withLastTurn (TurnRegisters.events (GameState.turn gs)) (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) gs))
       Spec.assertEqWith s "the same cards" (knownTo S.alice later) (knownTo S.alice gs)
+    Spec.it s "a card conjured into the hand is not known, and leaves the others known" $ do
+      gs <- duress []
+      piker <- S.printingOf s registry "Goblin Piker"
+      let after = S.runPure S.identityAnswer gs (Mint.conjure S.bob (Printing.card piker) Nothing Zone.Hand LibraryPosition.defaultValue Nothing)
+      Spec.assertEqWith s "bob holds four cards" (Foldable.length (Game.zoneMembers Zone.Hand S.bob after)) 4
+      Spec.assertEqWith s "the three left are known" (List.sort (namesKnown S.alice after)) ["Grizzly Bears", "Hill Giant", "Shock"]
     Spec.it s "CR 400.2 the creatures Unsummon returned, and not the card already there" $ do
       gs <- unsummon []
       Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])

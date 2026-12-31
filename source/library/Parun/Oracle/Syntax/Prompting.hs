@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Spending as Spending
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -29,6 +30,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Modal as Modal
@@ -37,7 +39,10 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WhenSpent as WhenSpent
@@ -100,7 +105,7 @@ prompted sentence modal =
       vanishes e = case e of
         Effect.MoveToZone m -> MoveToZone.ref m == ObjectRef.InSlot Target.becameSlot && MoveToZone.zone m == Zone.Exile
         _ -> False
-   in Grammar.mentioning ". when you do, " $
+   in Grammar.mentioning ". when you do, " . Grammar.choice . (: [placing sentence modal]) $
         Grammar.partial
           (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || vanishes e || sacrifices e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
           ( \c -> do
@@ -109,6 +114,26 @@ prompted sentence modal =
               Monad.guard (not (Foldable.null es) && not (Foldable.any (\e -> creates e || sacrifices e) es)) *> Just (es, a)
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
+
+-- | "Put two +1/+1 counters on target creature. When you do, ...", as many times
+-- over as that many were put there, by Craig Boone, Novac Guard's ruling.
+placing :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+placing sentence modal =
+  let slot = SlotName.MkSlotName (Text.pack "placed")
+      times n = if n == 1 then Quantity.InSlot slot else Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = Quantity.InSlot slot, Quotient.divisor = Quantity.Literal n}))
+      over n a = Effect.ForEachNumber ForEachNumber.MkForEachNumber {ForEachNumber.upTo = times n, ForEachNumber.slot = SlotName.MkSlotName (Text.pack "occurrence"), ForEachNumber.body = pure a, ForEachNumber.payGate = Nothing, ForEachNumber.individually = False}
+      make (es, a) = case es of
+        [Effect.PutCounters p]
+          | Quantity.Literal n <- PutCounters.quantity p,
+            n > 0,
+            Maybe.isNothing (PutCounters.slot p),
+            Foldable.null (PutCounters.also p) ->
+              Just (Sentence.clause Optionality.Mandatory Nothing [Effect.PutCounters p {PutCounters.slot = Just slot}, over n a])
+        _ -> Nothing
+      match c = case Sentence.effects c of
+        [Effect.PutCounters p, Effect.ForEachNumber f] | [a] <- Foldable.toList (ForEachNumber.body f) -> Just ([Effect.PutCounters p {PutCounters.slot = Nothing}], a)
+        _ -> Nothing
+   in Grammar.partial make (\c -> Monad.mfilter ((== Just c) . make) (match c)) (Grammar.both sentence (whenDone ". when you do, " modal))
 
 -- | "Target player sacrifices a creature of their choice. When they do, ...", in
 -- whose words "the sacrificed creature" is that one.

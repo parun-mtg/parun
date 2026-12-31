@@ -65,6 +65,7 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -124,10 +125,52 @@ laden =
 uncounting :: Grammar Effect
 uncounting =
   let one = Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanentOrSuspended]
+      apiece = Grammar.before "each of " Picking.several
    in Grammar.embed
         (\((n, kind), r) -> Effect.RemoveCounters RemoveCounters.MkRemoveCounters {RemoveCounters.kind = kind, RemoveCounters.quantity = n, RemoveCounters.ref = r, RemoveCounters.tally = Nothing})
         (\e -> case e of Effect.RemoveCounters r -> Just ((RemoveCounters.quantity r, RemoveCounters.kind r), RemoveCounters.ref r); _ -> Nothing)
-        (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Grammar.partial (Just . ObjectRef.InSlot) (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) one, Reference.every "each " Oracle.Filter.Singular])))
+        (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Grammar.partial (Just . ObjectRef.InSlot) (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) one, Reference.every "each " Oracle.Filter.Singular, Reference.eachSuspended, apiece])))
+
+-- | 'uncounting', a pick made apart from what is done to it: "remove a loyalty
+-- counter from each of any number of permanents you control", each with one to
+-- remove (CR 608.2d).
+uncounted :: Grammar [Effect]
+uncounted =
+  let exact e = case e of
+        Effect.ChoosePermanents p | HowMany.Exactly _ <- ChosenPermanents.count (ChoosePermanents.permanents p) -> True
+        _ -> False
+   in Grammar.admitting (const (not . Foldable.any exact)) shedding
+
+-- | 'uncounted', a pick of an exact number among them.
+shedding :: Grammar [Effect]
+shedding =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      borne r = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) (RemoveCounters.kind r)
+      choosing c = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = c, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      narrowed change c = c {ChosenPermanents.filter = Noun.conjunction (change (Noun.conjuncts (ChosenPermanents.filter c)))}
+      apart e = case e of
+        Effect.RemoveCounters r | ObjectRef.ChosenPermanents c <- RemoveCounters.ref r -> Just [choosing (narrowed (<> [borne r]) c), Effect.RemoveCounters r {RemoveCounters.ref = ObjectRef.InSlot slot}]
+        Effect.RemoveCounters _ -> Just [e]
+        _ -> Nothing
+      joined es = case es of
+        [Effect.ChoosePermanents p, Effect.RemoveCounters r] -> Just (Effect.RemoveCounters r {RemoveCounters.ref = ObjectRef.ChosenPermanents (narrowed (List.delete (borne r)) (ChoosePermanents.permanents p))})
+        [e] -> Just e
+        _ -> Nothing
+   in Grammar.partial apart (\es -> joined es >>= \e -> Monad.guard (apart e == Just es) *> Just e) (numbered uncounting)
+
+-- | "You may remove a +1/+1 counter from each of two creatures you control",
+-- which takes so many to do (CR 608.2d).
+exacting :: Grammar (Clause.Clause Card.Card Ability)
+exacting =
+  let -- What is picked, where the number of them is exact.
+      needs es = case es of
+        Effect.ChoosePermanents p : _
+          | HowMany.Exactly (Quantity.Literal n) <- ChosenPermanents.count (ChoosePermanents.permanents p) ->
+              Just (Comparing.least n (Quantity.Count (Count.members Zone.Battlefield Count.anyone (ChosenPermanents.filter (ChoosePermanents.permanents p)))))
+        _ -> Nothing
+      make es = fmap (\c -> (Sentence.clause Sentence.may Nothing es) {Clause.condition = Just c}) (needs es)
+   in Grammar.mentioning " from each of " $
+        Grammar.partial make (\c -> let es = Sentence.effects c in Monad.guard (make es == Just c) *> Just es) (Grammar.before "you may " shedding)
 
 -- | "Remove a counter from target permanent", "remove any number of counters from
 -- among permanents on the battlefield", of whatever kinds (CR 122.1).
@@ -140,7 +183,11 @@ sundry =
    in Grammar.embed
         (\(n, r) -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = WhichCounters.OfAnyKind, RemoveCountersAmong.tally = Nothing})
         (\e -> case e of Effect.RemoveCountersAmong r -> Just (RemoveCountersAmong.count r, RemoveCountersAmong.from r); _ -> Nothing)
-        (Grammar.before "remove " (Grammar.both (Grammar.after many " from ") (Grammar.choice [Reference.object, any_, Reference.every "among " Oracle.Filter.Plural])))
+        (Grammar.before "remove " (Grammar.both (Grammar.after many " from ") (Grammar.choice [Reference.object, any_, among, Reference.inSlot Reference.targetPermanentOrOpponent])))
+
+-- | "Among creatures you control", "among all permanents".
+among :: Grammar ObjectRef.ObjectRef
+among = Grammar.choice (Reference.every "among " Oracle.Filter.Plural : fmap Scope.rarely [Reference.every "among all " Oracle.Filter.Plural, Grammar.after (Reference.every "among " Oracle.Filter.Plural) " on the battlefield"])
 
 -- | "Remove all counters from target permanent", "remove all oil counters from
 -- it" (CR 122.1).
@@ -150,7 +197,7 @@ clearing =
         Grammar.partial
           (\((n, k), r) -> Just (Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = k, RemoveCountersAmong.tally = Nothing}))
           (\e -> case e of Effect.RemoveCountersAmong r | RemovalCount.UpTo n <- RemoveCountersAmong.count r, Maybe.isNothing (RemoveCountersAmong.tally r) -> Just ((n, RemoveCountersAmong.kind r), RemoveCountersAmong.from r); _ -> Nothing)
-          (Grammar.before "remove up to " (Grammar.both (Grammar.after (Grammar.both (Grammar.after (Grammar.choice [Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing) Number.several, Number.x]) " ") kind) " from ") Reference.object))
+          (Grammar.before "remove up to " (Grammar.both (Grammar.after (Grammar.both (Grammar.after (Grammar.choice [Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing) Number.several, Number.x]) " ") kind) " from ") (Grammar.choice [Reference.object, among])))
       kind = Grammar.choice [Grammar.exactly "counters" WhichCounters.OfAnyKind, Grammar.embed WhichCounters.OfKind (\k -> case k of WhichCounters.OfKind c -> Just c; WhichCounters.OfAnyKind -> Nothing) (Grammar.after CounterWord.counterKind " counters")]
       held slot c = (if slot == Target.selfSlot then id else Count.against slot) (Quantity.ObjectCounters c)
       make (k, r) = case k of
@@ -166,7 +213,7 @@ clearing =
          in Grammar.choice (foldMap those (Scope.numbered s))
       again :: Grammar Effect
       again = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["remove "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s e -> Grammar.render (named s) s e}
-   in Grammar.choice [again, Grammar.partial (Just . make) (\e -> Monad.mfilter ((== e) . make) (match e)) (Grammar.before "remove all " (Grammar.both (Grammar.after kind " from ") (Grammar.choice [Reference.objects, Reference.every "" Oracle.Filter.Plural]))), limited]
+   in Grammar.choice [again, Grammar.partial (Just . make) (\e -> Monad.mfilter ((== e) . make) (match e)) (Grammar.before "remove all " (Grammar.both (Grammar.after kind " from ") (Grammar.choice [Reference.objects, Reference.every "" Oracle.Filter.Plural, Reference.inSlot Reference.targetPermanentOrOpponent]))), limited]
 
 -- | "Move a +1/+1 counter from ~ onto target creature" (CR 122.5).
 moving :: Grammar Effect
@@ -198,13 +245,15 @@ moving =
    in Grammar.embed
         (\(k, (a, b)) -> Effect.MoveCounters MoveCounters.MkMoveCounters {MoveCounters.from = apart b a, MoveCounters.kinds = k, MoveCounters.slot = Nothing, MoveCounters.to = b})
         (\e -> case e of Effect.MoveCounters m | Maybe.isNothing (MoveCounters.slot m) -> Just (MoveCounters.kinds m, (together (MoveCounters.to m) (MoveCounters.from m), MoveCounters.to m)); _ -> Nothing)
-        (Grammar.before "move " (Grammar.both (Grammar.after kinds " from ") (Grammar.both (Grammar.after holders " onto ") Reference.bearer)))
+        (Grammar.before "move " (Grammar.both (Grammar.after kinds " from ") (Grammar.both (Grammar.after holders " onto ") (Grammar.choice [Reference.bearer, Scope.rarely (Reference.every "" Oracle.Filter.Plural)]))))
 
 -- | "Put its counters on target creature you control", "put ~'s counters on that
 -- token" (CR 122.8).
 inheriting :: Grammar Effect
 inheriting =
-  let whose = Grammar.choice [Reference.again (Grammar.after Reference.source "'s counters") (Grammar.after (Reference.lastKnown (Reference.pronoun "its")) " counters"), Scope.rarely (Reference.lastKnown (Reference.pronoun "those counters"))]
+  let -- What the event that triggered put, by kind (CR 122.6).
+      alike = Grammar.admitting (\s _ -> Scope.much s == Just (Quantity.InSlot Target.thatMuchSlot)) (Grammar.exactly "the same number and kind of counters" (SlotName.MkSlotName (Text.pack "thoseKinds")))
+      whose = Grammar.choice [alike, Reference.again (Grammar.after Reference.source "'s counters") (Grammar.after (Reference.lastKnown (Reference.pronoun "its")) " counters"), Scope.rarely (Reference.lastKnown (Reference.pronoun "those counters"))]
    in Grammar.embed
         (\(slot, r) -> Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot, PutCountersFrom.kind = Nothing, PutCountersFrom.ref = r, PutCountersFrom.putter = Nothing})
         (\e -> case e of Effect.PutCountersFrom p | Maybe.isNothing (PutCountersFrom.kind p), Maybe.isNothing (PutCountersFrom.putter p) -> Just (PutCountersFrom.from p, PutCountersFrom.ref p); _ -> Nothing)
@@ -285,7 +334,8 @@ aboard =
    in Grammar.choice
         [ banished False ["it", "that card"],
           banished True ["each of them"],
-          Grammar.admitting (\s r -> fmap ObjectRef.InSlot (Scope.adrift s) /= Just r) Reference.bearer
+          Grammar.admitting (\s r -> fmap ObjectRef.InSlot (Scope.adrift s) /= Just r) Reference.bearer,
+          Reference.eachSuspended
         ]
 
 -- | "Put two +1/+1 counters on target creature" (CR 122), or placements on
@@ -296,7 +346,7 @@ counters =
   let match e = case e of
         Effect.PutCounters p -> Just (PutCounters.parts p)
         _ -> Nothing
-   in laden $ Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted, Grammar.embed pure (\ps -> case ps of p :| [] -> Just p; _ -> Nothing) elected]))
+   in laden $ Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted, mingled, Grammar.embed pure (\ps -> case ps of p :| [] -> Just p; _ -> Nothing) elected]))
 
 -- | "A +1/+1 counter and a lifelink counter on target creature", what they go on
 -- said once.
@@ -307,6 +357,20 @@ assorted =
       match parts@(first :| _) = (fmap (\p -> (PutCountersPart.quantity p, PutCountersPart.kind p)) (NonEmpty.toList parts), PutCountersPart.ref first)
    in Grammar.partial make (\parts -> Monad.mfilter ((== Just parts) . make) (Just (match parts))) (Grammar.both (Grammar.after (Grammar.listed "and" Syntax.Cost.tallied) " on ") aboard)
 
+-- | "A +1/+1 counter and a counter from among flying, first strike, lifelink, or
+-- vigilance on it" (CR 608.2d).
+mingled :: Grammar (NonEmpty PutCountersPart.PutCountersPart)
+mingled =
+  let part r n kind others = PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = others, PutCountersPart.quantity = n, PutCountersPart.ref = r}
+      make ((n, kind), (kinds, r)) = case kinds of
+        first : rest@(_ : _) -> Just (part r n kind [] :| [part r (Quantity.Literal 1) first rest])
+        _ -> Nothing
+      match parts = case parts of
+        a :| [b] -> Just ((PutCountersPart.quantity a, PutCountersPart.kind a), (PutCountersPart.kind b : PutCountersPart.alternatives b, PutCountersPart.ref b))
+        _ -> Nothing
+   in Grammar.mentioning " and a counter from among " $
+        Grammar.partial make (\parts -> Monad.mfilter ((== Just parts) . make) (match parts)) (Grammar.both (Grammar.after Syntax.Cost.tallied " and a counter from among ") (Grammar.both (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " on ") aboard))
+
 -- | "Your choice of a +1/+1, first strike, or trample counter on that creature"
 -- (CR 608.2d).
 elected :: Grammar PutCountersPart.PutCountersPart
@@ -314,11 +378,12 @@ elected =
   let one = Quantity.Literal 1
       apart = Grammar.partial (traverse (\(n, kind) -> Monad.guard (n == one) *> Just kind)) (Just . fmap ((,) one)) (Grammar.listed "or" Syntax.Cost.tallied)
       shared = Grammar.before "a " (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " counter")
+      sifted = Scope.rarely (Grammar.before "a counter from among " (Grammar.listed "and" CounterWord.counterKind))
       make (kinds, r) = case kinds of
         kind : rest@(_ : _) -> Just PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = rest, PutCountersPart.quantity = one, PutCountersPart.ref = r}
         _ -> Nothing
       match p = Monad.guard (PutCountersPart.quantity p == one && not (Foldable.null (PutCountersPart.alternatives p))) *> Just (PutCountersPart.kind p : PutCountersPart.alternatives p, PutCountersPart.ref p)
-   in Grammar.partial make match (Grammar.both (Grammar.choice [Grammar.before "your choice of " (Grammar.after (Grammar.choice [apart, shared]) " on "), Scope.rarely (Grammar.after apart " on ")]) aboard)
+   in Grammar.partial make match (Grammar.both (Grammar.choice [Grammar.before "your choice of " (Grammar.after (Grammar.choice [apart, shared, sifted]) " on "), Scope.rarely (Grammar.after apart " on ")]) aboard)
 
 -- | "Distribute three +1/+1 counters among one, two, or three target creatures"
 -- (CR 601.2d).

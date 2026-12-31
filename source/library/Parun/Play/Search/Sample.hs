@@ -13,11 +13,17 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Conspiracy as Conspiracy
+import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Limit as Limit
@@ -25,9 +31,18 @@ import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
+import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardIdentity as CardIdentity
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoseSecretly as ChoseSecretly
+import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -40,17 +55,21 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
@@ -60,8 +79,9 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- what the viewer remembers, the viewer, the world so far and the owner, the
 -- world with every printing the deal names interned and the contents to deal
 -- onto that owner's 'unseen' objects, in their order, any object past the
--- last keeping its own.
-newtype Prior = MkPrior (forall m. (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents]))
+-- last keeping its own; and the conspiracies with a hidden agenda any owner may
+-- have face down (CR 315.2), Nothing where each owner's list is known.
+data Prior = MkPrior (forall m. (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])) (Maybe [Printing.Printing])
 
 -- | What a card object is, apart from where it sits: the card behind it and
 -- its identity (CR 108.3).
@@ -71,31 +91,38 @@ type Contents = (Source.Source, Maybe CardIdentity.CardIdentity)
 -- less every card the viewer has seen, so dealing their own contents anew,
 -- shuffled, is dealing from that remainder. It assumes each list is known.
 known :: Prior
-known = MkPrior $ \memory viewer gs owner ->
-  fmap ((,) gs) . Generator.shuffle $
-    do
-      oid <- unseen memory viewer gs owner
-      object <- Foldable.toList (Engine.Game.lookupObject oid gs)
-      pure (Object.source object, Object.identity object)
+known =
+  let deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
+      deal memory viewer gs owner =
+        fmap ((,) gs) . Generator.shuffle $
+          do
+            oid <- unseen memory viewer gs owner
+            object <- Foldable.toList (Engine.Game.lookupObject oid gs)
+            pure (Object.source object, Object.identity object)
+   in MkPrior deal Nothing
 
 -- | A meta's decks, each with its share, for lists not known: the viewer's
 -- own cards dealt as 'known' deals them, and each other owner's from one deck
 -- drawn by its 'posterior' given what the viewer 'seen' of theirs, less those
 -- cards, with the 'loose' ones, shuffled, and once that runs short from
--- the whole deck shuffled.
-inferred :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Prior
-inferred meta = MkPrior $ \memory viewer gs owner ->
-  let MkPrior ownList = known
-      shown = seen memory viewer gs owner
-      dealtOnto = unseen memory viewer gs owner
-      loosened = Map.findWithDefault Map.empty owner (loose memory)
-   in if owner == viewer
-        then ownList memory viewer gs owner
-        else do
-          deck <- Generator.weighted (posterior meta shown)
-          rest <- Generator.shuffle (spread (remainder (Deck.cards deck) shown) <> spread loosened)
-          whole <- Generator.shuffle (spread (Deck.cards deck))
-          pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
+-- the whole deck shuffled. `conspiracies` are those with a hidden agenda, which
+-- no meta's deck says it plays.
+inferred :: [Printing.Printing] -> NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Prior
+inferred conspiracies meta =
+  let deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
+      deal memory viewer gs owner =
+        let MkPrior ownList _ = known
+            shown = seen memory viewer gs owner
+            dealtOnto = unseen memory viewer gs owner
+            loosened = Map.findWithDefault Map.empty owner (loose memory)
+         in if owner == viewer
+              then ownList memory viewer gs owner
+              else do
+                deck <- Generator.weighted (posterior meta shown)
+                rest <- Generator.shuffle (spread (remainder (Deck.cards deck) shown) <> spread loosened)
+                whole <- Generator.shuffle (spread (Deck.cards deck))
+                pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
+   in MkPrior deal (Just conspiracies)
 
 -- | A format's pool, for lists not known and no meta to infer them from, each
 -- candidate a printing in it or Nothing for one not: the viewer's own cards
@@ -103,14 +130,14 @@ inferred meta = MkPrior $ \memory viewer gs owner ->
 -- shuffled, then each a printing of the pool drawn evenly and independently,
 -- blind to what they showed and to any copy limit. A candidate drawn that is
 -- not one is drawn again, so a candidate is read only once drawn. Nothing
--- when no candidate is a printing.
-pooled :: Seq.Seq (Maybe Printing.Printing) -> Maybe Prior
-pooled candidates =
+-- when no candidate is a printing. `conspiracies` are as 'inferred' has them.
+pooled :: [Printing.Printing] -> Seq.Seq (Maybe Printing.Printing) -> Maybe Prior
+pooled conspiracies candidates =
   let draw :: (Monad m) => State.StateT Generator.Type.Generator m Printing.Printing
       draw = Generator.between 0 (Natural.length candidates - 1) >>= maybe draw pure . Seq.index candidates . Natural.toIntSaturating
       deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
       deal memory viewer gs owner =
-        let MkPrior ownList = known
+        let MkPrior ownList _ = known
             dealtOnto = unseen memory viewer gs owner
          in if owner == viewer
               then ownList memory viewer gs owner
@@ -118,7 +145,7 @@ pooled candidates =
                 rest <- Generator.shuffle (spread (Map.findWithDefault Map.empty owner (loose memory)))
                 drawn <- Monad.replicateM (Foldable.length dealtOnto - Foldable.length rest) draw
                 pure (dealtAs gs (zip dealtOnto (rest <> drawn)))
-   in if Foldable.any Maybe.isJust candidates then Just (MkPrior deal) else Nothing
+   in if Foldable.any Maybe.isJust candidates then Just (MkPrior deal (Just conspiracies)) else Nothing
 
 -- | The world with each printing dealt interned, and the contents to deal
 -- onto each object, its identity kept.
@@ -210,9 +237,6 @@ posterior meta shown =
 -- | CR 400.2: the objects in `owner`'s hand and library `viewer` may not see,
 -- in hand-then-library order, then `owner`'s cards face down on the stack, on
 -- the battlefield (CR 708.5) and in exile (CR 406.3) it may not look at.
---
--- Dealing a secret choice, or a face-down conspiracy, anew is not implemented
--- (#16604): each keeps what it is.
 hidden :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 hidden viewer gs owner =
   let unseeable oid = Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible
@@ -336,20 +360,104 @@ remembering keep =
     }
 
 -- | A world `viewer` cannot tell from `gs`: each owner's unseen objects dealt
--- the prior's contents, one each, every id staying where it is, and each ability
--- on the stack it is not shown ('blanked') doing nothing. Following
+-- the prior's contents, one each, every id staying where it is, their face-down
+-- conspiracies ('agendasDealt') and secret choices ('secretsDealt') dealt anew,
+-- and each ability on the stack it is not shown ('blanked') doing nothing. Following
 -- Magarena's showRandomizedHiddenCards (docs/prior-art-lessons.md, 10.3).
 -- Parun.SearchSampleSpec proves the viewer's view is unchanged.
 sample :: (Monad m) => Prior -> Memory -> PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
-sample (MkPrior prior) memory viewer gs =
+sample (MkPrior prior conspiracies) memory viewer gs =
   Foldable.foldlM
     ( \world owner -> do
         (dealing, dealt) <- prior memory viewer world owner
-        pure dealing {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects dealing) (zip (unseen memory viewer world owner) dealt)}
+        agendasDealt conspiracies memory viewer (holding (zip (unseen memory viewer world owner) dealt) dealing) owner
     )
     -- CR 733.2a: a playout proposes no shortcut, so none is looked for.
     (blanked viewer (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs))
     (Map.keys (GameState.players gs))
+    >>= secretsDealt viewer
+
+-- | The game with each of these objects holding these contents.
+holding :: [(ObjectId.ObjectId, Contents)] -> GameState.GameState -> GameState.GameState
+holding dealt gs = gs {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects gs) dealt}
+
+-- | CR 315.7: `owner`'s face-down conspiracies `viewer` may not look at and does
+-- not remember.
+agendas :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+agendas memory viewer gs owner =
+  filter
+    (\oid -> Conspiracy.isFaceDownConspiracy oid gs && Map.notMember oid (remembered memory) && Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible)
+    (Engine.Game.zoneMembers Zone.Command owner gs)
+
+-- | The world with `owner`'s 'agendas' dealt anew: each one of `conspiracies`,
+-- evenly, or with Nothing their own, shuffled with those with a hidden agenda
+-- left in their sideboard (CR 315.2); and each naming nonland cards drawn from
+-- the owner's in that world, none twice (CR 702.106f).
+agendasDealt :: (Monad m) => Maybe [Printing.Printing] -> Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m GameState.GameState
+agendasDealt conspiracies memory viewer gs owner = case agendas memory viewer gs owner of
+  [] -> pure gs
+  oids -> do
+    let own = Maybe.mapMaybe (\oid -> Engine.Game.lookupObject oid gs >>= \object -> printingOf object gs) oids
+        benched = do
+          (pid, n) <- Map.toList (Conspiracy.inSideboard owner gs)
+          printing <- filter (Maybe.isJust . agendaNames) (Foldable.toList (Engine.Game.printingOf pid gs))
+          List.genericReplicate n printing
+        names = ListUtils.nubOrd $ do
+          (oid, object) <- Map.toList (GameState.objects gs)
+          Monad.guard (Object.owner object == owner && maybe False (/= Zone.Command) (Engine.Game.zoneOf oid gs))
+          printing <- Foldable.toList (printingOf object gs)
+          let face = faceOf printing
+          Monad.guard (Set.notMember CardType.Land (TypeLine.types (Face.typeLine face)))
+          Set.toList (Card.combinedNames (Printing.card printing))
+        naming world (oid, printing) = do
+          chosen <- List.genericTake (Maybe.fromMaybe 0 (agendaNames printing)) <$> Generator.shuffle names
+          pure (Engine.Game.recordChoice Chosen.Names (Engine.Game.acquisitionOf oid world) (const (Just (Map.singleton owner (Set.fromList chosen)))) oid world)
+    dealt <- case conspiracies of
+      Nothing -> Generator.shuffle (own <> benched)
+      Just candidates -> maybe (pure own) (\some -> traverse (const (Generator.pick some)) oids) (NonEmpty.nonEmpty candidates)
+    let (dealing, contents) = dealtAs gs (zip oids dealt)
+    Foldable.foldlM naming (holding (zip oids contents) dealing) (zip oids dealt)
+
+-- | A card's front face as it is off the stack.
+faceOf :: Printing.Printing -> Face.Face Card.Type.Card
+faceOf = Engine.Game.resolveFaceFor Nothing . Printing.card
+
+-- | CR 702.106a, 702.106f: how many names a printing's hidden agenda chooses.
+agendaNames :: Printing.Printing -> Maybe Natural.Type.Natural
+agendaNames = Conspiracy.agendaNames . Face.keywords . faceOf
+
+-- | The game with each secret choice (A Killer Among Us) `viewer` neither was
+-- told nor is privy to now (CR 724.4) made anew, evenly among those that were on
+-- offer (ChoseSecretly.among).
+secretsDealt :: (Monad m) => PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
+secretsDealt viewer gs =
+  let untold audience = not (Visibility.within (Viewpoint.Seat viewer) audience)
+      kept = do
+        (oid, object) <- Map.toList (GameState.objects gs)
+        acquisition <- Map.keys (ObjectChoices.players (Object.chosen object))
+        secret <- Foldable.toList (Event.secretChoiceOf acquisition oid gs)
+        Monad.guard (untold (Decide.privyTo (SecretChoice.player secret) gs))
+        let made entry = case LoggedEvent.event entry of
+              GameEvent.ChoseSecretly chose | ChoseSecretly.choice chose == secret -> Just chose
+              _ -> Nothing
+        chose <- Foldable.toList (Foldable.asum (fmap made (Seq.reverse (logOf gs))))
+        Monad.guard (untold (ChoseSecretly.audience chose))
+        among <- Foldable.toList (NonEmpty.nonEmpty (Set.toList (ChoseSecretly.among chose)))
+        pure (acquisition, oid, among)
+   in Foldable.foldlM (\world (acquisition, oid, among) -> fmap (\choice -> choosing acquisition choice oid world) (Generator.pick among)) gs kept
+
+-- | The game with `oid`'s secret choice under `acquisition` this one, where
+-- Event.secretChoiceOf reads it.
+choosing :: Acquisition.Acquisition -> AnnouncedChoice.AnnouncedChoice -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+choosing acquisition choice =
+  let overLast :: (a -> a) -> NonEmpty.NonEmpty a -> NonEmpty.NonEmpty a
+      overLast change held = case NonEmpty.reverse held of
+        latest :| earlier -> NonEmpty.reverse (change latest :| earlier)
+   in case choice of
+        AnnouncedChoice.MkSubtype subtype -> Engine.Game.recordChoice Chosen.Subtype acquisition (fmap (overLast (\held -> held {ChosenSubtype.subtype = subtype})))
+        AnnouncedChoice.MkNumber n -> Engine.Game.recordChoice Chosen.Number acquisition (fmap (overLast (const n)))
+        AnnouncedChoice.MkPlayer pid -> Engine.Game.recordChoice Chosen.Players acquisition (fmap (Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid))
+        _ -> const id
 
 -- | The game with the instructions of each triggered ability on the stack
 -- `viewer` is not shown (Visibility.triggerAudience) taken out, its modes and
