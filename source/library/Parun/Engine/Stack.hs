@@ -65,6 +65,7 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -75,6 +76,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
+import qualified Parun.Types.ResolutionMoment as ResolutionMoment
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
@@ -97,7 +99,15 @@ resolveTopWith runSubgame = do
   -- CR 104.4b: what this resolution leads to is one link past it.
   Foldable.for_ (take 1 top) (State.modify' . Game.overBookkeeping . LoopTally.resolving)
   -- CR 807.5b: what the resolution does, the resolving object caused.
-  Game.byStackObject (resolveOneWith runSubgame)
+  Game.byStackObject $ do
+    before <- State.get
+    let marked = take 1 top >>= \oid -> Maybe.maybeToList (Resolve.resolutionOf oid before)
+        note moment = Foldable.for_ marked (Resolve.noteResolving moment)
+    note ResolutionMoment.Begins
+    resolveOneWith runSubgame
+    -- CR 728.1: a game restarted meanwhile never saw it begin.
+    same <- State.gets ((MatchScope.gameNumber (GameState.match before) ==) . MatchScope.gameNumber . GameState.match)
+    Monad.when same (note ResolutionMoment.Ends)
   State.modify' endResolutionControl
   -- CR 400.11: what a search held out there for a later clause and no clause
   -- brought in stays out there.
@@ -202,7 +212,8 @@ resolveOneWith runSubgame = do
           case TriggeredAbility.intervening ability of
             Just cond
               | TriggeredAbility.checked ability == InterveningCheck.OnTriggerAndResolution,
-                not (interveningStillHolds gs obj srcId (TriggeredAbility.condition ability) cond) ->
+                not (interveningStillHolds gs obj srcId (TriggeredAbility.condition ability) cond) -> do
+                  Resolve.noteUnresolved ResolutionMoment.NoLongerTrue oid
                   State.modify' (Game.cease oid)
             _ ->
               let chosen = Binding.modesOf (Object.bindings obj)
@@ -236,7 +247,8 @@ resolveOneWith runSubgame = do
           case TriggeredAbility.intervening ability of
             Just cond
               | TriggeredAbility.checked ability == InterveningCheck.OnTriggerAndResolution,
-                not (interveningStillHolds gs obj oid (TriggeredAbility.condition ability) cond) ->
+                not (interveningStillHolds gs obj oid (TriggeredAbility.condition ability) cond) -> do
+                  Resolve.noteUnresolved ResolutionMoment.NoLongerTrue oid
                   State.modify' (Game.cease oid)
             _ ->
               let chosen = Binding.modesOf (Object.bindings obj)
@@ -465,7 +477,9 @@ resolveCardBacked runSubgame oid rest printingId = do
                     -- same projection, so the branch and its target check cannot
                     -- disagree.
                       if Resolve.targetsAllIllegal oid gs1
-                        then Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
+                        then do
+                          Resolve.noteUnresolved ResolutionMoment.NoLegalTarget oid
+                          Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
                         else
                           -- CR 303.4: an Aura ENTERS attached, so the target is
                           -- seeded into the new incarnation rather than written

@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -1736,6 +1737,7 @@ entering quotation =
               (\(c, d) -> Just (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ItBecomes d)), Just c))
               (\(r, c) -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ItBecomes d Seq.:<| Seq.Empty) -> fmap (\x -> (x, d)) c; _ -> Nothing)
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
+            always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),

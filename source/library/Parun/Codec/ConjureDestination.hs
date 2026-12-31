@@ -22,7 +22,8 @@ codec =
     [ Arm.nullary "Hand" ConjureDestination.Hand,
       Arm.optionalPayload "Library" LibraryDepth.codec ConjureDestination.Library (\x -> case x of ConjureDestination.Library y -> Just y; _ -> Nothing),
       Arm.nullary "Graveyard" ConjureDestination.Graveyard,
-      Arm.nullary "Exile" ConjureDestination.Exile,
+      Arm.nullary "Exile" (ConjureDestination.Exile False),
+      Arm.nullary "ExileFaceDown" (ConjureDestination.Exile True),
       Arm.optionalPayload
         "Battlefield"
         ConjureEntry.codec
@@ -43,4 +44,5 @@ tagOf x = case x of
   ConjureDestination.Library _ -> "Library"
   ConjureDestination.Graveyard -> "Graveyard"
   ConjureDestination.Battlefield _ -> "Battlefield"
-  ConjureDestination.Exile -> "Exile"
+  ConjureDestination.Exile False -> "Exile"
+  ConjureDestination.Exile True -> "ExileFaceDown"

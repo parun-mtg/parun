@@ -354,6 +354,7 @@ unpredictable event = case event of
   GameEvent.ActivatedAbilityResolved {} -> False
   GameEvent.TriggeredAbilityResolved {} -> False
   GameEvent.TriggeredAbilityFinished {} -> False
+  GameEvent.Resolving _ -> False
   GameEvent.PermanentActed {} -> False
   GameEvent.StickerPut {} -> False
   GameEvent.MulliganDeclared {} -> False
