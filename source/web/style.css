@@ -5139,6 +5139,11 @@ body.dragging .sheet-backdrop {
   justify-content: center;
 }
 
+.prompt button.read > .icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* Pass, wider, and the other answer beside it, its label on one line. */
 .passes {
   display: grid;
