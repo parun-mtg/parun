@@ -1,0 +1,325 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Sworn to the Legion",
+      "oracleText": "When this enchantment enters, nontoken creatures you control perpetually gain double team. (When a creature with double team attacks, conjure a duplicate into your hand, then both of them perpetually lose double team.)\nWhenever you cast a creature spell, it perpetually gains double team.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "Attacks",
+                                  "value": {
+                                    "type": "Attacker",
+                                    "value": {
+                                      "creature": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsSource"
+                                          },
+                                          {
+                                            "type": "Not",
+                                            "value": {
+                                              "type": "IsToken"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "Conjure",
+                                              "value": {
+                                                "cards": {
+                                                  "type": "Duplicate",
+                                                  "value": {
+                                                    "type": "InSlot",
+                                                    "value": "self"
+                                                  }
+                                                },
+                                                "destination": {
+                                                  "type": "Hand"
+                                                },
+                                                "slot": "duplicate"
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Perpetual"
+                                                },
+                                                "modification": {
+                                                  "type": "LoseNamedAbility",
+                                                  "value": "doubleTeam"
+                                                },
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "self"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Perpetual"
+                                                },
+                                                "modification": {
+                                                  "type": "LoseNamedAbility",
+                                                  "value": "doubleTeam"
+                                                },
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "duplicate"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "name": "doubleTeam"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsToken"
+                                  }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "Attacks",
+                                  "value": {
+                                    "type": "Attacker",
+                                    "value": {
+                                      "creature": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsSource"
+                                          },
+                                          {
+                                            "type": "Not",
+                                            "value": {
+                                              "type": "IsToken"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "Conjure",
+                                              "value": {
+                                                "cards": {
+                                                  "type": "Duplicate",
+                                                  "value": {
+                                                    "type": "InSlot",
+                                                    "value": "self"
+                                                  }
+                                                },
+                                                "destination": {
+                                                  "type": "Hand"
+                                                },
+                                                "slot": "duplicate"
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Perpetual"
+                                                },
+                                                "modification": {
+                                                  "type": "LoseNamedAbility",
+                                                  "value": "doubleTeam"
+                                                },
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "self"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "ModifyTarget",
+                                              "value": {
+                                                "duration": {
+                                                  "type": "Perpetual"
+                                                },
+                                                "modification": {
+                                                  "type": "LoseNamedAbility",
+                                                  "value": "doubleTeam"
+                                                },
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "duplicate"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "name": "doubleTeam"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "thatSpell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

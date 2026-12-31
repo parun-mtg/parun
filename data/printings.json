@@ -37990,6 +37990,7 @@
       "233": {"card":"Catti-brie of Mithral Hall"},
       "86": {"card":"Celestial Unicorn"},
       "149": {"card":"Chain Devil"},
+      "21": {"card":"Champions of Tyr"},
       "255": {"card":"Chardalyn Dragon"},
       "112": {"card":"Charmed Sleep"},
       "202": {"card":"Choose Your Weapon"},
@@ -38029,8 +38030,11 @@
       "308": {"card":"Forest"},
       "257": {"card":"Fraying Line"},
       "119": {"card":"Gale's Redirection"},
+      "53": {"card":"Genasi Rabble-Rouser"},
       "155": {"card":"Ghost Lantern // Bind Spirit"},
+      "54": {"card":"Giant Fire Beetles"},
       "212": {"card":"Gnoll Hunter"},
+      "55": {"card":"Gnoll Hunting Party"},
       "120": {"card":"Goggles of Night"},
       "234": {"card":"Gorion, Wise Mentor"},
       "156": {"card":"Gray Slaad // Entropic Decay"},
@@ -38072,7 +38076,9 @@
       "94": {"card":"Lae'zel's Acrobatics"},
       "259": {"card":"Lantern of Revealing"},
       "127": {"card":"Lapis Orb of Dragonkind"},
+      "73": {"card":"Liara of the Flaming Fist"},
       "926": {"card":"Lightning Bolt"},
+      "35": {"card":"Lizardfolk Librarians"},
       "240": {"card":"Lozhan, Dragons' Legacy"},
       "216": {"card":"Lurking Roper"},
       "163": {"card":"Manticore"},
@@ -38085,6 +38091,7 @@
       "904": {"card":"Moat Piranhas"},
       "96": {"card":"Monk of the Open Hand"},
       "217": {"card":"Monster Manual // Zoological Study"},
+      "24": {"card":"Moradin's Disciples"},
       "301": {"card":"Mountain"},
       "302": {"card":"Mountain"},
       "303": {"card":"Mountain"},
@@ -38121,6 +38128,7 @@
       "909": {"card":"Pursued Whale"},
       "248": {"card":"Raggadragga, Goreguts Boss"},
       "100": {"card":"Rally Maneuver"},
+      "26": {"card":"Ranger Squadron"},
       "249": {"card":"Raphael, Fiendish Savior"},
       "129": {"card":"Ray of Frost"},
       "187": {"card":"Reckless Barbarian"},
@@ -38139,6 +38147,7 @@
       "168": {"card":"Sigil of Myrkul"},
       "913": {"card":"Sigiled Starfish"},
       "169": {"card":"Skullport Merchant"},
+      "28": {"card":"Soldiers of the Watch"},
       "133": {"card":"Soulknife Spy"},
       "265": {"card":"Spiked Pit Trap"},
       "914": {"card":"Spined Megalodon"},
@@ -38155,20 +38164,25 @@
       "300": {"card":"Swamp"},
       "190": {"card":"Swashbuckler Extraordinaire"},
       "134": {"card":"Sword Coast Serpent // Capsizing Wave"},
+      "30": {"card":"Sworn to the Legion"},
       "224": {"card":"Sylvan Shepherd"},
       "171": {"card":"Thieves' Tools"},
       "250": {"card":"Thrakkus the Butcher"},
+      "61": {"card":"Tiefling Outcasts"},
       "225": {"card":"Traverse the Outlands"},
       "251": {"card":"Trelasarra, Moon Dancer"},
       "191": {"card":"Two-Handed Axe // Sweeping Cleave"},
       "135": {"card":"Tymora's Invoker"},
+      "76": {"card":"Ulder Ravengard, Marshal"},
       "226": {"card":"Undercellar Myconid"},
       "227": {"card":"Underdark Basilisk"},
+      "62": {"card":"Unexpected Allies"},
       "192": {"card":"Unexpected Windfall"},
       "193": {"card":"Valor Singer"},
       "172": {"card":"Vampire Spawn"},
       "916": {"card":"Voracious Greatshark"},
       "173": {"card":"Wand of Orcus"},
+      "64": {"card":"Warriors of Tiamat"},
       "228": {"card":"Wild Shape"},
       "194": {"card":"Wrathful Red Dragon"},
       "136": {"card":"You Come to a River"},
@@ -111178,11 +111192,13 @@
       "24": {"card":"Rusko, Clockmaker"}
     },
     "YDFT": {
+      "18": {"card":"Great Fang Chroniclers"},
       "22": {"card":"Highway Reaver"},
       "14": {"card":"Kari Zev, Crew of Two"},
       "31": {"card":"Muraganda Petroglyphs"},
       "23": {"card":"Ornate Imitations"},
       "16": {"card":"Smog Smasher"},
+      "10": {"card":"Terrors of the Track"},
       "27": {"card":"Tsagan, Raider Warlord"}
     },
     "YDMU": {
@@ -111198,6 +111214,7 @@
       "34": {"card":"Timetwister"}
     },
     "YDSK": {
+      "20": {"card":"Enduring Friendship"},
       "21": {"card":"Fear of Change"},
       "24": {"card":"Mangled Soulrager"},
       "26": {"card":"Polterheist"}
@@ -111231,6 +111248,7 @@
     "YLCI": {
       "14": {"card":"Caldera Breaker"},
       "25": {"card":"Merfolk Tunnel-Guide"},
+      "30": {"card":"Tan Jolom, the Worldwalker"},
       "31": {"card":"Thieving Magpie"}
     },
     "YMID": {
@@ -111288,7 +111306,9 @@
       "28": {"card":"Summitfest Closing Ceremony"}
     },
     "YTDM": {
+      "15": {"card":"Amber-Plate Ainok"},
       "7": {"card":"Draconic Fealty"},
+      "10": {"card":"Dragonblood Twins"},
       "1": {"card":"Lam, Storm Crane Elder"},
       "2": {"card":"Thunderbond Vanguard"}
     },
@@ -111298,6 +111318,7 @@
       "30": {"card":"Loch Larent"},
       "11": {"card":"Overcooked"},
       "26": {"card":"Stormkeld Curator // Giant Secrets"},
+      "27": {"card":"Syr Joshua and Syr Saxon"},
       "8": {"card":"Underbridge Warlock"}
     },
     "ZEN": {

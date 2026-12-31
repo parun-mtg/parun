@@ -3498,6 +3498,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
+        ("Liara of the Flaming Fist", 2), -- its pump's object, at AnyOtherPermanent and AnyGraveyardCard
+        ("Unexpected Allies", 2), -- its first strike's if, two counts against its target
         ("Izzet Staticaster", 1), -- its activated damage's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
         ("Echoing Return", 1), -- Rat King's object, returned to hand
