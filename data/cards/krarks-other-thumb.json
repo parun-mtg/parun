@@ -1,0 +1,37 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Krark's Other Thumb",
+      "oracleText": "If you would roll a die, instead roll two of those dice and ignore one of those results.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DieRollR",
+            "value": {
+              "rewrite": {
+                "type": "EachTwice"
+              },
+              "whose": {
+                "type": "You"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

@@ -201,6 +201,7 @@ data Subtype
   | Boar
   | Bolian
   | Borg
+  | Brainiac
   | Brikar
   | Bringer
   | Brushwagg
@@ -261,6 +262,7 @@ data Subtype
   | Elephant
   | Elf
   | Elk
+  | Elves
   | Employee
   | Eternal
   | Excalbian
@@ -952,6 +954,7 @@ creatureTypeWord subtype = case subtype of
   Boar -> Just (Text.pack "Boar")
   Bolian -> Just (Text.pack "Bolian")
   Borg -> Just (Text.pack "Borg")
+  Brainiac -> Just (Text.pack "Brainiac")
   Brikar -> Just (Text.pack "Brikar")
   Bringer -> Just (Text.pack "Bringer")
   Brushwagg -> Just (Text.pack "Brushwagg")
@@ -1012,6 +1015,7 @@ creatureTypeWord subtype = case subtype of
   Elephant -> Just (Text.pack "Elephant")
   Elf -> Just (Text.pack "Elf")
   Elk -> Just (Text.pack "Elk")
+  Elves -> Just (Text.pack "Elves")
   Employee -> Just (Text.pack "Employee")
   Eternal -> Just (Text.pack "Eternal")
   Excalbian -> Just (Text.pack "Excalbian")

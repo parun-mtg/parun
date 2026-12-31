@@ -262,7 +262,7 @@ unless priceable =
   let who =
         Grammar.choice
           [ yours (Grammar.before "you " (Syntax.Cost.options Syntax.Cost.Base)),
-            Grammar.both (Grammar.after Reference.player " ") (Syntax.Cost.options Syntax.Cost.Third),
+            Grammar.both (Grammar.after (Grammar.admitting (const (not . ofToken)) Reference.player) " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
       -- "Its controller pays mana equal to its power" (CR 107.4b).
@@ -274,6 +274,10 @@ unless priceable =
           (\(p, q) -> Just ((p, generic), Just (PerEach q)))
           (\((p, cs), price) -> case price of Just (PerEach q) | cs == generic -> Just (p, q); _ -> Nothing)
           (Grammar.both (Grammar.after Reference.player " pays mana equal to ") Count.amount)
+      -- Nobody controls a token that is only created where nobody pays.
+      ofToken p = case p of
+        PlayerRef.HolderOfBound _ _ slot -> slot == SlotName.MkSlotName (Text.pack "token")
+        _ -> False
       -- "Counter target spell unless its controller pays {1}. That player ...".
       payer c s = case fmap PayGate.payer (Clause.payGate c) of
         Just p@(PlayerRef.HolderOfBound {}) | Maybe.isNothing (Scope.person s) -> s {Scope.whom = Just p}

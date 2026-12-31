@@ -289,6 +289,7 @@ import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -2541,7 +2542,7 @@ boundSlots effect = case effect of
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
-  Effect.PlaySubgame slot -> Set.singleton slot
+  Effect.PlaySubgame game -> Set.singleton (PlaySubgame.winner game)
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
   Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)

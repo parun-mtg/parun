@@ -72,6 +72,7 @@ import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesTapState as BecomesTapState
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
@@ -98,6 +99,7 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -130,6 +132,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -170,6 +173,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -5606,6 +5610,83 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       "no more life"
       (do Ability.Triggered t <- heard "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); [Compares.comparison c])
       [Comparison.AtLeast]
+
+  Spec.it s "reads the conditions few cards share" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        naming = permanent {Scope.cited = fmap Text.pack ["Bogbrew Witch.", "Scepter of Empires and Throne of Empires.", "Throne of Empires.", "Groom's Finery is attached to a creature you control.", "Eight-and-a-Half-Tails is on the battlefield."]}
+        equipping = naming {Scope.host = [Text.pack "equipped creature"]}
+        optional = Scope.empty {Scope.extra = Just (slot "thatBlightCost")}
+        costing = Scope.empty {Scope.substitute = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Black)])}
+        slot = SlotName.MkSlotName . Text.pack
+        read_ scope text = Ability.parse scope (Text.pack text)
+        unread why scope text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (read_ scope text)) 0
+    Foldable.traverse_
+      (\(scope, text) -> inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ (naming, "When ~ dies, target creature an opponent controls gets -1/-1 until end of turn. That creature gets -4/-4 instead if you control a creature named Bogbrew Witch."),
+        (naming, "At the beginning of your upkeep, if a creature named Eight-and-a-Half-Tails is on the battlefield, draw a card."),
+        (naming, "~ deals 1 damage to any target. It deals 3 damage instead if you control artifacts named Scepter of Empires and Throne of Empires."),
+        (equipping, "Equipped creature gets +2/+0. It gets an additional +0/+2 and has first strike as long as an Equipment named Groom's Finery is attached to a creature you control."),
+        -- What was paid.
+        (costing, "If the {1}{B} cost was paid, an opponent draws a card. Draw a card."),
+        (costing, "If the {1}{B} cost was paid, you draw three cards, then an opponent creates two Treasure tokens and they scry 2. If that cost wasn't paid, you gain 3 life."),
+        (optional, "Destroy target creature. If ~'s additional cost was paid, you gain 2 life."),
+        (permanent, "When ~ enters, draw a card. If ~'s sneak cost was paid, you gain 2 life."),
+        -- What entered, and what was put on it or done with it before.
+        (permanent, "Whenever another creature you control enters, if it has greater power or toughness than ~, put a +1/+1 counter on ~."),
+        (permanent, "Whenever a creature enters, if it entered from your graveyard or you cast it from your graveyard, draw a card."),
+        (permanent, "When ~ enters, if it entered from a graveyard or you cast it from a graveyard, draw a card."),
+        (permanent, "Whenever one or more creatures you control enter, if one or more of them entered from a graveyard or was cast from a graveyard, draw a card."),
+        (permanent, "Whenever one or more counters are put on a creature you control, if it's the first time counters have been put on that creature this turn, draw a card."),
+        (permanent, "Whenever one or more +1/+1 counters are put on another permanent you control, if it's the first time +1/+1 counters have been put on that permanent this turn, draw a card."),
+        (permanent, "Whenever a creature you control becomes tapped during your turn, if it's the first time that creature has become tapped this turn, untap it."),
+        -- An ability activated, a Ring-bearer chosen, a player attacked.
+        (permanent, "Whenever you activate an ability of an artifact, if it isn't a mana ability, you may pay {R}. If you do, copy that ability. You may choose new targets for the copy."),
+        (permanent, "Whenever an opponent activates an ability of a creature or land on the battlefield, if it isn't a mana ability, ~ deals 2 damage to that player."),
+        (permanent, "Whenever the Ring tempts you, if you chose a creature other than ~ as your Ring-bearer, draw a card."),
+        (permanent, "Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."),
+        (permanent, "At the beginning of combat on your turn, if you control three or more creatures that each have toughness greater than their power, draw a card."),
+        (permanent, "At the beginning of your upkeep, if your devotion to white and black is seven or greater, draw a card."),
+        -- What follows them.
+        (Scope.empty, "Create a 1/1 white Soldier creature token. If you control an artifact, instead create X of those tokens, where X is the number of artifacts you control."),
+        (optional, "Draw a card, then discard a card unless ~'s additional cost was paid."),
+        (Scope.empty, "An opponent draws a card.")
+      ]
+    let clausesOf scope text = do
+          a <- read_ scope text
+          m <- case a of
+            Ability.Spell x -> [x]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            _ -> []
+          fmap (Foldable.toList . Mode.clauses) (Foldable.toList (Modal.modes m))
+        askedOf scope text = do Ability.Triggered x <- read_ scope text; Maybe.maybeToList (TriggeredAbility.intervening x)
+        graveyardOf relation = InZone.MkInZone Zone.Graveyard (PlayerRef.Relative relation)
+    -- A mandatory first part is done whatever was paid.
+    Spec.assertEqWith s "only the last is excused" (fmap (fmap (Maybe.isJust . Clause.condition)) (clausesOf optional "draw a card, then discard a card unless ~'s additional cost was paid.")) [[False, True]]
+    -- Nobody controls the token only made where nobody pays.
+    Spec.assertEqWith
+      s
+      "the attacker's controller"
+      (fmap (Maybe.mapMaybe (fmap PayGate.payer . Clause.payGate)) (clausesOf permanent "whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red ogre creature token unless that creature's controller pays {3}."))
+      [[PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "thatAttackingCreature")]]
+    -- CR 400.7: of what entered, and of whose graveyard.
+    Spec.assertEqWith
+      s
+      "from yours alone"
+      (do Condition.Any cs <- askedOf permanent "whenever a creature enters, if it entered from your graveyard or you cast it from your graveyard, draw a card."; Condition.Compares c <- cs; Quantity.AgainstSlot x <- [Compares.measured c]; Monad.guard (AgainstSlot.slot x == slot "became"); Quantity.EnteredFrom z <- [AgainstSlot.quantity x]; pure (InZone.player z))
+      [InZone.player (graveyardOf PlayerRelation.You)]
+    -- CR 603.4: both are asked again as it resolves.
+    Spec.assertEqWith s "the turn and the first time" (do Condition.All cs <- askedOf permanent "whenever a creature you control becomes tapped during your turn, if it's the first time that creature has become tapped this turn, untap it."; pure (Foldable.length cs)) [2]
+    -- CR 201.2b: two of one name are not one of each.
+    Spec.assertEqWith
+      s
+      "one of each name"
+      (do [c, _, _] <- clausesOf naming "~ deals 1 damage to any target. it deals 3 damage instead if you control artifacts named scepter of empires and throne of empires."; Effect.BindAmount b <- Foldable.toList (Clause.effects c); Quantity.Count n <- [BindAmount.quantity b]; pure (Count.aggregation n))
+      [Aggregation.Distinct DistinctOf.Names]
+    unread "that is not what it costs instead" costing "if the {2}{b} cost was paid, draw a card."
+    unread "it costs nothing else" Scope.empty "if the {1}{b} cost was paid, draw a card."
+    unread "it is of a creature" permanent "whenever one or more counters are put on a creature you control, if it's the first time counters have been put on that permanent this turn, draw a card."
+    unread "nothing attacked" permanent "whenever a creature an opponent controls enters, if you're the defending player, draw a card."
+    unread "one entered" permanent "whenever a creature enters, if one or more of them entered from a graveyard or was cast from a graveyard, draw a card."
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_

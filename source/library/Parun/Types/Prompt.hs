@@ -200,10 +200,10 @@ data Prompt r where
   RerollDice :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ThrowResult.ThrowResult -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Set.Set Natural.Natural)
   -- | CR 706.2b: on which die, by index, and which way a modifier is taken; Nothing declines.
   --
-  -- The lone Natural is the amount. The Integers are unclamped, CR 706.2
-  -- clamping nothing before the last modifier; no amount moves the planar die's
-  -- face (CR 901.9d).
-  AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
+  -- The lone Natural is the amount, before the ways offered. The Integers are
+  -- unclamped, CR 706.2 clamping nothing before the last modifier; no amount
+  -- moves the planar die's face (CR 901.9d).
+  AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> NonEmpty.NonEmpty RollAdjustment.RollAdjustment -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
   -- | CR 706.2b: which competing modifier the roller applies next, an index into the candidates.
   --
   -- Each is the object stating it and the die it reaches, by its place in the

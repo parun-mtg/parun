@@ -2,6 +2,7 @@
 
 module Parun.Types.RollTrigger where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.RollKind as RollKind
@@ -17,6 +18,8 @@ data RollTrigger = MkRollTrigger
     -- | The number it is compared with.
     result :: RolledNumber.RolledNumber,
     roll :: RollKind.RollKind,
+    -- | CR 706.1a: how many sides the die has; Nothing is any die.
+    sides :: Maybe Natural.Natural,
     reading :: RollReading.RollReading
   }
   deriving (Eq, Ord, Show)

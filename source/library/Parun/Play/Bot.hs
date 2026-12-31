@@ -55,7 +55,6 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -340,14 +339,14 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAssistAmount _ _ _ most -> Generator.between 0 most
   Prompt.ChoosePaidEnergy _ _ _ most -> Generator.between 0 most
   Prompt.ChooseReadAheadChapter _ _ _ final -> Generator.between 1 final
-  -- CR 706.2b: any die moved either way, or the offer declined; raised only
+  -- CR 706.2b: any die moved each way offered, or the offer declined; raised only
   -- once its cost is payable.
   Prompt.RerollDice _ _ results _ -> let indices = zipWith const [0 ..] (NonEmpty.toList results) in fmap Set.fromList (atMost (List.genericLength indices) indices)
-  Prompt.AdjustDieRoll _ _ results _ _ ->
+  Prompt.AdjustDieRoll _ _ results _ ways _ ->
     orNone
       ( do
           index <- zipWith const [0 ..] (NonEmpty.toList results)
-          adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
+          adjustment <- NonEmpty.toList ways
           pure (index, adjustment)
       )
   prompt -> pure (Replay.defaultAnswer prompt)

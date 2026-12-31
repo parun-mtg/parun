@@ -1352,6 +1352,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ _ -> False
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
+  PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
@@ -1436,6 +1437,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.StateBasedActionDoesntApply _ _ -> False
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
+  PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
