@@ -4584,6 +4584,18 @@ rollerOf admits event = case event of
   GameEvent.DieResultSettled settled | DieResult.reading settled == RollReading.FinalResult && admits (DieResult.result settled) -> Just (DieResult.roller settled)
   _ -> Nothing
 
+-- | CR 706.7: who rolled a die, whatever it showed, the planar die included. A
+-- reroll replaces the die it rerolls and is none of its own (Resolute
+-- Veggiesaur's ruling).
+dieRoller :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+dieRoller event = case event of
+  GameEvent.PlanarDieRolled rolled -> PlanarDieRolled.roller rolled <$ PlanarDieRolled.face rolled
+  _ -> rollerOf (const True) event
+
+-- | The place among this player's dice this turn the next one they roll takes.
+nextDie :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
+nextDie pid gs = Int.toNaturalSaturating (doneThisTurn dieRoller gs pid) + 1
+
 -- | CR 701.52a: the Attractions this player visited this turn, gone or not.
 visitedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId
 visitedThisTurn gs pid =

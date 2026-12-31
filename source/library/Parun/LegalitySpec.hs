@@ -666,6 +666,22 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     other <- ledViolations s registry RuleFamily.Commander ["Valko Indorian"] [("Goblin Piker", 1), ("Swamp", 98)] []
     Spec.assertEqWith s "Valko leading a red Goblin" other [Violation.OutsideColorIdentity (nameOf "Goblin Piker")]
 
+  Spec.it s "CR 903.5e: Valko Indorian, Researcher admits artifacts and enchantments of any colour identity" $ do
+    admitted <- ledViolations s registry RuleFamily.Commander ["Valko Indorian, Researcher"] [("Furnace of Rath", 1), ("Sphinx of the Steel Wind", 1), ("Island", 97)] []
+    Spec.assertEqWith s "a red enchantment and a black artifact" admitted []
+    other <- ledViolations s registry RuleFamily.Commander ["Valko Indorian, Researcher"] [("Goblin Piker", 1), ("Island", 98)] []
+    Spec.assertEqWith s "a red Goblin" other [Violation.OutsideColorIdentity (nameOf "Goblin Piker")]
+
+  Spec.it s "CR 903.5e: The Paradise Bird admits cards of any colour identity" $ do
+    found <- ledViolations s registry RuleFamily.Commander ["The Paradise Bird"] [("Goblin Piker", 1), ("Island", 49), ("Swamp", 49)] []
+    Spec.assertEqWith s "a red Goblin, Islands and Swamps" found []
+
+  Spec.it s "CR 903.5a: The Covert Blue Mage has no maximum deck size, and Krenko's deck has" $ do
+    mage <- ledViolations s registry RuleFamily.Commander ["The Covert Blue Mage"] [("Island", 119)] []
+    Spec.assertEqWith s "120 cards" mage []
+    krenko <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss"] [("Mountain", 119)] []
+    Spec.assertEqWith s "Krenko's 120" krenko [Violation.TooManyCards 120 100]
+
   Spec.it s "CR 903.5e: Tolabow, Loch Rascal admits instant and sorcery cards of one chosen colour more" $ do
     black <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Swamp", 1), ("Island", 96)] []
     Spec.assertEqWith s "Tolabow leading a black instant, a black sorcery and a Swamp" black []
@@ -694,6 +710,22 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "refused" refused [Violation.IllegalCommander (nameOf "Rograkh, Son of Rohgahh"), Violation.IllegalCommander (nameOf "Shimatsu the Bloodcloaked")]
     partners <- ledViolations s registry RuleFamily.Commander ["Rograkh, Son of Rohgahh", "Akiri, Line-Slinger"] [("Mountain", 97), ("Plains", 1)] []
     Spec.assertEqWith s "control leg: Rograkh beside Akiri, both with partner, and her white" partners []
+
+  Spec.it s "CR 702.124i: ready to run and partner\8212King and Queen each pair only with themselves" $ do
+    runners <- ledViolations s registry RuleFamily.Commander ["The Bear Force Pilot Runner", "The Gunky Runner"] [("Forest", 49), ("Swamp", 49)] []
+    Spec.assertEqWith s "two ready to run" runners []
+    royals <- ledViolations s registry RuleFamily.Commander ["The King of Grixis", "The Queen of Wolves"] [("Forest", 98)] []
+    Spec.assertEqWith s "the King and the Queen" royals []
+    crossed <- ledViolations s registry RuleFamily.Commander ["The Bear Force Pilot Runner", "The Queen of Wolves"] [("Forest", 98)] []
+    Spec.assertEqWith s "a runner and the Queen" (take 2 crossed) [Violation.IllegalCommander (nameOf "The Bear Force Pilot Runner"), Violation.IllegalCommander (nameOf "The Queen of Wolves")]
+
+  Spec.it s "CR 903.3: The Knight of Land Drops leads beside any legendary Knight" $ do
+    knights <- ledViolations s registry RuleFamily.Commander ["The Knight of Land Drops", "Syr Konrad, the Grim"] [("Mountain", 49), ("Swamp", 49)] []
+    Spec.assertEqWith s "Syr Konrad, who has no partner" knights []
+    common <- ledViolations s registry RuleFamily.Commander ["The Knight of Land Drops", "Black Knight"] [("Mountain", 98)] []
+    Spec.assertEqWith s "a Knight that is not legendary" (take 2 common) [Violation.IllegalCommander (nameOf "Black Knight"), Violation.IllegalCommander (nameOf "The Knight of Land Drops")]
+    goblin <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss", "The Knight of Land Drops"] [("Mountain", 98)] []
+    Spec.assertEqWith s "a legendary Goblin" goblin [Violation.IllegalCommander (nameOf "Krenko, Mob Boss"), Violation.IllegalCommander (nameOf "The Knight of Land Drops")]
 
   Spec.it s "CR 903.5f / 702.139a: a Commander deck has no sideboard but its companion" $ do
     companion <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 98)] [("Zirda, the Dawnwaker", 1)]

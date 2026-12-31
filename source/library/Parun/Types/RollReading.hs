@@ -8,4 +8,6 @@ data RollReading
     FinalResult
   | -- | CR 706.2: the natural result, the face one roll came up before any modifier.
     NaturalResult
+  | -- | CR 706.2b: the natural result of a roll a reroll replaced (As Luck Would Have It's "count both").
+    ReplacedResult
   deriving (Bounded, Enum, Eq, Ord, Show)

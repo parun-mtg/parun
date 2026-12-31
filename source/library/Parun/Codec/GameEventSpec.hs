@@ -780,14 +780,14 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.sides = 20, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult})
+      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.sides = 20, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing})
       " {\"type\":\"DieResultSettled\",\"value\":{\"roller\":3,\"sides\":20,\"result\":6,\"reading\":\"NaturalResult\"}} "
   -- CR 701.52a.
   Spec.it s "RolledToVisit" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult}, VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 7)})
+      (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}, VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 7)})
       " {\"type\":\"RolledToVisit\",\"value\":{\"rolled\":{\"roller\":2,\"sides\":8,\"result\":5},\"visited\":[7]}} "
   -- CR 701.32.
   Spec.it s "TurnedUpOffDeck" $
@@ -832,7 +832,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 2) (Just PlanarDieFace.Chaos) PlanarRollCause.SpecialAction))
+      (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 2) (Just PlanarDieFace.Chaos) PlanarRollCause.SpecialAction Nothing))
       " {\"type\":\"PlanarDieRolled\",\"value\":{\"roller\":2,\"face\":\"Chaos\"}} "
   -- CR 717.2a. The object then the level BEFORE then the level AFTER, and the two
   -- levels deliberately differ by more than one: a level bar can only step N-1 to

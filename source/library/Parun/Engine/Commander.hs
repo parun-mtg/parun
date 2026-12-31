@@ -200,7 +200,9 @@ admitsBeside :: GameSettings.GameSettings -> Printing.Printing -> Printing.Print
 admitsBeside settings a b =
   let front = Card.frontFace (Printing.card b)
       admits rule = case rule of
-        DeckRule.AlsoCommander also -> Foldable.any (\subtype -> Set.member subtype (AlsoCommander.subtypes also)) (TypeLine.subtypes (Face.typeLine front)) || Set.member (Face.name front) (AlsoCommander.names also)
+        DeckRule.AlsoCommander also ->
+          (Set.isSubsetOf (AlsoCommander.supertypes also) (TypeLine.supertypes (Face.typeLine front)) && Foldable.any (\subtype -> Set.member subtype (AlsoCommander.subtypes also)) (TypeLine.subtypes (Face.typeLine front)))
+            || Set.member (Face.name front) (AlsoCommander.names also)
         _ -> False
    in soleCommander settings a && Foldable.any admits (Face.deckRules (Card.frontFace (Printing.card a)))
 
