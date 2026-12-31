@@ -4933,6 +4933,7 @@ filterReads f = case f of
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   Filter.Type.NameHasChosenLetter _ -> Set.empty
+  Filter.Type.NameBeginsWithAny _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5288,6 +5289,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasName _ -> False
   Filter.Type.NameContains _ -> False
   Filter.Type.NameHasChosenLetter _ -> False
+  Filter.Type.NameBeginsWithAny _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5664,6 +5666,7 @@ quantityReads q = case q of
   Quantity.Type.Intensity -> Set.empty
   -- CR 707.2: a mana cost is copiable, ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
+  Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
   Quantity.Type.StationMeasure -> Set.singleton PowerA
   -- controllerGrants is declared as Keywords (GrantsController's write).

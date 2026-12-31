@@ -891,8 +891,7 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
 grantCopyCast :: Resolution.Resolution -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
 grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
   gs <- State.get
-  let chosen = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Resolution.source resolution) gs)
-      names = ListUtils.nubOrd (foldMap Set.toList (Map.elems chosen))
+  let names = Common.chosenNames resolution gs
   case (Slots.playerRefPlayers resolution gs player, Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs) of
     ([holder], Just expiry) -> Foldable.for_ names $ \name -> do
       found <- Game.lookUpCard name

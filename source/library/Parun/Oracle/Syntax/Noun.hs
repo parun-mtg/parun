@@ -61,6 +61,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
@@ -699,6 +700,7 @@ qualifiers kind number =
           Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Scope.rarely (Grammar.before " that each have " (outgrown " " "their")),
           Grammar.before " with an " parity,
+          having (Set.member Scope.Letter) (Grammar.exactly (case number of Oracle.Filter.Singular -> " whose name begins with the chosen letter"; Oracle.Filter.Plural -> " whose names begin with the chosen letter") (Filter.NameHasChosenLetter LetterPlace.AtStart)),
           Grammar.before " with " alike_,
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) alike_),
           -- CR 702.33a, CR 702.37a, CR 702.29a.

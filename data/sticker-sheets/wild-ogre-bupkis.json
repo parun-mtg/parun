@@ -1,0 +1,157 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Attacks",
+              "value": {
+                "type": "Attacker",
+                "value": {}
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "PutCounters",
+                          "value": {
+                            "kind": {
+                              "type": "PlusOnePlusOne"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Static",
+          "value": {
+            "affected": {
+              "type": "Matching",
+              "value": {
+                "type": "IsSource"
+              }
+            },
+            "condition": {
+              "type": "Compares",
+              "value": {
+                "comparison": "AtLeast",
+                "measured": {
+                  "type": "Count",
+                  "value": {
+                    "aggregation": {
+                      "type": "Members"
+                    },
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "AnyPlayer"
+                        },
+                        "zone": "Battlefield"
+                      }
+                    }
+                  }
+                },
+                "threshold": {
+                  "type": "Literal",
+                  "value": 3
+                }
+              }
+            },
+            "modifications": [
+              {
+                "type": "GainKeyword",
+                "value": {
+                  "type": "Protection",
+                  "value": {
+                    "quality": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          }
+                        }
+                      ]
+                    },
+                    "spares": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Wild Ogre Bupkis",
+  "names": [
+    "Wild",
+    "Ogre",
+    "Bupkis"
+  ],
+  "number": 40,
+  "oracleText": "{TK}{TK} — Whenever this creature attacks, put a +1/+1 counter on it.\n{TK}{TK}{TK} — Metalcraft — This permanent has protection from noncreature permanents as long as you control three or more artifacts.\n{TK}{TK} — 5/1\n{TK}{TK}{TK}{TK} — 7/4",
+  "powerToughness": [
+    {
+      "power": 5,
+      "tickets": 2,
+      "toughness": 1
+    },
+    {
+      "power": 7,
+      "tickets": 4,
+      "toughness": 4
+    }
+  ]
+}

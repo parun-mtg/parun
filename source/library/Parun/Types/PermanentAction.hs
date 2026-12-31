@@ -23,6 +23,8 @@ data PermanentAction
     TurnFaceUp
   | -- | The Unstable FAQ: its controller cranked this Contraption.
     Crank
+  | -- | CR 701.52a: its controller visited this Attraction, their roll lighting up on it.
+    Visit
   | -- | CR 702.26b: it phased out, directly or indirectly (CR 702.26g).
     PhaseOut
   | -- | CR 702.26c: it phased in.

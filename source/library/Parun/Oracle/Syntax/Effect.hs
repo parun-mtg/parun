@@ -382,6 +382,7 @@ commands mood =
     Conjuring.heists,
     Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,
+    Grammar.only Conjuring.strews,
     Prevention.prevention rider
   ]
 
