@@ -40,6 +40,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaCost as ManaCost
@@ -95,8 +96,10 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 201.1: one of its names contains this text, in either case.
     NameContains Text.Text
-  | -- | CR 607.2d: one of its names begins with the letter the source chose (NameWords.initialLetter).
-    NameBeginsWithChosenLetter
+  | -- | CR 607.2d: one of its names has a letter the source chose there (NameWords.initialLetter).
+    NameHasChosenLetter LetterPlace.LetterPlace
+  | -- | CR 201.1: one of its names begins with one of these letters (NameWords.initialLetter).
+    NameBeginsWithAny Text.Text
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).

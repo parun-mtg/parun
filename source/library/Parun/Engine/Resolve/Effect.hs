@@ -158,6 +158,7 @@ import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -190,6 +191,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
@@ -1224,12 +1226,19 @@ performHandAction runSubgame source player =
   let self = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source))
    in Foldable.traverse_ (applyEffectWith runSubgame (Resolution.ofSource source player self) self)
 
--- | CR 701.52a: roll a six-sided die to visit this player's Attractions.
+-- | CR 701.52a: roll a six-sided die to visit this player's Attractions, each
+-- with the result lit up on it being visited. The lights are the printing's;
+-- being an Attraction is the projection's (data/scenarios/attraction's
+-- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited).
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
   rolled <- rollOne runSubgame pid 6
-  Foldable.for_ rolled $ \result ->
+  Foldable.for_ rolled $ \result -> do
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+    gs <- State.get
+    let visited oid = Set.member result (Game.lightsOf oid gs) && Set.member Subtype.Attraction (Projection.subtypesOf oid gs)
+    Foldable.for_ (filter visited (Projection.controls pid gs)) $ \oid ->
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Visit oid Nothing Nothing [] Nothing)))
 
 -- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect and
 -- recorded; answers its result.

@@ -1267,6 +1267,7 @@ library
     Parun.Codec.LethalDamage
     Parun.Codec.LethalDamageSpec
     Parun.Codec.LetterCount
+    Parun.Codec.LetterPlace
     Parun.Codec.LibraryDeparture
     Parun.Codec.LibraryDepartureSpec
     Parun.Codec.LibraryDepth
@@ -1465,6 +1466,7 @@ library
     Parun.Codec.NamedCopySource
     Parun.Codec.NamedCopySourceSpec
     Parun.Codec.NameInsertion
+    Parun.Codec.NameLikeness
     Parun.Codec.NamesAre
     Parun.Codec.NamesAreSpec
     Parun.Codec.NameSource
@@ -3701,6 +3703,7 @@ library
     Parun.Types.LentKeyword
     Parun.Types.LethalDamage
     Parun.Types.LetterCount
+    Parun.Types.LetterPlace
     Parun.Types.LibraryDeparture
     Parun.Types.LibraryDepth
     Parun.Types.LibraryPlacement
@@ -3830,6 +3833,7 @@ library
     Parun.Types.NameChooser
     Parun.Types.NamedCopySource
     Parun.Types.NameInsertion
+    Parun.Types.NameLikeness
     Parun.Types.NameReading
     Parun.Types.NamesAre
     Parun.Types.NameSource

@@ -1799,16 +1799,19 @@ deeds =
       tapping relation verb =
         Reference.noting (\c s -> s {Scope.called = Text.pack "permanent" : foldMap Noun.callings (manaTapped c)}) . Befalling.about [Trigger.manaSource] $
           Grammar.embed (tappedForMana relation) manaTapped (Grammar.before verb (Grammar.after (Cost.articled Noun.Permanent) " for mana"))
+      -- What you exert or visit is yours.
+      mine verb action =
+        Grammar.embed
+          (\f -> TriggerCondition.PermanentActs (performing action (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
+          (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
+          (Befalling.describing [Target.becameSlot] (Grammar.before verb (Cost.articled Noun.Permanent)))
    in Grammar.choice
         [ tapping PlayerRelation.You "you tap ",
           Befalling.befalling (tapping PlayerRelation.AnyPlayer "a player taps "),
           Befalling.befalling (tapping PlayerRelation.Opponent "an opponent taps "),
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you tap " <> Reference.self <> " for mana") (tappedForMana PlayerRelation.You Filter.IsSource)),
-          -- What you exert is yours.
-          Grammar.embed
-            (\f -> TriggerCondition.PermanentActs (performing PermanentAction.Exert (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
-            (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
-            (Befalling.describing [Target.becameSlot] (Grammar.before "you exert " (Cost.articled Noun.Permanent)))
+          mine "you exert " PermanentAction.Exert,
+          mine "you visit " PermanentAction.Visit
         ]
 
 -- | The source becoming attached or unattached (CR 701.3).

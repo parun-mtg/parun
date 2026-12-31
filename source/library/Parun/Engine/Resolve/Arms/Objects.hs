@@ -531,6 +531,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
   sources <- case original of
     CopyOriginal.OfObject ref -> Common.askingObjects Common.LastKnown Nothing resolution chosen ref
     CopyOriginal.Named _ -> pure []
+    CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom _ -> pure []
   gs <- State.get
@@ -637,6 +638,9 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
 referenceOriginal :: Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game (Maybe PrintingId.PrintingId)
 referenceOriginal resolution original = case original of
   CopyOriginal.Named name -> Game.lookUpCard name
+  CopyOriginal.ChosenName -> do
+    names <- State.gets (Common.chosenNames resolution)
+    Monad.join <$> traverse Game.lookUpCard (Maybe.listToMaybe names)
   CopyOriginal.Defined card -> fmap Just (State.state (Game.intern (Printing.ofCard card)))
   CopyOriginal.OfObject _ -> pure Nothing
   CopyOriginal.AtRandom from -> Maybe.listToMaybe <$> Common.drawReferenceCards resolution 1 from
@@ -650,6 +654,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
   originals <- case original of
     CopyOriginal.OfObject ref -> Common.askingObjects Common.LastKnown Nothing resolution chosen ref
     CopyOriginal.Named _ -> pure []
+    CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom _ -> pure []
   let onStackIn g oid = Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)
@@ -662,6 +667,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
           [oid] -> Just (Event.copiedSnapshotWithLastKnown oid gs, onStackIn gs oid)
           _ -> Nothing
         CopyOriginal.Named _ -> outside gs
+        CopyOriginal.ChosenName -> outside gs
         CopyOriginal.Defined _ -> outside gs
         -- Unprinted: an effect making a permanent a copy of a random reference
         -- card, where a played card becomes one (Dakkon Blackblade Avatar,

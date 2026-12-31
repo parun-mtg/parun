@@ -2377,6 +2377,13 @@ drawReferenceCards resolution count from = do
   drawn <- Game.drawDistinct Prompt.RandomCard count (ListUtils.nubOrd names)
   Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) drawn
 
+-- | CR 201.4: the names chosen for the resolution's source, by whoever chose.
+chosenNames :: Resolution.Resolution -> GameState.GameState -> [CardName.CardName]
+chosenNames resolution gs =
+  let source = Resolution.source resolution
+      acquisition = Game.readingAcquisition (Resolution.resolving resolution) source gs source
+   in ListUtils.nubOrd (foldMap (foldMap Set.toList . Map.elems) (Game.choiceWithLastKnown Chosen.Names acquisition source gs))
+
 -- CR 201.4a: a card name chosen from a list the engine holds (CR 707.13). None
 -- chooses nothing (CR 609.3), and one is chosen unasked. An answer off the list
 -- chooses nothing.

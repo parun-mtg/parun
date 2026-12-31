@@ -66,7 +66,7 @@ type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
 -- | The choice of a quality by you. A card's name is a choice of its own.
 choosing :: Quality -> Effect.Effect card ability
 choosing q = case q of
-  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
+  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}
   _ -> electing (QualityChooser.Player Reference.you) q
 
 -- | The choice of a quality by one player or each.
@@ -87,6 +87,7 @@ kind q = case q of
   ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
   ChosenQuality.CardName _ -> Just Scope.CardName
   ChosenQuality.Parity -> Just Scope.Parity
+  ChosenQuality.Letter ChoiceOrdinal.First _ -> Just Scope.Letter
   _ -> Nothing
 
 -- | "Choose a color", where the source chose none as it entered, which "the

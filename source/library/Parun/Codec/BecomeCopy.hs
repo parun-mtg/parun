@@ -18,7 +18,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 -- Parun.Codec.AsCopy's reason: CR 707.9's "except ..." clause is absent from most
 -- printings, @newTargets@ for the same reason, and @duration@ is optional for the same reason -- most copy effects
 -- state none.
-codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (BecomeCopy.BecomeCopy card ability)
+codec :: (Eq card, Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (BecomeCopy.BecomeCopy card ability)
 codec cardCodec abilityCodec =
   Fields.object $
     BecomeCopy.MkBecomeCopy

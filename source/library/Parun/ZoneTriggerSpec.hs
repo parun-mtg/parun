@@ -199,6 +199,7 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -1651,7 +1652,7 @@ representativeEvents cond =
                 RollKind.AnyRoll -> one (GameEvent.DieResultSettled rolled)
                 RollKind.ToVisit -> one (GameEvent.RolledToVisit rolled)
         -- CR 701.52a's own event, and the only one this condition admits.
-        TriggerCondition.Visit -> one (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult})
+        TriggerCondition.Visit -> one (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Visit departed Nothing Nothing [] Nothing))
         -- CR 311.7's own event, chaos ensuing.
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.

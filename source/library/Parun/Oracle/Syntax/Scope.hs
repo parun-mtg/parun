@@ -42,6 +42,8 @@ data Choice
   | Player
   | -- | Odd or even, "the chosen quality" of a number.
     Parity
+  | -- | A letter, which a name may begin with.
+    Letter
   | -- | One of these by each player, "a type chosen this way" (CR 608.2d).
     Every SubtypeFamily.SubtypeFamily
   | -- | One of the words given, in order, each naming abilities (CR 614.12c).

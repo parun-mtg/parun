@@ -158,6 +158,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -205,7 +206,6 @@ import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.StickerPut as StickerPut
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
@@ -2254,14 +2254,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled
                 (RollKind.ToVisit, GameEvent.RolledToVisit rolled) -> rolledBy rolled
                 _ -> False
-        -- CR 702.159a / 701.52a. The lights are the printing's; being an
-        -- Attraction is read off CR 603.10's board (data/scenarios/attraction's
-        -- cr-701-52a-an-attraction-that-is-no-longer-an-artifact-is-not-visited).
+        -- CR 702.159a: Resolve.rollToVisit judged what was visited.
         TriggerCondition.Visit -> case event of
-          GameEvent.RolledToVisit rolled ->
-            DieResult.roller rolled == you
-              && Set.member (DieResult.result rolled) (Game.lightsOf bearer gs)
-              && maybe False (Set.member Subtype.Attraction . PC.subtypes . BattlefieldCandidate.characteristics) (Map.lookup bearer board)
+          GameEvent.PermanentActed acted -> PermanentActed.action acted == PermanentAction.Visit && PermanentActed.permanent acted == bearer
           _ -> False
         -- CR 311.7 / 901.9b: chaos ensuing for one particular object reaches
         -- that object's chaos ability alone (The Fertile Lands of Saulvinia's

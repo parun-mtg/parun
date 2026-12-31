@@ -838,7 +838,7 @@ settles effect = case effect of
     ChosenQuality.Number {} -> Nothing
     ChosenQuality.Parity -> Nothing
     ChosenQuality.Word {} -> Nothing
-    ChosenQuality.Letter _ -> Nothing
+    ChosenQuality.Letter {} -> Nothing
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
