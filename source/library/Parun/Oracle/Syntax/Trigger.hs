@@ -747,7 +747,7 @@ once =
       said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ Befalling.own "enters" enters,
-          -- What an Aura enters attached to is one anyway (CR 303.4f).
+          -- What an Aura enters attached to is one anyway (CR 303.4g).
           Befalling.about [Target.hostSlot] (Befalling.own "enters attached to a creature" enters),
           Scope.rarely (Befalling.own "enter" enters),
           said True (left "dies" dying),

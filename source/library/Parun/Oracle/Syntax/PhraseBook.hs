@@ -99,7 +99,6 @@ import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
-import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -317,7 +316,6 @@ import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
-import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
@@ -359,8 +357,6 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
-import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
-import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- | What a phrase stands for, by the place in the grammar it is offered at.
@@ -428,18 +424,6 @@ entries =
        in copying yours [excepting [CopyException.AddSupertypes (Set.fromList [Supertype.Legendary, Supertype.Snow])], (excepting [CopyException.GainKeywords (Set.singleton Keyword.Changeling)]) {CopyClause.condition = Just (least 1 there), CopyClause.counters = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.PlusOnePlusOne (Quantity.Literal 2)))}],
     entry "you may have ~ enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast ~, except it's a Bird in addition to its other types and it has flying" . replacing . entering Filter.IsSource . EntryRewrite.AsCopy $
       (copying (Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount)]) [excepting [CopyException.AddSubtypes (Set.singleton Subtype.Bird), CopyException.GainKeywords (Set.singleton Keyword.Flying)]]) {AsCopy.amount = Just (Quantity.ManaSpent ManaSpent.Total)},
-    entry "if a nontoken creature would enter and it wasn't cast, exile it instead" . replacing $
-      ReplacementEffect.ZoneChangeR
-        ZoneChangeR.MkZoneChangeR
-          { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Just Zone.Battlefield, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsToken, Filter.Not (Filter.WasCastFrom Nothing)], ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
-            ZoneChangeR.destination = Zone.Exile,
-            ZoneChangeR.revealing = False,
-            ZoneChangeR.shuffling = False,
-            ZoneChangeR.position = LibraryPosition.defaultValue,
-            ZoneChangeR.optional = False,
-            ZoneChangeR.counters = Nothing,
-            ZoneChangeR.riders = Seq.empty
-          },
     -- The other of the two is whoever is chosen but the source's controller.
     entry "if a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead" . replacing $
       let either_ = ControllerRelation.NamedBySource SourcePlayer.Chosen
@@ -484,8 +468,6 @@ entries =
       with [(CounterKind.PlusOnePlusOne, Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) (comrades []))))],
     entry "~ enters with a +1/+1 counter on it for each other red creature you control and a +1/+1 counter on it for each other green creature you control" . replacing . entering Filter.IsSource $
       with [(CounterKind.PlusOnePlusOne, Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (comrades [Filter.HasColor Color.Red]) (comrades [Filter.HasColor Color.Green]))))],
-    entry "you may have ~ enter as a copy of any creature card in a graveyard, except his name is ~ and it's a 4/4 Spider Human Hero in addition to its other types. when you do, exile that card" . replacing . entering Filter.IsSource . EntryRewrite.AsCopy $
-      (copying (Filter.HasCardType CardType.Creature) [excepting [CopyException.SetName (CardName.MkCardName (Text.pack "Superior Spider-Man")), CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 4 4)), CopyException.AddSubtypes (Set.fromList [Subtype.Hero, Subtype.Human, Subtype.Spider])]]) {AsCopy.among = CopyDomain.InZone Zone.Graveyard, AsCopy.whenYouDo = Seq.singleton (moving Zone.Exile (ObjectRef.InSlot (slot "thatCopiedObject")) Nothing LibraryPlacement.defaultValue)},
     entry "that player may put a land card from their hand onto the battlefield" $
       let owner = PlayerRef.HolderOfBound Holder.Owner Hop.Itself (slot "self")
        in Instructed [placing (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = owner, ChosenCardInHand.filter = Filter.HasCardType CardType.Land, ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing}) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed owner}],

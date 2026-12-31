@@ -189,12 +189,13 @@ chosenWalk = Grammar.partial (Just . Keyword.Type.Landwalk) (const Nothing) (Gra
 qualified :: [Grammar Keyword.Type.Keyword]
 qualified =
   let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal (Grammar.admitting (const (not . laden)) quality))
-      -- 'Keyword.quality' has no words for counters, for modified creatures or for an
-      -- object named before.
+      -- 'Keyword.quality' has no words for counters, for modified creatures, for an
+      -- object named before or for a number chosen.
       laden f = case f of
         Filter.HasCounters {} -> True
         Filter.Shares _ (Anchor.Bound _ _) -> True
         Filter.OfBoundPlayer _ -> True
+        Filter.Not (Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber)) -> True
         -- CR 700.9.
         Filter.And fs -> Foldable.elem Oracle.Filter.modifiedFilter fs
         _ -> False

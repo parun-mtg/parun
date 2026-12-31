@@ -63,11 +63,13 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -595,7 +597,7 @@ alike =
 -- except it has haste" (CR 707.5).
 entry :: Grammar [Modification] -> Grammar (AsCopy.AsCopy Ability Effect)
 entry quotation =
-  let make (tapped, ((f, among), es)) = do
+  let make (tapped, (((f, among), es), then_)) = do
         plain <- traverse (counting literal) es
         Just
           AsCopy.MkAsCopy
@@ -603,7 +605,7 @@ entry quotation =
               AsCopy.amount = Nothing,
               AsCopy.clauses = Monad.guard (not (Foldable.null plain)) *> [CopyClause.MkCopyClause {CopyClause.condition = Nothing, CopyClause.exceptions = plain, CopyClause.counters = Nothing, CopyClause.copiedCounters = False}],
               AsCopy.tapped = tapped,
-              AsCopy.whenYouDo = Seq.empty,
+              AsCopy.whenYouDo = Seq.fromList then_,
               AsCopy.among = CopyDomain.InZone among,
               AsCopy.duration = Nothing,
               AsCopy.recipient = CopyRecipient.ThisObject,
@@ -612,7 +614,7 @@ entry quotation =
       match c = case AsCopy.among c of
         CopyDomain.InZone among -> do
           es <- traverse (counting (Just . Quantity.Literal)) (Foldable.concatMap CopyClause.exceptions (AsCopy.clauses c))
-          let parts = (AsCopy.tapped c, ((AsCopy.eligible c, among), es))
+          let parts = (AsCopy.tapped c, (((AsCopy.eligible c, among), es), Foldable.toList (AsCopy.whenYouDo c)))
           Monad.guard (make parts == Just c) *> Just parts
         _ -> Nothing
       literal q = case q of
@@ -633,6 +635,8 @@ entry quotation =
             in_ Zone.Graveyard (Grammar.before "any " (buried [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)] " in your graveyard")),
             Scope.rarely (in_ Zone.Graveyard (Grammar.after (Cost.articled Noun.Card) " in a graveyard"))
           ]
+      -- CR 707.9g.
+      banished = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatCopiedObject")), MoveToZone.zone = Zone.Exile, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
       arrived f = case f of
         Filter.EnteredThisTurn _ -> True
         _ -> False
@@ -644,7 +648,7 @@ entry quotation =
           (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.all (\g -> Foldable.elem g fs) whose) *> Noun.arrived (filter (\g -> Foldable.notElem g whose) fs) >>= \(gs, since) -> since *> Just (Noun.conjunction gs, since))
           (Grammar.both (Grammar.after (phrase Noun.Card) place) (Noun.putThere Oracle.Filter.Singular))
       how = Grammar.choice [Grammar.exactly "enter as a copy of " False, Grammar.exactly "enter tapped as a copy of " True]
-   in Grammar.partial make match (Grammar.before ("you may have " <> Reference.self <> " ") (Grammar.both how (Grammar.both (being eligible) (excepting quotation pronouns))))
+   in Grammar.partial make match (Grammar.before ("you may have " <> Reference.self <> " ") (Grammar.both how (Grammar.both (Grammar.both (being eligible) (excepting quotation pronouns)) (Grammar.choice [Grammar.exactly "" [], Grammar.exactly ". when you do, exile that card" [banished]]))))
 
 -- | An exception with its numbers counted otherwise, of those these words have.
 counting :: (a -> Maybe b) -> CopyException.CopyException a ability -> Maybe (CopyException.CopyException b ability)

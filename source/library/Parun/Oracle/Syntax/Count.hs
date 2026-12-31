@@ -594,12 +594,10 @@ kicked noun =
 -- | "Mana from a Cave spent to cast it" (CR 106.3), the source.
 manaFrom :: Grammar Quantity.Quantity
 manaFrom =
-  let -- Nothing done after is said of the source for that.
-      kept g = g {Grammar.parse = \s t -> fmap (\(a, _, rest) -> (a, s, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap (const s)) (Grammar.render g s a)}
-   in Grammar.partial
-        (Just . fst)
-        (\q -> Just (q, Target.selfSlot))
-        (Grammar.both (Grammar.after manaOf " spent to cast ") (kept itself))
+  Grammar.partial
+    (Just . fst)
+    (\q -> Just (q, Target.selfSlot))
+    (Grammar.both (Grammar.after manaOf " spent to cast ") itself)
 
 -- | "Mana from a Treasure", "mana from an artifact source" (CR 106.3), "{G}{G}".
 manaOf :: Grammar Quantity.Quantity

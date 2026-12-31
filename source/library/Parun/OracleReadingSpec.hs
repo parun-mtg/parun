@@ -3365,11 +3365,14 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "~ enters with two +1/+1 counters on it if it wasn't cast or no mana was spent to cast it.",
         "If you attacked this turn, you may have ~ enter as a copy of any creature on the battlefield.",
         "You may have ~ enter as a copy of any permanent that entered this turn.",
+        "You may have ~ enter as a copy of any creature card in a graveyard. When you do, exile that card.",
+        "If a nontoken creature would enter and it wasn't cast, exile it instead.",
         "Whenever you cast a creature spell, it enters with an additional +1/+1 counter on it.",
         "{T}: This turn, each creature you control enters with an additional +1/+1 counter on it.",
         "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent."
       ]
     rare (having [Scope.Number]) "Creature spells with mana value equal to the chosen number can't be cast."
+    rare (having [Scope.Number]) "~ has protection from each mana value other than the chosen number."
     rare (having [Scope.Object]) "The chosen creature gets +1/+1."
     -- Of none chosen there is nothing to say (CR 607.2d).
     Spec.assertEqWith s "no number chosen" (Foldable.length (parsed permanent "Creature spells with mana value equal to the chosen number can't be cast.")) 0
