@@ -46,9 +46,9 @@ resultSlot = SlotName.MkSlotName (Text.pack "result")
 otherSlot = SlotName.MkSlotName (Text.pack "other")
 
 -- | "Clash with an opponent", "flip a coin", "roll a d20", after which what came
--- of it may be asked.
-taken :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
-taken =
+-- of it may be asked, given how a number is said.
+taken :: (Eq card, Eq ability) => Grammar Quantity.Quantity -> Grammar (Effect.Effect card ability)
+taken amount =
   let clash = Effect.Clash Clash.MkClash {Clash.slot = wonSlot, Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Nothing}
       coin = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = flipSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       tossed count = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = winsSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
@@ -77,6 +77,11 @@ taken =
               (\e -> case e of Effect.FlipCoin f | FlipCount.Coins (Quantity.Literal n) <- FlipCoin.count f -> Just n; _ -> Nothing)
               (Grammar.before "flip " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])) " coins")),
             Grammar.embed (Effect.RollDie . rolled) sides (Grammar.before "roll a " sided),
+            -- CR 706.2.
+            Grammar.embed
+              (\(n, q) -> Effect.RollDie (rolled n) {RollDie.modifier = Just q})
+              (\e -> case e of Effect.RollDie r -> fmap ((,) (toInteger (RollDie.sides r))) (RollDie.modifier r); _ -> Nothing)
+              (Grammar.mentioning " and add " (Grammar.before "roll a " (Grammar.both sided (Grammar.before " and add " amount)))),
             -- CR 706.6.
             Grammar.embed (Effect.RollDie . highest) sides (Grammar.before "roll a " (Grammar.after sided " for each player being attacked and ignore all but the highest roll")),
             Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result"))

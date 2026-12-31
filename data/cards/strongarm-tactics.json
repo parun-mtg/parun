@@ -38,11 +38,7 @@
                         }
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "ForEach",
                     "value": {
@@ -55,44 +51,8 @@
                               "value": "player"
                             },
                             "quantity": {
-                              "type": "Times",
-                              "value": {
-                                "factor": {
-                                  "type": "Literal",
-                                  "value": 4
-                                },
-                                "quantity": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "Not",
-                                      "value": {
-                                        "type": "HoldsBoundAtLeast",
-                                        "value": {
-                                          "atLeast": 1,
-                                          "filter": {
-                                            "type": "HasCardType",
-                                            "value": "Creature"
-                                          },
-                                          "holder": "Owner",
-                                          "reading": "AsBound",
-                                          "slot": "discarded"
-                                        }
-                                      }
-                                    },
-                                    "scope": {
-                                      "type": "OverPlayers",
-                                      "value": {
-                                        "type": "InSlot",
-                                        "value": "player"
-                                      }
-                                    }
-                                  }
-                                }
-                              }
+                              "type": "Literal",
+                              "value": 4
                             }
                           }
                         }
@@ -103,6 +63,22 @@
                           "players": {
                             "type": "Relative",
                             "value": "AnyPlayer"
+                          },
+                          "who": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HoldsBoundAtLeast",
+                              "value": {
+                                "atLeast": 1,
+                                "filter": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                "holder": "Owner",
+                                "reading": "AsBound",
+                                "slot": "discarded"
+                              }
+                            }
                           }
                         }
                       },

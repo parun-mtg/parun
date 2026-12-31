@@ -1082,7 +1082,7 @@ isChosen f = case f of
 -- 607.2d), or "of that color", of an ability that has had one chosen (CR
 -- 608.2d).
 chosen :: Grammar.Grammar Scope.Scope Conjunct
-chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName, Grammar.before " of that " settledQuality, Grammar.before " with that " settledName, demanding]
+chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName, Grammar.before " of that " settledQuality, Grammar.before " with that " settledName, Grammar.before " of a " chosenBySome, demanding]
 
 -- | "Of the creature type of your choice", which the sentence is then to have
 -- chosen (CR 608.2d).
@@ -1109,7 +1109,11 @@ unchosen number =
   let verb = case number of
         Oracle.Filter.Singular -> " that isn't"
         Oracle.Filter.Plural -> " that aren't"
-   in Grammar.before verb (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Grammar.admitting (const isChosen) (Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " of that " settledQuality])))
+   in Grammar.before verb (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Grammar.admitting (const isChosen) (Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " of that " settledQuality, Grammar.before " of a " chosenBySome])))
+
+-- | "Type chosen this way", of those each player chose (CR 608.2d).
+chosenBySome :: Grammar.Grammar Scope.Scope Conjunct
+chosenBySome = settling (Set.member (Scope.Every SubtypeFamily.CreatureType)) (Grammar.exactly "type chosen this way" (Filter.HasChosenSubtype ChoiceReading.AnyChoice))
 
 -- | "Color" after "that": the quality of an object this ability has had chosen.
 settledQuality :: Grammar.Grammar Scope.Scope Conjunct
