@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -33,6 +34,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -93,6 +95,9 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
+import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.DamageR as DamageR
+import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -129,6 +134,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
@@ -226,6 +232,7 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
@@ -267,6 +274,8 @@ data Meaning
     Happens TriggerCondition.TriggerCondition
   | -- | A rule for players (CR 604.1).
     Governed PlayerStaticAbility.PlayerStaticAbility
+  | -- | A change to power and toughness, after "gets" or "get".
+    Resized ModifyPowerToughness.ModifyPowerToughness
   | -- | An instruction.
     Instructed [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
   | -- | What a player is said to do, in the third person after the words for them.
@@ -508,6 +517,38 @@ entries =
     entry "the mana value of a commander you own on the battlefield or in the command zone" (Amount (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot chosenCommander (Quantity.Measure Measure.ManaValue)))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "for each opponent, choose a creature with the greatest power among creatures that player controls. destroy those creatures" $
+      Instructed
+        [ Effect.ForEach
+            ForEach.MkForEach
+              { ForEach.ref = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing),
+                ForEach.members = LoopMembers.Every,
+                ForEach.slot = slot "player",
+                ForEach.body =
+                  Seq.singleton $
+                    Effect.ChoosePermanents
+                      ChoosePermanents.MkChoosePermanents
+                        { ChoosePermanents.permanents =
+                            anyOne $
+                              Filter.And
+                                [ Filter.HasCardType CardType.Creature,
+                                  Filter.HeldByBound Holder.Controller (slot "player"),
+                                  Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))
+                                ],
+                          ChoosePermanents.slot = slot "chosen",
+                          ChoosePermanents.pileChooser = Nothing,
+                          ChoosePermanents.rest = Nothing,
+                          ChoosePermanents.linked = False,
+                          ChoosePermanents.act = Nothing,
+                          ChoosePermanents.secret = False
+                        },
+                ForEach.individually = False,
+                ForEach.payGate = Nothing,
+                ForEach.outcomes = Map.empty,
+                ForEach.order = LoopOrder.Apnap
+              },
+          Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot (slot "chosen"), Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}
+        ],
     entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
@@ -526,6 +567,66 @@ entries =
           yours,
           Filter.Not (Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Hand, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])
         ],
+    entry "each opponent attacking that player untaps all nonland permanents they control" $
+      let player = slot "player"
+          attackers = PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers PlayerRelation.Opponent Trigger.thatPlayer)
+          theirs = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller player]
+       in Instructed [loop (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = attackers, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}) player False [Effect.Untap (ObjectRef.EachMatching theirs)]],
+    entry "enchanted permanent is a creature with the greatest power among creatures on the battlefield" . Asked $
+      let creature = Filter.HasCardType CardType.Creature
+          counting f aggregation = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f aggregation)
+          host = Filter.And [creature, Filter.IsHostOfSource]
+          power = Quantity.Measure Measure.Power
+       in Condition.All [least 1 (counting host Aggregation.Members), Condition.Compares (Compares.MkCompares (counting host (Aggregation.Total power)) Comparison.AtLeast (counting creature (Aggregation.Greatest power)))],
+    -- CR 605.1a, CR 606.2.
+    entry "enchanted player can't activate abilities that aren't mana abilities or loyalty abilities" $
+      Governed
+        PlayerStaticAbility.MkPlayerStaticAbility
+          { PlayerStaticAbility.scope = PlayerScope.NamedBySource SourcePlayer.Enchanted,
+            PlayerStaticAbility.condition = Nothing,
+            PlayerStaticAbility.functionsFrom = Set.empty,
+            PlayerStaticAbility.name = Nothing,
+            PlayerStaticAbility.effect = PlayerEffect.CantActivateAbilities (Filter.And []) ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility, ActivationCriteria.whichLoyalty = Just LoyaltyKind.NonLoyaltyAbility, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+          },
+    entry "prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted creatures and enchantment creatures" $
+      let creature = Filter.HasCardType CardType.Creature
+          spared = Filter.Or [Filter.And [Filter.HasAttached (Filter.HasSubtype Subtype.Aura), creature], Filter.And [Filter.HasCardType CardType.Enchantment, creature]]
+       in Instructed
+            [ Effect.Replace
+                Replace.MkReplace
+                  { Replace.duration = Duration.UntilEndOfTurn,
+                    Replace.uses = Uses.Unlimited,
+                    Replace.origin = ReplacementOrigin.Other,
+                    Replace.condition = Nothing,
+                    Replace.effect =
+                      ReplacementEffect.DamageR
+                        DamageR.MkDamageR
+                          { DamageR.matching = DamagePattern.MkDamagePattern (Just DamageKind.Combat) (Filter.Not spared) Nothing Nothing Nothing Nothing Nothing Nothing,
+                            DamageR.rewrite = DamageRewrite.PreventAll,
+                            DamageR.riders = Seq.empty,
+                            DamageR.optional = False,
+                            DamageR.eachSource = False
+                          }
+                  }
+            ],
+    -- docs/decisions/whether-an-aura-whose-host-left-first-still-reads-that-hosts-controller.md
+    entry "~ deals 2 damage to enchanted artifact's controller" $
+      let host = slot "host"
+          whose = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.HolderOfBound Holder.Controller Hop.Itself host, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False), BindObjects.slot = host, BindObjects.act = Nothing},
+              Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players whose) (Quantity.Literal 2)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}
+            ],
+    -- CR 608.2i.
+    entry "the number of cards put into their graveyard from anywhere this turn" . Amount $
+      recorded
+        (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Graveyard, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})
+        [Filter.IsCard, Filter.HeldBy Holder.Owner (ControllerRelation.NamedBySource SourcePlayer.Enchanted)],
+    entry "+1/+1 for each creature you control and +1/+1 for each Aura you control" $
+      let counting f = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [f, yours]) Aggregation.Members)
+          both_ = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (counting (Filter.HasCardType CardType.Creature)) (counting (Filter.HasSubtype Subtype.Aura))))
+       in Resized (ModifyPowerToughness.MkModifyPowerToughness both_ both_),
+    entry "untap the creature" (Instructed [Effect.Untap (ObjectRef.InSlot Target.hostSlot)]),
     entry "it's the first time that creature has become tapped this turn" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Trigger.tappedPermanent (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped WhichTurn.ThisTurn))))
@@ -571,8 +672,16 @@ entries =
     entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))),
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
+    -- CR 903.3.
+    entry "the greatest mana value of a commander they own on the battlefield or in the command zone" . Amount . Quantity.Count $
+      Count.MkCount Scope.Type.Anywhere (Filter.And [Filter.IsCommander, Filter.HeldByRecipient Holder.Owner, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]) (Aggregation.Greatest (Quantity.Measure Measure.ManaValue)),
     entry "that's an artifact or that has mana value 3 or less" (Described (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))])),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
+    entry "the power of the creature they exiled" . Amount . Quantity.Count $
+      Count.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "chosen")) (Filter.HeldByRecipient Holder.Controller) (Aggregation.Total (Quantity.Measure Measure.Power)),
+    entry "they may play those cards until the end of their next turn" $
+      Instructed
+        [let they = PlayerRef.HolderOfBound Holder.Controller Hop.Itself Target.becameSlot in playing (Duration.UntilEndOfNextTurnOf they) they (ObjectRef.InSlot (slot "exiled")) ManaSpending.AsProduced],
     entry "they attacked you and/or a planeswalker you control" . Asked . Condition.Compares $
       let attacked kind = Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked (Just kind) (Just PlayerRelation.You) Nothing)
        in Compares.MkCompares
@@ -991,6 +1100,10 @@ playing duration who cards how =
 moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacement.LibraryPlacement -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
 
+-- | One permanent of your choice.
+anyOne :: Filter.Filter Keyword.Keyword -> ChosenPermanents.ChosenPermanents
+anyOne f = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = f, ChosenPermanents.chooser = you, ChosenPermanents.count = HowMany.one, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
+
 entry :: String -> Meaning -> Entry
 entry literal m = MkEntry {phrase = Text.pack literal, meaning = m, heeds = [], aims = []}
 
@@ -1200,6 +1313,9 @@ loopIn order ref each inTurn body = case loop ref each inTurn body of
 
 drawing :: PlayerRef.PlayerRef -> Quantity.Quantity -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 drawing who n = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
+
+changes :: Grammar.Grammar Scope.Scope ModifyPowerToughness.ModifyPowerToughness
+changes = offered (\m -> case m of Resized c -> Just c; _ -> Nothing)
 
 rules :: Grammar.Grammar Scope.Scope PlayerStaticAbility.PlayerStaticAbility
 rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)

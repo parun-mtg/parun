@@ -64,7 +64,22 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional",
+                      "value": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Controller",
+                          "hop": "Itself",
+                          "slot": "became"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "GrantPlayFromExile",
                         "value": {
@@ -93,18 +108,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional",
-                      "value": {
-                        "type": "HolderOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slot": "became"
-                        }
-                      }
-                    }
+                    ]
                   }
                 ]
               }

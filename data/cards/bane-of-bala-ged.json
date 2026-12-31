@@ -33,37 +33,30 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "chooser": {
-                              "type": "InSlot",
-                              "value": "thatPlayer"
-                            },
-                            "count": {
-                              "type": "Exactly",
-                              "value": {
-                                "type": "Literal",
-                                "value": 2
-                              }
-                            },
-                            "filter": {
-                              "type": "HeldByBound",
-                              "value": {
-                                "holder": "Controller",
-                                "slot": "thatPlayer"
-                              }
-                            }
-                          },
-                          "slot": "chosen"
-                        }
-                      },
-                      {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "chosen"
+                            "type": "ChosenPermanents",
+                            "value": {
+                              "chooser": {
+                                "type": "EachInSlot",
+                                "value": "thatPlayer"
+                              },
+                              "count": {
+                                "type": "Exactly",
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 2
+                                }
+                              },
+                              "filter": {
+                                "type": "HeldByBound",
+                                "value": {
+                                  "holder": "Controller",
+                                  "slot": "thatPlayer"
+                                }
+                              }
+                            }
                           },
                           "zone": "Exile"
                         }
