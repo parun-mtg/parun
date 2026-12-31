@@ -10,4 +10,6 @@ data NameSource
     Printed CardName.CardName
   | -- | CR 607.2d: the last name chosen for the effect's source, ObjectChoices.names.
     Chosen
+  | -- | CR 201.2b: no name at all (Fear of Forgetting Names).
+    Nameless
   deriving (Eq, Ord, Show)

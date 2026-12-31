@@ -36,6 +36,7 @@ codec =
           Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
           Arm.payload "BecomeDaytime" Daytime.codec ForbiddenAct.BecomeDaytime (\x -> case x of ForbiddenAct.BecomeDaytime y -> Just y; _ -> Nothing),
           Arm.nullary "CommitCrime" ForbiddenAct.CommitCrime,
+          Arm.nullary "CastForAlternativeCost" ForbiddenAct.CastForAlternativeCost,
           Arm.payload "CausedTo" ForbiddenCausing.codec ForbiddenAct.CausedTo (\x -> case x of ForbiddenAct.CausedTo y -> Just y; _ -> Nothing),
           Arm.payload "BlockWithMoreThan" Common.natural ForbiddenAct.BlockWithMoreThan (\x -> case x of ForbiddenAct.BlockWithMoreThan y -> Just y; _ -> Nothing)
         ]
@@ -49,5 +50,6 @@ tagOf x = case x of
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"
   ForbiddenAct.BecomeDaytime {} -> "BecomeDaytime"
   ForbiddenAct.CommitCrime -> "CommitCrime"
+  ForbiddenAct.CastForAlternativeCost -> "CastForAlternativeCost"
   ForbiddenAct.CausedTo {} -> "CausedTo"
   ForbiddenAct.BlockWithMoreThan {} -> "BlockWithMoreThan"

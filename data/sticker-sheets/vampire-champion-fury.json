@@ -1,0 +1,157 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Static",
+          "value": {
+            "affected": {
+              "type": "Matching",
+              "value": {
+                "type": "IsSource"
+              }
+            },
+            "condition": {
+              "type": "Compares",
+              "value": {
+                "comparison": "Exactly",
+                "measured": {
+                  "type": "Count",
+                  "value": {
+                    "aggregation": {
+                      "type": "Members"
+                    },
+                    "filter": {
+                      "type": "And",
+                      "value": []
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "You"
+                        },
+                        "zone": "Hand"
+                      }
+                    }
+                  }
+                },
+                "threshold": {
+                  "type": "Literal",
+                  "value": 0
+                }
+              }
+            },
+            "modifications": [
+              {
+                "type": "ModifyPowerToughness",
+                "value": {
+                  "power": {
+                    "type": "Literal",
+                    "value": 3
+                  },
+                  "toughness": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "SacrificeThis"
+                }
+              ],
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "Share",
+                                  "value": "target"
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "count": {
+                        "type": "Printed",
+                        "value": {
+                          "least": 0
+                        }
+                      },
+                      "divided": {
+                        "type": "Measure",
+                        "value": "Power"
+                      },
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 4
+    }
+  ],
+  "art": 3,
+  "name": "Vampire Champion Fury",
+  "names": [
+    "Vampire",
+    "Champion",
+    "Fury"
+  ],
+  "number": 43,
+  "oracleText": "{TK}{TK} — Hellbent — This creature gets +3/+3 as long as you have no cards in hand.\n{TK}{TK}{TK}{TK} — {2}, Sacrifice this creature: It deals X damage divided as you choose among any number of target creatures, where X is its power.\n{TK}{TK} — 1/5\n{TK}{TK}{TK} — 6/3",
+  "powerToughness": [
+    {
+      "power": 1,
+      "tickets": 2,
+      "toughness": 5
+    },
+    {
+      "power": 6,
+      "tickets": 3,
+      "toughness": 3
+    }
+  ]
+}

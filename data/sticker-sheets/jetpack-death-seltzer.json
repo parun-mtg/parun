@@ -1,0 +1,100 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Trample"
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 3
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "condition": {
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "Exactly",
+                          "measured": {
+                            "type": "HasDesignation",
+                            "value": "Monstrous"
+                          },
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 0
+                          }
+                        }
+                      },
+                      "effects": [
+                        {
+                          "type": "PutCounters",
+                          "value": {
+                            "kind": {
+                              "type": "PlusOnePlusOne"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 3
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          }
+                        },
+                        {
+                          "type": "Designate",
+                          "value": {
+                            "designation": "Monstrous",
+                            "slot": "self"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Jetpack Death Seltzer",
+  "names": [
+    "Jetpack",
+    "Death",
+    "Seltzer"
+  ],
+  "number": 20,
+  "oracleText": "{TK}{TK} — Trample\n{TK}{TK}{TK} — {3}: Monstrosity 3. (If this creature isn't monstrous, put three +1/+1 counters on it and it becomes monstrous.)\n{TK}{TK}{TK} — 2/7\n{TK}{TK}{TK}{TK} — 6/5",
+  "powerToughness": [
+    {
+      "power": 2,
+      "tickets": 3,
+      "toughness": 7
+    },
+    {
+      "power": 6,
+      "tickets": 4,
+      "toughness": 5
+    }
+  ]
+}

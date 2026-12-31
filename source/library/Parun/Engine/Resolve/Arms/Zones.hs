@@ -891,8 +891,7 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
 grantCopyCast :: Resolution.Resolution -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
 grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
   gs <- State.get
-  let chosen = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Resolution.source resolution) gs)
-      names = ListUtils.nubOrd (foldMap Set.toList (Map.elems chosen))
+  let names = Common.chosenNames resolution gs
   case (Slots.playerRefPlayers resolution gs player, Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs) of
     ([holder], Just expiry) -> Foldable.for_ names $ \name -> do
       found <- Game.lookUpCard name
@@ -1742,6 +1741,14 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
             State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot n)
             outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
         Event.revealSecretChoice acquisition secret
+    -- One candidate is guessed unasked, and none is no guess (CR 609.3).
+    GuessSubject.Permanent among secret slot -> do
+      (asked, picked) <- Common.chosenPermanents Common.Present AnyNumberOf.Permanents resolution (Common.guessedAmong among guesser)
+      Foldable.for_ picked $ \oid -> do
+        State.modify' (guessed asked)
+        Common.bindObjects (Resolution.resolving resolution) (Just slot) [oid]
+        secretly <- State.gets (\gs -> Slots.objectRefObjects resolution gs (ObjectRef.InSlot secret))
+        outcome (secretly == [oid])
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do

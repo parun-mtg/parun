@@ -1,0 +1,126 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Attacks",
+              "value": {
+                "type": "Attacker",
+                "value": {}
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Scry",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {}
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Destroy",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "regenerability": "Regenerable"
+                          }
+                        }
+                      ],
+                      "optionality": {
+                        "type": "Optional"
+                      }
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Artifact"
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Enchantment"
+                          }
+                        ]
+                      },
+                      "pool": {
+                        "type": "Permanents"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Deep-Fried Plague Myr",
+  "names": [
+    "Deep-Fried",
+    "Plague",
+    "Myr"
+  ],
+  "number": 14,
+  "oracleText": "{TK}{TK} — Whenever this creature attacks, scry 1.\n{TK}{TK}{TK} — Whenever this permanent leaves the battlefield, you may destroy target artifact or enchantment.\n{TK}{TK}{TK} — 4/5\n{TK}{TK}{TK}{TK} — 8/4",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 3,
+      "toughness": 5
+    },
+    {
+      "power": 8,
+      "tickets": 4,
+      "toughness": 4
+    }
+  ]
+}

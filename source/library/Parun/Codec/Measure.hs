@@ -23,6 +23,7 @@ arms =
     Arm.nullary "PrintedToughness" Measure.PrintedToughness,
     Arm.nullary "ManaValue" Measure.ManaValue,
     Arm.nullary "ColorCount" Measure.ColorCount,
+    Arm.nullary "NameCount" Measure.NameCount,
     Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
     Arm.nullary "CardTypeCount" Measure.CardTypeCount,
     Arm.nullary "Loyalty" Measure.Loyalty,
@@ -49,6 +50,7 @@ tagOf x = case x of
   Measure.PrintedToughness -> "PrintedToughness"
   Measure.ManaValue -> "ManaValue"
   Measure.ColorCount -> "ColorCount"
+  Measure.NameCount -> "NameCount"
   Measure.CreatureTypeCount -> "CreatureTypeCount"
   Measure.CardTypeCount -> "CardTypeCount"
   Measure.Loyalty -> "Loyalty"

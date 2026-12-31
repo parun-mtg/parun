@@ -1,0 +1,161 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {
+                "destinations": [
+                  {
+                    "zone": "Graveyard"
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "zone": "Hand"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          },
+                          {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          }
+                        ]
+                      },
+                      "pool": {
+                        "type": "CardsInGraveyard",
+                        "value": {
+                          "type": "Scoped",
+                          "value": {
+                            "type": "You"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "DealsDamage",
+              "value": {
+                "actor": {
+                  "type": "Self"
+                },
+                "kind": "Combat",
+                "recipients": [
+                  {
+                    "type": "Player",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Mill",
+                          "value": {
+                            "player": {
+                              "type": "InSlot",
+                              "value": "thatPlayer"
+                            },
+                            "quantity": {
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "quantity": {
+                                  "type": "InSlot",
+                                  "value": "thatMuch"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 4
+    }
+  ],
+  "art": 3,
+  "name": "Unassuming Gelatinous Serpent",
+  "names": [
+    "Unassuming",
+    "Gelatinous",
+    "Serpent"
+  ],
+  "number": 36,
+  "oracleText": "{TK}{TK} — When this permanent dies, return target noncreature, nonland card from your graveyard to your hand.\n{TK}{TK}{TK}{TK} — Whenever this creature deals combat damage to a player, that player mills twice that many cards.\n{TK}{TK} — 2/3\n{TK}{TK}{TK} — 7/2",
+  "powerToughness": [
+    {
+      "power": 2,
+      "tickets": 2,
+      "toughness": 3
+    },
+    {
+      "power": 7,
+      "tickets": 3,
+      "toughness": 2
+    }
+  ]
+}

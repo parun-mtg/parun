@@ -281,6 +281,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
         Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
+        -- CR 107.4b: the mana value less what every symbol but the numerical ones
+        -- adds to it, so an {X} counts as announced (CR 202.3e), which the view
+        -- carries in the value alone. {2/W} is not generic:
+        -- docs/decisions/whether-a-monocolored-hybrid-symbol-is-generic-mana.md.
+        -- None without a mana cost (CR 202.1b).
+        Quantity.GenericMana ->
+          let isNumerical symbol = case symbol of
+                ManaSymbol.Generic _ -> True
+                _ -> False
+              besides = manaCostValue . ManaCost.MkManaCost . filter (not . isNumerical) . ManaCost.unwrap
+           in mView >>= \view -> maybe (Just 0) (\cost -> fmap (subtract (besides cost)) (Filter.manaValue view)) (Filter.manaCost view)
         -- Nothing when none of the four holders below has an amount: the
         -- producing effect has not run, or bound nothing.
         --
@@ -1590,6 +1601,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Measure _ -> False
   Quantity.Intensity -> False
   Quantity.ManaSymbolCount _ -> False
+  Quantity.GenericMana -> False
   Quantity.Star -> False
   Quantity.ManaCount _ -> False
   Quantity.LifeTotal _ -> False

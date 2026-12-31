@@ -262,6 +262,7 @@ import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -955,7 +956,7 @@ effectPlayerRefs effect = case effect of
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
@@ -1150,8 +1151,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RerollStoredResults slot -> oneSlot slot
   -- CR 201.4's name is not an object, so the choice binds no slot. No card's
   -- restriction Filter reads one, so it is not reported. The group is the
-  -- names' source.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
+  -- names' source, and the likeness's object is what a name is measured by.
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton y SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets
   -- nothing target.
@@ -1226,6 +1227,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Guess guess -> case Guess.subject guess of
     GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
     GuessSubject.SecretNumber _ -> Map.empty
+    GuessSubject.Permanent among secret _ -> insertOne secret (filterSlotsOf among)
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -2581,6 +2583,7 @@ boundSlots effect = case effect of
   Effect.Guess guess -> Set.insert (Guess.right guess) $ case Guess.subject guess of
     GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
+    GuessSubject.Permanent _ _ slot -> Set.singleton slot
   Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -3636,6 +3639,7 @@ originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
 originalQuantities original = case original of
   CopyOriginal.OfObject {} -> []
   CopyOriginal.Named {} -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
 

@@ -425,6 +425,7 @@ import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -729,6 +730,7 @@ filterChildren children predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameContains _ -> pure predicate
   Filter.NameHasChosenLetter _ -> pure predicate
+  Filter.NameBeginsWithAny _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate
@@ -791,6 +793,7 @@ filterChildren children predicate = case predicate of
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
   Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
   Filter.HasLife _ -> pure predicate
+  Filter.HasPlayerCounters {} -> pure predicate
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
@@ -1050,6 +1053,7 @@ quantityChildren children quantity =
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity
         Quantity.Intensity -> pure quantity
+        Quantity.GenericMana -> pure quantity
         Quantity.ManaSymbolCount kind -> fmap Quantity.ManaSymbolCount (manaSymbolKindChildren (colorWord children) kind)
         -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
         -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
@@ -1638,6 +1642,7 @@ effectChildren c effect = case effect of
                     fmap GuessSubject.Cards (CardGuess.MkCardGuess <$> onObjectRef c cards <*> pure over <*> onSlot c named <*> onFilter c proposition)
                   GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
+                  GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
               )
           <*> onPlayer c guesser
           <*> onSlot c right
@@ -1657,8 +1662,11 @@ effectChildren c effect = case effect of
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier) ->
-    fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier)
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier likeness) ->
+    let onLikeness x = case x of
+          NameLikeness.SameManaCost ref -> NameLikeness.SameManaCost <$> onObjectRef c ref
+          NameLikeness.SameManaValue ref -> NameLikeness.SameManaValue <$> onObjectRef c ref
+     in fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier <*> traverse onLikeness likeness)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser among) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser <*> traverse (onSlot c) among)
   Effect.Bolster (Bolster.MkBolster quantity named) -> fmap Effect.Bolster (Bolster.MkBolster <$> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
@@ -1835,6 +1843,7 @@ copyOriginalChildren :: (Applicative f) => EffectChildren card ability f -> Copy
 copyOriginalChildren c original = case original of
   CopyOriginal.OfObject ref -> fmap CopyOriginal.OfObject (onObjectRef c ref)
   CopyOriginal.Named name -> pure (CopyOriginal.Named name)
+  CopyOriginal.ChosenName -> pure CopyOriginal.ChosenName
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
   CopyOriginal.AtRandom from -> fmap CopyOriginal.AtRandom (fromReferenceChildren c from)
 
@@ -2356,7 +2365,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Recover cost -> fmap Keyword.Recover (keywordCost c cost)
   Keyword.Ripple _natural -> pure keyword_
   Keyword.SplitSecond -> pure keyword_
-  Keyword.Suspend suspend -> fmap Keyword.Suspend (traverse (\(Suspend.MkSuspend counters cost) -> fmap (Suspend.MkSuspend counters) (keywordCost c cost)) suspend)
+  Keyword.Suspend suspend -> fmap Keyword.Suspend (traverse (\(Suspend.MkSuspend counters cost zones) -> fmap (\price -> Suspend.MkSuspend counters price zones) (keywordCost c cost)) suspend)
   Keyword.Vanishing _natural -> pure keyword_
   Keyword.Absorb _natural -> pure keyword_
   Keyword.AuraSwap cost -> fmap Keyword.AuraSwap (keywordCost c cost)
@@ -2457,7 +2466,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Prototype _prototype -> pure keyword_
   Keyword.ForMirrodin -> pure keyword_
   Keyword.Toxic _natural -> pure keyword_
-  Keyword.Backup (Backup.MkBackup count printedAbove) -> fmap (Keyword.Backup . Backup.MkBackup count . Set.fromList) (traverse (keywordNested c) (Set.toList printedAbove))
+  Keyword.Backup (Backup.MkBackup count kind printedAbove) -> (\kind' above -> Keyword.Backup (Backup.MkBackup count kind' (Set.fromList above))) <$> keywordCounterKind c kind <*> traverse (keywordNested c) (Set.toList printedAbove)
   Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
@@ -2842,6 +2851,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.BecomeDaytime _ -> pure effect
     ForbiddenAct.CommitCrime -> pure effect
+    ForbiddenAct.CastForAlternativeCost -> pure effect
     ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
       PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
@@ -3072,7 +3082,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
-  ChosenQuality.Letter _ -> pure quality
+  ChosenQuality.Letter {} -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 
@@ -4336,6 +4346,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
       CostKeyword.Evoke _ -> pure costKeyword
+      CostKeyword.Spectacle _ -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword
       CostKeyword.Mayhem -> pure costKeyword
       CostKeyword.Replicate -> pure costKeyword
@@ -4390,6 +4401,7 @@ modificationChildren c modification = case modification of
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors
   Modification.ChosenColor _ -> pure modification
   Modification.SwitchPowerToughness -> pure modification
+  Modification.FixPowerToughness {} -> pure modification
   Modification.AssignCombatDamage _ -> pure modification
   Modification.AssignCombatDamageAs {} -> pure modification
   Modification.GrantsController _ -> pure modification

@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Printed" CardName.codec NameSource.Printed (\x -> case x of NameSource.Printed y -> Just y; _ -> Nothing),
-      Arm.nullary "Chosen" NameSource.Chosen
+      Arm.nullary "Chosen" NameSource.Chosen,
+      Arm.nullary "Nameless" NameSource.Nameless
     ]
 
 tagOf :: NameSource.NameSource -> String
 tagOf x = case x of
   NameSource.Printed {} -> "Printed"
   NameSource.Chosen -> "Chosen"
+  NameSource.Nameless -> "Nameless"

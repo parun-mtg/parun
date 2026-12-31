@@ -108,6 +108,7 @@ printedOnly =
       Subtype.Cyborg, -- Rules Lawyer
       Subtype.Deb, -- Deb Thomas
       Subtype.Die, -- Pippa, Duchess of Dice's token
+      Subtype.Donkey, -- Grek the Ogre's token
       Subtype.DungeonType, -- Dungeon Master
       Subtype.Duck, -- Personal Decoy
       Subtype.Elves, -- Elvish Impersonators
