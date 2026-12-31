@@ -18,9 +18,11 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -28,9 +30,13 @@ import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Licensing as Licensing
 import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Overload as Overload
+import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -61,17 +67,20 @@ import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -103,6 +112,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -122,6 +132,8 @@ data Ability
     Spell (Modal.Modal Card.Card Effect.Ability)
   | -- | The same of a spell each of whose modes has a cost of its own (CR 700.2h).
     Priced [Cost.Type.Cost Keyword.Keyword] (Modal.Modal Card.Card Effect.Ability)
+  | -- | The same where an opponent chooses the mode (CR 700.2e).
+    Conceded (Modal.Modal Card.Card Effect.Ability)
   | -- | CR 113.3b.
     Activated (ActivatedAbility.ActivatedAbility Card.Card Effect.Ability)
   | -- | CR 113.3c.
@@ -150,6 +162,8 @@ data Ability
     Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | What a deck it is the commander of may hold (CR 903.5e).
+    Building (Set.Set DeckRule.DeckRule)
   | -- | How many of it a deck may hold (CR 100.2a).
     Limited DeckLimit.DeckLimit
   | -- | The intensity Alchemy has it start with.
@@ -289,6 +303,7 @@ unqualified =
       Grammar.exactly ("You may exert " <> Reference.self <> " as it attacks.") (Keywords [Keyword.Exert Exert.plain]),
       Grammar.embed Enchant (\a -> case a of Enchant t -> Just t; _ -> Nothing) (Grammar.before "Enchant " Reference.enchantable),
       Grammar.embed Triggered (\a -> case a of Triggered t -> Just t; _ -> Nothing) (Quotation.triggered Effect.modal),
+      Grammar.exactly "Double team" (Triggered Perpetual.doubleTeam),
       activated,
       equipping,
       flashing,
@@ -298,7 +313,13 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
-      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.graded]),
+      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
+      -- "When it enters this way", which was so as it entered.
+      Grammar.mentioning ". when it enters this way, " $
+        Grammar.partial
+          (\(r, m) -> Monad.guard (PrintedReplacement.condition r == Just Static.escaped) *> Just (Joined [Entering r, Triggered (escapedly m)]))
+          (\a -> case a of Joined [Entering r, Triggered t] | t == escapedly (TriggeredAbility.modal t) -> Just (r, TriggeredAbility.modal t); _ -> Nothing)
+          (Trigger.speaking (Grammar.both (Grammar.after (Static.entering Effect.quotation) ". When it enters this way, ") Effect.modal)),
       own (\a -> case a of Joined [Entering r, Static x] -> Just (r, x); _ -> Nothing) (\(r, x) -> Joined [Entering r, Static x]) Static.stayingTapped,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
@@ -307,8 +328,11 @@ unqualified =
       own ruled ruling Static.unchanging,
       own ruled ruling Casting.rules,
       own ruled ruling Causing.rules,
+      own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) (Licensing.changing Effect.quotation),
+      Grammar.embed (\(rs, t) -> Joined (fmap Rule rs <> [Triggered t])) (\a -> case a of Joined as | Just (rs, Triggered t) <- List.unsnoc as -> fmap (\ys -> (ys, t)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (Trigger.speaking (Licensing.triggering Effect.modal)),
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      Grammar.embed Building (\a -> case a of Building rs -> Just rs; _ -> Nothing) building,
       Grammar.embed
         Limited
         (\a -> case a of Limited n -> Just n; _ -> Nothing)
@@ -339,15 +363,46 @@ unqualified =
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
+      Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
 
--- | What a face's spell does, with the costs of its modes where each has one.
+-- | "A deck with this commander can have Angel cards of any color identity and any
+-- basic land cards."
+building :: Grammar (Set.Set DeckRule.DeckRule)
+building =
+  let basic = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
+      lands = Foldable.elem (Filter.HasCardType CardType.Land) . Noun.conjuncts
+      cards = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      exempt =
+        Grammar.choice
+          [ Grammar.admitting (const lands) (Grammar.before "any " cards),
+            Grammar.admitting (const (not . lands)) (Grammar.after cards " of any color identity")
+          ]
+      exemptions =
+        Grammar.partial
+          (Just . Set.fromList . fmap DeckRule.AnyColorIdentity)
+          (fmap (List.sortOn (== basic)) . traverse (\r -> case r of DeckRule.AnyColorIdentity f -> Just f; _ -> Nothing) . Set.toList)
+          (Grammar.listed "and" exempt)
+      extra =
+        Grammar.partial
+          (\f -> Just (Set.fromList [DeckRule.ChosenExtraColor f, DeckRule.AnyColorIdentity basic]))
+          (\rs -> case filter (/= DeckRule.AnyColorIdentity basic) (Set.toList rs) of [DeckRule.ChosenExtraColor f] | Set.size rs == 2 -> Just f; _ -> Nothing)
+          (Grammar.before ("if " <> Reference.self <> " is your commander, the color identity of ") (Grammar.after cards " in your deck can include one color of your choice not in your commander's color identity, and your deck can have any basic land cards."))
+   in Grammar.choice
+        [ Grammar.exactly "a deck with this commander has no maximum deck size." (Set.singleton DeckRule.NoMaximumDeckSize),
+          Grammar.before "a deck with this commander can have " (Grammar.after exemptions "."),
+          extra
+        ]
+
+-- | What a face's spell does, with the costs of its modes where each has one, or
+-- that an opponent chooses among them.
 spelling :: Face.Face Card.Card -> Ability
 spelling f =
   let costs = Face.modeCosts f
       every = fmap ModeIndex.MkModeIndex (List.genericTake (Foldable.length (Modal.modes (Face.spell f))) [0 ..])
-   in if Map.null costs || Map.keys costs /= every then Spell (Face.spell f) else Priced (Map.elems costs) (Face.spell f)
+      whole = if Face.modeChooser f == PlayerRelation.Opponent then Conceded (Face.spell f) else Spell (Face.spell f)
+   in if Map.null costs || Map.keys costs /= every then whole else Priced (Map.elems costs) (Face.spell f)
 
 -- | "If ~ is in your opening hand, you may begin the game with it on the
 -- battlefield" (CR 103.6a), and "you may reveal ~ from your opening hand. If you
@@ -369,7 +424,8 @@ handAction =
       opening g = g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, after {Scope.opening = False}, rest)) (Grammar.parse g s {Scope.opening = True} t), Grammar.render = \s a -> fmap (fmap (\after -> after {Scope.opening = False})) (Grammar.render g s {Scope.opening = True} a)}
    in Grammar.choice
         [ Grammar.exactly ("If " <> Reference.self <> " is in your opening hand, you may begin the game with it on the battlefield.") beginning,
-          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal))
+          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal)),
+          Grammar.after PhraseBook.openings "."
         ]
 
 -- | Whether a spell does no more than set up a delayed trigger.
@@ -393,7 +449,7 @@ activated =
         Joined [Activated a, Rule r] -> Just (a {ActivatedAbility.name = Nothing}, Just r)
         _ -> Nothing
       pricing = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Pricing.activation (Pricing.named itself))]
-   in Grammar.embed make match (Quotation.activatedBeside pricing Effect.activated)
+   in Grammar.embed make match (Chance.interrupted (Quotation.activatedBeside pricing Effect.activated))
 
 -- | "Equip {4}. This ability costs {3} less to activate if you're the monarch."
 equipping :: Grammar Ability
@@ -466,6 +522,10 @@ awakening =
         _ -> Nothing
    in Grammar.mentioning " awaken " $
         Grammar.partial make match (Grammar.both Effect.modal (Grammar.before " Awaken " (Grammar.both (Grammar.after Grammar.digits "\8212") Cost.cost)))
+
+-- | What a permanent that escaped does as it enters.
+escapedly :: Modal.Modal Card.Card Effect.Ability -> TriggeredAbility.TriggeredAbility Card.Card Effect.Ability
+escapedly m = (Quotation.triggering (TriggerCondition.Enters EntersTrigger.defaultValue) m) {TriggeredAbility.intervening = Just Static.escaped, TriggeredAbility.checked = InterveningCheck.OnTriggerOnly}
 
 -- | One rule for players or several, and back.
 ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability

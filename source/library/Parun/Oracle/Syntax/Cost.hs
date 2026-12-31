@@ -29,10 +29,12 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
@@ -48,6 +50,7 @@ import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
@@ -140,7 +143,14 @@ mana =
 -- | A cost to activate: its mana, then each other part, with commas between.
 cost :: Grammar (Cost.Type.Cost Keyword.Keyword)
 cost =
-  let listed = Grammar.separated (Grammar.word ", ") component
+  let listed = Grammar.chunkedAt (\cs -> [1 .. min 2 (Foldable.length cs)]) (Grammar.word ", ") (Grammar.choice [Grammar.only component, some_])
+      -- "Sacrifice one or more artifacts", which announces X (CR 601.2b) as "any
+      -- number of" them does, and that it is no 0.
+      some_ =
+        Grammar.embed
+          (\c -> [c, CostComponent.VariableAtLeast 1])
+          (\cs -> case cs of [c, CostComponent.VariableAtLeast 1] -> Just c; _ -> Nothing)
+          (Grammar.choice (fmap (\verb -> Grammar.admitting (const (announcing . pure)) (Grammar.before (verb <> " one or more ") (dropping (verb <> " any number of ") component))) ["Sacrifice", "Exile"]))
       components = Grammar.choice [listed, ending (Grammar.word " and sacrifice it") fromThis, Scope.rarely (ending (Grammar.word (" and sacrifice " <> Reference.self)) (not . fromThis))]
       -- "Remove three quest counters from ~ and sacrifice it".
       ending said allowed =
@@ -209,19 +219,31 @@ data Additional
     Optional OptionalCost.OptionalCost
   deriving (Eq, Ord, Show)
 
+-- | What it costs where that may be declined, card data having either form.
+waivable :: Additional -> Maybe (Cost.Type.Cost Keyword.Keyword)
+waivable a = case a of
+  Optional c -> Just (OptionalCost.cost c)
+  OneOf c -> case List.partition (== nothing) (NonEmpty.toList (CostChoice.unwrap c)) of
+    ([_], [x]) -> Just x
+    _ -> Nothing
+  _ -> Nothing
+
+-- | Nothing to pay.
+nothing :: Cost.Type.Cost Keyword.Keyword
+nothing = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
+
 -- | "As an additional cost to cast ~, sacrifice a creature or pay {2}", without
 -- its period.
 additional :: Grammar Additional
 additional =
-  let free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
-      payable = resolving
+  let payable = resolving
       oneOf = Grammar.embed (OneOf . CostChoice.MkCostChoice) (\a -> case a of OneOf c -> Just (CostChoice.unwrap c); _ -> Nothing)
-      several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem free cs) *> NonEmpty.nonEmpty cs
+      several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem nothing cs) *> NonEmpty.nonEmpty cs
       -- A choice of it or nothing.
       declinable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
-      declinable = Grammar.embed (:| [free]) (\cs -> case cs of c :| [_] -> Just c; _ -> Nothing)
+      declinable = Grammar.embed (:| [nothing]) (\cs -> case cs of c :| [_] -> Just c; _ -> Nothing)
       refusable :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
-      refusable = Grammar.embed (\c -> free :| [c]) (\cs -> case cs of _ :| [c] -> Just c; _ -> Nothing)
+      refusable = Grammar.embed (\c -> nothing :| [c]) (\cs -> case cs of _ :| [c] -> Just c; _ -> Nothing)
       optional limit = Grammar.embed (\c -> Optional OptionalCost.MkOptionalCost {OptionalCost.cost = c, OptionalCost.limit = limit}) (\a -> case a of Optional c -> Just (OptionalCost.cost c); _ -> Nothing)
       -- Card data writes "you may" as a choice of the cost or nothing, or as a
       -- count of at most one, which mana always is.
@@ -284,6 +306,7 @@ announcing =
         CostComponent.CollectEvidence _ a -> varying a
         CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
         CostComponent.RemoveLoyaltyFromThis a -> varying a
+        CostComponent.ExileCardsTotalling e -> varying (ExileCardsTotalling.threshold e)
         _ -> False
    in Foldable.any announces
 
@@ -345,6 +368,7 @@ yielding =
       one c = case c of
         CostComponent.RevealCardsFromHand r -> worded (lone (CardsFromHand.count r)) "revealed card" (slot "thatRevealedCard")
         CostComponent.MoveCardsFromGraveyard m | MoveCardsFromGraveyard.destination m == CostDestination.Exile -> worded (lone (MoveCardsFromGraveyard.count m)) "exiled card" Target.exiledSlot
+        CostComponent.ExileCardsTotalling _ -> worded False "exiled card" (slot "thoseExiledCards")
         CostComponent.MoveCardsFromHand m | MoveCardsFromHand.destination m == CostDestination.Exile -> worded (MoveCardsFromHand.count m == CostAmount.Fixed 1) "exiled card" Target.exiledSlot
         CostComponent.MoveTopOfLibrary m -> worded (MoveTopOfLibrary.count m == 1) "exiled card" Target.exiledSlot
         CostComponent.DiscardCards d -> worded (lone (DiscardCards.count d)) "discarded card" Target.discardedSlot
@@ -642,12 +666,34 @@ component =
       producing, giving :: Grammar Component
       producing = Grammar.embed CostComponent.AddMana (\c -> case c of CostComponent.AddMana t -> Just t; _ -> Nothing) (Grammar.before "Add " (Grammar.spelled (fmap (\t -> (Cost.braced (Cost.manaType t), t)) types)))
       giving = Grammar.embed CostComponent.GainControl (\c -> case c of CostComponent.GainControl f -> Just f; _ -> Nothing) (Grammar.before "Gain control of " (articled Noun.Permanent))
+      -- "Exile any number of historic cards from your graveyard with total mana
+      -- value 30 or greater".
+      totalling :: Grammar Component
+      totalling =
+        Grammar.embed
+          (\(f, (tally, n)) -> CostComponent.ExileCardsTotalling ExileCardsTotalling.MkExileCardsTotalling {ExileCardsTotalling.threshold = CostAmount.Fixed (Integer.toNaturalSaturating n), ExileCardsTotalling.comparison = Comparison.AtLeast, ExileCardsTotalling.fewest = 0, ExileCardsTotalling.tally = tally, ExileCardsTotalling.whichCards = f, ExileCardsTotalling.zone = Zone.Graveyard})
+          (\c -> case c of CostComponent.ExileCardsTotalling x | CostAmount.Fixed n <- ExileCardsTotalling.threshold x -> Just (ExileCardsTotalling.whichCards x, (ExileCardsTotalling.tally x, toInteger n)); _ -> Nothing)
+          (Grammar.before "Exile any number of " (Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " from your graveyard with " amounting)))
+      -- "Exile one or more other artifacts you control with total mana value X".
+      reaching :: Grammar Component
+      reaching =
+        Grammar.embed
+          (\f -> CostComponent.ExileCardsTotalling ExileCardsTotalling.MkExileCardsTotalling {ExileCardsTotalling.threshold = CostAmount.Announced Target.xSlot, ExileCardsTotalling.comparison = Comparison.Exactly, ExileCardsTotalling.fewest = 1, ExileCardsTotalling.tally = CardTally.ManaValue, ExileCardsTotalling.whichCards = f, ExileCardsTotalling.zone = Zone.Battlefield})
+          (\c -> case c of CostComponent.ExileCardsTotalling x -> Just (ExileCardsTotalling.whichCards x); _ -> Nothing)
+          (Grammar.before "Exile one or more " (Grammar.closed (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural))) " with total mana value X"))
+      amounting =
+        Grammar.choice
+          [ Grammar.partial (Just . (,) CardTally.ManaValue) (\(tally, n) -> Monad.guard (tally == CardTally.ManaValue) *> Just n) (Grammar.before "total mana value " (Grammar.after Grammar.digits " or greater")),
+            Grammar.partial (\(n, color) -> Just (CardTally.ManaSymbolsOf color, n)) (\(tally, n) -> case tally of CardTally.ManaSymbolsOf color -> Just (n, color); _ -> Nothing) (Grammar.both (Grammar.after Number.several " or more ") (Grammar.after (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])) " mana symbols among their mana costs"))
+          ]
       topping = CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = CostAmount.Fixed 1, MoveCardsFromHand.whichCards = Filter.And [], MoveCardsFromHand.destination = CostDestination.LibraryTop}
    in Grammar.choice
         ( [ Grammar.exactly "{T}" CostComponent.TapThis,
             producing,
             giving,
             Grammar.exactly "Put a card from your hand on top of your library" topping,
+            totalling,
+            reaching,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),

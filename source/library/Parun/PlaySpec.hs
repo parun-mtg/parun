@@ -135,7 +135,6 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Log as Log
-import qualified Parun.Web.Question as Web.Question
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Play" $ do
@@ -220,6 +219,14 @@ spec s registry = Spec.describe s "Play" $ do
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
     Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn
     Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 5 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
+
+  Spec.it s "CR 104.3a a log read past where a player leaving takes the game back to tells what came instead" $ do
+    let entry n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n)
+        drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False)
+        viewed logged = (PlayerView.viewFor (Viewpoint.Seat S.alice) S.threePlayerGame) {PlayerView.Type.begun = True, PlayerView.Type.witnessed = logged}
+        kept = [entry 0 (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice)), entry 1 (drew S.alice)]
+        (marks, _) = Log.unseen Wording.unnamed Map.empty (viewed (kept <> [entry 2 (drew S.bob), entry 3 (drew S.carol)]))
+    Spec.assertEqWith s "the player gone, and what followed" (snd (Log.unseen Wording.unnamed marks (viewed (kept <> [entry 4 (GameEvent.LostTheGame S.bob), entry 5 (drew S.carol)])))) [Log.MkEvent Log.MkMajor (Text.pack "Player 2 loses the game."), Log.MkEvent Log.MkMajor (Text.pack "Player 3 draws a card.")]
 
   Spec.it s "CR 103.5 the web client's log tells its own seat's mulligans to it as You" $ do
     matchup <- BotSpec.bears s registry
@@ -554,7 +561,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 103.1 a seat named to choose is asked, plays or draws, and is not said to be picked at random" $ do
     let options = PlayOptions.none {PlayOptions.first = FirstTurn.ChosenBy 2}
-        full answer = State.runState (State.runStateT (Game.starter (\line -> State.modify' (\h -> h {said = said h <> [line]})) (\chooser among -> State.modify' (\h -> h {asks = asks h <> [chooser]}) >> pure (answer chooser among)) (1 :| [2]) (pure options)) (S.seeded 5)) (MkHeard [] [] [])
+        full answer = State.runState (State.runStateT (Game.starter (\line -> State.modify' (\h -> h {said = said h <> [line]})) (\chooser among -> State.modify' (\h -> h {asks = asks h <> [chooser]}) >> pure (Right (answer chooser among))) (1 :| [2]) (pure options)) (S.seeded 5)) (MkHeard [] [] [])
         ((played, generator), heard) = full plays
         ((drawn, _), _) = full draws
     Spec.assertEqWith s "playing, no seat picked" played (Just (2, Nothing))
@@ -631,7 +638,7 @@ startingAmong seats options given seed =
         case answers h of
           [] -> State.put h {asks = asks h <> [chooser]} >> pure Nothing
           next : rest -> State.put h {asks = asks h <> [chooser], answers = rest} >> pure (next chooser among)
-   in State.runState (State.runStateT (fmap (fmap fst) (Game.starter tell ask seats (pure options))) (S.seeded seed)) (MkHeard [] [] given)
+   in State.runState (State.runStateT (fmap (fmap fst) (Game.starter tell (\chooser among -> fmap Right (ask chooser among)) seats (pure options))) (S.seeded seed)) (MkHeard [] [] given)
 
 -- The seats told they were picked to choose who plays first.
 pickedIn :: [Text.Text] -> [Natural.Natural]
@@ -769,7 +776,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                     pure (Just (Right (R.Text (Text.pack "Concedes"))))
               Nothing
                 | Question.seat question == S.bob,
-                  Web.Question.atPriority request,
+                  RemoteSeatSpec.atPriority request,
                   turn > 1 -> do
                     IORef.writeIORef leftRef (Just turn)
                     Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.bob))
@@ -789,6 +796,54 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
       Right (Stop.MkEnded _) -> pure ()
       Right Stop.MkBefore {} -> Spec.assertBool s False "the replay stopped short"
       Left failure -> Spec.assertBool s False ("the replay takes the concession where it was made: " <> Text.unpack (Scenario.Runner.render failure))
+
+  Spec.it s "CR 104.3a / 800.4 a seat leaving a game of three as it discards, or as another does, leaves it there, the others playing on to a result, its recording replaying to it" . Foldable.for_ [S.bob, S.carol] $ \leaver -> do
+    matchup <- BotSpec.bears s registry
+    let seed = Generator.key (S.seeded 7)
+        decks = fmap snd matchup <> pure (snd (NonEmpty.head matchup))
+        tag = show leaver <> ": "
+    -- The turn Player 2 is asked its first discard to hand size in (CR 514.1),
+    -- where the seat leaves, and each question since.
+    leftRef <- IORef.newIORef Nothing
+    askedRef <- IORef.newIORef []
+    let exchange request = case (Request.view request, Question.offer (Request.question request)) of
+          -- CR 103.1: the seat first offered plays first.
+          (Nothing, R.Array (first : _)) -> pure (Just (Right first))
+          (Nothing, _) -> pure Nothing
+          (Just shown, _) -> do
+            left <- IORef.readIORef leftRef
+            let question = Request.question request
+            Monad.when (Maybe.isJust left) (IORef.modifyIORef' askedRef ((Question.seat question, Question.kind question) :))
+            if Maybe.isNothing left && Question.seat question == S.bob && Question.kind question == Text.pack "ChooseDiscard"
+              then do
+                IORef.writeIORef leftRef (Just (PlayerView.Type.turn shown))
+                Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap leaver))
+              else pure (Just (Right (RemoteSeatSpec.answer request)))
+    (report, _) <- capturing
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    left <- IORef.readIORef leftRef
+    asked <- fmap reverse (IORef.readIORef askedRef)
+    (winner, final) <- case outcome of
+      Right (Result.Won (one :| []), gs) -> pure (one, gs)
+      _ -> Spec.assertFailure s (tag <> "the game has a winner: " <> show (fmap fst outcome))
+    Spec.assertBool s (winner /= leaver) (tag <> "a seat still playing wins")
+    Spec.assertEqWith s (tag <> "it is asked nothing more") (filter ((== leaver) . fst) asked) []
+    Spec.assertEqWith s (tag <> "the discard is asked again of the player still there, else nothing is left of it") (take 1 (filter ((== Text.pack "ChooseDiscard") . snd) (take 1 asked))) ((S.bob, Text.pack "ChooseDiscard") <$ Monad.guard (leaver /= S.bob))
+    Spec.assertBool s (maybe False (< TurnRegisters.turnNumber (GameState.turn final)) left) (tag <> "the others played on past the turn it left in")
+    (_, replayed) <- Scenario.Runner.replay registry Scenario.Runner.unkept Nothing recorded
+    case replayed of
+      Right (Stop.MkEnded end) -> Spec.assertEqWith s (tag <> "the replay ends as the game did") (GameState.result end, TurnRegisters.turnNumber (GameState.turn end)) (Just (Result.Won (winner :| [])), TurnRegisters.turnNumber (GameState.turn final))
+      Right Stop.MkBefore {} -> Spec.assertBool s False (tag <> "the replay stopped short")
+      Left failure -> Spec.assertBool s False (tag <> "the replay takes the concession where it was made: " <> Text.unpack (Scenario.Runner.render failure))
+
+  Spec.it s "CR 103.1 / 800.4h a seat leaving as it is asked who plays first leaves the next to choose" $ do
+    let options = PlayOptions.none {PlayOptions.first = FirstTurn.ChosenBy 2}
+        gone :: [Natural.Natural]
+        gone = [2, 3]
+        ask chooser _ = State.modify' (<> [chooser]) >> pure (if Foldable.elem chooser gone then Left () else Right (Just chooser))
+        ((first, _), asked) = State.runState (State.runStateT (Game.starter (const (pure ())) ask (1 :| [2, 3]) (pure options)) (S.seeded 5)) []
+    Spec.assertEqWith s "asked, in turn order" asked [2, 3, 1]
+    Spec.assertEqWith s "the first still there chose" (fmap fst first) (Just 1)
 
   Spec.it s "the goldfish answers each seat the options give it, the exchange asked nothing, and a game played on from its recording's start ends as it did" $ do
     matchup <- BotSpec.bears s registry
@@ -847,6 +902,44 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     playedOnRef <- IORef.newIORef (0 :: Int, Nothing)
     _ <- Command.branch silent (pure Nothing) (const (pure ())) (saving 0 playedOnRef) (pure ()) (pure options) Sample.known reference Nothing recorded 9 seed
     checked "played on" playedOnRef
+
+  Spec.it s "CR 104.3a / 800.4 a seat leaving a game of three played on from a position, as another discards, is in the game so far, which replays past it" $ do
+    matchup <- BotSpec.bears s registry
+    reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
+    let seed = Generator.key (S.seeded 7)
+        decks = fmap snd matchup <> pure (snd (NonEmpty.head matchup))
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1}
+    (report, _) <- capturing
+    (_, dealt) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    leftRef <- IORef.newIORef False
+    soFarRef <- IORef.newIORef Nothing
+    let exchange request = do
+          left <- IORef.readIORef leftRef
+          soFar <- IORef.readIORef soFarRef
+          let question = Request.question request
+          case soFar of
+            Just _ -> pure Nothing
+            Nothing
+              | not left && Question.seat question == S.bob && Question.kind question == Text.pack "ChooseDiscard" -> do
+                  IORef.writeIORef leftRef True
+                  Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.carol))
+              | otherwise -> pure (Just (Right (RemoteSeatSpec.answer request)))
+        -- The game so far as the next turn's first priority is answered.
+        watching underway =
+          pure
+            Observer.MkObserver
+              { Observer.before = \_ -> pure (),
+                Observer.after = \asked _ -> case Asked.prompt asked of
+                  Prompt.ChooseAction {} -> Game.underneath $ do
+                    left <- IORef.readIORef leftRef
+                    Monad.when left (Command.soFar underway >>= IORef.writeIORef soFarRef . Just)
+                  _ -> pure ()
+              }
+    _ <- Command.branch exchange (pure Nothing) (const (pure ())) watching (pure ()) (pure options) Sample.known reference Nothing dealt 1000 seed
+    file <- IORef.readIORef soFarRef >>= maybe (Spec.assertFailure s "played on past the seat leaving") pure
+    Spec.assertEqWith s "it holds the one concession" (Foldable.length (Seq.filter ((== Entry.Do Move.Concede) . Timed.entry) (Scenario.timeline file))) 1
+    (_, replayed) <- Scenario.Runner.replay registry Scenario.Runner.unkept Nothing file
+    Spec.assertBool s (Either.isRight replayed) ("it replays: " <> either (Text.unpack . Scenario.Runner.render) (const "") replayed)
 
   Spec.it s "CR 104.3a a concession while a game played on from a position is pending ends it there" $ do
     matchup <- BotSpec.bears s registry

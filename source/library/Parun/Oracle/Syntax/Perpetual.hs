@@ -10,7 +10,9 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -26,16 +28,26 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Boon as Boon
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
@@ -51,16 +63,24 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
+import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -78,6 +98,8 @@ modify r m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.durat
 data Subject
   = These [ObjectRef.ObjectRef]
   | OneOf ObjectRef.ObjectRef
+  | -- | "That creature and a random creature card in your hand".
+    Beside ObjectRef.ObjectRef ObjectRef.ObjectRef
   deriving (Eq, Show)
 
 -- | "It perpetually gets +1/+1 and gains haste", "creature cards in your hand
@@ -87,7 +109,9 @@ change quotation mood =
   let slot = SlotName.MkSlotName (Text.pack "random")
       make (who, ms) = case who of
         These rs -> modify <$> rs <*> ms
-        OneOf r -> Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.OneAmong CardSelection.AtRandom r, BindObjects.slot = slot, BindObjects.act = Nothing} : fmap (modify (ObjectRef.InSlot slot)) ms
+        OneOf r -> drawing r : fmap (modify (ObjectRef.InSlot slot)) ms
+        Beside one r -> drawing r : (modify <$> [one, ObjectRef.InSlot slot] <*> ms)
+      drawing r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.OneAmong CardSelection.AtRandom r, BindObjects.slot = slot, BindObjects.act = Nothing}
       match es = do
         let (random, changes) = case es of
               Effect.BindObjects b : rest | ObjectRef.OneAmong CardSelection.AtRandom r <- BindObjects.objects b -> (Just r, rest)
@@ -95,11 +119,18 @@ change quotation mood =
         each <- traverse (\e -> case e of Effect.ModifyTarget m -> Just (ModifyTarget.ref m, ModifyTarget.modification m); _ -> Nothing) changes
         first <- fmap fst (Maybe.listToMaybe each)
         let ms = fmap snd (takeWhile ((== first) . fst) each)
-        Just (maybe (These (ListUtils.nubOrd (fmap fst each))) OneOf random, ms)
+            whom = ListUtils.nubOrd (fmap fst each)
+        who <- case (random, whom) of
+          (Nothing, _) -> Just (These whom)
+          (Just r, [_]) -> Just (OneOf r)
+          (Just r, [one, _]) -> Just (Beside one r)
+          _ -> Nothing
+        Just (who, ms)
       -- A change to what a description takes in would turn on itself (CR 611.2c).
       steady (who, ms) = case who of
         These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; _ -> False) rs)
         OneOf _ -> True
+        Beside _ _ -> True
       verb number =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
@@ -114,14 +145,39 @@ change quotation mood =
       still s who = case who of
         These rs -> not (Foldable.any (\r -> case r of ObjectRef.InSlot x -> Set.member x (Scope.moved s); _ -> False) rs)
         OneOf _ -> True
+        Beside one _ -> still s (These [one])
       said number = Grammar.both (Grammar.after (Grammar.admitting still (subject number)) " perpetually ") (Becoming.joined Becoming.separate (verb number))
-   in Grammar.mentioning " perpetually " . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+   in Grammar.mentioning " perpetually " . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+
+-- | "Target creature's base power perpetually becomes 0", "becomes equal to its
+-- toughness" (CR 613.4b).
+rebased :: Grammar (Subject, [Modification])
+rebased =
+  let make (r, q) = (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just q) Nothing)])
+      match (who, ms) = case (who, ms) of
+        (These [r], [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just q) Nothing)]) -> Just (r, q)
+        _ -> Nothing
+      computed q = case q of
+        Quantity.Literal _ -> False
+        _ -> True
+   in Grammar.mentioning "'s base power perpetually becomes " . Grammar.embed make match $
+        Grammar.both
+          (Grammar.after (Reference.subject Oracle.Filter.Singular) "'s base power perpetually becomes ")
+          (Grammar.choice [Number.amount, Grammar.before "equal to " (Grammar.admitting (const computed) Count.amount)])
 
 subject :: Oracle.Filter.Number -> Grammar Subject
 subject number =
   let one = Grammar.embed (These . pure) (\w -> case w of These [r] -> Just r; _ -> Nothing)
       these = Grammar.embed These (\w -> case w of These rs -> Just rs; _ -> Nothing)
       copy = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "duplicate") (Scope.called s))
+      -- "That Elf", of a target Elf.
+      kindly = Reference.inSlot (Reference.thatCalled (\s -> foldMap (foldMap subtypes . TargetSlot.filter) (Maybe.mapMaybe (\slot -> Map.lookup slot (Scope.slots s)) (Scope.antecedent s))))
+      subtypes = Foldable.concatMap (\f -> case f of Filter.HasSubtype _ -> Noun.callings f; _ -> []) . Noun.conjuncts
+      beside =
+        Grammar.partial
+          (\(r, rs) -> case rs of [c] -> Just (Beside r c); _ -> Nothing)
+          (\w -> case w of Beside r c -> Just (r, [c]); _ -> Nothing)
+          (Grammar.mentioning " and a random " (Grammar.both (Grammar.after (Grammar.choice [kindly, Reference.inSlot Reference.that]) " and ") (Grammar.before "a random " (cards Oracle.Filter.Singular))))
       ofYours = Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard"
    in case number of
         Oracle.Filter.Singular ->
@@ -138,6 +194,7 @@ subject number =
               one (Reference.inSlot (Reference.pronouns "those cards")),
               one (Reference.subject number),
               one (Reference.inSlot (ofYours number)),
+              beside,
               these (cards number),
               one owned,
               these mixed
@@ -216,6 +273,31 @@ prismatic =
             SpendManaAsThough.manaCost = False
           }
     ]
+
+-- | "Double team", the trigger Arena's reminder text words: "When this creature
+-- attacks, conjure a duplicate into your hand, then both of them perpetually lose
+-- double team." It is in no rulebook, so it is an ability cards name and not a
+-- 'Parun.Types.Keyword.Keyword'. A token's never triggers
+-- (docs/decisions/whether-a-token-with-double-team-conjures-a-duplicate.md).
+doubleTeam :: TriggeredAbility.TriggeredAbility Card.Card Changing.Ability
+doubleTeam =
+  let name = AbilityName.MkAbilityName (Text.pack "doubleTeam")
+      slot = SlotName.MkSlotName (Text.pack "duplicate")
+      attacks = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.Not Filter.IsToken]})
+      conjuring =
+        Effect.Conjure
+          Conjure.MkConjure
+            { Conjure.quantity = Conjure.defaultQuantity,
+              Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot Target.selfSlot),
+              Conjure.selection = Conjure.defaultSelection,
+              Conjure.drafted = False,
+              Conjure.destination = ConjureDestination.Hand,
+              Conjure.slot = Just slot,
+              Conjure.conjurer = Reference.you
+            }
+      losing = fmap (\x -> modify (ObjectRef.InSlot x) (Modification.LoseNamedAbility name)) [Target.selfSlot, slot]
+      does = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (Sentence.clause Optionality.Mandatory Nothing (conjuring : losing)), Mode.targetSlots = Map.empty}]
+   in (Quotation.triggering attacks does) {TriggeredAbility.name = Just name}
 
 -- | "Choose a creature card in your hand", or in your hand or graveyard, which
 -- its holder looks at with no one else, so that the words after may speak of it.

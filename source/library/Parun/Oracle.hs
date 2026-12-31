@@ -50,6 +50,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
@@ -78,7 +79,6 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
-import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -198,10 +198,11 @@ scopeOf face =
           line <- fmap Text.strip (Text.lines lowered)
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
-      -- What is after each "named " or "Partner with ", and after the "or" of two names.
+      -- What is after each "named " or "Partner with ", and after the "or" of two names or
+      -- the "and" of those of several things.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
-        ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
+        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
@@ -214,8 +215,14 @@ scopeOf face =
       optional = do
         Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
-        Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
-        Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
+        Ability.Additional a <- take 1 (Ability.parse Scope.empty passage)
+        foldMap (Foldable.concatMap Syntax.Cost.binding . Cost.Type.components) (Syntax.Cost.waivable a)
+      -- What the text says it may be cast for instead, of mana alone.
+      substitutes = do
+        Monad.guard (tells ["} cost was paid"])
+        passage <- filter (Text.isInfixOf (Text.pack "} rather than pay ~'s mana cost")) (passages face)
+        Ability.Alternative a <- take 1 (Ability.parse Scope.empty passage)
+        Monad.guard (Foldable.null (Cost.Type.components (AlternativeCost.cost a))) *> Foldable.toList (Cost.Type.mana (AlternativeCost.cost a))
       -- What the text says is chosen as it enters.
       chosen = do
         Monad.guard (tells ["enters, choose "])
@@ -229,12 +236,15 @@ scopeOf face =
       tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) lowered)
       veil
         | not (tells ["face down"]) = Scope.Bare
-        | tells ["look at"] = Scope.Bare
+        -- A drafted card was looked at first
+        -- (docs/decisions/whether-a-drafter-may-look-at-the-card-they-exile-face-down.md).
+        | tells ["look at", "draft a card from "] = Scope.Bare
         | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
       agenda = Monad.guard (tells ["hidden agenda"] && Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
-   in (Syntax.Cost.numbered_ paid Scope.empty)
+      costed = Syntax.Cost.numbered_ paid Scope.empty
+   in costed
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> recited <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
@@ -243,7 +253,9 @@ scopeOf face =
           Scope.offers = offered,
           Scope.overloaded = Foldable.any (Text.isPrefixOf (Text.pack "overload ") . Text.strip) (Text.lines lowered),
           Scope.extra = Maybe.listToMaybe optional,
+          Scope.substitute = Maybe.listToMaybe substitutes,
           Scope.cited = naming,
+          Scope.yielded = Scope.yielded costed <> (Monad.guard (Foldable.any (Text.isPrefixOf (Text.pack "emerge ") . Text.strip) (Text.lines lowered)) *> [(Text.pack "the sacrificed creature", Target.emergedSlot)]),
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = announced,
           Scope.tokened = tells ["created with"],
@@ -497,12 +509,13 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = if priced then Map.empty else Face.modeCosts face, Face.modeChooser = PlayerRelation.You, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [if priced then worded (Ability.spelling face) else spellText]
       priced = case Ability.spelling face of
         Ability.Priced _ _ -> True
+        Ability.Conceded _ -> True
         _ -> False
       -- Awaken adds to what the spell does, so the two are worded as one (CR
       -- 702.113a).
@@ -604,10 +617,10 @@ describedBy heard named =
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty || Foldable.length (Static.changes x) > 1); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
-      -- Two printed in one paragraph: "This land enters tapped. As it enters,
+      -- The first two printed in one paragraph: "This land enters tapped. As it enters,
       -- choose a color."
       entries = case Face.replacementEffects face of
-        rs@[a, b] | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a <> worded (Ability.Replacing [a, b]) <> worded (Ability.Replacing [b, a])) -> grouped Replacement rs [joints]
+        a : b : more | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a <> worded (Ability.Replacing [a, b]) <> worded (Ability.Replacing [b, a])) -> grouped Replacement [a, b] [joints] <> each Replacement entering more
         rs -> each Replacement entering rs
       together a b = do
         first <- entering a
@@ -713,6 +726,7 @@ describedBy heard named =
           <> each Triggered exerting linked
           <> reverse sectioned
           <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
+          <> each Static (headed . worded . Ability.Building) (filter (not . Foldable.null) [Face.deckRules face])
           <> each Static (worded . Ability.Intense) (Maybe.maybeToList (Face.startingIntensity face))
           <> each Static (worded . Ability.Opening) (Face.openingHandActions face)
           <> each DeckLimit (worded . Ability.Limited) (Maybe.maybeToList (Face.deckLimit face))

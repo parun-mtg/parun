@@ -30,6 +30,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -58,6 +59,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
@@ -422,24 +424,30 @@ ordinalSpell =
   let numbered :: Grammar Natural.Natural
       numbered = Grammar.partial (Just . Integer.toNaturalSaturating) (Just . toInteger) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))
       during = TurnScope.PlayersTurn . PlayerRef.Relative
+      -- "The first spell you cast from exile each turn".
+      afar =
+        Grammar.partial
+          (\((fs, from), when_) -> Just (Noun.conjunction (fs <> from), when_))
+          (\(f, when_) -> let (from, fs) = List.partition (\g -> Foldable.elem g (Foldable.concat origins)) (Noun.conjuncts f) in Monad.guard (not (Foldable.null from)) *> Just ((fs, from), when_))
+          (Grammar.both (Grammar.both (Noun.phrase Noun.Spell Oracle.Filter.Singular) (Grammar.before " you cast" origin)) (Grammar.exactly " each turn" (PlayerRelation.You, during PlayerRelation.AnyPlayer)))
       when =
         Grammar.choice
           [ Grammar.exactly " you cast each turn" (PlayerRelation.You, during PlayerRelation.AnyPlayer),
             Grammar.exactly " you cast during each of your turns" (PlayerRelation.You, during PlayerRelation.You),
             Grammar.exactly " each opponent casts each turn" (PlayerRelation.Opponent, during PlayerRelation.AnyPlayer)
           ]
-      make (((n, f), (who, whose)), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts, nth = Just TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = whose, TurnOrdinal.ordinal = n}}
-      match p = fmap (\o -> (((TurnOrdinal.ordinal o, matching p), (payer p, TurnOrdinal.scope o)), targets p)) (nth p)
+      make ((n, (f, (who, whose))), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts, nth = Just TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = whose, TurnOrdinal.ordinal = n}}
+      match p = fmap (\o -> ((TurnOrdinal.ordinal o, (matching p, (payer p, TurnOrdinal.scope o))), targets p)) (nth p)
       -- One spell targets, several target.
       targeted = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " that targets " targetable)]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.before "the " (Grammar.after numbered " ")) (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))) when) targeted)
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.before "the " (Grammar.after numbered " ")) (Grammar.choice [casting Oracle.Filter.Singular when, afar])) targeted)
 
 targeting :: Grammar (Maybe Noun.Conjunct)
 targeting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " that target " targetable)]
 
 -- | The source, or a permanent, which a card elsewhere is not (CR 109.2).
 targetable :: Grammar Noun.Conjunct
-targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, lying Zone.Battlefield (Cost.articled Noun.Permanent)]
+targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, Grammar.admitting (\s _ -> Foldable.elem (Text.pack "enchanted creature") (Scope.host s)) (Grammar.exactly "enchanted creature" (Filter.And [Filter.HasCardType CardType.Creature, Filter.HasAttached Filter.IsSource])), Grammar.exactly "enchanted player" (Filter.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)), lying Zone.Battlefield (Grammar.choice [Cost.articled Noun.Permanent, Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))])]
 
 -- | Abilities, which cost what they do to activate (CR 602.2b): "equip abilities
 -- you activate that target ~", "activated abilities of creatures you control".

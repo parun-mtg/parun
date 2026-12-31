@@ -8,11 +8,13 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -23,16 +25,24 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
+import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlMargin as ControlMargin
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Create as Create
@@ -42,7 +52,10 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -58,14 +71,17 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -101,7 +117,38 @@ two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> 
 
 -- | Instructions, and what X is in them.
 defining :: Grammar [Effect] -> Grammar [Effect]
-defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+defining g = Grammar.choice [Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind g, drawing g]
+
+-- | Instructions whose X is drawn before them: "tap X creatures, where X is a
+-- number from 0 to 5 chosen at random" (CR 701.9b).
+drawing :: Grammar [Effect] -> Grammar [Effect]
+drawing g =
+  let slot = SlotName.MkSlotName (Text.pack "number")
+      drawn (least, most) = Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot least (Just (Quantity.Literal most)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
+      bounds e = case e of
+        Effect.ChooseNumber (ChooseNumber.MkChooseNumber _ least (Just (Quantity.Literal most)) _ _) | drawn (least, most) == e -> Just (least, most)
+        _ -> Nothing
+      opening = ", where x is a number from "
+      clause_ =
+        Grammar.partial
+          (\(least, most) -> fmap (\n -> (n, most)) (Integer.toNatural least))
+          (\(least, most) -> Just (toInteger least, most))
+          (Grammar.before ", where X is a number from " (Grammar.after (Grammar.both (Grammar.after Grammar.digits " to ") Grammar.digits) " chosen at random"))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            Monad.guard (Text.isInfixOf (Text.pack opening) t)
+            (es, after, rest) <- Grammar.parse g s {Scope.defined = Just (Quantity.InSlot slot)} t
+            (range, _, end) <- Grammar.parse clause_ after rest
+            pure (drawn range : es, after {Scope.defined = Nothing, Scope.spent = True}, end),
+          Grammar.render = \s whole -> do
+            e : es <- [whole]
+            range <- foldMap pure (bounds e)
+            (t, after) <- Grammar.render g s es
+            Monad.guard (Scope.defined after == Just (Quantity.InSlot slot))
+            (closing, _) <- Grammar.render clause_ after range
+            [(t <> closing, after {Scope.defined = Nothing})]
+        }
 
 -- | A sentence that says what its X is, and one after it with that X: "It deals
 -- X damage to each opponent, where X is the number of artifacts you control. You
@@ -221,36 +268,50 @@ undone first second =
           }
 
 -- | An instruction said again in another amount alone: "it deals 4 damage",
--- "create five of those tokens".
+-- "that creature gets -4/-4", "create five of those tokens", "create X of those
+-- tokens".
 revised :: [Effect] -> Grammar [Effect]
 revised es =
-  let amounted n = traverse (SharedAmount.amounts (const (Just (Quantity.Literal n)))) es
+  let amounted q = traverse (SharedAmount.amounts (const (Just q))) es
       stated e = case e of
         Effect.DealDamage d | [p] <- Foldable.toList (DealDamage.parts d) -> Just (DamagePart.quantity p)
         Effect.Create c | Foldable.null (Create.also c) -> Just (Create.quantity c)
         Effect.CreateCopy c -> Just (CreateCopy.quantity c)
         _ -> Nothing
       copies n = case es of
-        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = Quantity.Literal n}]
+        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = n}]
         _ -> amounted n
-      said = Grammar.partial copies (\others -> case others of [e] | Just (Quantity.Literal n) <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      said = Grammar.partial copies (\others -> case others of [e] | Just n <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+      tokens = Grammar.before "create " (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " of those tokens")
    in case es of
-        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after Grammar.digits " damage")) ["it", Reference.self]))
-        [Effect.Create c] | Foldable.null (Create.also c) -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after (Number.literal Grammar.digits) " damage")) ["it", Reference.self]))
+        [Effect.Create c] | Foldable.null (Create.also c) -> said tokens
         -- What each was then, not one the player has sacrificed.
         [Effect.PlayerSacrifices x] | PlayerSacrifices.quantity x == Quantity.Literal 1 -> Grammar.partial (\n -> Just [Effect.PlayerSacrifices x {PlayerSacrifices.quantity = Quantity.Literal n}]) (\others -> case others of [Effect.PlayerSacrifices y] | Quantity.Literal n <- PlayerSacrifices.quantity y, y == x {PlayerSacrifices.quantity = Quantity.Literal n} -> Just n; _ -> Nothing) (Grammar.before "that player sacrifices " (Grammar.after Number.several " of those creatures of their choice"))
-        [Effect.CreateCopy _] -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.CreateCopy _] -> said tokens
+        -- For as long as the first change.
+        [Effect.ModifyTarget x]
+          | Modification.ModifyPowerToughness _ <- ModifyTarget.modification x,
+            ObjectRef.InSlot slot <- ModifyTarget.ref x ->
+              let changed :: (Quantity.Quantity, Quantity.Quantity) -> Effect
+                  changed (p, t) = Effect.ModifyTarget x {ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)}
+               in Grammar.partial
+                    (\(on, change) -> Monad.guard (on == slot) *> Just [changed change])
+                    (\others -> case others of [Effect.ModifyTarget y] | Modification.ModifyPowerToughness c <- ModifyTarget.modification y, change <- (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), changed change == Effect.ModifyTarget y -> Just (slot, change); _ -> Nothing)
+                    (Grammar.both (Grammar.after Reference.that " gets ") Number.change)
         _ -> Grammar.choice []
 
 -- | Sentences written first with what Oracle text says in one breath in one:
 -- changes to the same thing, a loss of life and then a gain, a draw and then a
--- discard.
+-- discard, a number and what reads it.
 inBreaths :: Grammar [Effect] -> Grammar [Effect] -> Grammar [Effect]
 inBreaths sentence g =
   let joined a b = case (a, b) of
         (Effect.ModifyTarget x, Effect.ModifyTarget y) -> ModifyTarget.ref x == ModifyTarget.ref y
         (Effect.LoseLife _, Effect.GainLife _) -> True
         (Effect.Draw d, Effect.Discard (Discard.Counted c)) -> Draw.player d == CountedDiscard.player c
+        -- A number has no words but those of what reads it.
+        (Effect.BindAmount _, _) -> True
         _ -> False
       breath e said = case said of
         (next : more) : others | joined e next -> (e : next : more) : others
@@ -295,6 +356,15 @@ postponing g =
                   pure (t1 <> t2, s2)
             _ -> Grammar.render g s es
         }
+
+-- | "Return it to the battlefield at the beginning of the next end step and you
+-- skip your next draw step", which does not wait (CR 614.10).
+foregoing :: Grammar [Effect] -> Grammar [Effect]
+foregoing g =
+  let postponed = Grammar.admitting (const (Foldable.all isLater)) (postponing g)
+      skip = Turn.skipping "skip" "your" Reference.you
+   in Grammar.mentioning " and you skip " $
+        Grammar.partial (\(es, e) -> Just (es <> [e])) (\es -> case es of [a, b@(Effect.SkipPhase _)] | isLater a -> Just ([a], b); _ -> Nothing) (Grammar.both postponed (Grammar.before " and you " skip))
 
 -- | "Exile it at end of combat, then return it to the battlefield transformed
 -- under your control": both are done then, by one delayed ability (CR 603.7).
@@ -422,6 +492,24 @@ sealing g =
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
         }
 
+-- | "You draw X cards, where X is the mana value of a commander you own on the
+-- battlefield or in the command zone": one of them, where there are two (CR
+-- 903.3), chosen before anything is done with its number.
+commanded :: Grammar [Effect] -> Grammar [Effect]
+commanded g =
+  let commanders = SlotName.MkSlotName (Text.pack "commanders")
+      places = Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]
+      bind objects slot = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = objects, BindObjects.slot = slot, BindObjects.act = Nothing}
+      binds = [bind (ObjectRef.EachCard (Noun.conjunction (Noun.conjuncts Noun.commander <> [places]))) commanders, bind (ObjectRef.ChosenCardFromAmong (Pile.amongst commanders HowMany.one (Filter.And []))) PhraseBook.chosenCommander]
+      asks = Text.isInfixOf (Text.pack " the mana value of a commander you own ")
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(es, after, rest) -> (if asks (Text.dropEnd (Text.length rest) t) then binds <> es else es, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s es -> case List.stripPrefix binds es of
+            Just more -> filter (asks . fst) (Grammar.render g s more)
+            Nothing -> filter (not . asks . fst) (Grammar.render g s es)
+        }
+
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
 -- would be one of them, and "that opponent" each in turn.
@@ -527,7 +615,81 @@ rolling cs = case Foldable.toList . Clause.effects =<< take 1 cs of
 -- it says "target creature" itself, unless the text wanted is so or a die says
 -- what that is.
 choosing :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
-choosing g = Grammar.choice [choosingOne g, choosingTwo g]
+choosing g = Grammar.choice [choosingOne g, choosingTwo g, choosingAlike g, conceding g]
+
+-- | "Choose two target creatures controlled by the same player."
+choosingAlike :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+choosingAlike g =
+  let pair = Grammar.before "choose " (Grammar.after Reference.compatriots ". ")
+   in Grammar.mentioning " controlled by the same " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens pair,
+            Grammar.parse = \s t -> do
+              (_, after, rest) <- Grammar.parse pair s t
+              Grammar.parse g after rest,
+            Grammar.render = \s a -> do
+              [x, y] <- [Map.keys (Scope.slots s)]
+              slots <- [(x, y), (y, x)]
+              (t1, s1) <- Grammar.render pair s slots
+              (t2, s2) <- Grammar.render g s1 a
+              pure (t1 <> t2, s2)
+          }
+
+-- | "An opponent chooses target creature they control." and what is done with it,
+-- another player choosing the target (CR 601.2c).
+conceding :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+conceding g =
+  let seat = SlotName.MkSlotName (Text.pack "chooser")
+      someone = SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just seat)
+      person slot = SlotChooser.MkSlotChooser (PlayerRef.InSlot slot) Nothing
+      who =
+        Grammar.choice
+          [ Reference.noting (\_ s -> s {Scope.chooser = Just seat, Scope.person = Nothing, Scope.whom = Nothing}) (Grammar.exactly "an opponent" someone),
+            Reference.noting (\c s -> s {Scope.chooser = seated c}) (Grammar.partial (Just . person) (\c -> Monad.mfilter ((== c) . person) (seated c)) Reference.thatPlayer)
+          ]
+      seated c = case SlotChooser.player c of
+        PlayerRef.InSlot slot -> Just slot
+        _ -> Nothing
+      by c slot = slot {TargetSlot.chooser = c}
+      target c = Grammar.choice (Reference.targetPermanent Oracle.Filter.Singular : foldMap (pure . rival) (seated c))
+      left s after = after {Scope.chooser = Scope.chooser s}
+   in Grammar.mentioning " chooses target " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens who,
+            Grammar.parse = \s t -> do
+              (c, s1, t1) <- Grammar.parse (Grammar.after who " chooses ") s t
+              (slot, s2, t2) <- Grammar.parse (Grammar.after (target c) ". ") s1 t1
+              Grammar.parse g (left s s2) {Scope.slots = Map.adjust (by (Just c)) slot (Scope.slots s2)} t2,
+            Grammar.render = \s a -> do
+              (slot, held) <- Map.toList (Scope.slots s)
+              c <- Foldable.toList (TargetSlot.chooser held)
+              (t1, s1) <- Grammar.render (Grammar.after who " chooses ") s {Scope.slots = Map.adjust (by Nothing) slot (Scope.slots s)} c
+              (t2, s2) <- Grammar.render (Grammar.after (target c) ". ") s1 slot
+              (t3, s3) <- Grammar.render g (left s s2) a
+              pure (t1 <> t2 <> t3, s3)
+          }
+
+-- | "Target player who controls more creatures than they do and is their
+-- opponent", of the player choosing, who is "the first player" after it.
+rival :: SlotName.SlotName -> Grammar SlotName.SlotName
+rival chooser =
+  let filtered f = TargetSlot.required Pool.Players (Just (Filter.FromPerspective (FilterPerspective.OfBound chooser) (Filter.And [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), f])))
+      match slot = case TargetSlot.filter slot of
+        Just (Filter.FromPerspective _ (Filter.And [_, f])) -> Just f
+        _ -> Nothing
+      permanents = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      cards = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      more = ControlMargin.MoreThanYou 1
+      fewer = ControlMargin.FewerThanYou 1
+      margin =
+        Grammar.choice
+          [ Grammar.embed (Filter.Controls more) (\f -> case f of Filter.Controls _ x -> Just x; _ -> Nothing) (Grammar.before "who controls more " (Grammar.after permanents " than they do")),
+            Grammar.exactly "who has more life than they do" (Filter.HasLife more),
+            Grammar.exactly "who has more cards in hand than they do" (Filter.CardsInZone Zone.Hand more (Filter.And [])),
+            Grammar.embed (Filter.CardsInZone Zone.Graveyard fewer) (\f -> case f of Filter.CardsInZone _ _ x -> Just x; _ -> Nothing) (Grammar.before "whose graveyard has fewer " (Grammar.after cards " in it than their graveyard does"))
+          ]
+   in Reference.noting (\slot s -> s {Scope.ranked = Just (chooser, slot), Scope.person = Nothing}) $
+        Reference.announced (Grammar.embed filtered match (Grammar.before "target player " (Grammar.after margin " and is their opponent")))
 
 -- | "Choose target creature you control and target creature you don't control.",
 -- whom the words after call "the creature you control" and "the creature you
@@ -560,7 +722,14 @@ choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clau
 choosingOne g =
   let -- What was exiled is "that card" as what has just been is.
       stowed = Reference.noting (\slot s -> s {Scope.exiled = Just (slot, False)}) (Reference.targetCardExiled Oracle.Filter.Singular)
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      -- "The creature", "the chosen creature" or "the chosen spell": what words better
+      -- than these name, so that they are written only of a text wanted.
+      titled words_ g_ =
+        let said s = Foldable.null (Scope.called s) || Scope.called s == [Text.pack "spell"]
+            named slot s = if said s then s {Scope.worded = (fmap Text.pack words_, slot) : Scope.worded s} else s
+            asked s = Foldable.any (\t -> Foldable.any (\w -> Foldable.any (\end -> Text.isInfixOf (Text.pack (w <> end)) t) [" ", "."]) words_) (Scope.wanted s)
+         in g_ {Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g_ s t), Grammar.render = \s slot -> fmap (fmap (\after -> if asked s then named slot after else after)) (Grammar.render g_ s slot)}
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

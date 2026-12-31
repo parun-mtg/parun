@@ -35,6 +35,7 @@ import qualified Parun.Codec.RequirementAritySpec
 import qualified Parun.Codec.RerollReachSpec
 import qualified Parun.Codec.ReselectAttackSpec
 import qualified Parun.Codec.ReselectedAttackSpec
+import qualified Parun.Codec.ResolvingSpec
 import qualified Parun.Codec.RestrictedActionSpec
 import qualified Parun.Codec.RestrictedCreaturesSpec
 import qualified Parun.Codec.ResultSpec
@@ -49,12 +50,14 @@ import qualified Parun.Codec.RevealedSpec
 import qualified Parun.Codec.RevealedThisWaySpec
 import qualified Parun.Codec.RiderClauseSpec
 import qualified Parun.Codec.RiderObligationSpec
+import qualified Parun.Codec.RollAdjustmentSpec
 import qualified Parun.Codec.RollDieSpec
 import qualified Parun.Codec.RollEndSpec
 import qualified Parun.Codec.RollExtremeSpec
 import qualified Parun.Codec.RollKindSpec
 import qualified Parun.Codec.RollModifierSpec
 import qualified Parun.Codec.RollReadingSpec
+import qualified Parun.Codec.RollShiftSpec
 import qualified Parun.Codec.RollTotalsThisTurnSpec
 import qualified Parun.Codec.RollTriggerSpec
 import qualified Parun.Codec.RolledNumberSpec
@@ -185,6 +188,7 @@ spec s = do
   Parun.Codec.RequiredDefenderSpec.spec s
   Parun.Codec.RequirementAritySpec.spec s
   Parun.Codec.RequiredBlockersSpec.spec s
+  Parun.Codec.ResolvingSpec.spec s
   Parun.Codec.RestrictedCreaturesSpec.spec s
   Parun.Codec.ResultSpec.spec s
   Parun.Codec.RetainedCharacteristicSpec.spec s
@@ -200,9 +204,11 @@ spec s = do
   Parun.Codec.RollDieSpec.spec s
   Parun.Codec.RollTotalsThisTurnSpec.spec s
   Parun.Codec.RerollReachSpec.spec s
+  Parun.Codec.RollAdjustmentSpec.spec s
   Parun.Codec.RollEndSpec.spec s
   Parun.Codec.RollExtremeSpec.spec s
   Parun.Codec.RollModifierSpec.spec s
+  Parun.Codec.RollShiftSpec.spec s
   Parun.Codec.RoomHalfSpec.spec s
   Parun.Codec.RoomIndexSpec.spec s
   Parun.Codec.RiderClauseSpec.spec s

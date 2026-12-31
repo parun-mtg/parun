@@ -51,6 +51,7 @@ import qualified Parun.Codec.ChoiceReadingSpec
 import qualified Parun.Codec.ChoicesSpec
 import qualified Parun.Codec.ChooseBetweenSpec
 import qualified Parun.Codec.ChooseCastSpellSpec
+import qualified Parun.Codec.ChooseCounterKindSpec
 import qualified Parun.Codec.ChooseDamageSourceSpec
 import qualified Parun.Codec.ChooseGroupSpec
 import qualified Parun.Codec.ChooseInsteadSpec
@@ -227,6 +228,7 @@ spec s = do
   Parun.Codec.ChooseNumberSpec.spec s
   Parun.Codec.ChoosePawprintsSpec.spec s
   Parun.Codec.ChooseCastSpellSpec.spec s
+  Parun.Codec.ChooseCounterKindSpec.spec s
   Parun.Codec.ChooseDamageSourceSpec.spec s
   Parun.Codec.ChooseGroupSpec.spec s
   Parun.Codec.ChoosePermanentsSpec.spec s

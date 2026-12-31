@@ -24,7 +24,6 @@ import qualified Parun.Extra.Eq as Eq
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
@@ -111,26 +110,13 @@ verdictOf told outcome = case outcome of
   Right (Result.TeamWon team, gs) -> maybe (MkTeamWonBy team) (\seat -> if Teams.teamOf (GameSettings.teams (MatchScope.settings (GameState.match gs))) seat == Just team then MkWon else MkLost) told
   Right (Result.Drawn, _) -> MkDrawn
 
--- | How a game ended for `told`, of so many seats, or for no seat in
--- particular, as seat `leaver` left it before it was over, for the reason
--- `why` gives (a clock run out, Parun.Web.Clock; a concession that decides
--- the game, Parun.Web.Question.decisive): lost for that seat, won for the
--- other of two, and stopped for the rest; and what is said of it, a won or
--- lost game's result first, as `said` holds it.
-leftEarly :: Naming.Naming -> Natural.Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
-leftEarly naming count why leaver told =
-  let others = do
-        n <- [1 .. count]
-        let p = Command.idOf n
-        Monad.guard (p /= leaver)
-        pure p
-      left = Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."
-      stopped = Text.pack "The game stopped: " <> left
-   in case others of
-        [winner] -> (maybe (MkWonBy (pure winner)) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won (pure winner)), left])
-        _
-          | told == Just leaver -> (MkLost, [Wording.acts naming told leaver "loses" <> Text.pack ".", stopped])
-          | otherwise -> (MkStopped, [stopped])
+-- | How a game of two ended for `told`, or for no seat in particular, as seat
+-- `leaver` left it to `winner` before it was over, for the reason `why` gives (a
+-- clock run out, Parun.Web.Clock; a concession, Parun.Web.Question.decisive);
+-- and what is said of it, its result first.
+leftEarly :: Naming.Naming -> Text.Text -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
+leftEarly naming why winner leaver told =
+  (maybe (MkWonBy (pure winner)) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won (pure winner)), Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."])
 
 -- | How a game the page played came out.
 data Played
@@ -172,7 +158,7 @@ sampled turn now trail' =
 data Seen = MkSeen
   { -- | How far each seat has read each game's log (Log.unseen), and under
     -- Nothing one watching with no seat.
-    marks :: !(Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural)),
+    marks :: !(Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) Log.Mark),
     -- | The entries each has read so far, oldest first.
     logged :: !(Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry)),
     -- | Each seat's life whenever it or the turn changed (sampled).
@@ -354,7 +340,7 @@ view naming series between kept ending =
                Element.el "h2" [] [] [Element.string (maybe "Game log" (\seat -> "Game log, as " <> Text.unpack (Wording.player naming seat) <> " saw it") (Monad.guard (shared ending) >> viewer ending))],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) True (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Whether to leave a match under way, which gives it up.

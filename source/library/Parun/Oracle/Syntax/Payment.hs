@@ -5,6 +5,7 @@ module Parun.Oracle.Syntax.Payment where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -18,15 +19,21 @@ import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Minting as Minting
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
@@ -35,22 +42,28 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -61,8 +74,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -184,7 +199,23 @@ sacrificing g =
 
 -- | "You may pay {2}. If you do, draw a card".
 gated :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . whenPaid . Grammar.before ". if you do, "
+gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . (\g -> Grammar.choice [g, capped g]) . whenPaid . Grammar.before ". if you do, "
+
+-- | "X can't be greater than the amount of life you gained this turn", after what
+-- its payer chose it for (CR 107.3f).
+capped :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+capped g =
+  let chosen most c = c {Clause.payGate = fmap (\p -> p {PayGate.x = Just (GateX.Chosen Target.xSlot most)}) (Clause.payGate c)}
+      limit c =
+        Clause.payGate c >>= PayGate.x >>= \x -> case x of
+          GateX.Chosen _ most -> most
+          GateX.Defined _ -> Nothing
+      open c = c == chosen Nothing c && Maybe.isJust (Clause.payGate c)
+   in Grammar.mentioning ". x can't be greater than " $
+        Grammar.embed
+          (\(c, most) -> chosen (Just most) c)
+          (\c -> fmap ((,) (chosen Nothing c)) (limit c))
+          (Grammar.both (Grammar.admitting (const open) g) (Grammar.before ". X can't be greater than " Count.amount))
 
 -- | What a permanent does with itself first, as a cost it must pay.
 compelled :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
@@ -231,15 +262,29 @@ unless priceable =
   let who =
         Grammar.choice
           [ yours (Grammar.before "you " (Syntax.Cost.options Syntax.Cost.Base)),
-            Grammar.both (Grammar.after Reference.player " ") (Syntax.Cost.options Syntax.Cost.Third),
+            Grammar.both (Grammar.after (Grammar.admitting (const (not . ofToken)) Reference.player) " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
+      -- "Its controller pays mana equal to its power" (CR 107.4b).
+      generic :: NonEmpty (Cost.Type.Cost Keyword.Keyword)
+      generic = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = mempty} :| []
+      amounting :: Grammar (Bill, Maybe Price)
+      amounting =
+        Grammar.partial
+          (\(p, q) -> Just ((p, generic), Just (PerEach q)))
+          (\((p, cs), price) -> case price of Just (PerEach q) | cs == generic -> Just (p, q); _ -> Nothing)
+          (Grammar.both (Grammar.after Reference.player " pays mana equal to ") Count.amount)
+      -- Nobody controls a token that is only created where nobody pays.
+      ofToken p = case p of
+        PlayerRef.HolderOfBound _ _ slot -> slot == SlotName.MkSlotName (Text.pack "token")
+        _ -> False
       -- "Counter target spell unless its controller pays {1}. That player ...".
       payer c s = case fmap PayGate.payer (Clause.payGate c) of
         Just p@(PlayerRef.HolderOfBound {}) | Maybe.isNothing (Scope.person s) -> s {Scope.whom = Just p}
         _ -> s
       -- "Unless you pay its mana cost", which is reckoned from the object.
       unpriced = Cost.Type.MkCost {Cost.Type.mana = Nothing, Cost.Type.components = mempty} :| []
+      lifeX = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [CostComponent.PayLife (CostAmount.Announced Target.xSlot)]} :| []
       reckoned (es, slot) =
         let c = paying PayBranch.IfNotPaid (PlayerRef.InSlot Target.youSlot, unpriced) es
          in c {Clause.payGate = fmap (\p -> p {PayGate.basis = Just (CostBasis.MkCostBasis slot (ManaCost.MkManaCost []))}) (Clause.payGate c)}
@@ -248,7 +293,13 @@ unless priceable =
           [ Grammar.embed
               (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
               (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
-              (Grammar.both priceable (Grammar.before " unless " (charging who))),
+              (Grammar.both priceable (Grammar.before " unless " (Grammar.choice [charging who, amounting]))),
+            -- "Unless its controller pays life equal to its toughness" (CR 119.4).
+            Grammar.mentioning " pays life equal to " $
+              Grammar.partial
+                (\(es, (p, q)) -> Just (pricing (Just (WhereX q)) (paying PayBranch.IfNotPaid (p, lifeX) es)))
+                (\c -> case (paid c, priceOf c) of (Just ((p, costs), es), Just (WhereX q)) | costs == lifeX -> Just (es, (p, q)); _ -> Nothing)
+                (Grammar.both priceable (Grammar.before " unless " (Grammar.both (Grammar.after Reference.player " pays life equal to ") Count.amount))),
             Grammar.mentioning "unless you pay its mana cost" $
               Grammar.embed
                 reckoned
@@ -266,11 +317,72 @@ apiece g =
         _ -> Nothing
    in Grammar.mentioning " unless " (Grammar.embed make match (Grammar.both (Grammar.before "for each " (Grammar.after (Count.counting Oracle.Filter.Singular) ", ")) g))
 
+-- | "That player may choose any number of tapped blue creatures they control and pay
+-- {4} for each creature chosen this way. If the player does, untap those creatures":
+-- all of them paid for or none (CR 118.12).
+ransomed :: Grammar [Clause.Clause Card.Card Ability]
+ransomed =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      held = Filter.HeldByBound Holder.Controller
+      make ((who, f), cost) =
+        let picks = (Picking.pick (HowMany.UpTo Nothing) (Noun.conjunction (Noun.conjuncts f <> [held who]))) {ChosenPermanents.chooser = PlayerRef.InSlot who}
+            count = Quantity.BoundCount slot
+            c = paying (PayBranch.IfPaid Nothing) (PlayerRef.InSlot who, cost :| []) [Effect.Untap (ObjectRef.InSlot slot)]
+         in [ Sentence.clause Optionality.Mandatory Nothing [Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = picks, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}],
+              c {Clause.condition = Just (Comparing.least 1 count), Clause.payGate = fmap (\p -> p {PayGate.obligation = PayObligation.Mandatory, PayGate.perEach = Just count}) (Clause.payGate c)}
+            ]
+      match cs = case cs of
+        [a, b]
+          | [Effect.ChoosePermanents p] <- Sentence.effects a,
+            Just ((PlayerRef.InSlot who, cost :| []), _) <- paid b ->
+              Just ((who, Noun.conjunction (List.delete (held who) (Noun.conjuncts (ChosenPermanents.filter (ChoosePermanents.permanents p))))), cost)
+        _ -> Nothing
+      creatures = Grammar.admitting (const (Foldable.elem (Filter.HasCardType CardType.Creature) . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
+      priced :: Grammar (Cost.Type.Cost Keyword.Keyword)
+      priced = Grammar.embed (\m -> Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = mempty}) Cost.Type.mana Syntax.Cost.mana
+   in Grammar.mentioning " chosen this way. if the player does, " . Reference.forgetting . Grammar.embed make match $
+        Grammar.both
+          (Grammar.both (Grammar.after Reference.thatPlayer " may choose any number of ") (Grammar.after creatures " they control and pay "))
+          (Grammar.after priced " for each creature chosen this way. if the player does, untap those creatures")
+
+-- | "If you discard a creature card this way, return it from your graveyard to the
+-- battlefield unless any player pays 5 life", offered only where there is one.
+redeemed :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+redeemed sentence =
+  let offer = " unless any player "
+      priced :: Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword))
+      priced = Syntax.Cost.options Syntax.Cost.Third
+      -- What it is done to, asked of as it was discarded.
+      there es = case es of
+        [Effect.MoveToZone m]
+          | ObjectRef.EachCardFromAmong c <- MoveToZone.ref m,
+            f <- Noun.conjunction (List.delete (Filter.IsInZone Zone.Graveyard) (Noun.conjuncts (EachCardFromAmong.filter c))) ->
+              Just (Comparing.least 1 (Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverBound BoundReading.AsBound (EachCardFromAmong.slot c), Count.Type.filter = f, Count.Type.aggregation = Aggregation.Members}))
+        _ -> Nothing
+      make es costs = fmap (\c -> (paying PayBranch.IfNonePaid (anyone, costs) es) {Clause.condition = Just c}) (there es)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["if you "],
+          Grammar.parse = \s t -> do
+            let (front, back) = Text.breakOn (Text.pack offer) t
+            Monad.guard (not (Text.null back) && not (Text.isInfixOf (Text.pack ". ") front))
+            (es, after, rest) <- Grammar.parse sentence s front
+            Monad.guard (Text.null rest)
+            (costs, final, end) <- Grammar.parse priced after (Text.drop (Foldable.length offer) back)
+            c <- foldMap pure (make es costs)
+            pure (c, final, end),
+          Grammar.render = \s c -> do
+            ((_, costs), es) <- foldMap pure (paid c)
+            Monad.guard (make es costs == Just c)
+            (t1, after) <- Grammar.render sentence s es
+            (t2, final) <- Grammar.render priced after costs
+            pure (t1 <> Text.pack offer <> t2, final)
+        }
+
 -- | "Defending player may pay {4}. If that player doesn't, ...", or "if they do".
 answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 answered sentences =
   let -- "They" are then who was asked.
-      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot _ -> s; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
+      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot slot -> s {Scope.person = Just slot}; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
       offer = Grammar.both (Grammar.after payer " may ") (Syntax.Cost.options Syntax.Cost.Base)
       eitherWay branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
    in announcing (Grammar.choice [eitherWay PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], eitherWay (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
@@ -317,14 +429,34 @@ charging g =
       Grammar.partial (\(c, q) -> Monad.guard (not (unfixed c)) *> Just (c, Just (PerEach q))) (\(c, p) -> case p of Just (PerEach q) -> Just (c, q); _ -> Nothing) (Grammar.both g (Grammar.before " for each " (Count.counting Oracle.Filter.Singular))),
       -- "{2} plus an additional {2} for each card named ~ in each graveyard".
       Grammar.partial
-        (\((c, m), q) -> Monad.guard (fmap Cost.Type.mana (NonEmpty.toList (snd c)) == [Just m]) *> Just (c, Just (PerEach (oneMore q))))
-        (\(c, p) -> case p of Just (PerEach (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) q)))) | [Just m] <- fmap Cost.Type.mana (NonEmpty.toList (snd c)) -> Just ((c, m), q); _ -> Nothing)
+        (\((c, m), q) -> priceIn c >>= \base -> fmap (\k -> (billed c m, Just (PerEach (more k q)))) (goes m base))
+        (\(c, p) -> case p of Just (PerEach (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal k) q)))) -> priceIn c >>= \m -> fmap (\base -> ((billed c base, m), q)) (multiple k m); _ -> Nothing)
         (Grammar.both (Grammar.both g (Grammar.before " plus an additional " Syntax.Cost.mana)) (Grammar.before " for each " (Count.counting Oracle.Filter.Singular))),
       Grammar.partial (\(c, q) -> Monad.guard (unfixed c) *> Just (c, Just (WhereX q))) (\(c, p) -> case p of Just (WhereX q) -> Just (c, q); _ -> Nothing) (Grammar.both g (Grammar.before ", where X is " Count.amount))
     ]
 
-oneMore :: Quantity.Quantity -> Quantity.Quantity
-oneMore q = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) q))
+more :: Integer -> Quantity.Quantity -> Quantity.Quantity
+more k q = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal k) q))
+
+-- | The mana of a bill of nothing else, and that bill for other mana.
+priceIn :: Bill -> Maybe ManaCost.ManaCost
+priceIn (_, costs) = case NonEmpty.toList costs of
+  [c] | Foldable.null (Cost.Type.components c) -> Cost.Type.mana c
+  _ -> Nothing
+
+billed :: Bill -> ManaCost.ManaCost -> Bill
+billed (who, _) m = (who, Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []} :| [])
+
+-- | How many times one goes into another, and one so many times over.
+goes :: ManaCost.ManaCost -> ManaCost.ManaCost -> Maybe Integer
+goes one base = case (ManaCost.unwrap one, ManaCost.unwrap base) of
+  ([ManaSymbol.Generic a], [ManaSymbol.Generic b]) | a > 0, mod b a == 0, b > 0 -> Just (toInteger (div b a))
+  _ -> Monad.guard (one == base) *> Just 1
+
+multiple :: Integer -> ManaCost.ManaCost -> Maybe ManaCost.ManaCost
+multiple k one = case ManaCost.unwrap one of
+  [ManaSymbol.Generic a] | k > 0 -> Just (ManaCost.MkManaCost [ManaSymbol.Generic (a * Integer.toNaturalSaturating k)])
+  _ -> Monad.guard (k == 1) *> Just one
 
 -- | Whether a bill has an X.
 unfixed :: Bill -> Bool

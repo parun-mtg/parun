@@ -239,7 +239,7 @@ facingBlocks s registry life attacking blocking lands hand = do
 -- attacking and every other prompt answered by its default.
 untilBlocks :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, Decider.Decider, PlayerId.PlayerId, [(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId])
 untilBlocks program = case program of
-  Program.Then asked k -> case Asked.prompt asked of
+  Program.Then asked _ k -> case Asked.prompt asked of
     Prompt.DeclareBlockers decider pid blockers attackers -> Just (Asked.game asked, decider, pid, blockers, attackers)
     Prompt.DeclareAttackers _ _ offered -> untilBlocks (k offered)
     prompt -> untilBlocks (k (Replay.defaultAnswer prompt))
@@ -280,7 +280,7 @@ alicesPriority :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> 
 alicesPriority s gs = do
   let first :: (Stack.HasCallStack) => Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       first program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
           | Prompt.ChooseAction decider pid menu <- Asked.prompt asked, pid == S.alice -> pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
         _ -> Spec.assertFailure s "Alice is asked to act"
@@ -315,7 +315,7 @@ linedIn s aims budget gs seed =
       seats = Game.consulting lifted (Map.fromList [(S.alice, searcher), (S.bob, Game.bot lifted)])
       go :: Int -> Natural.Type.Natural -> [Step.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Aim.Kept m) (Maybe [Step.Step])
       go left more taken program = case program of
-        Program.Then asked k
+        Program.Then asked _ k
           | left > 0 -> case Asked.prompt asked of
               Prompt.ChooseTargets _ chooser _ _
                 | chooser == S.alice ->

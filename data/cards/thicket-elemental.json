@@ -125,11 +125,7 @@
                           },
                           "zone": "Battlefield"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "Shuffle",
                         "value": {
@@ -137,7 +133,13 @@
                           "value": "You"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

@@ -76,6 +76,7 @@ withinOffer prompt chosen = case prompt of
     CounterKindFor.AnotherOn _ -> Foldable.elem chosen kinds
     CounterKindFor.PlacedOn _ -> Foldable.elem chosen kinds
     CounterKindFor.CopiedBy _ -> Foldable.elem chosen kinds
+    CounterKindFor.NamedFor _ -> Foldable.elem chosen kinds
   Prompt.ChooseCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
   Prompt.ChooseDamageSource _ _ _ objects -> Foldable.elem chosen objects
   Prompt.ChooseCardInHand _ _ _ cards -> Foldable.elem chosen cards
@@ -234,10 +235,10 @@ withinOffer prompt chosen = case prompt of
   -- Any card name, an open class the prompt does not list (its
   -- interpreter's question).
   Prompt.ChooseCardName {} -> True
-  -- A distribution or an adjustment rather than a pick from a list, judged
-  -- whole by the engine.
+  -- CR 706.2b: one of the dice shown, moved a way the modifier offers.
+  Prompt.AdjustDieRoll _ _ results _ ways _ -> Foldable.all (\(index, way) -> indexInto (Foldable.toList results) index && Foldable.elem way ways) chosen
+  -- A distribution rather than a pick from a list, judged whole by the engine.
   Prompt.AllocateDamage {} -> True
-  Prompt.AdjustDieRoll {} -> True
   Prompt.ArrangeGraveyardCards {} -> True
   Prompt.ChooseClash {} -> True
   Prompt.ChooseReadAheadChapter {} -> True

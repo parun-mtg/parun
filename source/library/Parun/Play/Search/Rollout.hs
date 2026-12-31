@@ -167,7 +167,7 @@ rollout registry budget weights breathe restart pid picked world =
       go left script program =
         breathe >> case program of
           Program.Return (result, _) -> pure (Evaluation.score pid result)
-          Program.Then asked k
+          Program.Then asked _ k
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (Evaluation.cut weights pid (Asked.game asked))
             | otherwise -> answering seats script asked >>= \(answer, rest) -> go (counting (Asked.prompt asked) left) rest (k answer)
    in go (SearchBudget.prompts budget) (scripted picked) (State.runStateT restart world)

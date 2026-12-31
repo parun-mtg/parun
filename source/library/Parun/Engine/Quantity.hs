@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
@@ -676,11 +677,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenColorsItIs -> fmap (toInteger . Set.size . Set.intersection (Filter.sourceChosenColors context) . Filter.colors) mView
         -- Nothing for an undefined choice (CR 607.5a), which `determine` makes 0
         -- in a CDA's calculation (CR 107.2, 208.2a).
-        Quantity.ChosenNumber Nothing -> fmap toInteger (Filter.sourceChosenNumber context)
+        Quantity.ChosenNumber ordinal Nothing -> fmap toInteger (ChoiceOrdinal.chosenAt ordinal =<< Filter.sourceChosenNumbers context)
         -- CR 608.2d: one player's own number for the source, under the
         -- reader's acquisition (CR 607.5); Nothing where the reference names
         -- no one player or they chose none.
-        Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of
+        Quantity.ChosenNumber _ (Just ref) -> case (playersOf ref, Filter.source context) of
           (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (Count.readerAcquisition context src gs) src gs >>= Map.lookup pid)
           _ -> Nothing
         -- CR 607.5: under the acquisition the object has now, so a copy counts
@@ -1313,7 +1314,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.Attacking _ -> False
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
-  PlayerRef.Neighbor _ -> True
+  PlayerRef.Neighbor _ anchor -> Maybe.isNothing anchor
   PlayerRef.LostTheGame -> True
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1381,7 +1382,7 @@ forCandidate pid =
         PlayerRef.Attacking _ -> ref
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
-        PlayerRef.Neighbor _ -> ref
+        PlayerRef.Neighbor _ _ -> ref
         PlayerRef.LostTheGame -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
@@ -1436,8 +1437,8 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.AtGrant _ -> ref
   -- Unprinted: a stored condition reading the player an object chose, which
   -- standing here answers no one. Parun.AbilitySlotLintSpec's "CR 611.2b no
-  -- card writes a chosen player in a stored condition" keeps it out of card
-  -- data.
+  -- card writes a chosen player or a slot's neighbor in a stored condition"
+  -- keeps it out of card data.
   PlayerRef.ChosenPlayerOfBound _ _ -> ref
   -- The slot this names holds a PLAYER, but what the reference reads is the
   -- live combat record, which no baking can fix in place.
@@ -1445,7 +1446,11 @@ bakePlayerRef players objects ref = case ref of
   -- Read off the live board.
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
-  PlayerRef.Neighbor _ -> ref
+  -- Unprinted: a stored condition reading the neighbor of a slot's player,
+  -- which standing here answers no one. Parun.AbilitySlotLintSpec's "CR 611.2b
+  -- no card writes a chosen player or a slot's neighbor in a stored condition"
+  -- keeps it out of card data.
+  PlayerRef.Neighbor _ _ -> ref
   PlayerRef.LostTheGame -> ref
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
@@ -1587,7 +1592,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.TagWasSpentOfOwnColor {} -> False
   Quantity.ChosenColorsItIs -> False
   Quantity.ChosenSubtypes -> False
-  Quantity.ChosenNumber _ -> False
+  Quantity.ChosenNumber {} -> False
   Quantity.NotedNumber _ -> False
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False

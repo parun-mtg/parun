@@ -100,7 +100,7 @@ aiming :: GameState.GameState -> Maybe (Aim.Kept, Asked.Asked GameState.GameStat
 aiming gs =
   let go :: Aim.Kept -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Aim.Kept, Asked.Asked GameState.GameState Step.Targets)
       go kept program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go (Advice.followed asked Concession.Continues kept) (k Concession.Continues)
           Prompt.ChooseAction _ _ menu | action : _ <- filter isCast menu -> go (Advice.followed asked action kept) (k action)
           Prompt.ChooseTargets {} -> Just (kept, asked)

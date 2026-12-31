@@ -84,19 +84,21 @@
                                 {
                                   "type": "Not",
                                   "value": {
-                                    "type": "DeclaredThisTurn",
-                                    "value": {
-                                      "type": "Attacked"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "EnteredThisTurn",
-                                    "value": {
-                                      "to": "Battlefield"
-                                    }
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "DeclaredThisTurn",
+                                        "value": {
+                                          "type": "Attacked"
+                                        }
+                                      },
+                                      {
+                                        "type": "EnteredThisTurn",
+                                        "value": {
+                                          "to": "Battlefield"
+                                        }
+                                      }
+                                    ]
                                   }
                                 }
                               ]
@@ -125,19 +127,21 @@
                               {
                                 "type": "Not",
                                 "value": {
-                                  "type": "DeclaredThisTurn",
-                                  "value": {
-                                    "type": "Attacked"
-                                  }
-                                }
-                              },
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "EnteredThisTurn",
-                                  "value": {
-                                    "to": "Battlefield"
-                                  }
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "DeclaredThisTurn",
+                                      "value": {
+                                        "type": "Attacked"
+                                      }
+                                    },
+                                    {
+                                      "type": "EnteredThisTurn",
+                                      "value": {
+                                        "to": "Battlefield"
+                                      }
+                                    }
+                                  ]
                                 }
                               }
                             ]

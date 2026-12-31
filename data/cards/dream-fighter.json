@@ -67,23 +67,26 @@
                         "type": "PhaseOut",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "IsBound",
-                                  "value": "thatAttacker"
-                                },
-                                {
-                                  "type": "IsBound",
-                                  "value": "thatBlocker"
-                                }
-                              ]
-                            }
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "self"
+                              },
+                              {
+                                "type": "AllOf",
+                                "value": [
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatAttacker"
+                                  },
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatBlocker"
+                                  }
+                                ]
+                              }
+                            ]
                           }
                         }
                       }

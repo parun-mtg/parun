@@ -2222,20 +2222,25 @@ freezeRiders ::
   EntryRiders.EntryRiders Quantity.Type.Quantity ability ->
   EntryRiders.EntryRiders Natural.Type.Natural ability
 freezeRiders viewOf context gs resolving source riders =
-  riders
-    { -- CR 122.6 / 122.2: EntryRiders.countersOf's tally, read off the slot's
-      -- object as it last existed and folded in kind by kind, a kind recorded
-      -- at zero dropped as freezeCounters drops a zero count.
-      EntryRiders.counters =
-        Map.unionWith
-          (+)
-          (freezeCounters viewOf context gs resolving source (EntryRiders.counters riders))
-          (maybe Map.empty (Map.mapKeys EntryCounter.unconditional . Map.filter (> 0) . Filter.counters) (EntryRiders.countersOf riders >>= \slot -> Filter.soleInSlot Filter.slotObjects slot context >>= viewOf)),
-      EntryRiders.countersOf = Nothing,
-      -- CR 608.2h / 611.2d: a quantity that cannot be evaluated now leaves its
-      -- effect unstored.
-      EntryRiders.characteristics = Seq.fromList (Maybe.mapMaybe (Projection.freezeQuantities viewOf gs resolving source context) (Foldable.toList (EntryRiders.characteristics riders)))
-    }
+  -- A slot binding kinds of its own (Effect.ChooseCounterKind) names no object,
+  -- as in countersHad.
+  let tallyOf slot = case Binding.kindsOf slot (Slots.resolvingBindings resolving gs) of
+        Just bound -> Just bound
+        Nothing -> fmap Filter.counters (Filter.soleInSlot Filter.slotObjects slot context >>= viewOf)
+   in riders
+        { -- CR 122.6 / 122.2: EntryRiders.countersOf's tally, read off the slot's
+          -- object as it last existed and folded in kind by kind, a kind recorded
+          -- at zero dropped as freezeCounters drops a zero count.
+          EntryRiders.counters =
+            Map.unionWith
+              (+)
+              (freezeCounters viewOf context gs resolving source (EntryRiders.counters riders))
+              (maybe Map.empty (Map.mapKeys EntryCounter.unconditional . Map.filter (> 0)) (EntryRiders.countersOf riders >>= tallyOf)),
+          EntryRiders.countersOf = Nothing,
+          -- CR 608.2h / 611.2d: a quantity that cannot be evaluated now leaves its
+          -- effect unstored.
+          EntryRiders.characteristics = Seq.fromList (Maybe.mapMaybe (Projection.freezeQuantities viewOf gs resolving source context) (Foldable.toList (EntryRiders.characteristics riders)))
+        }
 
 -- freezeRiders' counts alone, for a carrier that is not an EntryRiders.
 freezeCounters ::
@@ -3665,8 +3670,7 @@ effectIsImpossible asked resolution gs effect =
           let holders = handChoosers resolution gs player
            in not (Foldable.null holders) && Foldable.all (\pid -> not (Foldable.any can (Slots.handCardsOf context gs pid filter_))) holders
         ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
-          let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
-              eachScopedEmpty = not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
+          let eachScopedEmpty = graveyardsEmpty can scope filter_
            in mustPick count && case chooser of
                 -- Short of the count, not merely empty: The Mimeoplasm's
                 -- ruling, and CR 118.3 (data/scenarios/nefarious-lich).
@@ -3674,12 +3678,18 @@ effectIsImpossible asked resolution gs effect =
                 Chooser.EachInScope -> eachScopedEmpty
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
+        -- (davriel-soul-broker-does-not-offer-what-cannot-be-done)
+        ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ _) -> graveyardsEmpty can scope filter_
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
           mustPick count && maybe False (not . Foldable.any can . choosableFromAmong resolution gs filter_ . stillPresent gs) (boundMembers (Resolution.legal resolution) (Resolution.resolving resolution) slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates resolution gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
         _ -> False
+      -- No graveyard in scope holds a card the filter admits.
+      graveyardsEmpty can scope filter_ =
+        let scoped = Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs
+         in not (Foldable.null scoped) && Foldable.all (\pid -> not (Foldable.any can (Slots.graveyardCardsOf context gs pid filter_))) scoped
       -- The subject named, and no host Objects.attachTarget could choose moves it.
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf of
         Just subject -> Foldable.null (Attach.movable subject (Attach.hostsFor context subject filter_ gs) gs)
@@ -3992,6 +4002,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RemovePlayerCounters {} -> False
         Effect.PayAny {} -> False
         Effect.ChooseNumber {} -> False
+        Effect.ChooseCounterKind {} -> False
         Effect.BindAmount {} -> False
         Effect.BindPlayers {} -> False
         -- CR 608.2d: what is bound is what the option's later instructions act

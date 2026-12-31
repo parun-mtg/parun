@@ -83,7 +83,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.21a / CR 701.9a: Dark Intimations makes each opponent sacrifice a creature or planeswalker then discard, then you return a creature or planeswalker card from your graveyard to your hand and draw",
-  "note": "Bob's Grizzly Bears and only card in hand go; alice returns her Hill Giant, not her Lightning Bolt.",
+  "note": "Bob's Grizzly Bears and only card in hand go; alice returns her Hill Giant, not her Lightning Bolt. No library or graveyard is searched, so the one card she can return is not asked about.",
   "timeline": [
     {
       "do": {
@@ -97,19 +97,6 @@
     },
     {
       "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "Search",
-          "with": [
-            "$giant"
-          ]
-        }
-      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

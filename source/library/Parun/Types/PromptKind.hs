@@ -65,6 +65,7 @@ data PromptKind
   | ChooseAnotherCounter
   | ChoosePlacedCounter
   | ChooseCopiedCounter
+  | ChooseNamedCounter
   | ChooseMovedCounters
   | ChooseStoredRerolls
   | ChooseMovedCountersAtLeastOne

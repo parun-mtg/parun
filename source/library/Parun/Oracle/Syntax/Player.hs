@@ -4,6 +4,7 @@
 module Parun.Oracle.Syntax.Player where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -15,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Control as Control
@@ -30,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -44,6 +47,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
@@ -85,6 +89,7 @@ import qualified Parun.Types.ManifestDread as ManifestDread
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MonarchTarget as MonarchTarget
+import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -94,6 +99,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
@@ -134,7 +140,14 @@ action person who =
       verb_ base third = unspaced base third <> " "
       plain = Number.counted "card" "cards"
       their = if who == Reference.you then "your" else "their"
-      cards = Grammar.choice [plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      cards = Grammar.choice [besides, plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      -- "X cards plus an additional card for each card in your hand".
+      besides =
+        Grammar.mentioning " plus an additional card for each " $
+          Grammar.embed
+            (\(n, k) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n k)))
+            (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n k)) -> Just (n, k); _ -> Nothing)
+            (Grammar.both plain (Grammar.before " plus an additional card for each " (Count.counting Oracle.Filter.Singular)))
       -- "That many cards plus one".
       manyAndOne = Number.stepped (Grammar.after (Number.thatMuch "that many") " cards")
       -- A draw step's own draw is what another adds to (CR 504.1).
@@ -148,7 +161,7 @@ action person who =
         _ -> who
       half literal zone = Count.halved (Grammar.exactly ("half " <> literal) (Quantity.Count (Count.members zone own (Filter.And []))))
       pair = PlayerQuantity.MkPlayerQuantity who
-      draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
+      draws, discards, mills, blights, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") (Grammar.choice [cards, half ("the cards in " <> their <> " hand") Zone.Hand]))
       mills =
@@ -156,6 +169,8 @@ action person who =
             among :: Grammar Effect
             among = Reference.noting (\_ s -> s {Scope.pile = Just (Pile.heap Scope.Milled who)}) (milled (Just Pile.milledSlot))
          in Grammar.foreseeing (Monad.guard (who == Reference.you) *> [" from among them ", " from among the milled cards", " from among the cards milled this way", " milled this way into ", " milled this way to ", " milled this way onto "]) among (milled Nothing)
+      -- CR 701.68a.
+      blights = Grammar.embed (\n -> Effect.Blight Blight.MkBlight {Blight.player = who, Blight.quantity = n, Blight.slot = Nothing}) (\e -> case e of Effect.Blight b -> Just (Blight.quantity b); _ -> Nothing) (Grammar.before (verb "blight" "blights") Number.amount)
       scries = Grammar.embed (Effect.Scry . pair) (\e -> case e of Effect.Scry q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "scry" "scries") Number.amount)
       surveils = Grammar.embed (\n -> Effect.Surveil Surveil.MkSurveil {Surveil.player = who, Surveil.quantity = n, Surveil.slot = Nothing}) (\e -> case e of Effect.Surveil v -> Just (Surveil.quantity v); _ -> Nothing) (Grammar.before (verb "surveil" "surveils") Number.amount)
       gains = Grammar.embed (Effect.GainLife . pair) (\e -> case e of Effect.GainLife q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "gain" "gains") life)
@@ -206,7 +221,7 @@ action person who =
         _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
       leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
-      spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets, takes, skips] <> Hand.actions verb who <> keyworded <> crowned <> leading
+      spoken = [gains, loses, draws, discards, mills, blights, scries, surveils, forfeits, wins, randomly, searches, gets, takes, skips] <> Hand.actions verb who <> keyworded <> crowned <> leading
       takes = Grammar.before (verb "gain" "gains" <> "control of ") (Control.controlled who)
       sacrifices, takes :: Grammar Effect
       -- CR 701.21a: the player chooses, whether or not the words say so.
@@ -245,11 +260,11 @@ action person who =
       shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> (Library.performs who <> Conjuring.performs verb_ who)
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
-        Mood.Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
-        Mood.Third -> Return.returns who : sacrifices : Pile.turns who : spoken
+        Mood.Imperative -> [sacrifices, draws, discards, mills, blights, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
+        Mood.Third -> Return.returns who : sacrifices : Pile.turns person who : spoken
         -- What you may do and act on having done is read as a cost.
         Mood.Second -> Scope.rarely (Reference.laxly sacrifices) : spoken
-        Mood.Bare -> spoken <> (case who of PlayerRef.InSlot _ -> [sacrifices]; _ -> [])
+        Mood.Bare -> spoken <> (case who of PlayerRef.InSlot _ -> [sacrifices]; PlayerRef.HolderOfBound {} -> [Pile.turns person who]; _ -> [])
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
 -- tickets go by their symbols (CR 107.14, CR 107.17).
@@ -271,6 +286,17 @@ tokened who kind =
         (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)
         (Grammar.choice [Count.scaled plain, plain, Count.halfX (word <> " counters"), Grammar.before equal Count.amount])
+
+-- | "Each player may discard a card", which each of them chooses to or not (CR
+-- 608.2e).
+shed :: Grammar Effect
+shed =
+  let make (who, n) = Effect.Discard (Discard.AnyNumber AnyNumberDiscard.MkAnyNumberDiscard {AnyNumberDiscard.player = who, AnyNumberDiscard.cards = AnyNumberMatching.MkAnyNumberMatching {AnyNumberMatching.filter = Filter.And [], AnyNumberMatching.atMost = Just n}, AnyNumberDiscard.discarded = Nothing})
+      match e = case e of
+        Effect.Discard (Discard.AnyNumber d) -> fmap ((,) (AnyNumberDiscard.player d)) (AnyNumberMatching.atMost (AnyNumberDiscard.cards d))
+        _ -> Nothing
+      whom = Grammar.spelled (fmap (Bifunctor.bimap Text.pack PlayerRef.Relative) [("each player", PlayerRelation.AnyPlayer), ("each opponent", PlayerRelation.Opponent), ("each player on your team", PlayerRelation.YourTeam)])
+   in Reference.forgetting (Grammar.embed make match (Grammar.both (Grammar.after whom " may discard ") (Grammar.choice [Grammar.exactly "a card" (Quantity.Literal 1), Grammar.before "up to " (Grammar.after (Number.literal Number.several) " cards")])))
 
 -- | 'action', and what is done in a number the words after may ask for: "each
 -- opponent loses 3 life. You gain life equal to the life lost this way", "discard
@@ -308,7 +334,7 @@ tallied person who =
         _ -> e
       noted slot e = case e of
         Effect.Discard _ -> Scope.tallying True ("card discarded", "cards discarded") (Quantity.BoundCount slot)
-        Effect.LoseLife _ -> Scope.tallying False ("life lost", "") (Quantity.InSlot slot)
+        Effect.LoseLife _ -> \s -> Scope.tallying (Maybe.isNothing (Scope.much s)) ("life lost", "") (Quantity.InSlot slot) s
         _ -> \s -> Foldable.foldr (\names -> Scope.tallying True names (Quantity.InSlot slot)) s (("permanent sacrificed", "permanents sacrificed") : foldMap named (offered e))
       -- "Creature sacrificed this way", of creatures alone.
       named f = case f of
@@ -329,7 +355,7 @@ tallied person who =
       losing e = case e of
         Effect.LoseLife _ -> True
         _ -> False
-   in Grammar.choice (asking "lost" ["life lost this way"] losing (action person who) : reveals <> (Monad.guard one *> [asking "discarded" ["discarded this way", "when you discard one or more cards this way", "that many", "that much"] (const True) sheds, asking "sacrificed" ["sacrificed this way", "that many", "that much"] (const True) offers]))
+   in Grammar.choice (asking "lost" ["life lost this way", " that much life"] losing (action person who) : reveals <> (Monad.guard one *> [asking "discarded" ["discarded this way", "when you discard one or more cards this way", "that many", "that much"] (const True) sheds, asking "sacrificed" ["sacrificed this way", "that many", "that much"] (const True) offers]))
 
 -- | One thing a player does, or several run together: "mill two cards, draw two
 -- cards, then discard two cards".
@@ -380,9 +406,18 @@ performed quotation person who =
               Scope.rarely (Grammar.partial (\((tapped, ks), whom) -> Monad.guard (tapped == TapState.Tapped) *> Just ((tapped, Just whom), ks)) (\((tapped, whom), ks) -> Monad.guard (tapped == TapState.Tapped) *> fmap ((,) (tapped, ks)) whom) (thatAre "attacking"))
             ]
       thatAre how = Grammar.both (Grammar.choice [Grammar.admitting (const single) (Grammar.after minted (" that's " <> how)), Grammar.admitting (const (not . single)) (Grammar.after minted (" that are " <> how))]) charged
-      charged = Grammar.choice [Grammar.exactly "" EntryAttack.Chosen, Grammar.embed EntryAttack.ThatPlayer (\a -> case a of EntryAttack.ThatPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " Reference.thatPlayer)]
+      charged = Grammar.choice [Grammar.exactly "" EntryAttack.Chosen, Grammar.embed EntryAttack.ThatPlayer (\a -> case a of EntryAttack.ThatPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " Reference.thatPlayer), Grammar.embed EntryAttack.UnderPlayer (\a -> case a of EntryAttack.UnderPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " (Grammar.after Reference.thatPlayer " or a planeswalker they control"))]
       -- "That's tapped and attacking for each creature card in your graveyard".
       forEach = Grammar.partial (\(q, (how, c)) -> Just (how, (q, c) :| [])) (\(how, ks) -> case ks of (q, c) :| [] -> Just (q, (how, c)); _ -> Nothing) . Count.perEach . Grammar.partial (\(how, ks) -> case ks of (n, c) :| [] -> Just (n, (how, c)); _ -> Nothing) (\(n, (how, c)) -> Just (how, (n, c) :| []))
+      -- "Draws cards equal to the number of cards in their hand, then discards that
+      -- many cards", counted once (CR 608.2h).
+      once (a, b) = do
+        q <- SharedAmount.stated [a]
+        Monad.guard (SharedAmount.stated [b] == Just q && SharedAmount.standing q)
+        Just (SharedAmount.bind SharedAmount.counted q [a, b])
+      twice es = case SharedAmount.unbind es of
+        Just (q, [a, b]) | SharedAmount.stated [a] == Just q, SharedAmount.stated [b] == Just q -> Just (a, b)
+        _ -> Nothing
       single (_, (n, _) :| more) = n == Quantity.Literal 1 && Foldable.null more
       minted =
         Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation))
@@ -392,20 +427,25 @@ performed quotation person who =
       emblem = Grammar.embed (\c -> Effect.CreateEmblem CreateEmblem.MkCreateEmblem {CreateEmblem.card = c, CreateEmblem.player = whose}) (\e -> case e of Effect.CreateEmblem c -> Just (CreateEmblem.card c); _ -> Nothing) (Token.emblem quotation)
    in Grammar.choice
         [ Grammar.only g,
+          if person == Mood.Third then PhraseBook.deeds who else Grammar.choice [],
+          -- CR 106.4.
+          Grammar.only (Grammar.exactly (if person == Mood.Third then "loses all unspent mana" else "lose all unspent mana") (Effect.MoveMana MoveMana.MkMoveMana {MoveMana.from = who, MoveMana.to = Nothing, MoveMana.tally = Nothing})),
           Grammar.before (if person == Mood.Third then "gains control of " else "gain control of ") (Control.seized who),
           Grammar.choice (Monad.guard (person == Mood.Third || person == Mood.Imperative) *> [Hand.wheels who]),
-          Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Mood.Third then Pile.turns who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
+          Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Mood.Third then Pile.turns person who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
           Searching.buries person who,
           Searching.conceals person who,
           Searching.conceded person who,
+          Searching.relinquished person who,
           Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only (Perpetual.boon quotation who))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted, guarding])))),
-          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
+          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [Copying.duplicate quotation who, Copying.entitled who])))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
           Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Grammar.only (Minting.minting (Reference.forgetting (Copying.mirrored quotation who)))]),
           Grammar.expecting (Grammar.verbatim ", then ") (Grammar.partial several several (Grammar.listed ", then" g)),
+          Grammar.whereSaid [", then discard"] (Grammar.partial once twice (Grammar.both (Reference.stating pure g) (Grammar.before ", then " g))),
           Grammar.expecting (Grammar.verbatim " and ") (Grammar.partial several several (Grammar.listed "and" g)),
           Grammar.expecting (Grammar.verbatim ", then ") . Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) $ Grammar.separated (Grammar.word ", then ") g
         ]
@@ -417,6 +457,7 @@ actor e = case e of
   Effect.Discard (Discard.Counted d) -> [CountedDiscard.player d]
   Effect.Discard (Discard.AnyNumber d) -> [AnyNumberDiscard.player d]
   Effect.Mill m -> [Mill.player m]
+  Effect.Blight b -> [Blight.player b]
   Effect.Scry q -> [PlayerQuantity.player q]
   Effect.Surveil v -> [Surveil.player v]
   Effect.GainLife q -> [PlayerQuantity.player q]
@@ -427,6 +468,7 @@ actor e = case e of
   Effect.Create c -> [Create.creator c]
   Effect.CreateCopy c -> [CreateCopy.creator c]
   Effect.CreateEmblem c -> [if CreateEmblem.player c == PlayerRef.Relative PlayerRelation.You then Reference.you else CreateEmblem.player c]
+  Effect.MoveMana m -> [MoveMana.from m]
   Effect.PlayerSacrifices c -> [case PlayerSacrifices.players c of PlayerRef.EachInSlot slot -> PlayerRef.InSlot slot; p -> p]
   Effect.GainPlayerCounters c -> [PlayerCounters.player c]
   Effect.BecomeMonarch c -> case Crowned.player c of

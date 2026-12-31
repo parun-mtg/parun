@@ -88,10 +88,9 @@ disputed :: Answer.Answer -> Scenario.Type.Scenario -> Scenario.Type.Scenario
 disputed answer recorded = recorded {Scenario.Type.misplay = Just (Misplay.MkMisplay (Natural.minusSaturating (Natural.length (Scenario.Type.timeline recorded)) 1) answer)}
 
 -- | CR 104.3a: seat `pid` conceding while a prompt is pending, asked in `gs`
--- at that depth (CR 730.1a), which ends a game of two at once
--- (Parun.Web.Question.decisive): a Concede move at `pid`'s moment then, the
--- recording's last entry, which a replay takes at that prompt
--- (Parun.Scenario.answerPrompt).
+-- at that depth (CR 730.1a), so leaving there: a Concede move at `pid`'s
+-- moment then, which a replay takes at that prompt
+-- (Parun.Scenario.concededNow).
 conceding :: Map.Map PlayerId.PlayerId Label.Label -> GameState.GameState -> Natural.Type.Natural -> PlayerId.PlayerId -> Timed.Timed
 conceding seats gs depth pid = timedAt seats gs depth pid Move.Concede
 

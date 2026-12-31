@@ -41,6 +41,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.HandAction as HandAction
@@ -50,9 +52,12 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
@@ -118,10 +123,14 @@ face spellbook melded turned (printed, power, toughness) = do
   let chosen = foldMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell whole))
       beyond = Maybe.mapMaybe Pricing.counted (CastingCosts.costReductions (Face.castingCosts whole))
   Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (refuse "text: a cost for targets the spell does not choose")
-  -- A star is what an ability says it is, and nothing else is (CR 208.2a).
+  -- A star is what an ability says it is, and nothing else is (CR 208.2a, CR
+  -- 208.2b).
   let isStarred = maybe False (Foldable.elem Quantity.Star . SharedAmount.within)
       starred = (isStarred p, isStarred t)
-      defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
+      shapes r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e | EntryRewrite.ChoiceOf _ <- EntryR.rewrite e -> True
+        _ -> False
+      defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); Ability.Entering r | shapes r -> (True, True); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (refuse "power/toughness: a star no ability defines, or a number one does")
   Right whole
 
@@ -191,7 +200,7 @@ asRead passages named =
         f
           { Face.keywords = Map.mapKeysWith (+) (\k -> Map.findWithDefault k (Meaning.keyword k) keywords) (Face.keywords f),
             Face.enchant = fmap (as Ability.Enchant (\a -> case a of Ability.Enchant x -> Just x; _ -> Nothing)) (Face.enchant f),
-            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as (\x -> Ability.spelling f {Face.spell = x}) (\a -> case a of Ability.Spell x -> Just x; Ability.Priced _ x -> Just x; _ -> Nothing) (Face.spell f),
+            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as (\x -> Ability.spelling f {Face.spell = x}) (\a -> case a of Ability.Spell x -> Just x; Ability.Priced _ x -> Just x; Ability.Conceded x -> Just x; _ -> Nothing) (Face.spell f),
             Face.activatedAbilities = fmap (as Ability.Activated (\a -> case a of Ability.Activated x -> Just x; _ -> Nothing)) (Face.activatedAbilities f),
             Face.triggeredAbilities = fmap (as Ability.Triggered (\a -> case a of Ability.Triggered x -> Just x; _ -> Nothing)) (Face.triggeredAbilities f),
             Face.replacementEffects = fmap (as Ability.Entering (\a -> case a of Ability.Entering x -> Just x; _ -> Nothing)) (Face.replacementEffects f),
@@ -262,6 +271,9 @@ add f ability =
         Ability.Priced costs m
           | spell && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x, Face.modeCosts = Map.fromList (zip (fmap ModeIndex.MkModeIndex [0 ..]) costs)})
           | otherwise -> misplaced
+        Ability.Conceded m
+          | spell && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x, Face.modeChooser = PlayerRelation.Opponent})
+          | otherwise -> misplaced
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
           -- Two abilities of one name would share what changes the cost of either.
@@ -294,6 +306,7 @@ add f ability =
         -- The face holds the delayed ability a permission names.
         Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Building rs -> Right f {Face.deckRules = Set.union rs (Face.deckRules f)}
         Ability.Limited n -> Right f {Face.deckLimit = Just n}
         Ability.Intense n -> Right f {Face.startingIntensity = Just n}
         Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})

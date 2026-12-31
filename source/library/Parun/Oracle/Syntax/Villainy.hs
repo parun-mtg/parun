@@ -36,7 +36,7 @@ facing place stated offered =
   let index = ClauseIndex.MkClauseIndex
       option who other es =
         (Sentence.clause Optionality.Mandatory Nothing es)
-          { Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index other), OrElse.chooser = who, OrElse.villainous = True, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.forEach = Nothing}
+          { Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index other), OrElse.chooser = who, OrElse.villainous = True, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}
           }
       make (who, (a, b)) = [option who (place + 1) a, option who place b]
       match cs = case cs of

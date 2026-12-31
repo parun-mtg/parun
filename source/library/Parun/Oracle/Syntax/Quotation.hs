@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Damage as Damage
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -39,7 +40,6 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
-import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -53,14 +53,12 @@ import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
-import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -72,7 +70,6 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.StepBegins as StepBegins
@@ -191,6 +188,7 @@ within s =
         { Scope.amounts = Scope.amounts s,
           Scope.outcast = outcast s,
           Scope.lax = Scope.lax s,
+          Scope.forgone = Scope.forgone s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
           Scope.spellbook = Scope.spellbook s,
@@ -232,12 +230,13 @@ quotable costed payload =
         _ -> Nothing
    in Grammar.choice
         [ Grammar.embed (pure . Modification.GainKeyword) (\ms -> case ms of [Modification.GainKeyword k] -> Just k; _ -> Nothing) Syntax.Keyword.quoted,
+          Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) Syntax.Keyword.quotedTogether,
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
           gaining (GrantedAbility.Static . Becoming.measuring) (\a -> case a of GrantedAbility.Static x -> Becoming.measured x; _ -> Nothing) (sentence Static.characteristic),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),
-          gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent))),
+          gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent), Replacement.confined])),
           gaining GrantedAbility.SelfCostReduction (\a -> case a of GrantedAbility.SelfCostReduction r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Pricing.flat, Pricing.own])),
           gaining GrantedAbility.SelfAlternativeCost (\a -> case a of GrantedAbility.SelfAlternativeCost c -> Just c; _ -> Nothing) (sentence Casting.alternative),
           gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)
@@ -255,9 +254,8 @@ activatedBeside :: Grammar a -> Grammar Payload -> Grammar (ActivatedAbility.Act
 activatedBeside beside payload =
   let make (((c, m), number), (x, (who, rs))) = ((costing c m) {ActivatedAbility.definedX = number, ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
       match (a, x) = (((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.definedX a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
-      pile = AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.And [], AgainstExiledPile.quantity = Quantity.Measure Measure.ManaValue}
       -- What X is where the ability says so after what it does (CR 107.3c).
-      defined = Grammar.choice (Grammar.exactly "" Nothing : fmap (\words_ -> Grammar.exactly (" X is the mana value of " <> words_ <> ".") (Just DefinedX.MkDefinedX {DefinedX.quantity = Quantity.AgainstExiledPile pile, DefinedX.choice = Nothing})) ["the exiled card", "that card"])
+      defined = Grammar.choice (Grammar.exactly "" Nothing : fmap (\words_ -> Grammar.exactly (" X is the mana value of " <> words_ <> ".") (Just DefinedX.MkDefinedX {DefinedX.quantity = Count.ofExiled, DefinedX.choice = Nothing})) ["the exiled card", "that card"])
       checked (a, x) = Monad.guard (fst (make (match (a, x))) == a) *> Just (match (a, x))
    in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Befalling.about [Target.selfSlot] Cost.cost))) ": ") payload) defined) (Grammar.both beside activating))
 

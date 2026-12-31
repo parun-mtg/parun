@@ -210,6 +210,7 @@ import qualified Parun.ReplaySpec
 import qualified Parun.ReplySpec
 import qualified Parun.ResolveSpec
 import qualified Parun.RestampSpec
+import qualified Parun.RestartSpec
 import qualified Parun.ReversalSpec
 import qualified Parun.RingSpec
 import qualified Parun.RoomSpec
@@ -536,6 +537,7 @@ spec s dataRoot reference cards corpus = do
   Parun.SagaSpec.spec s registry
   Parun.ProtocolSpec.spec s registry
   Parun.RemoteSeatSpec.spec s registry
+  Parun.RestartSpec.spec dataRoot s registry
   Parun.RemoteSeatSpec.keepingSpec s
   Parun.BotSpec.spec s registry
   Parun.PlaySpec.spec s registry

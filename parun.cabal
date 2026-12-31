@@ -481,6 +481,8 @@ library
     Parun.Codec.ChooseCardName
     Parun.Codec.ChooseCastSpell
     Parun.Codec.ChooseCastSpellSpec
+    Parun.Codec.ChooseCounterKind
+    Parun.Codec.ChooseCounterKindSpec
     Parun.Codec.ChooseDamageSource
     Parun.Codec.ChooseDamageSourceSpec
     Parun.Codec.ChooseGroup
@@ -1710,6 +1712,8 @@ library
     Parun.Codec.PlayerViewSpec
     Parun.Codec.PlaysLand
     Parun.Codec.PlaysLandSpec
+    Parun.Codec.PlaySubgame
+    Parun.Codec.PlaySubgameSpec
     Parun.Codec.PlotFromZone
     Parun.Codec.PlotFromZoneSpec
     Parun.Codec.Plus
@@ -1847,6 +1851,9 @@ library
     Parun.Codec.ReselectAttackSpec
     Parun.Codec.ReselectedAttack
     Parun.Codec.ReselectedAttackSpec
+    Parun.Codec.ResolutionMoment
+    Parun.Codec.Resolving
+    Parun.Codec.ResolvingSpec
     Parun.Codec.RestrictedAction
     Parun.Codec.RestrictedActionSpec
     Parun.Codec.RestrictedCreatures
@@ -1875,6 +1882,8 @@ library
     Parun.Codec.RiderClauseSpec
     Parun.Codec.RiderObligation
     Parun.Codec.RiderObligationSpec
+    Parun.Codec.RollAdjustment
+    Parun.Codec.RollAdjustmentSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
     Parun.Codec.RolledNumber
@@ -1889,6 +1898,8 @@ library
     Parun.Codec.RollModifierSpec
     Parun.Codec.RollReading
     Parun.Codec.RollReadingSpec
+    Parun.Codec.RollShift
+    Parun.Codec.RollShiftSpec
     Parun.Codec.RollTotalsThisTurn
     Parun.Codec.RollTotalsThisTurnSpec
     Parun.Codec.RollTrigger
@@ -2512,6 +2523,7 @@ library
     Parun.Engine.Resolve.Effect
     Parun.Engine.Resolve.Slots
     Parun.Engine.Restamp
+    Parun.Engine.Restart
     Parun.Engine.RestrictedCreatures
     Parun.Engine.Reversal
     Parun.Engine.Ring
@@ -2747,6 +2759,7 @@ library
     Parun.Oracle.Syntax.KeywordAction
     Parun.Oracle.Syntax.Lending
     Parun.Oracle.Syntax.Library
+    Parun.Oracle.Syntax.Licensing
     Parun.Oracle.Syntax.Mana
     Parun.Oracle.Syntax.Melding
     Parun.Oracle.Syntax.Minting
@@ -2895,6 +2908,7 @@ library
     Parun.ReplySpec
     Parun.ResolveSpec
     Parun.RestampSpec
+    Parun.RestartSpec
     Parun.ReversalSpec
     Parun.RingSpec
     Parun.RoomSpec
@@ -3188,6 +3202,7 @@ library
     Parun.Types.ChooseBetween
     Parun.Types.ChooseCardName
     Parun.Types.ChooseCastSpell
+    Parun.Types.ChooseCounterKind
     Parun.Types.ChooseDamageSource
     Parun.Types.ChooseGroup
     Parun.Types.ChooseInstead
@@ -3977,6 +3992,7 @@ library
     Parun.Types.Playout
     Parun.Types.PlayPermissionOrigin
     Parun.Types.PlaysLand
+    Parun.Types.PlaySubgame
     Parun.Types.PlotFromZone
     Parun.Types.Plus
     Parun.Types.Polarity
@@ -4066,6 +4082,8 @@ library
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
     Parun.Types.Resolution
+    Parun.Types.ResolutionMoment
+    Parun.Types.Resolving
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction
@@ -4093,6 +4111,7 @@ library
     Parun.Types.RollKind
     Parun.Types.RollModifier
     Parun.Types.RollReading
+    Parun.Types.RollShift
     Parun.Types.RollTotalsThisTurn
     Parun.Types.RollTrigger
     Parun.Types.RoomHalf
@@ -4464,6 +4483,7 @@ library
     Parun.Web.TournamentSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.Web.Yields
     Parun.WebCardSpec
     Parun.WebManabrewHostSpec
     Parun.WebManabrewSpec

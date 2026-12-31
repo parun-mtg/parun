@@ -43,6 +43,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -94,8 +95,14 @@ subject number =
   let always = Grammar.partial (\f -> Just (f, Nothing)) (\(f, nth) -> Monad.guard (Maybe.isNothing nth) *> Just f)
       yours p = Pricing.payer p == PlayerRelation.You && Maybe.isNothing (Pricing.targets p)
       priced_ = Grammar.partial (\p -> Monad.guard (yours p) *> Just (cast (Pricing.matching p), Pricing.nth p)) (\(f, nth) -> fmap (\g -> (Pricing.plainly CostSubject.Spells) {Pricing.matching = g, Pricing.payer = PlayerRelation.You, Pricing.nth = nth}) (uncast f))
+      -- "Instant and sorcery spells players cast".
+      anyones =
+        Grammar.partial
+          (Just . Noun.conjunction . (Filter.WasCastFrom Nothing :))
+          (\f -> case Noun.conjuncts f of Filter.WasCastFrom Nothing : fs | Foldable.notElem controlled fs -> Just fs; _ -> Nothing)
+          (Grammar.after (Noun.phrase Noun.Spell number) " players cast")
    in case number of
-        Oracle.Filter.Plural -> Grammar.choice [priced_ Pricing.spells, always (cards number)]
+        Oracle.Filter.Plural -> Grammar.choice [priced_ Pricing.spells, always anyones, always (cards number)]
         Oracle.Filter.Singular ->
           Grammar.choice
             [ Grammar.before "each " (always (Grammar.partial (Just . cast) uncast (Grammar.choice [Grammar.partial (Just . fst) (\f -> Just (f, ())) (Pricing.casting number (Grammar.exactly " you cast" ())), Grammar.after (Noun.filtered (Noun.together Noun.Spell)) " you cast"]))),
@@ -125,22 +132,29 @@ controlled :: Noun.Conjunct
 controlled = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 -- | "Creature cards in your graveyard", "artifact cards and red creature cards in
--- your hand".
+-- your hand", "each Vampire creature card you own that isn't on the battlefield",
+-- which is so of all these.
 cards :: Oracle.Filter.Number -> Grammar Noun.Conjunct
 cards number =
-  let owned zone = [Filter.IsInZone zone, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
-      zones = [(" in your graveyard", owned Zone.Graveyard), (" in your hand", owned Zone.Hand), (" in graveyards", [Filter.IsInZone Zone.Graveyard])]
+  let owned zone = [Filter.IsInZone zone, own]
+      own = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+      zones = [(" in your graveyard", owned Zone.Graveyard), (" in your hand", owned Zone.Hand), (" in graveyards", [Filter.IsInZone Zone.Graveyard]), (away, [own])]
+      away = case number of
+        Oracle.Filter.Singular -> " you own that isn't on the battlefield"
+        Oracle.Filter.Plural -> " you own that aren't on the battlefield"
       phrase = Noun.filtered (Noun.phrase Noun.Card number)
       described = case number of
         Oracle.Filter.Plural -> Grammar.choice [phrase, Pricing.several Noun.Card]
         Oracle.Filter.Singular -> Grammar.choice [phrase, Noun.filtered (Noun.together Noun.Card)]
       make ((f, place), qs) = Just (Noun.conjunction (Noun.conjuncts f <> qs <> place))
-      match f = do
+      match late f = do
         let fs = Noun.conjuncts f
             (place, others) = List.partition (\g -> Foldable.any (Foldable.elem g . snd) zones) fs
-            (qs, named) = List.partition (\g -> Noun.isQualifier g && Maybe.isNothing (Noun.rank g)) others
+            (qs, named) = List.partition (\g -> (late && Oracle.Filter.isDisjunction g) || (Noun.isQualifier g && Maybe.isNothing (Noun.rank g))) others
         Just ((Noun.conjunction named, place), qs)
-   in Grammar.partial make match (Grammar.both (Grammar.both described (Grammar.choice (fmap (uncurry Grammar.exactly) zones))) (Noun.qualifiers Noun.Card number))
+      -- "That's a Cleric and/or Wizard" may follow where they are.
+      worded late = Grammar.partial make (match late) (Grammar.both (Grammar.both described (Grammar.choice (fmap (uncurry Grammar.exactly) zones))) (Noun.qualifiers Noun.Card number))
+   in (worded False) {Grammar.render = \s f -> Grammar.render (worded False) s f <> Grammar.render (Scope.rarely (worded True)) s f}
 
 -- | A keyword whose cost the next sentence says: "scavenge. The scavenge cost is
 -- equal to its mana cost" (CR 118.9), with what is between them.
@@ -177,6 +191,7 @@ priced between =
    in Grammar.choice
         ( Foldable.concatMap sentences costs
             -- CR 202.3.
+            <> [Grammar.exactly (worded "madness" "The" "its mana cost") (Modification.GainKeyword (Keyword.Madness (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))))]
             <> [Grammar.exactly ("encore" <> between <> " {X}, where X is its mana value") (Modification.GainKeywordAtManaCost (CostKeyword.Encore OwnPrice.ManaValue))]
             <> fmap
               reduced
@@ -186,9 +201,10 @@ priced between =
         )
 
 -- | "Target instant or sorcery card in your graveyard gains flashback until end of
--- turn. The flashback cost is equal to its mana cost."
-lending :: Grammar [Effect]
-lending =
+-- turn. The flashback cost is equal to its mana cost." "Until end of turn, each
+-- creature card in your graveyard gains", and a quoted ability.
+lending :: Grammar [Modification] -> Grammar [Effect]
+lending quotation =
   let single = Grammar.partial (Just . pure) (\ms -> case ms of [m] -> Just m; _ -> Nothing)
       gained = Grammar.choice [Grammar.after (Grammar.partial (Just . fmap Modification.GainKeyword) (traverse Becoming.keywordOf) (Syntax.Keyword.several "and")) " until end of turn", single (priced " until end of turn")]
       each :: Grammar ObjectRef.ObjectRef
@@ -203,7 +219,11 @@ lending =
         ms <- traverse (\e -> case e of Effect.ModifyTarget m -> Just m; _ -> Nothing) es
         r <- Maybe.listToMaybe (fmap ModifyTarget.ref ms)
         Monad.mfilter ((== es) . make) (Just (r, fmap ModifyTarget.modification ms))
-   in Grammar.partial (Just . make) match (Grammar.both (Grammar.choice [target, each]) (Grammar.before " gains " gained))
+   in Grammar.partial (Just . make) match $
+        Grammar.choice
+          [ Grammar.both (Grammar.choice [target, each]) (Grammar.before " gains " gained),
+            Grammar.before "until end of turn, " (Grammar.both each (Grammar.before " gains " quotation))
+          ]
 
 -- | Spells a player casts for a time: how long, who, and which.
 type Cast = ((Duration.Duration, AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef), Noun.Conjunct)

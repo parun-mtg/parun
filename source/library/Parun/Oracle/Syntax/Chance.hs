@@ -4,10 +4,14 @@
 -- (CR 705) and dice (CR 706), and what is then asked of how they came out.
 module Parun.Oracle.Syntax.Chance where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -42,9 +46,9 @@ resultSlot = SlotName.MkSlotName (Text.pack "result")
 otherSlot = SlotName.MkSlotName (Text.pack "other")
 
 -- | "Clash with an opponent", "flip a coin", "roll a d20", after which what came
--- of it may be asked.
-taken :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
-taken =
+-- of it may be asked, given how a number is said.
+taken :: (Eq card, Eq ability) => Grammar Quantity.Quantity -> Grammar (Effect.Effect card ability)
+taken amount =
   let clash = Effect.Clash Clash.MkClash {Clash.slot = wonSlot, Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Nothing}
       coin = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = flipSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       tossed count = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = winsSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
@@ -73,6 +77,11 @@ taken =
               (\e -> case e of Effect.FlipCoin f | FlipCount.Coins (Quantity.Literal n) <- FlipCoin.count f -> Just n; _ -> Nothing)
               (Grammar.before "flip " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])) " coins")),
             Grammar.embed (Effect.RollDie . rolled) sides (Grammar.before "roll a " sided),
+            -- CR 706.2.
+            Grammar.embed
+              (\(n, q) -> Effect.RollDie (rolled n) {RollDie.modifier = Just q})
+              (\e -> case e of Effect.RollDie r -> fmap ((,) (toInteger (RollDie.sides r))) (RollDie.modifier r); _ -> Nothing)
+              (Grammar.mentioning " and add " (Grammar.before "roll a " (Grammar.both sided (Grammar.before " and add " amount)))),
             -- CR 706.6.
             Grammar.embed (Effect.RollDie . highest) sides (Grammar.before "roll a " (Grammar.after sided " for each player being attacked and ignore all but the highest roll")),
             Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result"))
@@ -160,6 +169,32 @@ tabled :: Text.Text -> Text.Text -> Bool
 tabled before t =
   let (range, rest) = Text.breakOn (Text.pack " | ") t
    in Text.isInfixOf (Text.pack "roll ") before && not (Text.null rest || Text.null range) && Text.all (\c -> Char.isDigit c || Foldable.elem c "\8212-+") range
+
+-- | A roll whose table (CR 706.3a) is printed after "activate only ...", which is
+-- of the whole ability: that sentence is read as though it came last.
+interrupted :: Grammar a -> Grammar a
+interrupted g =
+  let -- Where a sentence ends and a table follows, its last character that between.
+      starts t = do
+        stop@(_ NonEmpty.:| gap) <- ['.' NonEmpty.:| "\n", '.' NonEmpty.:| " "]
+        (before, after) <- Text.Extra.breakOnAll stop t
+        let table = Text.drop (NonEmpty.length stop) after
+        Monad.guard (tabled (Text.pack "roll ") table)
+        [(before, Text.pack gap, table)]
+      lastly t = do
+        (before, gap, table) <- Maybe.listToMaybe (starts t)
+        let (start, said) = Text.breakOn (Text.pack " activate only ") before
+        Monad.guard (not (Text.null said) && Text.isSuffixOf (Text.pack ".") start)
+        Just (Text.dropEnd 1 start <> Text.pack "." <> gap <> table <> said <> Text.pack ".")
+      firstly t = do
+        (start, gap, table) <- Maybe.listToMaybe (starts t)
+        let (rows, said) = Text.breakOnEnd (Text.pack " Activate only ") table
+        Monad.guard (not (Text.null rows))
+        Just (start <> Text.pack ". Activate only " <> Text.dropEnd 1 said <> Text.pack "." <> gap <> Text.dropEnd (Text.length (Text.pack " Activate only ")) rows)
+   in g
+        { Grammar.parse = \s t -> Grammar.parse g s (Maybe.fromMaybe t (lastly t)),
+          Grammar.render = \s a -> let ways = Grammar.render g s a in ways <> Maybe.mapMaybe (\(t, after) -> fmap (flip (,) after) (firstly t)) ways
+        }
 
 -- | The text with a hyphen for the dash in each range of results.
 hyphenated :: Text.Text -> Text.Text

@@ -116,6 +116,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
@@ -400,7 +401,7 @@ combatReplaySpec s =
         -- One prompt, one Response constructor per CounterKindFor: a move's
         -- answer does not replay into an entry's choice, nor the other way.
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
-          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid)]
+          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid), ("NamedFor", CounterKindFor.NamedFor oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
           Foldable.for_ purposes $ \(name, for) ->
             Foldable.for_ purposes $ \(otherName, other) ->
@@ -1360,7 +1361,7 @@ combatReplaySpec s =
           Spec.assertEqWith s "so does leaving it on top" (Replay.decode p (Replay.encode p OptionalDecision.Declines)) (Just OptionalDecision.Declines)
         -- CR 706.2b: which die a shift took, and which way, is a decision.
         Spec.it s "AdjustDieRoll round-trips through the transcript" $ do
-          let p = Prompt.AdjustDieRoll decider S.alice (Right 5 :| [Right 2]) 1 Nothing
+          let p = Prompt.AdjustDieRoll decider S.alice (Right 5 :| [Right 2]) 1 RollShift.eitherWay Nothing
           Spec.assertEqWith s "shifting the second die down round trips" (Replay.decode p (Replay.encode p (Just (1, RollAdjustment.Decrease)))) (Just (Just (1, RollAdjustment.Decrease)))
           Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing

@@ -88,6 +88,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
+import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -288,6 +289,7 @@ import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -561,7 +563,7 @@ playerRefSlots ref = case ref of
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
-  PlayerRef.Neighbor _ -> Map.empty
+  PlayerRef.Neighbor _ anchor -> foldMap (\slot -> Map.singleton slot SlotArity.One) anchor
   PlayerRef.LostTheGame -> Map.empty
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
@@ -863,6 +865,7 @@ effectPlayerRefs effect = case effect of
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
   Effect.PayAny payload -> [PayAny.payer payload]
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
+  Effect.ChooseCounterKind choice -> [ChooseCounterKind.chooser choice]
   Effect.BindAmount {} -> []
   Effect.BindPlayers payload -> [BindPlayers.players payload]
   Effect.BindObjects {} -> []
@@ -1317,6 +1320,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The SlotName is a DEFINITION.
   Effect.PayAny payload -> foldMap quantitySlots (PayAny.upTo payload)
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
+  Effect.ChooseCounterKind {} -> Map.empty
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
   Effect.BindPlayers {} -> Map.empty
   Effect.BindObjects payload -> foldMap pickedActSlots (BindObjects.act payload)
@@ -1395,8 +1399,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
   -- A DEFINITION only.
   Effect.ChooseGroup _ -> Map.empty
-  -- The slot is a DEFINITION.
-  Effect.ChoosePlayerAtRandom _ -> Map.empty
+  -- The slot is a DEFINITION; what the condition counts is READ.
+  Effect.ChoosePlayerAtRandom choice -> joinSlots (fmap quantitySlots (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice)))
   -- The slot is a DEFINITION.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
@@ -2124,6 +2128,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
   Effect.ChooseNumber number -> Foldable.all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
+  Effect.ChooseCounterKind {} -> True
   Effect.BindAmount payload -> Quantity.slotsAreExhaustive (BindAmount.quantity payload)
   Effect.BindPlayers {} -> True
   Effect.BindObjects {} -> True
@@ -2197,7 +2202,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PlaySubgame _ -> True
   Effect.ChoosePlayer _ -> True
   Effect.ChooseGroup _ -> True
-  Effect.ChoosePlayerAtRandom _ -> True
+  Effect.ChoosePlayerAtRandom choice -> Foldable.all Quantity.slotsAreExhaustive (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
   Effect.ChooseDamageSource _ -> True
   Effect.ChooseCastSpell _ -> True
   Effect.ChoosePermanents choice -> Foldable.all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
@@ -2412,6 +2417,7 @@ hasRead wanted =
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
         Effect.ChooseNumber number -> Foldable.any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
+        Effect.ChooseCounterKind {} -> False
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
         Effect.BindPlayers {} -> False
         Effect.BindObjects {} -> False
@@ -2471,7 +2477,7 @@ hasRead wanted =
         Effect.PlaySubgame _ -> False
         Effect.ChoosePlayer _ -> False
         Effect.ChooseGroup _ -> False
-        Effect.ChoosePlayerAtRandom _ -> False
+        Effect.ChoosePlayerAtRandom choice -> Foldable.any (Quantity.hasRead wanted) (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
         Effect.ChooseDamageSource _ -> False
         Effect.ChooseCastSpell _ -> False
         Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))
@@ -2536,7 +2542,7 @@ boundSlots effect = case effect of
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
-  Effect.PlaySubgame slot -> Set.singleton slot
+  Effect.PlaySubgame game -> Set.singleton (PlaySubgame.winner game)
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
   Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)
@@ -2714,6 +2720,7 @@ boundSlots effect = case effect of
   -- CR 107.14 / 119.4: how much the payer paid.
   Effect.PayAny payload -> Set.singleton (PayAny.slot payload)
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot _ _ _ _) -> Set.singleton slot
+  Effect.ChooseCounterKind choice -> Set.singleton (ChooseCounterKind.slot choice)
   Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
   Effect.BindPlayers payload -> Set.singleton (BindPlayers.slot payload)
   Effect.BindObjects payload -> Set.singleton (BindObjects.slot payload)
@@ -3601,7 +3608,7 @@ conjureHost conjure = case Conjure.destination conjure of
   ConjureDestination.Hand -> Nothing
   ConjureDestination.Library _ -> Nothing
   ConjureDestination.Graveyard -> Nothing
-  ConjureDestination.Exile -> Nothing
+  ConjureDestination.Exile _ -> Nothing
   ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
 
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
@@ -3876,6 +3883,7 @@ foreseen effect = case effect of
   Effect.ChaosEnsues {} -> Nothing
   Effect.ChooseCardName {} -> Nothing
   Effect.ChooseCastSpell {} -> Nothing
+  Effect.ChooseCounterKind {} -> Nothing
   Effect.ChooseDamageSource {} -> Nothing
   Effect.ChooseGroup {} -> Nothing
   Effect.ChooseNewTargets {} -> Nothing
