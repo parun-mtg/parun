@@ -665,6 +665,7 @@ qualifiers kind number =
           Grammar.before " with " outnumbered,
           Grammar.before " with lesser " lesser,
           Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
+          Scope.rarely (Grammar.before " that each have " (outgrown " " "their")),
           Grammar.before " with an " parity,
           Grammar.before " with " alike_,
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) alike_),

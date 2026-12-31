@@ -50,6 +50,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
@@ -78,7 +79,6 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
-import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -198,10 +198,11 @@ scopeOf face =
           line <- fmap Text.strip (Text.lines lowered)
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
-      -- What is after each "named " or "Partner with ", and after the "or" of two names.
+      -- What is after each "named " or "Partner with ", and after the "or" of two names or
+      -- the "and" of those of several things.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
-        ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
+        ListUtils.nubOrd (after : foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) after)) (" or " : (Monad.guard (tells ["s named "]) *> [" and "])))
       printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
@@ -214,8 +215,14 @@ scopeOf face =
       optional = do
         Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
-        Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
-        Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
+        Ability.Additional a <- take 1 (Ability.parse Scope.empty passage)
+        foldMap (Foldable.concatMap Syntax.Cost.binding . Cost.Type.components) (Syntax.Cost.waivable a)
+      -- What the text says it may be cast for instead, of mana alone.
+      substitutes = do
+        Monad.guard (tells ["} cost was paid"])
+        passage <- filter (Text.isInfixOf (Text.pack "} rather than pay ~'s mana cost")) (passages face)
+        Ability.Alternative a <- take 1 (Ability.parse Scope.empty passage)
+        Monad.guard (Foldable.null (Cost.Type.components (AlternativeCost.cost a))) *> Foldable.toList (Cost.Type.mana (AlternativeCost.cost a))
       -- What the text says is chosen as it enters.
       chosen = do
         Monad.guard (tells ["enters, choose "])
@@ -236,7 +243,8 @@ scopeOf face =
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
       agenda = Monad.guard (tells ["hidden agenda"] && Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
-   in (Syntax.Cost.numbered_ paid Scope.empty)
+      costed = Syntax.Cost.numbered_ paid Scope.empty
+   in costed
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> recited <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
@@ -245,7 +253,9 @@ scopeOf face =
           Scope.offers = offered,
           Scope.overloaded = Foldable.any (Text.isPrefixOf (Text.pack "overload ") . Text.strip) (Text.lines lowered),
           Scope.extra = Maybe.listToMaybe optional,
+          Scope.substitute = Maybe.listToMaybe substitutes,
           Scope.cited = naming,
+          Scope.yielded = Scope.yielded costed <> (Monad.guard (Foldable.any (Text.isPrefixOf (Text.pack "emerge ") . Text.strip) (Text.lines lowered)) *> [(Text.pack "the sacrificed creature", Target.emergedSlot)]),
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = announced,
           Scope.tokened = tells ["created with"],

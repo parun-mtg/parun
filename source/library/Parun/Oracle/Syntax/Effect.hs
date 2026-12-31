@@ -242,7 +242,6 @@ stated =
     Grammar.only Retargeting.choosing,
     Grammar.only Static.unlimited,
     Changing.licid,
-    Control.surrendered,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)
   ]
@@ -433,7 +432,7 @@ players mood =
    in Grammar.choice
         ( (if mood == Mood.Stated then [Player.performed quotation Mood.Imperative Reference.you, Grammar.before "you " (Player.performed quotation Mood.Second Reference.you)] else [])
             <> [about, aboutThem, eitherWay person]
-            <> (Monad.guard (mood == Mood.Stated) *> [Grammar.only (Doing.shirkers (Player.performed quotation Mood.Third)), Grammar.only (Doing.kept Player.shed)])
+            <> (Monad.guard (mood == Mood.Stated) *> [Control.deputed (Player.performed quotation Mood.Third), Grammar.only (Doing.shirkers (Player.performed quotation Mood.Third)), Grammar.only (Doing.kept Player.shed)])
         )
 
 -- | The clauses of one sentence or two, the first of them at the place given.
@@ -618,8 +617,9 @@ units place =
           ],
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing (Sentence.present told), Conditional.trailing optional]),
-            Grammar.mentioning " unless " (Conditional.trailing (Sentence.present told))
+            Conditional.excused (Sentence.present told)
           ],
+        spanning 2 (settled (Conditional.excusedLast sooner (Sentence.present told))),
         (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,

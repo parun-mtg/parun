@@ -22,6 +22,8 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
@@ -122,6 +124,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
@@ -141,6 +144,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProducer as ManaProducer
@@ -190,6 +194,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
@@ -232,6 +237,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
@@ -444,6 +450,15 @@ entries =
                 OfferNamedCopy.choice = CopyChoice.CastOne
               }
         ],
+    -- CR 608.2d.
+    entry "an opponent chooses up to two nonland permanents they control and returns them to their owner's hand" $
+      let holder = slot "opponent"
+          picks = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller holder], ChosenPermanents.chooser = PlayerRef.InSlot holder, ChosenPermanents.count = HowMany.UpTo (Just (Quantity.Literal 2)), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
+       in Instructed
+            [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = holder, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you},
+              Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = picks, ChoosePermanents.slot = chosen, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False},
+              moving Zone.Hand (ObjectRef.InSlot chosen) Nothing LibraryPlacement.defaultValue
+            ],
     entry "as you cast spells from your hand this turn, they gain cascade" $
       Instructed
         [ Effect.AffectPlayers
@@ -511,6 +526,11 @@ entries =
           yours,
           Filter.Not (Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Hand, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])
         ],
+    entry "it's the first time that creature has become tapped this turn" . Asked . Condition.Compares $
+      Compares.MkCompares
+        (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Trigger.tappedPermanent (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped WhichTurn.ThisTurn))))
+        Comparison.Exactly
+        (Quantity.Literal 1),
     entry "of the other type" . Described $
       Filter.Or (fmap (\kind -> Filter.And [Filter.HasCardType kind, Filter.Not (Filter.Shares (Trait.CardType (Just (Set.singleton kind))) (Anchor.Bound Nothing (slot "thatSpell")))]) [CardType.Instant, CardType.Sorcery]),
     entry "one or more other cards are put into exile from anywhere" . Happens $
@@ -578,6 +598,13 @@ entries =
     entry "with equal or lesser mana value than that spell" (Described (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.OfBound (BoundMeasure.MkBoundMeasure Trigger.castSpell Measure.ManaValue))))),
     -- CR 208.1, CR 202.3.
     entry "with power, toughness, or mana value 4" (Described (Filter.Or (fmap (\m -> Filter.Measures (Measures.MkMeasures m Comparison.Exactly (Operand.Literal 4))) [Measure.Power, Measure.Toughness, Measure.ManaValue]))),
+    -- CR 606.2.
+    entry "you've activated a loyalty ability this turn" . Asked . least 1 . Quantity.ActivationsThisTurn $
+      ActivationsThisTurn.MkActivationsThisTurn
+        { ActivationsThisTurn.activator = you,
+          ActivationsThisTurn.source = Filter.And [],
+          ActivationsThisTurn.criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Just LoyaltyKind.LoyaltyAbility, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+        },
     entry "you discard one or more cards at random, select one or more targets at random, choose one or more modes at random, flip one or more coins, or roll one or more dice" . Happens $
       TriggerCondition.AnyOf (fmap acts [PlayerAction.DiscardAtRandom, PlayerAction.SelectTargetAtRandom, PlayerAction.ChooseModeAtRandom, PlayerAction.FlipCoin, PlayerAction.RollDice]),
     entry "you and those players each draw a card, then discard a card at random" $
@@ -586,6 +613,12 @@ entries =
             [ Effect.Draw Draw.MkDraw {Draw.player = everyone, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False},
               Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = everyone, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal 1}, TheseDiscard.discarded = Nothing})
             ],
+    -- CR 701.54a.
+    entry "you don't control a Ring-bearer" . Asked . Condition.Compares $
+      Compares.MkCompares
+        (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.IsRingBearer, yours]) Aggregation.Members))
+        Comparison.Exactly
+        (Quantity.Literal 0),
     entry "you may play a land from the top of your library or cast a spell with mana value less than or equal to the damage dealt from the top of your library without paying its mana cost" $
       Instructed
         [ Effect.OfferCast
@@ -678,19 +711,6 @@ entries =
         [ Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice {SubtypeChoice.ordinal = ChoiceOrdinal.First, SubtypeChoice.distinct = ChoiceDistinct.MayRepeat, SubtypeChoice.family = SubtypeFamily.CreatureType, SubtypeChoice.except = [], SubtypeChoice.among = Nothing}), ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat, ChooseQuality.among = Nothing}),
           moving Zone.Hand (buried Chooser.EachInScope (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (HowMany.UpTo Nothing) (Filter.HasChosenSubtype ChoiceReading.CandidateOwner)) Nothing LibraryPlacement.defaultValue
         ],
-    entry "chooses a creature you don't control and puts it on top of its owner's library, then repeats this process for an artifact, an enchantment, and a land. then the owner of each permanent chosen this way shuffles" $
-      Does
-        (PlayerRef.InSlot (slot "target"))
-        [ picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not yours]) (slot "creature"),
-          moving Zone.Library (ObjectRef.InSlot (slot "creature")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
-          picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Artifact, Filter.Not yours]) (slot "artifact"),
-          moving Zone.Library (ObjectRef.InSlot (slot "artifact")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
-          picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Enchantment, Filter.Not yours]) (slot "enchantment"),
-          moving Zone.Library (ObjectRef.InSlot (slot "enchantment")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
-          picking (PlayerRef.InSlot (slot "target")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Land, Filter.Not yours]) (slot "land"),
-          moving Zone.Library (ObjectRef.InSlot (slot "land")) Nothing (LibraryPlacement.Stated LibraryPosition.Top),
-          Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (slot "creature" :| [slot "artifact", slot "enchantment", slot "land"]))
-        ],
     entry "chooses a nonlegendary creature card in your graveyard. you return that card to the battlefield with an additional +1/+1 counter on it. the creature is a Vampire in addition to its other types" $
       Does
         (PlayerRef.InSlot (slot "thatPlayer"))
@@ -769,10 +789,6 @@ entries =
           Effect.GainControl (GainControl.MkGainControl {GainControl.duration = Duration.UntilEndOfTurn, GainControl.ref = ObjectRef.InSlot (slot "taken"), GainControl.slot = Nothing, GainControl.to = you}),
           Effect.Untap (ObjectRef.InSlot (slot "taken")),
           Effect.ModifyTarget (ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = ObjectRef.InSlot (slot "taken"), ModifyTarget.each = Nothing})
-        ],
-    entry "if the {2}{W}{W} cost was paid, an opponent chooses up to two nonland permanents they control and returns them to their owner's hand" $
-      Told
-        [ (clause [Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = slot "opponent", ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you}), picking (PlayerRef.InSlot (slot "opponent")) (HowMany.UpTo (Just (Quantity.Literal 2))) Zone.Battlefield (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller (slot "opponent")]) (slot "chosen"), moving Zone.Hand (ObjectRef.InSlot (slot "chosen")) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (least 1 (Quantity.WasBound (slot "thatAlternativeCost")))}
         ],
     aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "if your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles. exile one of those piles. search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library" $
       Told
