@@ -89,11 +89,13 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Art as Art
 import qualified Parun.Web.Attribute as Attribute
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Printed as Printed
+import qualified Parun.Web.Rarity as Web.Rarity
 import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
@@ -839,12 +841,12 @@ stats o = case ObjectView.characteristics o of
 -- where it has several and their abilities differ from what they print; every
 -- other face says what its own card data does. Last, its physical cards'
 -- faces, saying what `texts` has printed on them (printedSides).
-sidesOf :: Printed.Texts -> (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Side.Side]
-sidesOf texts lookUp o = do
+sidesOf :: Printed.Texts -> Catalog.Catalog e -> ObjectView.ObjectView -> Either e [Side.Side]
+sidesOf texts catalog o = do
   let names = Wording.cardNames o
-  looked <- traverse lookUp (Set.toList names)
-  physical <- traverse (printedSides texts lookUp) (Foldable.toList (ObjectView.printed o))
-  under <- traverse (traverse (\n -> fmap ((,) n) (lookUp n))) (Foldable.toList (ObjectView.merged o))
+  looked <- traverse (Catalog.cardNamed catalog) (Set.toList names)
+  physical <- traverse (printedSides texts catalog) (Foldable.toList (ObjectView.printed o))
+  under <- traverse (traverse (\n -> fmap ((,) n) (Catalog.cardNamed catalog n))) (Foldable.toList (ObjectView.merged o))
   -- Every face printed on the card, those it shows first: a double-faced
   -- card's other face, a flip card's other half and an adventure are on the
   -- card for anyone who sees it to read.
@@ -893,6 +895,7 @@ sidesOf texts lookUp o = do
                           Side.rendered = Nothing,
                           Side.printed = Nothing,
                           Side.printing = Nothing,
+                          Side.rarity = Nothing,
                           Side.opening = Side.MkOracle,
                           Side.whole = True,
                           Side.outOfDate = False
@@ -913,9 +916,9 @@ sidesOf texts lookUp o = do
 
 -- | A physical card's faces, a side each, in the printed view alone: a Clone
 -- copying Serra Angel is still Clone's cardboard (CR 707.2).
-printedSides :: Printed.Texts -> (CardName.CardName -> Either e (Maybe Card.Card)) -> PrintedCard.PrintedCard -> Either e [Side.Side]
-printedSides texts lookUp physical = do
-  card <- lookUp (PrintedCard.name physical)
+printedSides :: Printed.Texts -> Catalog.Catalog e -> PrintedCard.PrintedCard -> Either e [Side.Side]
+printedSides texts catalog physical = do
+  card <- Catalog.cardNamed catalog (PrintedCard.name physical)
   let identity = PrintedCard.identity physical
       faces = maybe [Nothing] (fmap Just . Foldable.toList . Card.faces) card
       side face text =
@@ -927,6 +930,7 @@ printedSides texts lookUp physical = do
             Side.rendered = Nothing,
             Side.printed = Just text,
             Side.printing = Just identity,
+            Side.rarity = Catalog.rarityOf catalog identity,
             Side.opening = Side.MkOracle,
             Side.whole = True,
             Side.outOfDate = False
@@ -955,6 +959,7 @@ printedSide name standing faces =
           Side.rendered = Just (Foldable.concatMap unsaid renderings),
           Side.printed = Nothing,
           Side.printing = Nothing,
+          Side.rarity = Nothing,
           Side.opening = Side.MkOracle,
           Side.whole = Foldable.all complete renderings,
           Side.outOfDate = False
@@ -994,7 +999,7 @@ flatten xs =
 -- each: their Oracle text, or the renderer's wording where their abilities
 -- have changed.
 oracle :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Text.Text]
-oracle lookUp o = fmap flatten (sidesOf Printed.MkComing lookUp o)
+oracle lookUp o = fmap flatten (sidesOf Printed.MkComing (Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing}) o)
 
 -- | A face's printed Oracle text, a line each.
 printed :: Face.Face Card.Card -> [Text.Text]
@@ -1200,7 +1205,7 @@ switcher switch shown xs =
 -- emblem's abilities (abilityLines), or why the card data could not say. It
 -- has no Oracle text to switch to.
 unprinted :: [Text.Text] -> [Side.Side]
-unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.printed = Nothing, Side.printing = Nothing, Side.opening = Side.MkRendered, Side.whole = True, Side.outOfDate = False}]
+unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.printed = Nothing, Side.printing = Nothing, Side.rarity = Nothing, Side.opening = Side.MkRendered, Side.whole = True, Side.outOfDate = False}]
 
 -- | Where the sheet reads a face's characteristics: the object as it is now
 -- (its projection), or a face as printed.
@@ -1252,7 +1257,10 @@ sheet naming texts view o reading actions switch close =
               <> ( do
                      Monad.guard (shown == Side.MkPrinted)
                      identity <- Maybe.maybeToList (Side.printing x)
-                     [Element.el "p" ["printing"] [Element.attr "title" (Text.pack "Set code and collector number")] [Element.text (PrintingIdentity.set identity <> Text.singleton ' ' <> PrintingIdentity.number identity)]]
+                     [ Element.el "p" ["printing"] [] $
+                         Element.el "span" [] [Element.attr "title" (Text.pack "Set code and collector number")] [Element.text (PrintingIdentity.set identity <> Text.singleton ' ' <> PrintingIdentity.number identity)]
+                           : foldMap (\rarity -> Element.string " " : Web.Rarity.mark (Just rarity)) (Side.rarity x)
+                       ]
                  )
               <> ( do
                      text <- Maybe.maybeToList (Side.textIn shown x)

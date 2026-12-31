@@ -2,7 +2,7 @@ cabal-version: 3.4
 -- cabal-gild: version
 -- Generated with cabal-gild version 1.8.4.2
 name: parun
-version: 0.2026.12.29
+version: 0.2026.12.30
 synopsis: Magic: The Gathering rules engine
 description:
   Parun is a Magic: The Gathering rules engine.
@@ -4374,6 +4374,7 @@ library
     Parun.Web.CardSearch
     Parun.Web.CardSpec
     Parun.Web.CardsSpec
+    Parun.Web.Catalog
     Parun.Web.Change
     Parun.Web.Clock
     Parun.Web.ClockSpec

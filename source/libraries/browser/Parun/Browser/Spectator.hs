@@ -17,12 +17,11 @@ import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Play.Series as Series
-import qualified Parun.Types.Card as Card
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Link as Link
@@ -31,19 +30,19 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Spectator as Spectator
 
 -- | The game watched over `channel` to the host: seats named by `called`, a
--- card tapped showing its text through `lookUp`, the home screen through
+-- card tapped showing its text through `catalog`, the home screen through
 -- `leave`, the log starting from what the host says has been `seen`. Changes
 -- of who plays a seat are kept in `placesRef`, and the match the game is one
 -- of in `matchRef`. Answers how it came out, or the seat the host offered,
 -- taken, and what it has seen, to play from there over the same channel
 -- (Parun.Browser.Guest). Once the channel closes the game is over for this
 -- page: only a new link from the host watches again.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO (Either (PlayerId.PlayerId, Ending.Seen) Ending.Played)
-play page lookUp channel called level seen placesRef matchRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Catalog.Catalog InvalidCorpus.InvalidCorpus -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO (Either (PlayerId.PlayerId, Ending.Seen) Ending.Played)
+play page catalog channel called level seen placesRef matchRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
   naming <- called <$> IORef.readIORef placesRef
   match <- IORef.readIORef matchRef
   stateRef <- IORef.newIORef (Spectator.new naming level False seen) {Spectator.series = match}
-  let (draw, look) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
+  let (draw, look) = Hotseat.onlooking catalog page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
       tap event = do
         case fst event of
           Screen.MkSpectator (Spectator.MkAnswers yes) -> IORef.readIORef stateRef >>= Foldable.traverse_ (\seat -> Link.send channel (Link.MkTakes seat yes)) . Spectator.answering

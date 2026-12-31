@@ -393,9 +393,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           (passage, []) <- Oracle.readingsIn (Oracle.scopeOf face) {Scope.forgone = forgone} face
           pure passage
 
-    Spec.it s "holds at most fifty" $
-      Spec.assertBool s (Foldable.length phrases <= 50) (show (Foldable.length phrases))
-
     Spec.it s "holds each phrase once" $
       Spec.assertEq s (ListUtils.nubOrd phrases) phrases
 

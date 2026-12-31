@@ -21,6 +21,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Booster as Play.Booster
 import qualified Parun.Play.CardColors as CardColors
+import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Registry as Registry
@@ -143,6 +144,12 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
     deck <- built [("Grizzly Bears", 12), ("Savannah Lions", 11), ("Cryptic Spires", 1)]
     Spec.assertEqWith s "circled" (Set.delete Set.empty (Set.map Printing.circled (Map.keysSet (Deck.cards deck)))) (Set.singleton (Set.fromList [Color.White, Color.Green]))
 
+  Spec.it s "a card is worth its printing's rarity: Lightning Bolt uncommon in A25, common in LEA" $ do
+    let at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
+        (lea, a25) = (at "LEA" "161", at "A25" "141")
+    known <- fmap (Map.map fst) (sound (Draft.known registry [lea, a25]))
+    Spec.assertEqWith s "A25's over LEA's" (liftA2 (-) (Map.lookup a25 known) (Map.lookup lea known)) (Just 1)
+
   Spec.it s "a pool says which printings it has no card for" $ do
     let known = PrintingIdentity.MkPrintingIdentity (Text.pack "MIR") (Text.pack "1")
         unknown = PrintingIdentity.MkPrintingIdentity (Text.pack "MIR") (Text.pack "9999")
@@ -162,7 +169,7 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
           coloured identity = Map.findWithDefault Set.empty (Just identity) colours
           packs = State.evalState (Monad.replicateM 6 (Play.Booster.open coloured booster)) (Generator.fromKey (Generator.derive key n))
       (held, missing) <- sound (Limited.pool registry (Foldable.concat packs))
-      let deck = Limited.build (Limited.rarityIn booster) plenty held
+      let deck = Limited.build (Limited.rarityIn registry) plenty held
           about = (Text.unpack code <>)
       Spec.assertEqWith s (about "'s missing cards") missing []
       Spec.assertEqWith s (about "'s size") (Foldable.sum (Deck.cards deck)) 40
