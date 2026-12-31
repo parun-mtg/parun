@@ -58,6 +58,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry.Type
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -397,7 +398,7 @@ communeWithLavaSpec s registry =
               -- A slotless reveal: the planted Quantity is in the ref's depth,
               -- and the bind slot is a separate position this case says nothing
               -- about.
-              depthOf q = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top)) Nothing Nothing)
+              depthOf q = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top (Filter.And []))) Nothing Nothing)
           -- SlotArity.Amount and not One: the depth reads the slot's amount
           -- rather than an object, so the entry is a read with no arity claim on
           -- it (Parun.Engine.Resolve.Slots.quantitySlots).
@@ -434,7 +435,7 @@ communeWithLavaSpec s registry =
           let damageDepthOf q =
                 Effect.DealDamage
                   ( DealDamage.MkDealDamage
-                      (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top)) (Quantity.Literal 1)))
+                      (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top (Filter.And []))) (Quantity.Literal 1)))
                       Nothing
                       Nothing
                       Nothing
@@ -458,7 +459,7 @@ communeWithLavaSpec s registry =
           let giverDepthOf q =
                 Effect.MoveCounters
                   ( MoveCounters.MkMoveCounters
-                      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top))
+                      (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top (Filter.And [])))
                       (MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne)
                       Nothing
                       (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))

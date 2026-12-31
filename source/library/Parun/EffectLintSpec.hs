@@ -28,6 +28,7 @@ import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.ManaInstead as ManaInstead.Codec
+import qualified Parun.Codec.ObjectRef as ObjectRef.Codec
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.PlayerScope as PlayerScope.Codec
@@ -168,6 +169,7 @@ import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
+import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -381,6 +383,7 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
@@ -1704,7 +1707,7 @@ questionOf ref = case ref of
   ObjectRef.AttackedBy {} -> Nothing
   ObjectRef.HostOfBound {} -> Nothing
   ObjectRef.LastDamagerController {} -> Nothing
-  ObjectRef.DamageSourcesThisTurn {} -> Nothing
+  ObjectRef.DamageSources {} -> Nothing
   ObjectRef.FromAnywhere {} -> Nothing
   ObjectRef.AtGrant inner -> questionOf inner
   ObjectRef.Specific _ -> Nothing
@@ -2709,7 +2712,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- is the ARM of the reference.
         gaining ref = Effect.GainLife (PlayerQuantity.MkPlayerQuantity ref (Quantity.Type.Literal 1))
         -- The same reference NESTED IN AN OBJECTREF, CR 400.1's per-seat walk.
-        revealing ref = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary ref (Quantity.Type.Literal 1) Nothing LibraryPosition.Top)) Nothing Nothing)
+        revealing ref = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary ref (Quantity.Type.Literal 1) Nothing LibraryPosition.Top (Filter.Type.And []))) Nothing Nothing)
         -- CR 608.2h's arm anywhere a PlayerRef sits in an effect, which is the
         -- corpus half of this leg. A wildcard because it is a presence probe:
         -- every other arm is not this one, however many there come to be.
@@ -5480,6 +5483,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the unprinted windows are rejected"
       (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
       [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+    let sourcesOf which = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage Nothing Set.empty) (Filter.Type.And []) which)) Regenerability.Regenerable Nothing Nothing Nothing)))}
+    Spec.assertEqWith
+      s
+      "the sources of damage are read this turn and last turn"
+      (fmap (tallyWindowOffends . CardSpec.survey . sourcesOf) [WhichTurn.ThisTurn, WhichTurn.LastTurn, WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame])
+      [False, False, True, True, True]
     Spec.assertEqWith
       s
       "an arrival window is read in every position"
@@ -5949,7 +5958,9 @@ controllerOfDealtToOffends card =
 -- since your last turn; any tally but a discard, mutation or command-zone-cast
 -- tally this game; a discard tally last turn or since your last turn, or
 -- counting madness's exiles; an arrival tally since your last turn or this
--- game; a life, draw, damage, discard or times-happened tally during their last
+-- game; the sources of damage of any but this turn and last turn (MTGJSON
+-- AtomicCards, 2026-12-30, `dealt damage to you last turn`: Herald of Vengeance
+-- alone); a life, draw, damage, discard or times-happened tally during their last
 -- turn (Simic, Value Engine's draws, not in data/cards/, are the printing that
 -- would refute the draw clause).
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
@@ -5965,7 +5976,10 @@ tallyWindowOffends card =
         Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> Foldable.elem (DiscardTally.turn tally) [WhichTurn.LastTurn, WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || DiscardTally.way tally == DiscardWay.ExiledForMadness
         Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if Foldable.elem (TimesHappened.happening times) [Happening.Mutated, Happening.CastFromCommandZone] then WhichTurn.ThisGame else WhichTurn.ThisTurn)
         _ -> False
-   in quantityOffends card || writesScope arrivalOffends card
+      sourcesOffend = writesTagged ObjectRef.Codec.codec ["DamageSources"] $ \ref -> case ref of
+        ObjectRef.DamageSources sources -> Foldable.notElem (DamageSources.turn sources) [WhichTurn.ThisTurn, WhichTurn.LastTurn]
+        _ -> False
+   in quantityOffends card || writesScope arrivalOffends card || sourcesOffend card
 
 -- Unprinted: an activated ability that reads how often it resolved or was
 -- activated, or what it rolled, this turn, in text holding a colour or subtype
@@ -6572,7 +6586,7 @@ movesAtMostOne ref = case ref of
   ObjectRef.EachAbility _ -> False
   ObjectRef.EachOnStack _ -> False
   ObjectRef.Players _ -> False
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player depth _ _) -> case depth of
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player depth _ _ _) -> case depth of
     Quantity.Type.Literal n -> n <= 1 && namesOneSeat player
     _ -> False
   -- FALSE however narrow the seat and however small the count: a walk
@@ -6648,7 +6662,7 @@ movesAtMostOne ref = case ref of
   -- One player, the latest damage's.
   ObjectRef.LastDamagerController _ -> True
   -- FALSE: every source the damage admits, however many dealt it.
-  ObjectRef.DamageSourcesThisTurn _ -> False
+  ObjectRef.DamageSources _ -> False
   -- TRUE, InSlot's answer: the slot's object, followed.
   ObjectRef.FromAnywhere _ -> True
   -- What the grant's own reference names.

@@ -151,10 +151,19 @@ topCards whose =
             Grammar.before "the top " (Grammar.after (Number.stepped Number.unsaid) " cards of "),
             Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of "
           ]
-   in Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose)
+      -- "The bottom creature card of your library".
+      lowest =
+        Grammar.embed
+          (\(f, who) -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Bottom, TopOfLibrary.filter = f})
+          (\r -> case r of ObjectRef.TopOfLibrary t | TopOfLibrary.count t == Quantity.Literal 1, TopOfLibrary.end t == LibraryPosition.Bottom, TopOfLibrary.filter t /= Filter.And [] -> Just (TopOfLibrary.filter t, TopOfLibrary.player t); _ -> Nothing)
+          (Grammar.before "the bottom " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " of ") whose))
+   in Grammar.choice
+        [ Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose),
+          Grammar.mentioning "the bottom " lowest
+        ]
 
 topOf :: PlayerRef.PlayerRef -> Quantity.Quantity -> ObjectRef.ObjectRef
-topOf who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
+topOf who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = Filter.And []}
 
 -- | "Cards from the top of your library until you reveal a land card", the words
 -- given saying who does what.

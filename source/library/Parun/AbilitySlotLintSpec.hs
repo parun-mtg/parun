@@ -2681,7 +2681,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         moving =
           Effect.MoveCounters
             ( MoveCounters.MkMoveCounters
-                (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count counted) Nothing LibraryPosition.Top))
+                (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count counted) Nothing LibraryPosition.Top (Filter.Type.And [])))
                 (MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne)
                 Nothing
                 (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))

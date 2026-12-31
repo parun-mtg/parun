@@ -1384,7 +1384,7 @@ refReachesLibrary ref = case ref of
   ObjectRef.HostOfBound _ -> False
   ObjectRef.LastDamagerController _ -> False
   -- The sources as they dealt the damage, followed into no zone (CR 400.7).
-  ObjectRef.DamageSourcesThisTurn _ -> False
+  ObjectRef.DamageSources _ -> False
   -- TRUE: the object followed may be in a library by now.
   ObjectRef.FromAnywhere _ -> True
   -- What it names as the grant applies, a library card or not.

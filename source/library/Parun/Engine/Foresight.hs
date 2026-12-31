@@ -250,7 +250,7 @@ instruction asCost you acquisition oid foreseen effect =
         Nothing -> unjudged
         Just (Settled.Objects slot ref _) -> case ref of
           ObjectRef.TopOfLibrary top
-            | Maybe.isNothing (TopOfLibrary.deck top) ->
+            | Maybe.isNothing (TopOfLibrary.deck top), Filter.Type.And [] <- TopOfLibrary.filter top ->
                 if amountOf (TopOfLibrary.count top) > 0 && Foldable.any (libraryHolds gs) (playersOf (TopOfLibrary.player top))
                   then [(foreseen {unseen = Set.insert slot (unseen foreseen)}, Happens)]
                   else [(foreseen, Idle)]

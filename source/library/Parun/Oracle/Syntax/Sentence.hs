@@ -606,6 +606,8 @@ choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clau
 choosingOne g =
   let -- What was exiled is "that card" as what has just been is.
       stowed = Reference.noting (\slot s -> s {Scope.exiled = Just (slot, False)}) (Reference.targetCardExiled Oracle.Filter.Singular)
+      -- "Choose target opponent", after which "they" are.
+      opposed = Reference.targetPlayer
       -- "The creature", "the chosen creature" or "the chosen spell": what words better
       -- than these name, so that they are written only of a text wanted.
       titled words_ g_ =
@@ -613,7 +615,7 @@ choosingOne g =
             named slot s = if said s then s {Scope.worded = (fmap Text.pack words_, slot) : Scope.worded s} else s
             asked s = Foldable.any (\t -> Foldable.any (\w -> Foldable.any (\end -> Text.isInfixOf (Text.pack (w <> end)) t) [" ", "."]) words_) (Scope.wanted s)
          in g_ {Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g_ s t), Grammar.render = \s slot -> fmap (fmap (\after -> if asked s then named slot after else after)) (Grammar.render g_ s slot)}
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, opposed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

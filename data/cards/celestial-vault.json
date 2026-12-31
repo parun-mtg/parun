@@ -1,0 +1,179 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "White"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angel of Destiny"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angel of Invention"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angel of Sanctions"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Angel of Vitality"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Emancipation Angel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Enduring Angel // Angelic Enforcer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Resplendent Angel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Resplendent Marshal"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Righteous Valkyrie"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Segovian Angel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Serra Angel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sigardian Savior"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Stalwart Valkyrie"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Valkyrie Harbinger"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Youthful Valkyrie"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "ExileFaceDown"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 1
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "EachCardInExiledPile",
+                            "value": {
+                              "pile": {
+                                "type": "OwnAbilities"
+                              }
+                            }
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Celestial Vault",
+      "oracleText": "{W}, {T}: Draft a card from Celestial Vault's spellbook and exile it face down.\n{1}, Sacrifice this artifact: Put all cards exiled with this artifact into their owner's hand.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

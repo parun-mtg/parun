@@ -5270,7 +5270,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- The same kind written as a NUMBER rather than as a kind: CR 122.1's
         -- per-object tally, which is what the three traversals below reach.
         counting = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.ObjectCounters kind) Comparison.AtLeast one)
-        topDepth = ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters kind) Nothing LibraryPosition.Top)
+        topDepth = ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters kind) Nothing LibraryPosition.Top (Filter.Type.And []))
         -- Every position a card may write a CounterKind in, each named for the
         -- traversal that has to reach it. An arm that stops digging names itself.
         walked =
@@ -5338,7 +5338,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "a number naming a plain kind contributes nothing either"
       ( CardSpec.conditionFilters plainNumber,
         CardSpec.durationFilters (Duration.ForAsLongAs plainNumber WhileLimit.Unlimited),
-        CardSpec.objectRefFilters (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters plain) Nothing LibraryPosition.Top))
+        CardSpec.objectRefFilters (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters plain) Nothing LibraryPosition.Top (Filter.Type.And [])))
       )
       ([], [], [])
     -- And the whole road, end to end, at the ONE position no traversal above

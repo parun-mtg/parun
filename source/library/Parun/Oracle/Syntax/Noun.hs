@@ -922,13 +922,15 @@ likened words_ make match more =
       heard g =
         let spoken s = s {Scope.unread = maybe id (Set.delete . fst) (Scope.exiled s) (Scope.unread s)}
          in g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, spoken after, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap spoken) (Grammar.render g s a)}
-      -- "A card in your graveyard".
+      -- "A card in your graveyard", "in your library".
       yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
-      buried =
+      buried = owned AnchorPool.GraveyardCards " in your graveyard"
+      shelved = owned AnchorPool.LibraryCards " in your library"
+      owned pool place =
         Grammar.embed
-          (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate . conjunction . (<> [yours]))
-          (\a -> case a of Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate f | Just (fs, final) <- List.unsnoc (conjuncts f), final == yours -> Just fs; _ -> Nothing)
-          (Grammar.after (Grammar.choice (fmap (\article -> Grammar.before article (Grammar.admitting (const (Foldable.all (Maybe.isNothing . likenessOf))) (phrase Card Oracle.Filter.Singular))) ["a ", "an "])) " in your graveyard")
+          (Anchor.AnyObject GroupQuantifier.AnyMember pool SelfInclusion.IncludesCandidate . conjunction . (<> [yours]))
+          (\a -> case a of Anchor.AnyObject GroupQuantifier.AnyMember p SelfInclusion.IncludesCandidate f | p == pool, Just (fs, final) <- List.unsnoc (conjuncts f), final == yours -> Just fs; _ -> Nothing)
+          (Grammar.after (Grammar.choice (fmap (\article -> Grammar.before article (Grammar.admitting (const (Foldable.all (Maybe.isNothing . likenessOf))) (phrase Card Oracle.Filter.Singular))) ["a ", "an "])) place)
       -- "Another card in their hand", of a hand just revealed.
       shown h = Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt (Scope.shownIn h)) SelfInclusion.ExcludesCandidate (Filter.And [])
       one =
@@ -949,6 +951,7 @@ likened words_ make match more =
             Grammar.exactly "a card exiled with ~" exiled,
             nearest (Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And []))),
             buried,
+            shelved,
             one
           ]
             <> foldMap (\h -> [Grammar.exactly "another card in their hand" (shown h)]) (Scope.hand s)
@@ -1248,7 +1251,7 @@ variable =
         }
 
 -- | "Lesser mana value", said of a target: than what left, as it last existed (CR
--- 603.10a), or than the source.
+-- 603.10a), or than the source; or, of no target, than the spell cast.
 lesser :: Grammar.Grammar Scope.Scope Conjunct
 lesser =
   let -- What left was either of two events' (CR 603.10a), so its slot's number is
@@ -1260,13 +1263,17 @@ lesser =
       against s m = case Scope.departed s of
         Just _ | either_ s -> Just Operand.EnclosingAmount
         Just slot -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure slot m))
+        Nothing | cast s -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure Trigger.castSpell m))
         Nothing -> Monad.guard (Scope.antecedent s == [Target.selfSlot]) *> Just (Operand.OfSource m)
+      -- "Seek a creature card with lesser mana value" than the spell just cast,
+      -- of no target.
+      cast s = Maybe.isNothing (Scope.limit s) && Scope.befallen s == [Trigger.castSpell]
       gauged f = case f of
         Filter.Measures (Measures.MkMeasures m _ _) -> Just m
         _ -> Nothing
       measuring s =
         Grammar.partial
-          (\m -> Monad.guard (Maybe.isJust (Scope.limit s)) *> fmap (Filter.Measures . Measures.MkMeasures m Comparison.LessThan) (against s m))
+          (\m -> Monad.guard (Maybe.isJust (Scope.limit s) || cast s) *> fmap (Filter.Measures . Measures.MkMeasures m Comparison.LessThan) (against s m))
           (\f -> case f of Filter.Measures (Measures.MkMeasures m Comparison.LessThan _) -> Just m; _ -> Nothing)
           characteristic
    in Grammar.MkGrammar

@@ -1135,7 +1135,7 @@ playerRefPositions =
 -- (CR 400.1's per-player zones). Resolve.objectRefPlayerRefs is what owes these.
 objectRefPlayerRefPositions :: [(String, ObjectRef.ObjectRef, [PlayerRef.PlayerRef])]
 objectRefPlayerRefPositions =
-  [ ("top-of-library", ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (plantedPlayer "tl") (Quantity.Type.Literal 1) Nothing LibraryPosition.Top), [plantedPlayer "tl"]),
+  [ ("top-of-library", ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (plantedPlayer "tl") (Quantity.Type.Literal 1) Nothing LibraryPosition.Top (Filter.Type.And [])), [plantedPlayer "tl"]),
     ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing), [plantedPlayer "tu"]),
     ("top-of-graveyard", ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (plantedPlayer "tg") (Quantity.Type.Literal 1) (Filter.Type.And []) LibraryPosition.Top), [plantedPlayer "tg"]),
     ("chosen-card-in-hand", ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (plantedPlayer "ch") (Filter.Type.And []) HowMany.one Nothing), [plantedPlayer "ch"]),
@@ -4090,12 +4090,13 @@ objectRefFilters ref = case ref of
   -- creature" is the narrowing Filter, matched against each player. A
   -- narrowing Condition's Quantities go through refFilters, TopOfLibrary's way.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who _) -> unframed (Foldable.toList who) <> refFilters ref
-  -- Count on Luck's "the top card of your library" names a POSITION, so it states
-  -- no Filter of its own, and its PlayerRef names players. Its DEPTH is a
+  -- Count on Luck's "the top card of your library" names a POSITION, so its
+  -- Filter is trivial where Bank Job's "bottom creature card" states one, and its
+  -- PlayerRef names players. Its DEPTH is a
   -- Quantity, which reaches one through a Count -- "the top X cards" where X is
   -- itself a fold -- so the depth goes through refFilters for the reason a damage
   -- clause's quantity does, on BOTH of a Quantity's axes.
-  ObjectRef.TopOfLibrary {} -> refFilters ref
+  ObjectRef.TopOfLibrary top -> unframed [TopOfLibrary.filter top] <> refFilters ref
   -- Treasure Hunt's "until you reveal a nonland card" states its Filter directly
   -- as well as carrying the arm above's count, so both are linted: the
   -- match-defining Filter here, and whatever a Count or a CR 122.1b counter kind
@@ -4152,7 +4153,7 @@ objectRefFilters ref = case ref of
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]
   -- The arm above's source Filter, and a permanent recipient's qualifier.
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) ->
+  ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by _) ->
     unframed
       ( by : do
           DamageRecipient.Permanent _ qualifier <- Set.toList recipients
@@ -8748,7 +8749,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- slotsOf and nothing else, so all three answered a constant for it.
   Spec.it s "CR 107.3 a depth nested in an opcode's ref reaches all three checks" $ do
     let ghost = SlotName.MkSlotName (Text.pack "ghost")
-        destroying q = Effect.Destroy (Destroy.MkDestroy (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top)) Regenerability.Regenerable Nothing Nothing Nothing)
+        destroying q = Effect.Destroy (Destroy.MkDestroy (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top (Filter.Type.And []))) Regenerability.Regenerable Nothing Nothing Nothing)
         tally = Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Hand (PlayerRef.Relative PlayerRelation.You))) (Filter.Type.And []) Aggregation.Members
     Spec.assertEqWith
       s
