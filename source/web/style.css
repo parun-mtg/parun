@@ -7039,6 +7039,29 @@ main.sideboarding {
   font-variant-numeric: tabular-nums;
 }
 
+/* An event's rows also hold a rarity and what is left of the pool, so a phone
+   puts the type line under them. */
+@media (max-width: 559px) {
+  .for-event .card-search .result {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  #app .for-event .result button.card-name {
+    flex: 1 1 0;
+    min-width: 72px;
+  }
+
+  .for-event .card-search .result .type-line {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .for-event .card-search .result .left {
+    white-space: nowrap;
+  }
+}
+
 #app button.card-name {
   min-height: 0;
   padding: 0;
