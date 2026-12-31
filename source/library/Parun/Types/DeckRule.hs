@@ -3,6 +3,7 @@
 module Parun.Types.DeckRule where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -20,4 +21,6 @@ data DeckRule
     MinimumReducedBy Natural.Natural
   | -- | "Your starting deck can't have" matching cards (CR 101.1; Sovereign's Realm).
     NoneMatching (Filter.Filter Keyword.Keyword)
+  | -- | "If this is your commander, a [quality] card can also be your commander" (CR 101.1, 903.3).
+    AlsoCommander AlsoCommander.AlsoCommander
   deriving (Eq, Ord, Show)

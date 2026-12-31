@@ -248,7 +248,9 @@ union kind number =
       joined joints = Grammar.partial whole match (Grammar.both (Grammar.listedBy joints part) (qualifiers kind number))
    in Grammar.choice
         [ Grammar.whereSaid (fmap (\w -> " " <> w <> " ") conjunctions) (joined conjunctions),
-          Grammar.whereSaid [" and/or "] (Grammar.admitting (const owning) (joined either_))
+          Grammar.whereSaid [" and/or "] (Grammar.admitting (const owning) (joined either_)),
+          -- "Basic land cards and/or Gate cards".
+          Scope.rarely (Grammar.admitting (\_ _ -> kind == Card) (Grammar.whereSaid [" and/or "] (joined either_)))
         ]
 
 -- | Whether only a creature is said to be so: "with flying", "with power 4 or
@@ -580,7 +582,7 @@ isQualifier f = case f of
   Filter.HasKeywordFamily _ -> True
   Filter.Not (Filter.HasKeywordFamily _) -> True
   Filter.TagWasSpent _ -> True
-  Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f || Past.isPast f
+  Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f || Past.isPast f || Foldable.all (Maybe.isJust . likenessOf) fs
   Filter.Measures _ -> True
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
@@ -741,6 +743,17 @@ qualifiers kind number =
           (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (fmap (Filter.Not . Filter.HasKeyword) ks))
           (\fs -> Monad.guard (Foldable.length fs > 1) *> traverse (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) fs)
           (Grammar.before " without " (Grammar.listed "or" keyword))
+      -- "That shares a creature type with it and has mana value equal to ...".
+      besides =
+        Grammar.partial
+          (\((a, b), fs) -> Just (a : b : fs))
+          (\fs -> case fs of a : b : rest | Maybe.isJust (likenessOf a) -> Just ((a, b), rest); _ -> Nothing)
+          (Grammar.both (Grammar.both akinTo (Grammar.before " and has " outnumbered)) (qualifiers kind number))
+      -- Which "that creature" then is.
+      liked f s = case likenessOf f of
+        Just (Anchor.Bound Nothing slot) -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+        _ -> s
+      akinTo = let g = akin number in g {Grammar.parse = \s t -> fmap (\(f, after, rest) -> (f, liked f after, rest)) (Grammar.parse g s t), Grammar.render = \s f -> fmap (fmap (liked f)) (Grammar.render g s f)}
       -- "You control but don't own".
       borrowed = [holder PlayerRelation.You, Filter.Not (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))]
       -- "With base power and toughness 1/1" (CR 208.4b).
@@ -755,6 +768,7 @@ qualifiers kind number =
         [ lacking,
           squarely,
           Grammar.admitting (\_ _ -> Foldable.notElem kind [Spell, Card]) (Grammar.partial (Just . (borrowed <>)) (List.stripPrefix borrowed) (Grammar.before " you control but don't own" (qualifiers kind number))),
+          besides,
           cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
@@ -922,11 +936,14 @@ likened words_ make match more =
         | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) subjects in first <> filter (\noun -> Foldable.notElem noun first) subjects
       objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot) <> (Monad.guard (slot == Trigger.castSpell) *> [Scope.rarely (Grammar.exactly "the spell" (Anchor.Bound Nothing slot))])) (slots s)
       exiled = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities)
+      paid = Anchor.Bound Nothing Target.exiledSlot
       permanent :: SelfInclusion.SelfInclusion -> Conjunct -> Anchor.Anchor Conjunct
       permanent = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents
       -- A slot's object has been spoken of.
-      heard g =
-        let spoken s = s {Scope.unread = maybe id (Set.delete . fst) (Scope.exiled s) (Scope.unread s)}
+      heard = speaking (maybe id (Set.delete . fst) . Scope.exiled)
+      hearing slot = speaking (const (Set.delete slot))
+      speaking of_ g =
+        let spoken s = s {Scope.unread = of_ s (Scope.unread s)}
          in g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, spoken after, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap spoken) (Grammar.render g s a)}
       -- "A card in your graveyard".
       yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
@@ -949,16 +966,21 @@ likened words_ make match more =
       anchored s =
         Grammar.choice $
           [ Grammar.exactly "~" Anchor.Source,
-            -- What was just exiled, or what the source's own abilities have; a spell's
-            -- own that is out of reach is neither, and nor is what was exiled as a cost.
-            Grammar.admitting (const (const ((Scope.permanent s && not (Scope.banishing s)) || Maybe.isJust (Scope.exiled s)))) (heard (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s)))),
+            -- What was just exiled, or as a cost (CR 400.7j), or what the source's own
+            -- abilities have; a spell's own that is out of reach is none of these.
+            Grammar.admitting (const (const (Scope.permanent s || Scope.banishing s || Maybe.isJust (Scope.exiled s)))) (heard (Grammar.exactly "the exiled card" (maybe (if Scope.banishing s then paid else exiled) (Anchor.Bound Nothing . fst) (Scope.exiled s)))),
+            Grammar.admitting (const (const (Scope.banishing s))) (Grammar.exactly "the card exiled this way" paid),
             Grammar.exactly "a card exiled with ~" exiled,
             nearest (Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And []))),
             buried,
             one
           ]
             <> foldMap (\h -> [Grammar.exactly "another card in their hand" (shown h)]) (Scope.hand s)
+            -- "Equipped creature" (CR 301.5a).
+            <> (Monad.guard (Scope.permanent s) *> fmap (\w -> Grammar.exactly (Text.unpack w) (permanent SelfInclusion.IncludesCandidate Filter.IsHostOfSource)) (filter (not . Text.isPrefixOf (Text.pack "that ")) (Scope.host s)))
             <> objects s
+            -- "That permanent", once chosen.
+            <> foldMap (\(ws, slot) -> fmap (\w -> hearing slot (Grammar.exactly (Text.unpack w) (Anchor.Bound Nothing slot))) (filter (== Text.pack "that permanent") ws)) (Scope.worded s)
             <> [more s]
       whole s = Grammar.before words_ (Grammar.embed make match (anchored s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [words_], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}

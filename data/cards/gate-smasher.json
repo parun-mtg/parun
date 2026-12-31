@@ -6,38 +6,27 @@
           "affected": {
             "type": "Matching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
-                        "type": "Measures",
-                        "value": {
-                          "comparison": "AtLeast",
-                          "measure": "Toughness",
-                          "operand": {
-                            "type": "Literal",
-                            "value": 4
-                          }
-                        }
+              "type": "Not",
+              "value": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "Measures",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measure": "Toughness",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 4
                       }
-                    ]
+                    }
                   }
-                },
-                {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              ]
+                ]
+              }
             }
           },
           "attachers": {

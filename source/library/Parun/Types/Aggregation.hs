@@ -2,7 +2,9 @@
 
 module Parun.Types.Aggregation where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Trait as Trait
 
 -- | How a Parun.Types.Count turns its matched set into a number.
@@ -18,6 +20,8 @@ data Aggregation quantity
     MostSharing Trait.Trait
   | -- | The most members with different names (CR 201.2b).
     DistinctNames
+  | -- | The most members that are each a different one of these subtypes, as a party is (CR 700.8a).
+    OneOfEach (Set.Set Subtype.Subtype)
   | -- | The largest per-member quantity; the least is this arm between two Arithmetic.Negate.
     Greatest quantity
   | -- | The sum of a per-member quantity.

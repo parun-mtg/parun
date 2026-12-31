@@ -2,6 +2,7 @@
 
 module Parun.Codec.DeckRule where
 
+import qualified Parun.Codec.AlsoCommander as AlsoCommander
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Arm as Arm
@@ -17,7 +18,8 @@ codec =
       Arm.payload "AnyColorIdentity" (Filter.codec Keyword.codec) DeckRule.AnyColorIdentity (\x -> case x of DeckRule.AnyColorIdentity y -> Just y; _ -> Nothing),
       Arm.payload "ChosenExtraColor" (Filter.codec Keyword.codec) DeckRule.ChosenExtraColor (\x -> case x of DeckRule.ChosenExtraColor y -> Just y; _ -> Nothing),
       Arm.payload "MinimumReducedBy" Common.natural DeckRule.MinimumReducedBy (\x -> case x of DeckRule.MinimumReducedBy y -> Just y; _ -> Nothing),
-      Arm.payload "NoneMatching" (Filter.codec Keyword.codec) DeckRule.NoneMatching (\x -> case x of DeckRule.NoneMatching y -> Just y; _ -> Nothing)
+      Arm.payload "NoneMatching" (Filter.codec Keyword.codec) DeckRule.NoneMatching (\x -> case x of DeckRule.NoneMatching y -> Just y; _ -> Nothing),
+      Arm.payload "AlsoCommander" AlsoCommander.codec DeckRule.AlsoCommander (\x -> case x of DeckRule.AlsoCommander y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: DeckRule.DeckRule -> String
@@ -27,3 +29,4 @@ tagOf x = case x of
   DeckRule.ChosenExtraColor {} -> "ChosenExtraColor"
   DeckRule.MinimumReducedBy {} -> "MinimumReducedBy"
   DeckRule.NoneMatching {} -> "NoneMatching"
+  DeckRule.AlsoCommander {} -> "AlsoCommander"

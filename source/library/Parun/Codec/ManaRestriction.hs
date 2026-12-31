@@ -32,3 +32,4 @@ codec =
       <*> Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
       <*> Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
       <*> Fields.defaulted "paysCostsContaining" Set.empty (Common.set ManaSymbolKind.codec) ManaRestriction.paysCostsContaining
+      <*> Fields.defaulted "nthCast" Nothing (Common.maybe Common.natural) ManaRestriction.nthCast

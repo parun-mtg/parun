@@ -1,0 +1,50 @@
+{
+  "description": "CR 101.1, 903.3: Tomik, Devoted to Chaos lets a Ral card also be alice's commander, Ral Zarek saying nothing of the sort itself; bob's Tomik alone still is one",
+  "final": [
+    {
+      "Count": {
+        "card": "Tomik, Devoted to Chaos",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Ral Zarek",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Tomik, Devoted to Chaos",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Tomik, Devoted to Chaos",
+        "Ral Zarek"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Tomik, Devoted to Chaos"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
