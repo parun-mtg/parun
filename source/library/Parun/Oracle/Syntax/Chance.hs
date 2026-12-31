@@ -120,7 +120,7 @@ outcome =
         Scope.Pair _ _ -> []
    in over asked
 
--- | "A 5 or higher", "a 3 or 4", "a 1", after "on" (CR 706.2).
+-- | "A 5 or higher", "a 3 or lower", "a 1", after "on" (CR 706.2).
 landing :: Grammar Condition.Condition
 landing =
   let asked chance = case chance of
