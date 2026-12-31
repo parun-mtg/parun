@@ -1841,6 +1841,7 @@ measureOf measure = case measure of
   -- CR 702.164b: 0 for an object with no ability of the family.
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
+  Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
 
 -- CR 306.5a: the printed loyalty of an object in zone `at`, Nothing on the
 -- battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -2453,7 +2454,6 @@ matches context view predicate = case predicate of
     Set.member n (names view)
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
-  Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
   Filter.NameBeginsWithChosenLetter -> maybe False (\n -> Foldable.any (NameWords.beginsWithLetterAt n . CardName.unwrap) (names view)) (sourceChosenNumber context)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
@@ -2780,6 +2780,9 @@ matches context view predicate = case predicate of
   -- CR 109.5 reframed to the candidate's own holder.
   Filter.FromPerspective (FilterPerspective.OfHolder holder) f ->
     maybe False (\you -> matches context {perspective = Just you} view f) (heldBy holder view)
+  -- The same, reframed to the players the source names.
+  Filter.FromPerspective (FilterPerspective.NamedBySource which) f ->
+    Foldable.any (\you -> matches context {perspective = Just you} view f) (Map.findWithDefault Set.empty which (sourcePlayers context))
   -- False wherever it is reached, likewise: this module holds no game state to
   -- ask CR 400.7j's question of the slot's objects with.
   Filter.HoldsBoundAtLeast {} -> False
@@ -3379,6 +3382,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ActivatedAbilityCount -> []
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
+      Measure.NameWords -> []
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []
@@ -3422,7 +3426,6 @@ manaValueThresholds predicate = case predicate of
   Filter.ProducesColorOf _ -> []
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
-  Filter.NameWordsAtLeast _ -> []
   Filter.NameContains _ -> []
   Filter.NameBeginsWithChosenLetter -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
@@ -3591,7 +3594,6 @@ statesAQuality predicate = case predicate of
   Filter.ProducesColorOf _ -> True
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
-  Filter.NameWordsAtLeast _ -> True
   Filter.NameContains _ -> True
   Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
@@ -3789,7 +3791,6 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameWordsAtLeast _ -> False
   Filter.NameContains _ -> False
   Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> False
@@ -3949,7 +3950,6 @@ talliesWhatHappened predicate = case predicate of
   Filter.ProducesColorOf {} -> False
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
-  Filter.NameWordsAtLeast {} -> False
   Filter.NameContains {} -> False
   Filter.NameBeginsWithChosenLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False

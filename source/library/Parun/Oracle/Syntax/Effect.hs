@@ -266,6 +266,7 @@ statements mood =
   [ Grammar.only (Doubling.totalling (mood == Mood.Had)),
     Grammar.only (Dealing.damage mood),
     Grammar.only (KeywordAction.acts mood),
+    KeywordAction.rigged,
     KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
@@ -329,6 +330,7 @@ commands mood =
     Copying.whichever,
     Grammar.only Offer.copying,
     Grammar.only Offer.elected,
+    Offer.raided,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
     Counters.uncounted,
@@ -353,10 +355,14 @@ commands mood =
     Grammar.only Choosing.choose,
     Grammar.only (Chance.taken Count.amount),
     Hand.purge,
+    Grammar.only Hand.weed,
+    Conjuring.fetches,
+    Conjuring.unveils,
     Grammar.only Choosing.mana,
     Mana.mana,
     Grammar.only Mana.hued,
     KeywordAction.repeated,
+    KeywordAction.assembled,
     Conjuring.heists,
     Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider
@@ -681,6 +687,9 @@ units place =
         (spanning 2 (settled (Paying.gated sentence))) {branched = True},
         (spanning 2 (Paying.prompting modal)) {closing = True},
         (spanning 2 (settled (Sentence.two (asking optional) following))) {branched = True},
+        -- "You may shuffle it into its owner's library if it's in your graveyard. If you
+        -- do, investigate".
+        (spanning 2 (settled (Grammar.mentioning ". if you do, " (Sentence.two (Grammar.mentioning " if " (Conditional.trailing optional)) following)))) {branched = True},
         spanning 2 (settled (Offer.spurned place optional sentences)),
         (spanning 3 (settled (Offer.rewarded place told branching))) {branched = True},
         spanning 2 (settled (Offer.welcomed place sentences)),
@@ -703,6 +712,8 @@ units place =
         spanning 1 (Grammar.only (Conditional.repeating sentence)),
         spanning 1 (Conditional.unregenerated (Grammar.only (Grammar.choice [told, Conditional.trailing told, unless]))),
         spanning 2 (Conditional.unregenerated (Grammar.choice [Conditional.instead False sentence, Conditional.dared place sentence])),
+        spanning 2 (settled (Conditional.averted place sentence)),
+        spanning 4 (settled (Conditional.requited place (instruction Mood.Offered) sentence)),
         spanning 2 (settled (Conditional.dared place sentence)),
         spanning 2 Payment.ransomed,
         spanning 1 (Grammar.only (Doing.regrown (Searching.searched Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)))),

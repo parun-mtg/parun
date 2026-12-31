@@ -132,17 +132,19 @@ regenerated e = case e of
     _ -> Nothing
   _ -> Nothing
 
--- | "You may tap or untap target creature" (CR 701.26): one or the other, each of
--- two clauses from the place given on being in place of the other.
+-- | "You may tap or untap target creature", "tap or untap target creature" (CR
+-- 701.26): one or the other, each of two clauses from the place given on being in
+-- place of the other.
 turning :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 turning place =
   let index = ClauseIndex.MkClauseIndex
-      instead n e = (Sentence.clause Sentence.may Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}}
-      make r = [instead (place + 1) (Effect.Tap (Tap.plain r)), instead place (Effect.Untap r)]
+      instead how n e = (Sentence.clause how Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}}
+      make how r = [instead how (place + 1) (Effect.Tap (Tap.plain r)), instead how place (Effect.Untap r)]
       match cs = case cs of
         [_, c] | [Effect.Untap r] <- Sentence.effects c -> Just r
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "you may tap or untap " (Reference.inSlot (Grammar.choice [Reference.that, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])))
+      turned how opening = Grammar.embed (make how) match (Grammar.before opening (Reference.inSlot (Grammar.choice [Reference.that, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])))
+   in Grammar.choice [turned Sentence.may "you may tap or untap ", turned Optionality.Mandatory "tap or untap "]
 
 -- | "Target creature gets +1/+1 and gains your choice of deathtouch or lifelink
 -- until end of turn" (CR 608.2d): so many clauses from the place given on, all but

@@ -383,6 +383,7 @@ measure m = case m of
   Measure.TotalKeywordValue KeywordFamily.Toxic -> [Text.pack "total toxic value"]
   Measure.TotalKeywordValue _ -> []
   Measure.CastOrdinal -> []
+  Measure.NameWords -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".
 possessive :: Text.Text -> Text.Text

@@ -553,7 +553,6 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
-  Quantity.Type.WordsInName -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -703,6 +702,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource SourcePlayer.Attacking) -> False
     (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Owner) -> False
+    (ControllerRelation.NamedBySource SourcePlayer.Controller) -> False
     ControllerRelation.Neighbor _ _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -6754,6 +6754,7 @@ namesOneGraveyard scope = case scope of
   ZoneScope.Scoped (PlayerScope.InRole (PlayerRole.Holding _)) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Chosen) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Owner) -> True
+  ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Controller) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Enchanted) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.HostController) -> True
   -- CR 508.5a: one specific defending player.

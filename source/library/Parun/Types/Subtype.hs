@@ -345,6 +345,7 @@ data Subtype
   | Kangaroo
   | Kavu
   | Kelpien
+  | Killbot
   | Kirin
   | Kithkin
   | Klingon
@@ -1118,6 +1119,7 @@ creatureTypeWord subtype = case subtype of
   Kangaroo -> Just (Text.pack "Kangaroo")
   Kavu -> Just (Text.pack "Kavu")
   Kelpien -> Just (Text.pack "Kelpien")
+  Killbot -> Just (Text.pack "Killbot")
   Kirin -> Just (Text.pack "Kirin")
   Kithkin -> Just (Text.pack "Kithkin")
   Klingon -> Just (Text.pack "Klingon")

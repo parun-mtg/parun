@@ -4861,6 +4861,7 @@ measureReads measure = case measure of
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
+  Measure.NameWords -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -4906,7 +4907,6 @@ filterReads f = case f of
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameWordsAtLeast _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   Filter.Type.NameBeginsWithChosenLetter -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
@@ -4989,6 +4989,7 @@ filterReads f = case f of
   Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
   -- And the seat it is reframed to.
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
+  Filter.Type.FromPerspective (FilterPerspective.NamedBySource _) g -> holderReads Holder.Controller <> filterReads g
   -- Over-declared for Controls' reason: each bound object's holder plus the
   -- nest's reads.
   Filter.Type.HoldsBoundAtLeast held -> holderReads (HoldsBound.holder held) <> filterReads (HoldsBound.filter held)
@@ -5260,7 +5261,6 @@ filterReadsPeers f = case f of
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
-  Filter.Type.NameWordsAtLeast _ -> False
   Filter.Type.NameContains _ -> False
   Filter.Type.NameBeginsWithChosenLetter -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
@@ -5685,7 +5685,6 @@ quantityReads q = case q of
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.LettersInName _ -> Set.empty
-  Quantity.Type.WordsInName -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -7483,6 +7482,8 @@ replacementsAffecting gs =
       -- abilities while the object is on the stack, and CR 113.6b's stated set
       -- overrides that in both directions. No mayStateZone prefilter: an
       -- unstated row belongs here, and the stack is short.
+      -- (conductive-current-burns-each-creature-and-gives-an-instant-two-more-damage
+      -- has a granted one.)
       fromSpellRow oid = case Game.lookupObject oid gs of
         Nothing -> []
         Just obj -> case View.abilityFaceOf oid obj gs of
@@ -7493,9 +7494,12 @@ replacementsAffecting gs =
                   if Set.null (PrintedReplacement.functionsFrom pr)
                     then isSpellStatic
                     else statesZoneOfRow Zone.Stack pr
+                -- CR 613.1f: a granted row is in the projection alone, asked for only
+                -- while something grants one.
+                acquired = if replacementGrantInForce then PC.replacementEffects (projectedHere oid) List.\\ Face.replacementEffects face else []
              in fmap
                   (rowElsewhere oid)
-                  (filter keeps (Face.replacementEffects face))
+                  (filter keeps (Face.replacementEffects face <> acquired))
       -- CR 702.35a's replacement, minted for a card in a hand rather than read
       -- off its printed list.
       --
@@ -7509,7 +7513,9 @@ replacementsAffecting gs =
       handGrantInForce = madnessGrantInForce gs
       -- One gather for every card in a hand or a graveyard the two walks
       -- project, and none where they project none.
-      keywordsHere = let forObject = projectFrom (gather gs) in \oid -> PC.keywords (forObject oid gs)
+      projectedHere = let forObject = projectFrom (gather gs) in \oid -> forObject oid gs
+      keywordsHere = PC.keywords . projectedHere
+      replacementGrantInForce = grantInForce grantsReplacement gs
       -- CR 702.52a's replacement, minted for a card in a graveyard off the
       -- projection's keywords (CR 613.1 names no zone;
       -- data/scenarios/zone-replacement's Yixlid Jailer scenario).

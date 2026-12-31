@@ -329,6 +329,11 @@ outlawFilter = Filter.Or (fmap Filter.HasSubtype outlaws)
 outlaws :: [Subtype.Subtype]
 outlaws = [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock]
 
+-- | CR 700.8's creature types, which Alchemy's "party card" is one of. No card
+-- lists them in this order, so that a list written out is not taken for the word.
+partyFilter :: Filter.Filter k
+partyFilter = Filter.Or (fmap Filter.HasSubtype [Subtype.Wizard, Subtype.Warrior, Subtype.Rogue, Subtype.Cleric])
+
 -- | CR 700.6's "historic": legendary, artifact or Saga.
 historicFilter :: Filter.Filter k
 historicFilter = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasSupertype Supertype.Legendary, Filter.HasSubtype Subtype.Saga]

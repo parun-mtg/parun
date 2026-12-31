@@ -576,7 +576,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation)]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, lasting, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation)]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -1303,6 +1303,16 @@ elective =
   Grammar.exactly
     ("You may choose not to untap " <> Reference.self <> " during your untap step")
     mempty {rules = mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = Affected.Matching Filter.IsSource, UntapRestriction.hold = UntapHold.Elective, UntapRestriction.while = Nothing}]}}
+
+-- | "Damage isn't removed from creatures your opponents control during cleanup
+-- steps" (CR 514.2).
+lasting :: Grammar Statics
+lasting =
+  let make f = mempty {rules = mempty {RuleAbilities.rulePermissions = [RulePermission.MkRulePermission {RulePermission.affected = f, RulePermission.while = Nothing, RulePermission.waives = RuleWaiver.CleanupDamage, RulePermission.against = Nothing, RulePermission.attackers = Nothing}]}}
+      match s = case RuleAbilities.rulePermissions (rules s) of
+        [p] -> Just (RulePermission.affected p)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "damage isn't removed from " (Grammar.after (subject Oracle.Filter.Plural) " during cleanup steps"))
 
 -- | "Untap all creatures you control during each other player's untap step" (CR
 -- 502.3), and while what is so.
@@ -2283,26 +2293,6 @@ linkedChoice e = case e of
   Effect.ChoosePermanents c | ChoosePermanents.linked c -> Just (ChosenPermanents.filter (ChoosePermanents.permanents c))
   _ -> Nothing
 
--- | One of them.
-linking :: Grammar Noun.Conjunct -> Grammar (EntryRewrite.EntryRewrite Ability Effect)
-linking =
-  let make f =
-        EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton $
-          Effect.ChoosePermanents
-            ChoosePermanents.MkChoosePermanents
-              { ChoosePermanents.permanents = Picking.pick HowMany.one f,
-                ChoosePermanents.slot = SlotName.MkSlotName (Text.pack "chosen"),
-                ChoosePermanents.pileChooser = Nothing,
-                ChoosePermanents.rest = Nothing,
-                ChoosePermanents.linked = True,
-                ChoosePermanents.act = Nothing,
-                ChoosePermanents.secret = False
-              }
-      match r = case r of
-        EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> linkedChoice e
-        _ -> Nothing
-   in Grammar.embed make match
-
 choosable :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
 choosable =
   let quality literal = Grammar.exactly literal . EntryRewrite.ChooseQuality PlayerRelation.You
@@ -2328,6 +2318,16 @@ choosable =
           (\q -> case q of ChosenQuality.Subtype choice | SubtypeChoice.selection choice == CardSelection.ByChoice -> SubtypeChoice.among choice; _ -> Nothing)
           (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily [minBound .. maxBound])))
       basics = [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+      -- "A permanent you don't control", "another creature you control".
+      picking f =
+        EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton $
+          Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = Picking.pick HowMany.one f, ChoosePermanents.slot = SlotName.MkSlotName (Text.pack "chosen"), ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = True, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
+      object :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      object =
+        Grammar.embed
+          picking
+          (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ChoosePermanents p Seq.:<| Seq.Empty) -> Just (ChosenPermanents.filter (ChoosePermanents.permanents p)); _ -> Nothing)
+          (Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts)) (Syntax.Cost.articled Noun.Permanent))
    in Grammar.choice
         [ asked (Grammar.before "a color other than " otherThan),
           asked (Grammar.embed among (\q -> case q of ChosenQuality.Colors _ _ cs CardSelection.ByChoice -> cs; _ -> Nothing) (oneOf hues)),
@@ -2351,9 +2351,9 @@ choosable =
           asked quantified,
           -- Whose ability words the two by where they stand: left is the first.
           asked (Grammar.exactly "left or right" (ChosenQuality.Word (fmap Text.pack ("left" NonEmpty.:| ["right"])))),
-          linking (Grammar.admitting (const (Foldable.elem (Filter.Not Filter.IsSource) . Noun.conjuncts)) (Syntax.Cost.articled Noun.Permanent)),
           Grammar.exactly "two players" (EntryRewrite.InOrder False (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False NonEmpty.:| [EntryRewrite.ChoosePlayer ChoiceOrdinal.Second PlayerRelation.AnyPlayer False])),
           Grammar.exactly "two basic land types" (EntryRewrite.InOrder False (fmap (EntryRewrite.ChooseQuality PlayerRelation.You . ChosenQuality.Subtype) (SubtypeChoice.plain SubtypeFamily.BasicLandType NonEmpty.:| [(SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.ordinal = ChoiceOrdinal.Second, SubtypeChoice.distinct = ChoiceDistinct.Distinct}]))),
+          object,
           Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False),
           Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False)
         ]

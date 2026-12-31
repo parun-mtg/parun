@@ -1,0 +1,233 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Slayer's Bounty",
+      "oracleText": "When Slayer's Bounty enters, look at the creature cards in target opponent's hand.\nWhenever you sacrifice Slayer's Bounty or another Clue, draft a card from Slayer's Bounty's spellbook.\n{2}, Sacrifice Slayer's Bounty: Draw a card.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "LookAt",
+                        "value": {
+                          "ref": {
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "filter": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              "scope": {
+                                "type": "InSlot",
+                                "value": "target"
+                              },
+                              "zone": "Hand"
+                            }
+                          },
+                          "slot": "looked"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "IsPlayer",
+                      "value": "Opponent"
+                    },
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "PermanentSacrificed",
+            "value": {
+              "filter": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "IsSource"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Clue"
+                  }
+                ]
+              },
+              "player": "You"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bound in Gold"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bounty Agent"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bring to Trial"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Collar the Culprit"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Compulsory Rest"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Expel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fairgrounds Warden"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Glass Casket"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Iron Verdict"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Luminous Bonds"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Outflank"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Raise the Alarm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Reprobation"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Seal Away"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Summary Judgment"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Clue"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

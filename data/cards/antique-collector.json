@@ -1,0 +1,260 @@
+{
+  "faces": [
+    {
+      "combatRestrictions": [
+        {
+          "type": "CantBeBlockedBy",
+          "value": {
+            "affected": {
+              "type": "Matching",
+              "value": {
+                "type": "IsSource"
+              }
+            },
+            "blockers": {
+              "type": "Measures",
+              "value": {
+                "comparison": "AtMost",
+                "measure": "Power",
+                "operand": {
+                  "type": "Literal",
+                  "value": 2
+                }
+              }
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Antique Collector",
+      "oracleText": "This creature can't be blocked by creatures with power 2 or less.\nWhen this creature enters, creatures you control perpetually gain \"When this creature dies, you may shuffle it into its owner's library if it's in your graveyard. If you do, investigate.\" (Create a colorless Clue artifact token with \"{2}, Sacrifice this artifact: Draw a card.\")",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "Leaves",
+                                  "value": {
+                                    "destinations": [
+                                      {
+                                        "zone": "Graveyard"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "condition": {
+                                            "type": "Compares",
+                                            "value": {
+                                              "comparison": "AtLeast",
+                                              "measured": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "IsBound",
+                                                    "value": "became"
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "You"
+                                                      },
+                                                      "zone": "Graveyard"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "threshold": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              }
+                                            }
+                                          },
+                                          "effects": [
+                                            {
+                                              "type": "ShuffleIntoLibrary",
+                                              "value": {
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "became"
+                                                }
+                                              }
+                                            }
+                                          ],
+                                          "optionality": {
+                                            "type": "Optional"
+                                          }
+                                        },
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "Create",
+                                              "value": {
+                                                "card": {
+                                                  "faces": [
+                                                    {
+                                                      "activatedAbilities": [
+                                                        {
+                                                          "cost": {
+                                                            "components": [
+                                                              {
+                                                                "type": "SacrificeThis"
+                                                              }
+                                                            ],
+                                                            "mana": [
+                                                              {
+                                                                "type": "Generic",
+                                                                "value": 2
+                                                              }
+                                                            ]
+                                                          },
+                                                          "modal": {
+                                                            "modes": [
+                                                              {
+                                                                "clauses": [
+                                                                  {
+                                                                    "effects": [
+                                                                      {
+                                                                        "type": "Draw",
+                                                                        "value": {
+                                                                          "player": {
+                                                                            "type": "Relative",
+                                                                            "value": "You"
+                                                                          },
+                                                                          "quantity": {
+                                                                            "type": "Literal",
+                                                                            "value": 1
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      ],
+                                                      "name": "Clue Token",
+                                                      "typeLine": {
+                                                        "subtypes": [
+                                                          "Clue"
+                                                        ],
+                                                        "types": [
+                                                          "Artifact"
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "investigate": true,
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              }
+                                            }
+                                          ],
+                                          "ifTaken": {
+                                            "type": "AnyTaken",
+                                            "value": [
+                                              0
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Rogue"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -67,20 +67,15 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "NameWordsAtLeast",
+                      "type": "Measures",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measure": "NameWords",
+                        "operand": {
+                          "type": "Literal",
                           "value": 2
-                        },
-                        {
-                          "type": "Not",
-                          "value": {
-                            "type": "NameWordsAtLeast",
-                            "value": 3
-                          }
                         }
-                      ]
+                      }
                     },
                     "pool": {
                       "type": "Permanents"

@@ -144,6 +144,7 @@ import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -175,6 +176,7 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RevealCause as RevealCause
@@ -1514,6 +1516,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (Right 10 :| []) 1 RollShift.eitherWay Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
     Spec.assertBool s (button "Increase the die showing 10 by 1" shift && button "None" shift) "CR 706.2b an adjustment names its die, or none"
+    let open place results = OpenThrow.MkOpenThrow {OpenThrow.die = Nothing, OpenThrow.place = place, OpenThrow.showing = ThrownBeside.MkThrownBeside S.bob (fmap ((,) Nothing) results), OpenThrow.askedBy = []}
+        nested = gs {GameState.scratch = (GameState.scratch gs) {Scratch.throwing = [open 0 [ThrowResult.DieCameUp 4], open 1 [ThrowResult.DieCameUp 6, ThrowResult.DieCameUp 2], open 0 [ThrowResult.CoinCameUp CoinFace.Tails]]}}
+        rethrown = Question.Web.view Wording.unnamed (requestFor nested (Prompt.ChooseRerolledDie alice S.alice w1 (RerolledDie.Shown w1 :| [RerolledDie.FurtherOut 0 0, RerolledDie.FurtherOut 0 1, RerolledDie.FurtherOut 1 0]))) Question.Web.blank
+    Spec.assertBool s (button "An earlier throw by Player 2 (1 of 2), showing 6" rethrown && button "An earlier throw by Player 2 (2 of 2), showing 2" rethrown) "CR 608.2d each die of a throw further out"
+    Spec.assertBool s (button "An earlier throw by Player 2, showing tails" rethrown) "CR 608.2d a coin further out still"
+    Spec.assertBool s (button "The one just thrown" rethrown) "CR 706.2b the throw under way"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"
