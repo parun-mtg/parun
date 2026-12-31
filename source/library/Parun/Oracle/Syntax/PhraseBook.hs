@@ -413,6 +413,8 @@ data Meaning
     Does PlayerRef.PlayerRef [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
   | -- | Several clauses, where each is not simply done.
     Told [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+  | -- | A whole mode with no period, the name of the card it is.
+    Titled (Mode.Mode Card.Card (GrantedAbility.GrantedAbility Card.Card))
   | -- | The set a card of the reference is picked from, by its code
     -- (Parun.Types.FromReference).
     FromSet Text.Text
@@ -882,6 +884,11 @@ entries =
     entry "each player other than its controller creates a token that's a copy of it" $
       let others = PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Just (Filter.Not (Filter.IsControllerOfBound (slot "target"))), PlayersWho.whose = Nothing}
        in Instructed [loop (ObjectRef.Players others) (slot "player") False [Effect.CreateCopy (copied (CopyOriginal.OfObject (ObjectRef.InSlot (slot "target"))) (PlayerRef.InSlot (slot "player")))]],
+    entry "draw a card for each Locus and/or Sphere in your graveyard" $
+      Instructed
+        [ drawing you . Quantity.Count $
+            (standing (Filter.Or (fmap Filter.HasSubtype [Subtype.Locus, Subtype.Sphere]))) {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you)}
+        ],
     entry "draw a card for each opponent who drew two or more cards this turn" $
       Instructed
         [ foreach
@@ -974,6 +981,12 @@ entries =
     entry "protection from each color that's not in your commander's color identity" $
       Gained (fmap (\color -> (Condition.Compares (Compares.MkCompares (Quantity.CommanderColors (CommanderColors.MkCommanderColors you (Set.singleton color))) Comparison.Exactly (Quantity.Literal 0)), Keyword.Protection (Protection.MkProtection (Filter.Unwritten (Filter.HasColor color)) Nothing))) [minBound .. maxBound]),
     -- Of each, where there are two (CR 903.3).
+    entry "then, it deals damage to defending player equal to the number of cards in their hand and you gain 1 life for each card in your hand" $
+      let held who = Quantity.Count (standing (Filter.And [])) {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand who)}
+       in Instructed
+            [ dealing (ObjectRef.InSlot Trigger.thatPlayer) (held (PlayerRef.InSlot Trigger.thatPlayer)),
+              Effect.GainLife (PlayerQuantity.MkPlayerQuantity you (held you))
+            ],
     entry "it deals damage equal to your commander's mana value to each noncommander creature your opponents control" $
       let commander = SlotName.MkSlotName (Text.pack "commander")
        in Instructed
@@ -1141,6 +1154,15 @@ entries =
           line = (Face.typeLine egg) {TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature]}
           sized = egg {Face.typeLine = line, Face.power = Just (Power.MkPower (Quantity.Literal 0)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1))}
        in Instructed [Effect.Create (created (Predefined.card Layout.Normal (sized :| [])))],
+    -- Three modes of Tarkir Charm, each the card it names.
+    entry "bathe in Dragonfire" $
+      Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [dealing (ObjectRef.InSlot (slot "target")) (Quantity.Literal 4)]), Mode.targetSlots = Map.singleton (slot "target") (TargetSlot.required Pool.Creatures Nothing)},
+    entry "hordeling Outburst" $
+      let goblin = Predefined.face CardType.Creature Subtype.Goblin [] []
+          sized = goblin {Face.colorIndicator = Set.singleton Color.Red, Face.power = Just (Power.MkPower (Quantity.Literal 1)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1))}
+       in Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [Effect.Create (created (Predefined.card Layout.Normal (sized :| []))) {Create.quantity = Quantity.Literal 3}]), Mode.targetSlots = Map.empty},
+    entry "sarkhan's Triumph" $
+      Titled Mode.MkMode {Mode.clauses = Seq.singleton (clause [Effect.Search searching {Search.filter = Filter.And [Filter.HasSubtype Subtype.Dragon, Filter.HasCardType CardType.Creature], Search.destination = SearchDestination.RevealThenHand}]), Mode.targetSlots = Map.empty},
     entry "put any of those cards you didn't play into your graveyard" $
       Instructed [moving Zone.Graveyard (ObjectRef.InSlot (slot "exiled")) (Just Zone.Exile) LibraryPlacement.defaultValue],
     entry "put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order" $
@@ -2298,6 +2320,9 @@ openings = offered (\m -> case m of Opens h -> Just h; _ -> Nothing)
 
 events :: Grammar.Grammar Scope.Scope TriggerCondition.TriggerCondition
 events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
+
+titles :: Grammar.Grammar Scope.Scope (Mode.Mode Card.Card (GrantedAbility.GrantedAbility Card.Card))
+titles = offered (\m -> case m of Titled a -> Just a; _ -> Nothing)
 
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =

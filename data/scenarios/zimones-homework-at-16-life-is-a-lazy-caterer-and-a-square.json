@@ -1,10 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PostcombatMain",
     "seats": [
       {
-        "life": 16,
         "battlefield": [
           {
             "card": "Zimone's Homework"
@@ -22,7 +20,6 @@
             "label": "hawk"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -48,10 +45,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 16,
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -77,22 +75,21 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PostcombatMain"
   },
   "description": "16 = 15 + 1 and 4 x 4, and no Fibonacci number",
   "timeline": [
     {
-      "turn": 1,
-      "step": "EndStep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Food Token",
@@ -100,12 +97,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Fractal Token",
@@ -113,43 +110,46 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 5,
           "toughness": 5
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$giant",
           "power": 6,
           "toughness": 6
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$hawk",
           "power": 1,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     }
   ]
 }

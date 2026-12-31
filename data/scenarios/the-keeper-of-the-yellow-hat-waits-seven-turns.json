@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -149,60 +148,58 @@
         ],
         "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "not in the seventh of its controller's turns, but in the eighth",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
           "object": "$k"
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 13,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
           "object": "$k"
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 13
     },
     {
-      "turn": 15,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$k",
           "mana": [
             "$p",
             "$i"
-          ]
+          ],
+          "object": "$k"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
     },
     {
-      "turn": 15,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 15
     },
     {
-      "turn": 15,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 15
     },
     {
-      "turn": 15,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Yellow Hat",
@@ -210,7 +207,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 15
     }
   ]
 }

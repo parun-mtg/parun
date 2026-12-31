@@ -27,6 +27,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -109,6 +110,8 @@ protections =
       from word_ is = Grammar.before word_ (Grammar.partial plural plural (Grammar.listed "and" (again word_ is)))
    in Grammar.choice
         [ -- CR 702.16h.
+          -- Sword of Fire and Ice and War and Peace says "from" once.
+          Grammar.exactly "protection from white, blue, and red" (fmap (\c -> Keyword.Type.Protection (Protection.MkProtection (Filter.HasColor c) Nothing)) [Color.White, Color.Blue, Color.Red]),
           Grammar.exactly "protection from each color" Keyword.fromEachColor,
           from "protection " Keyword.isProtection,
           from "hexproof " isHexproofFrom

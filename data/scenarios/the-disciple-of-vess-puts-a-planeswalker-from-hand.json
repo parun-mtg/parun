@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -17,7 +16,6 @@
             "label": "jace"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -43,10 +41,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -72,53 +70,39 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "no Liliana where a card is put",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$disc"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "ChooseOptional": "Exercises"
-      }
-    },
-    {
-      "turn": 1,
+      },
+      "player": "alice",
       "step": "DeclareAttackers",
-      "player": "alice",
-      "check": {
-        "Count": {
-          "card": "Jace Beleren",
-          "count": 1,
-          "player": "alice",
-          "zone": "Battlefield"
-        }
-      }
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Jace Beleren",
@@ -126,7 +110,23 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Jace Beleren",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

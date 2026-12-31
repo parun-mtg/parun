@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "Untap",
     "seats": [
       {
         "battlefield": [
@@ -23,7 +22,6 @@
             "card": "River Boa"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -49,7 +47,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -57,7 +56,6 @@
             "card": "Hill Giant"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -83,22 +81,21 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "Untap"
   },
   "description": "CR 603.12: the fifth Serpent is the token just made",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseModes",
@@ -106,57 +103,60 @@
             1
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
+      },
+      "player": "alice",
       "step": "Upkeep",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Cobra Coil",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$king",
           "power": 6,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$g",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": []
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     }
   ]
 }

@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -16,7 +15,6 @@
             "label": "gm"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -42,10 +40,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -71,16 +69,15 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 113.6b: neither controlled nor a commander",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Subtypes": {
           "object": "$bear",
@@ -88,7 +85,10 @@
             "Bear"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

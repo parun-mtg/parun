@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
     "seats": [
       {
         "hand": [
@@ -34,8 +33,6 @@
             "label": "giant"
           }
         ],
-        "manaPool": "RCCC",
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -61,54 +58,54 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "RCCC",
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "cards revealed until one of the spell's mana value, cast for nothing, and the rest shuffled in",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$giant"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "player": "alice",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
           "object": "$av"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -118,18 +115,18 @@
             "Craw Wurm"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Giant Spider",
@@ -137,12 +134,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
@@ -150,7 +147,10 @@
           "player": "bob",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

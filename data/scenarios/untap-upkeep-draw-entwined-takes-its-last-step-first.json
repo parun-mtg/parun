@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -49,7 +48,6 @@
         "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -75,62 +73,61 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
+    "step": "PrecombatMain",
     "turn": 3
   },
   "description": "CR 500.8: the most recently added phase comes first, so the draw is before the untapping",
   "timeline": [
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseEntwine",
           "with": "Entwines"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$u",
           "mana": [
             "$i1",
             "$i2",
             "$i3",
             "$i4",
             "$i5"
-          ]
+          ],
+          "object": "$u"
         }
-      }
-    },
-    {
-      "turn": 3,
+      },
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DrawStep",
+      "do": "Pass",
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$i1",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DrawStep",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Swamp",
@@ -138,34 +135,34 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$i1",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$i1",
           "tapped": false
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Swamp",
@@ -173,7 +170,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 3
     }
   ]
 }

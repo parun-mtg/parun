@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "hand": [
@@ -10,8 +9,6 @@
             "label": "w"
           }
         ],
-        "manaPool": "B",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -37,7 +34,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "B",
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -46,7 +45,6 @@
             "label": "giant"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -72,15 +70,15 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 601.3: its caster controls none",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -89,12 +87,11 @@
             "$giant"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
@@ -102,7 +99,10 @@
           "player": "bob",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

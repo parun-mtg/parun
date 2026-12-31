@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -16,8 +15,6 @@
             "label": "o"
           }
         ],
-        "manaPool": "CCCG",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -43,7 +40,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "CCCG",
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -54,7 +53,6 @@
             "card": "Woodland Changeling"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -80,32 +78,31 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "every type among creatures but a changeling's",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$o"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Ooze Army Token",
@@ -113,19 +110,22 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "Ooze Army Token",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

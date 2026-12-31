@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -30,7 +29,6 @@
             "label": "term"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -56,10 +54,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -85,61 +83,60 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "a blue, black and red spell from hand, free, for one creature that dealt damage",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bear",
           "$hawk"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChoosePermanent",
           "with": "$bear"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "OfferedCast",
           "with": "Exercises"
         }
-      }
-    },
-    {
-      "turn": 1,
+      },
+      "player": "alice",
       "step": "CombatDamage",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
+      "do": "Pass",
       "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Nicol Bolas, Planeswalker",
@@ -147,12 +144,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -160,7 +157,10 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     }
   ]
 }

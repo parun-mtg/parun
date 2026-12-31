@@ -97,6 +97,18 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "is": [],
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": "Pass"
     },
     {

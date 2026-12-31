@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -22,7 +21,6 @@
             "label": "goblin"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -48,10 +46,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -77,62 +75,61 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "a 0/0 black land creature with menace and a counter, pumped once",
   "timeline": [
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$sw",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$sw",
+          "count": 1,
           "keyword": {
             "type": "Menace"
           },
-          "count": 1
+          "object": "$sw"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Colors",
           "is": [
             "Black"
           ],
-          "object": "$sw"
+          "object": "$sw",
+          "of": "Colors"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Types": {
           "object": "$sw",
@@ -141,43 +138,46 @@
             "Creature"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$goblin",
           "power": 3,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$sw",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }

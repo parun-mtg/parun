@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -21,8 +20,6 @@
             "label": "w"
           }
         ],
-        "manaPool": "B",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -48,7 +45,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "B",
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -57,7 +56,6 @@
             "label": "giant"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -83,16 +81,15 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "the destroyed creature's controller creates the token and chooses its host",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$w",
@@ -100,56 +97,59 @@
             "$giant"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChoosePermanent",
           "with": "$bear"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "AttachedTo",
           "is": "$bear",
-          "object": "Arrest"
+          "object": "Arrest",
+          "of": "AttachedTo"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Controller",
           "is": "bob",
-          "object": "Arrest"
+          "object": "Arrest",
+          "of": "Controller"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

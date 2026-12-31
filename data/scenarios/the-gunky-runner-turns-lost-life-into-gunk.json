@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -15,8 +14,6 @@
             "label": "bolt"
           }
         ],
-        "manaPool": "R",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -42,7 +39,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "R",
+        "name": "alice"
       },
       {
         "library": [
@@ -52,14 +51,12 @@
         ],
         "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "as many Gunk cards as life lost, for the player who lost it",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$bolt",
@@ -67,24 +64,24 @@
             "$bob"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -95,12 +92,12 @@
             "Swamp"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Gunk",
@@ -108,7 +105,10 @@
           "player": "bob",
           "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

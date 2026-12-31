@@ -1,9 +1,14 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
         "hand": [
           {
             "card": "The Misty Stepper",
@@ -14,14 +19,6 @@
             "label": "wall"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Hill Giant",
-            "label": "giant"
-          }
-        ],
-        "manaPool": "UUUUU",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -47,7 +44,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UUUUU",
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -55,7 +54,6 @@
             "card": "Grizzly Bears"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -81,122 +79,124 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 707.9: another creature's copy but for its name, that can't be blocked and gives its controller's spells split second",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseCopyTarget",
           "with": "$giant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$ms"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Names": {
-          "object": "The Misty Stepper",
           "names": [
             "The Misty Stepper"
-          ]
+          ],
+          "object": "The Misty Stepper"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "The Misty Stepper",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$wall"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "Ornithopter",
+          "count": 1,
           "keyword": {
             "type": "SplitSecond"
           },
-          "count": 1
+          "object": "Ornithopter"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "DeclareAttackers",
-      "player": "bob",
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Attack": []
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
     },
     {
-      "turn": 3,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "The Misty Stepper"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 17
+          "life": 17,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
     }
   ]
 }

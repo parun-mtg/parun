@@ -31,16 +31,16 @@
             "value": {
               "destinations": [
                 {
-                  "zone": "Graveyard"
+                  "zone": "Library"
                 },
                 {
                   "zone": "Hand"
                 },
                 {
-                  "zone": "Exile"
+                  "zone": "Graveyard"
                 },
                 {
-                  "zone": "Library"
+                  "zone": "Exile"
                 }
               ]
             }
@@ -134,9 +134,6 @@
           "condition": {
             "type": "LeavesZone",
             "value": {
-              "card": {
-                "type": "Self"
-              },
               "from": "Graveyard",
               "whose": "You"
             }

@@ -1,23 +1,20 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "hand": [
-          {
-            "card": "The Radioactive Gravymaker",
-            "label": "g"
-          }
-        ],
-        "manaPool": "BGCC",
         "battlefield": [
           {
             "card": "Mogg Fanatic",
             "label": "fan"
           }
         ],
-        "name": "alice",
+        "hand": [
+          {
+            "card": "The Radioactive Gravymaker",
+            "label": "g"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -43,7 +40,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "BGCC",
+        "name": "alice"
       },
       {
         "battlefield": [
@@ -52,7 +51,6 @@
             "label": "bear"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -78,32 +76,31 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "proliferated once, two rad counters as the permanent dies",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$g"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "ChooseTargets": {
           "target#player0": [],
@@ -111,18 +108,18 @@
             "$bear"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseProliferate",
@@ -133,12 +130,12 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
           "object": "$fan",
@@ -146,31 +143,34 @@
             "$bear"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PlayerCounters": {
-          "player": "bob",
+          "count": 2,
           "kind": "Rad",
-          "count": 2
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

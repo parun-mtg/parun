@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -37,7 +36,6 @@
         "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -63,40 +61,39 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
+    "step": "PrecombatMain",
     "turn": 3
   },
   "description": "CR 500.10: a draw step after this phase, and no untapping",
   "timeline": [
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$u",
           "mana": [
             "$i1",
             "$i2"
           ],
           "modes": [
             2
-          ]
+          ],
+          "object": "$u"
         }
-      }
-    },
-    {
-      "turn": 3,
+      },
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PostcombatMain",
+      "do": "Pass",
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -104,18 +101,21 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$i1",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 3
     }
   ]
 }

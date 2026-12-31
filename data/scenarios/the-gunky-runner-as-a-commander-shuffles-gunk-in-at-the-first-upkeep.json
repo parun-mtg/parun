@@ -1,17 +1,15 @@
 {
   "board": {
     "active": "alice",
-    "step": "Untap",
     "seats": [
       {
         "command": [
           {
             "card": "The Gunky Runner",
-            "label": "gun",
-            "commander": true
+            "commander": true,
+            "label": "gun"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -37,7 +35,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
         "library": [
@@ -53,20 +52,18 @@
         ],
         "name": "bob"
       }
-    ]
+    ],
+    "step": "Untap"
   },
   "description": "the first upkeep of the game, from the command zone, and no later one",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -79,25 +76,12 @@
             "Swamp#3"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "check": {
-        "Count": {
-          "card": "Gunk",
-          "count": 3,
-          "player": "bob",
-          "zone": "Library"
-        }
-      }
-    },
-    {
-      "turn": 2,
       "step": "Upkeep",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Gunk",
@@ -105,12 +89,25 @@
           "player": "bob",
           "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Gunk",
+          "count": 3,
+          "player": "bob",
+          "zone": "Library"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
       "check": {
         "Count": {
           "card": "Gunk",
@@ -118,7 +115,10 @@
           "player": "alice",
           "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

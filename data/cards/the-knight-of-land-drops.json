@@ -7,6 +7,9 @@
           "value": {
             "subtypes": [
               "Knight"
+            ],
+            "supertypes": [
+              "Legendary"
             ]
           }
         }

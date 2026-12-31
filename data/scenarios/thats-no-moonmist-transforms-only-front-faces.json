@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -11,8 +10,8 @@
           },
           {
             "card": "Cyclonus, the Saboteur",
-            "label": "cyc",
-            "face": "Cyclonus, Cybertronian Fighter"
+            "face": "Cyclonus, Cybertronian Fighter",
+            "label": "cyc"
           },
           {
             "card": "Grizzly Bears",
@@ -31,8 +30,6 @@
             "label": "mist"
           }
         ],
-        "manaPool": "GG",
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -58,10 +55,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "GG",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -87,75 +85,77 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 701.27: a permanent already on its back face stays, and a creature that is no Phyrexian deals no combat damage",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$mist"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Names": {
-          "object": "$comp",
           "names": [
             "Spires of Orazca"
-          ]
+          ],
+          "object": "$comp"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Names": {
-          "object": "$cyc",
           "names": [
             "Cyclonus, Cybertronian Fighter"
-          ]
+          ],
+          "object": "$cyc"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bear",
           "$phy"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 18
+          "life": 18,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

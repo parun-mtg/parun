@@ -1,19 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "hand": [
-          {
-            "card": "The Marvelous Scientist",
-            "label": "sci"
-          },
-          {
-            "card": "Hill Giant",
-            "label": "gob"
-          }
-        ],
         "battlefield": [
           {
             "card": "Island",
@@ -48,7 +37,16 @@
             "label": "m5"
           }
         ],
-        "name": "alice",
+        "hand": [
+          {
+            "card": "The Marvelous Scientist",
+            "label": "sci"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "gob"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -74,10 +72,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -103,91 +101,93 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "base power and toughness become the creature spell's mana value until end of turn",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$sci",
           "mana": [
             "$a",
             "$b",
             "$x",
             null
-          ]
+          ],
+          "object": "$sci"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "cosplay"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$gob",
           "mana": [
             "$m1",
             "$m2",
             "$m3",
             "$m4",
             null
-          ]
+          ],
+          "object": "$gob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "The Marvelous Scientist",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "The Marvelous Scientist",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }

@@ -57,12 +57,7 @@
           "value": {
             "type": "Stated",
             "value": {
-              "mana": [
-                {
-                  "type": "Generic",
-                  "value": 0
-                }
-              ]
+              "mana": []
             }
           }
         }

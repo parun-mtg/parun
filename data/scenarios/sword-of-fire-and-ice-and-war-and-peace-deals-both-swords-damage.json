@@ -1,7 +1,6 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
         "battlefield": [
@@ -11,9 +10,9 @@
             "ready": true
           },
           {
+            "attached": "bear",
             "card": "Sword of Fire and Ice and War and Peace",
-            "label": "sw",
-            "attached": "bear"
+            "label": "sw"
           }
         ],
         "hand": [
@@ -24,7 +23,6 @@
             "card": "Island"
           }
         ],
-        "name": "alice",
         "library": [
           {
             "card": "Island"
@@ -50,7 +48,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
         "hand": [
@@ -64,7 +63,6 @@
             "card": "Forest"
           }
         ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -90,66 +88,65 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "the hand is counted after the card is drawn",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bear"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "ChooseTargets": {
           "target": [
             "$bob"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 9
+          "life": 9,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 23
+          "life": 23,
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -157,7 +154,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     }
   ]
 }

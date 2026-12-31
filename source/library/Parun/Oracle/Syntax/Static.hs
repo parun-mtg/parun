@@ -1918,6 +1918,8 @@ entering quotation =
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
+                  -- As older text says it (The Forgotten Place).
+                  always (Scope.rarely (Grammar.exactly "the battlefield tapped" tapped)),
                   always ordered,
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),
                   failing (Grammar.before "tapped" Condition.unless),
