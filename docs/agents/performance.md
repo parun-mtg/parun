@@ -29,6 +29,18 @@ the incidents behind them are in git history.
   `parun +RTS --info` prints what the binary was linked with, and `+RTS -s`
   says how much of a run is collection.
 
+- The web client's module ignores `-with-rtsopts` (`-no-hs-main`); its RTS
+  reads its options from the WASI arguments, `collecting` in
+  `source/web/engine.js`. `-S` there logs the live bytes after each collection
+  to the console, and `-hT -i0 -A32m -po/data/parun` writes a heap census by
+  constructor into the mounted directory, no profiling build needed: diff two
+  samples to name what is kept. `script/build-web.sh` outside the wasm shell
+  wants `BROWSER_WASI_SHIM` (`flake.nix`).
+
+- A field or `IORef` updated at every prompt and read only as a game ends holds
+  every state between, unless it is strict down to what it takes from the state
+  (`Parun.Extra.Eq.whole`).
+
 - A walk over card data called from the test layer, which is `-O0`, pays for
   every dictionary it is passed. Give it a monomorphic entry point in the
   optimized module (`Children.listFaceChildren`) and check it is faster: GHC
