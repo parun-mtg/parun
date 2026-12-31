@@ -7224,12 +7224,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
         -- one at a time, a repeated proliferate, and Kaboom!'s reveals; and
         -- Sword-Point Diplomacy's per-card offer (2017-09-29);
-        -- and a quality chosen anew for each member, the source holding one.
+        -- a quality chosen anew for each member, the source holding one; and Get
+        -- a Life's exchanges, each of the life total the last one left.
         inSequence loop effect =
           sequentialAction loop effect || case effect of
             Effect.PayAny {} -> True
             Effect.ChooseQuality {} -> True
             Effect.CopyStackObject {} -> True
+            Effect.ExchangeLifeTotals {} -> True
             Effect.Proliferate {} -> True
             Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
             _ -> Maybe.isJust (ForEach.payGate loop)
