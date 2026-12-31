@@ -1,0 +1,188 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket2"
+            ],
+            "label": "a"
+          },
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket3"
+            ],
+            "label": "b"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Midlife Upgrade",
+            "label": "s"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WCCC",
+        "name": "alice",
+        "sideDecks": [
+          {
+            "key": "Contraption",
+            "value": [
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2b: X is announced, that many Contraptions are sacrificed, and X plus one are assembled",
+  "final": [],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$s",
+          "x": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Arms Depot",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket3"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Arms Depot",
+          "count": 3,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

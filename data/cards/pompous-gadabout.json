@@ -14,8 +14,15 @@
             "blockers": {
               "type": "Not",
               "value": {
-                "type": "NameWordsAtLeast",
-                "value": 1
+                "type": "Measures",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measure": "NameWords",
+                  "operand": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
               }
             }
           }

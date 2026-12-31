@@ -294,15 +294,19 @@ fighter board gs oid =
 
 -- | The damage a creature deals over a combat, CR 702.4b's two steps counted.
 dealt :: Fighter -> Integer
-dealt x = if has x Keyword.DoubleStrike then 2 * strikes x else strikes x
+dealt x
+  | has x Keyword.TripleStrike = 3 * strikes x
+  | has x Keyword.DoubleStrike = 2 * strikes x
+  | otherwise = strikes x
 
 -- | Which of two creatures fighting die, CR 702.7b's first strike read.
 bout :: Fighter -> Fighter -> (Bool, Bool)
 bout one two =
-  let early x = has x Keyword.FirstStrike || has x Keyword.DoubleStrike
+  let early x = Foldable.any (has x) [Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.TripleStrike]
+      late x = has x Keyword.LastStrike && not (early x)
       -- CR 702.12b: an indestructible creature is not destroyed.
       slays damage x y = not (has y Keyword.Indestructible) && damage > 0 && (damage >= endures y || has x Keyword.Deathtouch)
-      first x y = early x && not (early y) && slays (strikes x) x y
+      first x y = ((early x && not (early y)) || (late y && not (late x))) && slays (strikes x) x y
    in (slays (dealt two) two one && not (first one two), slays (dealt one) one two && not (first two one))
 
 -- | Whether CR 509.1b's evasion abilities let `blocker` block `attacker`.
@@ -485,7 +489,7 @@ worth :: PC.ProjectedCharacteristics -> Integer
 worth pc =
   let is cardType = Set.member cardType (PC.cardTypes pc)
       stat x = max 0 (Maybe.fromMaybe 0 x)
-      keywords = Natural.length (filter (\keyword -> Map.member keyword (PC.keywords pc)) [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Lifelink, Keyword.Trample, Keyword.Vigilance, Keyword.Indestructible, Keyword.Hexproof Nothing])
+      keywords = Natural.length (filter (\keyword -> Map.member keyword (PC.keywords pc)) [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.TripleStrike, Keyword.Deathtouch, Keyword.Lifelink, Keyword.Trample, Keyword.Vigilance, Keyword.Indestructible, Keyword.Hexproof Nothing])
    in Maybe.fromMaybe 0 (PC.manaValue pc)
         + (if is CardType.Creature then 2 * stat (PC.power pc) + stat (PC.toughness pc) + 2 * toInteger keywords else 0)
         + (if is CardType.Land then 6 else 0)

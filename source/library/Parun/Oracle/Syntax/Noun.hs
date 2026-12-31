@@ -697,7 +697,7 @@ qualifiers kind number =
       -- CR 607.2d.
       alike_ = having (Set.member Scope.Parity) (Grammar.choice (fmap (\(w, m) -> Grammar.exactly (w <> " of the chosen quality") (Filter.MeasureParity m ParityOperand.ChosenParity)) [("mana value", Measure.ManaValue), ("power", Measure.Power)]))
       alike_, parity, adventurous, storied :: Grammar.Grammar Scope.Scope Conjunct
-      parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
+      parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)] <> fmap (\(w, p) -> Grammar.exactly (w <> " number of words in its name") (Filter.MeasureParity Measure.NameWords (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
       -- What is attached to it.
       worn =
         let aura = Filter.HasSubtype Subtype.Aura

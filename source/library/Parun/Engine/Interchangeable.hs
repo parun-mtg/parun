@@ -678,7 +678,7 @@ layersOf pcs gs oid obj =
 -- Positional, so a new Combat field is an arity error here.
 combatNames :: ObjectId.ObjectId -> Combat.Combat -> Bool
 combatNames oid combat = case combat of
-  Combat.MkCombat attackers blockers struckFirst joinedUnder attackedUnder attackedControlledBy attackedProtectedBy attacked declaredAttacked declaredAttackedBy declaredAttackedThisStep declaredAttackers declaredBlockers hadToAttack _blockersDeclared attackingNothing blockingNothing removedDefending _defenders _barred bands pileBlocks blockedBy ->
+  Combat.MkCombat attackers blockers struckFirst _struckRegular joinedUnder attackedUnder attackedControlledBy attackedProtectedBy attacked declaredAttacked declaredAttackedBy declaredAttackedThisStep declaredAttackers declaredBlockers hadToAttack _blockersDeclared attackingNothing blockingNothing removedDefending _defenders _barred bands pileBlocks blockedBy ->
     Map.member oid attackers
       || Foldable.any (attackTargetNames oid) (Map.elems attackers)
       || Map.member oid blockers

@@ -54,6 +54,7 @@ taken amount =
       tossed count = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = winsSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       rolled n = RollDie.MkRollDie {RollDie.sides = Integer.toNaturalSaturating n, RollDie.count = RollDie.defaultCount, RollDie.keep = Nothing, RollDie.modifier = Nothing, RollDie.reading = RollDie.defaultReading, RollDie.slot = resultSlot, RollDie.other = Nothing, RollDie.roller = RollDie.defaultRoller, RollDie.extreme = Nothing, RollDie.store = Nothing}
       chosen n = (rolled n) {RollDie.count = Quantity.Literal 2, RollDie.reading = DiceReading.ChooseOne, RollDie.other = Just otherSlot}
+      pair n = (rolled n) {RollDie.count = Quantity.Literal 2, RollDie.reading = DiceReading.Both, RollDie.other = Just otherSlot}
       highest n = (rolled n) {RollDie.count = Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.IsAttackedBy (Filter.And [])) Aggregation.Members), RollDie.keep = Just 1}
       sides e = case e of
         Effect.RollDie r -> Just (toInteger (RollDie.sides r))
@@ -65,7 +66,7 @@ taken amount =
         Effect.FlipCoin f -> s {Scope.chance = Just ((if FlipCoin.count f == FlipCoin.defaultCount then Scope.Coin else Scope.Coins) (FlipCoin.slot f))}
         Effect.RollDie r -> case RollDie.other r of
           Nothing -> s {Scope.chance = Just (Scope.Die (RollDie.slot r)), Scope.much = Just (Quantity.InSlot (RollDie.slot r))}
-          Just other -> s {Scope.chance = Just (Scope.Dice (RollDie.slot r) other)}
+          Just other -> s {Scope.chance = Just ((if RollDie.reading r == DiceReading.Both then Scope.Pair else Scope.Dice) (RollDie.slot r) other)}
         _ -> s
    in Reference.noting fallen $
         Grammar.choice
@@ -84,7 +85,8 @@ taken amount =
               (Grammar.mentioning " and add " (Grammar.before "roll a " (Grammar.both sided (Grammar.before " and add " amount)))),
             -- CR 706.6.
             Grammar.embed (Effect.RollDie . highest) sides (Grammar.before "roll a " (Grammar.after sided " for each player being attacked and ignore all but the highest roll")),
-            Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result"))
+            Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result")),
+            Grammar.embed (Effect.RollDie . pair) sides (Grammar.before "roll two " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided dice"))
           ]
 
 -- | A grammar for what may be asked of how chance came out.
@@ -115,6 +117,20 @@ outcome =
           ]
         Scope.Coins _ -> []
         Scope.Dice _ _ -> []
+        Scope.Pair _ _ -> []
+   in over asked
+
+-- | "A 5 or higher", "a 3 or lower", "a 1", after "on" (CR 706.2).
+landing :: Grammar Condition.Condition
+landing =
+  let asked chance = case chance of
+        Scope.Die slot ->
+          [ one slot Comparison.AtLeast (Grammar.after Grammar.digits " or higher"),
+            one slot Comparison.AtMost (Grammar.after Grammar.digits " or lower"),
+            one slot Comparison.Exactly Grammar.digits
+          ]
+        _ -> []
+      one slot comparison g = Grammar.embed (compares slot comparison) (\c -> case c of Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal n)) -> Just n; _ -> Nothing) (Grammar.before "a " g)
    in over asked
 
 -- | "The result": a number rolled (CR 706.2).
@@ -123,6 +139,14 @@ result =
   let asked chance = case chance of
         Scope.Die slot -> [Grammar.exactly "the result" (Quantity.InSlot slot)]
         Scope.Dice slot other -> [Grammar.exactly "that result" (Quantity.InSlot slot), Grammar.exactly "the other result" (Quantity.InSlot other)]
+        _ -> []
+   in over asked
+
+-- | "Those results", of two dice rolled together (CR 706.4).
+results :: Grammar (Quantity.Quantity, Quantity.Quantity)
+results =
+  let asked chance = case chance of
+        Scope.Pair slot other -> [Grammar.exactly "those results" (Quantity.InSlot slot, Quantity.InSlot other)]
         _ -> []
    in over asked
 

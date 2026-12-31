@@ -21,6 +21,8 @@ data Combat = MkCombat
     -- keyword. Damage.dealCombatDamage reads it for the exclusion and double
     -- strike live.
     struckFirst :: Maybe (Set.Set ObjectId.ObjectId),
+    -- | Whether the regular combat damage step has been, so that the next is last strike's (Unstable).
+    struckRegular :: Bool,
     -- | CR 506.4: who controlled each attacker and blocker as it joined combat, by creature.
     --
     -- Stored: control is derived (layer 2), and nothing else remembers the
