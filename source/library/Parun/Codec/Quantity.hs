@@ -109,6 +109,7 @@ codec =
       Arm.payload "Measure" Measure.codec Quantity.Measure (\x -> case x of Quantity.Measure y -> Just y; _ -> Nothing),
       Arm.nullary "Intensity" Quantity.Intensity,
       Arm.payload "ManaSymbolCount" ManaSymbolKind.codec Quantity.ManaSymbolCount (\x -> case x of Quantity.ManaSymbolCount y -> Just y; _ -> Nothing),
+      Arm.nullary "GenericMana" Quantity.GenericMana,
       Arm.payload "InSlot" SlotName.codec Quantity.InSlot (\x -> case x of Quantity.InSlot y -> Just y; _ -> Nothing),
       Arm.payload "Share" SlotName.codec Quantity.Share (\x -> case x of Quantity.Share y -> Just y; _ -> Nothing),
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
@@ -435,6 +436,7 @@ tagOf x = case x of
   Quantity.Measure {} -> "Measure"
   Quantity.Intensity {} -> "Intensity"
   Quantity.ManaSymbolCount {} -> "ManaSymbolCount"
+  Quantity.GenericMana -> "GenericMana"
   Quantity.InSlot {} -> "InSlot"
   Quantity.Share {} -> "Share"
   Quantity.WasBound {} -> "WasBound"

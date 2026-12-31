@@ -1,0 +1,148 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": []
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "GainLife",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Attacks",
+              "value": {
+                "type": "Attacker",
+                "value": {}
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Tap",
+                          "value": {
+                            "ref": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "Opponent"
+                                    }
+                                  },
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "Measures",
+                                        "value": {
+                                          "comparison": "Exactly",
+                                          "measure": "Power",
+                                          "operand": {
+                                            "type": "OfSource",
+                                            "value": "Power"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "Measures",
+                                        "value": {
+                                          "comparison": "Exactly",
+                                          "measure": "Toughness",
+                                          "operand": {
+                                            "type": "OfSource",
+                                            "value": "Toughness"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 4
+    }
+  ],
+  "art": 3,
+  "name": "Unhinged Beast Hunt",
+  "names": [
+    "Unhinged",
+    "Beast",
+    "Hunt"
+  ],
+  "number": 39,
+  "oracleText": "{TK}{TK} — {T}: You gain 1 life.\n{TK}{TK}{TK}{TK} — Whenever this creature attacks, tap each creature an opponent controls with the same power and/or same toughness as this creature.\n{TK}{TK} — 4/1\n{TK}{TK}{TK} — 2/6",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 2,
+      "toughness": 1
+    },
+    {
+      "power": 2,
+      "tickets": 3,
+      "toughness": 6
+    }
+  ]
+}

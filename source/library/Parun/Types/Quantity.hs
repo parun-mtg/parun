@@ -81,6 +81,8 @@ data Quantity
     Intensity
   | -- | CR 107.4 / 202.1: how many symbols of that kind the object's mana cost holds.
     ManaSymbolCount ManaSymbolKind.ManaSymbolKind
+  | -- | CR 107.4b: how much generic mana the object's mana cost holds, an announced X counting.
+    GenericMana
   | -- | A number this resolution bound at that slot, or CR 601.2b's X; Nothing when it holds none.
     InSlot SlotName.SlotName
   | -- | CR 601.2d / 608.2d: the recipient's part of that slot's division; Nothing if given none.

@@ -1,0 +1,168 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Attacks",
+              "value": {
+                "type": "Attacker",
+                "value": {}
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Create",
+                          "value": {
+                            "card": {
+                              "faces": [
+                                {
+                                  "activatedAbilities": [
+                                    {
+                                      "cost": {
+                                        "components": [
+                                          {
+                                            "type": "TapThis"
+                                          },
+                                          {
+                                            "type": "SacrificeThis"
+                                          }
+                                        ],
+                                        "mana": []
+                                      },
+                                      "modal": {
+                                        "modes": [
+                                          {
+                                            "clauses": [
+                                              {
+                                                "effects": [
+                                                  {
+                                                    "type": "AddMana",
+                                                    "value": {
+                                                      "production": {
+                                                        "type": "AnyColor"
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "name": "Treasure Token",
+                                  "typeLine": {
+                                    "subtypes": [
+                                      "Treasure"
+                                    ],
+                                    "types": [
+                                      "Artifact"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 3
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "modification": {
+                              "type": "GainKeyword",
+                              "value": {
+                                "type": "Flying"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 5
+    }
+  ],
+  "art": 3,
+  "name": "Sassy Gremlin Blood",
+  "names": [
+    "Sassy",
+    "Gremlin",
+    "Blood"
+  ],
+  "number": 34,
+  "oracleText": "{TK}{TK} — Whenever this creature attacks, create a Treasure token.\n{TK}{TK}{TK}{TK}{TK} — {3}: Target creature gains flying until end of turn.\n{TK}{TK} — 3/2\n{TK}{TK}{TK}{TK}{TK}{TK} — 10/10",
+  "powerToughness": [
+    {
+      "power": 3,
+      "tickets": 2,
+      "toughness": 2
+    },
+    {
+      "power": 10,
+      "tickets": 6,
+      "toughness": 10
+    }
+  ]
+}

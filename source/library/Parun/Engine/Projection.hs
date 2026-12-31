@@ -5664,6 +5664,7 @@ quantityReads q = case q of
   Quantity.Type.Intensity -> Set.empty
   -- CR 707.2: a mana cost is copiable, ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
+  Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
   Quantity.Type.StationMeasure -> Set.singleton PowerA
   -- controllerGrants is declared as Keywords (GrantsController's write).
