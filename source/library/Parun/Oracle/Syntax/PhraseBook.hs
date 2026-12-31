@@ -1837,11 +1837,6 @@ entries =
       Told
         [ (clause [Effect.PutCounters (PutCounters.MkPutCounters {PutCounters.kind = CounterKind.MinusOneMinusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")], Filter.IsInZone Zone.Battlefield]), PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []})]) {Clause.condition = Just (least 1 (Quantity.BoundCount (slot "chosen")))}
         ],
-    entry "puts a creature card of their choice from their graveyard onto the battlefield under your control" $
-      Does
-        (PlayerRef.InSlot (slot "target"))
-        [ moving Zone.Battlefield (buried (Chooser.BoundInSlot (slot "target")) (ZoneScope.InSlot (slot "target")) HowMany.one (Filter.HasCardType CardType.Creature)) Nothing LibraryPlacement.defaultValue
-        ],
     after [slot "chosen"] "return the other to its owner's hand" $
       Told
         [ (clause [moving Zone.Hand (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [Filter.IsBound (slot "target"), Filter.IsBound (slot "target2")], Filter.IsInZone Zone.Battlefield])) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (least 1 (Quantity.BoundCount (slot "chosen")))}

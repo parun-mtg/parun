@@ -557,7 +557,9 @@ destination number =
         [ Grammar.exactly " onto the battlefield tapped" (Zone.Battlefield, (TapState.Tapped, LibraryPlacement.defaultValue)),
           Grammar.exactly " onto the battlefield" (plainly Zone.Battlefield)
         ]
-   in Grammar.choice (fmap own (mineTo <> battlefield) <> fmap others theirsTo)
+      -- Whoever is told to puts it there, and controls it (CR 110.2a).
+      taken = Grammar.exactly " onto the battlefield under your control" (plainly Zone.Battlefield)
+   in Grammar.choice (fmap own (mineTo <> battlefield) <> fmap others (taken : theirsTo))
 
 -- | How an instruction to take cards is put.
 data Manner
