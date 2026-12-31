@@ -3607,7 +3607,7 @@ conjureHost conjure = case Conjure.destination conjure of
   ConjureDestination.Hand -> Nothing
   ConjureDestination.Library _ -> Nothing
   ConjureDestination.Graveyard -> Nothing
-  ConjureDestination.Exile -> Nothing
+  ConjureDestination.Exile _ -> Nothing
   ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
 
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
