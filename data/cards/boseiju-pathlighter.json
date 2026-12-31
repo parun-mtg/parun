@@ -1,0 +1,138 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Boseiju Pathlighter",
+      "oracleText": "When this creature enters, draft a card from Boseiju Pathlighter's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bonders' Enclave"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Boseiju, Who Endures"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Emergence Zone"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Field of Ruin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Gingerbread Cabin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Hall of Oracles"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Khalni Garden"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Memorial to Unity"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mobilized District"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Radiant Fountain"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Roadside Reliquary"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Scavenger Grounds"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Secluded Courtyard"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thriving Grove"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Treasure Vault"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Rogue"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

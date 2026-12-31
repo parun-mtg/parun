@@ -166,11 +166,24 @@ bare =
         _ -> Nothing
    in Grammar.partial (number . snd) (const Nothing) (Grammar.both whose (Noun.measuredBy " is "))
 
+-- | "You have no other creature cards in hand or if the only other creature cards
+-- in your hand are named ~", which is to say none by another name.
+unmatched :: Grammar Condition.Condition
+unmatched =
+  let kindly = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      held (f, n) = Comparing.compares (Quantity.Count (Count.members Zone.Hand (PlayerRef.Relative PlayerRelation.You) (Noun.conjunction (Noun.conjuncts f <> [Filter.Not Filter.IsSource, Filter.Not (Filter.HasName n)])))) Comparison.Exactly 0
+      match c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)
+          | Just (front, Filter.Not (Filter.HasName name)) <- List.unsnoc (Noun.conjuncts (Count.Type.filter n)) -> Just (Noun.conjunction (List.delete (Filter.Not Filter.IsSource) front), name)
+        _ -> Nothing
+   in Grammar.mentioning " in hand or if the only other " . Grammar.embed held match . Grammar.partial (\(f, (g, n)) -> Monad.guard (f == g) *> Just (f, n)) (\(f, n) -> Just (f, (f, n))) $
+        Grammar.both (Grammar.before "you have no other " (Grammar.after kindly " in hand or if the only other ")) (Grammar.both (Grammar.after kindly " in your hand are named ") Reference.cardName)
+
 -- | Conditions, a status of the source written and read as the two functions
 -- say.
 conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
 conditionOver ofSource sourceStatus =
-  let one = Grammar.rather (Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering]) PhraseBook.conditions
+  let one = Grammar.rather (Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering, unmatched]) PhraseBook.conditions
       -- "If you control a Desert or there is a Desert card in your graveyard".
       more = Grammar.choice [Grammar.exactly "" Nothing, second " or " False, second " or if " False, second " and " True]
       second :: String -> Bool -> Grammar (Maybe (Bool, Condition.Condition))
@@ -770,10 +783,12 @@ ofNamed =
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Scope.OverBound _ slot <- Count.Type.scope n -> Just (slot, Count.Type.filter n)
         Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) comparison _) -> fmap (\(f, _) -> (slot, if comparison == Comparison.Exactly then Filter.Not f else f)) (Foldable.find ((== q) . snd) records)
         _ -> Nothing
-      now slot f = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
+      now slot f = if token f then then_ slot f else Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
       present c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsBound slot : fs@(_ : _)) <- Count.Type.filter n -> Just (slot, Noun.conjunction fs)
-        _ -> Nothing
+        _ -> Monad.mfilter (token . snd) (past c)
+      -- One that has left was no token all the same (CR 603.4).
+      token f = f == Filter.Not Filter.IsToken
       standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that, akin]
       -- Nothing is said to share with itself.
       akin = Grammar.admitting (const (\(slot, f) -> Foldable.notElem (Noun.likenessOf f) [Nothing, Just (Anchor.Bound Nothing slot)])) (Grammar.both (another (Grammar.choice [Reference.pronoun "it", Reference.that])) (Noun.akinAs " shares " " doesn't share "))

@@ -707,6 +707,8 @@ component =
             Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
             Grammar.embed (CostComponent.PayPlayerCounters PlayerCounterKind.Energy) (\c -> case c of CostComponent.PayPlayerCounters PlayerCounterKind.Energy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             discards_ (discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card "")),
+            -- Of whoever has discarded one.
+            Scope.rarely (Grammar.exactly "Discard an additional card" (discarding CardSelection.ByChoice (CostAmount.Fixed 1, Filter.And []))),
             -- CR 201.2b.
             discards_ (apart . discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card " with different names")),
             discards_ (discarding CardSelection.AtRandom) (Grammar.before "Discard " (numbered Noun.Card " at random")),

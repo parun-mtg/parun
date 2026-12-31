@@ -32,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -88,6 +89,7 @@ import qualified Parun.Types.ManifestDread as ManifestDread
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MonarchTarget as MonarchTarget
+import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -425,12 +427,16 @@ performed quotation person who =
       emblem = Grammar.embed (\c -> Effect.CreateEmblem CreateEmblem.MkCreateEmblem {CreateEmblem.card = c, CreateEmblem.player = whose}) (\e -> case e of Effect.CreateEmblem c -> Just (CreateEmblem.card c); _ -> Nothing) (Token.emblem quotation)
    in Grammar.choice
         [ Grammar.only g,
+          if person == Mood.Third then PhraseBook.deeds who else Grammar.choice [],
+          -- CR 106.4.
+          Grammar.only (Grammar.exactly (if person == Mood.Third then "loses all unspent mana" else "lose all unspent mana") (Effect.MoveMana MoveMana.MkMoveMana {MoveMana.from = who, MoveMana.to = Nothing, MoveMana.tally = Nothing})),
           Grammar.before (if person == Mood.Third then "gains control of " else "gain control of ") (Control.seized who),
           Grammar.choice (Monad.guard (person == Mood.Third || person == Mood.Imperative) *> [Hand.wheels who]),
           Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Mood.Third then Pile.turns person who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
           Searching.buries person who,
           Searching.conceals person who,
           Searching.conceded person who,
+          Searching.relinquished person who,
           Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only (Perpetual.boon quotation who))),
@@ -462,6 +468,7 @@ actor e = case e of
   Effect.Create c -> [Create.creator c]
   Effect.CreateCopy c -> [CreateCopy.creator c]
   Effect.CreateEmblem c -> [if CreateEmblem.player c == PlayerRef.Relative PlayerRelation.You then Reference.you else CreateEmblem.player c]
+  Effect.MoveMana m -> [MoveMana.from m]
   Effect.PlayerSacrifices c -> [case PlayerSacrifices.players c of PlayerRef.EachInSlot slot -> PlayerRef.InSlot slot; p -> p]
   Effect.GainPlayerCounters c -> [PlayerCounters.player c]
   Effect.BecomeMonarch c -> case Crowned.player c of
