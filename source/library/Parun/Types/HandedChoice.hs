@@ -11,4 +11,6 @@ data HandedChoice
     Declaration CombatDeclaration.CombatDeclaration
   | -- | CR 701.38a: each vote the player casts (Illusion of Choice).
     Votes
+  | -- | CR 601.2c / 603.3d / 115.7: how many targets the player chooses, and which (Gleemax).
+    Targets
   deriving (Eq, Ord, Show)

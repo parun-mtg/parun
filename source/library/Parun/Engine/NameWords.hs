@@ -50,6 +50,10 @@ alphabet = ['A' .. 'Z']
 letterPosition :: Char -> Maybe Natural.Type.Natural
 letterPosition c = fmap fst (Foldable.find ((== Char.toUpper c) . snd) (zip [1 ..] alphabet))
 
+-- | letterPosition's inverse.
+letterAt :: Natural.Type.Natural -> Maybe Char
+letterAt n = lookup n (zip [1 ..] alphabet)
+
 -- | CR 123.6d: whether the text's first letter, spaces and punctuation
 -- ignored (_____ _____ Rocketship's ruling), is the one at this position.
 beginsWithLetterAt :: Natural.Type.Natural -> Text.Text -> Bool
@@ -60,7 +64,44 @@ beginsWithLetterAt n text = initialLetter text == Just n
 -- Armor's ruling); Nothing where it starts with no letter, a digit or a
 -- symbol, or holds nothing else.
 initialLetter :: Text.Text -> Maybe Natural.Type.Natural
-initialLetter text = Text.find (\c -> not (Char.isSpace c || Char.isPunctuation c)) text >>= letterPosition
+initialLetter text = initial text >>= letterPosition
+
+-- | CR 123.6d: the letter the text starts with, upper case, whatever its
+-- alphabet; as initialLetter otherwise.
+initial :: Text.Text -> Maybe Char
+initial text = fmap Char.toUpper (Text.find (\c -> not (Char.isSpace c || Char.isPunctuation c)) text >>= \c -> if Char.isLetter c then Just c else Nothing)
+
+-- | The complete words of a name, upper case, without the punctuation around
+-- them: docs/decisions/when-two-names-share-a-complete-word.md.
+completeWords :: CardName.CardName -> Set.Set Text.Text
+completeWords = Set.fromList . filter (not . Text.null) . fmap (Text.toUpper . Text.dropAround (not . Char.isAlphaNum)) . wordsOf
+
+-- | The different letters of the English alphabet a name holds, upper case:
+-- docs/decisions/which-letters-now-i-know-my-abcs-finds.md.
+englishLetters :: CardName.CardName -> Set.Set Char
+englishLetters = Set.intersection (Set.fromList alphabet) . Set.fromList . Text.unpack . Text.toUpper . CardName.unwrap
+
+-- | A name's place in alphabetical order, as a number that keeps the order:
+-- docs/decisions/how-names-are-put-in-alphabetical-order.md.
+alphabeticalPlace :: CardName.CardName -> Integer
+alphabeticalPlace name =
+  let ranked = " 0123456789" <> alphabet
+      base = toInteger (Foldable.length ranked) + 1
+      rank :: Char -> Integer
+      rank c = maybe 0 fst (Foldable.find ((== c) . snd) (zip [1 ..] ranked))
+      plain = Text.filter ((> 0) . rank) (Text.map (unaccented . Char.toUpper) (CardName.unwrap name))
+      spelled :: [Integer]
+      spelled = fmap rank (Text.unpack (Text.unwords (Text.words plain)))
+   in Foldable.foldl' (\acc digit -> acc * base + digit) 0 (take longestName (spelled <> repeat 0))
+
+-- | How many characters of a name alphabeticalPlace reads; the longest name
+-- printed has 141.
+longestName :: Int
+longestName = 160
+
+-- | An upper-case letter without its accent, for the letters printed names use.
+unaccented :: Char -> Char
+unaccented c = maybe c snd (Foldable.find (Foldable.elem c . fst) [("ÀÁÂÃÄ" :: String, 'A'), ("ÈÉÊË", 'E'), ("ÌÍÎÏ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖŌ", 'O'), ("ÙÚÛÜ", 'U')])
 
 -- | CR 123.6d: how many letters the text holds, either case; a space,
 -- hyphen or apostrophe is none.

@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -96,6 +97,7 @@ import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
@@ -354,7 +356,7 @@ dying timed =
       dies = Grammar.choice [Grammar.after (Grammar.choice [creature, Grammar.exactly ("a creature dealt damage by " <> Reference.self <> " this turn") harmed, itself, bound [battlefield] (Grammar.admitting (const (/= Target.selfSlot)) (Grammar.choice [Reference.that, Reference.thatTitled, Reference.pronoun "it"])), Grammar.exactly "a creature dealt damage this way" (Filter.And [Filter.IsBound damagedSlot, creatureCard, battlefield]), Grammar.exactly "a permanent dealt damage this way" (Filter.And [Filter.IsBound damagedSlot, battlefield])]) " would die"]
       yard = Grammar.choice [Grammar.exactly "a" PlayerRelation.AnyPlayer, Grammar.exactly "your" PlayerRelation.You, Grammar.exactly "an opponent's" PlayerRelation.Opponent]
       cards :: Grammar Noun.Conjunct
-      cards = Grammar.choice [Grammar.exactly "a card or token" (Filter.Or [Filter.IsCard, Filter.IsToken]), Grammar.exactly "a card" Filter.IsCard, Grammar.partial (\f -> Monad.guard (f /= Filter.And []) *> Just (Filter.And (Filter.IsCard : Noun.conjuncts f))) (\f -> case f of Filter.And (Filter.IsCard : fs) -> Just (Noun.conjunction fs); _ -> Nothing) (Cost.articled Noun.Card)]
+      cards = Grammar.choice [Grammar.exactly "a card you didn't control" (Filter.And [Filter.IsCard, Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))]), Grammar.exactly "a card or token" (Filter.Or [Filter.IsCard, Filter.IsToken]), Grammar.exactly "a card" Filter.IsCard, Grammar.partial (\f -> Monad.guard (f /= Filter.And []) *> Just (Filter.And (Filter.IsCard : Noun.conjuncts f))) (\f -> case f of Filter.And (Filter.IsCard : fs) -> Just (Noun.conjunction fs); _ -> Nothing) (Cost.articled Noun.Card)]
       moved = Grammar.choice [Grammar.partial (\f -> Just (f, PlayerRelation.AnyPlayer)) (\(f, who) -> Monad.guard (who == PlayerRelation.AnyPlayer) *> Just f) dies, Grammar.both (Grammar.after cards " would be put into ") (Grammar.after yard " graveyard from anywhere")]
    in redirected moved timed
 
@@ -373,7 +375,14 @@ redirected moved timed =
                Grammar.exactly "shuffle it into its owner's library instead" (Zone.Library, (False, True, LibraryPosition.defaultValue)),
                Grammar.exactly ("reveal " <> Reference.self <> " and shuffle it into its owner's library instead") (Zone.Library, (True, True, LibraryPosition.defaultValue))
              ]
-      make ((f, who), (zone, (revealing, shuffling, position))) =
+      -- "Exile that card with an ice counter on it instead" (CR 122.6).
+      plain = Grammar.partial (Just . (,) Nothing) (\(held, x) -> Monad.guard (Maybe.isNothing held) *> Just x)
+      laden =
+        Grammar.partial
+          (\(n, kind) -> Just (Just (WithCounters.MkWithCounters (Map.singleton kind n)), place Zone.Exile))
+          (\(held, x) -> Monad.guard (x == place Zone.Exile) *> (held >>= \(WithCounters.MkWithCounters ks) -> case Map.toList ks of [(kind, n)] -> Just (n, kind); _ -> Nothing))
+          (Grammar.before "exile that card with " (Grammar.after Cost.tallied " on it instead"))
+      make ((f, who), (held, (zone, (revealing, shuffling, position)))) =
         ReplacementEffect.ZoneChangeR
           ZoneChangeR.MkZoneChangeR
             { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Just Zone.Graveyard, ZoneChangePattern.whoseObject = ControllerRelation.Related who, ZoneChangePattern.whatObject = f, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
@@ -382,13 +391,13 @@ redirected moved timed =
               ZoneChangeR.shuffling = shuffling,
               ZoneChangeR.position = position,
               ZoneChangeR.optional = False,
-              ZoneChangeR.counters = Nothing,
+              ZoneChangeR.counters = held,
               ZoneChangeR.riders = Seq.empty
             }
       match r = case r of
-        ReplacementEffect.ZoneChangeR z | ControllerRelation.Related who <- ZoneChangePattern.whoseObject (ZoneChangeR.matching z) -> Just ((ZoneChangePattern.whatObject (ZoneChangeR.matching z), who), (ZoneChangeR.destination z, (ZoneChangeR.revealing z, ZoneChangeR.shuffling z, ZoneChangeR.position z)))
+        ReplacementEffect.ZoneChangeR z | ControllerRelation.Related who <- ZoneChangePattern.whoseObject (ZoneChangeR.matching z) -> Just ((ZoneChangePattern.whatObject (ZoneChangeR.matching z), who), (ZoneChangeR.counters z, (ZoneChangeR.destination z, (ZoneChangeR.revealing z, ZoneChangeR.shuffling z, ZoneChangeR.position z))))
         _ -> Nothing
-   in building make match (occurring timed moved (Grammar.choice goes))
+   in building make match (occurring timed moved (Grammar.choice (laden : fmap plain goes)))
 
 -- | "If a nontoken creature would enter and it wasn't cast, exile it instead" (CR
 -- 614.1a).

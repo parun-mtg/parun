@@ -63,8 +63,8 @@ whenDone literal modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.
 -- life" (CR 106.6): what the mana, once spent, has trigger.
 spent :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 spent sentence modal =
-  let watching ((spender, f), duration) = WhenSpent.MkWhenSpent {WhenSpent.casts = f, WhenSpent.activations = False, WhenSpent.spender = spender, WhenSpent.ability = Reflexive.spent, WhenSpent.duration = duration}
-      watched w = ((WhenSpent.spender w, WhenSpent.casts w), WhenSpent.duration w)
+  let watching (((spender, f), activated), duration) = WhenSpent.MkWhenSpent {WhenSpent.casts = f, WhenSpent.activations = activated, WhenSpent.spender = spender, WhenSpent.ability = Reflexive.spent, WhenSpent.duration = duration}
+      watched w = (((WhenSpent.spender w, WhenSpent.casts w), WhenSpent.activations w), WhenSpent.duration w)
       make (es, (w, m)) = case es of
         [Effect.AddMana a] | Maybe.isNothing (ManaAddition.whenSpent a) -> Just (Sentence.clause Optionality.Mandatory Nothing (Reflexive.spending a {ManaAddition.whenSpent = Just (watching w)} m))
         _ -> Nothing
@@ -74,7 +74,10 @@ spent sentence modal =
       spenders = Grammar.choice [Grammar.exactly "you spend this mana to cast " PlayerRelation.You, Grammar.exactly "that mana is spent to cast " PlayerRelation.AnyPlayer]
       lasting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly " this turn" (Just Duration.UntilEndOfTurn)]
       named = Reference.noting (\_ s -> s {Scope.antecedent = [Trigger.castSpell], Scope.befallen = [Trigger.castSpell], Scope.called = [Text.pack "spell"], Scope.gathered = Nothing, Scope.plural = False})
-      event = named (Grammar.both (Grammar.both spenders Spending.castable) lasting)
+      activating = Grammar.choice [Grammar.exactly "" False, Grammar.exactly " or activate an ability" True]
+      -- "That spell or ability", whichever it was.
+      either_ = Reference.noting (\((_, activated), _) s -> if activated then s {Scope.antecedent = [], Scope.befallen = [], Scope.called = [], Scope.joint = [Trigger.castSpell, Trigger.thatAbility]} else s)
+      event = either_ . named $ Grammar.both (Grammar.both (Grammar.both spenders Spending.castable) activating) lasting
    in Grammar.mentioning " mana " . Grammar.whereSaid [". when you spend this mana ", ". when that mana is spent "] $
         Grammar.partial make (\c -> Monad.mfilter ((== Just c) . make) (match c)) (Grammar.both sentence (Grammar.before ". when " (Grammar.both event (Grammar.before ", " (separately modal)))))
 

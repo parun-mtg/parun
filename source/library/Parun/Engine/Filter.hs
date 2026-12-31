@@ -1775,6 +1775,7 @@ readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.NameBeginsWithChosenLetter -> Maybe.isNothing (sourceChosenNumber context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
   Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
@@ -1824,6 +1825,7 @@ measureOf measure = case measure of
       else Nothing
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
+  Measure.AlphabeticalPlace -> Set.lookupMin . Set.map NameWords.alphabeticalPlace . names
   Measure.ModesChosen -> fmap toInteger . modesChosen
   -- Counted per instance of the word "target", not per recipient: a spell aimed
   -- at one creature through two of them has two targets, which Deflection's
@@ -2030,6 +2032,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           -- CR 508.1b (the Kitesail Skirmisher scenarios).
           Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
@@ -2047,6 +2051,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
@@ -2060,6 +2066,7 @@ sharesAnchored trait anchor =
         Anchor.Bound Nothing slot -> case trait of
           -- A slot naming nothing leaves the bound side empty.
           Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))
+          Trait.NameWord -> Just (\context view -> meets (foldMap NameWords.completeWords (names view)) (foldMap NameWords.completeWords (Map.findWithDefault Set.empty slot (slotNames context))))
           -- The context holds only the bound objects' creature types, so a
           -- shared land type (Dryad Arbor's Forest) is not a match. VACUOUSLY
           -- TRUE where the slot is unbound: CR 601.2c's offer is made before
@@ -2077,6 +2084,7 @@ sharesAnchored trait anchor =
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         Anchor.Evaluated -> case trait of
@@ -2095,6 +2103,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
@@ -2186,6 +2196,8 @@ sharesAnchored trait anchor =
                 Trait.CardType among -> peerShares (cardTypesAmong among)
                 -- CR 202.3 (the Thought Prison scenarios).
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
+                Trait.NameWord -> Nothing
+                Trait.NameInitial -> Nothing
                 Trait.CardTypeSet -> Nothing
                 Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
@@ -2202,6 +2214,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
@@ -2217,6 +2231,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
@@ -2231,6 +2247,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
@@ -2247,6 +2265,8 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
+          Trait.NameWord -> Nothing
+          Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
 
@@ -2430,6 +2450,7 @@ matches context view predicate = case predicate of
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
   Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
+  Filter.NameBeginsWithChosenLetter -> maybe False (\n -> Foldable.any (NameWords.beginsWithLetterAt n . CardName.unwrap) (names view)) (sourceChosenNumber context)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False
   -- for a code the rule does not name, which Parun.Codec.Expansion.make keeps
@@ -3340,6 +3361,7 @@ manaValueThresholds predicate = case predicate of
       Measure.Loyalty -> []
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []
+      Measure.AlphabeticalPlace -> []
       Measure.ModesChosen -> []
       Measure.TargetCount -> []
       Measure.ActivatedAbilityCount -> []
@@ -3390,6 +3412,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasName _ -> []
   Filter.NameWordsAtLeast _ -> []
   Filter.NameContains _ -> []
+  Filter.NameBeginsWithChosenLetter -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
@@ -3558,6 +3581,7 @@ statesAQuality predicate = case predicate of
   Filter.HasName _ -> True
   Filter.NameWordsAtLeast _ -> True
   Filter.NameContains _ -> True
+  Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
@@ -3735,6 +3759,8 @@ readsSourceValues predicate = case predicate of
       Trait.CardType _ -> False
       Trait.CardTypeSet -> False
       Trait.LandType -> False
+      Trait.NameWord -> False
+      Trait.NameInitial -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
     Anchor.Bound _ _ -> False
@@ -3753,6 +3779,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasName _ -> False
   Filter.NameWordsAtLeast _ -> False
   Filter.NameContains _ -> False
+  Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
   -- reads the context.
@@ -3912,6 +3939,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasName {} -> False
   Filter.NameWordsAtLeast {} -> False
   Filter.NameContains {} -> False
+  Filter.NameBeginsWithChosenLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
@@ -4091,6 +4119,8 @@ traitValues :: Trait.Trait -> View -> Set.Set DifferingValue.DifferingValue
 traitValues trait view = case trait of
   Trait.Color -> Set.map DifferingValue.MkColor (colors view)
   Trait.Name -> Set.map DifferingValue.MkName (names view)
+  Trait.NameWord -> Set.map DifferingValue.MkWord (foldMap NameWords.completeWords (names view))
+  Trait.NameInitial -> Set.fromList (fmap (DifferingValue.MkWord . Text.singleton) (Maybe.mapMaybe (NameWords.initial . CardName.unwrap) (Set.toList (names view))))
   Trait.Owner -> foldMap (Set.singleton . DifferingValue.MkPlayer) (owner view)
   Trait.Controller -> foldMap (Set.singleton . DifferingValue.MkPlayer) (controller view)
   Trait.Sector -> Set.map DifferingValue.MkDesignation (Sector.sectorsIn (designations view))

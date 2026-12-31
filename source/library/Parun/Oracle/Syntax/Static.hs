@@ -609,7 +609,8 @@ assembled =
       after_ =
         let pile = Grammar.choice [Grammar.word "it", Scope.rarely (Grammar.word Reference.self)]
             said = Grammar.partial (\((who, k), ((), (l, ks))) -> Just (k, (who, (l, ks)))) (\(k, (who, (l, ks))) -> Just ((who, k), ((), (l, ks))))
-         in of_ (exile, Exiled.linked) (twice (said (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.both (Grammar.before " as long as a card exiled with " (Grammar.after pile " has ")) (Grammar.both designated others)))))
+            materials = Grammar.partial (\((who, k), (l, ks)) -> Just (k, (who, (l, ks)))) (\(k, (who, (l, ks))) -> Just ((who, k), (l, ks))) (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.before " as long as an " (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Exiled.crafted Oracle.Filter.Singular) (Grammar.before " has " (Grammar.both designated others))))))
+         in Grammar.choice . (: [of_ (exile, Exiled.materials) (twice materials)]) $ of_ (exile, Exiled.linked) (twice (said (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.both (Grammar.before " as long as a card exiled with " (Grammar.after pile " has ")) (Grammar.both designated others)))))
    in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.choice (after_ : fmap before_ sources))
 
 -- | A keyword by its name: any of a family where that says no whole one, as

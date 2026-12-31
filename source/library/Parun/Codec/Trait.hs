@@ -15,6 +15,8 @@ codec =
     tagOf
     [ Arm.nullary "Color" Trait.Color,
       Arm.nullary "Name" Trait.Name,
+      Arm.nullary "NameWord" Trait.NameWord,
+      Arm.nullary "NameInitial" Trait.NameInitial,
       Arm.nullary "Owner" Trait.Owner,
       Arm.nullary "Controller" Trait.Controller,
       Arm.nullary "Sector" Trait.Sector,
@@ -30,6 +32,8 @@ tagOf :: Trait.Trait -> String
 tagOf x = case x of
   Trait.Color -> "Color"
   Trait.Name -> "Name"
+  Trait.NameWord -> "NameWord"
+  Trait.NameInitial -> "NameInitial"
   Trait.Owner -> "Owner"
   Trait.Controller -> "Controller"
   Trait.Sector -> "Sector"

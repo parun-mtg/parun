@@ -1,0 +1,105 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Now I Know My ABC's"
+          },
+          {
+            "card": "Zephyr Falcon"
+          },
+          {
+            "card": "Mox Jet"
+          },
+          {
+            "card": "Qarsi Sadist"
+          },
+          {
+            "card": "Bog Wraith"
+          },
+          {
+            "card": "Giant Tortoise"
+          },
+          {
+            "card": "Vampire Bats"
+          },
+          {
+            "card": "Clockwork Beast"
+          },
+          {
+            "card": "Lord of Atlantis"
+          },
+          {
+            "card": "Hypnotic Specter"
+          },
+          {
+            "card": "Sol Ring"
+          },
+          {
+            "card": "Lim-Dûl the Necromancer"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 201.1 Now I Know My ABC's doesn't take an accented letter for its plain one",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": null,
+          "of": "Result"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
