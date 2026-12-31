@@ -6466,8 +6466,6 @@ standingSourceReaders =
     -- No counter is removed from a source that has left, so "if you can't"
     -- holds.
     <> ["Cocoon"]
-    -- A count of exactly none, which a departed source meets.
-    <> ["Erg Raiders"]
     -- CR 701.54e: a creature off the battlefield is no Ring-bearer, as Sauron's
     -- ruling has it.
     <> ["Frodo, Adventurous Hobbit", "Sauron, the Necromancer"]

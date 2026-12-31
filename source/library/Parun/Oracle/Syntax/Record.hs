@@ -47,6 +47,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -130,9 +131,24 @@ spells :: Oracle.Filter.Number -> Grammar Count
 spells count =
   let -- Of whom the noun itself says nothing.
       noun = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Grammar.choice (Noun.phrase Noun.Spell count : (Monad.guard (count == Oracle.Filter.Singular) *> [Noun.together Noun.Spell]))))
+      -- Said before or after the turn.
+      stray =
+        Grammar.partial
+          (\(f, who) -> Monad.guard (who == Reference.you) *> Just (Noun.conjunction (Noun.conjuncts f <> [Noun.uncast]), who))
+          (\(f, who) -> Monad.guard (who == Reference.you && Foldable.elem Noun.uncast (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete Noun.uncast (Noun.conjuncts f)), who))
+          (Grammar.both (Grammar.after noun " ") (Grammar.choice (fmap (Grammar.after (did "cast" "cast")) [" this turn from anywhere other than your hand", " from anywhere other than your hand this turn"])))
       opponents = Grammar.choice [Grammar.exactly "your opponents have cast" opponent, Grammar.exactly "your opponents cast" opponent]
       whose = Grammar.both (Grammar.after noun " ") (Grammar.after (Grammar.choice [did "cast" "cast", opponents]) " this turn")
-   in Grammar.choice [cast CastWindow.ThisTurn whose, cast CastWindow.OtherThanEvaluated (Grammar.before "other " whose)]
+   in Grammar.choice [cast CastWindow.ThisTurn whose, cast CastWindow.ThisTurn stray, cast CastWindow.OtherThanEvaluated (Grammar.before "other " whose)]
+
+-- | "Other instant and sorcery spell you've cast before it this turn", and what
+-- "it" is.
+earlier :: Grammar (Count, SlotName.SlotName)
+earlier =
+  let noun = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Grammar.choice [Noun.phrase Noun.Spell Oracle.Filter.Singular, Noun.together Noun.Spell]))
+   in Grammar.both
+        (cast CastWindow.BeforeEvaluated (Grammar.before "other " (Grammar.both (Grammar.after noun " ") (did "cast" "cast"))))
+        (Grammar.before " before " (Grammar.after (Reference.pronoun "it") " this turn"))
 
 -- | "You've cast another instant or sorcery spell this turn", asked by a spell
 -- or by what it became.
