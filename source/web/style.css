@@ -5100,9 +5100,43 @@ body.dragging .sheet-backdrop {
 
 /* A card's action: the act's tint, as the card you can play is ringed. */
 #app .prompt .actions > button,
-#app .prompt .actions > .amount-row.shared {
+#app .prompt .actions > .amount-row.shared,
+#app .prompt .actions > .readable > :first-child {
   background: var(--act-soft);
   border-color: var(--act-line);
+}
+
+/* An option standing for a card, and the button reading it at the row's end
+   (Question.withReader); and a question about a card, with the same button
+   (Question.form's about). */
+.readable,
+.heading-row {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.readable:has(> .shared) {
+  grid-column: 1 / -1;
+}
+
+.heading-row {
+  align-items: center;
+}
+
+.readable > :first-child,
+.heading-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+#app .prompt button.read {
+  flex: none;
+  width: 48px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Pass, wider, and the other answer beside it, its label on one line. */
@@ -5187,7 +5221,7 @@ body.dragging .sheet-backdrop {
    wraps beside the stepper, and a short prompt scrolls rather than flatten
    the row. */
 .amount-row.shared {
-  flex: none;
+  flex-shrink: 0;
   flex-wrap: nowrap;
   grid-column: 1 / -1;
 }
