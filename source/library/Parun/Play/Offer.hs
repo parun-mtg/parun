@@ -863,3 +863,4 @@ wordName :: TextWord.TextWord -> Text.Text
 wordName word = case word of
   TextWord.ColorWord c -> Oracle.Filter.color c
   TextWord.SubtypeWord s -> Subtype.subtypeWord s
+  TextWord.CardTypeWord t -> Oracle.Filter.cardTypeWord t

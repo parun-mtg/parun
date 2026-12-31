@@ -1,7 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 612.2's word families over Parun.Types.TextWord. A word's family is the
--- rulebook's (CR 105.1, CR 205.3), so casing on one is like casing on a Phase.
+-- rulebook's (CR 105.1, CR 205.2a, CR 205.3), so casing on one is like casing on
+-- a Phase.
 module Parun.Engine.TextWord where
 
 import qualified Data.Foldable as Foldable
@@ -24,6 +25,8 @@ import qualified Parun.Types.WordFamily as WordFamily
 inFamily :: WordFamily.WordFamily -> TextWord.TextWord -> Bool
 inFamily family word = case word of
   TextWord.ColorWord _ -> family == WordFamily.Color
+  -- No card asks a player for a card type word.
+  TextWord.CardTypeWord _ -> False
   TextWord.SubtypeWord s -> case family of
     WordFamily.BasicLandType -> Subtype.isLandType s
     WordFamily.CreatureType -> Subtype.isCreatureType s
@@ -75,7 +78,7 @@ swaps families newWord =
         )
 
 everyWord :: [TextWord.TextWord]
-everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..]
+everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..] <> fmap TextWord.CardTypeWord [minBound ..]
 
 -- | The subtype a table of swaps leaves this one as: an exact lookup, so the
 -- family a word is used AS is the family it belongs to (CR 612.2).
@@ -88,3 +91,8 @@ colorAfter :: [(TextWord.TextWord, TextWord.TextWord)] -> Color.Color -> Color.C
 colorAfter pairs c = case lookup (TextWord.ColorWord c) pairs of
   Just (TextWord.ColorWord d) -> d
   _ -> c
+
+cardTypeAfter :: [(TextWord.TextWord, TextWord.TextWord)] -> CardType.CardType -> CardType.CardType
+cardTypeAfter pairs t = case lookup (TextWord.CardTypeWord t) pairs of
+  Just (TextWord.CardTypeWord u) -> u
+  _ -> t

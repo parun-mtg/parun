@@ -53,6 +53,7 @@ import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Subtype as Subtype
+import qualified Parun.Engine.TextWord as TextWord.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Engine.WordSwap as WordSwap
@@ -328,9 +329,11 @@ wordSwapsOf src gs m = case m of
 unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
 unlessTaken taken keyword = if taken keyword then Nothing else Just keyword
 
--- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the subtype
--- words in the type line, the rules text, the keywords (CR 702.14a) and the CDA
--- (CR 208.2a / 604.3), and to the colour words in the rules text and keywords.
+-- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the card type
+-- and subtype words in the type line, the rules text, the keywords (CR 702.14a)
+-- and the CDA (CR 208.2a / 604.3), and to the colour words in the rules text
+-- and keywords. Rewriting the type line's card types is CR 613.1c's layer 3,
+-- not a type change of layer 4.
 applyWordSwaps :: [ChangeWord.ChangeWord] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyWordSwaps swaps pc =
   let pairs = fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) swaps
@@ -363,7 +366,10 @@ applyWordSwaps swaps pc =
         (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
           | Set.member old types -> Set.insert new (Set.delete old types)
         _ -> types
-   in pc2 {PC.subtypes = Foldable.foldl' swapSubtype (PC.subtypes pc2) pairs}
+   in pc2
+        { PC.subtypes = Foldable.foldl' swapSubtype (PC.subtypes pc2) pairs,
+          PC.cardTypes = Set.map (TextWord.Engine.cardTypeAfter pairs) (PC.cardTypes pc2)
+        }
 
 -- The frame a gathered effect's modification reads its filters in: `src`'s,
 -- reaching `oid`.
@@ -1211,7 +1217,10 @@ cardTypesAfter m types = case m of
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> types
   Modification.Subtype {} -> types
   Modification.RemoveSubtype _ -> types
-  Modification.ChangeWord {} -> types
+  -- CR 612.1. A regression fence: no effect changes a card type word and grants a
+  -- subtype.
+  Modification.ChangeWord swap -> Set.map (TextWord.Engine.cardTypeAfter [(ChangeWord.from swap, ChangeWord.to swap)]) types
+  -- Every word it writes is a colour word.
   Modification.ChosenColorWord -> types
   -- CR 612.1 / 612.5: the text box moves and the type line does not.
   Modification.ExchangeTextBoxes -> types
@@ -2882,10 +2891,11 @@ storedTextCandidates gs =
               else Nothing
    in Maybe.mapMaybe candidate (StoredEffects.continuousEffects (GameState.stored gs))
 
--- CR 612.1 / 613.1c: the word swaps permanents' static abilities make, each at
--- CR 613.7a's timestamp, for a reader OUTSIDE the layer fold. The "as long as"
--- clause (CR 611.3a) is judged against gather's seed list, and forced only for
--- a word-swapping ability that carries one.
+-- CR 612.1 / 613.1c: the word swaps the static abilities of permanents, and of
+-- the objects whose abilities function in the command zone (CR 311.4), make,
+-- each at CR 613.7a's timestamp, for a reader OUTSIDE the layer fold. The "as
+-- long as" clause (CR 611.3a) is judged against gather's seed list, and forced
+-- only for a word-swapping ability that carries one.
 textChangeStatics :: GameState.GameState -> [Gathered]
 textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs) gs) (View.abilitySources gs) gs
 
@@ -2900,33 +2910,34 @@ textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs)
 -- Not implemented: a granted static ability is not walked (gap #8083).
 textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> [Gathered]
 textChangeStaticsGiven functioning sources gs =
-  let partsOf permId = case Game.lookupObject permId gs of
+  let fromPermanent permId = case Game.lookupObject permId gs of
         Nothing -> []
-        Just permObj ->
-          let lives sa = staticLives (functioning permId) (textChangesGiven [] permId gs) (Foldable.minimum (fmap layer (StaticAbility.modifications sa))) sa
-           in do
-                sa <- View.staticAbilitiesOf permId gs
-                Monad.guard (View.functionsFromZone Zone.Battlefield sa)
-                m <- NonEmpty.toList (StaticAbility.modifications sa)
-                Monad.guard (not (Foldable.null (wordSwapsOf permId gs m)))
-                Monad.guard (lives sa)
-                pure
-                  ( MkGathered
-                      { gEffect = Nothing,
-                        gSource = permId,
-                        gAffected = StaticAbility.affected sa,
-                        gLayer = Layer.Text,
-                        gLowest = Layer.Text,
-                        gTimestamp = View.staticTimestampOf permId permObj gs,
-                        gDefining = False,
-                        gCounter = False,
-                        gRulesText = False,
-                        gOrder = Nothing,
-                        gModification = m,
-                        gClause = Nothing
-                      }
-                  )
-   in Foldable.concatMap partsOf sources
+        Just permObj -> partsOf permId (View.staticTimestampOf permId permObj gs) (filter (View.functionsFromZone Zone.Battlefield) (View.staticAbilitiesOf permId gs))
+      partsOf permId stamp statics =
+        let lives sa = staticLives (functioning permId) (textChangesGiven [] permId gs) (Foldable.minimum (fmap layer (StaticAbility.modifications sa))) sa
+         in do
+              sa <- statics
+              m <- NonEmpty.toList (StaticAbility.modifications sa)
+              Monad.guard (not (Foldable.null (wordSwapsOf permId gs m)))
+              Monad.guard (lives sa)
+              pure
+                ( MkGathered
+                    { gEffect = Nothing,
+                      gSource = permId,
+                      gAffected = StaticAbility.affected sa,
+                      gLayer = Layer.Text,
+                      gLowest = Layer.Text,
+                      gTimestamp = stamp,
+                      gDefining = False,
+                      gCounter = False,
+                      gRulesText = False,
+                      gOrder = Nothing,
+                      gModification = m,
+                      gClause = Nothing
+                    }
+                )
+   in Foldable.concatMap fromPermanent sources
+        <> Foldable.concatMap (\(oid, obj, statics) -> partsOf oid (Object.timestamp obj) (fmap snd statics)) (commandStatics gs)
 
 -- The CR 612 word swap a modification makes, for CR 613.8a's exact test between
 -- two of them.
@@ -2987,6 +2998,27 @@ gatherUngated :: GameState.GameState -> [Gathered]
 gatherUngated =
   let settledUnlessConditional gs cands = if Foldable.any (Maybe.isJust . gClause) cands then cands else landTypesSettled gs cands
    in gatherGiven settledUnlessConditional (\_ _ _ -> False) (const False) alwaysFunctioning
+
+-- The static abilities functioning in the command zone, by the object bearing
+-- them, each beside its place among that object's own.
+--
+-- CR 113.6b: an ability that states its zones is judged by those alone, whatever
+-- the object is (a CR 113.6c clause arrives as a stated set). CR 113.6p is the
+-- fallback for one that states none: an emblem's abilities function here (CR
+-- 114.4), and so do a face-up vanguard card's (CR 313.4 / 902.7) and plane
+-- card's (CR 311.4). That test keeps out the printed statics of a commander
+-- sitting in the same zone, which the empty-set default alone would admit.
+-- (data/scenarios/commander's Grist scenario)
+commandStatics :: GameState.GameState -> [(ObjectId.ObjectId, Object.Object, [(Natural.Type.Natural, StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card))])]
+commandStatics gs = do
+  commandId <- Set.toList (GameState.command gs)
+  commandObj <- Maybe.maybeToList (Game.lookupObject commandId gs)
+  face <- Maybe.maybeToList (View.abilityFaceOf commandId commandObj gs)
+  let keeps sa =
+        if Set.null (StaticAbility.functionsFrom sa)
+          then Vanguard.functionsFromCommandZone commandId gs
+          else statesZone Zone.Command sa
+  pure (commandId, commandObj, filter (keeps . snd) (zip [0 ..] (Face.staticAbilities face)))
 
 -- The open "as long as" gate (CR 611.3a), which the seed pass gets, so the list
 -- the real gate reads is the widest one and never leaves gather to re-enter
@@ -3499,28 +3531,11 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- (projection/cr-613-8b-yixlid-jailer-takes-*,
       -- patriars-humiliation/cr-604-2-*); outside a graveyard and the stack a
       -- regression fence.
-      fromElsewhere oid obj keeps face =
+      fromElsewhere oid obj keeps face = gathering oid obj (filter (keeps . snd) (zip [0 ..] (Face.staticAbilities face)))
+      gathering oid obj =
         let partsOf n sa = gatherStatic (functioning oid) oid (Object.timestamp obj) [] (removedFrom stripped waited oid n sa) False n sa
-         in Foldable.concatMap (uncurry partsOf) (filter (keeps . snd) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
-      fromCommandZone commandId = case Game.lookupObject commandId gs of
-        Nothing -> []
-        Just commandObj -> case View.abilityFaceOf commandId commandObj gs of
-          Nothing -> []
-          Just face ->
-            -- CR 113.6b: an ability that states its zones is judged by those
-            -- alone, whatever the object is (a CR 113.6c clause arrives as a
-            -- stated set). CR 113.6p is the fallback for one that states none:
-            -- an emblem's abilities function here (CR 114.4), and so do a
-            -- face-up vanguard card's (CR 313.4 / 902.7). That test keeps out
-            -- the printed statics of a commander sitting in the same zone,
-            -- which the empty-set default alone would admit.
-            -- (data/scenarios/commander's Grist scenario)
-            let keeps sa =
-                  if Set.null (StaticAbility.functionsFrom sa)
-                    then Vanguard.functionsFromCommandZone commandId gs
-                    else statesZone Zone.Command sa
-             in fromElsewhere commandId commandObj keeps face
-      inCommand = Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
+         in Foldable.concatMap (uncurry partsOf)
+      inCommand = Foldable.concatMap (\(oid, obj, indexed) -> gathering oid obj indexed) (commandStatics gs)
       fromSpell spellId = case Game.lookupObject spellId gs of
         Nothing -> []
         Just spellObj -> case View.abilityFaceOf spellId spellObj gs of
@@ -5370,6 +5385,15 @@ affectedReadsPeers a = case a of
   Affected.AttachedPlayerControls f -> filterReadsPeers f
   Affected.PlayedThisWay _ -> False
 
+-- The aspects a word swap reads and writes: a card type word is in the type
+-- line's card types, and any other in its subtypes (CR 612.1). The card type arm
+-- is a regression fence: one card changes such a word, so no two effects meet.
+swappedAspects :: ChangeWord.ChangeWord -> Set.Set Aspect
+swappedAspects swap = case ChangeWord.from swap of
+  TextWord.CardTypeWord _ -> Set.fromList [Types, Keywords]
+  TextWord.SubtypeWord _ -> Set.fromList [Subtypes, Keywords]
+  TextWord.ColorWord _ -> Set.fromList [Subtypes, Keywords]
+
 -- Which aspects a Modification writes.
 --
 -- ChangeWord writes Keywords because a text change reaches the land type inside
@@ -5430,7 +5454,7 @@ modificationWrites m = case m of
   -- A regression fence: Haunted Plate Mail's removal comes with its becoming a
   -- creature, so Dan Lewis's set already excludes it.
   Modification.RemoveSubtype _ -> Set.singleton Subtypes
-  Modification.ChangeWord {} -> Set.fromList [Subtypes, Keywords]
+  Modification.ChangeWord swap -> swappedAspects swap
   -- Colour words alone, never a subtype.
   Modification.ChosenColorWord -> Set.singleton Keywords
   -- CR 612.5 writes the ability lists and PC.keywords. Not Subtypes: the type
@@ -5564,7 +5588,7 @@ modificationReads m = case m of
   -- in the very aspects it writes, so an earlier layer-3 effect can put the
   -- word there or take it away (data/scenarios/projection's "an earlier text
   -- change waits").
-  Modification.ChangeWord {} -> Set.fromList [Subtypes, Keywords]
+  Modification.ChangeWord swap -> swappedAspects swap
   Modification.ChosenColorWord -> Set.singleton Keywords
   Modification.CardType {} -> Set.empty
   Modification.LoseCardType _ -> Set.empty
