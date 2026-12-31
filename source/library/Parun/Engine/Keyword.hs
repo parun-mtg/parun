@@ -2959,6 +2959,7 @@ withCost keyword receiver =
         CostKeyword.Disguise -> Keyword.Disguise cost
         CostKeyword.Blitz -> Keyword.Blitz cost
         CostKeyword.Evoke amount -> Keyword.Evoke (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
+        CostKeyword.Spectacle amount -> Keyword.Spectacle (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
         CostKeyword.Harmonize -> Keyword.Harmonize cost
         CostKeyword.Mayhem -> Keyword.Mayhem (Just cost)
         CostKeyword.Replicate -> Keyword.Replicate cost
@@ -6252,12 +6253,12 @@ fabricate n =
 -- printedAbove, the keywords rule 702.165a's "printed below this one" keeps
 -- out.
 backup :: Backup.Backup Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-backup (Backup.MkBackup n above) =
+backup (Backup.MkBackup n kind above) =
   let slot = TargetSlot.required Pool.Creatures Nothing
       counters =
         Effect.PutCounters
           ( PutCounters.MkPutCounters
-              CounterKind.PlusOnePlusOne
+              kind
               []
               (Quantity.Literal (toInteger n))
               (ObjectRef.InSlot backupTarget)

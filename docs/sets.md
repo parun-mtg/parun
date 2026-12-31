@@ -37,7 +37,11 @@ otherwise. Every other card of these sets is in the pool.
 | Mystery Booster 2 (MB2), no list | Until their issue lands: 26 of the playtest names from A to L (#16673); 24 of those from M to Z (#16691) |
 | Unknown Event (UNK), no list | Reading what a player says, does or is, names A to D: A-Town (the city), Blue Screen of Death (the seconds taken), Drive to Work (a story told) |
 | Unknown Event (UNK), no list | Reading what no card data holds, names A to D: Agoraphobic Phyrexian (the event's own plane effects), Artist Alley (signatures on the card) |
-| Unknown Event (UNK), no list | Until their issue lands: 22 of the names from A to D (#16705), A Container of Booster Packs (#16504), Clear, Fair Magic (#16691); the names from E to Z (#16378) |
+| Unknown Event (UNK), no list | Until their issue lands: 22 of the names from A to D (#16705), A Container of Booster Packs (#16504), Clear, Fair Magic (#16691); the names from L to Z (#16378) |
+| Unknown Event (UNK), no list | Reading what a player says, does or owns, names E to K: Evy, Fang Keeper; Fear of Unsleeved Decks; Guess Who it Is! |
+| Unknown Event (UNK), no list | People outside the game, names E to K: Fifth Stage of Magic Design |
+| Unknown Event (UNK), no list | Reading what no card data holds, names E to K: Hero's Uncle (whether a card shows two characters teamed up) |
+| Unknown Event (UNK), no list | Until their issue lands: 16 of the names from E to K (#16714); Educated Detective; Gather, the Townsfolk; Growing Detective; Illuminating Detective (#16705); Fast // Furious; Fourth Stage of Magic Design; Gigi Wellplayed; Joven and Chandler (#16663); Gen, Confider of Ages (#16682) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
 | Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |

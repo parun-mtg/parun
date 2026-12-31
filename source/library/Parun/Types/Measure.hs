@@ -24,6 +24,8 @@ data Measure
     ManaValue
   | -- | CR 105.2: how many of the five colours the object is.
     ColorCount
+  | -- | CR 201.2b: how many names the object has, 0 for one with none.
+    NameCount
   | -- | CR 205.3m: how many creature types the object has.
     CreatureTypeCount
   | -- | CR 205.2a: how many card types the object has.
@@ -64,6 +66,7 @@ every =
     PrintedToughness,
     ManaValue,
     ColorCount,
+    NameCount,
     CreatureTypeCount,
     CardTypeCount,
     Loyalty,

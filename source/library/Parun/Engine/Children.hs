@@ -791,6 +791,7 @@ filterChildren children predicate = case predicate of
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
   Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
   Filter.HasLife _ -> pure predicate
+  Filter.HasPlayerCounters {} -> pure predicate
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
@@ -1638,6 +1639,7 @@ effectChildren c effect = case effect of
                     fmap GuessSubject.Cards (CardGuess.MkCardGuess <$> onObjectRef c cards <*> pure over <*> onSlot c named <*> onFilter c proposition)
                   GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most named) ->
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
+                  GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
               )
           <*> onPlayer c guesser
           <*> onSlot c right
@@ -2356,7 +2358,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Recover cost -> fmap Keyword.Recover (keywordCost c cost)
   Keyword.Ripple _natural -> pure keyword_
   Keyword.SplitSecond -> pure keyword_
-  Keyword.Suspend suspend -> fmap Keyword.Suspend (traverse (\(Suspend.MkSuspend counters cost) -> fmap (Suspend.MkSuspend counters) (keywordCost c cost)) suspend)
+  Keyword.Suspend suspend -> fmap Keyword.Suspend (traverse (\(Suspend.MkSuspend counters cost zones) -> fmap (\price -> Suspend.MkSuspend counters price zones) (keywordCost c cost)) suspend)
   Keyword.Vanishing _natural -> pure keyword_
   Keyword.Absorb _natural -> pure keyword_
   Keyword.AuraSwap cost -> fmap Keyword.AuraSwap (keywordCost c cost)
@@ -2457,7 +2459,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Prototype _prototype -> pure keyword_
   Keyword.ForMirrodin -> pure keyword_
   Keyword.Toxic _natural -> pure keyword_
-  Keyword.Backup (Backup.MkBackup count printedAbove) -> fmap (Keyword.Backup . Backup.MkBackup count . Set.fromList) (traverse (keywordNested c) (Set.toList printedAbove))
+  Keyword.Backup (Backup.MkBackup count kind printedAbove) -> (\kind' above -> Keyword.Backup (Backup.MkBackup count kind' (Set.fromList above))) <$> keywordCounterKind c kind <*> traverse (keywordNested c) (Set.toList printedAbove)
   Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
@@ -2842,6 +2844,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.BecomeDaytime _ -> pure effect
     ForbiddenAct.CommitCrime -> pure effect
+    ForbiddenAct.CastForAlternativeCost -> pure effect
     ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
       PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
@@ -4336,6 +4339,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
       CostKeyword.Evoke _ -> pure costKeyword
+      CostKeyword.Spectacle _ -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword
       CostKeyword.Mayhem -> pure costKeyword
       CostKeyword.Replicate -> pure costKeyword
@@ -4390,6 +4394,7 @@ modificationChildren c modification = case modification of
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors
   Modification.ChosenColor _ -> pure modification
   Modification.SwitchPowerToughness -> pure modification
+  Modification.FixPowerToughness {} -> pure modification
   Modification.AssignCombatDamage _ -> pure modification
   Modification.AssignCombatDamageAs {} -> pure modification
   Modification.GrantsController _ -> pure modification

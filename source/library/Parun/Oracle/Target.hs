@@ -370,6 +370,7 @@ measure m = case m of
   Measure.PrintedToughness -> [Text.pack "printed toughness"]
   Measure.ManaValue -> [Text.pack "mana value"]
   Measure.ColorCount -> []
+  Measure.NameCount -> []
   Measure.CreatureTypeCount -> []
   Measure.CardTypeCount -> []
   Measure.Loyalty -> [Text.pack "loyalty"]

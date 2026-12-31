@@ -52,6 +52,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -227,6 +228,8 @@ data Filter keyword
     CardsInZone Zone.Zone ControlMargin.ControlMargin (Filter keyword)
   | -- | CR 119.1: its life total compares by the margin; baked like Controls.
     HasLife ControlMargin.ControlMargin
+  | -- | CR 122.1: its count of counters of this kind compares by the margin; baked like Controls.
+    HasPlayerCounters PlayerCounterKind.PlayerCounterKind ControlMargin.ControlMargin
   | -- | CR 109.5: it matches the filter with this perspective's player as "you"; False for none.
     FromPerspective FilterPerspective.FilterPerspective (Filter keyword)
   | -- | CR 108.3 / 108.4: it holds this many of the slot's admitted objects; baked like Controls.

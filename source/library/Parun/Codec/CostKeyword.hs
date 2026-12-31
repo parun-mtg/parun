@@ -25,6 +25,7 @@ codec =
       Arm.nullary "Disguise" CostKeyword.Disguise,
       Arm.nullary "Blitz" CostKeyword.Blitz,
       Arm.payload "Evoke" ManaCost.codec CostKeyword.Evoke (\x -> case x of CostKeyword.Evoke y -> Just y; _ -> Nothing),
+      Arm.payload "Spectacle" ManaCost.codec CostKeyword.Spectacle (\x -> case x of CostKeyword.Spectacle y -> Just y; _ -> Nothing),
       Arm.nullary "Harmonize" CostKeyword.Harmonize,
       Arm.nullary "Mayhem" CostKeyword.Mayhem,
       Arm.nullary "Replicate" CostKeyword.Replicate,
@@ -43,6 +44,7 @@ tagOf x = case x of
   CostKeyword.Disguise -> "Disguise"
   CostKeyword.Blitz -> "Blitz"
   CostKeyword.Evoke {} -> "Evoke"
+  CostKeyword.Spectacle {} -> "Spectacle"
   CostKeyword.Harmonize -> "Harmonize"
   CostKeyword.Mayhem -> "Mayhem"
   CostKeyword.Replicate -> "Replicate"

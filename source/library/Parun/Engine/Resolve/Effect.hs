@@ -471,7 +471,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             priceable =
               fmap
                 (if CastOffer.reduction offer == 0 then laden else lessened . laden)
-                (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
+                (if alternative then (if PlayerEffect.prohibitsAlternativeCosts caster proposed then [] else applied) else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits
             -- rather than finding its own, so a prototyped cast that has it
             -- brings no normal one that lacks it
