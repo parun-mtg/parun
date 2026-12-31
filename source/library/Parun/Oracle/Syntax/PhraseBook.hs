@@ -1490,6 +1490,8 @@ entries =
           (clause [moving Zone.Battlefield (ObjectRef.InSlot (slot "searched")) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Library (PlayerRef.InSlot (slot "thatPlayer")))) (Filter.And [Filter.IsBound (slot "searched"), Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasChosenName NameChooser.AnyChooser)]]) Aggregation.Members))), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
           clause [Effect.Shuffle (PlayerRef.InSlot (slot "thatPlayer"))]
         ],
+    entry "search your library for a Praetor card, reveal it, and put it into your hand. Then shuffle" $
+      Instructed [Effect.Search searching {Search.filter = Filter.HasSubtype Subtype.Praetor, Search.destination = SearchDestination.RevealThenHand}],
     entry "search your library for up to three monocolored cards with different names and exile them. an opponent chooses one of those cards. shuffle that card into your library. you may cast the other cards without paying their mana costs" $
       Instructed
         [ Effect.Search searching {Search.quantity = Just (Quantity.Literal 3), Search.filter = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 1)), Search.upTo = True, Search.slot = Just (slot "found"), Search.differentIn = Set.singleton DifferentIn.Names},
@@ -1687,6 +1689,14 @@ entries =
             [ clause (fmap pick hues <> [loop (ObjectRef.EachMatching (Filter.Or (fmap (Filter.IsBound . snd) hues))) dragon False [grown (growing times (ObjectRef.InSlot dragon))]]),
               (clause [Effect.WinGame you]) {Clause.condition = Just (least 5 (Quantity.BoundCount placed))}
             ],
+    entry "then, draw a card for each creature you control" $
+      Instructed [drawing you (Quantity.Count (standing (Filter.And [Filter.HasCardType CardType.Creature, yours])))],
+    entry "gain 3 life, draw three cards, and ~ deals 3 damage to each opponent" $
+      Instructed
+        [ Effect.GainLife (PlayerQuantity.MkPlayerQuantity you (Quantity.Literal 3)),
+          drawing you (Quantity.Literal 3),
+          dealing (eachOf (PlayerRef.Relative PlayerRelation.Opponent)) (Quantity.Literal 3)
+        ],
     entry "draw a card for each tapped creature its controller controls" $
       let host = slot "host"
           controller = slot "controller"

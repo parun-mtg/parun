@@ -1004,10 +1004,10 @@ entwineOffer pid oid candidates priced@(MkPricedBoard (MkProposalReads _ spell _
 --
 -- `face` is the spell's, whose own {X} a candidate paying none fixes at 0 in
 -- these costs too (Cost.additionalAtX).
-withOptionalPayments :: Maybe (Face.Face card) -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
-withOptionalPayments face paid candidate =
+withOptionalPayments :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Face.Face card) -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
+withOptionalPayments pid gs face paid candidate =
   Map.foldrWithKey
-    (\keyword times acc -> maybe acc (Foldable.foldl' Cost.plus acc . List.genericReplicate (Foldable.sum times) . Cost.additionalAtX face candidate . OptionalCost.cost) (Keyword.optionalCost keyword))
+    (\keyword times acc -> maybe acc (Foldable.foldl' Cost.plus acc . List.genericReplicate (Foldable.sum times) . Cost.additionalAtX face candidate . OptionalCost.cost) (Cost.optionalCostFor pid gs keyword))
     candidate
     paid
 
@@ -1061,7 +1061,7 @@ announceOptionalCosts boardOf allows splicings modes pid sid candidates reaches 
             pricedAt (key, (among, (extra, narrowing, spending, candidate))) cards =
               let board = stampSpliced (fmap fst cards) sid (Cost.stampPaidCosts declared sid (boardOf key))
                   face = Game.faceOf sid board
-                  owed = Cost.plus (withOptionalPayments face paid candidate) (Cost.additionalAtX face candidate (questionCost question))
+                  owed = Cost.plus (withOptionalPayments pid gs face paid candidate) (Cost.additionalAtX face candidate (questionCost question))
                in payableCost (among declared) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (Foldable.foldl' Cost.plus owed (fmap snd cards))
          in Foldable.any (\priced -> allows (fst priced) (declareOptional question lawful) && Foldable.any (pricedAt priced) splicings) candidates
       -- What `times` payments record: a once-each cost as that many instances
@@ -1104,7 +1104,7 @@ data OptionalQuestion = MkOptionalQuestion
 optionalQuestions :: Map.Map Keyword.Type.Keyword Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [OptionalQuestion]
 optionalQuestions instances pid sid gs = do
   keyword <- Keyword.optionalCosts (Map.keysSet instances)
-  OptionalCost.MkOptionalCost cost limit <- Maybe.maybeToList (Keyword.optionalCost keyword)
+  OptionalCost.MkOptionalCost cost limit <- Maybe.maybeToList (Cost.optionalCostFor pid gs keyword)
   if Keyword.paidPerInstance keyword
     then fmap (\which -> MkOptionalQuestion keyword (Just which) limit cost) (Projection.keywordInstances keyword sid (Game.asSpell pid sid gs))
     else [MkOptionalQuestion keyword Nothing (Keyword.paymentLimit (Map.findWithDefault 1 keyword instances) keyword) cost]
@@ -1174,7 +1174,7 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
             -- cr-601-2a-under-hinata-kodama-s-reach-is-offered-for-the-splice-target-its-move-frees
             onStack = Game.asSpell pid oid stamped
             splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.wholePools onStack)))
-            askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments (Game.faceOf oid board) paid cost)) (fmap snd cards))
+            askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments pid board (Game.faceOf oid board) paid cost)) (fmap snd cards))
          in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections oid stamped)) splicings
    in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
 
@@ -4014,7 +4014,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- CR 601.2: can the spell be cast for `modes` with exactly `paid` declared,
       -- every slot fillable and no mana ability activated (CR 118.3c)?
       completes modes paid =
-        let laden = withOptionalPayments (Just face) paid . withModes modes
+        let laden = withOptionalPayments pid gs (Just face) paid . withModes modes
             fills candidate = let board = Cost.stampPaidCosts paid sid (announcingBoard candidate) in Set.isSubsetOf (Set.fromList (Foldable.toList modes)) (candidateModes Map.empty (CandidateCost.keyword candidate) (Projection.project sid board) pid sid face board)
          in Foldable.any (\candidate -> fills candidate && Foldable.any (payableAs (unaided pid . pricedBoard pid sid . Cost.stampPaidCosts paid sid . termsBoard) paid laden modes candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) candidateCosts
       -- The same with any of the costs still to be asked about declared too.
@@ -4116,7 +4116,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
           -- CR 118.8b: the face's printed optional costs announced so far, each
           -- with how many times it is paid, folded on top of a candidate.
           withPrinted sofar cost = Foldable.foldl' (\acc (optional, times) -> Foldable.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
-          withAnnounced sofar = withPrinted sofar . withOptionalPayments (Just face) paid
+          withAnnounced sofar = withPrinted sofar . withOptionalPayments pid gs (Just face) paid
           printedAffordable sofar extra =
             Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) payingCandidates
           -- Asked only where some candidate pays it beside what is already
@@ -4693,7 +4693,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- additions among them.
                               lent =
                                 Cost.lentAt
-                                  (Cost.lentBy sid pricedGs unfolded paid <> PlayerEffect.permissionCosts permissionUsed)
+                                  (Cost.lentBy pid sid pricedGs unfolded paid <> PlayerEffect.permissionCosts permissionUsed)
                                   (Cost.Type.components announcedAtX)
                                   <> repeat True
                               -- The spell's keywords on the board each is asked on,

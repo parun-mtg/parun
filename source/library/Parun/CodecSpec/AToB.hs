@@ -78,6 +78,7 @@ import qualified Parun.Codec.AttackTargetKindSpec
 import qualified Parun.Codec.AttackTargetSpec
 import qualified Parun.Codec.AttackTriggerSpec
 import qualified Parun.Codec.AttackWindowSpec
+import qualified Parun.Codec.AttackedBySpec
 import qualified Parun.Codec.AttackedDuringSpec
 import qualified Parun.Codec.AttackedSubjectSpec
 import qualified Parun.Codec.AttackedTriggerSpec
@@ -198,6 +199,7 @@ spec s = do
   Parun.Codec.AttackOptionSpec.spec s
   Parun.Codec.AttackRequirementSpec.spec s
   Parun.Codec.AttackTargetKindSpec.spec s
+  Parun.Codec.AttackedBySpec.spec s
   Parun.Codec.AttackedDuringSpec.spec s
   Parun.Codec.AttackTargetSpec.spec s
   Parun.Codec.AudienceSpec.spec s

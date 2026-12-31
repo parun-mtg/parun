@@ -2516,7 +2516,8 @@ heading =
 -- | A power, a toughness or both said to be a number (CR 604.3).
 characteristic :: Grammar (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
 characteristic =
-  let said literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> "'s " <> literal <> " equal to ") number)
+  let said literal = stated ("'s " <> literal)
+      stated literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> literal <> " equal to ") number)
       -- "It" is the source.
       number = Reference.supposing (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}) Count.amount
       raised q = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) q))
@@ -2525,6 +2526,8 @@ characteristic =
           -- its toughness is equal to that number plus 1".
           Grammar.partial (\q -> Just (Just q, Just (raised q))) (\(p, t) -> p >>= \q -> Monad.guard (t == Just (raised q)) *> Just q) (Grammar.before (Reference.self <> "'s power is equal to ") (Grammar.after number " and its toughness is equal to that number plus 1")),
           said "power and toughness are each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p),
+          -- Drop Bear's own, only worded here: 'Becoming' reads it, as setting them.
+          (stated " has power and toughness each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p)) {Grammar.parse = \_ _ -> Monad.mzero},
           said "power is" (\q -> (Just q, Nothing)) (\(p, t) -> maybe p (const Nothing) t),
           said "toughness is" (\q -> (Nothing, Just q)) (\(p, t) -> maybe t (const Nothing) p)
         ]

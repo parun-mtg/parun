@@ -3,6 +3,7 @@
 module Parun.Codec.ObjectRef where
 
 import qualified Parun.Codec.AttachedToBound as AttachedToBound
+import qualified Parun.Codec.AttackedBy as AttackedBy
 import qualified Parun.Codec.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Codec.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Codec.ChosenCardInHand as ChosenCardInHand
@@ -68,7 +69,7 @@ codec =
           Arm.payload "OneChosenAmong" codec (ObjectRef.OneAmong CardSelection.ByChoice) (\x -> case x of ObjectRef.OneAmong CardSelection.ByChoice y -> Just y; _ -> Nothing),
           Arm.payload "ChosenPermanents" ChosenPermanents.codec ObjectRef.ChosenPermanents (\x -> case x of ObjectRef.ChosenPermanents y -> Just y; _ -> Nothing),
           Arm.payload "AttachedToBound" AttachedToBound.codec ObjectRef.AttachedToBound (\x -> case x of ObjectRef.AttachedToBound y -> Just y; _ -> Nothing),
-          Arm.payload "AttackedBy" SlotName.codec ObjectRef.AttackedBy (\x -> case x of ObjectRef.AttackedBy y -> Just y; _ -> Nothing),
+          Arm.payload "AttackedBy" AttackedBy.codec ObjectRef.AttackedBy (\x -> case x of ObjectRef.AttackedBy y -> Just y; _ -> Nothing),
           Arm.payload "HostOfBound" HostOfBound.codec ObjectRef.HostOfBound (\x -> case x of ObjectRef.HostOfBound y -> Just y; _ -> Nothing),
           Arm.payload "LastDamagerController" filterCodec ObjectRef.LastDamagerController (\x -> case x of ObjectRef.LastDamagerController y -> Just y; _ -> Nothing),
           Arm.payload "DamageSources" DamageSources.codec ObjectRef.DamageSources (\x -> case x of ObjectRef.DamageSources y -> Just y; _ -> Nothing),
