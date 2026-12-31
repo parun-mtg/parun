@@ -363,6 +363,7 @@ import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
@@ -660,6 +661,23 @@ entries =
       EntryRewrite.EntersAttachedTo (Filter.And [Filter.HasCardType CardType.Creature, yours, Filter.CanHostSubject]),
     entry "as ~ enters, choose a basic land type. then you may pay 2 life. if you don't, it enters tapped" . replacing . entering Filter.IsSource $
       EntryRewrite.InOrder False (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType)) :| [EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = EntryPrice.PayLife 2, OrTapped.unless = Nothing, OrTapped.counters = Nothing}]),
+    -- The controller picks the opponent, as they do for "an opponent's hand".
+    entry "as ~ enters, note the most prevalent creature type in an opponent's library" . replacing . entering Filter.IsSource . EntryRewrite.RunEffects EntryRun.AsEnters $
+      let opponent = slot "opponent"
+          library = EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.InSlot opponent, EachCardInHiddenZone.filter = Nothing}
+       in Seq.fromList
+            [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = opponent, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you},
+              Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInHiddenZone library, BindObjects.slot = slot "cards", BindObjects.act = Nothing},
+              Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType), ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player you, ChooseQuality.among = Just (SubtypesHeld.MkSubtypesHeld (slot "cards") True)}
+            ],
+    entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
+    entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),
+    entry "note its power" (Instructed [Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Measure Measure.Power) (slot "noted"))]),
+    entry "the noted number" (Amount (Quantity.InSlot (slot "noted"))),
+    after [destroyed] "conjure a duplicate of each nontoken artifact destroyed this way into your hand" $
+      Instructed [duplicating (those destroyed (Filter.Not Filter.IsToken)) (Quantity.Literal 1) (slot "duplicate") you],
+    entry "choose one of them" $
+      Instructed [Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong (amongst (slot "revealed") HowMany.one (Filter.And [])), BindObjects.slot = chosen, BindObjects.act = Nothing}],
     entry "as ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed this way" . replacing . entering Filter.IsSource $
       EntryRewrite.ActOnPermanents ActOnPermanents.MkActOnPermanents {ActOnPermanents.filter = Filter.And [], ActOnPermanents.kind = Just CounterKind.PlusOnePlusOne, ActOnPermanents.each = Quantity.Literal 1, ActOnPermanents.act = EntryAct.RemoveCounters, ActOnPermanents.extent = EntryExtent.EveryMatching, ActOnPermanents.size = Nothing},
     entry "you may have ~ enter tapped. if you do, you get two rad counters" . replacing . entering Filter.IsSource $
@@ -2343,7 +2361,11 @@ instructions =
       entered es s = case reverse es of
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
         Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
+        -- "The duplicates", and "that card" of one chosen.
+        Effect.Conjure c : _ | ConjureCards.Duplicate _ <- Conjure.cards c, Just to <- Conjure.slot c -> naming [Text.pack "duplicate", Text.pack "card"] True to s
+        Effect.BindObjects b : _ | ObjectRef.ChosenCardFromAmong _ <- BindObjects.objects b -> naming [Text.pack "card"] False (BindObjects.slot b) s
         _ -> s
+      naming called many to s = s {Scope.antecedent = [to], Scope.called = called, Scope.gathered = Nothing, Scope.plural = many, Scope.filled = Set.insert to (Scope.filled s)}
    in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
 -- | What that player does.
