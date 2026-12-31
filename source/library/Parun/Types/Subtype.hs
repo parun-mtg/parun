@@ -188,6 +188,8 @@ data Subtype
   | AssemblyWorker
   | Astartes
   | Athlete
+  | Critter
+  | Koala
   | Atog
   | Aurochs
   | Avatar
@@ -961,6 +963,8 @@ creatureTypeWord subtype = case subtype of
   AssemblyWorker -> Just (Text.pack "Assembly-Worker")
   Astartes -> Just (Text.pack "Astartes")
   Athlete -> Just (Text.pack "Athlete")
+  Critter -> Just (Text.pack "Critter")
+  Koala -> Just (Text.pack "Koala")
   Atog -> Just (Text.pack "Atog")
   Aurochs -> Just (Text.pack "Aurochs")
   Avatar -> Just (Text.pack "Avatar")

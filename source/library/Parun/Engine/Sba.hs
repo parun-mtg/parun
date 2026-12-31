@@ -148,16 +148,19 @@ losesNow gs pid =
 
 -- CR 704.5c: ten poison counters; CR 704.6b / 810.8d in Two-Headed Giant, where
 -- CR 704.5c is ignored, a team's fifteen, and CR 810.11 five more for each
--- member beyond the second.
+-- member beyond the second. A player's poison tolerance adds to either, and a
+-- team's members' together
+-- (docs/decisions/whose-poison-tolerance-a-two-headed-giant-team-has.md).
 poisonThreshold :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 poisonThreshold gs pid =
   let teams = Teams.unwrap (Game.teams gs)
+      tolerance member = PlayerEffect.poisonTolerance member gs
    in case Map.lookup pid teams of
         Just team
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              let members = Foldable.length (filter (== team) (Map.elems teams))
-               in 15 + 5 * Int.toNaturalSaturating (members - 2)
-        _ -> 10
+              let members = Map.keys (Map.filter (== team) teams)
+               in 15 + 5 * Int.toNaturalSaturating (Foldable.length members - 2) + Foldable.sum (fmap tolerance members)
+        _ -> 10 + tolerance pid
 
 -- CR 704.5h. "Deathtouch source" is read from the event's deal-time bit (CR
 -- 702.2e), NOT re-derived now, so a source that has since lost deathtouch or

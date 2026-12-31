@@ -29,6 +29,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -1305,7 +1306,7 @@ sourceAndTarget =
 pursued :: Grammar ObjectRef.ObjectRef
 pursued =
   let attacker = Grammar.choice [Grammar.after (pronoun "it") "'s attacking", Grammar.after that " is attacking", Grammar.after source " is attacking"]
-   in Grammar.embed ObjectRef.AttackedBy (\r -> case r of ObjectRef.AttackedBy slot -> Just slot; _ -> Nothing) (Grammar.before "the player or planeswalker " attacker)
+   in Grammar.embed (\slot -> ObjectRef.AttackedBy (AttackedBy.MkAttackedBy slot False)) (\r -> case r of ObjectRef.AttackedBy (AttackedBy.MkAttackedBy slot False) -> Just slot; _ -> Nothing) (Grammar.before "the player or planeswalker " attacker)
 
 -- | What damage is dealt to (CR 120.1).
 damaged :: Grammar ObjectRef.ObjectRef

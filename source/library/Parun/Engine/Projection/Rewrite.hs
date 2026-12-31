@@ -827,6 +827,7 @@ rewriteQuantity pairs quantity = case quantity of
     DevotionColors.Listed colors -> Quantity.Type.Devotion devotion {Devotion.colors = DevotionColors.Listed (Set.map (TextWord.Engine.colorAfter pairs) colors)}
     -- No colour word is printed here.
     DevotionColors.SourceChosen -> quantity
+    DevotionColors.Hybrid -> quantity
   -- CR 903.4's "each color" enumerates CR 105.1's colours rather than printing
   -- colour words, and CR 700.8's party types are the rule's: the traversal
   -- leaves both alone.

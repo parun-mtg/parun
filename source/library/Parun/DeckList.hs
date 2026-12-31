@@ -495,6 +495,8 @@ eventTeamName :: EventTeam.EventTeam -> Text.Text
 eventTeamName team = Text.pack $ case team of
   EventTeam.Cloudspire -> "Cloudspire"
   EventTeam.SpeedDemons -> "Speed Demons"
+  EventTeam.Mirran -> "Mirran"
+  EventTeam.Phyrexian -> "Phyrexian"
 
 -- | The name a list's "Name:" header gives its deck, as written: the first
 -- naming one. Read without resolving a card, as `formatOf` is.

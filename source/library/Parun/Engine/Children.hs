@@ -71,6 +71,7 @@ import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedBy as AttackedBy
 import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
@@ -2508,6 +2509,7 @@ keywordCountChildren c n = case n of
   KeywordCount.Tally (KeywordTally.MkKeywordTally within filter_) -> fmap KeywordCount.Tally (KeywordTally.MkKeywordTally <$> scopeChildren (keywordScope c) (keywordPlayer c) (keywordFilter c) within <*> keywordFilter c filter_)
   KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> fmap (\counted -> KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally counted kind)) (keywordPlayer c whose)
   KeywordCount.LifeTotal whose -> fmap KeywordCount.LifeTotal (keywordPlayer c whose)
+  KeywordCount.Devotion (Devotion.MkDevotion whose colors) -> fmap (\counted -> KeywordCount.Devotion (Devotion.MkDevotion counted colors)) (keywordPlayer c whose)
   KeywordCount.ObjectCounters kind -> fmap KeywordCount.ObjectCounters (keywordCounterKind c kind)
 
 -- | One visitor per kind of child a Cost holds (CR 118.1). Its own record:
@@ -2745,6 +2747,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.SetMaximumHandSize limit -> PlayerEffect.SetMaximumHandSize <$> playerQuantity c limit
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
+  PlayerEffect.PoisonTolerance _ -> pure effect
+  PlayerEffect.BargainsAnyPermanent -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
@@ -4016,7 +4020,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.OneAmong selection inner -> ObjectRef.OneAmong selection <$> refNested c inner
   ObjectRef.ChosenPermanents choice -> ObjectRef.ChosenPermanents <$> chosenPermanentsChildren c choice
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound bound filter_ zone) -> fmap ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound <$> refSlot c bound <*> refFilter c filter_ <*> pure zone)
-  ObjectRef.AttackedBy bound -> ObjectRef.AttackedBy <$> refSlot c bound
+  ObjectRef.AttackedBy (AttackedBy.MkAttackedBy bound battles) -> (\attacker -> ObjectRef.AttackedBy (AttackedBy.MkAttackedBy attacker battles)) <$> refSlot c bound
   -- CR 608.2h: whether the host left before the bound object is read off the
   -- zone moves (Game.hostAsLastExisted). A fence: no test observes it.
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound bound filter_ leftFirst) -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.HostOfBound (HostOfBound.MkHostOfBound <$> refSlot c bound <*> traverse (refFilter c) filter_ <*> pure leftFirst)

@@ -88,14 +88,15 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
 -- Baller), Brainiac (Painiac), Cephalid and Nautilid (Khod, Etlan Shiis Envoy),
 -- Chicken (Robot Chicken), Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow
--- (Krazy Kow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of
--- Dice's token), Duck (Personal Decoy), Elves (Elvish Impersonators), Fan (The
--- Sphere's token), Gorilla (Gorilla Tactics' token), Gunk (Fludge, Gunk
--- Guardian's card), Key (Corrupted Key), Luxior (Luxior, Ignited), Naga (Hish of
--- the Snake Cult's text), Note (Saheeli, Poet's Muse's token), Pigeon (New
--- Coopenna), Shrimp (Auspicious Aquarium's list), You (Liliana's Undead Minion)
--- and planar types (Mojave Desert). An object printed with one keeps it, but no
--- enumeration of a family reaches it.
+-- (Krazy Kow), Critter (Critter, Behind the Camera), Cyborg (Rules Lawyer), Deb
+-- (Deb Thomas), Die (Pippa, Duchess of Dice's token), Duck (Personal Decoy),
+-- Elves (Elvish Impersonators), Fan (The Sphere's token), Gorilla (Gorilla
+-- Tactics' token), Gunk (Fludge, Gunk Guardian's card), Key (Corrupted Key),
+-- Luxior (Luxior, Ignited), Naga (Hish of the Snake Cult's text), Note
+-- (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious
+-- Aquarium's list), You (Liliana's Undead Minion) and planar types (Mojave
+-- Desert). An object printed with one keeps it, but no enumeration of a family
+-- reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -108,6 +109,7 @@ printedOnly =
       Subtype.Clamfolk,
       Subtype.Cloud,
       Subtype.Cow,
+      Subtype.Critter,
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
@@ -117,6 +119,7 @@ printedOnly =
       Subtype.Gorilla,
       Subtype.Gunk,
       Subtype.Key,
+      Subtype.Koala,
       Subtype.Luxior,
       Subtype.Naga,
       Subtype.Nautilid,

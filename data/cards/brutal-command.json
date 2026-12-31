@@ -1,0 +1,150 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Brutal Command",
+      "oracleText": "Choose two—\n• Create a Gingerbrute token. (Yes, it's technically red life gain. Sorry, color pie.)\n• Create a Brute Suit token.\n• Create a The Brute token, then attach it to a creature you control.\n• Cast a copy of Brute Strength without paying its mana cost.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "CreateCopy",
+                    "value": {
+                      "original": {
+                        "type": "Named",
+                        "value": "Gingerbrute"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "CreateCopy",
+                    "value": {
+                      "original": {
+                        "type": "Named",
+                        "value": "Brute Suit"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "CreateCopy",
+                    "value": {
+                      "original": {
+                        "type": "Named",
+                        "value": "The Brute"
+                      },
+                      "slot": "brute"
+                    }
+                  },
+                  {
+                    "type": "ChoosePermanents",
+                    "value": {
+                      "permanents": {
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "bearer"
+                    }
+                  },
+                  {
+                    "type": "AttachBound",
+                    "value": {
+                      "destination": "bearer",
+                      "subject": "brute"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasName",
+                            "value": "Brute Strength"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      },
+                      "optionality": "Mandatory"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "selection": {
+          "type": "ChooseExactly",
+          "value": 2
+        }
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

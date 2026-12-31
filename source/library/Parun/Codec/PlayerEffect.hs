@@ -142,6 +142,8 @@ codec =
           Arm.payload "IncreaseMaximumHandSize" Common.natural PlayerEffect.IncreaseMaximumHandSize (\x -> case x of PlayerEffect.IncreaseMaximumHandSize y -> Just y; _ -> Nothing),
           Arm.payload "ReduceMaximumHandSize" Common.natural PlayerEffect.ReduceMaximumHandSize (\x -> case x of PlayerEffect.ReduceMaximumHandSize y -> Just y; _ -> Nothing),
           Arm.payload "IncreaseDevotion" Common.natural PlayerEffect.IncreaseDevotion (\x -> case x of PlayerEffect.IncreaseDevotion y -> Just y; _ -> Nothing),
+          Arm.payload "PoisonTolerance" Common.natural PlayerEffect.PoisonTolerance (\x -> case x of PlayerEffect.PoisonTolerance y -> Just y; _ -> Nothing),
+          Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
           Arm.payload "DontLoseUnspentMana" unspentMana (uncurry PlayerEffect.DontLoseUnspentMana) (\x -> case x of PlayerEffect.DontLoseUnspentMana y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
           Arm.payload "MayPayLifeForMana" lifeForMana (uncurry PlayerEffect.MayPayLifeForMana) (\x -> case x of PlayerEffect.MayPayLifeForMana life mana -> Just (life, mana); _ -> Nothing),
@@ -217,6 +219,8 @@ tagOf x = case x of
   PlayerEffect.IncreaseMaximumHandSize {} -> "IncreaseMaximumHandSize"
   PlayerEffect.ReduceMaximumHandSize {} -> "ReduceMaximumHandSize"
   PlayerEffect.IncreaseDevotion {} -> "IncreaseDevotion"
+  PlayerEffect.PoisonTolerance {} -> "PoisonTolerance"
+  PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
   PlayerEffect.DontLoseUnspentMana {} -> "DontLoseUnspentMana"
   PlayerEffect.LoseLifeForUnspentMana {} -> "LoseLifeForUnspentMana"
   PlayerEffect.MayPayLifeForMana {} -> "MayPayLifeForMana"

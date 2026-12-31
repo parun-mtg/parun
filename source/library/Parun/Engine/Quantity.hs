@@ -51,7 +51,6 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
@@ -586,12 +585,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- from reading its own output.
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
           Just pids ->
-            let colors = case counted of
-                  DevotionColors.Listed listed -> listed
+            let ofColors colors symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
+                counts = case counted of
+                  DevotionColors.Listed listed -> ofColors listed
                   -- CR 608.2d: a ChooseQuality earlier in the same resolution
                   -- wrote the source's choice (Nyx, Hotel of Fears).
-                  DevotionColors.SourceChosen -> Filter.sourceChosenColors context
-             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
+                  DevotionColors.SourceChosen -> ofColors (Filter.sourceChosenColors context)
+                  DevotionColors.Hybrid -> isHybrid
+             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf counts pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: of exactly one player, control off the view for Devotion's
         -- reason.
@@ -1703,6 +1704,15 @@ symbolValue symbol = case symbol of
 variablesOf :: ManaCost.ManaCost -> Integer
 variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
 
+-- CR 107.4e / 107.4f: a symbol of two halves, a hybrid Phyrexian one included
+-- ("devotion to hybrid", Blended Twistling).
+isHybrid :: ManaSymbol.ManaSymbol -> Bool
+isHybrid symbol = case symbol of
+  ManaSymbol.Hybrid _ -> True
+  ManaSymbol.MonocoloredHybrid _ -> True
+  ManaSymbol.HybridPhyrexian {} -> True
+  _ -> False
+
 -- CR 700.5: ONE QUESTION PER SYMBOL: a {B/G} counts once toward devotion to
 -- black and green, so two single-colour readings must not be summed. A
 -- permanent with no mana cost (CR 202.1b), or one the injected view cannot
@@ -1710,10 +1720,9 @@ variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . Ma
 --
 -- CR 700.5a's "effects that modify devotion" are added ONCE per question,
 -- however many colours it names (Altar of the Pantheon's ruling 2020-01-24).
-devotionOf :: Count.ViewOf -> Set.Set Color.Color -> PlayerId.PlayerId -> GameState.GameState -> Integer
-devotionOf viewOf colors pid gs =
+devotionOf :: Count.ViewOf -> (ManaSymbol.ManaSymbol -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Integer
+devotionOf viewOf counts pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
-      counts symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
       symbols = Foldable.concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
    in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
 

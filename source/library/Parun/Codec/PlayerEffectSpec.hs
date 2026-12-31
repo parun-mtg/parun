@@ -549,6 +549,10 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.TurnEffectsDontEnd
       " {\"type\":\"TurnEffectsDontEnd\"} "
   -- CR 405.5 / Queue of Beetles.
+  Spec.it s "PoisonTolerance, Burn the Phyresis's two" $
+    CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.PoisonTolerance 2) " {\"type\":\"PoisonTolerance\",\"value\":2} "
+  Spec.it s "BargainsAnyPermanent" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
   Spec.it s "StackReversed" $
     CommonSpec.assertCodec
       s
