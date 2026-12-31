@@ -11,4 +11,6 @@ data DeckLimit
     UpTo Natural.Natural
   | -- | "A deck can have any number of cards named ~." (CR 100.2a)
     AnyNumber
+  | -- | "This card can't be in your starting deck" (Can't Quite Recall); a sideboard may hold it.
+    NotInStartingDeck
   deriving (Eq, Ord, Show)

@@ -38,7 +38,7 @@ codec effectCodec =
       Arm.payload "PreventRemovingCounters" (CounterKind.codec Keyword.codec) DamageRewrite.PreventRemovingCounters (\x -> case x of DamageRewrite.PreventRemovingCounters y -> Just y; _ -> Nothing),
       Arm.payload "PreventNext" Common.natural DamageRewrite.PreventNext (\x -> case x of DamageRewrite.PreventNext y -> Just y; _ -> Nothing),
       Arm.payload "PreventAllBut" Common.natural DamageRewrite.PreventAllBut (\x -> case x of DamageRewrite.PreventAllBut y -> Just y; _ -> Nothing),
-      Arm.payload "PreventUpTo" preventUpTo (uncurry DamageRewrite.PreventUpTo) (\x -> case x of DamageRewrite.PreventUpTo span_ y -> Just (span_, y); _ -> Nothing),
+      Arm.payload "PreventUpTo" preventUpTo (\(span_, least, y) -> DamageRewrite.PreventUpTo span_ least y) (\x -> case x of DamageRewrite.PreventUpTo span_ least y -> Just (span_, least, y); _ -> Nothing),
       Arm.payload "PreventHalf" Rounding.codec DamageRewrite.PreventHalf (\x -> case x of DamageRewrite.PreventHalf y -> Just y; _ -> Nothing),
       Arm.payload "Scale" Scaling.codec DamageRewrite.Scale (\x -> case x of DamageRewrite.Scale y -> Just y; _ -> Nothing),
       Arm.payload "Redirect" (RedirectDestination.codec Recipient.codec) DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
@@ -67,13 +67,15 @@ runEffects effectCodec =
       <$> Fields.required "effects" (Common.seq effectCodec) fst
       <*> Fields.defaulted "ifCant" Seq.empty (Common.seq effectCodec) snd
 
--- | The ceiling and what it spans, the span absent for the usual one recipient.
-preventUpTo :: Codec.Codec (CeilingSpan.Type.CeilingSpan, Quantity.Type.Quantity)
+-- | The ceiling and what it spans, the span absent for the usual one recipient
+-- and the least absent for a ceiling not drawn at random.
+preventUpTo :: Codec.Codec (CeilingSpan.Type.CeilingSpan, Maybe Natural.Natural, Quantity.Type.Quantity)
 preventUpTo =
   Fields.object $
-    (,)
-      <$> Fields.defaulted "span" CeilingSpan.Type.EachRecipient CeilingSpan.codec fst
-      <*> Fields.required "amount" Quantity.codec snd
+    (,,)
+      <$> Fields.defaulted "span" CeilingSpan.Type.EachRecipient CeilingSpan.codec (\(span_, _, _) -> span_)
+      <*> Fields.defaulted "drawnFrom" Nothing (Common.maybe Common.natural) (\(_, least, _) -> least)
+      <*> Fields.required "amount" Quantity.codec (\(_, _, amount) -> amount)
 
 tagOf :: DamageRewrite.DamageRewrite effect -> String
 tagOf x = case x of

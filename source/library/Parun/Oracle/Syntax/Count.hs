@@ -388,7 +388,15 @@ owning =
       match q = case q of
         Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus _ (Quantity.Count c))) -> Monad.guard (make (Count.filter c) == q) *> Just (Count.filter c)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own in exile and in your graveyard")
+      cards = Noun.phrase Noun.Card Oracle.Filter.Plural
+      both_ = " you own in exile and in your graveyard"
+      -- What is said of them after where they are.
+      trailing =
+        Grammar.partial
+          (\(fs, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (make (Noun.conjunction (filter (/= Filter.And []) fs <> qs))))
+          (fmap (List.partition (\f -> not (Noun.isQualifier f || Oracle.Filter.isDisjunction f)) . Noun.conjuncts) . match)
+          (Grammar.both (Grammar.after cards both_) (Noun.qualifiers Noun.Card Oracle.Filter.Plural))
+   in Grammar.choice [Grammar.embed make match (Grammar.after (Noun.filtered cards) both_), Grammar.mentioning both_ trailing]
 
 -- | "The highest life total among all players" (CR 119).
 extreme :: Grammar Quantity.Quantity
@@ -774,7 +782,14 @@ halvedOf g =
   Grammar.embed
     (\((q, a), rounding) -> (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}), a))
     (\(q, a) -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just ((n, a), rounding); _ -> Nothing)
-    (Grammar.both g (Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]))
+    (Grammar.both g rounded)
+
+-- | ", rounded up", or nothing where 'Scope.rounding' has it.
+rounded :: Grammar Rounding.Rounding
+rounded =
+  let said = Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]
+      way s = maybe said (Grammar.exactly "") (Scope.rounding s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (way s) s t, Grammar.render = \s r -> Grammar.render (way s) s r}
 
 -- | "Half X cards, rounded down", given the noun.
 halfX :: String -> Grammar Quantity.Quantity
@@ -836,6 +851,7 @@ term =
           Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
           Scope.rarely (Grammar.admitting (\s _ -> Foldable.elem (Scope.Whole, Text.pack "damage") (Scope.brought s)) (Grammar.exactly "that damage" (Quantity.InSlot Target.thatMuchSlot))),
           Grammar.before "the total number of " owning,
+          Scope.rarely (Grammar.before "the number of " owning),
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
           Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" (commanded [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),

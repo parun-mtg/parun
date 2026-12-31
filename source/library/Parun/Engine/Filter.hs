@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Data.Void as Void
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
@@ -2428,7 +2429,7 @@ matches context view predicate = case predicate of
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
   Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
-  Filter.NameHasLetter letters -> Foldable.any ((> 0) . NameWords.letterCount letters . CardName.unwrap) (names view)
+  Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
   -- Parun.FilterSpec's "an object showing a listed name among others"). False
   -- for a code the rule does not name, which Parun.Codec.Expansion.make keeps
@@ -3388,7 +3389,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameWordsAtLeast _ -> []
-  Filter.NameHasLetter _ -> []
+  Filter.NameContains _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
@@ -3556,7 +3557,7 @@ statesAQuality predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
   Filter.NameWordsAtLeast _ -> True
-  Filter.NameHasLetter _ -> True
+  Filter.NameContains _ -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
@@ -3751,7 +3752,7 @@ readsSourceValues predicate = case predicate of
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
   Filter.NameWordsAtLeast _ -> False
-  Filter.NameHasLetter _ -> False
+  Filter.NameContains _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
   -- reads the context.
@@ -3910,7 +3911,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameWordsAtLeast {} -> False
-  Filter.NameHasLetter {} -> False
+  Filter.NameContains {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
