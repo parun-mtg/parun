@@ -5322,8 +5322,25 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "from the battlefield is another matter" (do t <- triggered "Whenever a creature card is put into your graveyard from anywhere other than the battlefield, draw a card."; TriggerCondition.PutIntoZone x <- [TriggeredAbility.condition t]; [Set.member Zone.Battlefield (PutIntoZoneTrigger.from x), Set.member Zone.Library (PutIntoZoneTrigger.from x)]) [False, True]
     -- CR 603.10a: the counters it had, not those of the card it became.
     Spec.assertEqWith s "that many counters" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it dies, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
+    Spec.assertEqWith s "nor those of what was put into your graveyard" (do Effect.Draw d <- effects "Whenever a creature you control with one or more counters on it is put into your graveyard from the battlefield, draw that many cards."; [Draw.quantity d]) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatDepartedPermanent") Quantity.ObjectCountersOfAnyKind)]
     -- That player is still the one whose upkeep it is, not one of the targets.
-    Spec.assertEqWith s "than that player" (Foldable.length (heard "At the beginning of each player's upkeep, any number of target players other than that player each draw cards equal to the number of Curses attached to that player.")) 1
+    Spec.assertEqWith
+      s
+      "than that player"
+      (do t <- triggered "At the beginning of each player's upkeep, any number of target players other than that player each draw cards equal to the number of Curses attached to that player."; m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)); fmap TargetSlot.filter (Map.elems (Mode.targetSlots m)))
+      [Just (Filter.Not (Filter.IsBound (slot "thatPlayer")))]
+    -- Each deals damage of its own toughness, to the other.
+    let dealt = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "choose target creature you control and target creature an opponent controls. each of those creatures deals damage equal to its toughness to the other.")
+          x <- Foldable.toList (Modal.modes m)
+          Effect.DealDamage d <- Foldable.concatMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+          part <- Foldable.toList (DealDamage.parts d)
+          Quantity.Count c <- [DamagePart.quantity part]
+          Scope.Type.OverBound _ dealer <- [Count.Type.scope c]
+          [(dealer, DamagePart.ref part)]
+    Spec.assertEqWith s "each to the other" dealt [(slot "target", ObjectRef.InSlot (slot "target2")), (slot "target2", ObjectRef.InSlot (slot "target"))]
+    -- Of each its own counters, not of all of them together.
+    Spec.assertEqWith s "doubled apiece" (do Effect.ForEach f <- effects "When ~ enters, double the number of each kind of counter on any number of target permanents."; Effect.PutCountersFrom x <- Foldable.toList (ForEach.body f); [(PutCountersFrom.from x == ForEach.slot f, PutCountersFrom.ref x == ObjectRef.InSlot (ForEach.slot f))]) [(True, True)]
     Spec.assertEqWith s "no player named" (heard "When ~ enters, any number of target players other than that player each draw a card.") []
 
   Spec.it s "reads about commanders" $ do
