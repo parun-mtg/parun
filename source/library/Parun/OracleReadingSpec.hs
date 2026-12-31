@@ -82,6 +82,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
@@ -251,6 +252,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
+import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
@@ -5358,7 +5360,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.PlayerSacrifices e <- Foldable.toList (Clause.effects clause)
           foldMap shared (conjuncts (PlayerSacrifices.filter e))
     Spec.assertEqWith s "what died" mourned [Anchor.Bound Nothing (slot "thatDepartedPermanent")]
-    let unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text))) 0
     let shielded = do
           Ability.Static changes <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "each other creature you control has hexproof from each of its colors.")
           ability <- Static.changes changes
@@ -5366,8 +5367,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           shared f
     -- CR 702.11d.
     Spec.assertEqWith s "its own colors" shielded [Anchor.Evaluated]
-    unread "each opponent chooses a creature they control and sacrifices it."
-    unread "when ~ enters, you may exile a creature card from your graveyard. when you do, put a +1/+1 counter on each creature you control that shares a creature type with the exiled card."
     let filters text = do
           mode <- modesOf text
           clause <- Foldable.toList (Mode.clauses mode)
@@ -5390,6 +5389,83 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           Ability.Keywords ks <- Ability.parse Scope.empty (Text.pack "protection from each color")
           [Foldable.length ks]
     Spec.assertEqWith s "protection from each color" protections [5]
+
+  Spec.it s "reads what a cost, a search or two targets share, and what is shared with a card exiled or a host" $ do
+    let slot = SlotName.MkSlotName . Text.pack
+        worn = Scope.empty {Scope.host = fmap Text.pack ["equipped creature", "that creature"], Scope.permanent = True}
+        permanent = Scope.empty {Scope.permanent = True}
+        known = Scope.empty {Scope.known = Scope.Announced, Scope.announced = True}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        modes scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Activated x -> [ActivatedAbility.modal x]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            _ -> []
+          Foldable.toList (Modal.modes m)
+        clauses scope = Foldable.concatMap (Foldable.toList . Mode.clauses) . modes scope
+        done scope = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses scope
+        conjuncts f = case f of
+          Filter.And fs -> fs
+          _ -> [f]
+        shared f = case f of
+          Filter.Shares _ anchor -> [anchor]
+          _ -> []
+        paid text = do
+          Ability.Activated x <- Ability.parse permanent (Text.pack text)
+          Cost.Type.components (ActivatedAbility.cost x)
+        counted c = case c of
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> [(Count.Type.scope n, foldMap shared (conjuncts (Count.Type.filter n)))]
+          _ -> []
+    Foldable.for_
+      [ (permanent, "{1}, {T}, Reveal two cards from your hand that share a color: Draw a card."),
+        (permanent, "Tap two untapped creatures you control that share a creature type: Draw a card."),
+        (known, "Search your library for up to X creature cards with different names that each have mana value X, reveal them, put them into your hand, then shuffle."),
+        (permanent, "{4}, {T}: Two target creatures you control that share a creature type can't be blocked this turn."),
+        (Scope.empty, "Choose two target creatures that share no creature types. Those creatures fight each other."),
+        (worn, "~ can be attached only to a creature with power 3 or greater."),
+        (worn, "Creatures that share a color with equipped creature get +1/+1."),
+        (permanent, "When ~ enters, target opponent chooses a permanent they control at random and sacrifices it. If a nonland permanent is sacrificed this way, repeat this process."),
+        (Scope.empty, "Choose a creature you control. It gains indestructible until end of turn."),
+        (permanent, "Whenever you play a land or cast a spell, if it shares a card type with the exiled card, draw a card."),
+        (permanent, "Once each turn, you may cast a spell from the top of your library if it shares a card type with a card exiled with ~.")
+      ]
+      (uncurry inWording)
+    rare Scope.empty "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle."
+    let alike c = case c of
+          CostComponent.RevealCardsFromHand r -> [CardsFromHand.sharing r]
+          CostComponent.TapPermanents t -> [TapPermanents.sharing t]
+          _ -> []
+    -- CR 105.2, CR 205.3m.
+    Spec.assertEqWith s "revealed cards share a color" (foldMap alike (paid "{1}, reveal two cards from your hand that share a color: draw a card.")) [Just Trait.Color]
+    Spec.assertEqWith s "tapped creatures share a type" (foldMap alike (paid "tap two untapped creatures you control that share a creature type: draw a card.")) [Just Trait.CreatureType]
+    -- CR 400.7j: one card, not each the source ever exiled; and the target has not
+    -- moved when it is asked.
+    let wisdom = clauses permanent "{2}, exile a card from your hand: return target card from your graveyard to your hand if it shares a card type with the card exiled this way."
+    Spec.assertEqWith s "the card exiled as a cost" (foldMap counted (Maybe.mapMaybe Clause.condition wisdom)) [(Scope.Type.InZone (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.AnyPlayer)), [Anchor.Bound Nothing (slot "thatExiledCard")])]
+    let marshal = do
+          e <- done permanent "when ~ enters, you may exile a creature card from your graveyard. when you do, put a +1/+1 counter on each creature you control that shares a creature type with the exiled card."
+          Effect.ArmDelayedTrigger _ <- [e]
+          pure e
+    Spec.assertBool s (not (Foldable.null marshal) && Text.isInfixOf (Text.pack "thatExiledCard") (Text.pack (show marshal))) "what was exiled to do so"
+    let worded = do
+          Ability.Static changes <- Ability.parse worn (Text.pack "creatures that share a color with equipped creature get +1/+1.")
+          a <- Static.changes changes
+          Affected.Matching f <- [StaticAbility.affected a]
+          foldMap shared (conjuncts f)
+    Spec.assertEqWith s "the host" worded [Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate Filter.IsHostOfSource]
+    -- One that can't be sacrificed is never offered (CR 608.2d).
+    let given text = do
+          Effect.PlayerSacrifices p <- done Scope.empty text
+          pure (PlayerSacrifices.selection p)
+    Spec.assertEqWith s "chosen and sacrificed" (given "each opponent chooses a creature they control and sacrifices it.") [CardSelection.ByChoice]
+    Spec.assertEqWith s "at random" (given "each opponent chooses a creature they control at random and sacrifices it.") [CardSelection.AtRandom]
+    -- CR 701.14b: two and no fewer.
+    Spec.assertEqWith s "up to two" (Foldable.length (done Scope.empty "choose up to two target creatures. those creatures fight each other.")) 0
+    -- It is the target that shares with what was chosen.
+    let dogs = clauses permanent "{2}{w}, {t}: choose a permanent you control. prevent all combat damage target creature would deal this turn if it shares a color with that permanent."
+    Spec.assertEqWith s "what was chosen" (foldMap (fmap snd . counted) (Maybe.mapMaybe Clause.condition dogs)) [[Anchor.Bound Nothing (slot "chosen")]]
 
   Spec.it s "reads what each player or an opponent chooses" $ do
     let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text

@@ -1,0 +1,138 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Auspicious Aquarium",
+            "label": "aquarium"
+          },
+          {
+            "card": "Cat-Gator"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Homarid Warrior"
+          },
+          {
+            "card": "Avizoa"
+          },
+          {
+            "card": "Kraken Hatchling"
+          },
+          {
+            "card": "Coral Merfolk"
+          },
+          {
+            "card": "Giant Octopus"
+          },
+          {
+            "card": "Bigfin Bouncer"
+          },
+          {
+            "card": "Sandbar Serpent"
+          },
+          {
+            "card": "Horned Turtle"
+          },
+          {
+            "card": "Great Whale"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Ancient Crab",
+            "label": "crab"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 603.4: eleven creatures have all twelve types among them, Cat-Gator being a Fish and a Crocodile, but are not twelve creatures, so nothing triggers",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Auspicious Aquarium",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

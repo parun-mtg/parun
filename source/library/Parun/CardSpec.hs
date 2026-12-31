@@ -1170,6 +1170,7 @@ countQuantities count = case Count.Type.aggregation count of
   Aggregation.Distinct _ -> []
   Aggregation.MostSharing _ -> []
   Aggregation.DistinctNames -> []
+  Aggregation.OneOfEach _ -> []
   Aggregation.Greatest quantity -> [quantity]
   Aggregation.Total quantity -> [quantity]
 
@@ -3173,6 +3174,8 @@ namedTokens =
       CardName.MkCardName (Text.pack "Phantasmal Angel"),
       -- That's Enough Slices' "a Pizza token", a Food artifact.
       CardName.MkCardName (Text.pack "Pizza"),
+      -- Second City's "a Deep Dish Pizza token", a Food artifact.
+      CardName.MkCardName (Text.pack "Deep Dish Pizza"),
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
       CardName.MkCardName (Text.pack "Rondvaartboot"),
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.

@@ -301,7 +301,7 @@ seeking person who becoming =
         Grammar.embed (make s) match $
           Grammar.choice
             [ undescribed . Grammar.admitting (const isOne) $ Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular),
-              undescribed . Grammar.admitting (const (not . isOne)) $ Grammar.both (Grammar.both manySought differing) (ending s Oracle.Filter.Plural),
+              undescribed . Grammar.admitting (const (not . isOne)) $ Grammar.both (Grammar.choice [Grammar.both manySought differing, weighed]) (ending s Oracle.Filter.Plural),
               eachSought (ending s Oracle.Filter.Plural)
             ]
 
@@ -409,6 +409,19 @@ differing =
       (Text.pack " that don't share a mana value, power, toughness, or card type with each other", (Set.fromList [DifferentIn.ManaValues, DifferentIn.Powers, DifferentIn.Toughnesses, DifferentIn.CardTypes], Nothing)),
       (Text.pack " that share a land type", (Set.empty, Just Trait.LandType))
     ]
+
+-- | "Up to four creature cards with different names that each have mana value X or
+-- less".
+weighed :: Grammar (((Maybe Quantity.Quantity, Bool), Noun.Conjunct), (Set.Set DifferentIn.DifferentIn, Maybe Trait.Trait))
+weighed =
+  let isWeight f = case f of
+        Filter.Measures _ -> True
+        _ -> False
+   in Grammar.mentioning " that each have " $
+        Grammar.partial
+          (\((many, f), (different, g)) -> Monad.guard (not (Set.null (fst different))) *> Just ((many, Noun.conjunction (Noun.conjuncts f <> [g])), different))
+          (\((many, f), different) -> case List.partition isWeight (Noun.conjuncts f) of ([g], fs@(_ : _)) -> Just ((many, Noun.conjunction fs), (different, g)); _ -> Nothing)
+          (Grammar.both manySought (Grammar.both differing (Grammar.before " that each have " (Noun.compared Noun.variable))))
 
 -- | Whose library is shuffled after a search, and when.
 data Shuffling

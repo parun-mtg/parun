@@ -89,6 +89,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LetterCount as LetterCount
+import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.Links as Links
@@ -1692,10 +1693,8 @@ devotionOf viewOf colors pid gs =
       symbols = Foldable.concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
    in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
 
--- CR 700.8a / 700.8b: a maximum bipartite matching, not a per-type sum: a
--- changeling fills one slot, not four. Hall's theorem settles it over the
--- sixteen subsets of the types: a subset can be filled exactly when each of its
--- own subsets has at least as many creatures with one of those types
+-- CR 700.8a / 700.8b: a maximum bipartite matching (Count.oneOfEach), not a
+-- per-type sum: a changeling fills one slot, not four
 -- (data/scenarios/cost/cr-700-8b-a-changeling-fills-one-party-slot-so-tazri-takes-3-off.json).
 partySizeOf :: Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Integer
 partySizeOf viewOf pid gs =
@@ -1706,12 +1705,7 @@ partySizeOf viewOf pid gs =
             Set.member CardType.Creature (Filter.cardTypes view) ->
               Set.intersection partyTypes (Filter.subtypes view)
         _ -> Set.empty
-      members = filter (not . Set.null) (fmap slotsOf (Set.toList (GameState.battlefield gs)))
-      fillable types =
-        Foldable.all
-          (\subset -> Foldable.length (filter (not . Set.disjoint subset) members) >= Set.size subset)
-          (Set.toList (Set.powerSet types))
-   in toInteger (Foldable.foldr (max . Set.size) 0 (filter fillable (Set.toList (Set.powerSet partyTypes))))
+   in toInteger (Count.oneOfEach (fmap slotsOf (Set.toList (GameState.battlefield gs))))
 
 -- | CR 110.2 / 608.2i: did this player come to control this object this turn?
 -- A GameEvent.ControlChanged to them, or an entry this turn under them, the
@@ -1758,6 +1752,8 @@ tallied viewOf context tally pid gs =
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
         TurnTally.PlanarDieRolls -> toInteger (Game.doneThisTurn Game.planarRoller gs pid)
+        -- CR 702.15e: simultaneous lifelink gains are events of their own.
+        TurnTally.LifeGains -> toInteger (Game.doneThisTurn (fmap fst . Game.lifeChangeOf LifeDirection.Gained) gs pid)
         TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
         TurnTally.LandsPlayed excluding
           | not (Turn.hasTurnRunning gs pid) -> 0
