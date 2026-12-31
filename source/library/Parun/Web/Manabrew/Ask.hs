@@ -889,6 +889,8 @@ options context =
       label (option, name) entry carry
         -- CR 309.4: a room by its place in the dungeon.
         | kindOf context == "ChooseRoom", Just n <- Protocol.naturalOf option = Text.pack ("Room " <> show (n + 1))
+        -- CR 706.2b.
+        | kindOf context == "ChooseRerolledDie" = Offer.rerolledName naming shown (offerOf context) option
         | Just carried <- carry = Offer.resultName naming shown (Maybe.fromMaybe option entry) carried
         | otherwise = maybe name (Offer.entryName naming shown) entry
    in do

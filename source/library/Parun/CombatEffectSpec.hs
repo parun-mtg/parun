@@ -286,6 +286,7 @@ combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
                           { Combat.Type.attackers = Map.singleton oid (AttackTarget.OfPlayer S.bob),
                             Combat.Type.blockers = Map.empty,
                             Combat.Type.struckFirst = Nothing,
+                            Combat.Type.struckRegular = False,
                             -- CR 802.2a: the seat each attack names, which is what a
                             -- declaration would have recorded.
                             Combat.Type.attackedUnder = Map.singleton oid S.bob,

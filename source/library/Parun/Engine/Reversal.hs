@@ -839,6 +839,7 @@ combatWith before entry closed =
         attackers <- keyed Combat.attackers
         blockers <- mapWith members (Combat.blockers before) (Combat.blockers entry) (Combat.blockers closed)
         struckFirst <- field Combat.struckFirst
+        struckRegular <- field Combat.struckRegular
         joinedUnder <- keyed Combat.joinedUnder
         attackedUnder <- keyed Combat.attackedUnder
         attackedControlledBy <- keyed Combat.attackedControlledBy
@@ -864,6 +865,7 @@ combatWith before entry closed =
             { Combat.attackers = attackers,
               Combat.blockers = blockers,
               Combat.struckFirst = struckFirst,
+              Combat.struckRegular = struckRegular,
               Combat.joinedUnder = joinedUnder,
               Combat.attackedUnder = attackedUnder,
               Combat.attackedControlledBy = attackedControlledBy,

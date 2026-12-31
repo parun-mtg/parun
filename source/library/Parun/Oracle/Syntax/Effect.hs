@@ -270,6 +270,7 @@ statements mood =
   [ Grammar.only (Doubling.totalling (mood == Mood.Had)),
     Grammar.only (Dealing.damage mood),
     Grammar.only (KeywordAction.acts mood),
+    KeywordAction.rigged,
     KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
@@ -361,6 +362,7 @@ commands mood =
     Mana.mana,
     Grammar.only Mana.hued,
     KeywordAction.repeated,
+    KeywordAction.assembled,
     Conjuring.heists,
     Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,

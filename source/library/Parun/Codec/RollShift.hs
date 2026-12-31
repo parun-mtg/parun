@@ -14,3 +14,4 @@ codec =
     RollShift.MkRollShift
       <$> Fields.required "amount" Common.natural RollShift.amount
       <*> Fields.defaulted "ways" RollShift.eitherWay (Common.nonEmpty RollAdjustment.codec) RollShift.ways
+      <*> Fields.defaulted "mandatory" False Common.boolean RollShift.mandatory

@@ -43,6 +43,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reply as R
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.XDecision as XDecision
@@ -50,8 +51,9 @@ import qualified Parun.Types.XDecision as XDecision
 -- | An answer, its objects spelled by `thing`. Nothing where `thing` spells
 -- none of an object it names; for a card outside the game, which its owner
 -- alone may see (CR 400.11); for an index, told by its pick
--- (Parun.Types.ShortcutPick); and for what no repeat holds: a look, a random
--- result, or an answer given before the game's first turn.
+-- (Parun.Types.ShortcutPick); for a throw by its place; and for what no repeat
+-- holds: a look, a random result, or an answer given before the game's first
+-- turn.
 --
 -- Unprinted: a loop asking which event triggers a delayed ability (CR 603.7b)
 -- would need that event in words.
@@ -204,7 +206,10 @@ chosen namer thing response =
         Response.ChoseRevealOnEntry x -> maybe (Just R.Null) thing x
         Response.ChoseEnlist x -> maybe (Just R.Null) thing x
         Response.ChoseEncode x -> maybe (Just R.Null) thing x
-        Response.ChoseRerolledDie x -> maybe (Just R.Null) thing x
+        Response.ChoseRerolledDie x -> case x of
+          Nothing -> Just R.Null
+          Just (RerolledDie.Shown oid) -> thing oid
+          Just (RerolledDie.FurtherOut _ _) -> Nothing
         Response.ChoseTurnUpAttachment x -> word Codec.OptionalDecision.codec x
         Response.ChoseColor x -> word Codec.Color.codec x
         Response.ChoseDesignation x -> word Codec.Designation.codec x
