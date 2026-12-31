@@ -27,8 +27,8 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
-import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
@@ -206,7 +206,8 @@ gated sentence =
    in Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) (Grammar.choice [plain, capped plain, amounted done])
 
 -- | "You may pay {X}{R}, where X is ~'s power", and what is done where you do (CR
--- 107.3c).
+-- 107.3c). Of mana alone: what is done for X life asks for that X again, which
+-- is worked out ahead of the payment.
 amounted :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 amounted g =
   let -- A number of the source's names it.
@@ -214,7 +215,7 @@ amounted g =
         Quantity.AgainstSlot a | AgainstSlot.slot a == Target.selfSlot -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
         Quantity.Measure _ -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}
         _ -> s
-      where_ = Reference.noting naming $ Grammar.partial (\(c, p) -> case p of Just (WhereX q) -> Just (c, q); _ -> Nothing) (\(c, q) -> Just (c, Just (WhereX q))) (charging payable)
+      where_ = Reference.noting naming $ Grammar.partial (\(c, p) -> case p of Just (WhereX q) -> Just (c, q); _ -> Nothing) (\(c, q) -> Just (c, Just (WhereX q))) (charging (Grammar.admitting (const (Maybe.isJust . priceIn)) payable))
    in Grammar.mentioning ", where x is " $
         Grammar.partial
           (\((bill, q), es) -> Just (pricing (Just (WhereX q)) (paying (PayBranch.IfPaid Nothing) bill es)))

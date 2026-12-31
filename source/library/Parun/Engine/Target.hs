@@ -25,7 +25,6 @@ import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -39,6 +38,7 @@ import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TargetRestriction as TargetRestriction
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName

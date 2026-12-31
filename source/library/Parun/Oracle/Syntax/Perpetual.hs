@@ -223,7 +223,8 @@ handed zones g =
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
       slotOf e = case e of
-        Effect.MoveToZone m | whither m, ObjectRef.InSlot _ <- MoveToZone.ref m -> MoveToZone.slot m
+        -- Another exile's slot is 'Move.exiling''s.
+        Effect.MoveToZone m | whither m, ObjectRef.InSlot _ <- MoveToZone.ref m -> Monad.mfilter (\n -> not (exiles e) || Text.isPrefixOf (Text.pack "moved") (SlotName.unwrap n)) (MoveToZone.slot m)
         _ -> Nothing
       whither m = Foldable.elem (MoveToZone.zone m) zones
       exiles e = case e of

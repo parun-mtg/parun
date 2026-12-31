@@ -190,8 +190,8 @@ called =
 -- each. A name with a comma of its own would not be told from two.
 several :: Grammar [Effect]
 several =
-  let one name to = conjuring Reference.you False ((Quantity.Literal 1, (reference (Filter.HasName name) Nothing, Conjure.defaultSelection)), to)
-      make (names, to) = Monad.guard (Foldable.length names > 1) *> Just (fmap (flip one to) names)
+  let one to name = conjuring Reference.you False ((Quantity.Literal 1, (reference (Filter.HasName name) Nothing, Conjure.defaultSelection)), to)
+      make (names, to) = Monad.guard (Foldable.length names > 1) *> Just (fmap (one to) names)
       match es = do
         each <- traverse conjured es
         (_, to) <- Maybe.listToMaybe each
