@@ -165,7 +165,7 @@ entries =
     entry "one or more other cards are put into exile from anywhere" . Happens $
       TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.Not Filter.IsSource]), PutIntoZoneTrigger.batching = Batching.OneOrMore},
     entry "put four time counters on each of those cards that has suspend" $
-      Instructed [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 4, PutCounters.ref = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Target.becameSlot, EachCardFromAmong.filter = Filter.HasKeywordFamily KeywordFamily.Suspend}, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}],
+      Instructed [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 4, PutCounters.ref = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = SlotName.MkSlotName (Text.pack "exiled"), EachCardFromAmong.filter = Filter.HasKeywordFamily KeywordFamily.Suspend}, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}],
     entry "that blocked or was blocked this turn" . Described $
       Filter.Or
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
