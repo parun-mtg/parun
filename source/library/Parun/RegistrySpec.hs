@@ -49,6 +49,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Web.CardIndex as CardIndex
@@ -439,7 +440,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- Spell Snare is here printed twice, and Ashling is keyed by both its faces.
   Spec.it s "CR 108.1 a reference pick from one set is answered with the cards printed in it, reprints included" $ do
     let files = ["ashling-rekindled-ashling-rimebound.json", "lightning-bolt.json", "spell-snare.json"]
-        printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.MkPrintingEntry (Text.pack card) Set.empty))
+        printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.MkPrintingEntry (Text.pack card) Rarity.MkCommon Set.empty))
         table = Map.unionsWith Map.union [printed "DIS" "33" "Spell Snare", printed "ECL" "71" "Spell Snare", printed "ECL" "124" "Ashling, Rekindled // Ashling, Rimebound", printed "LEA" "161" "Lightning Bolt"]
     contents <- traverse (S.committedJson dataRoot) files
     S.withCorpusDir "reference-set" (zip files contents) $ \root -> do

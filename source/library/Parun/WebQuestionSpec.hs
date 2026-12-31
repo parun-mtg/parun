@@ -209,6 +209,7 @@ import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Catalog as Catalog
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Ending as Ending
@@ -751,7 +752,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing} o)
           pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid sides True Nothing) [] (const ()) ()))
         count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
@@ -782,7 +783,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               view = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing} o)
           pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True (Just Side.MkOracle)) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do
@@ -1710,6 +1711,84 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a long press reads it" (on "read") (Just (Question.Web.MkRead one))
     Spec.assertEqWith s "and picks nothing" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (on "read")) (Just (Question.Web.MkPicking Set.empty))
     Spec.assertBool s (Text.isInfixOf (Text.pack "data-read=\"\"") (Html.toText view)) "the tile is marked for page.js"
+
+  Spec.describe s "an option standing for a card the seat sees is read from a button beside it" $ do
+    let named = PromptOffer.object Protocol.namer
+        question gs kind offer = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack kind) (R.Object offer) Nothing Nothing}
+        pageOf request = Question.Web.view Wording.unnamed request Question.Web.blank
+        sends event page label = Html.search (\node -> isButton node && Html.spoken node == Text.pack label) page >>= \path -> Html.handler (Text.pack event) path page
+        readers page = filter (Text.isPrefixOf (Text.pack "Read ")) (fmap Html.spoken (Html.elements (Text.pack "button") page))
+        isButton html = case html of
+          Html.MkElement node -> Html.tag node == Text.pack "button"
+          Html.MkText _ -> False
+        entry oid = R.Object [(Text.pack "source", named oid), (Text.pack "text", R.Text (Text.pack "Dredge"))]
+    Spec.it s "CR 701.9a a discard, each card its own, and reading picks nothing" $ do
+      imp <- S.printingOf s registry "Stinkweed Imp"
+      troll <- S.printingOf s registry "Golgari Grave-Troll"
+      let (one, g1) = S.addObjectIn Zone.Hand imp S.alice (Setup.emptyGame S.bothPlayers)
+          (two, gs) = S.addObjectIn Zone.Hand troll S.alice g1
+          request = requestFor gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice [one, two] 1 Seq.empty)
+          page = pageOf request
+      Spec.assertEqWith s "each its own" (fmap (sends "click" page) ["Read Golgari Grave-Troll", "Read Stinkweed Imp"]) (fmap (Just . Question.Web.MkRead) [two, one])
+      Spec.assertEqWith s "the options pick as before" (fmap (sends "click" page) ["Golgari Grave-Troll", "Stinkweed Imp"]) (fmap (Just . Question.Web.MkToggle 0) [0, 1])
+      Spec.assertEqWith s "a long press on one reads it" (sends "read" page "Stinkweed Imp") (Just (Question.Web.MkRead one))
+      Spec.assertEqWith s "a resting pointer previews it" (sends "peek" page "Stinkweed Imp") (Just (Question.Web.MkPeek one))
+      Spec.assertEqWith s "the picks stay" (fmap (\event -> Question.Web.step Wording.unnamed request (Set.singleton (0, 0)) event Text.empty) [Question.Web.MkRead one, Question.Web.MkClose]) (replicate 2 (Question.Web.MkPicking (Set.singleton (0, 0))))
+    Spec.it s "CR 616.1 / 702.52a replacement effects of cards in a graveyard, each by its source" $ do
+      imp <- S.printingOf s registry "Stinkweed Imp"
+      troll <- S.printingOf s registry "Golgari Grave-Troll"
+      let (one, g1) = S.addObjectIn Zone.Graveyard imp S.alice (Setup.emptyGame S.bothPlayers)
+          (two, gs) = S.addObjectIn Zone.Graveyard troll S.alice g1
+          page = pageOf (question gs "ChooseReplacement" [(Text.pack "options", R.Array [R.Number 0, R.Number 1]), (Text.pack "entries", R.Array [entry one, entry two])])
+      Spec.assertEqWith s "each its own" (fmap (sends "click" page) ["Read Stinkweed Imp", "Read Golgari Grave-Troll"]) (fmap (Just . Question.Web.MkRead) [one, two])
+      Spec.assertEqWith s "the options answer as before" (fmap (sends "click" page) ["Stinkweed Imp: Dredge", "Golgari Grave-Troll: Dredge"]) (fmap (Just . Question.Web.MkAnswer . R.Number) [0, 1])
+    Spec.it s "CR 603.3b triggered abilities to order, each by its source" $ do
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let (one, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+          request = question gs "OrderTriggers" []
+          page = pageOf request {Request.question = (Request.question request) {Question.offer = R.Array [entry one, R.Object [(Text.pack "source", R.Null)]]}}
+      Spec.assertEqWith s "the one with a source" (readers page) [Text.pack "Read Grizzly Bears"]
+      Spec.assertEqWith s "its own" (sends "click" page "Read Grizzly Bears") (Just (Question.Web.MkRead one))
+    Spec.it s "a row alike cards share reads the first of them" $ do
+      forest <- S.printingOf s registry "Forest"
+      let (one, g1) = S.addObjectIn Zone.Hand forest S.alice (Setup.emptyGame S.bothPlayers)
+          (two, gs) = S.addObjectIn Zone.Hand forest S.alice g1
+          page = pageOf (requestFor gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice [one, two] 1 Seq.empty))
+      Spec.assertEqWith s "one button" (readers page) [Text.pack "Read Forest"]
+      Spec.assertEqWith s "the first" (sends "click" page "Read Forest") (Just (Question.Web.MkRead one))
+    Spec.it s "CR 115.1 a target that is an object, and not one that is a player" $ do
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let (one, gs) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+          recipient tag x = R.Array [R.Text (Text.pack tag), x]
+          page = pageOf (question gs "ChooseTargets" [(Text.pack "source", named one), (Text.pack "slots", R.Array [R.Array [R.Text (Text.pack "target"), R.Array [R.Number 1, R.Array [recipient "Creature" (named one), recipient "Player" (R.Text (Text.pack "1"))]]]])])
+      Spec.assertEqWith s "the creature alone" (readers page) [Text.pack "Read Grizzly Bears"]
+      Spec.assertEqWith s "it" (sends "click" page "Read Grizzly Bears") (Just (Question.Web.MkRead one))
+    Spec.it s "CR 401.2 / 406.3a none for a card the seat can't see" $ do
+      bears <- S.printingOf s registry "Grizzly Bears"
+      giant <- S.printingOf s registry "Hill Giant"
+      let (seen, g1) = S.addObjectIn Zone.Exile giant S.bob (Setup.emptyGame S.bothPlayers)
+          (down, g2) = S.addObjectIn Zone.Exile bears S.bob g1
+          (library, g3) = S.addObjectIn Zone.Library bears S.bob g2
+          gs = g3 {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) down (GameState.objects g3)}
+          page = pageOf (question gs "ChooseCardFromAmong" [(Text.pack "options", R.Array (fmap named [seen, down, library]))])
+      Spec.assertEqWith s "the one it sees alone" (readers page) [Text.pack "Read Hill Giant"]
+      Spec.assertEqWith s "nor by a long press" (Text.count (Text.pack "data-read") (Html.toText (Html.element (Text.pack "div") [] (filter (Text.isPrefixOf (Text.pack "<div class=\"readable\">") . Html.toText) (Html.elements (Text.pack "div") page))))) 1
+    Spec.it s "CR 702.52a a draw's dredge cards, each its own, and not the draw" $ do
+      imp <- S.printingOf s registry "Stinkweed Imp"
+      troll <- S.printingOf s registry "Golgari Grave-Troll"
+      let (one, g1) = S.addObjectIn Zone.Graveyard imp S.alice (Setup.emptyGame S.bothPlayers)
+          (two, gs) = S.addObjectIn Zone.Graveyard troll S.alice g1
+          page = pageOf (requestFor gs (Prompt.ChooseDredge (Decider.MkDecider S.alice) S.alice ((one, 5) :| [(two, 6)])))
+      Spec.assertEqWith s "one each" (readers page) (fmap Text.pack ["Read Stinkweed Imp", "Read Golgari Grave-Troll"])
+      Spec.assertEqWith s "each its own" (fmap (sends "click" page) ["Read Stinkweed Imp", "Read Golgari Grave-Troll"]) (fmap (Just . Question.Web.MkRead) [one, two])
+      Spec.assertEqWith s "a long press on one reads it" (sends "read" page "Dredge Golgari Grave-Troll (mill 6)") (Just (Question.Web.MkRead two))
+    Spec.it s "CR 701.43a a yes or no about a card has the button beside its heading" $ do
+      imp <- S.printingOf s registry "Stinkweed Imp"
+      let (one, gs) = S.addObjectIn Zone.Graveyard imp S.alice (Setup.emptyGame S.bothPlayers)
+          decider = Decider.MkDecider S.alice
+          asks = [requestFor gs (Prompt.ChooseExert decider S.alice one Nothing), requestFor gs (Prompt.ReturnCommander decider S.alice one Seq.empty), question gs "ChooseOptional" [(Text.pack "source", named one)]]
+      Spec.assertEqWith s "one each" (fmap (readers . pageOf) asks) (replicate 3 [Text.pack "Read Stinkweed Imp"])
+      Spec.assertEqWith s "it" (fmap (\request -> sends "click" (pageOf request) "Read Stinkweed Imp") asks) (replicate 3 (Just (Question.Web.MkRead one)))
 
   Spec.it s "a shared stepper's plus stops at the group's most, its minus reaching none, and Start over drops them all" $ do
     forest <- S.printingOf s registry "Forest"

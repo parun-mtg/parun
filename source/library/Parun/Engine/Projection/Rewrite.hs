@@ -27,6 +27,7 @@ import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeText as ChangeText
@@ -93,10 +94,15 @@ type Modification = Modification.Modification (GrantedAbility.GrantedAbility Car
 -- ability of a CR 613.1f grant or a CR 612.6 full text included.
 --
 -- Left whole: a backup grant's keywords, its source's copiable values as the
--- ability was put on the stack (CR 702.165d); card types and supertypes, other
--- lists than subtypes (CR 205.2a, 205.4a); a keyword family, which names CR
--- 702.14a's generic term; and a stored ChangeWord's words, its own resolution's
--- choice (CR 608.2d), a text changer's printed clause being rewriteEffect's.
+-- ability was put on the stack (CR 702.165d); supertypes, which no text changer
+-- names; a keyword family, which names CR 702.14a's generic term; and a stored
+-- ChangeWord's words, its own resolution's choice (CR 608.2d), a text changer's
+-- printed clause being rewriteEffect's.
+--
+-- Unprinted: a sorcery whose own effect makes something a sorcery or an instant
+-- by Modification.CardType, LoseCardType or CopyException.CardTypes would need
+-- that word rewritten here and in copyRewrites; Bombardment, the one that says
+-- so, defines a card (rewriteFace).
 rewriteModification :: [(TextWord.TextWord, TextWord.TextWord)] -> Modification -> Modification
 rewriteModification pairs =
   let swap inFamily = subtypeAfterIn inFamily pairs
@@ -259,7 +265,7 @@ rewriteEffect pairs effect = case effect of
 
 -- Swaps applied in order, as one table: each word any swap names, paired with
 -- the word the whole sequence leaves it as, and dropped where that is itself.
--- A swap never crosses families, so a colour pair and a subtype pair never meet.
+-- A swap never crosses families, so pairs of two families never meet.
 composeWordChanges :: [(TextWord.TextWord, TextWord.TextWord)] -> [(TextWord.TextWord, TextWord.TextWord)]
 composeWordChanges pairs =
   let image s = Foldable.foldl' (\x (from, to) -> if x == from then to else x) s pairs
@@ -323,6 +329,7 @@ swapWordIn :: WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] 
 swapWordIn family pairs s = case swapTextWordIn (Set.singleton family) pairs (TextWord.SubtypeWord s) of
   TextWord.SubtypeWord t -> t
   TextWord.ColorWord _ -> s
+  TextWord.CardTypeWord _ -> s
 
 -- CR 612.1 through an ObjectRef: every Filter and Quantity rewritten, the
 -- Filter that says what ends a walk of a library included
@@ -366,7 +373,8 @@ rewriteFace pairs face =
                   { Face.typeLine = typeLine,
                     Face.name = rewriteTokenName old new (Face.name f)
                   }
-              Nothing -> f
+              -- CR 612.1: a card type word in the line, which names no token.
+              Nothing -> f {Face.typeLine = swapCardType (from, to) (Face.typeLine f)}
             rules = rewriteRuleAbilities [(from, to)] (Face.ruleAbilities renamed)
          in Identity.runIdentity (Children.faceChildren (faceRewrites [(from, to)]) (Face.withRuleAbilities rules renamed))
    in Foldable.foldl' apply1 face pairs
@@ -616,7 +624,7 @@ rewriteReplacementEffect pairs =
 -- Kept: a slot and a player, a CR 708.2 listing's power, toughness and
 -- keywords, an entry replacement's exception's power and toughness (two
 -- literals; a resolving effect's are quantities, and walked), an exception's
--- card types and supertypes (Parun.Types.WordFamily holds neither), and its
+-- card types (rewriteModification) and supertypes (no TextWord), and its
 -- name (CR 612.2): the effects that change a name are CR 612.7-612.9's.
 --
 -- (cr-612-1-hacked-zombie-goblin-the-entry-rider-s-counter-is-a-hexproof-from-goblins-counter,
@@ -643,7 +651,7 @@ copyRewrites pairs =
       Children.copyPlayer = pure,
       -- CR 611.2e's effects.
       Children.copyModification = Identity.Identity . rewriteModification pairs,
-      Children.copyTypeLine = \typeLine -> Identity.Identity (Foldable.foldl' (\line pair -> maybe line (\(_, _, swapped) -> swapped) (swapSubtype pair line)) typeLine pairs),
+      Children.copyTypeLine = \typeLine -> Identity.Identity (Foldable.foldl' (\line pair -> maybe (swapCardType pair line) (\(_, _, swapped) -> swapped) (swapSubtype pair line)) typeLine pairs),
       Children.copyPower = pure,
       Children.copyToughness = pure,
       Children.copyListedKeyword = pure
@@ -753,10 +761,21 @@ rewriteCondition pairs =
         }
 
 -- CR 612.1 through ONE clause of an activated ability's CR 602.5 "activate only
--- ..." rider. Only the board condition and the printed colours of SpendOnly and
--- SpendOnlyOnX hold a word.
+-- ..." rider. "As a sorcery" and "as an instant" (CR 602.5d, 602.5e) are card
+-- type words; else only the board condition and the printed colours of SpendOnly
+-- and SpendOnlyOnX hold one
+-- (text-change/cr-602-5e-startled-awake-under-deceptive-divination-*).
 rewriteRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> ActivationRestriction.ActivationRestriction -> ActivationRestriction.ActivationRestriction
-rewriteRestriction pairs = Identity.runIdentity . Children.activationRestrictionChildren (permissionRewrites pairs)
+rewriteRestriction pairs restriction =
+  let -- "Only as a" card of any third type means nothing, so it stands.
+      speedAfter written = case TextWord.Engine.cardTypeAfter pairs written of
+        CardType.Sorcery -> ActivationRestriction.SorcerySpeed
+        CardType.Instant -> ActivationRestriction.InstantSpeed
+        _ -> restriction
+   in case restriction of
+        ActivationRestriction.SorcerySpeed -> speedAfter CardType.Sorcery
+        ActivationRestriction.InstantSpeed -> speedAfter CardType.Instant
+        _ -> Identity.runIdentity (Children.activationRestrictionChildren (permissionRewrites pairs) restriction)
 
 -- CR 612.2 over a printed colour of mana; a regression fence, no test changing
 -- its text. Colorless names no colour (CR 105.1), so it stays.
@@ -840,6 +859,10 @@ swapSubtype pair typeLine =
         (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
           | Foldable.elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
         _ -> Nothing
+
+-- CR 612.1: swapSubtype for a card type word, which a type line holds too.
+swapCardType :: (TextWord.TextWord, TextWord.TextWord) -> TypeLine.TypeLine -> TypeLine.TypeLine
+swapCardType pair typeLine = typeLine {TypeLine.types = Set.map (TextWord.Engine.cardTypeAfter [pair]) (TypeLine.types typeLine)}
 
 -- CR 612.1 through CR 208.2a's characteristic-defining power and toughness
 -- (cr-612-1-a-magical-hack-makes-nightmare-s-cda-count-islands).

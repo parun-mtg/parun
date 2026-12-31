@@ -2,7 +2,7 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Boosters and data/boosters: every file reads, names only cards
--- of the pool, each with a rarity, and opens (Parun.Play.Booster).
+-- of the pool, and opens (Parun.Play.Booster).
 module Parun.BoostersSpec where
 
 import qualified Control.Monad as Monad
@@ -29,16 +29,13 @@ import qualified Parun.Types.BoosterLayout as BoosterLayout
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.PrintingEntry as PrintingEntry
-import qualified Parun.Types.PrintingIdentity as PrintingIdentity
-import qualified Parun.Types.PrintingTable as PrintingTable
 
 spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = Spec.describe s "Boosters" $ do
   let loaded = do
         paths <- Boosters.listRoot (Boosters.rootIn dataRoot)
         traverse (Boosters.load Monad.>=> either (Spec.assertFailure s . Text.unpack) pure) paths
-      table = PrintingTable.printings (Registry.printings registry)
-      keyAt (PrintingIdentity.MkPrintingIdentity set number) = PrintingEntry.card <$> (Map.lookup set table >>= Map.lookup number)
+      keyAt = fmap PrintingEntry.card . Registry.printingAt registry
       printingsOf booster = Set.unions (fmap (Map.keysSet . Play.Booster.printingsOf) (Map.elems (Booster.sheets booster)))
       sizeOf = Foldable.sum . BoosterLayout.contents
 
@@ -54,15 +51,12 @@ spec s dataRoot registry = Spec.describe s "Boosters" $ do
       Spec.assertEqWith s (Text.unpack code <> "'s sheets") short Map.empty
       Spec.assertBool s (Set.isSubsetOf (foldMap (Set.singleton . sizeOf) (Booster.layouts booster)) (Set.fromList [14, 15, 16]) && Set.size (foldMap (Set.singleton . sizeOf) (Booster.layouts booster)) == 1) (Text.unpack code <> "'s size")
 
-  Spec.it s "every card is in the pool and has a rarity" $ do
+  Spec.it s "every card is in the pool" $ do
     boosters <- loaded
     cards <- Registry.characteristics registry >>= either (S.brokenCorpus s) pure
     let known = Set.fromList (fmap Ingest.cardKey cards)
-    Foldable.for_ (Map.toList boosters) $ \(code, booster) -> do
-      let every = printingsOf booster
-          rated = Set.fromList (foldMap (\(set, byNumber) -> fmap (PrintingIdentity.MkPrintingIdentity set) (Map.keys byNumber)) (Map.toList (Booster.rarities booster)))
-      Spec.assertEqWith s (Text.unpack code <> "'s cards") (Set.filter (maybe True (\key -> Set.notMember key known) . keyAt) every) Set.empty
-      Spec.assertEqWith s (Text.unpack code <> "'s rarities") rated every
+    Foldable.for_ (Map.toList boosters) $ \(code, booster) ->
+      Spec.assertEqWith s (Text.unpack code <> "'s cards") (Set.filter (maybe True (\key -> Set.notMember key known) . keyAt) (printingsOf booster)) Set.empty
 
   Spec.it s "a booster of every set opens, whole and with no card twice from a sheet" $ do
     boosters <- loaded

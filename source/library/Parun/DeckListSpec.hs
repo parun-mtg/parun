@@ -34,6 +34,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.Subtype as Subtype
@@ -68,7 +69,7 @@ withPool dataRoot label action =
 -- them.
 printings :: PrintingTable.PrintingTable
 printings =
-  let entry name lights = PrintingEntry.MkPrintingEntry (Text.pack name) (Set.fromList lights)
+  let entry name lights = PrintingEntry.MkPrintingEntry (Text.pack name) Rarity.MkCommon (Set.fromList lights)
    in PrintingTable.MkPrintingTable
         (Text.pack "2026-11-07")
         ( Map.fromList
