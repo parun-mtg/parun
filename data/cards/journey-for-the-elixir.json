@@ -30,12 +30,12 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            },
-                            {
                               "type": "HasSupertype",
                               "value": "Basic"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
                             }
                           ]
                         },
@@ -46,26 +46,8 @@
                       ],
                       "destination": "RevealThenHand",
                       "filter": {
-                        "type": "Or",
-                        "value": [
-                          {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              },
-                              {
-                                "type": "HasSupertype",
-                                "value": "Basic"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "HasName",
-                            "value": "Jiang Yanggu"
-                          }
-                        ]
+                        "type": "And",
+                        "value": []
                       },
                       "owner": {
                         "type": "Relative",

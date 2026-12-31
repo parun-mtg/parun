@@ -110,7 +110,8 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "IsAttacking"
+                                  "type": "HasCardType",
+                                  "value": "Creature"
                                 },
                                 {
                                   "type": "IsAttackingPlayer",

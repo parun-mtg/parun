@@ -2041,18 +2041,18 @@ spellCostCriteria effects = do
   pure (CostModifier.matching modifier)
 
 -- CR 118.8a / 601.2b: the optional additional costs effects offer `pid`
--- casting `oid`, one per row, each with the reduction paying it brings, judged
--- of the spell on the stack (Game.asSpell) as spellCostAdjustments is: a fence,
--- no such row asking who controls it. Asked before CR 601.2c, so no target is
+-- casting `oid`, one per row, each with its source and the reduction paying it
+-- brings, judged of the spell on the stack (Game.asSpell) as
+-- spellCostAdjustments is: a fence, no such row asking who controls it. Asked before CR 601.2c, so no target is
 -- read: a fence too, Parun.Codec.CostModifier's additionCheck refusing an
 -- optional addition that is per target or per each.
-spellOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostAddition.CostAddition, AppliedReduction.AppliedReduction)]
+spellOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, CostAddition.CostAddition, AppliedReduction.AppliedReduction)]
 spellOptionalAdditions pid oid gs =
   do
-    (_, modifier) <- spellCostRows pid oid (Game.asSpell pid oid gs)
+    (source, modifier) <- spellCostRows pid oid (Game.asSpell pid oid gs)
     CostChange.Add addition <- [CostModifier.change modifier]
     Just reduction <- [CostAddition.optional addition]
-    pure (addition, reduction)
+    pure (source, addition, reduction)
 
 -- Whether a cost change applying to `pid` casting `oid` reads the spell's
 -- targets (`whichTargets` or `perTarget`), so a gate standing before CR 601.2c

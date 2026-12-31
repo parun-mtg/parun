@@ -83,22 +83,10 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "IsToken"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "ControllerIs",
-                                    "value": "Owner"
-                                  }
-                                }
-                              ]
+                              "type": "Not",
+                              "value": {
+                                "type": "IsToken"
+                              }
                             }
                           },
                           "slot": "permanent"

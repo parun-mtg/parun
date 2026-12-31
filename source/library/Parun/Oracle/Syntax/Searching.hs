@@ -201,7 +201,7 @@ seeking person who becoming =
           (pure . searchedOf)
           (\owner -> Grammar.before " " (Grammar.choice (Grammar.exactly "library" alone {searchedOf = owner} : [among owner])))
       where_ = Grammar.choice (Grammar.before your (Grammar.choice (Grammar.exactly "library" alone : [among own])) : (Monad.guard (person == Mood.Imperative) *> [theirs]))
-      make s ((((many, isUpTo), f), (different, shared)), (destination, carried)) =
+      make s (sought, ((((many, isUpTo), f), (different, shared)), (destination, carried))) =
         Effect.Search
           Search.MkSearch
             { Search.searcher = searching s,
@@ -210,7 +210,7 @@ seeking person who becoming =
               Search.outsideTheGame = False,
               Search.quantity = many,
               Search.filter = f,
-              Search.descriptions = Seq.empty,
+              Search.descriptions = Seq.fromList sought,
               Search.upTo = isUpTo,
               Search.destination = destination,
               Search.counters = carried,
@@ -228,7 +228,7 @@ seeking person who becoming =
               Search.sharing = shared
             }
       match e = case e of
-        Effect.Search x -> Just ((((Search.quantity x, Search.upTo x), Search.filter x), (Search.differentIn x, Search.sharing x)), (Search.destination x, Search.counters x))
+        Effect.Search x -> Just (Foldable.toList (Search.descriptions x), ((((Search.quantity x, Search.upTo x), Search.filter x), (Search.differentIn x, Search.sharing x)), (Search.destination x, Search.counters x)))
         _ -> Nothing
       told e = case e of
         Effect.Search x -> [MkSearching {searching = Search.searcher x, searchedOf = Search.owner x, places = Search.zones x, eitherOf = Search.andOr x}]
@@ -250,9 +250,26 @@ seeking person who becoming =
    in Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
-            [ Grammar.admitting (const isOne) (Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular)),
-              Grammar.admitting (const (not . isOne)) (Grammar.both (Grammar.both manySought differing) (ending s Oracle.Filter.Plural))
+            [ undescribed . Grammar.admitting (const isOne) $ Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular),
+              undescribed . Grammar.admitting (const (not . isOne)) $ Grammar.both (Grammar.both manySought differing) (ending s Oracle.Filter.Plural),
+              eachSought (ending s Oracle.Filter.Plural)
             ]
+
+-- | A search saying nothing apart of any card it looks for.
+undescribed :: Grammar a -> Grammar ([Noun.Conjunct], a)
+undescribed = Grammar.partial (Just . (,) []) (\(ds, a) -> Monad.guard (Foldable.null ds) *> Just a)
+
+-- | "A Forest card and a Plains card", one card of each description, given what
+-- becomes of them.
+eachSought :: Grammar b -> Grammar ([Noun.Conjunct], ((((Maybe Quantity.Quantity, Bool), Noun.Conjunct), (Set.Set DifferentIn.DifferentIn, Maybe Trait.Trait)), b))
+eachSought ends =
+  let each = Grammar.choice [Syntax.Cost.single Noun.Card, Grammar.before "a card named " titled]
+      whole ds b = (ds, ((((Just (Quantity.Literal (toInteger (Foldable.length ds))), False), Filter.And []), (Set.empty, Nothing)), b))
+      several ds = Foldable.length ds > 1
+   in Grammar.partial
+        (\(ds, b) -> Monad.guard (several ds) *> Just (whole ds b))
+        (\(ds, (asked, b)) -> Monad.guard (several ds && fst (snd (whole ds b)) == asked) *> Just (ds, b))
+        (Grammar.both (Grammar.listed "and" each) ends)
 
 -- | One card looked for: "a basic land card", "a card named Forest", "a creature
 -- card or a card named Forest".

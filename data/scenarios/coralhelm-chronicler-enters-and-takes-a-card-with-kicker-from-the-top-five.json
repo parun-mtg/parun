@@ -128,10 +128,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardsFromAmong",
-          "with": [
-            "$bl"
-          ]
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
         }
       },
       "player": "alice",
