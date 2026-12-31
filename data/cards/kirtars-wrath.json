@@ -28,31 +28,76 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Graveyard"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "asked"
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtMost",
+                    "measured": {
+                      "type": "InSlot",
+                      "value": "asked"
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 6
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      },
+                      "regenerability": "CantBeRegenerated"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Graveyard"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -112,55 +157,6 @@
                         "type": "Literal",
                         "value": 2
                       }
-                    }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtMost",
-                    "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Graveyard"
-                          }
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 6
-                    }
-                  }
-                },
-                "effects": [
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        }
-                      },
-                      "regenerability": "CantBeRegenerated"
                     }
                   }
                 ]

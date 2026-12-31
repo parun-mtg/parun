@@ -78,6 +78,7 @@ import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
 import qualified Parun.Web.StopsMenu as StopsMenu
+import qualified Parun.Web.Yields as Yields
 import qualified Text.Read as Read
 
 -- | What a tap or a typed line does to the answer under way.
@@ -112,6 +113,9 @@ data Event
     MkAway Away
   | -- | Lets the page answer this much for the seat.
     MkLevel Stops.Stops
+  | -- | Makes these what this seat always passes for, passing now where they
+    -- pass this priority (yielded).
+    MkYielding PlayerId.PlayerId Yields.Yields
   | -- | Previews a card's text under a resting pointer.
     MkPeek ObjectId.ObjectId
   | -- | Ends the preview.
@@ -249,6 +253,10 @@ paying tapped request =
         "AnnounceHybridPayment" -> Offer.manaRoute offer
         "AnnouncePhyrexianPayment" -> Offer.manaRoute offer
         _ -> auto request
+
+-- | The pass at a priority the seat always passes (Yields.passes).
+yielded :: Yields.Yields -> Request.Request -> Maybe R.Reply
+yielded kept request = Monad.guard (Yields.passes kept request) *> (R.Number <$> passIndex request)
 
 -- | A reply the seat is never asked for: the hotseat never concedes unasked
 -- (CR 104.3a), the seat plays first when it chooses unless its stops ask, a
@@ -431,13 +439,15 @@ data Screen = MkScreen
     -- | A puzzle's goal in words (Parun.Web.Puzzle.goal); empty outside one.
     goal :: Text.Text,
     -- | The match the game is one of, if any (Parun.Play.Series).
-    series :: Maybe Series.Series
+    series :: Maybe Series.Series,
+    -- | What the seat always passes for.
+    alwaysPassed :: Yields.Yields
   }
   deriving (Eq, Show)
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty Nothing
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty Nothing Map.empty
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -521,9 +531,9 @@ eyebrow naming board =
 -- asked (Hotseat answers it), or the last it was while another browser's seat
 -- decides. Its board is shown less whose priority it is, since the board is
 -- not redrawn as priority passes, and less what it offered, so a card's sheet
--- carries no action; in place of a question is what the game is waiting on,
--- the seats of `deciding` if any, and the auto-pass level, which Hotseat
--- keeps for the seat's next request. The menu leaves for the home screen and,
+-- carries no action of the game's; in place of a question is what the game is waiting on,
+-- the seats of `deciding` if any, and the auto-pass level and what the seat
+-- always passes for, which Hotseat keeps for the seat's next request. The menu leaves for the home screen and,
 -- unless the seat has conceded (`conceded`) or left the game, concedes (CR
 -- 104.3a): at once where that decides the game (decisive), else at its next
 -- priority. Nothing unless the screen faces (the first) the seat asked, since
@@ -614,7 +624,7 @@ table naming request screen ways controls given prompt =
         foldMap (\b -> [Board.turnBar naming (logPanel naming board (viewerOf request) screen) (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
-          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logNews naming (viewerOf request) screen)
+          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel (MkYielding (Question.seat (Request.question request))) ways (alwaysPassed screen) (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request screen b marks r) (logNews naming (viewerOf request) screen)
 
 -- | The side column: the prompt, labelled, which a wide screen shows last
 -- (style.css), and the log's news (logNews). Then the sheet open, if any:
@@ -664,10 +674,19 @@ logEntries links shownMost naming viewer screen =
    in Log.grouped naming viewer (\j -> if j < 60 then links else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst (Seq.mapWithIndex (,) (logged screen))))
 
 -- | The sheet for the card being read, with what the seat may do with it
--- now: its actions, or picking it.
-sheetFor :: Naming.Naming -> Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading ObjectId.ObjectId -> Maybe (Html.Html Event)
-sheetFor naming request texts board marks r =
-  let optionAt i = Protocol.arrayOf (Question.offer (Request.question request)) >>= lookup i . zip [0 ..]
+-- now: its actions, or picking it, and always passing for an ability on the
+-- stack or no longer (Yields.yieldOf).
+sheetFor :: Naming.Naming -> Request.Request -> Screen -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading ObjectId.ObjectId -> Maybe (Html.Html Event)
+sheetFor naming request screen board marks r =
+  let texts = written screen
+      yielding o = do
+        yield <- Maybe.maybeToList (Yields.yieldOf board o)
+        let (label, left)
+              | Map.member yield (alwaysPassed screen) = ("Stop always passing for this", Map.delete yield (alwaysPassed screen))
+              | otherwise = ("Always pass for this", Map.insert yield (Yields.said texts board o) (alwaysPassed screen))
+        -- page.js doesn't focus it as the sheet opens.
+        [control ["yielding"] [] (MkYielding (Question.seat (Request.question request)) left) [Element.string label]]
+      optionAt i = Protocol.arrayOf (Question.offer (Request.question request)) >>= lookup i . zip [0 ..]
    in do
         o <- Wording.recalled board (Card.object r)
         let cue = Board.object marks o
@@ -677,7 +696,7 @@ sheetFor naming request texts board marks r =
               MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
               MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
               _ -> []
-        pure (Card.sheet naming texts board (Just o) r actions MkSwitch MkClose)
+        pure (Card.sheet naming texts board (Just o) r (actions <> yielding o) MkSwitch MkClose)
 
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
@@ -1135,6 +1154,8 @@ step naming request picked event typed =
         MkPeek _ -> MkPicking picked
         MkUnpeek -> MkPicking picked
         MkLevel _ -> MkPicking picked
+        -- The page keeps them, as it does the level (Parun.Browser.Hotseat).
+        MkYielding _ kept -> maybe (MkPicking picked) MkReplied (yielded kept request)
         MkConcede
           | decisive request || atPriority request -> MkConceded
           | otherwise -> maybe (MkRefused $ Text.pack "Concede when you have priority.") (MkReplied . R.Number) $ passIndex request
