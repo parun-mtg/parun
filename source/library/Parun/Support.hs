@@ -2040,6 +2040,7 @@ stubView table oid =
                 Filter.token = False,
                 Filter.isCard = False,
                 Filter.commander = False,
+                Filter.startingDeckOf = Nothing,
                 Filter.activatedAbility = Nothing,
                 Filter.activationCost = Nothing,
                 Filter.ability = False,

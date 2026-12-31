@@ -16,6 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -239,6 +240,7 @@ viewOfCardLapsed lapsed face =
           -- CR 108.2: a printed face is a card's.
           Filter.isCard = True,
           Filter.commander = False,
+          Filter.startingDeckOf = Nothing,
           Filter.activatedAbility = Nothing,
           Filter.activationCost = Nothing,
           Filter.ability = False,
@@ -692,6 +694,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.isCard = Game.isCardObject oid gs,
       -- CR 903.3.
       Filter.commander = Commander.isCommander oid gs,
+      -- CR 103.2a.
+      Filter.startingDeckOf = Game.lookupObject oid gs >>= \obj -> Ante.startingDeckOf obj gs,
       -- CR 113.3b.
       Filter.activatedAbility = Game.activatedAbilityFacts oid gs,
       Filter.activationCost = Game.activationCost oid gs,
