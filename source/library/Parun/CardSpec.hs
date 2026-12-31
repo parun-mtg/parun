@@ -1643,8 +1643,8 @@ carrierEffects =
       Children.abilityReplacement = Const.Const . replacementPrintedEffects
     }
 
--- The actions a face grants before the game (CR 103.5b, 103.6, and the
--- vanguard's Face.gameStartActions), and CR 307.5's sorcery-timed special
+-- The actions a face grants before the game (CR 103.5b, 103.6, and
+-- Face.gameStartActions), and CR 307.5's sorcery-timed special
 -- action (Talon Gates), one effect list per action. Not one flat list, because
 -- each action is performed on its own, so a slot one action defines is not
 -- there for another to read.
@@ -7530,7 +7530,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (handActionSlotsOffend face)) "the real Leyline of the Void is accepted"
     Spec.assertBool s (handActionSlotsOffend (overActions (readSlot stray) face)) "a slot nothing binds is rejected"
     let asGameStart card = card {Face.openingHandActions = [], Face.gameStartActions = Face.openingHandActions card}
-    Spec.assertBool s (handActionSlotsOffend (asGameStart (overActions (readSlot stray) face))) "and in a vanguard's game-start action"
+    Spec.assertBool s (handActionSlotsOffend (asGameStart (overActions (readSlot stray) face))) "and in a game-start action"
     -- The dataflow the lint must NOT reject: an action that defines a slot and then
     -- reads it back, which is Resolve.definedSlots' whole job on the resolution
     -- carriers.

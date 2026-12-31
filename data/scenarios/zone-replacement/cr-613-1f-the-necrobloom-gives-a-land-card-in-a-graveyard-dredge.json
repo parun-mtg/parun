@@ -24,7 +24,8 @@
         ],
         "graveyard": [
           {
-            "card": "Forest"
+            "card": "Forest",
+            "label": "forest"
           }
         ],
         "library": [
@@ -53,7 +54,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$forest",
+            2
+          ]
         }
       },
       "player": "bob",

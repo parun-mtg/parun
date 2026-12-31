@@ -119,6 +119,7 @@ codec =
       <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
       <*> Fields.contramap PC.castingCosts CastingCosts.fields
       <*> Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
+      <*> Fields.defaulted "actsBeforeGame" False Common.boolean PC.actsBeforeGame
       <*> Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
       <*> Fields.defaulted "costIncreases" [] (Common.list ManaCost.codec) PC.costIncreases
       <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts

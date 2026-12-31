@@ -509,15 +509,6 @@ newGame perform matchup = do
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
   Foldable.for_ (NonEmpty.toList matchup) (uncurry createDeck)
-  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, _) -> do
-    Event.shuffleLibrary pid
-    -- CR 718.2 / 901.3 / 904.3 / 103.3a.
-    Foldable.for_ ownDecks (\x -> Game.shuffleSideDeck x pid)
-  -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
-  -- in it.
-  Monad.when communal $ do
-    holder <- State.gets (Plane.planarDeckHolder (fst (NonEmpty.head matchup)))
-    Game.shuffleSideDeck SideDeck.Planar holder
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -529,6 +520,18 @@ newGame perform matchup = do
   seated <- State.gets GameState.seating
   -- CR 103.1: the starting player, now that nothing above supersedes it.
   Foldable.for_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
+  -- The starting player is settled first (CR 103.1, 103.1c): the choices are made
+  -- in turn order (CR 101.4).
+  Mulligan.deckActions perform seated
+  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, _) -> do
+    Event.shuffleLibrary pid
+    -- CR 718.2 / 901.3 / 904.3 / 103.3a.
+    Foldable.for_ ownDecks (\x -> Game.shuffleSideDeck x pid)
+  -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
+  -- in it.
+  Monad.when communal $ do
+    holder <- State.gets (Plane.planarDeckHolder (fst (NonEmpty.head matchup)))
+    Game.shuffleSideDeck SideDeck.Planar holder
   -- CR 103.2b: after every starting deck is recorded (CR 103.2a, createDeck
   -- above) and before CR 103.5's opening hands: rule 702.139b's condition reads
   -- the deck rather than the library the draws take from.
@@ -570,10 +573,11 @@ takeGameStartActions perform seated =
 beginGame :: Game.Type.Game ()
 beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent GameEvent.GameBegan . notePools)
 
--- CR 905.1d: a player with a card outside the game, or exiled before it (CR
--- 607.2n). Cards named as the basic land types count for nothing outside the
--- game, where a limited player has as many as they need without drafting one
--- (Sovereign's Realm's ruling of 2016-08-23);
+-- CR 905.1d: a player with a card outside the game, exiled before it (CR
+-- 607.2n), or put into their graveyard before the shuffle (Mulligan.deckActions,
+-- the one road there before the first turn). Cards named as the basic land types
+-- count for nothing outside the game, where a limited player has as many as they
+-- need without drafting one (Sovereign's Realm's ruling of 2016-08-23);
 -- docs/decisions/which-cards-outside-the-game-are-in-a-card-pool.md.
 --
 -- A card a restarted game's predecessor or a main game holds out of this one is
@@ -584,8 +588,9 @@ notePools gs =
       drafted printingId = maybe False (Set.disjoint basics . Game.namesFor Nothing) (Game.cardOfPrinting printingId gs)
       sideboard = Foldable.any drafted . Map.keys . Map.filter (> 0) . Player.outsideTheGame
       exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (Links.exiledBeforeGame (GameState.links gs)))
+      buried pid = not (Foldable.null (Game.zoneMembers Zone.Graveyard pid gs))
       heldOut pid = Foldable.any (\entry -> OutsideObject.owner entry == pid && drafted (OutsideObject.printing entry)) (Map.elems (GameState.outsideObjects gs))
-      note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || heldOut pid}
+      note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || buried pid || heldOut pid}
    in gs {GameState.players = Map.mapWithKey note (GameState.players gs)}
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
@@ -762,11 +767,6 @@ startGameFromCards perform exemptions = do
     Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Conspiracy.hideAgenda pid)
     chooseConspiracies pid
     exileBeforeShuffling pid
-  Foldable.for_ owners Event.shuffleLibrary
-  -- CR 901.15c: the rebuild regrouped the planar cards by owner.
-  State.modify' Planechase.gather
-  -- CR 103.3a / 730.2a.
-  Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.
   claimStartingPlayer
@@ -774,6 +774,14 @@ startGameFromCards perform exemptions = do
   State.modify' GrandMelee.handOut
   countFirstTurn
   seated <- State.gets Game.stillPlayingInOrder
+  -- Before the shuffle again: CR 728.1 and CR 730.2 each start a new game
+  -- following rule 103.
+  Mulligan.deckActions perform seated
+  Foldable.for_ owners Event.shuffleLibrary
+  -- CR 901.15c: the rebuild regrouped the planar cards by owner.
+  State.modify' Planechase.gather
+  -- CR 103.3a / 730.2a.
+  Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.2b, after every starting deck is recorded above.
   Foldable.for_ seated Companion.reveal
   -- CR 103.2d, after CR 103.2b's reveal.

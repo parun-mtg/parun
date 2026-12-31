@@ -1201,7 +1201,7 @@ runDamageRewriteEffect runSubgame pending = do
   Monad.when (PendingReplacementEffect.origin pending == PendingOrigin.AsTransforms) (State.modify' (Event.resampleTransformed src))
 
 -- CR 103.5b / CR 103.6: perform the effects of an action a card grants from a
--- player's hand, or a vanguard's from the command zone, without the stack.
+-- player's hand, deck or command zone, without the stack.
 performHandAction :: Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer
 performHandAction runSubgame source player =
   -- CR 115.1: the reserved self slot is NOT a target, so there is no CR 608.2b

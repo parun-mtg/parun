@@ -48,7 +48,7 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Declines"
+          "with": null
         }
       },
       "player": "bob",

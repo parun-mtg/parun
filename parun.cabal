@@ -4427,6 +4427,7 @@ library
     Parun.Web.Printed
     Parun.Web.Puzzle
     Parun.Web.Question
+    Parun.Web.Rarity
     Parun.Web.Rejoin
     Parun.Web.RejoinSpec
     Parun.Web.Replay

@@ -303,10 +303,8 @@ viewOfCardLapsed lapsed face =
 
 -- CR 113.1a / 113.3: does a printed face have any ability at all, given the
 -- kinds of activated ability viewOfCard measured?
--- Count.characteristicsHaveAbility off the face's own lists, plus the three
--- that function before play only (CR 103.5's mulligan and CR 103.6's
--- opening-hand actions, and a vanguard's game-start ones). A regression fence:
--- no card in the pool asks this of a card outside a game.
+-- Count.characteristicsHaveAbility off the face's own lists. A regression
+-- fence: no card in the pool asks this of a card outside a game.
 printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Maybe AbilityTrait.AbilityTrait -> Bool
 printedHasAbility activated face trait = case trait of
   Nothing -> printedHasAnyAbility activated face
@@ -343,9 +341,7 @@ printedHasAnyAbility activated face =
         || not (Foldable.null (Face.enchant face))
         || not (Foldable.null (Face.castingPermissions face))
         || not (Foldable.null (Face.castingRestrictions face))
-        || not (Foldable.null (Face.mulliganActions face))
-        || not (Foldable.null (Face.openingHandActions face))
-        || not (Foldable.null (Face.gameStartActions face))
+        || Card.actsBeforeGame face
         || Face.counterability face /= Counterability.Counterable
         || Face.copyability face /= Copyability.Copyable
         || Foldable.any (\x -> Set.member x types) [CardType.Planeswalker, CardType.Battle]
@@ -1790,6 +1786,7 @@ noCharacteristics =
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
+      PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
       PC.costIncreases = [],
       PC.grantedAlternativeCosts = [],
@@ -1986,6 +1983,7 @@ baseCharacteristics printed oid gs = case printed of
               -- (Game.castingFaceOf).
               PC.castingCosts = Face.castingCosts face,
               PC.castingRestrictions = Face.castingRestrictions face,
+              PC.actsBeforeGame = Card.actsBeforeGame face,
               PC.grantedCostReductions = [],
               PC.costIncreases = [],
               PC.grantedAlternativeCosts = [],
@@ -2166,7 +2164,8 @@ withMergedAbilities donor base =
           -- permanent owes every component's (data/scenarios/conjure's "a
           -- duplicate of a mutated Headless Skaab").
           PC.castingCosts = PC.castingCosts base <> PC.castingCosts donor,
-          PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor
+          PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor,
+          PC.actsBeforeGame = PC.actsBeforeGame base || PC.actsBeforeGame donor
         }
 
 -- CR 202.2 / 204.2 / 202.2b: an object's printed colours. No devoid here:

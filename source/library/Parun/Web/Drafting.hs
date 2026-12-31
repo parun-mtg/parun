@@ -20,20 +20,23 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Web.CardIndex as CardIndex
-import qualified Parun.Web.CardSearch as CardSearch
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Packs as Packs
+import qualified Parun.Web.Rarity as Web.Rarity
 
 data Drafting = MkDrafting
   { -- | The event it is for, as its player calls it.
     event :: Text.Text,
     -- | Every card of the draft.
     cards :: Draft.Cards,
+    -- | The rarity of each card whose own is known.
+    rarities :: Map.Map PrintingIdentity.PrintingIdentity Rarity.Rarity,
     -- | What each seat is called, the player's first.
     players :: [Text.Text],
     draft :: Draft.Draft,
@@ -60,8 +63,8 @@ data Event
   deriving (Eq, Show)
 
 -- | This draft among seats called so, no card selected.
-new :: Text.Text -> [Text.Text] -> Draft.Cards -> Draft.Draft -> Drafting
-new called names known now = MkDrafting {event = called, cards = known, players = names, draft = now, selected = Nothing, unfolded = False}
+new :: Text.Text -> [Text.Text] -> Map.Map PrintingIdentity.PrintingIdentity Rarity.Rarity -> Draft.Cards -> Draft.Draft -> Drafting
+new called names rare known now = MkDrafting {event = called, cards = known, rarities = rare, players = names, draft = now, selected = Nothing, unfolded = False}
 
 -- | The player's seat: the pack in front of them, and their picks.
 yours :: Draft.Draft -> ([PrintingIdentity.PrintingIdentity], [PrintingIdentity.PrintingIdentity])
@@ -119,7 +122,7 @@ view shown =
                   [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.attr "data-choose" Text.empty, Element.on "click" (MkTap i), Element.on "choose" (MkSelect i)]
                   (printed identity)
               ]
-      printed identity = maybe [Element.text (PrintingIdentity.number identity)] (\card -> CardSearch.printed "strong" "strong" (Packs.nameOf card) (CardIndex.entryOf card)) (cardOf shown identity)
+      printed identity = maybe [Element.text (PrintingIdentity.number identity)] (Packs.face "strong" "strong" (Map.lookup identity (rarities shown))) (cardOf shown identity)
       -- A card shown and not chosen from.
       plain identity = Element.el "li" [] [] [Element.el "div" ["pack-card", maybe "c-none" Packs.colour (cardOf shown identity)] [] (printed identity)]
       buttons = do
@@ -288,29 +291,30 @@ cardOf :: Drafting -> PrintingIdentity.PrintingIdentity -> Maybe Card.Card
 cardOf shown identity = fmap (Printing.card . snd) (Map.lookup identity (cards shown))
 
 -- | The cards picked, grouped by colour, each group by mana value, over their
--- curve.
+-- curve, one picked at two rarities under the rarer.
 picksView :: Drafting -> [PrintingIdentity.PrintingIdentity] -> Html.Html Event
 picksView shown picked =
-  let held = Maybe.mapMaybe (cardOf shown) picked
-      counted = Map.fromListWith add (fmap (\card -> ((Packs.colour card, Packs.nameOf card), (1 :: Natural.Type.Natural, card))) held)
-      add (n, card) (m, _) = (n + m, card)
-      line ((group, name), (n, card)) = (group, DeckBrowser.lineOf n name (CardIndex.entryOf card))
+  let held = Maybe.mapMaybe (\identity -> fmap ((,) (Map.lookup identity (rarities shown))) (cardOf shown identity)) picked
+      counted = Map.fromListWith add (fmap (\(rarity, card) -> ((Packs.colour card, Packs.nameOf card), (1 :: Natural.Type.Natural, rarity, card))) held)
+      add (n, rarity, card) (m, other, _) = (n + m, max rarity other, card)
+      line ((group, name), (n, rarity, card)) = (group, (rarity, DeckBrowser.lineOf n name (CardIndex.entryOf card)))
       lines' = fmap line (Map.toList counted)
-      row one =
+      row (rarity, one) =
         Element.el "li" [] [] $
           [Element.el "span" ["copies"] [] [Element.string (show (DeckBrowser.copies one))], Element.el "span" ["card-name"] [] [Element.text (CardName.unwrap (DeckBrowser.card one))]]
+            <> Web.Rarity.mark rarity
             <> foldMap (pure . Mana.cost) (DeckBrowser.cost one)
-      groupView (colour, title) = case List.sortOn (\one -> (DeckBrowser.value one, DeckBrowser.card one)) (fmap snd (filter ((== colour) . fst) lines')) of
+      groupView (colour, title) = case List.sortOn (\(_, one) -> (DeckBrowser.value one, DeckBrowser.card one)) (fmap snd (filter ((== colour) . fst) lines')) of
         [] -> []
         some ->
-          [ Element.el "h3" [] [] [Element.string (title <> " \xb7 " <> show (Foldable.sum (fmap DeckBrowser.copies some)))],
+          [ Element.el "h3" [] [] [Element.string (title <> " \xb7 " <> show (Foldable.sum (fmap (DeckBrowser.copies . snd) some)))],
             Element.el "ul" [] [] (fmap row some)
           ]
    in Element.el "section" ["panel", "picks"] [Element.attr "id" (Text.pack "picks"), Element.attr "aria-label" (Text.pack "Your picks")] $
         Element.el "h2" [] [] [Element.string ("Your picks \xb7 " <> show (Foldable.length picked))]
           : if Foldable.null held
             then [Element.el "p" ["muted"] [] [Element.string "None yet."]]
-            else DeckBrowser.curve ["builder-curve"] (DeckBrowser.curveOf (fmap snd lines')) : Foldable.concatMap groupView groups
+            else DeckBrowser.curve ["builder-curve"] (DeckBrowser.curveOf (fmap (snd . snd) lines')) : Foldable.concatMap groupView groups
 
 -- | The groups the picks are shown in: each colour's class ('Packs.colour')
 -- and its heading.

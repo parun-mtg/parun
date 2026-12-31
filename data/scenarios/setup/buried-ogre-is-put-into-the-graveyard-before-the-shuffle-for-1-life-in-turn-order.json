@@ -1,0 +1,229 @@
+{
+  "description": "Buried Ogre ruling (2019-11-12), CR 103.1c, 103.3: before any deck is shuffled, bob, whom Power Play has go first, declines to begin with Buried Ogre in his graveyard, and alice puts one of her two there and loses 1 life",
+  "game": [
+    {
+      "deck": [
+        "2 Buried Ogre",
+        "10 Swamp"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "1 Buried Ogre",
+        "10 Swamp",
+        "Conspiracies",
+        "Power Play"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "alice sits first, so bob's being asked first is Power Play's doing. alice's second Buried Ogre is offered once the first has left her deck, and stays there.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeckAction",
+          "with": null
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeckAction",
+          "with": [
+            "Buried Ogre",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeckAction",
+          "with": null
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Buried Ogre",
+            "Swamp",
+            "Swamp#2",
+            "Swamp#3",
+            "Swamp#4",
+            "Swamp#5",
+            "Swamp#6",
+            "Swamp#7",
+            "Swamp#8",
+            "Swamp#9",
+            "Swamp#10"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Buried Ogre",
+            "Swamp#11",
+            "Swamp#12",
+            "Swamp#13",
+            "Swamp#14",
+            "Swamp#15",
+            "Swamp#16",
+            "Swamp#17",
+            "Swamp#18",
+            "Swamp#19",
+            "Swamp#20"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Buried Ogre",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Buried Ogre",
+          "count": 0,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Buried Ogre",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "bob",
+              "DeckAction"
+            ],
+            [
+              "alice",
+              "DeckAction"
+            ],
+            [
+              "alice",
+              "DeckAction"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              "bob",
+              "DeclareMulligan"
+            ],
+            [
+              "alice",
+              "DeclareMulligan"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

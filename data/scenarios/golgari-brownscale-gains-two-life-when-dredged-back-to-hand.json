@@ -38,7 +38,8 @@
         "name": "bob",
         "graveyard": [
           {
-            "card": "Golgari Brownscale"
+            "card": "Golgari Brownscale",
+            "label": "brownscale"
           }
         ],
         "library": [
@@ -63,7 +64,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$brownscale",
+            2
+          ]
         }
       }
     },

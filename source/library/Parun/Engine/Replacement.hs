@@ -2590,6 +2590,31 @@ choose gs event candidates = case candidates of
           -- standing rather than dropping the event or crashing.
           pure (Just (at candidates answer first))
 
+-- CR 702.52a: the card a draw replacement dredges and how many it mills;
+-- Nothing for any other replacement.
+dredgeOf :: ReplacementEntry.ReplacementEntry -> Maybe (ObjectId.ObjectId, Natural.Type.Natural)
+dredgeOf entry = case ReplacementEntry.effect entry of
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.Dredge n)) -> Just (ReplacementEntry.source entry, n)
+  _ -> Nothing
+
+-- CR 702.52a: the drawer and the dredges, where nothing else can replace the
+-- draw. Every one is a "may" and declining changes nothing, so CR 616.1's
+-- choice among them and each "may" are one question. Beside another
+-- replacement `choose` asks, and picking a dredge there is choosing to dredge.
+dredging :: ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Maybe (PlayerId.PlayerId, NonEmpty.NonEmpty ((ObjectId.ObjectId, Natural.Type.Natural), ReplacementCandidate.ReplacementCandidate))
+dredging event candidates = case event of
+  ProposedEvent.WouldDraw pid _ -> do
+    offers <- traverse (\candidate -> fmap (\offer -> (offer, candidate)) (dredgeOf (entryOf candidate))) candidates
+    fmap ((,) pid) (NonEmpty.nonEmpty offers)
+  _ -> Nothing
+
+-- CR 702.52a: which of `dredging`'s offers the drawer takes, if any. An answer
+-- not offered is none.
+chooseDredge :: GameState.GameState -> PlayerId.PlayerId -> NonEmpty.NonEmpty ((ObjectId.ObjectId, Natural.Type.Natural), ReplacementCandidate.ReplacementCandidate) -> Game.Type.Game (Maybe ReplacementCandidate.ReplacementCandidate)
+chooseDredge gs pid offers = do
+  answer <- Game.choose (Prompt.ChooseDredge (Decide.deciderFor pid gs) pid (fmap fst offers))
+  pure (answer >>= \chosen -> lookup chosen (NonEmpty.toList offers))
+
 -- `choose`'s elision: whether every order of these candidates yields the same
 -- board, so CR 616.1 leaves nothing to ask. True of none or one.
 interchangeable :: GameState.GameState -> [ReplacementCandidate.ReplacementCandidate] -> Bool

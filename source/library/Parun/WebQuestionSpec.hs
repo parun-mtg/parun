@@ -38,6 +38,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -167,6 +168,7 @@ import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Response as Response
@@ -593,7 +595,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "a hand-off says what the seat is asked, but not a question only a hidden card asks" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [] [])
     Spec.assertEqWith s "blockers" (Html.content (Question.Web.handOff Wording.unnamed request)) (Text.pack "Pass the screen to Player 2 to declare blockers.Ready")
-    Spec.assertEqWith s "hidden" (fmap (Question.Web.asking . Text.pack) ["ChooseCompanion", "OfferedMiracleReveal", "OpeningHandAction", "MulliganAction"]) (replicate 4 (Text.pack "decide"))
+    Spec.assertEqWith s "hidden" (fmap (Question.Web.asking . Text.pack) ["ChooseCompanion", "OfferedMiracleReveal", "OpeningHandAction", "MulliganAction", "DeckAction"]) (replicate 5 (Text.pack "decide"))
 
   Spec.it s "a screen that names its seat says it on the turn bar" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.bob) S.bob [Action.Pass])
@@ -2494,6 +2496,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "and is the only way to" (clicked "Stop paying" withdrawing) Nothing
     Spec.assertEqWith s "elsewhere it is Stop paying" (clicked "Stop paying" nested) (Just (Question.Web.MkAnswer R.Null))
     Spec.assertEqWith s "with no Cancel" (clicked "Cancel" nested) Nothing
+
+  -- CR 702.52a: one question for a draw, each card with how many it mills.
+  Spec.it s "a draw that may be a dredge offers Draw and each card with its number, alike cards sharing a button" $ do
+    imp <- S.printingOf s registry "Stinkweed Imp"
+    troll <- S.printingOf s registry "Golgari Grave-Troll"
+    let (one, g1) = S.addGraveyardCard imp S.alice (Setup.emptyGame S.bothPlayers)
+        (two, g2) = S.addGraveyardCard imp S.alice g1
+        (big, gs) = S.addGraveyardCard troll S.alice g2
+        view = Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseDredge (Decider.MkDecider S.alice) S.alice ((one, 5) :| [(two, 5), (big, 6)]))) Question.Web.blank
+        clicked label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
+        dredged card n = Just (Question.Web.MkAnswer (R.Array [PromptOffer.object Protocol.namer card, R.Number n]))
+        entry card n = fmap (\effect -> ReplacementEntry.MkReplacementEntry card effect Nothing) (Engine.Keyword.graveyardReplacementsOf (Set.singleton (Keyword.Dredge n)))
+        choosing = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseReplacement (Decider.MkDecider S.alice) S.alice (entry one 5 <> entry big 6))) Question.Web.blank)
+    Spec.assertEqWith s "the two Imps are one button, for the first" (clicked "Dredge Stinkweed Imp (mill 5) \x00d7\&2") (dredged one 5)
+    Spec.assertEqWith s "the Troll with its own number" (clicked "Dredge Golgari Grave-Troll (mill 6)") (dredged big 6)
+    Spec.assertEqWith s "Draw is none of them" (clicked "Draw") (Just (Question.Web.MkAnswer R.Null))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Draw a card, or dredge instead?") (Html.toText view)) "the question"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Golgari Grave-Troll: Dredge 6") choosing) "CR 616.1 beside another replacement, the number too"
 
   Spec.it s "a payment one tap of its one source pays offers no Pay automatically, which would be the same tap" $ do
     mountain <- S.printingOf s registry "Mountain"

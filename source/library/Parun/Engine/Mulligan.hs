@@ -76,7 +76,7 @@ startingHandSize pid gs =
 -- changes no player's options.
 openingHands :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHands perform seated = do
-  owners <- State.gets (\gs -> List.sortOn (\pid -> List.findIndex (Turn.sharesTurn gs pid) seated) seated)
+  owners <- State.gets (byTurn seated)
   -- CR 103.5. A short library sets drewFromEmpty here, and the flag survives the
   -- loop -- CR 728.3 / 730.3.
   Foldable.for_
@@ -89,6 +89,11 @@ openingHands perform seated = do
   mulliganRounds perform Map.empty owners
   -- CR 103.6: the opening-hand window, after the WHOLE CR 103.5 process.
   openingHandActions perform owners
+
+-- CR 805.3a / 805.3b: these seats, in turn order, regrouped by team under the
+-- shared team turns option.
+byTurn :: [PlayerId.PlayerId] -> GameState.GameState -> [PlayerId.PlayerId]
+byTurn seated gs = List.sortOn (\pid -> List.findIndex (Turn.sharesTurn gs pid) seated) seated
 
 -- CR 315.5a: one additional hand per card in their command zone printing one --
 -- cumulative, by Backup Plan's 2014-05-29 ruling.
@@ -135,26 +140,27 @@ drawHand pid size = do
   Monad.replicateM_ (Natural.toIntSaturating size) (drawOpeningCard pid)
   State.gets (filter (\x -> Foldable.notElem x before) . Game.zoneMembers Zone.Hand pid)
 
--- CR 103.5b / CR 103.6: every action the cards in this player's hand grant from
--- the window `field` names, keyed by the granting card AND which of that card's
--- actions it is, in printed order.
+-- CR 103.5b / CR 103.6: every action the cards in this player's hand, or in
+-- their library before its shuffle (deckActions), grant from the window `field`
+-- names, keyed by the granting card AND which of that card's actions it is, in
+-- printed order.
 --
 -- Read straight off the face (Game.faceOf) and never through the projection:
--- these abilities function in the HAND (CR 113.6).
+-- these abilities function in that zone (CR 113.6).
 --
 -- Unprinted: an effect taking abilities away from cards in a hand, which this
 -- printed read would miss. Parun.CardSpec's "CR 113.6 no card writes an ability
 -- removal reaching a hand" keeps it out of card data.
-actionsFor :: (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) -> PlayerId.PlayerId -> GameState.GameState -> [((ObjectId.ObjectId, HandActionIndex.HandActionIndex), HandAction.HandAction Card.Card)]
-actionsFor field pid gs =
+actionsFor :: Zone.Zone -> (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) -> PlayerId.PlayerId -> GameState.GameState -> [((ObjectId.ObjectId, HandActionIndex.HandActionIndex), HandAction.HandAction Card.Card)]
+actionsFor zone field pid gs =
   let withActions oid = case Game.faceOf oid gs of
         Nothing -> []
         Just face -> zipWith (\i action -> ((oid, HandActionIndex.MkHandActionIndex i), action)) [0 ..] (field face)
-   in Foldable.concatMap withActions (Game.zoneMembers Zone.Hand pid gs)
+   in Foldable.concatMap withActions (Game.zoneMembers zone pid gs)
 
 -- CR 103.6: does this action's own clause allow the player to take it? Evaluated
--- against the CARD IN HAND, with the acting player as CR 109.5's "you", its
--- OWNER clause, since a card in a hand has no controller.
+-- against the CARD WHERE IT IS, with the acting player as CR 109.5's "you", its
+-- OWNER clause, since a card in a hand or library has no controller.
 allows :: PlayerId.PlayerId -> ObjectId.ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
 allows pid oid action gs = case HandAction.condition action of
   Nothing -> True
@@ -172,9 +178,9 @@ revealsItself =
         _ -> False
    in Foldable.any isSelfReveal . HandAction.effects
 
--- The shared CR 103.5b / CR 103.6 loop: offer this player every action their
--- hand grants through `field`, on the `question` channel, until they decline or
--- none is left.
+-- The shared CR 103.5b / CR 103.6 loop, deckActions' too: offer this player
+-- every action their cards in `zone` grant through `field`, on the `question`
+-- channel, until they decline or none is left.
 --
 -- TERMINATION IS THE PLAYER'S in the CR 103.5b window, whose `cap` is
 -- Repeatable: an action that leaves its card in hand is offered again
@@ -185,19 +191,23 @@ revealsItself =
 -- reveals out of the offers (CR 103.6b; see Parun.Types.HandWindowCap), and CR
 -- 103.6a's action takes the card out of the hand. CardSpec's "CR 103.6 every
 -- opening-hand action reveals its card or puts it onto the battlefield" holds
--- the card data to those two.
+-- the card data to those two. deckActions' ends as each action takes its card out
+-- of the library (EffectLintSpec's "only a vanguard or a conspiracy acts as the
+-- game begins without leaving the deck").
 handWindow ::
+  Zone.Zone ->
   HandWindowCap.HandWindowCap ->
   (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) ->
   (Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt.Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))) ->
   HandActionPerformer.HandActionPerformer ->
   PlayerId.PlayerId ->
   Game.Type.Game ()
-handWindow cap = handWindowExcept cap Set.empty
+handWindow zone cap = handWindowExcept zone cap Set.empty
 
 -- handWindow's body, carrying the cards this window has already revealed. A set
 -- of cards and not of (card, action) keys: CR 103.6b caps the CARD.
 handWindowExcept ::
+  Zone.Zone ->
   HandWindowCap.HandWindowCap ->
   Set.Set ObjectId.ObjectId ->
   (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) ->
@@ -205,7 +215,7 @@ handWindowExcept ::
   HandActionPerformer.HandActionPerformer ->
   PlayerId.PlayerId ->
   Game.Type.Game ()
-handWindowExcept cap revealed field question perform pid =
+handWindowExcept zone cap revealed field question perform pid =
   let uncapped oid action = case cap of
         HandWindowCap.Repeatable -> True
         HandWindowCap.RevealOncePerCard -> not (revealsItself action && Set.member oid revealed)
@@ -214,7 +224,7 @@ handWindowExcept cap revealed field question perform pid =
         -- longer allows is not a choice the player is asked to make. Re-read on every
         -- pass of the loop, so an action taken earlier in this window that changed
         -- the board is seen by the next read.
-        candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor field pid gs))
+        candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor zone field pid gs))
         case candidates of
           [] -> pure ()
           _ -> do
@@ -234,7 +244,7 @@ handWindowExcept cap revealed field question perform pid =
                   -- hand stays revealed until the first turn begins").
                   Monad.when (cap == HandWindowCap.RevealOncePerCard && revealsItself action) (Event.stampReveal RevealWindow.UntilFirstTurn (fst key))
                   let revealed2 = if revealsItself action then Set.insert (fst key) revealed else revealed
-                  handWindowExcept cap revealed2 field question perform pid
+                  handWindowExcept zone cap revealed2 field question perform pid
 
 -- CR 103.6, in the order `owners` arrives in.
 --
@@ -246,9 +256,31 @@ handWindowExcept cap revealed field question perform pid =
 openingHandActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHandActions perform owners =
   Event.inActiveTeamOrder
-    (\gs -> Foldable.any (\pid -> Foldable.any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Face.openingHandActions pid gs)))
+    (\gs -> Foldable.any (\pid -> Foldable.any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Zone.Hand Face.openingHandActions pid gs)))
     owners
-    (\pid () -> handWindow HandWindowCap.RevealOncePerCard Face.openingHandActions Prompt.OpeningHandAction perform pid)
+    (\pid () -> handWindow Zone.Hand HandWindowCap.RevealOncePerCard Face.openingHandActions Prompt.OpeningHandAction perform pid)
+    ()
+
+-- CR 103.3: before the shuffle, each player may begin the game with a card of
+-- their deck where its Face.gameStartActions put it (Buried Ogre, whose ruling
+-- of 2019-11-12 puts the choice here; the sideboard is set aside, CR 103.2a).
+-- The players choose in openingHandActions' order (CR 101.4, 101.4e, 805.6).
+--
+-- Each card on offer is looked at (CR 701.20e), so its player sees what is asked
+-- and the shuffle forgets which one was left (CR 701.24a). Parun.SetupSpec's
+-- "CR 701.24a a Buried Ogre left in the deck" proves it.
+deckActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
+deckActions perform seated = do
+  owners <- State.gets (byTurn seated)
+  let onOffer pid gs = filter (\((oid, _), action) -> allows pid oid action gs) (actionsFor Zone.Library Face.gameStartActions pid gs)
+  Event.inActiveTeamOrder
+    (\gs -> Foldable.any (\pid -> not (Foldable.null (onOffer pid gs))))
+    owners
+    ( \pid () -> do
+        offered <- State.gets (onOffer pid)
+        Foldable.for_ (ListUtils.nubOrd (fmap (fst . fst) offered)) (Event.look pid)
+        handWindow Zone.Library HandWindowCap.Repeatable Face.gameStartActions Prompt.DeckAction perform pid
+    )
     ()
 
 -- CR 103.5. `deciding` is the players who have NOT yet kept: keeping is terminal.
@@ -260,7 +292,7 @@ mulliganRounds perform counts deciding = do
   decisions <- Traversable.for deciding $ \pid -> do
     -- CR 103.5b: the window comes FIRST. Reading the hand size after it is
     -- load-bearing: an action that empties the hand makes this a forced keep.
-    handWindow HandWindowCap.Repeatable Face.mulliganActions Prompt.MulliganAction perform pid
+    handWindow Zone.Hand HandWindowCap.Repeatable Face.mulliganActions Prompt.MulliganAction perform pid
     handSize <- State.gets (Foldable.length . Game.zoneMembers Zone.Hand pid)
     if handSize <= 0
       then pure (pid, MulliganDecision.Keep)

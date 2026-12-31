@@ -9,13 +9,16 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.DraftSpec as DraftSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Web.Drafting as Drafting
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.PacksSpec as PacksSpec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Drafting" $ do
-  let start = Drafting.new (Text.pack "Test draft") [] Map.empty DraftSpec.small
+  let start = Drafting.new (Text.pack "Test draft") [] Map.empty Map.empty DraftSpec.small
       tapping shown label = let drawn = Drafting.view shown in Html.labelled (Text.pack "button") (Text.pack label) drawn >>= \path -> Html.handler (Text.pack "click") path drawn
       shows' shown t = Text.isInfixOf (Text.pack t) (Html.toText (Drafting.view shown))
       tap i = Drafting.update (Drafting.MkTap i)
@@ -53,3 +56,15 @@ spec s = Spec.describe s "Parun.Web.Drafting" $ do
     let one = taken start 1
     Spec.assertEqWith s "the count" (tapping one "1 pick") (Just Drafting.MkToggle)
     Spec.assertEqWith s "shows and hides" (fmap (\shown -> shows' shown "unfolded") (take 3 (iterate (Drafting.update Drafting.MkToggle) one))) [False, True, False]
+
+  Spec.it s "CR 206.2 says how rare each card of the pack is, and each pick, the rarer of two" $ do
+    let rare = fmap (\(name, rarity, _) -> (DraftSpec.marked name, name, rarity)) PacksSpec.rarities <> [(DraftSpec.marked "Alpha again", "Alpha", Rarity.MkRare)]
+        cards :: Draft.Cards
+        cards = Map.fromList (fmap (\(identity, name, _) -> (identity, (0, (Printing.ofCard (PacksSpec.card name)) {Printing.identity = Just identity}))) rare)
+        pack = fmap (\(identity, _, _) -> identity) (take 5 rare)
+        begun = Drafting.new (Text.pack "Test draft") [] (Map.fromList (fmap (\(identity, _, rarity) -> (identity, rarity)) rare)) cards (Draft.new (replicate 8 [pack]))
+        holding picked = begun {Drafting.draft = (Draft.new []) {Draft.seats = [(Draft.seated []) {Draft.picks = fmap DraftSpec.marked picked}]}}
+        items = fmap (Text.unpack . Html.spoken) . Html.elements (Text.pack "li") . Drafting.view
+    Spec.assertEqWith s "the pack" (items begun) (fmap (\(name, _, word) -> name <> word <> "Instant") PacksSpec.rarities)
+    Spec.assertEqWith s "a pick" (drop 4 (items (taken begun 1))) ["1AlphaCommon"]
+    Spec.assertEqWith s "at two rarities" (fmap (items . holding) [["Alpha", "Alpha again"], ["Alpha again", "Alpha"]]) [["2AlphaRare"], ["2AlphaRare"]]
