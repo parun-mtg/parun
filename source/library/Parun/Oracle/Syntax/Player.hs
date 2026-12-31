@@ -225,9 +225,10 @@ action person who =
       takes = Grammar.before (verb "gain" "gains" <> "control of ") (Control.controlled who)
       sacrifices, takes :: Grammar Effect
       -- CR 701.21a: the player chooses, whether or not the words say so.
+      relinquishing n f = PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = case who of PlayerRef.InSlot slot -> PlayerRef.EachInSlot slot; _ -> who, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = f, PlayerSacrifices.also = [], PlayerSacrifices.quantity = n, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice}
       sacrifices =
         Grammar.embed
-          (\(n, f) -> Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = case who of PlayerRef.InSlot slot -> PlayerRef.EachInSlot slot; _ -> who, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = f, PlayerSacrifices.also = [], PlayerSacrifices.quantity = n, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice})
+          (Effect.PlayerSacrifices . uncurry relinquishing)
           (\e -> case e of Effect.PlayerSacrifices c -> Just (PlayerSacrifices.quantity c, PlayerSacrifices.filter c); _ -> Nothing)
           (Grammar.admitting (const (\e -> who == Reference.you || (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd) e)) . Grammar.before (verb "sacrifice" "sacrifices") $ offered)
       offerings :: Grammar (Quantity.Quantity, Noun.Conjunct)
@@ -250,6 +251,18 @@ action person who =
           (Count.halvedOf (Grammar.partial (\f -> Just (owning f, ())) (\(q, ()) -> case q of Quantity.Count c | f <- Noun.conjunction (List.delete held (Noun.conjuncts (Count.Type.filter c))), owning f == q -> Just f; _ -> Nothing) (Grammar.before "half the " (if who == Reference.you then Grammar.after unheld " you control" else Grammar.after unheld " they control of their choice"))))
       owning f = Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Noun.conjuncts f <> [held])))
       unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
+      -- "Chooses a permanent they control at random and sacrifices it". One that
+      -- can't be sacrificed is not offered (CR 608.2d).
+      elected :: Grammar Effect
+      elected =
+        Grammar.embed
+          (\((f, qs), how) -> Effect.PlayerSacrifices (relinquishing (Quantity.Literal 1) (Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> qs))) {PlayerSacrifices.selection = how})
+          (\e -> case e of Effect.PlayerSacrifices c -> let (qs, fs) = List.partition Noun.isQualifier (Noun.conjuncts (PlayerSacrifices.filter c)) in Just ((Noun.conjunction fs, qs), PlayerSacrifices.selection c); _ -> Nothing)
+          ( Grammar.mentioning " and sacrifices it" . Grammar.before "chooses " $
+              Grammar.both
+                (Grammar.both (Grammar.after (Syntax.Cost.articled Noun.Permanent) " they control") (Noun.qualifiers Noun.Permanent Oracle.Filter.Singular))
+                (Grammar.choice [Grammar.exactly " at random and sacrifices it" CardSelection.AtRandom, Scope.rarely (Grammar.exactly " and sacrifices it" CardSelection.ByChoice)])
+          )
       -- "A permanent of their choice that shares a card type with it".
       qualified =
         Grammar.partial
@@ -261,7 +274,7 @@ action person who =
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Mood.Imperative -> [sacrifices, draws, discards, mills, blights, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
-        Mood.Third -> Return.returns who : sacrifices : Pile.turns person who : spoken
+        Mood.Third -> Return.returns who : sacrifices : elected : Pile.turns person who : spoken
         -- What you may do and act on having done is read as a cost.
         Mood.Second -> Scope.rarely (Reference.laxly sacrifices) : spoken
         Mood.Bare -> spoken <> (case who of PlayerRef.InSlot _ -> [sacrifices]; PlayerRef.HolderOfBound {} -> [Pile.turns person who]; _ -> [])

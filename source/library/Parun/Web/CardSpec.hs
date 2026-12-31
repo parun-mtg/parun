@@ -239,7 +239,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}
         card = ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics}
         faceDown = card {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.names = Set.empty}}
-        ability source = ObjectViewSpec.hidden {ObjectView.object = spell, ObjectView.ability = Just (AbilityView.MkAbilityView source (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))}
+        ability source = ObjectViewSpec.hidden {ObjectView.object = spell, ObjectView.ability = Just (AbilityView.MkAbilityView source Nothing (Just (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability)))}
         drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing Nothing []) o))
     Spec.it s "draws a card by its name" $ do
       Spec.assertEqWith s "name" (Web.Card.artName quiet card) (Just (Text.pack "Test Creature"))
@@ -254,3 +254,4 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertEqWith s "on the battlefield" (Web.Card.artName quiet {PlayerView.battlefield = [card]} (ability (Just permanent))) (Just (Text.pack "Test Creature"))
       Spec.assertEqWith s "unknown" (Web.Card.artName quiet (ability (Just permanent))) Nothing
       Spec.assertEqWith s "inherent" (Web.Card.artName quiet (ability Nothing)) Nothing
+      Spec.assertEqWith s "hidden, to a seat shown it" (Web.Card.artName quiet (ObjectViewSpec.hidden {ObjectView.ability = Just (AbilityView.MkAbilityView Nothing (Just (CardName.MkCardName (Text.pack "Test Creature"))) Nothing)})) (Just (Text.pack "Test Creature"))

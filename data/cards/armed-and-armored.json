@@ -91,23 +91,35 @@
                     }
                   },
                   {
+                    "type": "ChoosePermanents",
+                    "value": {
+                      "permanents": {
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Dwarf"
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "chosen"
+                    }
+                  },
+                  {
                     "type": "AttachAll",
                     "value": {
                       "destination": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasSubtype",
-                            "value": "Dwarf"
-                          },
-                          {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "You"
-                            }
-                          }
-                        ]
+                        "type": "IsBound",
+                        "value": "chosen"
                       },
                       "subjects": {
                         "type": "ChosenPermanents",

@@ -3451,7 +3451,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atom is in an admitted position"
       framedNameCounts
       [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
+        ("Diviner of Fates", 1), -- its seek's ObjectRef, CardType against its discarded cards
         ("Harness the Storm", 1), -- its trigger's target slot
+        ("Herald of Vengeance", 1), -- its destruction's ObjectRef, against last turn's sources of damage
         ("Bifurcate", 1), -- its search's filter
         ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
         ("March of Burgeoning Life", 1), -- its search's filter
@@ -4467,7 +4469,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Faceless Agent", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Faceless Agent", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Menagerie Curator", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
     -- The rejected side: the anchor in a spell's scry amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4569,6 +4571,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Observed Stasis", 1), -- the ObjectRef of its removal from combat
         ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
         ("Robe of Stars", 1), -- "equipped creature phases out", an Effect.PhaseOut's ObjectRef
+        ("Loose in the Park", 1), -- the ObjectRef of what becomes a copy
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
@@ -5276,7 +5279,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- The same kind written as a NUMBER rather than as a kind: CR 122.1's
         -- per-object tally, which is what the three traversals below reach.
         counting = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.ObjectCounters kind) Comparison.AtLeast one)
-        topDepth = ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters kind) Nothing LibraryPosition.Top)
+        topDepth = ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters kind) Nothing LibraryPosition.Top (Filter.Type.And []))
         -- Every position a card may write a CounterKind in, each named for the
         -- traversal that has to reach it. An arm that stops digging names itself.
         walked =
@@ -5344,7 +5347,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "a number naming a plain kind contributes nothing either"
       ( CardSpec.conditionFilters plainNumber,
         CardSpec.durationFilters (Duration.ForAsLongAs plainNumber WhileLimit.Unlimited),
-        CardSpec.objectRefFilters (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters plain) Nothing LibraryPosition.Top))
+        CardSpec.objectRefFilters (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters plain) Nothing LibraryPosition.Top (Filter.Type.And [])))
       )
       ([], [], [])
     -- And the whole road, end to end, at the ONE position no traversal above

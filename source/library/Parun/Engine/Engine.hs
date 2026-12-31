@@ -867,7 +867,8 @@ triggeredEvent samples boards gs pending =
               (TriggerSource.Sourceless, Just fired) -> Map.singleton TriggeringMove.Entering (foldMap entrantOf fired)
               _ -> Map.empty,
             AbilityTriggered.printed = Event.unrewrittenPending gs pending,
-            AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending
+            AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending,
+            AbilityTriggered.audience = PendingTrigger.audience pending
           }
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
@@ -897,7 +898,8 @@ perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability p
           AbilityTriggered.stackObject = Nothing,
           AbilityTriggered.causers = Map.empty,
           AbilityTriggered.printed = Event.unrewrittenPending gs pending,
-          AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending
+          AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending,
+          AbilityTriggered.audience = PendingTrigger.audience pending
         }
 
 -- CR 807.5b: put `pending` on the stack its controller chooses, asked only when
@@ -1090,7 +1092,8 @@ placeBorne srcId pending = do
                   -- CR 607.5: the pair the ability belongs to, as it goes on the
                   -- stack. A delayed one belongs to none of the source's.
                   TriggeredAbilitySource.acquisition = Event.acquisitionOfPending gs pending,
-                  TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability
+                  TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability,
+                  TriggeredAbilitySource.audience = PendingTrigger.audience pending
                 }
           )
           Zone.Stack
@@ -1244,7 +1247,7 @@ placeBorne srcId pending = do
               -- CR 603.3: what TriggerCondition.PutOntoStack watches.
               -- placeSourceless records none: no inherent ability targets, and
               -- the one printing, Grip of Chaos, asks for a single target.
-              State.modify' (Event.recordEvent (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack controller abilId)))
+              State.modify' (Event.recordEvent (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack controller abilId (Maybe.isJust (PendingTrigger.audience pending)))))
 
 -- CR 101.4 / 603.3b. Grouped by controller because the within-controller ORDER
 -- is itself a choice. Seating being the permanent roster, the filter below is

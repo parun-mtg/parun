@@ -1,0 +1,221 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 3
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "BecomeCopy",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "exceptions": [
+                            {
+                              "type": "CardTypes",
+                              "value": {
+                                "cardTypes": [
+                                  "Land"
+                                ],
+                                "mode": "InAddition"
+                              }
+                            },
+                            {
+                              "type": "GainKeywords",
+                              "value": [
+                                {
+                                  "type": "Haste"
+                                }
+                              ]
+                            }
+                          ],
+                          "original": {
+                            "type": "OfObject",
+                            "value": {
+                              "type": "EachCardInExiledPile",
+                              "value": {
+                                "pile": {
+                                  "type": "OwnAbilities"
+                                }
+                              }
+                            }
+                          },
+                          "subject": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "IsHostOfSource"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "enchant": [
+        {
+          "filter": {
+            "type": "HasCardType",
+            "value": "Land"
+          },
+          "pool": {
+            "type": "Permanents"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Loose in the Park",
+      "oracleText": "Enchant land\nWhen this Aura enters, draw a card, then draft a card from Loose in the Park's spellbook and exile it.\n{3}: Until end of turn, enchanted land becomes a copy of the exiled card, except it's a land in addition to its other types and it has haste.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      },
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bristling Boar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Enraged Ceratok"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Exuberant Wolfbear"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Gaea's Protector"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Master Symmetrist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ornery Dilophosaur"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Overgrown Armasaur"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Predatory Wurm"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Prized Unicorn"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sabertooth Mauler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spike-Tailed Ceratops"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Spore Crawler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thrashing Brontodon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Wardscale Crocodile"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "World Shaper"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Exile"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

@@ -611,7 +611,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachAbility filter_ -> filterSlotsOf filter_
   ObjectRef.EachOnStack filter_ -> filterSlotsOf filter_
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who whose) -> joinSlots (foldMap filterSlotsOf who : fmap quantitySlots (foldMap conditionQuantities whose))
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> quantitySlots count
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _ filter_) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_ _) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total _) -> joinSlots ([chooserSlots chooser, zoneScopeSlots scope, filterSlotsOf filter_] <> fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
@@ -627,7 +627,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) ->
+  ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by _) ->
     joinSlots
       ( filterSlotsOf by : do
           DamageRecipient.Permanent _ qualifier <- Set.toList recipients
@@ -675,7 +675,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachAbility _ -> []
   ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho _ _ whose) -> foldMap conditionQuantities whose
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> [count]
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _ _) -> [count]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _ _) -> [count]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
@@ -690,7 +690,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.AttackedBy _ -> []
   ObjectRef.HostOfBound _ -> []
   ObjectRef.LastDamagerController _ -> []
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources _ _) -> []
+  ObjectRef.DamageSources (DamageSources.MkDamageSources _ _ _) -> []
   ObjectRef.FromAnywhere _ -> []
   ObjectRef.AtGrant inner -> objectRefQuantities inner
   ObjectRef.Specific _ -> []
@@ -713,7 +713,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachAbility _ -> []
   ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho player _ _) -> [player]
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _) -> [player]
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _ _) -> [player]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _ _) -> [player]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
@@ -731,7 +731,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.AttackedBy _ -> []
   ObjectRef.HostOfBound _ -> []
   ObjectRef.LastDamagerController _ -> []
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _) -> do
+  ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _ _) -> do
     DamageRecipient.Player player <- Set.toList recipients
     pure player
   ObjectRef.FromAnywhere _ -> []
@@ -2999,13 +2999,13 @@ objectRefObjects resolution gs ref = case ref of
      in maybe hosts (\f -> matchingFromAmong resolution gs f hosts) filter_
   -- Names a player, so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []
-  -- CR 120.1 / 608.2h: the sources of this turn's damage the payload admits,
+  -- CR 120.1 / 608.2h: the sources of that turn's damage the payload admits,
   -- each judged as it dealt the damage, so "you controlled at the time" reads
   -- the deal-time controller. Once each, in the order each first dealt such
   -- damage, by the id it dealt it under, never the object it became (CR 400.7).
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources dealt by) ->
+  ObjectRef.DamageSources (DamageSources.MkDamageSources dealt by which) ->
     let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
-        views = Count.historyViews (effectViewOf resolution gs) context gs (EventShape.SourceDealtDamage dealt) (fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs)))
+        views = Count.historyViews (effectViewOf resolution gs) context gs (EventShape.SourceDealtDamage dealt) (fmap LoggedEvent.event (Foldable.toList (Game.turnLog which (Filter.perspective context) gs)))
      in ListUtils.nubOrd (Maybe.mapMaybe Filter.identity (filter (\view -> Filter.matches context view by) views))
   -- CR 400.7j: each object the slot holds, followed through the whole game's
   -- logged zone changes to the objects it is now; given an `among`, kept only
@@ -3142,17 +3142,22 @@ objectRefObjects resolution gs ref = case ref of
   -- Cards, so a token waiting in the library for CR 704.5d is passed over
   -- (data/scenarios/warp-world-counts-a-token-but-reveals-only-cards.json).
   --
-  -- The Bottom end's cards are named top first all the same.
-  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player count deck end) ->
+  -- The Bottom end's cards are named top first all the same. The depth counts
+  -- only the cards matching the Filter
+  -- (data/scenarios/bank-job-exiles-the-bottom-creature-card-past-a-lower-noncreature.json).
+  ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player count deck end filter_) ->
     let named = playerRefPlayers resolution gs player
         viewOf = effectViewOf resolution gs
         context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
         depth pid = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf (context {Filter.recipient = Just pid}) gs (Resolution.resolving resolution) (Resolution.source resolution) (Quantity.forCandidate pid count))
+        matching = case filter_ of
+          Filter.Type.And [] -> id
+          _ -> filter (\oid -> Filter.matches context (Projection.viewsOf gs oid) filter_)
         fromEnd pid = case end of
           LibraryPosition.Top -> List.genericTake (depth pid)
           LibraryPosition.Bottom -> List.reverse . List.genericTake (depth pid) . List.reverse
      in Foldable.concatMap
-          (\pid -> fromEnd pid (deckCards deck pid gs))
+          (\pid -> fromEnd pid (matching (deckCards deck pid gs)))
           (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
   -- TopOfLibrary's walk with its Quantity counting matches rather than cards.
   -- The card whose match brings the tally up to the count is in the prefix.
@@ -4077,7 +4082,7 @@ namesWithoutChoice ref = case ref of
   ObjectRef.AttackedBy _ -> True
   ObjectRef.HostOfBound _ -> True
   ObjectRef.LastDamagerController _ -> True
-  ObjectRef.DamageSourcesThisTurn _ -> True
+  ObjectRef.DamageSources _ -> True
   ObjectRef.FromAnywhere _ -> True
   ObjectRef.AtGrant _ -> True
   ObjectRef.Specific _ -> True

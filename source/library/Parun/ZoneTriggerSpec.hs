@@ -1442,7 +1442,7 @@ representativeEvents cond =
           noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
                  noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing 0 Set.empty)),
-                 noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
+                 noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived False))
                ]
         -- CR 601.2c's event. Under a Self subject, the bearer is the targeted
         -- object and alice the targeting object's controller.
@@ -1586,7 +1586,8 @@ representativeEvents cond =
                     AbilityTriggered.stackObject = Nothing,
                     AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)],
                     AbilityTriggered.printed = Nothing,
-                    AbilityTriggered.acquisition = Acquisition.Own
+                    AbilityTriggered.acquisition = Acquisition.Own,
+                    AbilityTriggered.audience = Nothing
                   }
               triggering = GameEvent.AbilityTriggered record {AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 9)}
            in one $ case AbilityWatch.ability watcher of

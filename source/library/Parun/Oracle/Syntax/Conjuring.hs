@@ -75,9 +75,11 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -137,7 +139,9 @@ drafts verb who =
       match (c, to) = case c of
         (n, (cards, CardSelection.ByChoice)) -> Just ((n, cards), to)
         _ -> Nothing
-      kept = Grammar.choice [Grammar.exactly "" ConjureDestination.Hand, Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
+      kept = Grammar.choice [inHand, Grammar.exactly " and exile it" (ConjureDestination.Exile False), Grammar.exactly " and exile it face down" (ConjureDestination.Exile True)]
+      -- What is exiled was never in the hand.
+      inHand = let hand = Grammar.exactly "" ConjureDestination.Hand in hand {Grammar.parse = \s t -> Monad.guard (not (Text.isPrefixOf (Text.pack " and exile it") t)) *> Grammar.parse hand s t}
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
         Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept
@@ -158,6 +162,7 @@ named =
       -- Of targets, as many as were named.
       numerous e s = case fmap fst (conjured e) of
         Just (n, (ConjureCards.Duplicate (ObjectRef.InSlot _), _)) -> n /= Quantity.Literal 1 || Scope.plural s
+        Just (n, (ConjureCards.Duplicate (ObjectRef.TopOfLibrary _), _)) -> n /= Quantity.Literal 1
         Just (_, (ConjureCards.Duplicate _, _)) -> True
         Just (n, _) -> n /= Quantity.Literal 1
         Nothing -> False
@@ -192,11 +197,13 @@ duplicates :: Grammar Conjured
 duplicates =
   let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.source, Reference.victim, Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
       inGraveyard = Grammar.choice [Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.Opponent Nothing " in an opponent's graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " in a graveyard" Oracle.Filter.Singular]
+      -- "The top card of their library".
+      topmost = Grammar.admitting (const (\r -> case r of ObjectRef.TopOfLibrary t -> TopOfLibrary.count t == Quantity.Literal 1; _ -> False)) (Pile.topCards Pile.whoseLibrary)
       each = Grammar.choice [Grammar.before "each of " (Reference.targetPermanent Oracle.Filter.Plural), Reference.pronouns "each of those cards", Reference.pronouns "each of them"]
    in Grammar.embed
         (Bifunctor.second (\r -> (ConjureCards.Duplicate r, Conjure.defaultSelection)))
         (\(n, (cards, _)) -> case cards of ConjureCards.Duplicate r -> Just (n, r); _ -> Nothing)
-        (Grammar.both (Grammar.after (Number.counted "duplicate" "duplicates") " of ") (Reference.inSlot (Grammar.choice [singular, each])))
+        (Grammar.both (Grammar.after (Number.counted "duplicate" "duplicates") " of ") (Grammar.choice [Reference.inSlot (Grammar.choice [singular, each]), topmost]))
 
 -- | "A random creature card with mana value X", "a random instant or sorcery card
 -- from the Lorwyn Eclipsed expansion".
@@ -477,7 +484,10 @@ placed =
       to literal opener place = Grammar.embed (\r -> Pile.putting r (place, (TapState.Untapped, LibraryPlacement.defaultValue))) match (Grammar.before opener (Grammar.after card literal))
       discarded :: Grammar Effect
       discarded = Grammar.embed (\r -> Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = r, TheseDiscard.discarded = Nothing})) (\e -> case e of Effect.Discard (Discard.These d) -> Just (TheseDiscard.cards d); _ -> Nothing) (Grammar.before "discard " card)
+      -- "Shuffle them into your library", where they were sought.
+      shuffled :: Grammar Effect
+      shuffled = Grammar.embed (\r -> Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just Reference.you, ShuffleIntoLibrary.ref = r, ShuffleIntoLibrary.slot = Nothing}) (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing) (Grammar.before "shuffle " (Grammar.after card " into your library"))
       tapped = Grammar.embed (\r -> Pile.putting r (Zone.Battlefield, (TapState.Tapped, LibraryPlacement.defaultValue))) match (Grammar.before "put " (Grammar.after card " onto the battlefield tapped"))
    in -- What it became is another object (CR 400.7).
       Move.exiling . Reference.noting (\_ s -> s {Scope.loosed = Nothing}) . Reference.forgetting $
-        Grammar.choice [to " onto the battlefield" "put " Zone.Battlefield, tapped, to "" "exile " Zone.Exile, discarded, to " into your graveyard" "put " Zone.Graveyard]
+        Grammar.choice [to " onto the battlefield" "put " Zone.Battlefield, tapped, to "" "exile " Zone.Exile, discarded, shuffled, to " into your graveyard" "put " Zone.Graveyard]
