@@ -86,7 +86,7 @@
     "step": "PrecombatMain"
   },
   "description": "Teyo's -2 conjures Lumbering Lightshield, and the -6 emblem returns a white creature card and gains its toughness",
-  "note": "The Goblin Piker is no white card, so the end step's trigger can't target it.",
+  "note": "The Goblin Piker is no white card, so the end step's trigger can't target it. The -2 comes the turn after.",
   "timeline": [
     {
       "do": {
@@ -158,6 +158,36 @@
       "player": "alice",
       "step": "EndStep",
       "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 1,
+          "object": "$teyo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lumbering Lightshield",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }
