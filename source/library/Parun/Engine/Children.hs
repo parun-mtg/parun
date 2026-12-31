@@ -1442,7 +1442,7 @@ effectChildren c effect = case effect of
           <*> onQuantity c quantity
           <*> traverse (onEffect c) riders
       )
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> traverse (onEffect c) effects)
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects)
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage

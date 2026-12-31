@@ -1251,30 +1251,33 @@ bakeAmount evaluate re =
 
 -- CR 116.2c: store the offer, its environment baked, for Action.MakeLaterPayment.
 -- From `legal`: a target CR 608.2b dropped gets nothing from a payment either.
+-- A payer the reference names nobody for, or several, leaves no offer.
 laterPayment :: Resolution.Resolution -> LaterPayment.LaterPayment (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-laterPayment resolution (LaterPayment.MkLaterPayment duration cost effects) =
-  State.modify' $ \gs -> case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs of
-    -- CR 611.2b: the duration never started.
-    Nothing -> gs
-    Just expiry ->
-      let (createdAt, g1) = Game.freshTimestamp gs
-          row =
-            ActiveLaterPayment.MkActiveLaterPayment
-              { ActiveLaterPayment.cost = cost,
-                ActiveLaterPayment.payoff =
-                  PreventionRider.MkPreventionRider
-                    { PreventionRider.effects = effects,
-                      PreventionRider.targets = Resolution.legal resolution,
-                      PreventionRider.controller = Resolution.controller resolution,
-                      PreventionRider.source = Resolution.source resolution,
-                      PreventionRider.kind = Common.onStackKind (Resolution.resolving resolution) gs,
-                      PreventionRider.obligation = RiderObligation.Mandatory,
-                      PreventionRider.eachSource = False
-                    },
-                ActiveLaterPayment.createdAt = createdAt,
-                ActiveLaterPayment.expiry = expiry
-              }
-       in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
+laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects) =
+  State.modify' $ \gs -> Maybe.fromMaybe gs $ do
+    who <- case Slots.playerRefPlayers resolution gs payer of
+      [one] -> Just one
+      _ -> Nothing
+    -- Nothing where CR 611.2b's duration never started.
+    expiry <- Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs
+    let (createdAt, g1) = Game.freshTimestamp gs
+        row =
+          ActiveLaterPayment.MkActiveLaterPayment
+            { ActiveLaterPayment.cost = cost,
+              ActiveLaterPayment.payoff =
+                PreventionRider.MkPreventionRider
+                  { PreventionRider.effects = effects,
+                    PreventionRider.targets = Resolution.legal resolution,
+                    PreventionRider.controller = who,
+                    PreventionRider.source = Resolution.source resolution,
+                    PreventionRider.kind = Common.onStackKind (Resolution.resolving resolution) gs,
+                    PreventionRider.obligation = RiderObligation.Mandatory,
+                    PreventionRider.eachSource = False
+                  },
+              ActiveLaterPayment.createdAt = createdAt,
+              ActiveLaterPayment.expiry = expiry
+            }
+    pure g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
 
 preventNextDamage :: Resolution.Resolution -> PreventNextDamage.PreventNextDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 preventNextDamage resolution (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient sourceFilter printedSource quantity riderEffects) = do

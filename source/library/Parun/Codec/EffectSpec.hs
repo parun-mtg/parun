@@ -1184,7 +1184,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.MkCost Nothing []) (Seq.singleton (Effect.Proliferate Nothing))))
+      (Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.MkCost Nothing []) (PlayerRef.Relative PlayerRelation.You) (Seq.singleton (Effect.Proliferate Nothing))))
       " {\"type\":\"LaterPayment\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"cost\":{\"mana\":null},\"effects\":[{\"type\":\"Proliferate\"}]}} "
   -- CR 615.7.
   Spec.it s "PreventNextDamage" $

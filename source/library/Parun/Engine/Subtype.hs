@@ -84,20 +84,27 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Brainiac
--- (Painiac), Clamfolk (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Elves
--- (Elvish Impersonators), Fan (The Sphere's token), Note (Saheeli, Poet's Muse's
--- token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's list) and planar
--- types (Mojave Desert). An object printed with one keeps it, but no
--- enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest card, in no CR 205.3 list: Brainiac
+-- (Painiac), Cephalid and Nautilid (Khod, Etlan Shiis Envoy), Clamfolk
+-- (Clam-I-Am), Cloud (Barry's Land), Die (Pippa, Duchess of Dice's token), Elves
+-- (Elvish Impersonators), Fan (The Sphere's token), Gorilla (Gorilla Tactics'
+-- token), Key (Corrupted Key), Note (Saheeli, Poet's Muse's token), Pigeon (New
+-- Coopenna), Shrimp (Auspicious Aquarium's list) and planar types (Mojave
+-- Desert). An object printed with one keeps it, but no enumeration of a family
+-- reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
     [ Subtype.Brainiac,
+      Subtype.Cephalid,
       Subtype.Clamfolk,
+      Subtype.Cloud,
       Subtype.Die,
       Subtype.Elves,
       Subtype.Fan,
+      Subtype.Gorilla,
+      Subtype.Key,
+      Subtype.Nautilid,
       Subtype.Note,
       Subtype.Pigeon,
       Subtype.Shrimp,
@@ -132,6 +139,7 @@ everyInRules = filter inRules [minBound ..]
 isLandType :: Subtype.Subtype -> Bool
 isLandType subtype = case subtype of
   Subtype.Cave -> True
+  Subtype.Cloud -> True
   Subtype.Desert -> True
   Subtype.Forest -> True
   Subtype.Gate -> True
@@ -200,6 +208,7 @@ correlatedCardTypes subtype
       Subtype.Incubator -> Set.singleton CardType.Artifact
       Subtype.Infinity -> Set.singleton CardType.Artifact
       Subtype.Junk -> Set.singleton CardType.Artifact
+      Subtype.Key -> Set.singleton CardType.Artifact
       Subtype.Lander -> Set.singleton CardType.Artifact
       Subtype.Map -> Set.singleton CardType.Artifact
       Subtype.Mutagen -> Set.singleton CardType.Artifact

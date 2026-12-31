@@ -1,0 +1,66 @@
+{
+  "faces": [
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "TurnsBegun",
+          "value": {
+            "type": "Relative",
+            "value": "You"
+          }
+        },
+        "toughness": {
+          "type": "TurnsBegun",
+          "value": {
+            "type": "Relative",
+            "value": "You"
+          }
+        }
+      },
+      "counterability": {
+        "type": "CantBeCountered"
+      },
+      "keywords": [
+        {
+          "type": "Shroud"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Control Win Condition",
+      "oracleText": "This spell can't be countered.\nShroud\nControl Win Condition's power and toughness are each equal to the number of turns you've taken this game. (If this is in your deck, please keep track of your turns. This means you, Mark.)",
+      "power": {
+        "type": "Star"
+      },
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Whale"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
