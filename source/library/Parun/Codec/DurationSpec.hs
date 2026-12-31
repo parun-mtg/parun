@@ -183,6 +183,12 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
       Duration.codec
       (Duration.UntilUsed Nothing WhileLimit.Unlimited)
       " {\"type\":\"UntilNextUsed\"} "
+  Spec.it s "UntilEvent, or the end of the turn" $
+    CommonSpec.assertCodec
+      s
+      Duration.codec
+      (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.UntilEndOfTurn)
+      " {\"type\":\"UntilEndOfTurnOrEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}} "
   -- CR 611.2a / Vesuvan Shapeshifter: "until this creature is turned face down".
   Spec.it s "UntilEvent" $
     CommonSpec.assertCodec

@@ -26,5 +26,8 @@ data DurationEvent
   | -- | BoundCardCast with its slot baked by Parun.Engine.Expiry.arm; runtime-only.
     CardCast ObjectId.ObjectId
   | -- | CR 706.2: a die roll comes out so (Drop Tower).
+    --
+    -- Unprinted: a roll to visit, or a natural result.
+    -- Parun.Codec.DurationEvent refuses both.
     DieRolled RollTrigger.RollTrigger
   deriving (Eq, Ord, Show)

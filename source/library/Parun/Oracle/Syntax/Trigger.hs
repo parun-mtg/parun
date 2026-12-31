@@ -896,7 +896,7 @@ recurring =
               (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
               rolling,
           -- One die shows one of them.
-          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) . Befalling.amounting $
             Grammar.embed
               (\(a, b) -> TriggerCondition.AnyOf (fmap cameUp [a, b]))
               (\c -> case c of TriggerCondition.AnyOf cs | Just [a, b] <- traverse shown cs -> Just (a, b); _ -> Nothing)

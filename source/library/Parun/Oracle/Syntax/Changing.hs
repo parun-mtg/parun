@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -98,6 +99,8 @@ change quotation mood =
       -- duration following it.
       increased = Grammar.partial multiplied divided (Grammar.both resizing each)
       each = Grammar.before " for each " (Count.counting Oracle.Filter.Singular)
+      booked :: Grammar (Modification.Modification Ability)
+      booked = Grammar.embed Modification.ModifyPowerToughness (\m -> case m of Modification.ModifyPowerToughness c -> Just c; _ -> Nothing) PhraseBook.changes
       multiplied (m, q) = case m of
         Modification.ModifyPowerToughness c -> fmap (Modification.ModifyPowerToughness . uncurry ModifyPowerToughness.MkModifyPowerToughness) (Count.resized Count.floored ((ModifyPowerToughness.power c, ModifyPowerToughness.toughness c), q))
         _ -> Nothing
@@ -112,11 +115,11 @@ change quotation mood =
               Oracle.Filter.Singular | mood /= Mood.Had -> ((" gets ", [" gets an additional ", " also gets ", " get "]), (" gains ", [" also gains "]))
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
             opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Scope.rarely (Grammar.before other g)) others)
-            grown = opened gets (Grammar.choice [resizing, increased])
+            grown = opened gets (Grammar.choice [resizing, increased, booked])
             keywords = opened gains (Becoming.granted quotation)
          in Grammar.choice
               [ -- What one thing alone is for each of, the words put last.
-                Grammar.only (opened gets (Grammar.choice [resizing, Scope.rarely increased])),
+                Grammar.only (opened gets (Grammar.choice [resizing, Scope.rarely increased, booked])),
                 -- "Gains trample and gets +2/+2".
                 Grammar.partial (\(ks, p) -> Just (ks <> [p])) (\as -> case List.unsnoc as of Just (ks@(_ : _), p) -> Just (ks, p); _ -> Nothing) (Grammar.both keywords (Grammar.before " and" grown)),
                 Grammar.embed (uncurry (:)) List.uncons (Grammar.both grown (Grammar.before " and" keywords)),

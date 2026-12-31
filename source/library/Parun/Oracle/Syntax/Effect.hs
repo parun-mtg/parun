@@ -352,6 +352,7 @@ commands mood =
     Grammar.only Hand.plucked,
     Grammar.only (Scope.rarely Offer.wholesale),
     Grammar.only Choosing.choose,
+    Grammar.only Choosing.letter,
     Grammar.only (Chance.taken Count.amount),
     Hand.purge,
     Grammar.only Choosing.mana,

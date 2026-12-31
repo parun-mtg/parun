@@ -2,16 +2,26 @@
 
 module Parun.Codec.DurationEventSpec where
 
+import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DurationEvent as Codec
+import qualified Parun.JsonCodec.Codec as JsonCodec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -66,3 +76,14 @@ spec s = Spec.describe s "Parun.Codec.DurationEvent" $ do
       Codec.codec
       (DurationEvent.CardCast (ObjectId.MkObjectId 7))
       " {\"type\":\"CardCast\",\"value\":7} "
+  Spec.it s "DieRolled carries what is watched for" $
+    CommonSpec.assertCodec
+      s
+      Codec.codec
+      (DurationEvent.DieRolled RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult})
+      " {\"type\":\"DieRolled\",\"value\":{\"roller\":\"AnyPlayer\",\"result\":{\"type\":\"Stated\",\"value\":1}}} "
+  Spec.it s "DieRolled refuses a roll to visit and a natural result" . Foldable.for_ [("roll", "ToVisit"), ("reading", "NaturalResult")] $ \(key, value) ->
+    Spec.assertBool
+      s
+      (Either.isLeft (JsonCodec.decode Codec.codec =<< Common.parse (Text.pack ("{\"type\":\"DieRolled\",\"value\":{\"roller\":\"AnyPlayer\",\"result\":{\"type\":\"Stated\",\"value\":1},\"" <> key <> "\":\"" <> value <> "\"}}"))))
+      value

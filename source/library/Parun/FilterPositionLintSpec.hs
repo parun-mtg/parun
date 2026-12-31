@@ -3809,6 +3809,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       controllerRelatesToBoundCounts
       [ ("Bioshift", 1), -- its second target slot
         ("Simic Guildmage", 1), -- its first ability, Bioshift's sentence
+        ("Down for Repairs", 1), -- its second target slot, relative to the first's opponent
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
@@ -4319,6 +4320,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
             ("Witch-king, Bringer of Ruin", 1),
+            ("Bounce Chamber", 1),
             ("Zzzyxas's Abyss", 1) -- an EachMatching
           ]
     assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
