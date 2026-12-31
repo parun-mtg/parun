@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -23,6 +24,8 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
+import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -30,6 +33,7 @@ import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
@@ -42,7 +46,9 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -60,7 +66,6 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
-import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
@@ -435,6 +440,24 @@ sealing g =
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
         }
 
+-- | "You draw X cards, where X is the mana value of a commander you own on the
+-- battlefield or in the command zone": one of them, where there are two (CR
+-- 903.3), chosen before anything is done with its number.
+commanded :: Grammar [Effect] -> Grammar [Effect]
+commanded g =
+  let commanders = SlotName.MkSlotName (Text.pack "commanders")
+      places = Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]
+      bind objects slot = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = objects, BindObjects.slot = slot, BindObjects.act = Nothing}
+      binds = [bind (ObjectRef.EachCard (Noun.conjunction (Noun.conjuncts Noun.commander <> [places]))) commanders, bind (ObjectRef.ChosenCardFromAmong (Pile.amongst commanders HowMany.one (Filter.And []))) PhraseBook.chosenCommander]
+      asks = Text.isInfixOf (Text.pack " the mana value of a commander you own ")
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(es, after, rest) -> (if asks (Text.dropEnd (Text.length rest) t) then binds <> es else es, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s es -> case List.stripPrefix binds es of
+            Just more -> filter (asks . fst) (Grammar.render g s more)
+            Nothing -> filter (not . asks . fst) (Grammar.render g s es)
+        }
+
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
 -- would be one of them, and "that opponent" each in turn.
@@ -573,9 +596,14 @@ choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clau
 choosingOne g =
   let -- What was exiled is "that card" as what has just been is.
       stowed = Reference.noting (\slot s -> s {Scope.exiled = Just (slot, False)}) (Reference.targetCardExiled Oracle.Filter.Singular)
-      -- "Exile the chosen creature".
-      selected = Reference.noting (\slot s -> if fmap TargetSlot.pool (Map.lookup slot (Scope.slots s)) == Just Pool.Creatures then s {Scope.worded = ([Text.pack "the chosen creature"], slot) : Scope.worded s} else s) (Reference.targetPermanent Oracle.Filter.Singular)
-      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, selected, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
+      -- "The creature", "the chosen creature" or "the chosen spell": what words better
+      -- than these name, so that they are written only of a text wanted.
+      titled words_ g_ =
+        let said s = Foldable.null (Scope.called s) || Scope.called s == [Text.pack "spell"]
+            named slot s = if said s then s {Scope.worded = (fmap Text.pack words_, slot) : Scope.worded s} else s
+            asked s = Foldable.any (\t -> Foldable.any (\w -> Foldable.any (\end -> Text.isInfixOf (Text.pack (w <> end)) t) [" ", "."]) words_) (Scope.wanted s)
+         in g_ {Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g_ s t), Grammar.render = \s slot -> fmap (fmap (\after -> if asked s then named slot after else after)) (Grammar.render g_ s slot)}
+      chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [stowed, titled ["the creature", "the chosen creature"] (Reference.targetPermanent Oracle.Filter.Singular), titled ["the chosen spell"] Reference.targetSpell, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural, Doing.exiledTarget Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

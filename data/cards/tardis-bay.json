@@ -22,16 +22,13 @@
                     }
                   },
                   {
-                    "type": "Not",
+                    "type": "Measures",
                     "value": {
-                      "type": "Measures",
-                      "value": {
-                        "comparison": "AtMost",
-                        "measure": "ManaValue",
-                        "operand": {
-                          "type": "Literal",
-                          "value": 1
-                        }
+                      "comparison": "AtLeast",
+                      "measure": "ManaValue",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 2
                       }
                     }
                   }

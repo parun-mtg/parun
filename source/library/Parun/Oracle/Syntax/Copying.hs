@@ -308,6 +308,8 @@ original =
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),
+          -- One of them, where there are two (CR 903.3).
+          Grammar.exactly "your commander" (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard Noun.commander)),
           held (Grammar.before "a " (Exiled.kinds Oracle.Filter.Singular)),
           held (Grammar.before "an " (Exiled.kinds Oracle.Filter.Singular)),
           Reference.inSlot (Reference.targetCardExiled Oracle.Filter.Singular)
@@ -375,6 +377,13 @@ duplicate quotation who =
             turned from to ((n, how), rest) = Monad.guard (how == from) *> Just ((n, to), rest)
          in Scope.rarely (Grammar.partial (turned plain assailing) (turned assailing plain) (Grammar.closed (minted Oracle.Filter.Singular single) ". the token enters tapped and attacking"))
    in Grammar.admitting (\s _ -> not (Scope.tokened s)) . linking $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
+
+-- | "A Tarmogoyf token", a copy of the card of that name (CR 707.13).
+entitled :: PlayerRef.PlayerRef -> Grammar Effect
+entitled who =
+  let make called = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.Named called, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      names = fmap Text.pack ["Mana Crypt", "Tarmogoyf"]
+   in Grammar.embed make (\e -> case e of Effect.CreateCopy c | CopyOriginal.Named called <- CreateCopy.original c -> Just called; _ -> Nothing) (Grammar.before "a " (Grammar.after (Grammar.spelled (fmap (\title -> (title, CardName.MkCardName title)) names)) " token"))
 
 -- | A copy given an ability that speaks of "the exiled card", which is the one
 -- exiled just before the copy was created (CR 607.1d).

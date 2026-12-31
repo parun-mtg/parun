@@ -130,6 +130,7 @@ covered number =
           ]
             <> fmap (\joint -> Grammar.partial (\(p, f) -> Just (Just p, Just f)) (\(p, f) -> (,) <$> p <*> f) (Grammar.both (Grammar.after person joint) described)) joints
             <> (Monad.guard (number == Oracle.Filter.Singular) *> fmap (\literal -> Grammar.exactly literal (Nothing, Nothing)) ["a permanent or player", "a player or permanent"])
+            <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.exactly "a player or battle" (Just PlayerRelation.AnyPlayer, Just (Filter.HasCardType CardType.Battle))])
         )
 
 -- | "A red source of your choice", "a source of your choice of the chosen color",

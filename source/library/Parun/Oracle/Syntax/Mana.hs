@@ -145,6 +145,8 @@ mana =
           (\n -> add n production)
           (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing)
           (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) suffix)
+      dyed :: Grammar Effect
+      dyed = Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")
       -- What a land was tapped for has more added to it (CR 605.4a).
       tapped s = Foldable.elem Trigger.manaSource (Scope.befallen s)
       produced :: Grammar Effect
@@ -157,14 +159,14 @@ mana =
       amounts =
         Grammar.choice
           [ Grammar.separated (Grammar.word "") typed,
-            Grammar.only (Count.scaledBy (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, e); _ -> Nothing) (\n e -> case e of Effect.AddMana a -> Effect.AddMana a {ManaAddition.count = n}; _ -> e) (Grammar.choice [typed, Scope.rarely (Grammar.before "an additional " typed)])),
+            Grammar.only (Count.scaledBy (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, e); _ -> Nothing) (\n e -> case e of Effect.AddMana a -> Effect.AddMana a {ManaAddition.count = n}; _ -> e) (Grammar.choice [typed, Scope.rarely (Grammar.before "an additional " typed), dyed])),
             -- "Add an amount of {G} equal to ~'s power."
             Grammar.only (Grammar.embed (uncurry (flip add)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a, ManaAddition.count a); _ -> Nothing) (Grammar.both (Grammar.before "an amount of " (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol)) (Grammar.before " equal to " Count.amount))),
             picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (fmap (add (Quantity.Literal 1))) (const Just),
             -- "Add X {G} or X {W}".
             picking (Grammar.both (Grammar.after Number.x " ") symbol) (\(n, t) -> [add n (ManaProduction.OfType t)]) (\es ps -> case (es, ps) of ([Effect.AddMana a], [ManaProduction.OfType t]) -> Just (ManaAddition.count a, t); _ -> Nothing),
             Grammar.only (Grammar.embed (add (Quantity.Literal 1)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a); _ -> Nothing) ofChosen),
-            Grammar.only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
+            Grammar.only dyed,
             Grammar.only eitherKind,
             Grammar.only mixed,
             Grammar.only (Grammar.embed (uncurry add) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, ManaAddition.production a); _ -> Nothing) (Grammar.both (Grammar.after (Number.thatMuch "that much") " ") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol))),
@@ -191,6 +193,7 @@ mana =
         _ -> Nothing
    in Grammar.choice
         [ Grammar.before "add " more,
+          Grammar.partial by whose (Grammar.both (Grammar.after (Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) Reference.targetPlayer) " adds ") more),
           Grammar.partial by whose (Grammar.both (Grammar.after (Grammar.admitting (\s who -> tapped s || who == PlayerRef.InSlot Trigger.thatPlayer) Reference.player) " adds ") more)
         ]
 
