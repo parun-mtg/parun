@@ -1,0 +1,172 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Fludge, Gunk Guardian",
+      "oracleText": "Whenever Fludge, Gunk Guardian or another Slug, Ooze, Fungus, or Mutant enters the battlefield under your control, each opponent shuffles three Gunk cards into their library. (Gunk is a colorless sorcery card with no mana cost that has cycling {4}.)",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 5
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        },
+                        {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Slug"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Ooze"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Fungus"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Mutant"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Cycling",
+                                        "value": {
+                                          "cost": {
+                                            "mana": [
+                                              {
+                                                "type": "Generic",
+                                                "value": 4
+                                              }
+                                            ]
+                                          },
+                                          "searchFor": null
+                                        }
+                                      }
+                                    ],
+                                    "name": "Gunk",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Gunk"
+                                      ],
+                                      "types": [
+                                        "Sorcery"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "conjurer": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "destination": {
+                            "type": "Library"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 3
+                          }
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Slug",
+          "Ooze"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

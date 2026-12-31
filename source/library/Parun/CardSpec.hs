@@ -4232,6 +4232,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.OnEventTeam {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
   Quantity.Type.PlayedWholePool _ -> []
+  Quantity.Type.NamedOutsideTheGame {} -> []
   Quantity.Type.IsActivePlayer _ -> []
   Quantity.Type.TurnsBegun {} -> []
   Quantity.Type.HasDesignation _ -> []
@@ -5249,7 +5250,7 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
   DamageRewrite.PreventHalf _ -> []
-  DamageRewrite.PreventUpTo _ quantity -> quantityFilters quantity
+  DamageRewrite.PreventUpTo _ _ quantity -> quantityFilters quantity
   DamageRewrite.Scale scaling -> scalingFilters scaling
   -- CR 614.1a's instead-effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects
@@ -7086,7 +7087,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (CastingCosts.optionalCosts (Face.castingCosts card)))
               choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (CastingCosts.additionalCostChoices (Face.castingCosts card)))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, counted, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
+              -- A spell doing nothing but target (Indicate) has no text to
+              -- read its slot.
+              onlyTargets = Foldable.all (Foldable.null . Mode.clauses) (Modal.modes (Face.spell card))
+           in not onlyTargets && modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, counted, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted (cardOffends . surveyedFace)
         offenders = fmap fst (filter (anySurveyedOrMinted (cardOffends . surveyedFace) . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -7234,12 +7238,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
         -- one at a time, a repeated proliferate, and Kaboom!'s reveals; and
         -- Sword-Point Diplomacy's per-card offer (2017-09-29);
-        -- and a quality chosen anew for each member, the source holding one.
+        -- a quality chosen anew for each member, the source holding one; and Get
+        -- a Life's exchanges, each of the life total the last one left.
         inSequence loop effect =
           sequentialAction loop effect || case effect of
             Effect.PayAny {} -> True
             Effect.ChooseQuality {} -> True
             Effect.CopyStackObject {} -> True
+            Effect.ExchangeLifeTotals {} -> True
             Effect.Proliferate {} -> True
             Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
             _ -> Maybe.isJust (ForEach.payGate loop)
@@ -8566,15 +8572,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have"; Parun.Legality reads the field and never the text.
+  -- have" or Can't Quite Recall's "Forbidden"; Parun.Legality reads the field
+  -- and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let line = Text.pack "A deck can have"
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden ("]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
+                prints = Foldable.any (maybe False (\text -> Foldable.any (\phrase -> Text.isInfixOf phrase text) phrases) . Face.oracleText) faces
                 carries = Foldable.any (Maybe.isJust . Face.deckLimit) faces
              in if prints == carries then Nothing else Just (path <> ": prints a deck limit " <> show prints <> " but carries one " <> show carries)
     Spec.assertEqWith s "every card printing a deck limit carries one, and only those" (Maybe.mapMaybe offends corpus) []

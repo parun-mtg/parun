@@ -41,10 +41,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- `whichSource`.
 --
 -- `boundRecipient` is the AUTHORED half of `whichRecipient`, a slot the card's
--- own resolution filled (CR 601.2c). Effect.AffectPlayers writes that recipient
--- into `whichRecipient` and clears it, so nothing downstream reads a slot, and
--- an unfilled or illegal slot stores no effect (CR 608.2b). Only the CR 615.12
--- / 614.17 prohibitions can carry it.
+-- own resolution filled (CR 601.2c). Effect.AffectPlayers and Effect.Replace
+-- write that recipient into `whichRecipient` and clear it, so nothing downstream
+-- reads a slot, and an unfilled or illegal slot stores no effect (CR 608.2b).
+-- Only a stored row and the CR 615.12 / 614.17 prohibitions can carry it.
 --
 -- `whatAmount` admits only an event whose amount compares thus with its
 -- threshold, read against the row's source as the event would happen

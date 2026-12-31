@@ -4638,7 +4638,7 @@ declarationWindow gs during pid = case during of
   AttackedDuring.TheirLastTurn -> maybe Seq.empty PastTurn.events (lastTurnOf pid gs)
   AttackedDuring.ThisTurn -> Turn.eventsThisTurn gs
   AttackedDuring.SinceTheirLastUpkeep -> sinceLastUpkeep gs pid
-  AttackedDuring.TheirLastCombat -> lastCombat gs pid
+  AttackedDuring.TheirLastCombat -> foldMap snd (lastCombat gs pid)
 
 -- CR 503.1 / 608.2i: the game's log after the beginning of this player's most
 -- recent upkeep that has ended. An upkeep is theirs when its turn is (CR 805.4,
@@ -4669,25 +4669,26 @@ gameLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 gameLog gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.runningLog gs
 
 -- CR 506.1 / 500.8 / 608.2i: the log of this player's most recent combat phase
--- that has ended, none before their first. One in progress is not their "last";
--- one with no attack declared is, Territorial Hellkite's ruling (the
--- territorial-hellkite scenarios). A combat phase is theirs when its turn is (CR
--- 805.4), and another player's between is no part of it.
-lastCombat :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
+-- that has ended, after the entry that began it, none before their first. One in
+-- progress is not their "last"; one with no attack declared is, Territorial
+-- Hellkite's ruling (the territorial-hellkite scenarios). A combat phase is
+-- theirs when its turn is (CR 805.4), and another player's between is no part of
+-- it.
+lastCombat :: GameState.GameState -> PlayerId.PlayerId -> Maybe (LoggedEvent.LoggedEvent, Seq.Seq LoggedEvent.LoggedEvent)
 lastCombat gs pid =
   -- Newest first: `ended` once a step after the combat being read is seen,
   -- `kept` the events since the last step read as outside it.
   let scan ended kept rest = case rest of
-        [] -> []
+        [] -> Nothing
         entry : older -> case LoggedEvent.event entry of
           GameEvent.StepBegan step -> case StepBegan.phase step of
             Phase.Combat CombatStep.BeginningOfCombat
-              | ended && Turn.sharesTurn gs pid (StepBegan.player step) -> kept
+              | ended && Turn.sharesTurn gs pid (StepBegan.player step) -> Just (entry, Seq.fromList kept)
               | otherwise -> scan True [] older
             Phase.Combat _ -> scan ended (entry : kept) older
             _ -> scan True [] older
           _ -> scan ended (entry : kept) older
-   in Seq.fromList (scan False [] (Foldable.toList (Seq.reverse (gameLog gs))))
+   in scan False [] (Foldable.toList (Seq.reverse (gameLog gs)))
 
 -- CR 508.1a / 509.1a / 509.1h: did this object play one of these parts in
 -- combat in this player's window? Attacking and blocking are declarations only:

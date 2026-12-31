@@ -105,12 +105,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.TappedToPaySourceThisTurn Nothing (Just (SlotName.MkSlotName (Text.pack "thatSpell"))))
       " {\"type\":\"TappedToPayBoundThisTurn\",\"value\":{\"slot\":\"thatSpell\"}} "
-  Spec.it s "NameHasLetter carries a letter" $
+  Spec.it s "NameContains carries its text" $
     CommonSpec.assertCodec
       s
       (Filter.codec Keyword.codec)
-      (Filter.NameHasLetter (Text.pack "T"))
-      " {\"type\":\"NameHasLetter\",\"value\":\"T\"} "
+      (Filter.NameContains (Text.pack "T"))
+      " {\"type\":\"NameContains\",\"value\":\"T\"} "
   Spec.it s "HasCardType" $
     CommonSpec.assertCodec
       s

@@ -17,7 +17,7 @@ otherwise. Every other card of these sets is in the pool.
 | Secret Lair Drop (SLD), no list | Art: Fluttershy, Pinkie Pie |
 | Secret Lair Drop (SLD), no list | Reading what a player owns: Applejack (a toy) |
 | Secret Lair Drop (SLD), no list | Reading what no card data holds: the sticker sheet, whose stickers are published nowhere |
-| Secret Lair Drop (SLD), no list | Blacker Lotus (#16376) and, until its issue lands, Rainbow Dash (#16646) |
+| Secret Lair Drop (SLD), no list | Until their issue lands: Blacker Lotus (#16630), Rainbow Dash (#16646) |
 | Happy Holidays (HHO), no list | Reading what a player says, does or is: Bog Humbugs; Cheer; Eggnogger's 'Stache; Feldon's Candy Cane; Last-Minute Chopping; Seasonal Sequels; Thopter Pie Network; Yule Ooze |
 | Happy Holidays (HHO), no list | Dexterity: Goblin Sleigh Ride |
 | Happy Holidays (HHO), no list | Reading what no card data holds: Topdeck the Halls (decorated cards) |
@@ -29,7 +29,8 @@ otherwise. Every other card of these sets is in the pool.
 | Promos (PAL04, H17, PTG, PUNH), no list | People outside the game: Ass Whuppin' |
 | Promos (PAL04, H17, P30M, PUST), no list | Until their issue lands: Booster Tutor (#16504); Circle of Protection: Art (#16625); Sword of Dungeons & Dragons (#16628); Richard Garfield, Ph.D. (#16507); Earl of Squirrel (#16646) |
 | Mystery Booster playtest cards (CMB1, CMB2), no list | Until their issue lands: 28 of the names from A to L (#16663); the missing names from M to Z (#16378) |
-| Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
+| Mystery Booster 2 (MB2), no list | Reading what no card data holds: Abbot of the Sacred Meeple (another game's board and sheep) |
+| Mystery Booster 2 (MB2), no list | Its other playtest cards still missing: A to L (#16673), M to Z (#16378) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
 | Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |
@@ -41,6 +42,11 @@ otherwise. Every other card of these sets is in the pool.
 | Unstable (UST), no list | Dexterity: Cramped Bunker; Ol' Buzzbark; Slaying Mantis |
 | Unstable (UST), no list | Reading what no card data holds: Hangman (a dictionary); Urza, Academy Headmaster (abilities on a website) |
 | Unstable (UST), no list | Until their issue lands: Clever Combo; Dr. Julius Jumblemorph; Grusilda, Monster Masher; Half-Kitten, Half-; Half-Orc, Half-; Half-Shark, Half-; Half-Squirrel, Half-; Humming-; Labro Bot; Monkey-; Multi-Headed; Ninja; Really Epic Punch; Rhino-; Robo-; Serpentine; Steam-Powered; Success!; Teacher's Pet; Zombified (#16624); capital offense; Old Guard (#16626); Infinity Elemental (#16627); Sword of Dungeons & Dragons (#16628); Earl of Squirrel (#16646); Summon the Pack (#16504); More or Less (#16631); Old-Fashioned Vampire (#16633); Everythingamajig; Garbage Elemental; Ineffable Blessing; Knight of the Kitchen Sink; Sly Spy; Very Cryptic Command; "Rumors of My Death . . ."; Druid of the Sacred Beaker; Hammerfest Boomtacular; Knight of the Widget; S.N.E.A.K. Dispatcher; Secret Base; Stamp of Approval; Watermarket; Border Guardian; Graveyard Busybody; Phoebe, Head of S.N.E.A.K.; Animate Library; Baron Von Count; Buzzing Whack-a-Doodle; By Gnome Means; Clocknapper; Do-It-Yourself Seraph; Five-Finger Discount; Just Desserts; Kindly Cognician; Mary O'Kill; Masterful Ninja; Neural Network; Over My Dead Bodies; Party Crasher; Proper Laboratory Attire; Shellephant; Socketed Sprocketer; Spike, Tournament Grinder; Split Screen; Spy Eye; Staff of the Letter Magus; The Big Idea; The Grand Calcutron; X (#16689) |
+| Unglued (UGL), no list | Reading what a player says, does, wears, has done or is, or who is in the room: Bronze Calendar; Bureaucracy; Censorship; Clam Session; Common Courtesy; Deadhead; Ghazbán Ogress; Gus; Handcuffs; Hurloon Wrangler; I'm Rubber, You're Glue; Infernal Spawn of Evil; Knight of the Hokey Pokey; Mesa Chicken; Miss Demeanor; Ow; Prismatic Wardrobe; Sex Appeal; Sorry; Urza's Contact Lenses |
+| Unglued (UGL), no list | Reading what a player owns: Ashnod's Coupon (a drink) |
+| Unglued (UGL), no list | Dexterity: Chaos Confetti, Charm School, Clay Pigeon, Landfill, Volrath's Motion Sensor |
+| Unglued (UGL), no list | Reading what no card data holds: Lexivore (printed lines) |
+| Unglued (UGL), no list | Until their issue lands: Squirrel Farm (#16625); Blacker Lotus, Jester's Sombrero, Look at Me, I'm the DCI (#16630); Spatula of the Ages (#16636); B.F.M. (Big Furry Monster); Burning Cinder Fury of Crimson Chaos Fire; Double Cross; Double Deal; Double Dip; Double Play; Double Take; Giant Fan; Goblin Bowling Team; Mirror Mirror; The Ultimate Nightmare of Wizards of the Coast® Customer Service (#16669) |
 | Black Lotus Unknown Planechase (OUNK) | Reading what a player wears, says, has done or is: Demo Tables, Explore the Local Scene, Game Knights Live, High Noon At Thunder Junction, LobbyCon, Multiversal Field Trip, New Player's Journey, Omega-Level Threat, Pin Collector's Booth, Pin Trading, Through the Wormhole |
 | Black Lotus Unknown Planechase (OUNK) | Art or taste: National Museum, The Art of Magic |
 | Black Lotus Unknown Planechase (OUNK) | Dexterity: Shrinking Plane, Windmill Farm |

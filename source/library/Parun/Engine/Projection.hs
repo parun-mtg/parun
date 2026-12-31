@@ -4893,7 +4893,7 @@ filterReads f = case f of
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameHasLetter _ -> Set.empty
+  Filter.Type.NameContains _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5245,7 +5245,7 @@ filterReadsPeers f = case f of
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
-  Filter.Type.NameHasLetter _ -> False
+  Filter.Type.NameContains _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5650,6 +5650,7 @@ quantityReads q = case q of
   Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
+  Quantity.Type.NamedOutsideTheGame {} -> Set.empty
   Quantity.Type.IsActivePlayer _ -> Set.empty
   Quantity.Type.TurnsBegun {} -> Set.empty
   Quantity.Type.TurnIs _ -> Set.empty

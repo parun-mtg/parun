@@ -229,7 +229,7 @@ stated =
     Selecting.evening,
     Grammar.only Apiece.siding,
     Grammar.only Apiece.sorted,
-    Grammar.only Apiece.raised,
+    Grammar.only (Return.arrayed Apiece.raised),
     Apiece.spared,
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
@@ -301,7 +301,7 @@ commands mood =
     Grammar.only Doubling.exchange,
     Copying.duplicatePicked,
     Grammar.only Copying.duplicateRandom,
-    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Perpetual.handed [Zone.Exile] . Move.exiling . Perpetual.handed [Zone.Hand, Zone.Battlefield] $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
@@ -493,6 +493,7 @@ sentence =
               recounted,
               Changing.retaining (Sentence.defining together),
               Sentence.overall together,
+              Sentence.rounding together,
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only Sentence.rebounding,
@@ -611,9 +612,11 @@ units place =
       settled = Reference.noting (\_ s -> s {Scope.lent = False})
       taking = Sentence.offered (Grammar.only Hand.option)
       -- "If you do" asks whether the copy was cast, which a clause that also
-      -- exiled the card could not say, or whether the Aura was attached, which one
-      -- that also sacrificed its host could not.
+      -- exiled the card, or worked out a number for the offer, could not say, or
+      -- whether the Aura was attached, which one that also sacrificed its host
+      -- could not.
       casting c = case Sentence.effects c of
+        Effect.BindAmount _ : rest | Foldable.any (\x -> case x of Effect.OfferCast _ -> True; _ -> False) rest -> True
         _ : rest@(_ : _) -> Foldable.any (\x -> case x of Effect.OfferCast o -> OfferCast.copied o; Effect.AttachTarget _ -> True; _ -> False) rest
         _ -> False
       unless = Payment.unless (Sentence.defining (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated)))
@@ -709,6 +712,7 @@ units place =
         -- CR 603.5.
         spanning 1 (Grammar.only (Grammar.partial (\c -> Just c {Clause.optionality = Sentence.may}) (\c -> Monad.guard (Clause.optionality c == Sentence.may) *> Just c {Clause.optionality = Optionality.Mandatory}) (Grammar.before "you may " unless))),
         spanning 2 (Payment.priceLast sooner unless),
+        spanning 2 (Payment.sparing place unless sentence),
         spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
         spanning 1 (Grammar.only (Payment.unpaid sentence)),
@@ -889,6 +893,7 @@ chosen =
           (dash "choose any number", ModeMemory.NoMemory, \n -> if n > 2 then Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 0 n)) else Nothing),
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),
           (dash "choose one that hasn't been chosen this turn", ModeMemory.ThisTurn, exactly 1),
+          (dash "choose one that wasn't chosen during your last combat", ModeMemory.YourLastCombat, exactly 1),
           (Text.pack "choose one that hasn't been chosen this turn. ", ModeMemory.ThisTurn, exactly 1)
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which

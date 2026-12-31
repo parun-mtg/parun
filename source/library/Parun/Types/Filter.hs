@@ -93,8 +93,8 @@ data Filter keyword
     HasName CardName.CardName
   | -- | CR 206.3: one of its names was originally printed in this expansion.
     HasNameOriginallyPrintedIn Expansion.Expansion
-  | -- | CR 201.1: one of these letters, either case, is in one of its names.
-    NameHasLetter Text.Text
+  | -- | CR 201.1: one of its names contains this text, in either case.
+    NameContains Text.Text
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).

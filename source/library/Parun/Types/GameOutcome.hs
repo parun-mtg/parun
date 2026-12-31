@@ -10,4 +10,6 @@ data GameOutcome
     Lose
   | -- | CR 704.5a / 810.8a: losing the game for having 0 or less life, and no other loss.
     LoseForZeroLife
+  | -- | CR 704.5b: losing the game for drawing from a library with no cards, and no other loss.
+    LoseForEmptyLibrary
   deriving (Bounded, Enum, Eq, Ord, Show)
