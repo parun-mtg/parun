@@ -1,0 +1,104 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lydari Druid",
+      "oracleText": "When Lydari Druid enters, for each land on the battlefield, choose a basic land type at random. Those lands become the land types chosen this way. (This effect lasts indefinitely.)",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "ChooseQuality",
+                              "value": {
+                                "quality": {
+                                  "type": "Subtype",
+                                  "value": {
+                                    "family": "BasicLandType",
+                                    "selection": "AtRandom"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "Indefinite"
+                                },
+                                "modification": {
+                                  "type": "ChosenSubtype",
+                                  "value": {
+                                    "family": "BasicLandType",
+                                    "mode": "Replace"
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "slot": "land"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Druid"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

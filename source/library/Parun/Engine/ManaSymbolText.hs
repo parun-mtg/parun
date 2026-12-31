@@ -62,12 +62,12 @@ rulesTextSymbols =
 symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
 symbolsOfColor color = Foldable.length . filter (Foldable.elem color . symbolColors)
 
--- CR 107.3 / 107.4c / 107.4f / 107.4g. A coloured kind is symbolColors', so a
+-- CR 107.3 / 107.4a / 107.4c / 107.4f / 107.4g. A coloured kind is symbolColors', so a
 -- hybrid or Phyrexian symbol of that colour is one (CR 107.4e / 107.4f).
 isOfKind :: ManaSymbolKind.ManaSymbolKind -> ManaSymbol.ManaSymbol -> Bool
 isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.VariableSymbol, ManaSymbol.Variable) -> True
-  (ManaSymbolKind.ColorlessSymbol, ManaSymbol.OfType ManaType.Colorless) -> True
+  (ManaSymbolKind.PlainSymbol wanted, ManaSymbol.OfType printed) -> wanted == printed
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.Phyrexian _) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.HybridPhyrexian _) -> True
   (ManaSymbolKind.ColoredSymbol color, _) -> maybe (not . Foldable.null) Foldable.elem color (symbolColors manaSymbol)

@@ -135,7 +135,7 @@ regenerated e = case e of
 turning :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 turning place =
   let index = ClauseIndex.MkClauseIndex
-      instead n e = (Sentence.clause Sentence.may Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.forEach = Nothing}}
+      instead n e = (Sentence.clause Sentence.may Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}}
       make r = [instead (place + 1) (Effect.Tap (Tap.plain r)), instead place (Effect.Untap r)]
       match cs = case cs of
         [_, c] | [Effect.Untap r] <- Sentence.effects c -> Just r
@@ -153,7 +153,7 @@ elected place size =
         let first = fmap (plain . modify r d) (Foldable.toList before)
             from = place + List.genericLength first
             numbered = zip (fmap ClauseIndex.MkClauseIndex [from ..]) (fmap (plain . modify r d) options)
-            instead (at, c) = c {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.delete at (Set.fromList (fmap fst numbered)), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.forEach = Nothing}}
+            instead (at, c) = c {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.delete at (Set.fromList (fmap fst numbered)), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}}
             cs = first <> fmap instead numbered
          in Monad.guard (List.genericLength cs == size) *> Just cs
       match cs = do

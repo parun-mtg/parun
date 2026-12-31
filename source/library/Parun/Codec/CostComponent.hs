@@ -41,6 +41,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CardSelection as CardSelection.Type
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.CostAmount as CostAmount.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -208,8 +209,8 @@ chosenQuality keywordCodec =
 -- exiled card a pile for Parun.Engine.Cost to read.
 unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
 unprintedAsCost quality = case quality of
-  ChosenQuality.Type.Subtype subtype | Foldable.null (SubtypeChoice.except subtype), Maybe.isNothing (SubtypeChoice.among subtype) -> Right quality
-  ChosenQuality.Type.Number _ (Just _) CardSelection.Type.ByChoice ChoiceDistinct.MayRepeat -> Right quality
+  ChosenQuality.Type.Subtype subtype | Foldable.null (SubtypeChoice.except subtype), Maybe.isNothing (SubtypeChoice.among subtype), SubtypeChoice.selection subtype == CardSelection.Type.ByChoice -> Right quality
+  ChosenQuality.Type.Number ChoiceOrdinal.First _ (Just _) CardSelection.Type.ByChoice ChoiceDistinct.MayRepeat -> Right quality
   ChosenQuality.Type.Word _ -> Right quality
   _ -> Left (Text.pack "ChooseQuality: as a cost, only a subtype of a family, a number by choice up to a most, or a word is printed and supported")
 

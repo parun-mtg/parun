@@ -594,7 +594,9 @@ landwalk self walked = case walked of
   Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First) -> [Text.pack "Landwalk of the chosen type"]
   f -> do
     p <- Filter.phrase f (keywordWord self)
-    before <- Filter.adjectiveText Filter.Singular (Filter.adjectives p)
+    adjectives <- Filter.adjectiveText Filter.Singular (Filter.adjectives p)
+    -- Old Fogey's "snow-covered plainswalk", its only wording in Oracle text.
+    before <- adjectives : fmap (Text.pack "snow-covered" :) (Maybe.maybeToList (List.stripPrefix [Text.pack "snow"] adjectives))
     word <- case (Filter.nouns p, Filter.qualifiers p, f) of
       ([], [], _) -> [Text.pack "landwalk"]
       ([n], [], Filter.Type.HasCardType _) -> [Text.toLower (Filter.singular n) <> Text.pack " landwalk"]

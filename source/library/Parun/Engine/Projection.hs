@@ -3152,6 +3152,7 @@ filterReadsCards criterion =
         AnchorPool.ExiledCards -> True
         AnchorPool.GraveyardCards -> True
         AnchorPool.LibraryTops -> True
+        AnchorPool.LibraryCards -> True
         AnchorPool.Permanents -> False
         AnchorPool.SpellsCastThisTurn -> False
         AnchorPool.BoundAt _ -> False
@@ -5680,7 +5681,7 @@ quantityReads q = case q of
   Quantity.Type.TagWasSpentOfOwnColor {} -> Set.empty
   Quantity.Type.ChosenColorsItIs -> Set.empty
   Quantity.Type.ChosenSubtypes -> Set.empty
-  Quantity.Type.ChosenNumber _ -> Set.empty
+  Quantity.Type.ChosenNumber {} -> Set.empty
   Quantity.Type.NotedNumber _ -> Set.empty
   Quantity.Type.ManaSpent _ -> Set.empty
   Quantity.Type.WasToken -> Set.empty

@@ -39,12 +39,15 @@ type Effect = Effect.Effect Card.Card Ability
 
 type Grammar = Grammar.Grammar Scope.Scope
 
--- | "An opponent gains control of ~", one you choose (CR 608.2d).
-surrendered :: Grammar [Effect]
-surrendered =
+-- | "An opponent draws a card", one you choose (CR 608.2d), given what a player
+-- does.
+deputed :: (PlayerRef.PlayerRef -> Grammar [Effect]) -> Grammar [Effect]
+deputed doing =
   let slot = SlotName.MkSlotName (Text.pack "opponent")
       chosenBy = Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = slot, ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Nothing, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = Reference.you, ChoosePlayer.perspective = Reference.you}
-   in Grammar.embed (\e -> [chosenBy, e]) (\es -> case es of [_, e] -> Just e; _ -> Nothing) (Grammar.before "an opponent gains control of " (controlled (PlayerRef.InSlot slot)))
+      named s = s {Scope.person = Just slot}
+      g = Grammar.before "an opponent " (doing (PlayerRef.InSlot slot))
+   in Grammar.embed (chosenBy :) (\es -> case es of _ : rest@(_ : _) -> Just rest; _ -> Nothing) g {Grammar.parse = Grammar.parse g . named, Grammar.render = Grammar.render g . named}
 
 -- | "Exchange control of target creature you control and target creature an
 -- opponent controls" (CR 701.12b).

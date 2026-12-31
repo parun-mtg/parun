@@ -13,6 +13,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -129,6 +130,6 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
       ManaRestriction.codec
       ManaRestriction.none
         { ManaRestriction.activations = Just (Filter.And []),
-          ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol
+          ManaRestriction.paysCostsContaining = Set.singleton (ManaSymbolKind.PlainSymbol ManaType.Colorless)
         }
-      " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]} "
+      " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysCostsContaining\":[{\"type\":\"PlainSymbol\",\"value\":{\"type\":\"Colorless\"}}]} "

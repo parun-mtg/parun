@@ -149,7 +149,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
@@ -296,10 +295,10 @@ offerOf namer gs prompt = case prompt of
   -- CR 715.3b: from one to the final chapter.
   Prompt.ChooseReadAheadChapter _ _ source final -> fields [("source", object namer source), ("least", natural 1), ("greatest", natural final)]
   -- CR 706.2b: the results in roll order and the amount, each die moved
-  -- either way, then none; each option but none as its result, way and amount.
-  Prompt.AdjustDieRoll _ _ results amount cost ->
+  -- each way offered, then none; each option but none as its result, way and amount.
+  Prompt.AdjustDieRoll _ _ results amount ways cost ->
     let shown = either (snd . thrown . ThrowResult.PlanarDieCameUp) R.Number
-        adjustments = [RollAdjustment.Increase, RollAdjustment.Decrease]
+        adjustments = NonEmpty.toList ways
      in choosing
           namer
           prompt

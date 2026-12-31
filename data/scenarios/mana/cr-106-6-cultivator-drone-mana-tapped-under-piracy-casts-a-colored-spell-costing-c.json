@@ -164,7 +164,10 @@
                   },
                   "paysCostsContaining": [
                     {
-                      "type": "ColorlessSymbol"
+                      "type": "PlainSymbol",
+                      "value": {
+                        "type": "Colorless"
+                      }
                     }
                   ]
                 },

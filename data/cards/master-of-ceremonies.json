@@ -211,7 +211,9 @@
                                   "measured": {
                                     "type": "ChosenNumber",
                                     "value": {
-                                      "type": "Candidate"
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "threshold": {
@@ -320,7 +322,9 @@
                                   "measured": {
                                     "type": "ChosenNumber",
                                     "value": {
-                                      "type": "Candidate"
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "threshold": {
@@ -380,7 +384,9 @@
                                   "measured": {
                                     "type": "ChosenNumber",
                                     "value": {
-                                      "type": "Candidate"
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "threshold": {

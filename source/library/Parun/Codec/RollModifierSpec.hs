@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.RollShift as RollShift
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
@@ -19,9 +20,9 @@ spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
       (RollModifier.Reroll RerollReach.ThatDie)
       " {\"type\":\"Reroll\",\"value\":\"ThatDie\"} "
   -- CR 706.2b's second step: Night Shift of the Living Dead.
-  Spec.it s "IncreaseOrDecrease" $
+  Spec.it s "Shift" $
     CommonSpec.assertCodec
       s
       RollModifier.codec
-      (RollModifier.IncreaseOrDecrease 1)
-      " {\"type\":\"IncreaseOrDecrease\",\"value\":1} "
+      (RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay))
+      " {\"type\":\"Shift\",\"value\":{\"amount\":1}} "

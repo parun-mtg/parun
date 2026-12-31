@@ -63,6 +63,7 @@ import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
@@ -1118,6 +1119,7 @@ matchesPrinted viewOf gs event candidate =
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
+                DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> False
           ThrowKind.Dice sides ->
             matchesPlayer gs candidate whose (Throw.thrower throw)
@@ -1125,6 +1127,7 @@ matchesPrinted viewOf gs event candidate =
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
+                DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a, read through last known information (CR 608.2h, 701.50b): a
         -- Rigger that left before its "it assembles" resolved still assembles, as
@@ -2297,6 +2300,7 @@ readsApplier re = case re of
   ReplacementEffect.InstructionR row -> instructionRewriteReadsApplier (InstructionR.rewrite row)
   -- The dice are thrown by the seat the EVENT named.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.EachTwice) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
@@ -2343,6 +2347,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.PerformerR row -> instructionRewriteSubstitutes (PerformerR.rewrite row)
   ReplacementEffect.DieRollR row -> case DieRollR.rewrite row of
     DieRollRewrite.ExtraIgnoring _ -> False
+    DieRollRewrite.EachTwice -> False
     DieRollRewrite.FlipCoinInstead -> True
   ReplacementEffect.DrawR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False
@@ -5406,8 +5411,8 @@ skipCovers named offered = case (named, offered) of
 -- this turn has started yet (CR 614.10): Engine.runStep asks Event.beginsPhase
 -- before the untap step's first observable moment.
 --
--- Expiry.AtCleanup, not Never, though the card states no duration: the skip
--- names one turn and cannot apply to another.
+-- Ends with this turn though the card states no duration: the skip names one
+-- turn and cannot apply to another, nor does Staying Power keep it.
 installTurnSkips :: ExtraTurn.ExtraTurn -> GameState.GameState -> GameState.GameState
 installTurnSkips entry gs =
   let install g selector =
@@ -5432,7 +5437,7 @@ installTurnSkips entry gs =
                   -- names its player outright.
                   ActiveReplacement.controller = ExtraTurn.taker entry,
                   ActiveReplacement.timestamp = ts,
-                  ActiveReplacement.expiry = Expiry.AtCleanup,
+                  ActiveReplacement.expiry = Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just (ExtraTurn.taker entry)) 0),
                   ActiveReplacement.uses = Uses.Once,
                   ActiveReplacement.origin = ReplacementOrigin.Other,
                   ActiveReplacement.spellExile = Nothing,

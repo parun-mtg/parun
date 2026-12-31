@@ -635,6 +635,7 @@ blankScratch =
       Scratch.thrownBeside = Seq.empty,
       Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
+      Scratch.subgameLife = Nothing,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
@@ -852,9 +853,8 @@ drawDistinct question count candidates
       drawAmong question candidates
         >>= maybe (pure []) (\drawn -> (drawn :) <$> drawDistinct question (count - 1) (filter (/= drawn) candidates))
 
--- | CR 700.2a / 700.2b: one of the selections that could have been announced,
--- each equally likely, drawn by its position.
-drawSelection :: [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
+-- | CR 701.9b: one of these options, each equally likely, drawn by its position.
+drawSelection :: [a] -> Game.Game (Maybe a)
 drawSelection offered =
   fmap
     (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))

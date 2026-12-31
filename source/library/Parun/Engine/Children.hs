@@ -470,6 +470,7 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
@@ -894,6 +895,7 @@ anchorPoolChildren children pool = case pool of
   AnchorPool.ExiledCards -> pure pool
   AnchorPool.GraveyardCards -> pure pool
   AnchorPool.LibraryTops -> pure pool
+  AnchorPool.LibraryCards -> pure pool
   AnchorPool.SpellsCastThisTurn -> pure pool
   AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
 
@@ -1008,12 +1010,13 @@ manaSpentChildren onColorWord spent = case spent of
   ManaSpent.Colors -> pure spent
   ManaSpent.Tagged _ -> pure spent
 
--- | A kind of mana symbol, whose colour is always stated as a word (Light from
--- Within's "each white mana symbol").
+-- | A kind of mana symbol, whose colour is stated as a word (Light from Within's
+-- "each white mana symbol") unless the symbol itself is named, which is no word
+-- (CR 612.2, Managorger Phoenix).
 manaSymbolKindChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSymbolKind.ManaSymbolKind -> f ManaSymbolKind.ManaSymbolKind
 manaSymbolKindChildren onColorWord kind = case kind of
   ManaSymbolKind.VariableSymbol -> pure kind
-  ManaSymbolKind.ColorlessSymbol -> pure kind
+  ManaSymbolKind.PlainSymbol _ -> pure kind
   ManaSymbolKind.PhyrexianSymbol -> pure kind
   ManaSymbolKind.ColoredSymbol color -> fmap ManaSymbolKind.ColoredSymbol (traverse onColorWord color)
 
@@ -1086,7 +1089,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenSubtypes -> pure quantity
-        Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
+        Quantity.ChosenNumber ordinal chooser -> fmap (Quantity.ChosenNumber ordinal) (traverse (player children) chooser)
         Quantity.NotedNumber reading -> case reading of
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
@@ -1583,9 +1586,9 @@ effectChildren c effect = case effect of
   Effect.GiveGift -> pure effect
   Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
-  Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
+  Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life)) (onSlot c winner)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
-  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
+  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding whose) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding <*> traverse (onCondition c) whose)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
@@ -2765,6 +2768,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.StateBasedActionDoesntApply action exempted -> PlayerEffect.StateBasedActionDoesntApply action <$> playerFilter c exempted
   PlayerEffect.CantSetSchemesInMotion -> pure effect
   PlayerEffect.PhasesReversed -> pure effect
+  PlayerEffect.TurnEffectsDontEnd -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFromBottom -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
@@ -3033,8 +3037,8 @@ qualityChooserChildren onSeat chooser = case chooser of
 -- children, as a card type, a number and a CR 614.12c anchor word hold none.
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
-  ChosenQuality.Colors range colorless among -> ChosenQuality.Colors range colorless <$> traverse (traverse onListedColor) among
-  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
+  ChosenQuality.Colors range colorless among selection -> (\x -> ChosenQuality.Colors range colorless x selection) <$> traverse (traverse onListedColor) among
+  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among selection) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among <*> pure selection
   ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
@@ -3424,10 +3428,11 @@ costReductionChildren c (CostReduction.MkCostReduction amount components perEach
     <*> pure direction
 
 alternativeCostChildren :: (Applicative f) => AbilityChildren card ability effect f -> AlternativeCost.AlternativeCost -> f AlternativeCost.AlternativeCost
-alternativeCostChildren c (AlternativeCost.MkAlternativeCost condition cost spendOnly) =
+alternativeCostChildren c (AlternativeCost.MkAlternativeCost condition cost payingManaValue spendOnly) =
   AlternativeCost.MkAlternativeCost
     <$> traverse (abilityCondition c) condition
     <*> abilityCost c cost
+    <*> pure payingManaValue
     <*> pure spendOnly
 
 -- | A granted ability (CR 113.3), its record descended with the same visitors.
@@ -3514,7 +3519,7 @@ clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clau
 clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate simultaneous effects) =
   Clause.MkClause ifTaken
     <$> traverse (modalCondition c) condition
-    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
+    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count drafted loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count drafted) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
     <*> optionalityChildren c optionality
     <*> traverse (modalPayGate c) payGate
     <*> pure simultaneous

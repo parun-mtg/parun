@@ -21,106 +21,77 @@
               {
                 "clauses": [
                   {
-                    "condition": {
-                      "type": "Any",
-                      "value": [
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "Exactly",
-                            "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
-                                    },
-                                    {
-                                      "type": "HasName",
-                                      "value": "Scepter of Empires"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Distinct",
+                                "value": "Names"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasName",
+                                        "value": "Scepter of Empires"
+                                      },
+                                      {
+                                        "type": "HasName",
+                                        "value": "Throne of Empires"
                                       }
+                                    ]
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
                                     }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
                                   }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
                                 }
                               }
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 0
                             }
-                          }
-                        },
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "Exactly",
-                            "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
-                                    },
-                                    {
-                                      "type": "HasName",
-                                      "value": "Throne of Empires"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 0
-                            }
-                          }
+                          },
+                          "slot": "asked"
                         }
-                      ]
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtMost",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "asked"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
                     },
                     "effects": [
                       {
@@ -136,105 +107,18 @@
                   },
                   {
                     "condition": {
-                      "type": "All",
-                      "value": [
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
-                                    },
-                                    {
-                                      "type": "HasName",
-                                      "value": "Scepter of Empires"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 1
-                            }
-                          }
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "asked"
                         },
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Artifact"
-                                    },
-                                    {
-                                      "type": "HasName",
-                                      "value": "Throne of Empires"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 1
-                            }
-                          }
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 2
                         }
-                      ]
+                      }
                     },
                     "effects": [
                       {

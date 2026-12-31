@@ -289,6 +289,7 @@ import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -1398,8 +1399,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
   -- A DEFINITION only.
   Effect.ChooseGroup _ -> Map.empty
-  -- The slot is a DEFINITION.
-  Effect.ChoosePlayerAtRandom _ -> Map.empty
+  -- The slot is a DEFINITION; what the condition counts is READ.
+  Effect.ChoosePlayerAtRandom choice -> joinSlots (fmap quantitySlots (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice)))
   -- The slot is a DEFINITION.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
@@ -2201,7 +2202,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PlaySubgame _ -> True
   Effect.ChoosePlayer _ -> True
   Effect.ChooseGroup _ -> True
-  Effect.ChoosePlayerAtRandom _ -> True
+  Effect.ChoosePlayerAtRandom choice -> Foldable.all Quantity.slotsAreExhaustive (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
   Effect.ChooseDamageSource _ -> True
   Effect.ChooseCastSpell _ -> True
   Effect.ChoosePermanents choice -> Foldable.all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
@@ -2476,7 +2477,7 @@ hasRead wanted =
         Effect.PlaySubgame _ -> False
         Effect.ChoosePlayer _ -> False
         Effect.ChooseGroup _ -> False
-        Effect.ChoosePlayerAtRandom _ -> False
+        Effect.ChoosePlayerAtRandom choice -> Foldable.any (Quantity.hasRead wanted) (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
         Effect.ChooseDamageSource _ -> False
         Effect.ChooseCastSpell _ -> False
         Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))
@@ -2541,7 +2542,7 @@ boundSlots effect = case effect of
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
   Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
-  Effect.PlaySubgame slot -> Set.singleton slot
+  Effect.PlaySubgame game -> Set.singleton (PlaySubgame.winner game)
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
   Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)

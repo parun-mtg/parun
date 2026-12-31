@@ -23,12 +23,17 @@ otherwise. Every other card of these sets is in the pool.
 | Happy Holidays (HHO), no list | Reading what no card data holds: Topdeck the Halls (decorated cards) |
 | Happy Holidays (HHO), no list | Until their issue lands: Stocking Tiger (#16504); Chaos Wrap, Decorated Knight, Evil Presents, Heroes of Bloomburrow, Mishra's Toy Workshop, Some Disassembly Required (#16646) |
 | Celebration Cards (PCEL), no list | Reading what a player does or is, or people outside the game: Fraternal Exaltation, Phoenix Heart, Proposal, Splendid Genesis |
-| Promos (PAL04, H17, PTG, PUNH), no list | Reading what a player says, does, owns or is: Ashnod's Coupon, Goblin Mime, Granny's Payback, Grimlock, Dinobot Leader, Rarity |
+| Promos (PAL04, H17, PTG, PUNH), no list | Reading what a player says, does, owns or is: Ashnod's Coupon; Goblin Mime; Granny's Payback; Grimlock, Dinobot Leader; Rarity |
 | Promos (PAL04, H17, PTG, PUNH), no list | Art: Nightmare Moon // Princess Luna |
 | Promos (PAL04, H17, PTG, PUNH), no list | Dexterity: Nerf War |
 | Promos (PAL04, H17, PTG, PUNH), no list | People outside the game: Ass Whuppin' |
 | Promos (PAL04, H17, P30M, PUST), no list | Until their issue lands: Booster Tutor (#16504); Circle of Protection: Art (#16625); Sword of Dungeons & Dragons (#16628); Richard Garfield, Ph.D. (#16507); Earl of Squirrel (#16646) |
 | Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
+| Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
+| Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |
+| Unsanctioned (UND), no list | Dexterity: Boomstacker, Pointy Finger of Doom, Slaying Mantis |
+| Unsanctioned (UND), no list | Reading what no card data holds: Alexander Clamilton (printed lines) |
+| Unsanctioned (UND), no list | Until their issue lands: Bat-; Half-Squirrel, Half-; Humming-; Strutting Turkey; Surgeon General Commander (#16624); Abstract Iguanart, Squirrel Farm (#16625); Duh, Old Guard (#16626); Infinity Elemental (#16627); Sword of Dungeons & Dragons (#16628); B-I-N-G-O, Water Gun Balloon Game (#16629); AWOL; Look at Me, I'm the DCI (#16630); Look at Me, I'm R&D (#16631); Stet, Draconic Proofreader (#16632); Spirit of the Season; Syr Cadian, Knight Owl (#16633); B.O.B. (Bevy of Beebles) (#16634); Yet Another Aether Vortex (#16635); Underdome (#16636); Booster Tutor (#16504); Richard Garfield, Ph.D. (#16507) |
 | Black Lotus Unknown Planechase (OUNK) | Reading what a player wears, says, has done or is: Demo Tables, Explore the Local Scene, Game Knights Live, High Noon At Thunder Junction, LobbyCon, Multiversal Field Trip, New Player's Journey, Omega-Level Threat, Pin Collector's Booth, Pin Trading, Through the Wormhole |
 | Black Lotus Unknown Planechase (OUNK) | Art or taste: National Museum, The Art of Magic |
 | Black Lotus Unknown Planechase (OUNK) | Dexterity: Shrinking Plane, Windmill Farm |

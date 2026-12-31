@@ -1,0 +1,28 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Plains", "label": "s0"}, {"card": "Plains", "label": "s1"}, {"card": "Plains", "label": "s2"}, {"card": "Plains", "label": "s3"}, {"card": "Grizzly Bears", "label": "bears"}], "hand": [{"card": "Rainbow Knights", "label": "k"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m"}, {"card": "Plains", "label": "p"}], "hand": [{"card": "Lightning Bolt", "label": "bolt"}, {"card": "Swords to Plowshares", "label": "swords"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 701.9b, 702.16b, 611.2a: Rainbow Knights has protection from the color drawn as it entered, for good, and {W}{W} gives it +0/+0, +1/+0 or +2/+0 at random",
+  "note": "Red is drawn, so Lightning Bolt can't target the Knights on bob's turn, the Bears being a legal target; Swords to Plowshares can. The bonus drawn is 1.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$k", "mana": ["$s0", "$s1", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 1, "greatest": 5}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "Rainbow Knights", "ability": 1, "mana": ["$s2", "$s3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "RandomNumber", "offer": {"least": 0, "greatest": 2}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomNumber", "with": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Rainbow Knights", "power": 3, "toughness": 1}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "refuse": {"Cast": {"object": "$bolt", "mana": ["$m"], "targets": ["Rainbow Knights"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$swords", "mana": ["$p", null], "targets": ["Rainbow Knights"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"card": "Rainbow Knights", "count": 1, "player": "alice", "zone": "Exile"}}}
+  ]
+}
