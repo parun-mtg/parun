@@ -6,16 +6,21 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Stops as Stops
 import qualified Parun.Web.StopsMenu as StopsMenu
+import qualified Parun.Web.Yields as Yields
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
-  let menu = StopsMenu.view id Nothing
+  let menu = StopsMenu.view id (const Stops.standard) Nothing Map.empty
       -- The settings the button of this accessible name sends, where the form
       -- it stores reads back as them.
       tap name setting = do
@@ -48,7 +53,7 @@ spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
 
   Spec.it s "beside a Pass, holds the other ways to pass, then the stops under their preset's name" $ do
     let way name = Html.element (Text.pack "button") [] [Html.text (Text.pack name)]
-        joined = StopsMenu.view id (Just [way "Pass to end step"]) Stops.auto
+        joined = StopsMenu.view id (const Stops.standard) (Just [way "Pass to end step"]) Map.empty Stops.auto
         named tag = fmap (Text.unpack . Html.spoken) . Html.elements (Text.pack tag)
     Spec.assertEqWith s "the ways first" (take 2 (named "button" joined)) ["Pass to end step", "Full control"]
     Spec.assertEqWith s "folded" (named "summary" joined) ["More ways to pass", "Automatic passing: Auto", "Customize"]
@@ -104,3 +109,11 @@ spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
     Spec.assertEqWith s "what standard shows" shown [("Nothing", "false"), ("What affects me", "true"), ("Everything on the stack", "false")]
     Spec.assertEqWith s "shown each" (fmap (\(name, _) -> tap name standard) shown) (fmap (\what -> Just standard {Stops.showing = what}) [Stops.MkNothing, Stops.MkAffecting, Stops.MkEverything])
     Spec.assertEqWith s "back to a preset" (fmap title (tap "Pay mana automatically" standard >>= tap "Pay mana automatically")) (Just (Just "Stops: Standard"))
+
+  Spec.it s "lists what the seat always passes for, each tap clearing its own" $ do
+    let yield name = Yields.MkYield (Set.singleton (CardName.MkCardName (Text.pack name))) (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability)
+        yields = Map.fromList (fmap (\name -> (yield name, Text.pack name)) ["Blood Artist", "Soul Warden"])
+        page = StopsMenu.view (const Map.empty) id Nothing yields Stops.standard
+        clear name = Html.search (\html -> isButton html && Html.spoken html == Text.pack ("Stop always passing for " <> name)) page >>= \path -> Html.handler (Text.pack "click") path page
+    Spec.assertEqWith s "one" (clear "Blood Artist") (Just (Map.delete (yield "Blood Artist") yields))
+    Spec.assertEqWith s "the other" (clear "Soul Warden") (Just (Map.delete (yield "Soul Warden") yields))

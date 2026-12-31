@@ -904,7 +904,7 @@ wholeMatch s registry swap dealt = do
       -- Bob's page, asked to sideboard: whether it is connected, and
       -- everything it was sent.
       guest :: (Monad l) => Link.Channel (State.StateT (Bool, [Link.Message]) l)
-      guest = Link.MkChannel (\message -> State.modify' (fmap (<> foldMap pure (Link.decode build (Link.encode build message))))) $ do
+      guest = Link.MkChannel (\message -> State.modify' (fmap (<> foldMap pure (Link.decode (Link.encode build message))))) $ do
         (there, sent) <- State.get
         pure $ case reverse sent of
           Link.MkSideboards _ (Just (_, current)) : _ | there -> Just (Link.MkSideboarded (swap current))
@@ -1117,7 +1117,7 @@ sentTo' :: Int -> [(Int, Link.Message)] -> [Link.Message]
 sentTo' n = reverse . fmap snd . filter ((== n) . fst)
 
 wire' :: Int -> Link.Channel Watched
-wire' n = Link.MkChannel (\message -> State.modify' (fmap (Foldable.toList (fmap ((,) n) (Link.decode build (Link.encode build message))) <>))) (pure Nothing)
+wire' n = Link.MkChannel (\message -> State.modify' (fmap (Foldable.toList (fmap ((,) n) (Link.decode (Link.encode build message))) <>))) (pure Nothing)
 
 onlooked :: (Onlookers.Onlookers -> Watched Onlookers.Onlookers) -> Watched ()
 onlooked act = State.gets fst >>= act >>= \next -> State.modify' (\(_, sent) -> (next, sent))
@@ -1547,7 +1547,7 @@ hostPage = Nothing
 -- reply waits for the host to read.
 channel :: (Monad m) => PlayerId.PlayerId -> Link.Channel (State.StateT Wire m)
 channel g =
-  let send message = case Link.decode build (Link.encode build message) of
+  let send message = case Link.decode (Link.encode build message) of
         Left _ -> pure ()
         -- A reloaded page starts from what its seat has seen (Guest.play).
         Right again@(Link.MkStart _ seen' _) -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again], pageSeen = Map.insert g seen' (pageSeen w)})
@@ -1571,7 +1571,7 @@ channel g =
 spectator :: (Monad m) => Viewpoint.Viewpoint -> Link.Channel (State.StateT Wire m)
 spectator level =
   let changing f = State.modify' (\w -> w {onlookers = Map.adjust f level (onlookers w)})
-      send message = case Link.decode build (Link.encode build message) of
+      send message = case Link.decode (Link.encode build message) of
         Left _ -> pure ()
         Right line -> changing (\x -> x {shownTo = line : shownTo x})
       receive :: (Monad n) => State.StateT Wire n (Maybe Link.Message)
@@ -1580,7 +1580,7 @@ spectator level =
         case said of
           Just (message : rest) -> do
             State.modify' (\w -> w {onlookers = Map.adjust (\x -> x {saying = Just rest}) level (onlookers w)})
-            pure (either (const Nothing) Just (Link.decode build (Link.encode build message)))
+            pure (either (const Nothing) Just (Link.decode (Link.encode build message)))
           _ -> pure Nothing
    in Link.MkChannel send receive
 
@@ -1591,7 +1591,7 @@ received g = do
   w <- State.get
   case (Map.findWithDefault [] g (inbox w), Map.lookup g (dropping w)) of
     (_ : _, Just 0) -> State.put w {inbox = Map.delete g (inbox w), dropping = Map.delete g (dropping w)} >> pure Nothing
-    (line : rest, left) -> State.put w {inbox = Map.insert g rest (inbox w), dropping = maybe (dropping w) (\n -> Map.insert g (n - 1) (dropping w)) left} >> pure (either (const Nothing) Just (Link.decode build line))
+    (line : rest, left) -> State.put w {inbox = Map.insert g rest (inbox w), dropping = maybe (dropping w) (\n -> Map.insert g (n - 1) (dropping w)) left} >> pure (either (const Nothing) Just (Link.decode line))
     ([], _) -> pure Nothing
 
 -- A page's own exchange, each request it answers recorded under it.

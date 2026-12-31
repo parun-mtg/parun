@@ -978,12 +978,12 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "keeps no name a guest's hello or list sends, and deals their deck by their seat" $ do
       let line = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
           connected = Lobby.linked (Lobby.MkPlayer 0) (\invite -> invite {Lobby.connected = True}) (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty (Lobby.update (Lobby.MkPick a) Text.empty (Lobby.withDecks (Seq.fromList [a]) Map.empty Map.empty Lobby.new)))
-          heard = either (const connected) (\told -> Lobby.heard (Lobby.MkPlayer 0) told connected) (Link.decode (Text.pack "b") line)
+          heard = either (const connected) (\told -> Lobby.heard (Lobby.MkPlayer 0) told connected) (Link.decode line)
           secret = Text.isInfixOf (Text.pack "Secret")
       Spec.assertEqWith s "the list heard" (Lobby.guestDeck =<< Map.lookup 0 (Lobby.invites heard)) (Just (Text.pack "20 Forest\n"))
       Spec.assertBool s (not (Foldable.any secret [Text.pack (show heard), Html.toText (Lobby.view heard), Text.pack (show (Lobby.placesFor (const Set.empty) (const Set.empty) (Just 0) heard))])) "the name nowhere"
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Player 2's deck</span>") (Html.toText (Lobby.view heard))) "the seat card naming it by the seat"
-      let lucas = either (const connected) (\told -> Lobby.heard (Lobby.MkPlayer 0) told connected) (Link.decode (Text.pack "b") (Text.Extra.replace ('S' :| "ecret Brew") (Text.pack "Lucas") line))
+      let lucas = either (const connected) (\told -> Lobby.heard (Lobby.MkPlayer 0) told connected) (Link.decode (Text.Extra.replace ('S' :| "ecret Brew") (Text.pack "Lucas") line))
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Lucas's deck</span>") (Html.toText (Lobby.view lucas))) "by the seat's name"
       Spec.assertEqWith s "dealt by the seat" (Lobby.guestSeat (PlayerId.MkPlayerId 1) (Text.pack "20 Forest\n")) (Text.pack "Player 2's deck", Text.pack "Name: Player 2's deck\n20 Forest\n")
 

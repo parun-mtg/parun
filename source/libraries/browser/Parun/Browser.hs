@@ -61,7 +61,9 @@ catalogOf registry = Catalog.MkCatalog {Catalog.cardNamed = Identity.runIdentity
 -- what reads each data channel heard while the page waits (hearing), what
 -- it has of the printed texts (printed), the message that says their
 -- chunk came or failed, with whether it came once it has, and the channels
--- minded for as long as a game lasts, with what takes all they say (minding).
+-- minded for as long as a game lasts, with what takes all they say (minding),
+-- the build the page runs (Parun.Web.Link), and the channels opened whose
+-- first message, which tells the other page's build, is yet to come.
 data Page msg = MkPage
   { shown :: IORef.IORef (Seq.Seq (Wire.Shown msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
@@ -75,7 +77,9 @@ data Page msg = MkPage
     texting :: IORef.IORef (Maybe msg, Maybe Bool),
     hearers :: IORef.IORef (IO (Map.Map Int (IO ()))),
     unheard :: IORef.IORef (Set.Set Int),
-    minder :: IORef.IORef (Maybe (Int -> IO Bool, Linked -> IO ()))
+    minder :: IORef.IORef (Maybe (Int -> IO Bool, Linked -> IO ())),
+    build :: Text.Text,
+    unmet :: IORef.IORef (Set.Set Int)
   }
 
 -- | What a data channel to another browser said (page.js), by the number
@@ -103,10 +107,10 @@ data Input msg
   | MkArrival Arrival
   | MkLink Linked
 
--- | A page showing nothing yet, its events listened for.
-mount :: (Eq msg) => IO (Page msg)
-mount = do
-  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef (pure Map.empty) <*> IORef.newIORef Set.empty <*> IORef.newIORef Nothing
+-- | A page of this build showing nothing yet, its events listened for.
+mount :: (Eq msg) => Text.Text -> IO (Page msg)
+mount running = do
+  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef (pure Map.empty) <*> IORef.newIORef Set.empty <*> IORef.newIORef Nothing <*> pure running <*> IORef.newIORef Set.empty
   listen =<< wrap (dispatch page)
   pure page
 
@@ -373,7 +377,7 @@ takeLinkedWith page wanted = do
     Nothing -> (ls, Nothing)
 
 -- | Moves what the data channels said since last asked onto the page's own
--- queue.
+-- queue, warning where one's first message is from another build (Link.drift).
 gather :: Page msg -> IO ()
 gather page =
   let linkedOf value = do
@@ -386,18 +390,26 @@ gather page =
         received <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeLinks
         let parsed = foldMap (either (const []) pure . (Common.parse >=> linkedOf)) received
         Monad.unless (Foldable.null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
+        Foldable.for_ parsed $ \told -> case Text.unpack (kind told) of
+          "open" -> IORef.modifyIORef' (unmet page) (Set.insert (link told))
+          "message" -> do
+            first <- Set.member (link told) <$> IORef.readIORef (unmet page)
+            Monad.when first $ do
+              IORef.modifyIORef' (unmet page) (Set.delete (link told))
+              Foldable.traverse_ (warnJs . Prim.toJSString . Text.unpack) (Link.drift (build page) (said told))
+          _ -> pure ()
 
 -- | Data channel `n` as one end of a link (Parun.Web.Link), each message
--- stamped with this build and one from another build refused.
-channel :: (Stack.HasCallStack) => Page msg -> Text.Text -> Int -> Link.Channel IO
-channel page build n =
+-- stamped with this build.
+channel :: (Stack.HasCallStack) => Page msg -> Int -> Link.Channel IO
+channel page n =
   let receive = do
         heard' <- nextLinked page n
         case Text.unpack (kind heard') of
-          "message" -> pure (either (const Nothing) Just (Link.decode build (said heard')))
+          "message" -> pure (either (const Nothing) Just (Link.decode (said heard')))
           "closed" -> pure Nothing
           _ -> receive
-   in Link.MkChannel (linkSend n . Link.encode build) receive
+   in Link.MkChannel (linkSend n . Link.encode (build page)) receive
 
 -- | Opens data channel `n`, for a seat a guest plays in a game at this
 -- stage: page.js says "offer" with the link to send them once it is made,
@@ -644,6 +656,9 @@ foreign import javascript unsafe "globalThis.parunForget($1)"
 
 foreign import javascript unsafe "globalThis.parunTakeLinks()"
   takeLinks :: IO Prim.JSString
+
+foreign import javascript unsafe "globalThis.parunWarn($1)"
+  warnJs :: Prim.JSString -> IO ()
 
 foreign import javascript unsafe "globalThis.parunLink({ op: 'host', seat: $1, query: $2 })"
   hostJs :: Int -> Prim.JSString -> IO ()

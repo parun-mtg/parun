@@ -41,11 +41,13 @@ check_page() {
 }
 
 # The page's own files into $out, with the version and commit the
-# settings menu shows and the scenarios' shards listed.
+# settings menu shows and the scenarios' shards listed, and that version alone
+# in version.txt, which an open page reads to hear of a newer build.
 put_page() {
   local version commit shard listed=
   cp source/web/index.html source/web/style.css source/web/page.js source/web/engine.js source/web/data.js source/web/sw.js source/web/manifest.webmanifest source/web/icon.svg source/web/icon.png "$out/"
   version=$(awk '$1 == "version:" { print $2 }' parun.cabal)
+  echo "$version" > "$out/version.txt"
   commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
   sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
   for shard in $(shard_names); do

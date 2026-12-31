@@ -144,6 +144,13 @@ move =
           put Zone.Hand (between "return " (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.exactly Reference.self (ObjectRef.EachSpell Filter.IsSource))) " to its owner's hand"),
           Reference.forgetting (put Zone.Exile (Grammar.before "exile " picks)),
           put Zone.Exile (Grammar.before "exile " (Reference.inSlot (Grammar.choice (fmap Reference.targetStrewn [Oracle.Filter.Singular, Oracle.Filter.Plural])))),
+          put Zone.Exile (Grammar.before "exile " (Reference.inSlot Reference.targetSpell)),
+          -- A card exiled goes to its owner's graveyard (CR 400.3), whoever puts it
+          -- there.
+          Reference.forgetting . Grammar.choice $
+            [ put Zone.Graveyard (between "put " (Reference.inSlot (Reference.banished False ["it", "that card"])) " into its owner's graveyard"),
+              Scope.rarely (put Zone.Graveyard (between "they put " (Reference.inSlot (Reference.banished False ["it", "that card"])) " into their graveyard"))
+            ],
           Reference.forgetting (Grammar.embed detaining (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.admitting (\s _ -> Scope.permanent s) (between "exile " picks (" until " <> Reference.self <> " leaves the battlefield")))),
           Reference.forgetting (put Zone.Hand (between "return " Picking.one " to its owner's hand")),
           Reference.forgetting (put Zone.Hand (between "return " Picking.several " to their owner's hand")),
@@ -230,7 +237,9 @@ returning =
         _ -> Nothing
       returned number g = Grammar.choice [Grammar.both (Grammar.before "return " (Grammar.after g " to the battlefield")) (Return.riding False number), Scope.rarely (Grammar.both (Grammar.before "put " (Grammar.after g " onto the battlefield")) (Return.riding False number))]
       -- What left the battlefield is the card it became.
-      gone = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s)) (Grammar.choice [Reference.pronoun "it", Reference.pronoun "that card"])
+      gone = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s)) (Grammar.choice [Reference.pronoun "it", carded])
+      -- No card but what left is "that card", though its killer was named after it.
+      carded = Reference.supposing (\s -> s {Scope.antecedent = filter (\slot -> Foldable.elem slot Reference.arrivals) (Scope.antecedent s)}) (Reference.pronoun "that card")
    in Reference.forgetting . Grammar.embed make match $
         Grammar.choice
           [ returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["it", "that card"])),
@@ -240,7 +249,9 @@ returning =
             Scope.rarely (returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["the exiled cards"]))),
             -- The source by name, which it exiled.
             Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Reference.banished False [Reference.self])))),
-            returned Oracle.Filter.Singular (Reference.inSlot gone),
+            -- What died is on the battlefield again, "that creature" being that one, and
+            -- not the source's host, which an Aura returned after it names yet.
+            Reference.noting (\(ref, _) s -> if ref == ObjectRef.InSlot Target.becameSlot then s {Scope.befallen = []} else s) (returned Oracle.Filter.Singular (Reference.inSlot gone)),
             -- The card the source became, by its name.
             returned Oracle.Filter.Singular (Reference.inSlot (Grammar.choice [Reference.remains, Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)])),
             returned Oracle.Filter.Singular (apiece "the exiled card"),
@@ -262,8 +273,10 @@ exiling g =
       back slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = maybe (Scope.plural s) snd (Scope.exiled s), Scope.exiled = Nothing}
       within zone name = Reference.fillingSuch (Maybe.isJust . zoned zone) name (zoned zone Monad.>=> MoveToZone.slot) set
       lost e after = case zoned Zone.Exile e of
-        Just m | Maybe.isNothing (MoveToZone.slot m), ObjectRef.InSlot slot <- MoveToZone.ref m -> after {Scope.adrift = Just slot}
+        Just m | Maybe.isNothing (MoveToZone.slot m) -> after {Scope.adrift = Just (case MoveToZone.ref m of ObjectRef.InSlot slot -> slot; _ -> nameless)}
         _ -> after
+      -- What no slot held.
+      nameless = SlotName.MkSlotName Text.empty
       both = within Zone.Battlefield "returned" back (within Zone.Exile "exiled" away g)
    in both
         { Grammar.parse = \s t -> fmap (\(e, after, rest) -> (e, lost e after, rest)) (Grammar.parse both s t),
