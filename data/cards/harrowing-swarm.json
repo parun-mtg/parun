@@ -1,0 +1,213 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Harrowing Swarm",
+      "oracleText": "Manifest dread. Then each face-down creature you control gains \"This permanent costs {2} less to turn face up\" and \"When this permanent is turned face up, if it's a creature, put a +1/+1 counter on it.\"",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ManifestDread",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Indefinite"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "Player",
+                          "value": {
+                            "effect": {
+                              "type": "ModifyCost",
+                              "value": {
+                                "change": {
+                                  "type": "Reduce",
+                                  "value": {
+                                    "amount": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 2
+                                      }
+                                    ]
+                                  }
+                                },
+                                "matching": {
+                                  "type": "IsSource"
+                                },
+                                "subject": {
+                                  "type": "SpecialActions",
+                                  "value": {
+                                    "type": "TurnFaceUp"
+                                  }
+                                }
+                              }
+                            },
+                            "scope": {
+                              "type": "You"
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsFaceDown"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Indefinite"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "Triggered",
+                          "value": {
+                            "condition": {
+                              "type": "TurnedFaceUp",
+                              "value": {}
+                            },
+                            "intervening": {
+                              "type": "Compares",
+                              "value": {
+                                "comparison": "AtLeast",
+                                "measured": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    "scope": {
+                                      "type": "OverBound",
+                                      "value": "self"
+                                    }
+                                  }
+                                },
+                                "threshold": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            },
+                            "modal": {
+                              "modes": [
+                                {
+                                  "clauses": [
+                                    {
+                                      "effects": [
+                                        {
+                                          "type": "PutCounters",
+                                          "value": {
+                                            "kind": {
+                                              "type": "PlusOnePlusOne"
+                                            },
+                                            "quantity": {
+                                              "type": "Literal",
+                                              "value": 1
+                                            },
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "self"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsFaceDown"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

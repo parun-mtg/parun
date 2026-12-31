@@ -978,6 +978,7 @@ causerNames move = case move of
   TriggeringMove.TurningFaceUp -> False
   TriggeringMove.DealingCombatDamageToPlayer -> False
   TriggeringMove.BeingDealtDamage -> False
+  TriggeringMove.BecomingTarget -> False
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).

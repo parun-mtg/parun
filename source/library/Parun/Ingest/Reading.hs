@@ -312,6 +312,7 @@ add f ability =
         Ability.Building rs -> Right f {Face.deckRules = Set.union rs (Face.deckRules f)}
         Ability.Limited n -> Right f {Face.deckLimit = Just n}
         Ability.Intense n -> Right f {Face.startingIntensity = Just n}
+        Ability.Least n -> Right f {Face.minimumX = n}
         Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})
         Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)

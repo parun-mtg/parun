@@ -129,7 +129,7 @@ change quotation mood =
         Just (who, ms)
       -- A change to what a description takes in would turn on itself (CR 611.2c).
       steady (who, ms) = case who of
-        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; _ -> False) rs)
+        These rs -> not (Foldable.any (\r -> case r of ObjectRef.EachMatching f -> Becoming.disturbed f ms; ObjectRef.TopOfLibrary t -> Foldable.length ms > 1 && Becoming.disturbed (TopOfLibrary.filter t) ms; _ -> False) rs)
         OneOf _ -> True
         Beside _ _ -> True
       verb number =
@@ -225,6 +225,7 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
               one (Grammar.before "each " theirs),
+              one (Reference.inSlot exiled),
               one topmost,
               Grammar.partial (\rs -> case rs of [r] -> Just (OneOf r); _ -> Nothing) (\w -> case w of OneOf r -> Just [r]; _ -> Nothing) (Grammar.before "a random " (cards number)),
               Grammar.embed OneOf (\w -> case w of OneOf r -> Just r; _ -> Nothing) (Grammar.before "a random " theirs)
@@ -237,6 +238,7 @@ subject number =
               one (Reference.inSlot (ofYours number)),
               beside,
               alongside,
+              crowning,
               these (cards number),
               one banished,
               one owned,
@@ -258,13 +260,29 @@ alongside =
     (\w -> case w of These [ObjectRef.InSlot a, ObjectRef.InSlot b] | a == Target.selfSlot -> Just (a, b); _ -> Nothing)
     (Grammar.both (Grammar.after Reference.source " and ") Reference.that)
 
+-- | "~ and the topmost creature card in your library without flying".
+crowning :: Grammar Subject
+crowning =
+  Grammar.mentioning " and the topmost " $
+    Grammar.partial
+      (\(slot, r) -> Just (These [ObjectRef.InSlot slot, r]))
+      (\w -> case w of These [ObjectRef.InSlot slot, r@(ObjectRef.TopOfLibrary _)] | slot == Target.selfSlot -> Just (slot, r); _ -> Nothing)
+      (Grammar.both (Grammar.after Reference.source " and ") topmost)
+
+-- | "The exiled card", of a permanent just exiled.
+exiled :: Grammar SlotName.SlotName
+exiled = Reference.noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing}) (Reference.banished False ["the exiled card"])
+
 -- | "The topmost land card in your library", wherever in it that is.
 topmost :: Grammar ObjectRef.ObjectRef
 topmost =
-  Grammar.embed
-    (\f -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = f})
-    (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.filter t); _ -> Nothing)
-    (Grammar.before "the topmost " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " in your library"))
+  let plain = Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) " in your library"
+      alone = Grammar.partial (Just . flip (,) ()) (Just . fst)
+      qualified = Grammar.partial (Just . fst) (Just . flip (,) ()) (later Oracle.Filter.Singular (alone plain))
+   in Grammar.embed
+        (\f -> ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top, TopOfLibrary.filter = f})
+        (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.filter t); _ -> Nothing)
+        (Grammar.before "the topmost " (Grammar.choice [plain, qualified]))
 
 -- | "Nonland card in that player's hand", "in defending player's hand".
 theirs :: Grammar ObjectRef.ObjectRef

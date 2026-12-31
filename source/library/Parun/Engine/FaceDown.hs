@@ -86,7 +86,7 @@ asIfFaceUp oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.facing =
 -- which the payer makes (Cost.announceReductions).
 turnUpCost :: TurnUpProcedure.TurnUpProcedure -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 turnUpCost procedure pid oid printed gs =
-  let adjustments = PlayerEffect.specialActionCostAdjustments (CostedSpecialAction.TurnFaceUp procedure) pid oid (asIfFaceUp oid gs)
+  let adjustments = PlayerEffect.specialActionCostAdjustments (CostedSpecialAction.TurnFaceUp (Just procedure)) pid oid (asIfFaceUp oid gs)
    in (adjustments, Cost.plusComponents adjustments printed)
 
 -- CR 701.40b and CR 701.58b: the mana cost of the card representing that
