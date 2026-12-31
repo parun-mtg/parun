@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
@@ -61,7 +62,6 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Mode as Mode
@@ -77,8 +77,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
-import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -136,7 +134,7 @@ change quotation mood =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
               [ Grammar.before (says "gets " "get ") (Grammar.only Changing.resizing),
-                Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic])),
+                Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic, Grammar.exactly "this ability" [Modification.GainThisAbility]])),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
                 Grammar.before (says "loses " "lose ") Becoming.losing,
@@ -308,18 +306,7 @@ incorporated =
 
 -- | "Prismatic", which Arena words as mana spent on the card being of any color.
 prismatic :: Grammar [Modification]
-prismatic =
-  Grammar.exactly
-    "prismatic"
-    [ Modification.GainAbility . GrantedAbility.SelfSpendManaAsThough $
-        SpendManaAsThough.MkSpendManaAsThough
-          { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [minBound .. maxBound]),
-            SpendManaAsThough.only = False,
-            SpendManaAsThough.which = ManaFilter.Any,
-            SpendManaAsThough.scope = SpendScope.EveryPayment,
-            SpendManaAsThough.manaCost = False
-          }
-    ]
+prismatic = Grammar.exactly "prismatic" [PhraseBook.prismatic]
 
 -- | "Double team", the trigger Arena's reminder text words: "When this creature
 -- attacks, conjure a duplicate into your hand, then both of them perpetually lose
@@ -370,6 +357,19 @@ chosen =
         let place = Grammar.spelled [(Text.pack " in your hand", False), (Text.pack " in your hand or graveyard", True)]
             from = Grammar.before "choose " (Grammar.both (Cost.articled Noun.Card) place)
          in Grammar.choice [from, later Oracle.Filter.Singular from]
+
+-- | "Choose a creature card in your hand or a creature you control", likewise of
+-- either.
+chosenEither :: Grammar Effect
+chosenEither =
+  let slot = SlotName.MkSlotName (Text.pack "chosenCard")
+      looking (f, g) = Effect.LookAt LookAt.MkLookAt {LookAt.ref = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (held f :| [ObjectRef.EachMatching g])), LookAt.slot = slot, LookAt.looker = Reference.you}
+      held f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = Return.related PlayerRelation.You, EachCardInHiddenZone.filter = Just f}
+      match e = case e of
+        Effect.LookAt l | ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AllOf (ObjectRef.EachCardInHiddenZone c :| [ObjectRef.EachMatching g])) <- LookAt.ref l -> fmap (\f -> (f, g)) (EachCardInHiddenZone.filter c)
+        _ -> Nothing
+   in Reference.noting (\_ s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Nothing, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.mentioning " in your hand or a" . Grammar.embed looking match $
+        Grammar.before "choose " (Grammar.both (Grammar.after (Cost.articled Noun.Card) " in your hand or ") (Cost.articled Noun.Permanent))
 
 -- | "Choose up to two creature cards in your hand", likewise.
 chosenSeveral :: Grammar Effect

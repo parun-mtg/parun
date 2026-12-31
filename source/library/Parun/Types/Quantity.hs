@@ -251,8 +251,9 @@ data Quantity
     -- (CR 903.3), so the count survives CR 400.7 (data/scenarios/commander's
     -- Opal Palace case).
     --
-    -- Unprinted: any window but this turn for a happening other than Mutated
-    -- and CastFromCommandZone, and any but this game for those two;
+    -- Unprinted: any window but this turn for a happening other than Attacked,
+    -- Mutated and CastFromCommandZone, any but this turn and this game for the
+    -- first, and any but this game for the other two;
     -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
     -- keeps them out of card data.
     TimesHappened TimesHappened.TimesHappened
