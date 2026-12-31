@@ -3171,7 +3171,9 @@ namedTokens =
       -- That's Enough Slices' "a Pizza token", a Food artifact.
       CardName.MkCardName (Text.pack "Pizza"),
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
-      CardName.MkCardName (Text.pack "Rondvaartboot")
+      CardName.MkCardName (Text.pack "Rondvaartboot"),
+      -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
+      CardName.MkCardName (Text.pack "Spawn of Azar")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool

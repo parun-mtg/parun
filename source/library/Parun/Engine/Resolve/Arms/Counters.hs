@@ -1590,8 +1590,9 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
   State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot leaders)
 
 -- CR 701.26a: tap each named permanent. The victims are enumerated ONCE
--- (CR 608.2f), before any of them is tapped, and go through Event.tap rather
--- than a direct write, for the becomes-tapped events.
+-- (CR 608.2f), before any of them is tapped, through askingObjects, since "tap X
+-- creatures" is a CR 608.2d choice, and go through Event.tap rather than a
+-- direct write, for the becomes-tapped events.
 --
 -- The `tapped` slot binds what this turned sideways, in sweep order; no test
 -- observes the exclusion of one already tapped.
@@ -1601,11 +1602,11 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
 -- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
 --
 -- Implementation-defined: so does a tapper naming nobody, or several.
-tap :: Resolution.Resolution -> Tap.Tap -> Game.Type.Game ()
-tap resolution (Tap.MkTap ref mTapped mTapper) = do
+tap :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Tap.Tap -> Game.Type.Game ()
+tap resolution chosen (Tap.MkTap ref mTapped mTapper) = do
+  victims <- fmap (ListUtils.nubOrd . Foldable.toList) (Common.askingObjects Common.Present Nothing resolution chosen ref)
   gs <- State.get
-  let victims = ListUtils.nubOrd (Slots.objectRefObjects resolution gs ref)
-      tappedIn g oid = fmap Object.tapped (Game.lookupObject oid g) == Just TapState.Tapped
+  let tappedIn g oid = fmap Object.tapped (Game.lookupObject oid g) == Just TapState.Tapped
       tapper = case foldMap (Slots.playerRefPlayers resolution gs) mTapper of
         [one] -> one
         _ -> Resolution.controller resolution

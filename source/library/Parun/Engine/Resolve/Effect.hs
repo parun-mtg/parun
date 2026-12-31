@@ -851,7 +851,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.BindPlayers payload -> Counters.bindPlayers resolution payload
   Effect.BindObjects payload -> Counters.bindObjects resolution chosen payload
   Effect.BindLeaders payload -> Counters.bindLeaders resolution payload
-  Effect.Tap payload -> Counters.tap resolution payload
+  Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
