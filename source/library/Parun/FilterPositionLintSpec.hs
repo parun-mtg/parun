@@ -3587,6 +3587,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
         ("Barrin's Unmaking", 1), -- its bounce clause's "if"'s Count filter, Color at MostCommonPermanent
         ("Tsabo's Assassin", 1), -- its destroy clause's "if"'s Count filter, Color at MostCommonPermanent
+        ("Stroke of Luck", 1), -- its from-among sweep's filter, against the card chosen
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
         ("Retraced Image", 1), -- its from-among choice's filter, Name at AnyPermanent

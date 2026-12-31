@@ -602,6 +602,16 @@ entries =
             [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}) counted),
               Effect.OfferCast (freely held) {OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True, CastOffer.restriction = Just equal}}
             ],
+    after [slot "looked"] "choose one of them and put all cards with the same name as the chosen card from among them into your hand. you lose 1 life for each card put into your hand this way" $
+      let seen = slot "looked"
+          taken = slot "taken"
+          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.And [], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
+          alike = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = seen, EachCardFromAmong.filter = Filter.Shares Trait.Name (Anchor.Bound Nothing chosen)}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = chosen, BindObjects.act = Nothing},
+              placing alike Zone.Hand (Just taken) EntryRiders.defaultValue,
+              Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = you, LifeLoss.quantity = Quantity.Count (amongst_ taken Aggregation.Members) {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove taken}, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}
+            ],
     -- CR 701.12a: both or neither.
     aiming [(slot "target", TargetSlot.required Pool.Creatures Nothing), (slot "target2", TargetSlot.required Pool.Creatures (Just (Filter.Not (Filter.IsBound (slot "target")))))] "perpetually exchange target creature's base power with another target creature's base power" $
       Instructed
@@ -821,6 +831,8 @@ entries =
     entry "that player may put a land card from their hand onto the battlefield" $
       let owner = PlayerRef.HolderOfBound Holder.Owner Hop.Itself (slot "self")
        in Instructed [placing (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = owner, ChosenCardInHand.filter = Filter.HasCardType CardType.Land, ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing}) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed owner}],
+    after [slot "conjured"] "you may put one of them from your hand onto the battlefield" $
+      Instructed [placing (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = you, ChosenCardInHand.filter = Filter.IsBound (slot "conjured"), ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing}) Zone.Battlefield Nothing EntryRiders.defaultValue],
     entry "for each {W}{W} spent to cast ~, put a +1/+1 counter on each of them" $
       let pairs = Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored Color.White) CostPortion.TotalCost ColorWording.Unwritten), Quotient.divisor = Quantity.Literal 2})
        in Instructed [tallying CounterKind.PlusOnePlusOne pairs (ObjectRef.InSlot (slot "target"))],
@@ -2574,7 +2586,12 @@ instructions =
         Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
         Effect.Conjure c : _ | ConjureCards.Duplicate _ <- Conjure.cards c, Just to <- Conjure.slot c -> s {Scope.antecedent = [to], Scope.called = [Text.pack "duplicate", Text.pack "card"], Scope.gathered = Nothing, Scope.plural = True, Scope.filled = Set.insert to (Scope.filled s)}
         _ -> s
-   in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
+      -- Cards taken from among those looked at leave "the rest".
+      takes pile e = case e of
+        Effect.MoveToZone m | ObjectRef.EachCardFromAmong c <- MoveToZone.ref m -> EachCardFromAmong.slot c == Scope.cards pile
+        _ -> False
+      parting es s = s {Scope.pile = fmap (\pile -> if Foldable.any (takes pile) es then pile {Scope.parted = True, Scope.left = Nothing} else pile) (Scope.pile s)}
+   in noting (\es -> parting es . entered es) (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
 -- | What that player does.
 deeds :: PlayerRef.PlayerRef -> Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
