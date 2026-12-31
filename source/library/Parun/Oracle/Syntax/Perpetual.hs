@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Lending as Lending
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -141,6 +142,7 @@ change quotation mood =
          in Grammar.choice
               [ Grammar.before (says "gets " "get ") (Grammar.only (Grammar.choice [Changing.resizing, Changing.booked])),
                 Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic, Grammar.exactly "this ability" [Modification.GainThisAbility]])),
+                Grammar.before (says "gains " "gain ") (Grammar.only (Lending.priced "")),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
                 Grammar.before (says "loses " "lose ") Becoming.losing,
@@ -362,7 +364,9 @@ handed zones g =
       -- Said of it, and not of what is conjured or named between.
       asked e rest =
         let (before, after) = Text.breakOn (Text.pack " perpetually ") rest
-         in if exiles e then Text.isPrefixOf (Text.pack ". it gains \"") rest else not (Text.null after) && Foldable.any (\w -> Text.isSuffixOf (Text.pack w) before) [" it", " its base power", " that card", " they", " those cards"] && not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) before) ["conjure", "choose ", "seek ", "draft "])
+            duplicated = fst (Text.breakOn (Text.pack "conjure a duplicate of that card") rest)
+            unnamed words_ = not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) duplicated) (words_ :: [String]))
+         in if exiles e then Text.isPrefixOf (Text.pack ". it gains \"") rest else (duplicated /= rest && unnamed ["conjure", "choose ", "seek ", "draft ", "target "]) || not (Text.null after) && Foldable.any (\w -> Text.isSuffixOf (Text.pack w) before) [" it", " its base power", " that card", " they", " those cards"] && not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) before) ["conjure", "choose ", "seek ", "draft "])
       fresh s = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) Scope.handedSlots)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,

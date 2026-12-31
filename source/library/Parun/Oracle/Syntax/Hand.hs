@@ -209,14 +209,14 @@ actions verb who = do
       last_ = Grammar.admitting (\s slot -> Scope.exposed s == Just (slot, who)) (Grammar.choice [Reference.pronoun "that card", Reference.pronoun "it"])
       disposes = Grammar.embed (discarding Nothing . ObjectRef.InSlot) (\e -> case discarded e of Just (ObjectRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (verb "discard" "discards") last_)
       banishes = Grammar.embed (moving Zone.Exile Nothing . ObjectRef.InSlot) (\e -> case moved e of Just (ObjectRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (verb "exile" "exiles") last_)
-      random n = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal n}
+      random n f = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = f, RandomCard.count = Quantity.Literal n}
       -- "That card" is the one revealed.
       randomly =
         Reference.noting (\e s -> case e of Effect.Reveal r -> maybe s (\slot -> (if alone then Pile.holding Oracle.Filter.Singular slot else id) s {Scope.hand = Nothing, Scope.shown = Just slot, Scope.exposed = Monad.guard alone *> Just (slot, who)}) (Reveal.slot r); _ -> s) $
           Grammar.partial
-            (const (Just (revealing (Just Pile.revealedSlot) (random 1))))
-            (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) (random 1) -> Just (); _ -> Nothing)
-            (Grammar.word (verb "reveal" "reveals" <> "a card at random from " <> hand))
+            (Just . revealing (Just Pile.revealedSlot) . random 1)
+            (\e -> case e of Effect.Reveal r | ObjectRef.RandomCard c <- Reveal.ref r, let f = RandomCard.filter c, e == revealing (Reveal.slot r) (random 1 f) -> Just f; _ -> Nothing)
+            (Grammar.before (verb "reveal" "reveals") (Grammar.closed (Cost.articled Noun.Card) (" at random from " <> hand)))
       described =
         Grammar.embed
           (discarding Nothing . cards scope . Just)
@@ -240,7 +240,7 @@ actions verb who = do
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
       -- "Exiles a card at random from their hand".
       blindly =
-        Grammar.exactly (verb "exile" "exiles" <> "a card at random from " <> hand) (moving Zone.Exile Nothing (random 1))
+        Grammar.exactly (verb "exile" "exiles" <> "a card at random from " <> hand) (moving Zone.Exile Nothing (random 1 (Filter.And [])))
       exiles =
         Grammar.embed
           (\((n, f), down) -> hidden_ down (moving Zone.Exile Nothing (picked f n)))

@@ -37,11 +37,13 @@ import qualified Parun.Types.Again as Again
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttachBound as AttachBound
@@ -54,6 +56,7 @@ import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -101,6 +104,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -117,8 +121,10 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Count as Count
@@ -204,6 +210,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
@@ -220,10 +227,12 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LetterPlace as LetterPlace
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
@@ -606,12 +615,139 @@ entries =
               }
           given a = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainAbility a, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.IsFaceDown, Filter.HasCardType CardType.Creature, yours]), ModifyTarget.each = Nothing}
        in Instructed (fmap given [GrantedAbility.Player cheaper, GrantedAbility.Triggered countered]),
-    entry "seek two creature cards from among the top ten cards of your library" $
-      let seen = slot "top"
-          sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
+    after [exiled] "2 plus the exiled creature's mana value" . Amount . Quantity.Arithmetic . Arithmetic.Plus $
+      Plus.MkPlus (Quantity.Literal 2) (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove exiled, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}),
+    entry "you may pay {0} rather than pay the unearth cost of the first unearth ability you activate each turn" . Governed . forbidding PlayerRelation.You . PlayerEffect.AlternativeKeywordCost $
+      AlternativeKeywordCost.MkAlternativeKeywordCost {AlternativeKeywordCost.criterion = Filter.And [], AlternativeKeywordCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, AlternativeKeywordCost.grantedBy = KeywordDesignator.OfFamily KeywordFamily.Unearth, AlternativeKeywordCost.onlyFirst = Just (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))},
+    entry "you have a boon" (Asked (least 1 (Quantity.Boons you))),
+    after [slot "conjured"] "that card is on the battlefield" . Asked . least 1 . Quantity.Count $ standing (Filter.IsBound (slot "conjured")),
+    entry "you have fewer cards in hand than the number of basic land types among lands you control" . Asked . Condition.Compares $
+      Compares.MkCompares
+        (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members})
+        Comparison.LessThan
+        (Quantity.Count (standing (Filter.And [Filter.HasCardType CardType.Land, yours])) {Count.aggregation = Aggregation.Distinct DistinctOf.BasicLandTypes}),
+    entry "~ is in your graveyard and its toughness is 2 or greater" . Asked . least 1 $
+      Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you), Count.filter = Filter.And [Filter.IsSource, Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.AtLeast (Operand.Literal 2))], Count.aggregation = Aggregation.Members},
+    entry "~ perpetually gets -1/-1, then return it to the battlefield" $
+      Instructed [sizing (-1) (ObjectRef.InSlot Target.selfSlot), moving Zone.Battlefield (ObjectRef.InSlot Target.selfSlot) (Just Zone.Graveyard) LibraryPlacement.defaultValue],
+    entry "you cast your second noncreature spell in a turn" . Happens . TriggerCondition.SpellCast $
+      (SpellCast.matching (Filter.And [yours, Filter.Not (Filter.HasCardType CardType.Creature)])) {SpellCast.ordinal = Just 2},
+    entry "other creatures you control of the chosen type and creature cards of that type in your hand perpetually get +1/+1" $
+      let kin = [Filter.HasCardType CardType.Creature, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)]
+          held = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.And kin)}
+       in Instructed [sizing 1 (ObjectRef.AllOf (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, yours, Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), Filter.Not Filter.IsSource]) :| [held]))],
+    after [slot "sought"] "~ and that Dragon card each perpetually get +1/+1" $
+      Instructed [sizing 1 (ObjectRef.AllOf (ObjectRef.InSlot Target.selfSlot :| [ObjectRef.InSlot (slot "sought")]))],
+    entry "choose a creature with the least toughness among creatures your opponents control. it perpetually gets -1/-1" $
+      let least_ = Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.AtMost (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Toughness CandidateScope.EveryCandidate)))
+          theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+       in Instructed [sizing (-1) (ObjectRef.ChosenPermanents (anyOne (Filter.And [Filter.HasCardType CardType.Creature, theirs, least_])))],
+    entry "for each creature your opponents control, conjure a card named Stab Wound onto the battlefield attached to that creature" $
+      let theirs = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]
+          worn = fielded (Just (slot "creature"))
+       in Instructed [loop (ObjectRef.EachMatching theirs) (slot "creature") False [conjuring (anyNamed ["Stab Wound"]) Nothing worn Nothing]],
+    entry "conjure a card named Death of a Thousand Stings, Lethal Sting, or Stinging Shot at random into your hand and reveal it" $
+      Instructed
+        [ conjuring (anyNamed ["Death of a Thousand Stings", "Lethal Sting", "Stinging Shot"]) Nothing ConjureDestination.Hand (Just (slot "conjured")),
+          Effect.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.InSlot (slot "conjured"), Reveal.slot = Nothing, Reveal.revealer = Nothing}
+        ],
+    -- One action (CR 608.2f).
+    entry "conjure the Power Nine into your library" $
+      let further name = ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = anyNamed [name], FromReference.amount = Nothing, FromReference.set = Nothing}}
+          others = fmap further ["Black Lotus", "Mox Emerald", "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Timetwister", "Time Walk"]
+       in Instructed $ case conjuring (anyNamed ["Ancestral Recall"]) Nothing (ConjureDestination.Library Nothing) Nothing of
+            Effect.Conjure c -> [Effect.Conjure c {Conjure.also = others}]
+            e -> [e],
+    entry "choose one of those creatures. conjure a duplicate of the chosen creature into your hand" $
+      Instructed
+        [ Effect.ChoosePermanents (choice you HowMany.one Zone.Battlefield (Filter.IsBound (slot "thoseDamagers")) chosen),
+          duplicating (ObjectRef.InSlot chosen) (Quantity.Literal 1) (slot "duplicate") you
+        ],
+    entry "seek a card with greater mana value and exile it. until the end of your next turn, you may play the exiled card" $
+      let sought = slot "sought"
+          greater = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.OfBound (BoundMeasure.MkBoundMeasure Target.discardedSlot Measure.ManaValue)))
        in Instructed
-            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = top you (Quantity.Literal 10), BindObjects.slot = seen, BindObjects.act = Nothing},
-              moving Zone.Hand (ObjectRef.ChosenCardFromAmong sought) Nothing LibraryPlacement.defaultValue
+            [ placing (seeking you greater (Quantity.Literal 1)) Zone.Hand (Just sought) EntryRiders.defaultValue,
+              placing (ObjectRef.InSlot sought) Zone.Exile (Just exiled) EntryRiders.defaultValue,
+              playing Duration.UntilEndOfYourNextTurn you (ObjectRef.InSlot exiled) ManaSpending.AsProduced
+            ],
+    entry "exile all Mountain cards from your library. when you do, ~ deals that much damage to target creature or planeswalker an opponent controls" $
+      let mountains = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Library, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Just (Filter.HasSubtype Subtype.Mountain)}
+       in Instructed
+            [ placing mountains Zone.Exile (Just exiled) EntryRiders.defaultValue,
+              Reflexive.arm (toward [(slot "target", opposed)] [dealing (ObjectRef.InSlot (slot "target")) (Quantity.BoundCount exiled)])
+            ],
+    entry "note that excess damage, then you get a one-time boon with \"when you cast an instant or sorcery spell, this boon deals damage equal to the noted number to target creature or planeswalker an opponent controls.\"" $
+      let spells = SpellCast.matching (Filter.And [yours, Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]])
+       in Instructed [blessing (TriggerCondition.SpellCast spells) (toward [(slot "victim", opposed)] [dealing (ObjectRef.InSlot (slot "victim")) (Quantity.InSlot (slot "excess"))])],
+    after [slot "looked"] "if a card among them has flying, ~ perpetually gains flying. the same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance" $
+      let sharing k = Modification.GainKeywordsAmong k (KeywordHolders.InZone Zone.Library) (Filter.IsBound (slot "looked"))
+       in Instructed . fmap (\k -> perpetually (sharing k) (ObjectRef.InSlot Target.selfSlot)) $
+            fmap KeywordDesignator.OfKeyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Haste]
+              <> [KeywordDesignator.OfFamily KeywordFamily.Hexproof]
+              <> fmap KeywordDesignator.OfKeyword [Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace]
+              <> [KeywordDesignator.OfFamily KeywordFamily.Protection]
+              <> fmap KeywordDesignator.OfKeyword [Keyword.Reach, Keyword.Trample, Keyword.Vigilance],
+    entry "switch the power and toughness of each creature on the battlefield" $
+      Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.SwitchPowerToughness, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield]), ModifyTarget.each = Nothing}],
+    entry "~ leaves your graveyard" (Happens (TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard))),
+    aiming [(slot "target", TargetSlot.required (Pool.CardsInGraveyardAnd GraveyardPartner.BattlefieldCreatures (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) (Just (Filter.And [Filter.HasCardType CardType.Creature, Filter.Or [yours, Filter.IsInZone Zone.Graveyard]])))] "target creature you control or creature card in your graveyard perpetually gains \"when a creature you control with greater mana value than ~ dies, return ~ from your graveyard to the battlefield tapped.\"" $
+      let greater = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.OfSource Measure.ManaValue))
+          dies = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.And [Filter.HasCardType CardType.Creature, yours, greater])))
+          rises = case moving Zone.Battlefield (ObjectRef.InSlot Target.selfSlot) (Just Zone.Graveyard) LibraryPlacement.defaultValue of
+            Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}}
+            e -> e
+       in Instructed [perpetually (Modification.GainAbility (GrantedAbility.Triggered (Reflexive.triggered (Reflexive.taking [rises])) {TriggeredAbility.condition = dies})) (ObjectRef.InSlot (slot "target"))],
+    entry "each opponent sacrifices a creature of their choice. each opponent who can't discards a card" $
+      let opponents = PlayerRef.Relative PlayerRelation.Opponent
+          sacrificed = slot "sacrificed"
+       in Instructed
+            [ Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = opponents, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = Filter.HasCardType CardType.Creature, PlayerSacrifices.also = [], PlayerSacrifices.quantity = Quantity.Literal 1, PlayerSacrifices.permanents = Just sacrificed, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice},
+              Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = opponents, CountedDiscard.quantity = less (Quantity.Literal 1) (Quantity.Count (amongst_ sacrificed Aggregation.Members) {Count.filter = Filter.HeldByRecipient Holder.Controller}), CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})
+            ],
+    entry "for each of that spell's colors, each opponent loses 1 life and you gain 1 life" $
+      let hues = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Trigger.castSpell (Quantity.Measure Measure.ColorCount))
+       in Instructed
+            [ Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.Relative PlayerRelation.Opponent, LifeLoss.quantity = hues, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing},
+              Effect.GainLife (PlayerQuantity.MkPlayerQuantity you hues)
+            ],
+    entry "you may put any number of Aura cards from your graveyard and/or hand onto the battlefield attached to it" $
+      Told
+        [ (clause [Effect.Search searching {Search.zones = Set.fromList [Zone.Hand, Zone.Graveyard], Search.quantity = Nothing, Search.filter = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.CanAttachToSubject], Search.upTo = True, Search.destination = SearchDestination.BattlefieldAttached, Search.andOr = True}])
+            { Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst
+            }
+        ],
+    entry "add X {U} and X {R}, where X is ~'s intensity" . Instructed $
+      fmap
+        (\c -> case adding (ManaType.Colored c) of Effect.AddMana a -> Effect.AddMana a {ManaAddition.count = Quantity.Intensity}; e -> e)
+        [Color.Blue, Color.Red],
+    entry "each card in its controller's graveyard, hand, and library with the same name as that spell perpetually gain \"~ costs {2} more to cast.\"" $
+      let target = slot "target"
+          whose = ZoneScope.ControllerOfBound target Nothing
+          namesake = Filter.Shares Trait.Name (Anchor.Bound Nothing target)
+          hidden zone = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = zone, EachCardInHiddenZone.scope = whose, EachCardInHiddenZone.filter = Just namesake}
+          dearer = CostReduction.MkCostReduction {CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], CostReduction.components = [], CostReduction.perEach = Quantity.Literal 1, CostReduction.condition = Nothing, CostReduction.whichTargets = Nothing, CostReduction.noneTargeted = False, CostReduction.direction = CostDirection.More}
+       in Instructed [perpetually (Modification.GainAbility (GrantedAbility.SelfCostReduction dearer)) (ObjectRef.AllOf (ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = whose, EachCardInGraveyard.filter = namesake} :| [hidden HiddenZone.Hand, hidden HiddenZone.Library]))],
+    entry "put all cards exiled with ~ onto the battlefield. they gain haste. sacrifice them at the beginning of the next end step" $
+      let them = slot "them"
+          ending = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+       in Instructed
+            [ placing (exiledWith Nothing) Zone.Battlefield (Just them) EntryRiders.defaultValue,
+              Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword Keyword.Haste, ModifyTarget.ref = ObjectRef.InSlot them, ModifyTarget.each = Nothing},
+              Reflexive.delay ((Onset.Immediately, Nothing), ending) Nothing (Reflexive.taking [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot them) Sacrificer.EffectController Nothing Nothing)])
+            ],
+    entry "with one or more oil counters on it" (Described (bearing (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "oil"))))),
+    entry "conjure X duplicates of it into exile, where X is the number of oil counters on it. those duplicates perpetually get +X/+X. then shuffle those duplicates into your library" $
+      let gone = Trigger.departedPermanent
+          duplicates = slot "duplicates"
+          oiled = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot gone (Quantity.ObjectCounters (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "oil")))))
+          exiling e = case e of
+            Effect.Conjure c -> Effect.Conjure c {Conjure.destination = ConjureDestination.Exile False}
+            _ -> e
+       in Instructed
+            [ exiling (duplicating (ObjectRef.InSlot gone) oiled duplicates you),
+              perpetually (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness oiled oiled)) (ObjectRef.InSlot duplicates),
+              Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Nothing, ShuffleIntoLibrary.ref = ObjectRef.InSlot duplicates, ShuffleIntoLibrary.slot = Nothing}
             ],
     entry "count the number of cards in your hand. you may cast a spell with mana value equal to that number from your hand without paying its mana cost" $
       let counted = slot "counted"
@@ -746,8 +882,8 @@ entries =
           reckoned = Condition.Compares . (\(comparison, k) -> Compares.MkCompares excess comparison (Quantity.Literal k))
           spellbook = Filter.Or (fmap titled ["Admiral Beckett Brass", "Corsair Captain", "Spyglass Siren", "Staunch Crewmate"])
        in Told
-            [ (clause [conjuring (Filter.And [spellbook, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)]) (Just excess) Nothing]) {Clause.condition = Just (Condition.All [reckoned (Comparison.AtLeast, 1), reckoned (Comparison.AtMost, 3)])},
-              (clause [conjuring (titled "Admiral Beckett Brass") Nothing Nothing]) {Clause.condition = Just (reckoned (Comparison.AtLeast, 4))}
+            [ (clause [conjuring (Filter.And [spellbook, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)]) (Just excess) (fielded Nothing) Nothing]) {Clause.condition = Just (Condition.All [reckoned (Comparison.AtLeast, 1), reckoned (Comparison.AtMost, 3)])},
+              (clause [conjuring (titled "Admiral Beckett Brass") Nothing (fielded Nothing) Nothing]) {Clause.condition = Just (reckoned (Comparison.AtLeast, 4))}
             ],
     -- The card conjured may make the "if" so, which is asked once, first.
     entry "conjure a card named Arguel's Blood Fast onto the battlefield and you may transform it. if you control an enchantment named Arguel's Blood Fast and a land named Temple of Aclazotz, instead create two 4/3 white and black Vampire Demon creature tokens with flying" $
@@ -761,7 +897,7 @@ entries =
           demon = Predefined.card Layout.Normal (face :| [])
        in Told
             [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
-              (clause [conjuring (titled "Arguel's Blood Fast") Nothing (Just (slot "conjured"))]) {Clause.condition = lacking},
+              (clause [conjuring (titled "Arguel's Blood Fast") Nothing (fielded Nothing) (Just (slot "conjured"))]) {Clause.condition = lacking},
               (clause [Effect.Transform (ObjectRef.InSlot (slot "conjured"))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Create (created demon) {Create.quantity = Quantity.Literal 2}]) {Clause.condition = Just (Condition.All [least 1 (Quantity.InSlot fast), least 1 (Quantity.InSlot temple)])}
             ],
@@ -2521,9 +2657,13 @@ created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.car
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
 
--- | A card of the reference conjured by you onto the battlefield, into a slot.
-conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
+-- | A card of the reference conjured by you somewhere, into a slot.
+conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+conjuring f amount whither to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = whither, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
+
+-- | Onto the battlefield, attached to what the slot holds, if any.
+fielded :: Maybe SlotName.SlotName -> ConjureDestination.ConjureDestination
+fielded host = ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.attachedTo = host}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -2572,6 +2712,39 @@ granting ref =
 -- | So many duplicates of that, conjured into that player's hand and the slot.
 duplicating :: ObjectRef.ObjectRef -> Quantity.Quantity -> SlotName.SlotName -> PlayerRef.PlayerRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 duplicating ref n to who = Effect.Conjure Conjure.MkConjure {Conjure.quantity = n, Conjure.cards = ConjureCards.Duplicate ref, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Just to, Conjure.conjurer = who, Conjure.owner = Nothing, Conjure.also = []}
+
+-- | A change that lasts wherever the object goes.
+perpetually :: Modification.Modification (GrantedAbility.GrantedAbility Card.Card) -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+perpetually m ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}
+
+-- | So much to power and to toughness, perpetually.
+sizing :: Integer -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+sizing n = perpetually (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal n) (Quantity.Literal n)))
+
+-- | One of the cards of these names.
+anyNamed :: [String] -> Filter.Filter Keyword.Keyword
+anyNamed names = case fmap (Filter.HasName . CardName.MkCardName . Text.pack) names of
+  [one] -> one
+  several -> Filter.Or several
+
+-- | An ability's payload with targets of its own.
+toward :: [(SlotName.SlotName, TargetSlot.TargetSlot)] -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Reflexive.Payload
+toward slots es =
+  let payload = Reflexive.taking es
+   in payload {Modal.modes = fmap (\m -> m {Mode.targetSlots = Map.fromList slots}) (Modal.modes payload)}
+
+-- | Target creature or planeswalker an opponent controls.
+opposed :: TargetSlot.TargetSlot
+opposed = TargetSlot.required Pool.Permanents (Just (Filter.And [Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker], Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]))
+
+-- | You get a one-time boon with an ability that triggers on that event.
+blessing :: TriggerCondition.TriggerCondition -> Reflexive.Payload -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+blessing event payload =
+  Effect.ArmDelayedTrigger
+    (Reflexive.holding Reflexive.postponed)
+      { ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (Reflexive.triggered payload) {TriggeredAbility.condition = event}),
+        ArmDelayedTrigger.boon = Just (Boon.MkBoon you 1)
+      }
 
 amounts :: Grammar.Grammar Scope.Scope Quantity.Quantity
 amounts = offered (\m -> case m of Amount q -> Just q; _ -> Nothing)

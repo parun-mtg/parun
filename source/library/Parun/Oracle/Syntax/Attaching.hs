@@ -123,4 +123,6 @@ unattaching =
 entering :: Grammar SlotName.SlotName
 entering =
   let several_ s slot = Maybe.isJust (Scope.departed s) && Scope.arrived s == Just slot
-   in Grammar.before " attached to " (Grammar.admitting (\s slot -> not (several_ s slot)) hosts)
+      -- Those that triggered the ability (CR 608.2d).
+      either_ = Grammar.admitting (\s _ -> Foldable.null (Scope.antecedent s) && Scope.much s == Just (Quantity.BoundCount Target.becameSlot)) (Grammar.exactly "one of them" Target.becameSlot)
+   in Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> not (several_ s slot)) hosts, either_])

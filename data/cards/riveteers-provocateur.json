@@ -66,15 +66,8 @@
                   {
                     "effects": [
                       {
-                        "type": "ModifyTarget",
+                        "type": "LookAt",
                         "value": {
-                          "duration": {
-                            "type": "Perpetual"
-                          },
-                          "modification": {
-                            "type": "GainKeywordAtManaCost",
-                            "value": "Blitz"
-                          },
                           "ref": {
                             "type": "ChosenCardInHand",
                             "value": {
@@ -99,6 +92,23 @@
                                 "value": "You"
                               }
                             }
+                          },
+                          "slot": "chosenCard"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordAtManaCost",
+                            "value": "Blitz"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosenCard"
                           }
                         }
                       }

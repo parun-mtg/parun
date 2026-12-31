@@ -106,6 +106,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
@@ -194,6 +195,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -3394,6 +3396,78 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "each five" (Maybe.mapMaybe (\e -> case e of Effect.TakeExtraTurn x -> Just (TakeExtraTurn.count x); _ -> Nothing) (effects "remove all +1/+1 counters from ~: for each five counters removed this way, take an extra turn after this one.")) [Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.InSlot Target.removedCountersSlot) (Quantity.Literal 5)))]
     -- CR 118.12a: a payment for each.
     Spec.assertEqWith s "unless you pay for it" (Maybe.mapMaybe (\e -> case e of Effect.ForEachNumber f -> Just (Maybe.isJust (ForEachNumber.payGate f)); _ -> Nothing) (effects "at the beginning of your upkeep, remove all delay counters from ~. for each delay counter removed this way, you lose 1 life unless you pay {1}{w}.")) [True]
+
+  Spec.it s "reads what is left of seeking, conjuring and lasting changes" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.spellbook = fmap (CardName.MkCardName . Text.pack) ["Gilded Lotus", "Golden Egg"]}
+        spell = permanent {Scope.permanent = False, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        parsed scope = Ability.parse scope . Text.toLower . Text.pack
+        events text = do
+          Ability.Triggered t <- parsed permanent text
+          pure (TriggeredAbility.condition t)
+        clauses text = do
+          Ability.Spell modal <- parsed spell text
+          mode <- Foldable.toList (Modal.modes modal)
+          Foldable.toList (Mode.clauses mode)
+        effects = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses
+        yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+    Foldable.traverse_
+      (rare permanent)
+      [ "Whenever a creature card is put into your hand from your library, conjure a duplicate of that card into your hand.",
+        "Whenever a card in your graveyard is put into your hand, you gain 1 life.",
+        "Whenever a creature card is put into your graveyard from your library or hand, you gain 1 life.",
+        "When your opponents control no creatures, sacrifice ~.",
+        "Each creature you control crews Vehicles and stations permanents as though its power were 2 greater.",
+        "When ~ enters, you may forage. When you do, draw a card.",
+        "At the beginning of your end step, conjure a random card from ~'s spellbook into exile face down with three egg counters on it."
+      ]
+    Foldable.traverse_
+      (rare spell)
+      [ "Seek an artifact card from among the top ten cards of your library, then shuffle.",
+        "Seek two creature cards from among the top ten cards of your library.",
+        "Target creature perpetually gains your choice of menace, deathtouch, or lifelink.",
+        "Target creature card in your graveyard perpetually gains unearth. The unearth cost is equal to its mana cost.",
+        "Target opponent reveals a nonland card at random from their hand.",
+        "Exile up to three target cards from your opponents' graveyards.",
+        "Switch target creature's power and toughness.",
+        "Conjure two random cards from ~'s spellbook into your hand.",
+        "Return target nontoken, nonland permanent to its owner's hand. If ~ was kicked, conjure a duplicate of that card into your hand."
+      ]
+    -- Yours, off the zone the words name and no other.
+    Spec.assertEqWith
+      s
+      "a card put into your hand"
+      (Foldable.concatMap events ["Whenever a creature card is put into your hand from your library, you gain 1 life.", "Whenever a card in your graveyard is put into your hand, you gain 1 life."])
+      [ TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Library) {LeavesZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.HasCardType CardType.Creature, yours]), LeavesZoneTrigger.to = Just Zone.Hand, LeavesZoneTrigger.whose = Just PlayerRelation.You},
+        TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.card = ActingPermanent.Matching yours, LeavesZoneTrigger.to = Just Zone.Hand, LeavesZoneTrigger.whose = Just PlayerRelation.You}
+      ]
+    -- Chance picks them, of those cards alone.
+    Spec.assertEqWith
+      s
+      "two at random"
+      ( do
+          Effect.MoveToZone m <- effects "Seek two creature cards from among the top ten cards of your library."
+          ObjectRef.ChosenCardFromAmong c <- [MoveToZone.ref m]
+          pure (ChosenCardFromAmong.count c, ChosenCardFromAmong.selection c)
+      )
+      [(HowMany.Exactly (Quantity.Literal 2), CardSelection.AtRandom)]
+    Spec.assertEqWith
+      s
+      "for good, or until the turn ends"
+      ( do
+          Effect.ModifyTarget m <- Foldable.concatMap effects ["Switch target creature's power and toughness.", "Switch target creature's power and toughness until end of turn."]
+          pure (ModifyTarget.duration m)
+      )
+      [Duration.Indefinite, Duration.UntilEndOfTurn]
+    Spec.assertEqWith
+      s
+      "one of three keywords, perpetually"
+      ( do
+          c <- clauses "Target creature perpetually gains your choice of menace, deathtouch, or lifelink."
+          Effect.ModifyTarget m <- Foldable.toList (Clause.effects c)
+          pure (ModifyTarget.duration m, fmap (Foldable.length . OrElse.siblings) (Clause.orElse c))
+      )
+      (replicate 3 (Duration.Perpetual, Just 2))
 
   Spec.it s "reads what is chosen, paid and copied as something enters, and what enters with counters" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

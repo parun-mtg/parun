@@ -566,7 +566,7 @@ repeating sentence =
         [Effect.RepeatIf r] -> let x = (Foldable.toList (RepeatIf.process r), RepeatIf.condition r) in Monad.guard (make x == cs) *> Just x
         _ -> Nothing
    in Grammar.mentioning ", repeat this process" . Grammar.embed (Sentence.clause Optionality.Mandatory Nothing . make) (match . Sentence.effects) $
-        Grammar.both sentence (Grammar.before ". if " (Grammar.after asked ", repeat this process"))
+        Grammar.both sentence (Grammar.choice (fmap (\joint -> Grammar.before joint (Grammar.after asked ", repeat this process")) [". if ", ". then if "]))
 
 -- | "Destroy target creature if it's white. A creature destroyed this way can't be
 -- regenerated" (CR 701.19c), said of what a sentence before destroys.

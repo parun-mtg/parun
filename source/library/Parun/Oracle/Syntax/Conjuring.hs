@@ -14,6 +14,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Tuple as Tuple
 import qualified Parun.Extra.Integer as Integer
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Library as Library
 import qualified Parun.Oracle.Syntax.Move as Move
@@ -83,8 +85,10 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.Scope as Scope.Type
@@ -247,6 +251,32 @@ drafts verb who =
       often = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.exactly " twice" (Quantity.Literal 2)]
    in named . Grammar.embed (conjuring who True . whole) (conjured Monad.>=> match) $
         Grammar.both (Grammar.partial (\(cards, n) -> Just (n, cards)) (\(n, cards) -> Just (cards, n)) (Grammar.both (Grammar.before (verb "draft" "drafts" <> "a card from ") spellbook) often)) kept
+
+-- | "Conjure a random card from ~'s spellbook into exile face down with three egg
+-- counters on it", after which "it gains" an ability there.
+incubates :: Grammar [Effect]
+incubates =
+  let slot = SlotName.MkSlotName (Text.pack "conjured")
+      holding to e = case e of
+        Effect.Conjure c -> Effect.Conjure c {Conjure.slot = to}
+        _ -> e
+      make (cards, (kind, n)) =
+        [ holding (Just slot) (conjuring Reference.you False (cards, ConjureDestination.Exile True)),
+          PhraseBook.tallying kind n (ObjectRef.InSlot slot)
+        ]
+      match es = case es of
+        [e, Effect.PutCounters p] | Just (cards, _) <- conjured (holding Nothing e) -> Just (cards, (PutCounters.kind p, PutCounters.quantity p))
+        _ -> Nothing
+      counters =
+        Grammar.partial
+          (\(n, kind) -> Just (kind, Quantity.Literal n))
+          (\(kind, n) -> case n of Quantity.Literal k -> Just (k, kind); _ -> Nothing)
+          (Grammar.both (Grammar.after Number.several " ") CounterWord.counterKind)
+   in Grammar.mentioning " into exile face down with "
+        . Reference.noting (\_ s -> (held slot False [Text.pack "card"] False s) {Scope.exiled = Just (slot, False), Scope.filled = Set.insert slot (Scope.filled s)})
+        . Reference.forgetting
+        . Grammar.embed make match
+        $ Grammar.before "conjure " (Grammar.both (Grammar.after spellbound " into exile face down with ") (Grammar.after counters " counters on it"))
 
 -- | What was conjured, held where later words speak of it.
 named :: Grammar Effect -> Grammar Effect
@@ -472,7 +502,9 @@ spellbound =
           (\(n, (cards, how)) -> case cards of ConjureCards.Reference r | n == Conjure.defaultQuantity, how == CardSelection.ByChoice, Filter.And [f, g] <- FromReference.filter r, g == equal -> fmap (\q -> (q, ConjureCards.Reference r {FromReference.filter = f, FromReference.amount = Nothing})) (FromReference.amount r); _ -> Nothing)
           (Grammar.mentioning " with mana value equal to " (Grammar.both (Grammar.before "a card with mana value equal to " (Grammar.after Count.amount " from ")) spellbook))
       equal = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)
-   in Grammar.choice [valued, from 1 CardSelection.AtRandom "a random card from ", from 1 CardSelection.ByChoice "a card of your choice from ", every, several]
+      -- "X random cards".
+      scattered = Grammar.partial (\(n, cards) -> Just (n, (cards, CardSelection.AtRandom))) (\(n, (cards, how)) -> Monad.guard (how == CardSelection.AtRandom) *> Just (n, cards)) (Grammar.both (Grammar.after Number.manifold " random cards from ") spellbook)
+   in Grammar.choice [valued, scattered, from 1 CardSelection.AtRandom "a random card from ", from 1 CardSelection.ByChoice "a card of your choice from ", every, several]
 
 -- | How many cards a spellbook names.
 titled :: ConjureCards.ConjureCards Card.Card -> Integer
@@ -525,8 +557,13 @@ spellbooks face =
       listed f = case f of
         Filter.And [names, Filter.Measures _] -> names
         _ -> f
+      done m = foldMap Mode.clauses (Modal.modes m) <> Modal.shared m
+      -- What is done over again is held in one instruction.
+      within e = case e of
+        Effect.RepeatIf r -> Foldable.toList (RepeatIf.process r)
+        _ -> [e]
       modals = Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap TriggeredAbility.modal (Foldable.toList (Face.delayedAbilities face))
-      resolved = foldMap (foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) . Modal.modes) modals
+      resolved = foldMap (foldMap (foldMap within . Clause.effects) . done) modals
       entering r = case PrintedReplacement.effect r of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ es)) -> Foldable.toList es
         _ -> []
@@ -681,16 +718,17 @@ ranked =
    in Grammar.MkGrammar {Grammar.opens = Grammar.opens plain, Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s f -> Grammar.render (worded s) s f}
 
 -- | "Put a random Shrine card from among the top seven cards of your library into
--- your hand", none of which anyone looks at.
+-- your hand", "seek two creature cards from among the top ten cards of your
+-- library": none of them looked at.
 sifts :: Grammar [Effect]
 sifts =
   let top = SlotName.MkSlotName (Text.pack "top")
-      make (f, r) =
+      make ((n, f), r) =
         [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = top, BindObjects.act = Nothing},
-          Pile.putting (ObjectRef.ChosenCardFromAmong (Pile.amongst top HowMany.one f) {ChosenCardFromAmong.selection = CardSelection.AtRandom}) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
+          Pile.putting (ObjectRef.ChosenCardFromAmong (Pile.amongst top (HowMany.Exactly n) f) {ChosenCardFromAmong.selection = CardSelection.AtRandom}) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
         ]
       match es = case es of
-        [Effect.BindObjects b, Effect.MoveToZone m] | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m -> Just (ChosenCardFromAmong.filter c, BindObjects.objects b)
+        [Effect.BindObjects b, Effect.MoveToZone m] | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m, HowMany.Exactly n <- ChosenCardFromAmong.count c -> Just ((n, ChosenCardFromAmong.filter c), BindObjects.objects b)
         _ -> Nothing
       get es = case es of
         [_, Effect.MoveToZone m] -> MoveToZone.slot m
@@ -698,8 +736,19 @@ sifts =
       set slot es = case es of
         [b, Effect.MoveToZone m] -> [b, Effect.MoveToZone m {MoveToZone.slot = slot}]
         _ -> es
-   in Grammar.mentioning " from among the top " . Reference.filling "drawn" get set (\slot _ -> held slot True [Text.pack "card"] False) . Reference.forgetting . Grammar.embed make match $
-        Grammar.before "put a random " (Grammar.both (Grammar.after (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular))) " from among ") (Grammar.after (Pile.topCards (Grammar.exactly "your library" Reference.you)) " into your hand"))
+      lone = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) . Noun.workedOut
+      described = Noun.filtered . Noun.phrase Noun.Card
+      library = Pile.topCards (Grammar.exactly "your library" Reference.you)
+      several = Grammar.both (Grammar.after Number.manifold " ") (Noun.workedOut (described Oracle.Filter.Plural))
+      many es = case es of
+        [_, Effect.MoveToZone m] | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m -> ChosenCardFromAmong.count c /= HowMany.one
+        _ -> False
+      found name = Reference.filling name get set (\slot es -> held slot True [Text.pack "card"] (many es)) . Reference.forgetting . Grammar.embed make match
+   in Grammar.mentioning " from among the top " $
+        Grammar.choice
+          [ found "drawn" (Grammar.before "put a random " (Grammar.both (Grammar.after (lone (described Oracle.Filter.Singular)) " from among ") (Grammar.after library " into your hand"))),
+            found "sought" (Grammar.before "seek " (Grammar.both (Grammar.after (Grammar.choice [lone (Cost.articled Noun.Card), several]) " from among ") library))
+          ]
 
 -- | "Conjure a duplicate of a random card from their library into your hand", the
 -- card picked first.

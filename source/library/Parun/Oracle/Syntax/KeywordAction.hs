@@ -14,6 +14,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Counters as Counters
@@ -244,6 +245,8 @@ special =
           Grammar.exactly "populate" (Effect.Populate Nothing),
           Grammar.exactly "learn" Effect.Learn,
           Grammar.exactly "forage" Effect.Forage,
+          -- By the name 'Quotation.costing' gives it.
+          Grammar.exactly (Reference.self <> " loses this ability") (Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.LoseNamedAbility Becoming.losingItself, ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}),
           Grammar.exactly "time travel" Effect.TimeTravel,
           Grammar.exactly "recruit" Effect.Recruit,
           -- CR 701.31b, CR 311.7.

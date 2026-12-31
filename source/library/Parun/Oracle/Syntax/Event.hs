@@ -122,6 +122,10 @@ leaving =
       lone literal to_ f = gone (Befalling.about [Target.becameSlot] (Grammar.exactly ("the creature" <> with <> literal) (each to_ [] (LeavingPermanent.Matching f))))
       -- A card, no permanent, moving between zones.
       shed extra make literal = Befalling.about [Target.becameSlot] (Subject.shaped extra make (Grammar.after (Cost.articled Noun.Card) literal))
+      -- Drawn or not, once for each card.
+      handed from literal =
+        Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.handArrival] $
+          Subject.shaped [Subject.owned] (\f -> TriggerCondition.LeavesZone (LeavesZoneTrigger.self from) {LeavesZoneTrigger.card = ActingPermanent.Matching f, LeavesZoneTrigger.to = Just Zone.Hand, LeavesZoneTrigger.whose = Just PlayerRelation.You}) (Grammar.after (Cost.articled Noun.Card) literal)
       -- CR 701.8a, CR 701.21a: two ways to be put into a graveyard.
       undone =
         Subject.nothing $
@@ -167,6 +171,8 @@ leaving =
             Subject.shaped [] (\f -> TriggerCondition.PermanentSacrificed (Befalling.sacrificing PlayerRelation.You f) {SacrificeTrigger.cause = Just SacrificeCause.Devour}) (Grammar.after (yoursOnly (Cost.articled Noun.Permanent)) " is devoured"),
           Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " is put into your hand from your graveyard") (TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.to = Just Zone.Hand})),
           shed [] (\f -> TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.card = ActingPermanent.Matching f, LeavesZoneTrigger.whose = Just PlayerRelation.Opponent}) " leaves an opponent's graveyard",
+          handed Zone.Library " is put into your hand from your library",
+          handed Zone.Graveyard " in your graveyard is put into your hand",
           shed [] (\f -> TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching f, PutIntoZoneTrigger.from = Set.singleton Zone.Library}) " is put into a graveyard from a library",
           Befalling.noting (\s -> s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself Target.becameSlot)}) (shed [Filter.IsCard] (\f -> TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching f}) " is put into a player's graveyard from anywhere"),
           single [] " dies or is put into exile" [graveyard, exile] [],
