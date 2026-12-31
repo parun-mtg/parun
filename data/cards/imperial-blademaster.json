@@ -1,0 +1,182 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "DoubleStrike"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Imperial Blademaster",
+      "oracleText": "Double strike\nWhenever a Samurai or Warrior you control attacks alone, draft a card from Imperial Blademaster's spellbook.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Attacker",
+              "value": {
+                "company": {
+                  "type": "Alone"
+                },
+                "creature": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Samurai"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Warrior"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Adamant Will"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Akki Ronin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ancestral Katana"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Asari Captain"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Eater of Virtue"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Eiganjo Exemplar"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Eiganjo Uprising"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Heiko Yamazaki, the General"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Imperial Subduer"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Norika Yamazaki, the Poet"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Peerless Samurai"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Reinforced Ronin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Selfless Samurai"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Sunblade Samurai"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Tempered in Solitude"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Samurai"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

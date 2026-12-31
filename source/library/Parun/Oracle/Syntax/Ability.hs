@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Overload as Overload
 import qualified Parun.Oracle.Syntax.Perpetual as Perpetual
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -72,12 +73,14 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -129,6 +132,8 @@ data Ability
     Spell (Modal.Modal Card.Card Effect.Ability)
   | -- | The same of a spell each of whose modes has a cost of its own (CR 700.2h).
     Priced [Cost.Type.Cost Keyword.Keyword] (Modal.Modal Card.Card Effect.Ability)
+  | -- | The same where an opponent chooses the mode (CR 700.2e).
+    Conceded (Modal.Modal Card.Card Effect.Ability)
   | -- | CR 113.3b.
     Activated (ActivatedAbility.ActivatedAbility Card.Card Effect.Ability)
   | -- | CR 113.3c.
@@ -314,7 +319,13 @@ unqualified =
           (\(r, t) -> Joined [Entering r, Triggered t])
           (\a -> case a of Joined [Entering r, Triggered t] -> Just (r, t); _ -> Nothing)
           (Grammar.both (Trigger.speaking (Grammar.after (Static.entering Effect.quotation) ". ")) (Quotation.triggered Effect.modal)),
-      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.graded]),
+      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
+      -- "When it enters this way", which was so as it entered.
+      Grammar.mentioning ". when it enters this way, " $
+        Grammar.partial
+          (\(r, m) -> Monad.guard (PrintedReplacement.condition r == Just Static.escaped) *> Just (Joined [Entering r, Triggered (escapedly m)]))
+          (\a -> case a of Joined [Entering r, Triggered t] | t == escapedly (TriggeredAbility.modal t) -> Just (r, TriggeredAbility.modal t); _ -> Nothing)
+          (Trigger.speaking (Grammar.both (Grammar.after (Static.entering Effect.quotation) ". When it enters this way, ") Effect.modal)),
       own (\a -> case a of Joined [Entering r, Static x] -> Just (r, x); _ -> Nothing) (\(r, x) -> Joined [Entering r, Static x]) Static.stayingTapped,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
@@ -358,6 +369,7 @@ unqualified =
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
+      Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
 
@@ -389,12 +401,14 @@ building =
           extra
         ]
 
--- | What a face's spell does, with the costs of its modes where each has one.
+-- | What a face's spell does, with the costs of its modes where each has one, or
+-- that an opponent chooses among them.
 spelling :: Face.Face Card.Card -> Ability
 spelling f =
   let costs = Face.modeCosts f
       every = fmap ModeIndex.MkModeIndex (List.genericTake (Foldable.length (Modal.modes (Face.spell f))) [0 ..])
-   in if Map.null costs || Map.keys costs /= every then Spell (Face.spell f) else Priced (Map.elems costs) (Face.spell f)
+      whole = if Face.modeChooser f == PlayerRelation.Opponent then Conceded (Face.spell f) else Spell (Face.spell f)
+   in if Map.null costs || Map.keys costs /= every then whole else Priced (Map.elems costs) (Face.spell f)
 
 -- | "If ~ is in your opening hand, you may begin the game with it on the
 -- battlefield" (CR 103.6a), and "you may reveal ~ from your opening hand. If you
@@ -416,7 +430,8 @@ handAction =
       opening g = g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, after {Scope.opening = False}, rest)) (Grammar.parse g s {Scope.opening = True} t), Grammar.render = \s a -> fmap (fmap (\after -> after {Scope.opening = False})) (Grammar.render g s {Scope.opening = True} a)}
    in Grammar.choice
         [ Grammar.exactly ("If " <> Reference.self <> " is in your opening hand, you may begin the game with it on the battlefield.") beginning,
-          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal))
+          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal)),
+          Grammar.after PhraseBook.openings "."
         ]
 
 -- | Whether a spell does no more than set up a delayed trigger.
@@ -513,6 +528,10 @@ awakening =
         _ -> Nothing
    in Grammar.mentioning " awaken " $
         Grammar.partial make match (Grammar.both Effect.modal (Grammar.before " Awaken " (Grammar.both (Grammar.after Grammar.digits "\8212") Cost.cost)))
+
+-- | What a permanent that escaped does as it enters.
+escapedly :: Modal.Modal Card.Card Effect.Ability -> TriggeredAbility.TriggeredAbility Card.Card Effect.Ability
+escapedly m = (Quotation.triggering (TriggerCondition.Enters EntersTrigger.defaultValue) m) {TriggeredAbility.intervening = Just Static.escaped, TriggeredAbility.checked = InterveningCheck.OnTriggerOnly}
 
 -- | One rule for players or several, and back.
 ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability

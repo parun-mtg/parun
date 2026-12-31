@@ -27,6 +27,8 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.InterveningCheck as InterveningCheck
@@ -168,10 +170,16 @@ arms f m =
 effects :: (Applicative f) => (Effect.Effect Card.Card Ability -> f (Effect.Effect Card.Card Ability)) -> Payload -> f Payload
 effects effect = rewriting (fmap Seq.singleton . effect)
 
--- | Each instruction of the clauses, as any number of them.
+-- | Each instruction of the clauses, those done over for each of several among
+-- them, as any number of them.
 rewriting :: (Applicative f) => (Effect.Effect Card.Card Ability -> f (Seq.Seq (Effect.Effect Card.Card Ability))) -> Payload -> f Payload
 rewriting effect m =
-  let clause c = fmap (\es -> c {Clause.effects = Monad.join es}) (Traversable.traverse effect (Clause.effects c))
+  let clause c = fmap (\es -> c {Clause.effects = es}) (each (Clause.effects c))
+      each = fmap Monad.join . Traversable.traverse one
+      one e = case e of
+        Effect.ForEach x -> fmap (\es -> Seq.singleton (Effect.ForEach x {ForEach.body = es})) (each (ForEach.body x))
+        Effect.ForEachNumber x -> fmap (\es -> Seq.singleton (Effect.ForEachNumber x {ForEachNumber.body = es})) (each (ForEachNumber.body x))
+        _ -> effect e
       mode x = fmap (\cs -> x {Mode.clauses = cs}) (Traversable.traverse clause (Mode.clauses x))
    in fmap (\ms -> m {Modal.modes = ms}) (Traversable.traverse mode (Modal.modes m))
 

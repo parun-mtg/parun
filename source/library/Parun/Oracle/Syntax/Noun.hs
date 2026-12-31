@@ -54,12 +54,14 @@ import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.Parity as Parity
@@ -71,6 +73,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -295,10 +298,11 @@ mixed kind number =
 coherent :: Kind -> [Conjunct] -> [Conjunct] -> [Conjunct] -> Bool
 coherent kind as ns qs =
   let -- "Tapped artifacts, creatures, and lands" are all tapped, and "a basic
-      -- Island or Swamp card" is basic either way.
+      -- Island or Swamp card" is basic either way. "Nontoken artifact or creature"
+      -- is no token either way.
       kindred = Foldable.all (\n -> case n of Filter.Or fs -> Foldable.all (\f -> case f of Filter.HasSubtype _ -> True; _ -> False) fs; _ -> True) ns
       -- "White instant or sorcery spell": the noun they share follows them.
-      distributed f = kindred || kind /= Permanent || Foldable.elem f [Filter.IsTapped, Filter.Not Filter.IsTapped]
+      distributed f = kindred || kind /= Permanent || Foldable.elem f [Filter.IsTapped, Filter.Not Filter.IsTapped, Filter.Not Filter.IsToken]
       shared f = case f of
         _ | isHeld f -> True
         Filter.Not Filter.IsSource -> True
@@ -588,6 +592,7 @@ isQualifier f = case f of
   Filter.HasInsetFrame _ -> True
   Filter.MeasureParity _ _ -> True
   Filter.PaidWithManaFromSource -> True
+  Filter.WasCastFrom (Just Zone.Graveyard) -> True
   Filter.Not (Filter.MeasureParity _ _) -> True
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
@@ -727,7 +732,7 @@ qualifiers kind number =
       adventurous = Grammar.exactly (case number of Oracle.Filter.Singular -> " that has an Adventure"; Oracle.Filter.Plural -> " that have an Adventure") (Filter.HasInsetFrame Layout.Adventure)
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
-      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource]
+      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
       more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, prevalent, equalled, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
       -- "With the same mana value as that spell", as it last was on the stack (CR
       -- 202.3e, CR 608.2h).
@@ -1030,10 +1035,12 @@ arrived fs =
 -- who chooses among them.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
-  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " they control" (Filter.HeldByBound Holder.Controller slot)]) (Scope.chooser s) <> foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot), Scope.rarely (Grammar.exactly " that opponent controls" (held s slot))]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " they control" (Filter.HeldByBound Holder.Controller slot), Grammar.exactly " controlled by the player to their left" (leftward slot)]) (Scope.chooser s) <> foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot), Scope.rarely (Grammar.exactly " that opponent controls" (held s slot))]) (Scope.person s))
+      -- CR 103.1.
+      leftward slot = Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just slot))
       -- Of another target it is asked together with that one (CR 601.2c).
       held s slot = if Maybe.isJust (Scope.limit s) && Foldable.elem slot (Scope.targeted s) then heldByEither slot else Filter.HeldByBound Holder.Controller slot
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls", " that opponent controls", " they control"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls", " that opponent controls", " they control", " controlled by the player to their left"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | A card's name after "named", cased as the source's text has it: up to any
 -- mark or space, what comes after telling which.
@@ -1348,13 +1355,16 @@ standard =
       inner s = s {Scope.limit = Nothing, Scope.reckoning = False}
       -- "That damage", which its slot holds already.
       befell = Grammar.partial (\q -> case q of Quantity.InSlot slot -> Just (Operand.AmountInSlot slot); _ -> Nothing) (\o -> case o of Operand.AmountInSlot slot -> Just (Quantity.InSlot slot); _ -> Nothing) (Number.thatMuch "that damage")
+      -- What is asked of each that may be the target, whose controller "its" is.
+      reckonedOf s = if Maybe.isJust (Scope.limit s) then Grammar.choice [ofCandidate, amount s] else amount s
+      ofCandidate = Grammar.exactly "the number of cards in its controller's graveyard" (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard PlayerRef.Candidate)) (Filter.And []) Aggregation.Members))
       counted =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.anything,
             Grammar.parse = \s t -> do
               -- Its own is 'outgrown'.
               Monad.guard (not (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) t) ["its ", "their "]))
-              (q, after, rest) <- Grammar.parse (amount s) (inner s) t
+              (q, after, rest) <- Grammar.parse (reckonedOf s) (inner s) t
               let sound = kept s after
               case Scope.limit s of
                 Just _ -> case own q of
@@ -1372,7 +1382,7 @@ standard =
                     Operand.EnclosingAmount -> Monad.join (Scope.limit s)
                     Operand.AmountInSlot slot -> Just (Maybe.fromMaybe (Quantity.InSlot slot) (lookup slot (Scope.reckoned s)))
                     _ -> stands o
-               in foldMap (fmap (fmap (kept s)) . Grammar.render (amount s) (inner s)) q
+               in foldMap (fmap (fmap (kept s)) . Grammar.render (reckonedOf s) (inner s)) q
           }
    in Grammar.choice [befell, counted]
 

@@ -4666,6 +4666,7 @@ copyExceptionChildren onCount c exception = case exception of
   CopyException.GainKeywords keywords -> CopyException.GainKeywords <$> traverseSet (copyKeyword c) keywords
   CopyException.LoseKeywords keywords -> CopyException.LoseKeywords <$> traverseSet (copyKeyword c) keywords
   CopyException.GainThisAbility -> pure CopyException.GainThisAbility
+  CopyException.LoseThisAbility -> pure CopyException.LoseThisAbility
   CopyException.CardTypes mode types -> pure (CopyException.CardTypes mode types)
   CopyException.AddSubtypes subtypes -> CopyException.AddSubtypes <$> traverseSet (copySubtype c) subtypes
   CopyException.AddSupertypes supertypes -> pure (CopyException.AddSupertypes supertypes)

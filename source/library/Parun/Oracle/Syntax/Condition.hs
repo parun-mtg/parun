@@ -167,11 +167,24 @@ bare =
         _ -> Nothing
    in Grammar.partial (number . snd) (const Nothing) (Grammar.both whose (Noun.measuredBy " is "))
 
+-- | "You have no other creature cards in hand or if the only other creature cards
+-- in your hand are named ~", which is to say none by another name.
+unmatched :: Grammar Condition.Condition
+unmatched =
+  let kindly = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      held (f, n) = Comparing.compares (Quantity.Count (Count.members Zone.Hand (PlayerRef.Relative PlayerRelation.You) (Noun.conjunction (Noun.conjuncts f <> [Filter.Not Filter.IsSource, Filter.Not (Filter.HasName n)])))) Comparison.Exactly 0
+      match c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)
+          | Just (front, Filter.Not (Filter.HasName name)) <- List.unsnoc (Noun.conjuncts (Count.Type.filter n)) -> Just (Noun.conjunction (List.delete (Filter.Not Filter.IsSource) front), name)
+        _ -> Nothing
+   in Grammar.mentioning " in hand or if the only other " . Grammar.embed held match . Grammar.partial (\(f, (g, n)) -> Monad.guard (f == g) *> Just (f, n)) (\(f, n) -> Just (f, (f, n))) $
+        Grammar.both (Grammar.before "you have no other " (Grammar.after kindly " in hand or if the only other ")) (Grammar.both (Grammar.after kindly " in your hand are named ") Reference.cardName)
+
 -- | Conditions, a status of the source written and read as the two functions
 -- say.
 conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
 conditionOver ofSource sourceStatus =
-  let one = Grammar.rather (Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering]) PhraseBook.conditions
+  let one = Grammar.rather (Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering, unmatched]) PhraseBook.conditions
       -- "If you control a Desert or there is a Desert card in your graveyard".
       more = Grammar.choice [Grammar.exactly "" Nothing, second " or " False, second " or if " False, second " and " True]
       second :: String -> Bool -> Grammar (Maybe (Bool, Condition.Condition))
@@ -781,10 +794,12 @@ ofNamed =
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Scope.OverBound _ slot <- Count.Type.scope n -> Just (slot, Count.Type.filter n)
         Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) comparison _) -> fmap (\(f, _) -> (slot, if comparison == Comparison.Exactly then Filter.Not f else f)) (Foldable.find ((== q) . snd) records)
         _ -> Nothing
-      now slot f = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
+      now slot f = if token f then then_ slot f else Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
       present c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsBound slot : fs@(_ : _)) <- Count.Type.filter n -> Just (slot, Noun.conjunction fs)
-        _ -> Nothing
+        _ -> Monad.mfilter (token . snd) (past c)
+      -- One that has left was no token all the same (CR 603.4).
+      token f = f == Filter.Not Filter.IsToken
       standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that, akin]
       -- Nothing is said to share with itself.
       akin = Grammar.admitting (const (\(slot, f) -> Foldable.notElem (Noun.likenessOf f) [Nothing, Just (Anchor.Bound Nothing slot)])) (Grammar.both (another (Grammar.choice [Reference.pronoun "it", Reference.that])) (Noun.akinAs " shares " " doesn't share "))
@@ -875,6 +890,21 @@ ofNamed =
       elsewhere q = case q of
         Quantity.AgainstSlot _ -> True
         _ -> False
+      -- "It was kicked", of another spell (CR 702.33d).
+      kicked :: Grammar (SlotName.SlotName, Noun.Conjunct)
+      kicked = Grammar.both (another (Reference.pronoun "it")) (Grammar.exactly " was kicked" (Filter.Paid (KeywordDesignator.OfFamily KeywordFamily.Kicker)))
+      -- "It has the same mana value as the discarded card".
+      level =
+        let of_ slot = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ManaValue))
+            same a b = Condition.Compares (Compares.MkCompares (of_ a) Comparison.Exactly (of_ b))
+            shown = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the revealed card"], Grammar.parse = \s t -> Grammar.parse (turned s) s t, Grammar.render = \s slot -> Grammar.render (turned s) s slot}
+            -- The spell just named, a card having been revealed before it was.
+            cast_ = Grammar.admitting (\s _ -> Maybe.isJust (Syntax.Scope.pile s) && Foldable.elem Trigger.castSpell (Syntax.Scope.befallen s)) (Grammar.exactly "it" Trigger.castSpell)
+            turned s = Grammar.choice (foldMap (\p -> Monad.guard (Syntax.Scope.act p == Syntax.Scope.Revealed && Syntax.Scope.left p == Just 1) *> [Reference.noting Reference.reading (Grammar.exactly "the revealed card" (Syntax.Scope.cards p))]) (Syntax.Scope.pile s))
+         in Grammar.embed
+              (uncurry same)
+              (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot a (Quantity.Measure Measure.ManaValue))) Comparison.Exactly (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot b _))) | c == same a b -> Just (a, b); _ -> Nothing)
+              (Grammar.both (Grammar.choice [Grammar.admitting (\s slot -> slot /= Target.selfSlot && Maybe.isNothing (Syntax.Scope.pile s)) (Reference.pronoun "it"), cast_]) (Grammar.before " has the same mana value as " (Grammar.choice [Reference.victim, shown])))
       measuredOf = Reference.lastKnown (Grammar.choice [Reference.possessed Count.theSpell, Reference.possessed those, Reference.pronoun "its", Reference.possessed Reference.that])
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
       -- Of neither of two kinds of namesake (CR 201.2a).
@@ -903,12 +933,16 @@ ofNamed =
           Grammar.embed (uncurry now) present (Grammar.admitting (\s (slot, _) -> not (aSpell s) && slot /= Target.becameSlot) standing_),
           did,
           exceeding,
+          PlayerCondition.ofHolder,
+          level,
+          -- A spell targeted.
+          paidFor (\s slot -> Foldable.elem slot (Syntax.Scope.spells s)),
           surpassing,
           raised,
           exhumed,
           besieged,
           wasCast,
-          Grammar.embed (uncurry then_) past (Grammar.choice [spent, unspent, having, described " was " those, Syntax.Scope.rarely carded, denying " wasn't " those, controlled (Grammar.before "you controlled " (another those))]),
+          Grammar.embed (uncurry then_) past (Grammar.choice [spent, unspent, having, kicked, described " was " those, Syntax.Scope.rarely carded, denying " wasn't " those, controlled (Grammar.before "you controlled " (another those))]),
           (Grammar.embed (uncurry then_) past standing_) {Grammar.parse = \s t -> Grammar.parse (Grammar.embed (uncurry then_) past (Grammar.admitting (const (\(slot, _) -> aSpell s || Syntax.Scope.lax s || slot == Target.becameSlot)) standing_)) s t}
         ]
 
@@ -1023,13 +1057,6 @@ paid =
           (\s _ -> Foldable.elem Trigger.castSpell (Syntax.Scope.befallen s))
           (Grammar.exactly "{S} of any of that spell's colors was spent to cast it" (Comparing.least 1 (Count.against Trigger.castSpell (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow)))))
       treasure = Comparing.least 1 (Quantity.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))
-      -- What paid for the spell the event cast.
-      ofCast =
-        Grammar.embed
-          (\((comparison, k), slot) -> Comparing.compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSpent ManaSpent.Total))) comparison k)
-          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) comparison (Quantity.Literal k)) -> Just ((comparison, k), slot); _ -> Nothing)
-          (Grammar.both (Grammar.after (Grammar.choice [bounded, Grammar.exactly "no" (Comparison.Exactly, 0)]) " mana was spent to cast ") (Grammar.admitting (const (== Trigger.castSpell)) (Grammar.choice [Reference.thatSpell, Reference.pronoun "it"])))
-      bounded = Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.after Number.several " or more")
       -- CR 207.2c's addendum.
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       addendum = Condition.All [Comparing.least 1 (Quantity.Count (Record.inHistory (EventShape.SpellCast CastWindow.ThisTurn) (Filter.And [Filter.IsSource, yours]))), Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]]
@@ -1096,6 +1123,8 @@ paid =
           was " was bargained" (Comparing.least 1 (times (KeywordDesignator.OfKeyword Keyword.Bargain))),
           teamwork,
           Grammar.exactly "evidence was collected" (Comparing.least 1 evidence),
+          -- CR 701.4b.
+          Grammar.exactly "a Dragon was beheld" (Comparing.least 1 (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatBeheldObject")))),
           extra,
           substituted,
           Grammar.choice (fmap (\(words_, relation) -> was (" " <> Text.unpack words_) (Condition.Any (fmap (Comparing.least 1) (risen relation)))) graves),
@@ -1106,12 +1135,22 @@ paid =
           snowy,
           spentSymbol,
           asked treasure (Grammar.before "mana from a Treasure was spent to cast " source),
-          ofCast,
+          -- What paid for the spell the event cast.
+          paidFor (const (== Trigger.castSpell)),
           asSpell (Grammar.exactly ("you cast " <> Reference.self <> " during your main phase") addendum),
           asSpell (Grammar.exactly (Reference.self <> " was cast from a graveyard") (onStack Zone.Graveyard)),
           asSpell (Grammar.exactly (Reference.self <> " was cast from exile") (onStack Zone.Exile)),
           announced
         ]
+
+-- | "No mana was spent to cast it", of such a spell (CR 601.2h).
+paidFor :: (Syntax.Scope.Scope -> SlotName.SlotName -> Bool) -> Grammar Condition.Condition
+paidFor admits =
+  let bounded = Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.after Number.several " or more")
+   in Grammar.embed
+        (\((comparison, k), slot) -> Comparing.compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSpent ManaSpent.Total))) comparison k)
+        (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) comparison (Quantity.Literal k)) -> Just ((comparison, k), slot); _ -> Nothing)
+        (Grammar.both (Grammar.after (Grammar.choice [bounded, Grammar.exactly "no" (Comparison.Exactly, 0)]) " mana was spent to cast ") (Grammar.admitting admits (Grammar.choice [Reference.thatSpell, Reference.pronoun "it"])))
 
 -- | A condition a spell's own cost asks as it is cast, when it has not become
 -- cast itself (CR 601.2f, CR 601.2i), so that "another spell" is any.

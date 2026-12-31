@@ -122,6 +122,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
@@ -566,7 +567,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, lasting, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+   in Grammar.choice [sentence, twofold quotation, Grammar.mentioning " and has " (warded quotation), continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, lasting, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, shunning, overgrown, Grammar.mentioning " if able" following, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.whereSaid [" instead", ". it gets ", ". it has "] (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating, Grammar.mentioning " escapes with \"" (fugitive quotation)]
 
 -- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
 -- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
@@ -1691,7 +1692,6 @@ entering quotation =
       -- "Unless two or more colors of mana were spent to cast it".
       spared :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
       spared g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Reference.speakingOf Target.selfSlot (Grammar.choice [Condition.unless, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite Condition.paid)])))
-      escaped = Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))
       -- The source is what enters.
       asked = Reference.speakingOf Target.selfSlot (Grammar.choice [Condition.condition, Condition.paid])
       foremost :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
@@ -1920,6 +1920,33 @@ enteringTwice =
         Grammar.both
           (Grammar.before (Reference.self <> " enters with ") (its laden))
           (Grammar.both (Grammar.before ". If " (Grammar.after (its (Grammar.choice [Condition.condition, Condition.paid])) ", it enters ")) again)
+
+-- | It was cast for its escape cost (CR 702.138b).
+escaped :: Condition.Type.Condition
+escaped = Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))
+
+-- | "~ enters with six +1/+1 counters on it. It escapes with twelve +1/+1 counters
+-- on it instead" (CR 702.138c).
+escaping :: Grammar [Replacement]
+escaping =
+  let gated c r = (arriving Filter.IsSource r) {PrintedReplacement.condition = Just c}
+      uncast = Comparing.compares (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape)) Comparison.Exactly 0
+      rewriting r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e -> Just (EntryR.rewrite e)
+        _ -> Nothing
+      its = Reference.speakingOf Target.selfSlot
+      make (a, b) = [gated uncast a, gated escaped b]
+   in Grammar.mentioning ". it escapes with " . Grammar.embed make (\rs -> case rs of [a, b] -> (,) <$> rewriting a <*> rewriting b; _ -> Nothing) $
+        Grammar.both (Grammar.before (Reference.self <> " enters with ") (its laden)) (Grammar.before ". It escapes with " (Grammar.after (its laden) " instead"))
+
+-- | "~ escapes with [an ability in quotation marks]" (CR 702.138c), which it has
+-- for as long as it is the permanent that escaped.
+fugitive :: Grammar [Modification] -> Grammar Statics
+fugitive quotation =
+  Grammar.partial
+    (fmap (\ks -> mempty {changes = [while (Affected.Matching Filter.IsSource) (Just escaped) ks]}) . NonEmpty.nonEmpty)
+    (\x -> case changes x of [a] | StaticAbility.condition a == Just escaped, x == mempty {changes = [while (Affected.Matching Filter.IsSource) (Just escaped) (StaticAbility.modifications a)]} -> Just (NonEmpty.toList (StaticAbility.modifications a)); _ -> Nothing)
+    (Grammar.before (Reference.self <> " escapes with ") quotation)
 
 -- | "~ enters tapped and doesn't untap during your untap step" (CR 502.3).
 stayingTapped :: Grammar (Replacement, Statics)
@@ -2287,9 +2314,9 @@ governing =
           Grammar.exactly ("you may look at cards exiled with " <> Reference.self) watching,
           Grammar.exactly "players have no maximum hand size" (binding PlayerRelation.AnyPlayer PlayerEffect.NoMaximumHandSize),
           Grammar.embed
-            (\(scope, e) -> (binding PlayerRelation.You e) {PlayerStaticAbility.scope = scope})
-            (\a -> Monad.guard (a {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You} == binding PlayerRelation.You (PlayerStaticAbility.effect a)) *> Just (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a))
-            (Grammar.both (Grammar.spelled handed) handSize),
+            (\((scope, e), c) -> (binding PlayerRelation.You e) {PlayerStaticAbility.scope = scope, PlayerStaticAbility.condition = c})
+            (\a -> Just ((PlayerStaticAbility.scope a, PlayerStaticAbility.effect a), PlayerStaticAbility.condition a))
+            (conditioned (Grammar.both (Grammar.spelled handed) handSize)),
           Pricing.governing,
           forbidden,
           shielded
@@ -2316,9 +2343,15 @@ jointly =
       whom = Grammar.before "you and " (Grammar.choice [subject Oracle.Filter.Plural, subject Oracle.Filter.Singular])
    in Grammar.partial make (\x -> Monad.mfilter ((== Just x) . make) (match x)) (conditioned (Grammar.both (Grammar.after whom " have ") Syntax.Keyword.shielding))
 
--- | "Your life total can't change", two rules.
+-- | "Your life total can't change" and the like, two rules.
 unchanging :: Grammar [PlayerStaticAbility.PlayerStaticAbility]
-unchanging = Grammar.embed (fmap (binding PlayerRelation.You)) (Just . fmap PlayerStaticAbility.effect) Forbidding.unchanging
+unchanging =
+  let twofold_ = [PlayerEffect.NoMaximumHandSize, PlayerEffect.Precluded GameOutcome.LoseForZeroLife]
+   in Grammar.embed (fmap (binding PlayerRelation.You)) (Just . fmap PlayerStaticAbility.effect) $
+        Grammar.choice
+          [ Forbidding.unchanging,
+            Grammar.exactly "you have no maximum hand size and don't lose the game for having 0 or less life" twofold_
+          ]
 
 -- | What holds always, or for as long as a condition does, said before or after.
 conditioned :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)

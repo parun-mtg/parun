@@ -46,6 +46,7 @@ codec countCodec abilityCodec =
             CopyException.LoseKeywords y -> Just y
             _ -> Nothing,
           Arm.nullary "GainThisAbility" CopyException.GainThisAbility,
+          Arm.nullary "LoseThisAbility" CopyException.LoseThisAbility,
           Arm.payload "CardTypes" cardTypes (uncurry CopyException.CardTypes) $ \x -> case x of
             CopyException.CardTypes mode y -> Just (mode, y)
             _ -> Nothing,
@@ -85,6 +86,7 @@ tagOf x = case x of
   CopyException.GainKeywords {} -> "GainKeywords"
   CopyException.LoseKeywords {} -> "LoseKeywords"
   CopyException.GainThisAbility {} -> "GainThisAbility"
+  CopyException.LoseThisAbility {} -> "LoseThisAbility"
   CopyException.CardTypes {} -> "CardTypes"
   CopyException.AddSubtypes {} -> "AddSubtypes"
   CopyException.AddSupertypes {} -> "AddSupertypes"

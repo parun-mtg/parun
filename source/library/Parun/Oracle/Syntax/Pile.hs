@@ -624,6 +624,41 @@ separated =
             Scope.rarely (unseen (Grammar.exactly ("separate them into a face-down pile and a face-up pile. an opponent chooses one of the piles" <> ending) (Reference.you, opponent)))
           ]
 
+-- | "Target opponent looks at the top three cards of your library and separates
+-- them into a face-down pile and a face-up pile. Put one pile into your hand and
+-- the other into your graveyard" (CR 700.3).
+scrutinized :: Grammar [Effect]
+scrutinized =
+  let make (slot, ref) =
+        [ Effect.LookAt LookAt.MkLookAt {LookAt.ref = ref, LookAt.slot = lookedSlot, LookAt.looker = PlayerRef.InSlot slot},
+          into Zone.Hand (ObjectRef.ChosenCardFromAmong (amongst lookedSlot (HowMany.UpTo Nothing) (Filter.And [])) {ChosenCardFromAmong.chooser = PlayerRef.InSlot slot, ChosenCardFromAmong.pileChooser = Just Reference.you, ChosenCardFromAmong.faceUpPile = True}),
+          into Zone.Graveyard (ObjectRef.InSlot lookedSlot)
+        ]
+      into zone ref = putting ref (zone, (TapState.Untapped, LibraryPlacement.defaultValue))
+      match es = case es of
+        Effect.LookAt l : _ | PlayerRef.InSlot slot <- LookAt.looker l -> Monad.mfilter ((== es) . make) (Just (slot, LookAt.ref l))
+        _ -> Nothing
+      library = Grammar.exactly "your library" Reference.you
+   in Grammar.mentioning " and separates them into a face-down pile and a face-up pile" . Reference.forgetting . Grammar.partial (Just . make) match $
+        Grammar.both (Grammar.after Reference.targetPlayer " looks at ") (Grammar.after (topCards library) " and separates them into a face-down pile and a face-up pile. put one pile into your hand and the other into your graveyard")
+
+-- | "Exile up to five target cards from your graveyard and separate them into two
+-- piles. An opponent chooses one of those piles. Put that pile into your hand and
+-- the other into your graveyard", of what was exiled last.
+regrouped :: Grammar [Effect]
+regrouped =
+  let make slot =
+        [ into Zone.Hand (ObjectRef.ChosenCardFromAmong (amongst slot (HowMany.UpTo Nothing) (Filter.And [])) {ChosenCardFromAmong.pileChooser = Just (PlayerRef.Relative PlayerRelation.Opponent)}),
+          into Zone.Graveyard (ObjectRef.InSlot slot)
+        ]
+      into zone ref = putting ref (zone, (TapState.Untapped, LibraryPlacement.defaultValue))
+      match es = case es of
+        [_, Effect.MoveToZone m] | ObjectRef.InSlot slot <- MoveToZone.ref m -> Monad.mfilter ((== es) . make) (Just slot)
+        _ -> Nothing
+      named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "separate them into two piles. an opponent chooses one of those piles. put that pile into your hand and the other into your graveyard" slot]) (Monad.mfilter snd (Scope.exiled s) >>= \(slot, _) -> Monad.guard (Maybe.isNothing (Scope.pile s)) *> Just slot))
+      g = Grammar.MkGrammar {Grammar.opens = Grammar.verbatim "separate them into two piles. ", Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
+   in Reference.forgetting (Grammar.partial (Just . make) match (Reference.noting (\slot s -> s {Scope.unread = Set.delete slot (Scope.unread s)}) g))
+
 -- | "Choose one of them. Until the end of your next turn, you may play that
 -- card", said of cards exiled.
 singled :: Grammar Effect
@@ -697,12 +732,7 @@ picked manner =
 -- picks to be put somewhere (CR 608.2d).
 conceded :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 conceded =
-  let who =
-        Grammar.choice
-          [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
-            Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) Reference.targetPlayer
-          ]
-      picks number = Grammar.partial (\(n, r) -> Monad.guard (numbered n == number) *> Just r) (\r -> case r of ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c, r); _ -> Nothing) chosen
+  let picks number = Grammar.partial (\(n, r) -> Monad.guard (numbered n == number) *> Just r) (\r -> case r of ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c, r); _ -> Nothing) chosen
       numbered n = if n == HowMany.one then Oracle.Filter.Singular else Oracle.Filter.Plural
       named number = case number of
         Oracle.Filter.Singular -> [Grammar.word "that card", Scope.rarely (Grammar.word "the chosen card")]
@@ -717,7 +747,7 @@ conceded =
         Grammar.partial
           (\((p, r), ()) -> fmap ((,) number) (by p r))
           (\(k, r) -> Monad.guard (k == number) *> ((\p own -> ((p, own), ())) <$> pickedBy r <*> by Reference.you r))
-          (Grammar.both (Grammar.both (Grammar.after who " chooses ") (picks number)) (Grammar.before ". put " (Grammar.choice (named number))))
+          (Grammar.both (Grammar.both (Grammar.after Reference.anOpponent " chooses ") (picks number)) (Grammar.before ". put " (Grammar.choice (named number))))
    in Grammar.choice (fmap of_ [Oracle.Filter.Singular, Oracle.Filter.Plural])
 
 -- | "Put one of them into your hand and the rest into your graveyard".
