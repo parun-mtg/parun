@@ -244,6 +244,7 @@ stated =
     Apiece.spared,
     Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
+    Turn.refighting,
     Grammar.only Dealing.severally,
     Grammar.only Dealing.mutual,
     Grammar.only Dealing.massed,

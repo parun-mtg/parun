@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Stated" Common.natural RolledNumber.Stated (\x -> case x of RolledNumber.Stated y -> Just y; _ -> Nothing),
-      Arm.nullary "Highest" RolledNumber.Highest
+      Arm.nullary "Highest" RolledNumber.Highest,
+      Arm.nullary "Unread" RolledNumber.Unread
     ]
 
 tagOf :: RolledNumber.RolledNumber -> String
 tagOf x = case x of
   RolledNumber.Stated {} -> "Stated"
   RolledNumber.Highest -> "Highest"
+  RolledNumber.Unread -> "Unread"

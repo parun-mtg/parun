@@ -113,6 +113,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.NameHasChosenLetter LetterPlace.InFirstWord)
       " {\"type\":\"NameHasChosenLetter\",\"value\":\"InFirstWord\"} "
+  Spec.it s "NameAlliterates" $ CommonSpec.assertCodec s codec Filter.NameAlliterates " {\"type\":\"NameAlliterates\"} "
   Spec.it s "NameContains carries its text" $
     CommonSpec.assertCodec
       s

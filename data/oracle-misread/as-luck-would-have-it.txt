@@ -1,0 +1,1 @@
+Its reminder text counts both rolls of a rerolled die, which is read apart from it.
