@@ -702,7 +702,7 @@ becameTarget event = case event of
 
 crewed :: GameEvent.GameEvent -> Bool
 crewed event = case event of
-  GameEvent.Crewed {} -> True
+  GameEvent.TappedForKeyword {} -> True
   GameEvent.BecameCrewed {} -> True
   _ -> False
 

@@ -1094,6 +1094,14 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty)
 
+  -- "It" is the card sought, in the hand, and not the one that died.
+  Spec.it s "puts a card sought as another dies onto the battlefield from wherever it is" $ do
+    let moves = do
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack "when ~ dies, seek a creature card and put it onto the battlefield.")
+          Effect.MoveToZone m <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+          pure (MoveToZone.zone m, MoveToZone.origin m)
+    Spec.assertEqWith s "sought, then put" moves [(Zone.Hand, Nothing), (Zone.Battlefield, Nothing)]
+
   -- The current wording is the first, and the card reference prints it.
   Spec.it s "returns no card from a library to a hand" $
     Foldable.for_

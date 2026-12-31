@@ -2,6 +2,7 @@
 
 module Parun.Codec.ConjureDestinationSpec where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ConjureDestination as ConjureDestination
@@ -10,7 +11,9 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.LibraryDepth as LibraryDepth
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 
@@ -81,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
     CommonSpec.assertCodec
       s
       ConjureDestination.codec
-      (ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry TapState.Tapped True Nothing))
+      (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.tapped = TapState.Tapped, ConjureEntry.attacking = True})
       " {\"type\":\"Battlefield\",\"value\":{\"tapped\":\"Tapped\",\"attacking\":true}} "
   -- Perforator Crocodile's "onto the battlefield attached to that creature" (CR
   -- 303.4i).
@@ -91,6 +94,13 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
       ConjureDestination.codec
       (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.attachedTo = Just (SlotName.MkSlotName (Text.pack "creature"))})
       " {\"type\":\"Battlefield\",\"value\":{\"attachedTo\":\"creature\"}} "
+  -- Volatile Orbit's "with eight charge counters on it" (CR 122.6a).
+  Spec.it s "Battlefield with counters" $
+    CommonSpec.assertCodec
+      s
+      ConjureDestination.codec
+      (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.counters = Map.singleton CounterKind.PlusOnePlusOne (Quantity.Literal 8)})
+      " {\"type\":\"Battlefield\",\"value\":{\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":8}}]}} "
   -- Decode-only, because it is the other spelling of the value above rather
   -- than a value of its own: Parun.JsonCodec.Arm.optionalPayload accepts a
   -- stated default and the encoder writes the bare tag back, which is what keeps

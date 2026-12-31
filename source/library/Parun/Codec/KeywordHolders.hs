@@ -14,6 +14,7 @@ codec =
     tagOf
     [ Arm.payload "InZone" Zone.codec KeywordHolders.InZone (\x -> case x of KeywordHolders.InZone y -> Just y; _ -> Nothing),
       Arm.nullary "EverExiledWithSource" KeywordHolders.EverExiledWithSource,
+      Arm.nullary "Bound" KeywordHolders.Bound,
       Arm.payload "RemovedFromDraft" CardName.codec KeywordHolders.RemovedFromDraft (\x -> case x of KeywordHolders.RemovedFromDraft y -> Just y; _ -> Nothing)
     ]
 
@@ -21,4 +22,5 @@ tagOf :: KeywordHolders.KeywordHolders -> String
 tagOf x = case x of
   KeywordHolders.InZone {} -> "InZone"
   KeywordHolders.EverExiledWithSource -> "EverExiledWithSource"
+  KeywordHolders.Bound -> "Bound"
   KeywordHolders.RemovedFromDraft {} -> "RemovedFromDraft"

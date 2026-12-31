@@ -8,6 +8,7 @@ import qualified Parun.Codec.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Codec.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Codec.LifeLossCause as LifeLossCause
 import qualified Parun.Codec.LimitedAct as LimitedAct
+import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -34,6 +35,7 @@ codec =
           Arm.payload "MoreThanEachTurn" limit (uncurry ForbiddenAct.MoreThanEachTurn) (\x -> case x of ForbiddenAct.MoreThanEachTurn y z -> Just (y, z); _ -> Nothing),
           Arm.payload "PayToCastOrActivate" payment (uncurry ForbiddenAct.PayToCastOrActivate) (\x -> case x of ForbiddenAct.PayToCastOrActivate y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
+          Arm.payload "RemovePlayerCounters" PlayerCounterKind.codec ForbiddenAct.RemovePlayerCounters (\x -> case x of ForbiddenAct.RemovePlayerCounters y -> Just y; _ -> Nothing),
           Arm.payload "BecomeDaytime" Daytime.codec ForbiddenAct.BecomeDaytime (\x -> case x of ForbiddenAct.BecomeDaytime y -> Just y; _ -> Nothing),
           Arm.nullary "CommitCrime" ForbiddenAct.CommitCrime,
           Arm.nullary "CastForAlternativeCost" ForbiddenAct.CastForAlternativeCost,
@@ -48,6 +50,7 @@ tagOf x = case x of
   ForbiddenAct.MoreThanEachTurn {} -> "MoreThanEachTurn"
   ForbiddenAct.PayToCastOrActivate {} -> "PayToCastOrActivate"
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"
+  ForbiddenAct.RemovePlayerCounters {} -> "RemovePlayerCounters"
   ForbiddenAct.BecomeDaytime {} -> "BecomeDaytime"
   ForbiddenAct.CommitCrime -> "CommitCrime"
   ForbiddenAct.CastForAlternativeCost -> "CastForAlternativeCost"

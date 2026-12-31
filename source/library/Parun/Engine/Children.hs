@@ -450,6 +450,7 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PayAny as PayAny
@@ -580,6 +581,7 @@ import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StatedFlip as StatedFlip
@@ -1830,14 +1832,19 @@ conjureCardsChildren c cards = case cards of
   ConjureCards.Reference from -> fmap ConjureCards.Reference (fromReferenceChildren c from)
 
 -- | Where a conjure puts its card: the host it enters attached to (CR 303.4i),
--- by the slot visit.
+-- by the slot visit, and the counters it enters with (CR 122.6a).
 conjureDestinationChildren :: (Applicative f) => EffectChildren card ability f -> ConjureDestination.ConjureDestination -> f ConjureDestination.ConjureDestination
 conjureDestinationChildren c destination = case destination of
   ConjureDestination.Hand -> pure destination
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
   ConjureDestination.Exile _ -> pure destination
-  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
+  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
+    ConjureDestination.Battlefield
+      <$> ( ConjureEntry.MkConjureEntry tapped attacking
+              <$> traverse (onSlot c) host
+              <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
+          )
 
 -- | A copy's original: the object it is read off, a name, a card the effect
 -- defines, or a reference pick (CR 707.2).
@@ -2151,7 +2158,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> fmap TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger <$> actingChildren c exploiter <*> triggerFilter c exploited)
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c (HistoryRead.PairedActs PairedAction.Crew) frequency)
-    CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger family crewer) -> fmap (TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.MkCrewerTrigger family) (actingChildren c crewer)
+    CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger paid crewer crewed) -> TriggerCondition.Crews . CrewRole.Crewer <$> (CrewerTrigger.MkCrewerTrigger paid <$> actingChildren c crewer <*> triggerFilter c crewed)
     CrewRole.Enlister enlisted -> fmap (TriggerCondition.Crews . CrewRole.Enlister) (triggerFilter c enlisted)
   TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
   TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) -> fmap (\renamed -> TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch renamed relation)) $ case watched of
@@ -2464,7 +2471,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.ReadAhead -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
   Keyword.BedtimeStory -> pure keyword_
   Keyword.Ravenous -> pure keyword_
-  Keyword.Squad cost -> fmap Keyword.Squad (keywordCost c cost)
+  Keyword.Squad (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Squad (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
   Keyword.Prototype _prototype -> pure keyword_
   Keyword.ForMirrodin -> pure keyword_
   Keyword.Toxic _natural -> pure keyword_
@@ -2475,7 +2482,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Plot cost -> fmap Keyword.Plot (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_
   Keyword.Spree -> pure keyword_
-  Keyword.Offspring cost -> fmap Keyword.Offspring (keywordCost c cost)
+  Keyword.Offspring (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Offspring (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
   Keyword.Gift (Gift.TappedFish subtype) -> fmap (Keyword.Gift . Gift.TappedFish) (keywordSubtype c subtype)
   Keyword.Gift (Gift.Octopus subtype) -> fmap (Keyword.Gift . Gift.Octopus) (keywordSubtype c subtype)
   Keyword.Gift Gift.Card -> pure keyword_
@@ -2852,6 +2859,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
+    ForbiddenAct.RemovePlayerCounters _ -> pure effect
     ForbiddenAct.BecomeDaytime _ -> pure effect
     ForbiddenAct.CommitCrime -> pure effect
     ForbiddenAct.CastForAlternativeCost -> pure effect
@@ -3587,6 +3595,8 @@ data FaceChildren card f = MkFaceChildren
     faceDeckRule :: DeckRule.DeckRule -> f DeckRule.DeckRule,
     -- | A printed exile before the game (CR 607.2n), whole.
     facePregameExile :: PregameExile.PregameExile -> f PregameExile.PregameExile,
+    -- | A starting hand size (CR 103.5), whole.
+    faceStartingHandSize :: StartingHandSize.StartingHandSize -> f StartingHandSize.StartingHandSize,
     -- | A keyword (CR 702), whole. Keywords a visitor maps together merge, their counts summed.
     faceKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A colour of the color indicator (CR 204), whole.
@@ -3674,6 +3684,7 @@ faceLeaves =
       faceToughness = pure,
       faceDeckRule = pure,
       facePregameExile = pure,
+      faceStartingHandSize = pure,
       faceKeyword = pure,
       faceColor = pure,
       faceCharacteristicPT = pure,
@@ -3729,7 +3740,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure canBeYourCommander
     <*> pure claimsStartingPlayer
     <*> pure additionalHand
-    <*> pure startingHandSize
+    <*> traverse (faceStartingHandSize c) startingHandSize
     <*> pure anteOnly
     <*> pure circlesTwo
     <*> pure deckLimit

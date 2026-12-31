@@ -8,4 +8,6 @@ data EquipTarget
     Creature
   | -- | CR 702.6e: target planeswalker you control, as though it were a creature.
     Planeswalker
+  | -- | CR 702.6a / 702.6e: target creature or planeswalker you control (Luxior and Shadowspear).
+    CreatureOrPlaneswalker
   deriving (Bounded, Enum, Eq, Ord, Show)

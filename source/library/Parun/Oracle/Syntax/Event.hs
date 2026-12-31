@@ -70,6 +70,7 @@ import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -354,13 +355,15 @@ becoming =
           -- "That creature" is the one enlisted.
           Befalling.about [Trigger.tappedPermanent] . Subject.shaped [] (TriggerCondition.Crews . CrewRole.Enlister) $
             Grammar.before (Reference.self <> " enlists ") (Grammar.admitting (const (/= creature)) (Cost.articled Noun.Permanent)),
+          -- CR 702.184a. "That creature" is the one tapped for it.
+          Subject.shaped [] (\f -> TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.by TapKeyword.Station (ActingPermanent.Matching f)) {CrewerTrigger.crewed = Filter.IsSource})) (Grammar.after (Befalling.describing [Trigger.tappedPermanent] Subject.one) (" stations " <> Reference.self)),
           eitherZone,
           solely,
           landed,
           copied,
           Befalling.befalling (Subject.nothing (Grammar.exactly "you and/or at least one permanent you control becomes the target of a spell or ability an opponent controls" (allTogether (targeted PlayerRelation.Opponent (Set.fromList [minBound .. maxBound]) (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Subject.yours)))))),
           Subject.nothing (Grammar.exactly "a player or permanent becomes the target of an ability you control" (targeted PlayerRelation.You (Set.fromList [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility]) (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching (Filter.And []))))),
-          ridden $ own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.self) [KeywordFamily.Saddle, KeywordFamily.Crew])),
+          ridden $ own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.self) [TapKeyword.Saddle, TapKeyword.Crew])),
           doing "fights" PermanentAction.Fight,
           doing "mutates" PermanentAction.Mutate,
           doing "phases in" PermanentAction.PhaseIn,
@@ -410,5 +413,10 @@ countering =
           several ("one or more ", " counters are removed from ") (removed Nothing) Nothing,
           several ("the last ", " counter is removed from ") (removed Nothing) (Just 0),
           several ("you remove the last ", " counter from ") (removed (Just PlayerRelation.You)) (Just 0),
+          Befalling.amounting $
+            Subject.shaped
+              []
+              (\f -> change WhichCounters.OfAnyKind (removed Nothing) (CounterHolder.Permanent f Nothing) CounterGrouping.EachPermanent Nothing)
+              (Grammar.before "one or more counters are removed from " (Befalling.describing [Target.becameSlot] Subject.one)),
           Befalling.amounting (Subject.nothing (Grammar.exactly "you put one or more counters on a permanent or player" (change WhichCounters.OfAnyKind (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.And []) (Just PlayerRelation.AnyPlayer)) CounterGrouping.EachPermanent Nothing)))
         ]

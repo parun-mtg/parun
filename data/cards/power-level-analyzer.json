@@ -1,0 +1,226 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Power Level Analyzer",
+      "oracleText": "As Power Level Analyzer enters the battlefield, you and target opponent each secretly choose a number between 1 and 10, then reveal. Power Level Analyzer enters with a number of +1/+1 counters equal to the distance between the two numbers. If both players chose the same number, put seven +1/+1 counters on Power Level Analyzer instead.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "RunEffects",
+                "value": [
+                  {
+                    "type": "ChoosePlayer",
+                    "value": {
+                      "scope": {
+                        "type": "Opponent"
+                      },
+                      "slot": "foe"
+                    }
+                  },
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "chooser": {
+                        "type": "EachPlayer",
+                        "value": {
+                          "players": {
+                            "type": "Together",
+                            "value": [
+                              {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "foe"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "quality": {
+                        "type": "Number",
+                        "value": {
+                          "least": 1,
+                          "most": 10
+                        }
+                      },
+                      "secret": true
+                    }
+                  },
+                  {
+                    "type": "BindPlayers",
+                    "value": {
+                      "players": {
+                        "type": "Together",
+                        "value": [
+                          {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "foe"
+                          }
+                        ]
+                      },
+                      "slot": "choosers"
+                    }
+                  },
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Greatest",
+                                "value": {
+                                  "type": "ChosenNumber",
+                                  "value": {
+                                    "player": {
+                                      "type": "Candidate"
+                                    }
+                                  }
+                                }
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverPlayers",
+                                "value": {
+                                  "type": "EachInSlot",
+                                  "value": "choosers"
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Greatest",
+                                "value": {
+                                  "type": "Negate",
+                                  "value": {
+                                    "type": "ChosenNumber",
+                                    "value": {
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverPlayers",
+                                "value": {
+                                  "type": "EachInSlot",
+                                  "value": "choosers"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "slot": "distance"
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "PlusOnePlusOne"
+                      },
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "InSlot",
+                            "value": "distance"
+                          },
+                          "right": {
+                            "type": "Times",
+                            "value": {
+                              "factor": {
+                                "type": "Literal",
+                                "value": 7
+                              },
+                              "quantity": {
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "InSlot",
+                                        "value": "distance"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 0
+      },
+      "typeLine": {
+        "subtypes": [
+          "Construct"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

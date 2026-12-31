@@ -265,6 +265,7 @@ stated =
     Grammar.only Static.unlimited,
     Changing.licid,
     Changing.assembled,
+    Perpetual.sharing,
     Return.unveiled,
     Doing.housed (Pile.instruction Pile.Told),
     Doing.housed (Pile.instruction Pile.Allowed)
@@ -818,7 +819,7 @@ clauses =
               Grammar.partial
                 (\(cs, ds) -> Monad.guard (not (parted cs ds)) *> Just (cs <> ds))
                 (\cs -> Monad.guard (Foldable.length cs >= size u) *> Monad.mfilter (not . uncurry parted) (Just (splitAt (size u) cs)))
-                (Grammar.sharing (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
+                (Grammar.choice [Grammar.sharing (sealed u) (more (place + Int.toNaturalSaturating (size u)) u), exclaimed (sealed u)])
       more place u =
         Grammar.choice
           [ Grammar.exactly "." [],
@@ -835,6 +836,16 @@ clauses =
               else Scope.rarely (next (Reference.apart ", then ") (Grammar.ahead "you may " (from place (Just u) False)))
           ]
       next joint rest = Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both joint rest)
+      -- "Seek a card with start your engines!", ended by the keyword's own mark.
+      exclaimed :: Grammar [Clause.Clause Card.Card Ability] -> Grammar ([Clause.Clause Card.Card Ability], [Clause.Clause Card.Card Ability])
+      exclaimed g =
+        let mark = Text.pack "!"
+            ended t rest = Text.isSuffixOf mark (Text.dropEnd (Text.length rest) t)
+         in Grammar.MkGrammar
+              { Grammar.opens = Grammar.opens g,
+                Grammar.parse = \s t -> Monad.guard (Text.isInfixOf mark t) *> fmap (\(cs, after, rest) -> ((cs, []), after, rest)) (Monad.mfilter (\(_, _, rest) -> ended t rest) (Grammar.parse g s t)),
+                Grammar.render = \s (cs, ds) -> Monad.guard (Foldable.null ds && Foldable.any (Text.isInfixOf mark) (Scope.wanted s)) *> filter (Text.isSuffixOf mark . fst) (Grammar.render g s cs)
+              }
    in Dealing.shielding (Dealing.harming (from 0 Nothing False))
 
 -- | A payload (CR 700.2): instructions, or a choice among modes.

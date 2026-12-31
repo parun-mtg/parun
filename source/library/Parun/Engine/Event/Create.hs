@@ -83,8 +83,8 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Do not split the body out: a second top-level name would be a public door
 -- past the departed-player check.
-conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-conjureOntoBattlefield settle controller card copied count tapped attached = do
+conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+conjureOntoBattlefield settle controller card copied count tapped entering attached = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
     then pure Seq.empty
@@ -94,7 +94,10 @@ conjureOntoBattlefield settle controller card copied count tapped attached = do
       Foldable.for_ copied (\snapshot -> Foldable.traverse_ (\x -> Mint.markDuplicate x snapshot) ids)
       seated <- seatSpecified controller attached ids
       if seated
-        then Seq.fromList <$> enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) [ids]
+        then do
+          -- CR 122.6a: pending until the entry loop, as createTokens' are.
+          Foldable.traverse_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) ids
+          Seq.fromList <$> enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) [ids]
         else Seq.empty <$ State.put gs
 
 -- CR 305.1 / 400.11b: play the land a stand-in names (`offerOutside`), its card

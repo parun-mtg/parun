@@ -137,6 +137,7 @@ printedOnly =
       Subtype.Shrimp, -- Auspicious Aquarium's list
       Subtype.StainedGlass, -- Sagrada Familiar's token
       Subtype.Svega, -- Svega, the Unconventional
+      Subtype.Tree, -- Maître Tree
       Subtype.Ulamogs, -- Processing Plant
       Subtype.Windmill, -- Windmill Slam's token
       Subtype.You, -- Liliana's Undead Minion

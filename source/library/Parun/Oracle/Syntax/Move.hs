@@ -167,7 +167,7 @@ move =
           to Zone.Exile (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "exile " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) Reference.that)) " from your graveyard"),
           -- "Whenever a creature card is put into your graveyard from your library, put
           -- it onto the battlefield."
-          to Zone.Battlefield (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "put " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) (Reference.pronoun "it"))) " onto the battlefield"),
+          to Zone.Battlefield (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "put " (Reference.inSlot (Grammar.admitting (\s slot -> slot == Target.becameSlot && Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) (Reference.pronoun "it"))) " onto the battlefield"),
           -- The cards just discarded.
           to Zone.Hand (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "return " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) (Reference.pronouns "those cards"))) " from your graveyard to your hand"),
           -- The card just discarded, or the one sacrificed became.

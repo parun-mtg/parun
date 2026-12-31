@@ -17,5 +17,7 @@ spec s = Spec.describe s "Parun.Codec.KeywordHolders" $ do
     CommonSpec.assertCodec s KeywordHolders.codec (KeywordHolders.InZone Zone.Graveyard) " {\"type\":\"InZone\",\"value\":\"Graveyard\"} "
   Spec.it s "EverExiledWithSource" $
     CommonSpec.assertCodec s KeywordHolders.codec KeywordHolders.EverExiledWithSource " {\"type\":\"EverExiledWithSource\"} "
+  Spec.it s "Bound" $
+    CommonSpec.assertCodec s KeywordHolders.codec KeywordHolders.Bound " {\"type\":\"Bound\"} "
   Spec.it s "RemovedFromDraft" $
     CommonSpec.assertCodec s KeywordHolders.codec (KeywordHolders.RemovedFromDraft (CardName.MkCardName (Text.pack "Animus of Predation"))) " {\"type\":\"RemovedFromDraft\",\"value\":\"Animus of Predation\"} "

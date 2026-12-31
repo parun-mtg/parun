@@ -325,9 +325,15 @@ twiceOf bound arrange unarrange g =
                 (Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot s) comparison (Quantity.InSlot t)), [Effect.BindAmount (BindAmount.MkBindAmount k u)]) | s == slot, t == againstSlot, u == againstSlot -> Just (a, (Condition.Type.Compares (Compares.MkCompares q comparison k), b))
                 _ -> Nothing
         _ -> Nothing
+      -- Mana added changes no answer, and a mana ability's yield is offered with
+      -- no slot bound (CR 605.3a).
+      steady (a, (c, b)) = Condition.settled c || Foldable.all adds (Sentence.effects a <> Sentence.effects b)
+      adds e = case e of
+        Effect.AddMana _ -> True
+        _ -> False
    in if bound
-        then Grammar.partial bind unbind (Grammar.admitting (const (\(_, (c, _)) -> not (Condition.settled c) && Maybe.isJust (Condition.opposite c))) g)
-        else known {Grammar.parse = Grammar.parse (Grammar.partial (Just . fmap under . arrange) (const Nothing) (Grammar.admitting (\scope (_, (c, _)) -> Scope.lax scope || Condition.settled c) (Grammar.admitting (const (Maybe.isJust . Condition.opposite . fst . snd)) g)))}
+        then Grammar.partial bind unbind (Grammar.admitting (const (\x@(_, (c, _)) -> not (steady x) && Maybe.isJust (Condition.opposite c))) g)
+        else known {Grammar.parse = Grammar.parse (Grammar.partial (Just . fmap under . arrange) (const Nothing) (Grammar.admitting (\scope x -> Scope.lax scope || steady x) (Grammar.admitting (const (Maybe.isJust . Condition.opposite . fst . snd)) g)))}
 
 -- | The condition of the part done where the one given fails.
 contrary :: Condition.Type.Condition -> Condition.Type.Condition
