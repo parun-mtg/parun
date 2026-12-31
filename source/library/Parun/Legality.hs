@@ -306,6 +306,7 @@ copiesAtMost pile restricted limit counted deck =
             Nothing -> limit
             Just (DeckLimit.UpTo most) -> Just most
             Just DeckLimit.AnyNumber -> Nothing
+            Just DeckLimit.NotInStartingDeck -> limit
    in let tallies =
             Map.fromListWith
               (\(_, new) (card, old) -> (card, old + new))
@@ -315,11 +316,19 @@ copiesAtMost pile restricted limit counted deck =
                   Monad.guard (not (basicLand card))
                   pure (Face.name (Card.combined card), (card, count))
               )
-       in do
-            (written, (card, count)) <- Map.toList tallies
-            Just most <- [limitOf card]
-            Monad.guard (count > most)
-            pure (Violation.TooManyCopies pile written count most)
+       in ( do
+              (written, (card, count)) <- Map.toList tallies
+              Just most <- [limitOf card]
+              Monad.guard (count > most)
+              pure (Violation.TooManyCopies pile written count most)
+          )
+            <> ( do
+                   -- The deck alone, whatever `counted` adds (CR 103.2a).
+                   (printing, count) <- Map.toList (Deck.cards deck)
+                   let face = Card.combined (Printing.card printing)
+                   Monad.guard (Face.deckLimit face == Just DeckLimit.NotInStartingDeck)
+                   pure (Violation.TooManyCopies pile (Face.name face) count 0)
+               )
 
 -- CR 100.4a: a maximum sideboard size.
 sideboardAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]

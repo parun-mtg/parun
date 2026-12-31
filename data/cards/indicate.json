@@ -1,0 +1,32 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 0
+        }
+      ],
+      "name": "Indicate",
+      "oracleText": "Target permanent.",
+      "spell": {
+        "modes": [
+          {
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "Permanents"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -514,6 +514,24 @@ commanded g =
             Nothing -> filter (not . asks . fst) (Grammar.render g s es)
         }
 
+-- | "You gain half X life and draw half X cards. Round down each time" (CR
+-- 107.1a).
+rounding :: Grammar [Effect] -> Grammar [Effect]
+rounding g =
+  let ways = [(". round up each time", Rounding.Up), (". round down each time", Rounding.Down)]
+      halves e = Const.getConst (SharedAmount.amounts (\q -> Const.Const (case q of Quantity.Arithmetic (Arithmetic.Quotient x) | Quotient.divisor x == Quantity.Literal 2 -> [Quotient.rounding x]; _ -> [])) e)
+      within r s = s {Scope.rounding = Just r}
+      left s = fmap (\after -> after {Scope.rounding = Scope.rounding s})
+      said (literal, r) =
+        let whole = Grammar.after g literal
+         in Grammar.mentioning
+              literal
+              whole
+                { Grammar.parse = \s t -> fmap (\(es, after, rest) -> (es, after {Scope.rounding = Scope.rounding s}, rest)) (Grammar.parse whole (within r s) t),
+                  Grammar.render = \s es -> let found = Foldable.concatMap halves es in Monad.guard (Foldable.length found > 1 && Foldable.all (== r) found) *> fmap (left s) (Grammar.render whole (within r s) es)
+                }
+   in Grammar.choice (fmap said ways)
+
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
 -- would be one of them, and "that opponent" each in turn.

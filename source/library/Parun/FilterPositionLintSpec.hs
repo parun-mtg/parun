@@ -777,7 +777,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
-  Filter.Type.NameHasLetter {} -> False
+  Filter.Type.NameContains {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -4357,7 +4357,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Archangel of Strife", 2), ("Beckoning Will-o'-Wisp", 1), ("Bitter Feud", 2), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Crown of Doom", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
+    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Creepy Crawler", 1), ("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4583,6 +4583,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
         ("Robe of Stars", 1), -- "equipped creature phases out", an Effect.PhaseOut's ObjectRef
         ("Loose in the Park", 1), -- the ObjectRef of what becomes a copy
+        ("Luxior, Ignited", 2), -- "equipped creature gets ... and gains", each grant's ObjectRef
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)

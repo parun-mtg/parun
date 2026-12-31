@@ -229,6 +229,15 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     found <- violations s registry RuleFamily.Constructed [("Relentless Rats", 40), ("Mountain", 20)] [("Relentless Rats", 15)]
     Spec.assertEqWith s "violations" found []
 
+  Spec.it s "Can't Quite Recall can't be in a starting deck, but can be in a sideboard" $ do
+    let recall = CardName.MkCardName (Text.pack "Can't Quite Recall")
+    aside <- violations s registry RuleFamily.Constructed [("Island", 60)] [("Can't Quite Recall", 4)]
+    Spec.assertEqWith s "in the sideboard" aside []
+    found <- violations s registry RuleFamily.Constructed [("Can't Quite Recall", 1), ("Island", 59)] []
+    Spec.assertEqWith s "in the deck" found [Violation.TooManyCopies Nothing recall 1 0]
+    limited <- violations s registry RuleFamily.Limited [("Can't Quite Recall", 1), ("Island", 39)] []
+    Spec.assertEqWith s "in a limited deck" limited [Violation.TooManyCopies Nothing recall 1 0]
+
   -- Nazgûl's ruling of 2023-06-16: in limited play the rest stay in the
   -- sideboard (CR 100.4b), so the deck alone is counted.
   Spec.it s "CR 100.2b: a limited deck can have nine Nazgul but not ten" $ do

@@ -77,15 +77,22 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
     CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal 1))
+      (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient Nothing (Quantity.Literal 1))
       " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1}}} "
   -- Cover of Winter's one ceiling over every recipient of a source's damage.
   Spec.it s "PreventUpTo AcrossRecipients" $
     CommonSpec.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Literal 1))
+      (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients Nothing (Quantity.Literal 1))
       " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1},\"span\":\"AcrossRecipients\"}} "
+  -- Tornellan Protector's one random ceiling over every source's damage.
+  Spec.it s "PreventUpTo drawn AcrossSources" $
+    CommonSpec.assertCodec
+      s
+      (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DamageRewrite.PreventUpTo CeilingSpan.AcrossSources (Just 1) (Quantity.Literal 3))
+      " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":3},\"drawnFrom\":1,\"span\":\"AcrossSources\"}} "
   -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's half, rounded up.
   Spec.it s "PreventHalf" $
     CommonSpec.assertCodec

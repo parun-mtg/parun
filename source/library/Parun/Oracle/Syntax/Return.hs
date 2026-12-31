@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
@@ -793,3 +794,19 @@ putting r =
         -- Permanents that player controls.
         ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []
+
+-- | "Put those cards onto the battlefield under your control. They're black Zombies
+-- in addition to their other colors and types and they gain decayed", which they
+-- are and have as they enter (CR 611.2e).
+arrayed :: Grammar Effect -> Grammar Effect
+arrayed g =
+  let make (e, ((hues, kind), k)) = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues), Modification.CreatureSubtype ChangeMode.InAddition kind, Modification.GainKeyword k]}}
+        _ -> e
+      match e = case e of
+        Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind, Modification.GainKeyword k] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((Set.toList hues, kind), k))
+        _ -> Nothing
+      color = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (Oracle.Filter.pluralOf w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      worn = Grammar.both (Grammar.both (Grammar.after (Grammar.listed "and" color) " ") (Grammar.after kinds " in addition to their other colors and types and they gain ")) Syntax.Keyword.keyword
+   in Grammar.choice [Grammar.mentioning " in addition to their other colors and types" (Grammar.embed make match (Grammar.both g (Grammar.before ". they're " worn))), g]
