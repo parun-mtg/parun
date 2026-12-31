@@ -19,6 +19,8 @@ import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Actor as Actor
+import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
@@ -35,10 +37,12 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
@@ -66,8 +70,12 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
@@ -127,6 +135,15 @@ entries =
                 }
         },
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
+    entry "as you cast spells from your hand this turn, they gain cascade" $
+      Instructed
+        [ Effect.AffectPlayers
+            AffectPlayers.MkAffectPlayers
+              { AffectPlayers.duration = Duration.UntilEndOfTurn,
+                AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
+                AffectPlayers.effect = PlayerEffect.SpellsYouCast (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)]) [Keyword.Cascade]
+              }
+        ],
     entry "counter all abilities your opponents control" $
       Instructed [Effect.Counter Counter.MkCounter {Counter.ref = ObjectRef.EachAbility (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)), Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}],
     -- CR 702.122c.
@@ -147,13 +164,18 @@ entries =
         ],
     entry "one or more other cards are put into exile from anywhere" . Happens $
       TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.Not Filter.IsSource]), PutIntoZoneTrigger.batching = Batching.OneOrMore},
+    entry "put four time counters on each of those cards that has suspend" $
+      Instructed [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 4, PutCounters.ref = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Target.becameSlot, EachCardFromAmong.filter = Filter.HasKeywordFamily KeywordFamily.Suspend}, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}],
     entry "that blocked or was blocked this turn" . Described $
       Filter.Or
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    -- CR 106.3.
+    entry "that mana from a Treasure was spent to cast" (Described (Filter.TagWasSpent (ProductionTag.Subtype Subtype.Treasure))),
     -- CR 500.9.
     entry "that player gets an additional upkeep step after this step" (Instructed [Effect.AddStep (Phase.Beginning BeginningStep.Upkeep)]),
+    entry "that's an artifact or that has mana value 3 or less" (Described (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 3))])),
     entry "the number of turns you have begun" (Amount (Quantity.TurnsBegun TurnKind.AnyTurn you)),
     entry "they attacked you and/or a planeswalker you control" . Asked . Condition.Compares $
       let attacked kind = Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked (Just kind) (Just PlayerRelation.You) Nothing)
@@ -161,6 +183,8 @@ entries =
             (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.InSlot Trigger.attackingPlayer)) (Filter.Or (fmap attacked [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Aggregation.Members))
             Comparison.AtLeast
             (Quantity.Literal 1),
+    -- CR 310.9e, with "each opponent" before it.
+    entry "they protect" (Described (Filter.HeldBy Holder.Protector (ControllerRelation.Related PlayerRelation.Opponent))),
     -- CR 202.3.
     entry "with equal or lesser mana value than that spell" (Described (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.OfBound (BoundMeasure.MkBoundMeasure Trigger.castSpell Measure.ManaValue))))),
     -- CR 208.1, CR 202.3.

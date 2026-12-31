@@ -29,6 +29,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Cycling as Cycling
@@ -47,6 +48,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -344,8 +346,25 @@ quoted =
    in Grammar.choice
         [ Grammar.after (Grammar.choice [Grammar.admitting (const upkeep) keyword, banding]) ".",
           -- One with more than mana to pay ends in a period anyway.
-          keyword {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
+          (Grammar.partial (Just . othersAnyway) (const Nothing) keyword) {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
         ]
+
+-- | Escape's "other cards" are other than the card cast with it, which has left
+-- the graveyard: nothing more is asked of them (CR 601.2a, CR 702.138a).
+othersAnyway :: Keyword.Type.Keyword -> Keyword.Type.Keyword
+othersAnyway k =
+  let freed c = case c of
+        CostComponent.MoveCardsFromGraveyard m -> CostComponent.MoveCardsFromGraveyard m {MoveCardsFromGraveyard.whichCards = Noun.conjunction (List.delete (Filter.Not Filter.IsSource) (Noun.conjuncts (MoveCardsFromGraveyard.whichCards m)))}
+        _ -> c
+   in case k of
+        Keyword.Type.Escape c -> Keyword.Type.Escape c {Cost.Type.components = fmap freed (Cost.Type.components c)}
+        _ -> k
+
+-- | Several of them, with their period: "cascade, cascade." (CR 702.85c).
+quotedTogether :: Grammar [Keyword.Type.Keyword]
+quotedTogether =
+  let plural ks = Monad.guard (Foldable.length ks > 1) *> Just ks
+   in Scope.rarely (Grammar.after (Grammar.partial plural plural (Grammar.separated (Grammar.word ", ") keyword)) ".")
 
 -- | "Bands with other legendary creatures" (CR 702.22b).
 banding :: Grammar Keyword.Type.Keyword

@@ -422,17 +422,23 @@ ordinalSpell =
   let numbered :: Grammar Natural.Natural
       numbered = Grammar.partial (Just . Integer.toNaturalSaturating) (Just . toInteger) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))
       during = TurnScope.PlayersTurn . PlayerRef.Relative
+      -- "The first spell you cast from exile each turn".
+      afar =
+        Grammar.partial
+          (\((fs, from), when_) -> Just (Noun.conjunction (fs <> from), when_))
+          (\(f, when_) -> let (from, fs) = List.partition (\g -> Foldable.elem g (Foldable.concat origins)) (Noun.conjuncts f) in Monad.guard (not (Foldable.null from)) *> Just ((fs, from), when_))
+          (Grammar.both (Grammar.both (Noun.phrase Noun.Spell Oracle.Filter.Singular) (Grammar.before " you cast" origin)) (Grammar.exactly " each turn" (PlayerRelation.You, during PlayerRelation.AnyPlayer)))
       when =
         Grammar.choice
           [ Grammar.exactly " you cast each turn" (PlayerRelation.You, during PlayerRelation.AnyPlayer),
             Grammar.exactly " you cast during each of your turns" (PlayerRelation.You, during PlayerRelation.You),
             Grammar.exactly " each opponent casts each turn" (PlayerRelation.Opponent, during PlayerRelation.AnyPlayer)
           ]
-      make (((n, f), (who, whose)), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts, nth = Just TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = whose, TurnOrdinal.ordinal = n}}
-      match p = fmap (\o -> (((TurnOrdinal.ordinal o, matching p), (payer p, TurnOrdinal.scope o)), targets p)) (nth p)
+      make ((n, (f, (who, whose))), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts, nth = Just TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = whose, TurnOrdinal.ordinal = n}}
+      match p = fmap (\o -> ((TurnOrdinal.ordinal o, (matching p, (payer p, TurnOrdinal.scope o))), targets p)) (nth p)
       -- One spell targets, several target.
       targeted = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " that targets " targetable)]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.before "the " (Grammar.after numbered " ")) (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))) when) targeted)
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.before "the " (Grammar.after numbered " ")) (Grammar.choice [casting Oracle.Filter.Singular when, afar])) targeted)
 
 targeting :: Grammar (Maybe Noun.Conjunct)
 targeting = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " that target " targetable)]

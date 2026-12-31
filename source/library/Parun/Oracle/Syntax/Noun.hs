@@ -478,7 +478,7 @@ eitherOf number =
       fighting :: Grammar.Grammar s Conjunct
       fighting = Grammar.exactly "attacking or blocking" (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
    in Grammar.choice $ case number of
-        Oracle.Filter.Singular -> [several (Grammar.listed "or" (articled word)), Scope.rarely (articled (several (Grammar.listed "or" word))), fighting]
+        Oracle.Filter.Singular -> [several (Grammar.listed "or" (articled word)), Scope.rarely (articled (several (Grammar.listedBy ["or", "and/or"] word))), fighting]
         Oracle.Filter.Plural -> [several (Grammar.listed "and/or" word), Scope.rarely (several (Grammar.listed "or" word)), fighting]
 
 -- | The nouns, of which only the last is plural: "Goblin creatures", "artifacts
@@ -574,6 +574,8 @@ isQualifier f = case f of
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.HasKeywordFamily _ -> True
+  Filter.Not (Filter.HasKeywordFamily _) -> True
+  Filter.TagWasSpent _ -> True
   Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f
   Filter.Measures _ -> True
   Filter.HeldByBound Holder.Controller _ -> True
@@ -652,6 +654,7 @@ qualifiers kind number =
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " keywordFamily,
+          Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@(Filter.HasKeywordFamily _) -> Just g; _ -> Nothing) keywordFamily),
           -- CR 702.29e.
           Grammar.exactly " with a cycling ability" (Filter.HasKeywordFamily KeywordFamily.Cycling),
           Grammar.before " with " measured,

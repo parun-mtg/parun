@@ -795,8 +795,8 @@ targetCardIn graveyards together place number =
       arrived = Grammar.embed (\(t, f) -> t {TargetSlot.filter = fmap Noun.conjunction (Noun.arriving (foldMap Noun.conjuncts (TargetSlot.filter t)) f)}) (\t -> fmap (\(fs, f) -> (t {TargetSlot.filter = if Foldable.null fs then Nothing else Just (Noun.conjunction fs)}, f)) (Noun.arrived (foldMap Noun.conjuncts (TargetSlot.filter t))))
       pooling = single . Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []]
       -- "Target artifact card in your graveyard with lesser mana value".
-      later g = Grammar.partial (\(fs, qs) -> if Foldable.null qs then Nothing else Just (fs <> qs)) (Just . List.partition (not . Noun.isQualifier)) (Grammar.both (Grammar.after g place) (Noun.qualifiers Noun.Card number))
-      described g = Grammar.choice [arrived (Grammar.both (Grammar.after (capped (pooling g)) place) (Noun.putThere number)), Grammar.admitting (const (const (place == " in your graveyard"))) (Scope.rarely (pooling (later g)))]
+      later is g = Grammar.partial (\(fs, qs) -> if Foldable.null qs then Nothing else Just (fs <> qs)) (Just . List.partition (not . is)) (Grammar.both (Grammar.after g place) (Noun.qualifiers Noun.Card number))
+      described g = Grammar.choice [arrived (Grammar.both (Grammar.after (capped (pooling g)) place) (Noun.putThere number)), Grammar.admitting (const (const (place == " in your graveyard"))) (Scope.rarely (Grammar.choice [pooling (later Noun.isQualifier g), pooling (later (\f -> Noun.isQualifier f || Oracle.Filter.isDisjunction f) g) {Grammar.parse = \_ t -> Attempt.at t []}]))]
    in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just (slot, graveyards == ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (otherwise_ True phrase))
 
 -- | A target card exiled by another ability of the source, " exiled with ~"
