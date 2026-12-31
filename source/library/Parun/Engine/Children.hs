@@ -1822,7 +1822,7 @@ namedCopySourceChildren c names = case names of
 
 -- | CR 108.1: a reference pick's filter and the bound it reads.
 fromReferenceChildren :: (Applicative f) => EffectChildren card ability f -> FromReference.FromReference -> f FromReference.FromReference
-fromReferenceChildren c (FromReference.MkFromReference predicate amount) = FromReference.MkFromReference <$> onFilter c predicate <*> traverse (onQuantity c) amount
+fromReferenceChildren c (FromReference.MkFromReference predicate amount set) = FromReference.MkFromReference <$> onFilter c predicate <*> traverse (onQuantity c) amount <*> pure set
 
 -- | A stack copy's targets: CR 707.10d's candidates, where a ref names them.
 copyTargetsChildren :: (Applicative f) => EffectChildren card ability f -> CopyTargets.CopyTargets -> f CopyTargets.CopyTargets
