@@ -34,6 +34,7 @@ import qualified Parun.Engine.Game as Game.Engine
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.EqSpec as EqSpec
 import qualified Parun.GameSpec as GameSpec
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
@@ -76,6 +77,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
+import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
@@ -105,6 +107,20 @@ import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Seating as Seating
 import qualified Parun.Web.Spectator as Spectator
 import qualified Parun.Web.Table as Table
+
+-- That a game some prompts of which are asked again (Command.rewinding) holds
+-- on only to those it may ask again: whether to keep each is settled as it is
+-- answered, not as a seat leaves.
+keepingSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
+keepingSpec s = Spec.describe s "RemoteSeat" $ do
+  Spec.it s "settles at each prompt whether a fold keeps it" $ do
+    let folded :: Either () Char
+        folded = Program.foldProgramResuming (const EqSpec.unread) const Left (maybe (Left ()) Right) (Program.prompt (Just 'a'))
+    evaluated <- EqSpec.reaches folded
+    Spec.assertBool s evaluated "the key"
+  Spec.it s "settles at each prompt the concession questions before it" $ do
+    evaluated <- EqSpec.reaches (Command.concessionRun (Asked.MkAsked [] () (Prompt.Concede S.alice)) ([], EqSpec.unread))
+    Spec.assertBool s evaluated "whether the run was over"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "RemoteSeat" $ do

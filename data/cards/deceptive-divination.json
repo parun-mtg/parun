@@ -1,0 +1,134 @@
+{
+  "faces": [
+    {
+      "name": "Deceptive Divination",
+      "oracleText": "Change the text of each sorcery spell and sorcery card not on the stack by replacing \"sorcery\" with \"instant.\"\nWhenever chaos ensues, choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Sorcery"
+                },
+                {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Stack"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsAbility"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsCard"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsInZone",
+                            "value": "Stack"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "ChangeWord",
+              "value": {
+                "from": {
+                  "type": "Sorcery"
+                },
+                "to": {
+                  "type": "Instant"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "ChaosEnsues"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "Top",
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "owner": {
+                            "type": "Candidate"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "EachInSlot",
+                            "value": "players"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "players": {
+                    "count": {
+                      "type": "Printed",
+                      "value": {
+                        "least": 2,
+                        "most": 2
+                      }
+                    },
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "SecretLair"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

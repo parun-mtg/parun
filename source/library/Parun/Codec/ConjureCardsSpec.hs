@@ -40,5 +40,5 @@ spec s = Spec.describe s "Parun.Codec.ConjureCards" $ do
     CommonSpec.assertCodec
       s
       codec
-      (ConjureCards.Reference (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing))
+      (ConjureCards.Reference (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
       " {\"type\":\"Reference\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "

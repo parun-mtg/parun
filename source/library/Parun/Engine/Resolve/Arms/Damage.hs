@@ -140,6 +140,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OpenSearch as OpenSearch
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
@@ -1634,7 +1635,7 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
     State.modify' (Common.storeOn acquisition target sides (foldMap (\(_, _, results) -> results) rolled))
 
 -- CR 706.2b's reroll or a coin's reflip, asked for by an ability activated
--- inside a roll or flip window, through Scratch.rethrowRequested. The throw is
+-- inside a roll or flip window, through Scratch.throwing. The throw is
 -- made again once the ability is done (throwSettled's `rethrowOne`,
 -- Parun.Engine.Event.Flip.flipSettled), the die's as the activating player's
 -- CR 706.1 roll.
@@ -1646,31 +1647,47 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 -- nothing happens.
 --
 -- A Die creature whose own reroll is being thrown (Scratch.rerolling) is not
--- offered: rerolling it IS rethrowing that throw (CR 706.2b), the answer
--- Nothing gives when it is the throw in its window, and a further reroll of it
--- would be overwritten by the result its throw keeps
--- (cr-706-2b-goblin-bookie-inside-a-die-creature-s-reroll-rerolls-that-throw)
+-- offered over that throw: rerolling it IS rethrowing it (CR 706.2b), the
+-- answer Nothing gives
+-- (cr-706-2b-goblin-bookie-inside-a-die-creature-s-reroll-rerolls-that-throw).
+-- Over a throw nested in its window it is, and its throw is the one asked for
+-- (docs/decisions/when-a-die-creatures-outer-reroll-is-thrown-again.md).
 --
--- Not implemented: choosing a Die creature whose reroll is thrown further out
--- than the current throw, to reroll that throw once the inner one is done; it
--- is not offered (#8628).
+-- Not implemented: choosing a die or coin thrown further out that is no Die
+-- creature's (#16595).
+--
+-- Not implemented: choosing a Die creature while a modifier of its reroll is
+-- being paid for, when Scratch.throwing doesn't hold it (#16596).
 rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
-  let dice = filter (\x -> Set.notMember x (Scratch.rerolling (GameState.scratch gs))) (Game.diceOnBattlefield gs)
-  if Maybe.isJust (Scratch.throwing (GameState.scratch gs))
+  let scratch = GameState.scratch gs
+      furtherOut = Set.fromList (Maybe.mapMaybe OpenThrow.die (drop 1 (Scratch.throwing scratch)))
+      dice = filter (\x -> Set.notMember x (Scratch.rerolling scratch) || Set.member x furtherOut) (Game.diceOnBattlefield gs)
+      -- The innermost open throw `wanted` admits is thrown again.
+      asking wanted =
+        let asked open = case open of
+              [] -> []
+              throw : outer
+                | wanted throw -> throw {OpenThrow.askedBy = OpenThrow.askedBy throw <> [controller]} : outer
+                | otherwise -> throw : asked outer
+         in State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.throwing = asked (Scratch.throwing (GameState.scratch g))}})
+  if Foldable.null (Scratch.throwing scratch)
     then do
-      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
-      case picked of
-        Nothing -> State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.rethrowRequested = True}})
-        Just oid -> rerollShownDie throwDice runSubgame controller oid
-    else do
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who resolving offered Seq.empty Nothing) controller dice
       Foldable.for_ picked (rerollShownDie throwDice runSubgame controller)
+    else do
+      picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
+      case picked of
+        Nothing -> asking (const True)
+        Just oid
+          | Set.member oid furtherOut -> asking ((== Just oid) . OpenThrow.die)
+          | otherwise -> rerollShownDie throwDice runSubgame controller oid
 
 -- | Reroll the die permanent `oid` is, as `roller`'s CR 706.1 roll, through
 -- throwDice so CR 706.2's modifiers and CR 614.1a's replacements reach it. The
--- throw runs with `oid` in Scratch.rerolling, restored on the way out.
+-- throw is made for `oid`, held in Scratch.rerolling and restored on the way
+-- out, which is how Common.withThrowing knows it for that die's own.
 --
 -- Recorded with its final result, as an original roll: it modifies no roll
 -- under way.
@@ -1681,7 +1698,7 @@ rerollShownDie throwDice runSubgame roller oid = do
     let setRerolling held g = g {GameState.scratch = (GameState.scratch g) {Scratch.rerolling = held}}
         before = Scratch.rerolling (GameState.scratch gs)
     State.modify' (setRerolling (Set.insert oid before))
-    (results, throwers, rolled) <- throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0)
+    (results, throwers, rolled) <- Throwing.throwingFor (Just (Recipient.ToObject oid)) (throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0))
     State.modify' (setRerolling before)
     Monad.unless (Foldable.null rolled) (Common.recordRoll roller (ShownDie.sides shown) throwers rolled)
     Foldable.for_ (Maybe.listToMaybe results) $ \result ->

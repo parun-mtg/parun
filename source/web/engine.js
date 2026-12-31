@@ -232,6 +232,14 @@ async function fetchAll() {
 }
 fetchAll();
 
+// A page's memory grows to the heap's peak and never shrinks, and iOS ends a
+// page that takes too much. GHC's collector by default lets the heap
+// double before it collects all of it, then copies what lives beside it:
+// compacted in place once a third larger, it peaks at about half that. The
+// runtime reads its options here, as -with-rtsopts does nothing with
+// -no-hs-main.
+const collecting = ["parun", "+RTS", "-c", "-F1.3", "-RTS"];
+
 // The page's own query, naming its screen (Parun.Web.Route), goes in as
 // parun_query, the auto-pass level the page kept (page.js) as parun_level,
 // your name the page kept as parun_name, and a host's code from a link to
@@ -239,7 +247,7 @@ fetchAll();
 // file, which script/build-web.sh names by its hash, is the build another
 // page must share to play with this one (Parun.Web.Link).
 const passed = ["level", "name", "query", "offer"].filter((key) => query.has(key)).map((key) => `parun_${key}=${query.get(key)}`);
-const wasi = new WASI([], [`parun_build=${engineFile.slice(2)}`, ...passed], [
+const wasi = new WASI(collecting, [`parun_build=${engineFile.slice(2)}`, ...passed], [
   new OpenFile(new File([])),
   ConsoleStdout.lineBuffered((line) => console.log(line)),
   ConsoleStdout.lineBuffered((line) => console.warn(line)),

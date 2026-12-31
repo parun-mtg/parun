@@ -92,6 +92,7 @@ import qualified Parun.ExpirySpec
 import qualified Parun.Extra.BuilderSpec
 import qualified Parun.Extra.ConcurrentSpec
 import qualified Parun.Extra.EncodingSpec
+import qualified Parun.Extra.EqSpec
 import qualified Parun.Extra.ExceptionSpec
 import qualified Parun.Extra.IntSpec
 import qualified Parun.Extra.IntegerSpec
@@ -420,6 +421,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Extra.BuilderSpec.spec s
   Parun.Extra.ConcurrentSpec.spec s
   Parun.Extra.EncodingSpec.spec s
+  Parun.Extra.EqSpec.spec s
   Parun.Extra.ExceptionSpec.spec s
   Parun.Extra.IntegerSpec.spec s
   Parun.Extra.IntSpec.spec s
@@ -533,10 +535,12 @@ spec s dataRoot reference cards corpus = do
   Parun.SagaSpec.spec s registry
   Parun.ProtocolSpec.spec s registry
   Parun.RemoteSeatSpec.spec s registry
+  Parun.RemoteSeatSpec.keepingSpec s
   Parun.BotSpec.spec s registry
   Parun.PlaySpec.spec s registry
   Parun.PlaySpec.gameSpec s registry
   Parun.RecordSpec.spec s registry
+  Parun.RecordSpec.recordingSpec s
   Parun.MatchSpec.spec s registry
   Parun.MetaSpec.spec s registry
   Parun.DecksSpec.spec s dataRoot registry checkerNamed
@@ -626,6 +630,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Web.NavigateSpec.spec s
   Parun.Web.ScenarioSpec.spec s
   Parun.Web.SeatSpec.spec s
+  Parun.Web.SeatSpec.readingSpec s
   Parun.Web.WireSpec.spec s
   Parun.WebCardSpec.spec s registry
   -- One scan of the scenarios for both the specs that replay one of each kind.

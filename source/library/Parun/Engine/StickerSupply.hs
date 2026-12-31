@@ -7,6 +7,7 @@
 module Parun.Engine.StickerSupply where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -69,14 +70,27 @@ ticketCost ref gs = case Game.stickerContent ref gs of
   Just StickerContent.Art -> 0
   Nothing -> 0
 
+-- | The stickers of these kinds on these objects.
+placedOn :: [ObjectId.ObjectId] -> Set.Set StickerKind.StickerKind -> GameState.GameState -> [StickerRef.StickerRef]
+placedOn oids kinds gs =
+  ListUtils.nubOrd
+    ( do
+        obj <- Maybe.mapMaybe (\oid -> Game.lookupObject oid gs) oids
+        p <- Foldable.toList (Object.stickers obj)
+        let ref = StickerPlacement.sticker p
+        Monad.guard (Set.member (StickerRef.kind ref) kinds)
+        pure ref
+    )
+
 -- | CR 123.3 / 123.3c: the stickers `pid` may put on `oid`: `available`, less
 -- each whose ticket cost is above `cap` and, unless the placement is free,
--- above the ticket counters of `oid`'s owner.
-offered :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> GameState.GameState -> [StickerRef.StickerRef]
-offered pid oid kinds cap free gs =
+-- above the ticket counters of `oid`'s owner. CR 123.3d: given `from`, those on
+-- its other objects instead, whose costs are not paid again.
+offered :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Maybe [ObjectId.ObjectId] -> GameState.GameState -> [StickerRef.StickerRef]
+offered pid oid kinds cap free from gs =
   let owner = fmap Object.owner (Game.lookupObject oid gs)
       tickets = maybe 0 (Map.findWithDefault 0 PlayerCounterKind.Ticket . Player.counters) (owner >>= \o -> Map.lookup o (GameState.players gs))
       fits ref =
         let cost = ticketCost ref gs
-         in maybe True (cost <=) cap && (free || cost <= tickets)
-   in filter fits (available pid kinds gs)
+         in maybe True (cost <=) cap && (free || Maybe.isJust from || cost <= tickets)
+   in filter fits (maybe (available pid kinds gs) (\oids -> placedOn (filter (/= oid) oids) kinds gs) from)

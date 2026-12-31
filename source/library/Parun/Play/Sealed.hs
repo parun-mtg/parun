@@ -55,13 +55,13 @@ unbegun registry noted held = Limited.render registry (Deck.fromCards Map.empty)
 -- | CR 905.2b: what a drafter noted.
 type Notes = Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
 
--- | The deck a bot builds from these packs of a set, or its picks, with the
--- notes of its draft, if any.
-built :: (Monad m) => Registry.Registry m -> Booster.Type.Booster -> Notes -> [[PrintingIdentity.PrintingIdentity]] -> m (Either InvalidCorpus.InvalidCorpus Text.Text)
-built registry booster noted packs = do
+-- | The deck a bot builds from these packs, or its picks, with the notes of its
+-- draft, if any.
+built :: (Monad m) => Registry.Registry m -> Notes -> [[PrintingIdentity.PrintingIdentity]] -> m (Either InvalidCorpus.InvalidCorpus Text.Text)
+built registry noted packs = do
   pool <- Limited.pool registry (Foldable.concat packs)
   plenty <- Limited.basics registry
-  pure ((\(held, _) lands -> Limited.render registry (Limited.build (Limited.rarityIn booster) lands held) {Deck.draftNotes = Tournament.notesListed noted}) <$> pool <*> plenty)
+  pure ((\(held, _) lands -> Limited.render registry (Limited.build (Limited.rarityIn registry) lands held) {Deck.draftNotes = Tournament.notesListed noted}) <$> pool <*> plenty)
 
 -- | The cards the event keeps that the registry has none of.
 missing :: (Monad m) => Registry.Registry m -> Tournament.Tournament -> m (Either InvalidCorpus.InvalidCorpus [PrintingIdentity.PrintingIdentity])

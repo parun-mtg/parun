@@ -8,8 +8,8 @@
 # A file holds the set's name and release date; each layout, a number of
 # cards from each sheet, by its weight; each sheet's printings by their
 # weights, by set code and collector number, and whether its colours are
-# balanced; and each printing's rarity. Foil sheets are not told apart. A
-# "fixed" sheet is drawn whole, as its layouts already say (FRA's pairs).
+# balanced. $table has each printing's rarity. Foil sheets are not told apart.
+# A "fixed" sheet is drawn whole, as its layouts already say (FRA's pairs).
 # Named as data/decks/sets is (Parun.Decks.setCode).
 
 # Left out: Commander Draft (CR 903.13).
@@ -20,7 +20,7 @@ def lines($indent): if length == 0 then "{}" else "{\n" + (to_entries | map("\($
 # Pairs of a printing and what is said of it, by set code and then number.
 def printed: group_by(.at[0]) | map({key: .[0].at[0], value: (sort_by(.at[1]) | map({key: .at[1], value}) | from_entries)}) | from_entries;
 $table[0].printings as $known
-| (reduce .data[].cards[] as $card ({}; .[$card.uuid] = {at: [$card.setCode, $card.number], rarity: $card.rarity})) as $by
+| (reduce .data[].cards[] as $card ({}; .[$card.uuid] = {at: [$card.setCode, $card.number]})) as $by
 | .data[]
 | .code as $code
 | (.booster // {} | .play // .draft) as $booster
@@ -33,6 +33,5 @@ $table[0].printings as $known
   "  \"name\": \(.name | tojson),",
   "  \"releaseDate\": \(.releaseDate | tojson),",
   "  \"layouts\": [\n" + ($booster.boosters | map("    \({weight, contents} | tojson)") | join(",\n")) + "\n  ],",
-  "  \"sheets\": {\n" + ($booster.sheets | to_entries | map("    \(.key | tojson): {\"balanced\": \(.value.balanceColors // false), \"cards\": " + ($cards[.key] | printed | lines("    ")) + "}") | join(",\n")) + "\n  },",
-  "  \"rarities\": " + ($every | map({at, value: .rarity}) | unique | printed | lines("  ")),
+  "  \"sheets\": {\n" + ($booster.sheets | to_entries | map("    \(.key | tojson): {\"balanced\": \(.value.balanceColors // false), \"cards\": " + ($cards[.key] | printed | lines("    ")) + "}") | join(",\n")) + "\n  }",
   "}"

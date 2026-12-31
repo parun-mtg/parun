@@ -71,8 +71,11 @@ to agents as written. What it doesn't say:
 - Check a web client change in a browser on a `script/build-web.sh` build,
   playing on from a scenario's board: `?scenario=NAME&at=N&branch=`. Pick
   "Yourself" for the other seat to see both sides.
-  That build is also the only one that compiles `source/libraries/browser`:
-  a native `cabal build` passes over its errors.
+  While working, `script/dev-web.sh` serves the client and refreshes the page
+  as its source changes, the game kept; the final check is still on a
+  `script/build-web.sh` build.
+  Only those two compile `source/libraries/browser`: a native `cabal build`
+  passes over its errors.
   Anything added to the turn bar is checked at a phone's width with the menu
   open too: Concede must stay in reach.
 

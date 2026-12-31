@@ -27,6 +27,7 @@ import qualified Parun.CompanionSpec as CompanionSpec
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.EqSpec as EqSpec
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Play.Command as Command
@@ -42,6 +43,7 @@ import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Existence as Existence
@@ -59,6 +61,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Program as Program
+import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
@@ -74,6 +77,17 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Replay
+
+-- That a recording, held for the whole game, holds on to no game an entry was
+-- made in: each is read as it comes.
+recordingSpec :: (Stack.HasCallStack) => Spec.Spec IO n -> n ()
+recordingSpec s = Spec.describe s "Record" $ do
+  Spec.it s "reads the game an entry is made in before keeping it" $ do
+    let gs = Setup.gameWith GameSettings.plain (S.alice :| [S.bob])
+        unread = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.phase = EqSpec.unread}}
+        kept = Observer.after (Record.recording labels (const (Right ()))) (Asked.MkAsked [] unread (Prompt.Concede S.alice)) Concession.Concedes :: Either () ()
+    evaluated <- EqSpec.reaches kept
+    Spec.assertBool s evaluated "the step"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s known = Spec.describe s "Record" $ do

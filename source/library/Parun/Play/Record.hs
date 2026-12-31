@@ -16,6 +16,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Extra.Eq as Eq
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
@@ -48,12 +49,13 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.When as When
 
 -- | Hands each answer's entry to `sink` as it is taken, so a game cut short
--- keeps every entry up to the cut.
+-- keeps every entry up to the cut, each evaluated first, so that none holds on
+-- to the game it was made in.
 recording :: (Applicative m) => Map.Map PlayerId.PlayerId Label.Label -> (Timed.Timed -> m ()) -> Observer.Observer m
 recording seats sink =
   Observer.MkObserver
     { Observer.before = \_ -> pure (),
-      Observer.after = \asked answer -> maybe (pure ()) sink (entryFor seats asked answer)
+      Observer.after = \asked answer -> maybe (pure ()) (\entry -> let made = Eq.whole entry in seq made (sink made)) (entryFor seats asked answer)
     }
 
 -- | An answer as the entry that replays it: an Answer move at the moment of

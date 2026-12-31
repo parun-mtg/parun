@@ -672,16 +672,17 @@ ante settle resolution (Ante.MkAnte player ref mSlot) = do
     arrivals <- Event.changeZonesTogether settle (fmap (\target -> (target, Zone.Ante)) targets)
     Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap Foldable.toList arrivals)
 
--- CR 123.3: each placer puts a sticker of an allowed kind on each named object.
+-- CR 123.3: each placer puts a sticker of an allowed kind on each named object,
+-- moved off one of `from`'s where it names any (CR 123.3d).
 -- Placing nothing writes nothing, so happenedBetween reads it as not having
 -- happened.
 putSticker :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutSticker.PutSticker -> Game.Type.Game ()
-putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free bound optional) = do
+putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free bound optional from) = do
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   placers <- State.gets (\gs -> Slots.playerRefPlayers resolution gs player)
   Foldable.for_ placers $ \placer -> Foldable.for_ (ListUtils.nubOrd named) $ \oid -> do
     gs <- State.get
-    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free
+    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
     Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
 -- CR 701.24a: randomize the named libraries, APNAP (CR 608.2f) and once per

@@ -417,7 +417,8 @@ conjure settle resolution chosen payload =
             -- reference's cards the filter admits, ONCE, off the pre-effect
             -- board like the count. Filtered, not trusted: an answer outside
             -- the names takes the head, and a card the filter does not admit is
-            -- not conjured.
+            -- not conjured. The set is the interpreter's word alone
+            -- (Prompt.ReferenceCards).
             referenceAmount from = FromReference.amount from >>= Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring
             pickReference predicate amount names = do
               found <- pickName names >>= Event.admittedReferenceCard predicate amount
@@ -426,7 +427,7 @@ conjure settle resolution chosen payload =
             referencePickers from count = do
               let amount = referenceAmount from
                   predicate = FromReference.filter from
-              names <- Game.ask (Prompt.ReferenceCards predicate amount)
+              names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
               pure $ case NonEmpty.nonEmpty (ListUtils.nubOrd names) of
                 Nothing -> []
                 Just offered -> replicate count (pickReference predicate amount offered)

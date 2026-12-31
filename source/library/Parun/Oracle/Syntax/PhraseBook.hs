@@ -132,6 +132,9 @@ data Meaning
     Happens TriggerCondition.TriggerCondition
   | -- | An instruction.
     Instructed [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+  | -- | The set a card of the reference is picked from, by its code
+    -- (Parun.Types.FromReference).
+    FromSet Text.Text
   deriving (Eq, Ord, Show)
 
 data Entry = MkEntry
@@ -237,6 +240,7 @@ entries =
     entry "crewed by ~ this turn" (Described (Filter.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Source))),
     -- CR 608.2i.
     entry "dealt damage this turn by a Spider you controlled" (Described (Past.damaged Nothing (Just (Filter.And [Filter.HasSubtype Subtype.Spider, Filter.IsInZone Zone.Battlefield, yours])) False)),
+    entry "from the Lorwyn Eclipsed expansion" (FromSet (Text.pack "ECL")),
     entry "it was the second spell you cast this turn" . Asked . Condition.Compares $
       Compares.MkCompares
         (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = you, CastFrom.from = Nothing, CastFrom.ordinal = Just 2})
@@ -362,6 +366,9 @@ loop ref each inTurn body = Effect.ForEach ForEach.MkForEach {ForEach.ref = ref,
 -- | What is known once the words have been read.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar.Grammar Scope.Scope a -> Grammar.Grammar Scope.Scope a
 noting after_ g = g {Grammar.parse = \s t -> fmap (\(a, s1, rest) -> (a, after_ a s1, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap (after_ a)) (Grammar.render g s a)}
+
+sets :: Grammar.Grammar Scope.Scope Text.Text
+sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.
