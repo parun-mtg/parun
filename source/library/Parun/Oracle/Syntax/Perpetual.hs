@@ -10,7 +10,9 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -26,16 +28,26 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Boon as Boon
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
@@ -51,16 +63,22 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -216,6 +234,31 @@ prismatic =
             SpendManaAsThough.manaCost = False
           }
     ]
+
+-- | "Double team", the trigger Arena's reminder text words: "When this creature
+-- attacks, conjure a duplicate into your hand, then both of them perpetually lose
+-- double team." It is in no rulebook, so it is an ability cards name and not a
+-- 'Parun.Types.Keyword.Keyword'. A token's never triggers
+-- (docs/decisions/whether-a-token-with-double-team-conjures-a-duplicate.md).
+doubleTeam :: TriggeredAbility.TriggeredAbility Card.Card Changing.Ability
+doubleTeam =
+  let name = AbilityName.MkAbilityName (Text.pack "doubleTeam")
+      slot = SlotName.MkSlotName (Text.pack "duplicate")
+      attacks = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.Not Filter.IsToken]})
+      conjuring =
+        Effect.Conjure
+          Conjure.MkConjure
+            { Conjure.quantity = Conjure.defaultQuantity,
+              Conjure.cards = ConjureCards.Duplicate (ObjectRef.InSlot Target.selfSlot),
+              Conjure.selection = Conjure.defaultSelection,
+              Conjure.drafted = False,
+              Conjure.destination = ConjureDestination.Hand,
+              Conjure.slot = Just slot,
+              Conjure.conjurer = Reference.you
+            }
+      losing = fmap (\x -> modify (ObjectRef.InSlot x) (Modification.LoseNamedAbility name)) [Target.selfSlot, slot]
+      does = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (Sentence.clause Optionality.Mandatory Nothing (conjuring : losing)), Mode.targetSlots = Map.empty}]
+   in (Quotation.triggering attacks does) {TriggeredAbility.name = Just name}
 
 -- | "Choose a creature card in your hand", or in your hand or graveyard, which
 -- its holder looks at with no one else, so that the words after may speak of it.

@@ -37992,6 +37992,7 @@
       "233": {"card":"Catti-brie of Mithral Hall","rarity":"rare"},
       "86": {"card":"Celestial Unicorn"},
       "149": {"card":"Chain Devil"},
+      "21": {"card":"Champions of Tyr","rarity":"mythic"},
       "255": {"card":"Chardalyn Dragon","rarity":"uncommon"},
       "112": {"card":"Charmed Sleep"},
       "202": {"card":"Choose Your Weapon","rarity":"uncommon"},
@@ -38031,8 +38032,11 @@
       "308": {"card":"Forest"},
       "257": {"card":"Fraying Line","rarity":"rare"},
       "119": {"card":"Gale's Redirection","rarity":"rare"},
+      "53": {"card":"Genasi Rabble-Rouser"},
       "155": {"card":"Ghost Lantern // Bind Spirit","rarity":"uncommon"},
+      "54": {"card":"Giant Fire Beetles"},
       "212": {"card":"Gnoll Hunter"},
+      "55": {"card":"Gnoll Hunting Party","rarity":"uncommon"},
       "120": {"card":"Goggles of Night","rarity":"uncommon"},
       "234": {"card":"Gorion, Wise Mentor","rarity":"rare"},
       "156": {"card":"Gray Slaad // Entropic Decay"},
@@ -38074,7 +38078,9 @@
       "94": {"card":"Lae'zel's Acrobatics","rarity":"rare"},
       "259": {"card":"Lantern of Revealing"},
       "127": {"card":"Lapis Orb of Dragonkind","rarity":"uncommon"},
+      "73": {"card":"Liara of the Flaming Fist","rarity":"uncommon"},
       "926": {"card":"Lightning Bolt","rarity":"rare"},
+      "35": {"card":"Lizardfolk Librarians"},
       "240": {"card":"Lozhan, Dragons' Legacy","rarity":"uncommon"},
       "216": {"card":"Lurking Roper","rarity":"uncommon"},
       "163": {"card":"Manticore"},
@@ -38087,6 +38093,7 @@
       "904": {"card":"Moat Piranhas"},
       "96": {"card":"Monk of the Open Hand","rarity":"uncommon"},
       "217": {"card":"Monster Manual // Zoological Study","rarity":"rare"},
+      "24": {"card":"Moradin's Disciples","rarity":"uncommon"},
       "301": {"card":"Mountain"},
       "302": {"card":"Mountain"},
       "303": {"card":"Mountain"},
@@ -38123,6 +38130,7 @@
       "909": {"card":"Pursued Whale","rarity":"rare"},
       "248": {"card":"Raggadragga, Goreguts Boss","rarity":"rare"},
       "100": {"card":"Rally Maneuver","rarity":"uncommon"},
+      "26": {"card":"Ranger Squadron"},
       "249": {"card":"Raphael, Fiendish Savior","rarity":"rare"},
       "129": {"card":"Ray of Frost","rarity":"uncommon"},
       "187": {"card":"Reckless Barbarian"},
@@ -38141,6 +38149,7 @@
       "168": {"card":"Sigil of Myrkul","rarity":"uncommon"},
       "913": {"card":"Sigiled Starfish","rarity":"uncommon"},
       "169": {"card":"Skullport Merchant","rarity":"uncommon"},
+      "28": {"card":"Soldiers of the Watch"},
       "133": {"card":"Soulknife Spy"},
       "265": {"card":"Spiked Pit Trap"},
       "914": {"card":"Spined Megalodon"},
@@ -38157,20 +38166,25 @@
       "300": {"card":"Swamp"},
       "190": {"card":"Swashbuckler Extraordinaire","rarity":"uncommon"},
       "134": {"card":"Sword Coast Serpent // Capsizing Wave","rarity":"uncommon"},
+      "30": {"card":"Sworn to the Legion","rarity":"mythic"},
       "224": {"card":"Sylvan Shepherd"},
       "171": {"card":"Thieves' Tools"},
       "250": {"card":"Thrakkus the Butcher","rarity":"uncommon"},
+      "61": {"card":"Tiefling Outcasts","rarity":"rare"},
       "225": {"card":"Traverse the Outlands","rarity":"rare"},
       "251": {"card":"Trelasarra, Moon Dancer","rarity":"uncommon"},
       "191": {"card":"Two-Handed Axe // Sweeping Cleave","rarity":"uncommon"},
       "135": {"card":"Tymora's Invoker"},
+      "76": {"card":"Ulder Ravengard, Marshal","rarity":"rare"},
       "226": {"card":"Undercellar Myconid"},
       "227": {"card":"Underdark Basilisk"},
+      "62": {"card":"Unexpected Allies"},
       "192": {"card":"Unexpected Windfall"},
       "193": {"card":"Valor Singer"},
       "172": {"card":"Vampire Spawn"},
       "916": {"card":"Voracious Greatshark","rarity":"rare"},
       "173": {"card":"Wand of Orcus","rarity":"rare"},
+      "64": {"card":"Warriors of Tiamat"},
       "228": {"card":"Wild Shape","rarity":"uncommon"},
       "194": {"card":"Wrathful Red Dragon","rarity":"rare"},
       "136": {"card":"You Come to a River"},
@@ -111187,11 +111201,13 @@
       "24": {"card":"Rusko, Clockmaker","rarity":"rare"}
     },
     "YDFT": {
+      "18": {"card":"Great Fang Chroniclers","rarity":"uncommon"},
       "22": {"card":"Highway Reaver","rarity":"rare"},
       "14": {"card":"Kari Zev, Crew of Two","rarity":"mythic"},
       "31": {"card":"Muraganda Petroglyphs","rarity":"rare"},
       "23": {"card":"Ornate Imitations","rarity":"mythic"},
       "16": {"card":"Smog Smasher","rarity":"rare"},
+      "10": {"card":"Terrors of the Track","rarity":"rare"},
       "27": {"card":"Tsagan, Raider Warlord","rarity":"rare"}
     },
     "YDMU": {
@@ -111207,6 +111223,7 @@
       "34": {"card":"Timetwister","rarity":"mythic"}
     },
     "YDSK": {
+      "20": {"card":"Enduring Friendship","rarity":"rare"},
       "21": {"card":"Fear of Change","rarity":"uncommon"},
       "24": {"card":"Mangled Soulrager","rarity":"mythic"},
       "26": {"card":"Polterheist","rarity":"rare"}
@@ -111246,6 +111263,7 @@
     "YLCI": {
       "14": {"card":"Caldera Breaker","rarity":"mythic"},
       "25": {"card":"Merfolk Tunnel-Guide","rarity":"uncommon"},
+      "30": {"card":"Tan Jolom, the Worldwalker","rarity":"rare"},
       "31": {"card":"Thieving Magpie","rarity":"uncommon"}
     },
     "YMID": {
@@ -111304,7 +111322,9 @@
       "11": {"card":"Ursine Guide // Ranger's Merit","rarity":"mythic"}
     },
     "YTDM": {
+      "15": {"card":"Amber-Plate Ainok","rarity":"uncommon"},
       "7": {"card":"Draconic Fealty","rarity":"uncommon"},
+      "10": {"card":"Dragonblood Twins","rarity":"uncommon"},
       "1": {"card":"Lam, Storm Crane Elder","rarity":"mythic"},
       "2": {"card":"Thunderbond Vanguard","rarity":"rare"}
     },
@@ -111314,6 +111334,7 @@
       "30": {"card":"Loch Larent","rarity":"uncommon"},
       "11": {"card":"Overcooked","rarity":"mythic"},
       "26": {"card":"Stormkeld Curator // Giant Secrets","rarity":"mythic"},
+      "27": {"card":"Syr Joshua and Syr Saxon","rarity":"rare"},
       "8": {"card":"Underbridge Warlock","rarity":"mythic"}
     },
     "ZEN": {

@@ -113,9 +113,6 @@ data Shell = MkShell
     -- | How much the page answers for the player (Parun.Web.Stops), as
     -- the last game left it.
     level :: IORef.IORef Stops.Stops,
-    -- | The build the page runs, which a page it links to must share
-    -- (Parun.Web.Link).
-    build :: Text.Text,
     -- | The games finished in this browser, newest first (Parun.Web.History).
     finished :: IORef.IORef [History.Game],
     -- | How each bot plays by its slot, as the lobby last left it: its
@@ -213,7 +210,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount built <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -242,7 +239,7 @@ opening shell = do
     (_, Route.MkReplay Route.MkWatching source at) -> pure (Navigate.MkToReplay source at)
     _
       | Text.null kept -> pure (Navigate.nextOf route)
-      | otherwise -> case Link.unsaved (build shell) kept of
+      | otherwise -> case Link.unsaved (Browser.build (page shell)) kept of
           Left problem -> forgetting ("The game kept does not read: " <> Text.unpack problem)
           Right game
             | Web.Tournament.stale running game -> forgetting "The game kept is over: its event has counted it."
@@ -445,7 +442,7 @@ lobby shell initial said pending =
         Just (i, _) -> case Text.unpack (Browser.kind heard') of
           "offer" -> pure (Lobby.linked i (\invite -> invite {Lobby.link = Just (Browser.said heard')}) current)
           "open" -> pure (Lobby.linked i (\invite -> invite {Lobby.connected = True, Lobby.inviteProblem = Nothing}) current)
-          "message" -> case Link.decode (build shell) (Browser.said heard') of
+          "message" -> case Link.decode (Browser.said heard') of
             Right told -> pure (Lobby.heard i told current)
             Left problem -> reinvite i (Lobby.capitalised problem <> Text.pack ".") current
           "closed" -> reinvite i connectionClosed current
@@ -458,7 +455,7 @@ lobby shell initial said pending =
           . Traversable.for
             (fmap (fmap (\(invitee, _) -> Link.MkMatchup (Lobby.placesFor named listed (Lobby.slotOf invitee) current) (Lobby.told invitee current))) (filter (Lobby.connected . snd . snd) (Map.toList (Lobby.invitees current))))
           $ \(n, news) -> do
-            Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) (build shell) n) news
+            Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) n) news
             pure (n, news)
       -- Every player is ready: the game starts, each player invited told
       -- their seat, and each spectator connected that it watches; in a game
@@ -677,7 +674,7 @@ packsScreen shell shown = do
 -- starts, one of this match, if any, seen from there, and what the host
 -- watching from no seat sees.
 tellStart :: Shell -> Maybe Series.Series -> [Maybe Name.Name] -> Maybe Viewpoint.Viewpoint -> Int -> Viewpoint.Viewpoint -> IO ()
-tellStart shell match names host n viewpoint = Link.send (Browser.channel (page shell) (build shell) n) (Link.MkStart viewpoint (Link.opening (Name.wiredNaming names) (foldMap (pure . Change.MkHostSees) host) (PlayerView.Engine.viewerOf viewpoint)) match)
+tellStart shell match names host n viewpoint = Link.send (Browser.channel (page shell) n) (Link.MkStart viewpoint (Link.opening (Name.wiredNaming names) (foldMap (pure . Change.MkHostSees) host) (PlayerView.Engine.viewerOf viewpoint)) match)
 
 -- | The lobby with this invitee's invite made afresh, a new link made for it
 -- under its number, saying why.
@@ -1238,7 +1235,7 @@ play shell dealt invited watching resuming = do
         (Nothing, Just entered') -> pure (Map.singleton 0 (Tournament.bots entered'))
         (Just game, _) | entered -> pure (Link.bots game)
         _ -> IORef.readIORef (opponent shell)
-      Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved seed (Link.MkLobby dealt) bots [] Nothing)
+      Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (Browser.build (page shell)) (Link.MkSaved seed (Link.MkLobby dealt) bots [] Nothing)
       parsed <- foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
       ended <-
         hearingSpectators shell guests $
@@ -1293,7 +1290,7 @@ play shell dealt invited watching resuming = do
           Monad.when entered $ changeEvent shell (fmap (Web.Tournament.reported dealt picked (Ending.outcomeOf ending)))
           between <- betweenGames shell next stay (if Ending.goesOn match then down else Map.keysSet stay)
           if Ending.goesOn match
-            then Key.fresh >>= \key -> Browser.keepGame (Link.saved (build shell) (Link.MkSaved key (Link.MkLobby next) bots [] Nothing))
+            then Key.fresh >>= \key -> Browser.keepGame (Link.saved (Browser.build (page shell)) (Link.MkSaved key (Link.MkLobby next) bots [] Nothing))
             else Browser.forgetGame
           (named', listed') <- deckColouring shell
           -- Where the host gave its seat away, that is a slot now, before
@@ -1344,7 +1341,7 @@ play shell dealt invited watching resuming = do
                     Monad.unless entered $ IORef.writeIORef (opponent shell) bots
                     links <- IORef.readIORef (linking between)
                     Foldable.traverse_ Browser.linkClose (filter (\n -> Foldable.notElem n links) (Map.elems far))
-                    sideboarding shell (hearSpectator shell guests) between
+                    sideboarding shell (hearSpectator guests) between
                       >>= either (closeAll guests >>) (\(readied, links') -> tableNow guests >>= onward shell readied links')
                   MkTapped (Screen.MkEnding Ending.MkRematch) _ -> do
                     -- One a bot took over is the default bot's.
@@ -1362,7 +1359,7 @@ play shell dealt invited watching resuming = do
                     | Ending.goesOn match -> do
                         told <- heardBetween shell reg between heard'
                         case told of
-                          MkElse -> hearSpectator shell guests heard' >> go said leaving
+                          MkElse -> hearSpectator guests heard' >> go said leaving
                           MkOver -> closeAll guests >> matchOver shell
                           MkCarryOn -> go said leaving
                           -- Asked to rejoin once the host goes on.
@@ -1418,7 +1415,7 @@ betweenGames shell next links down = do
         _ -> state
   between <- MkBetween <$> IORef.newIORef (Foldable.foldr settled (Intermission.new next) (Map.keys links)) <*> IORef.newIORef links <*> IORef.newIORef down
   Foldable.for_ (Map.toList (Map.withoutKeys links down)) $ \(seat, n) ->
-    IORef.readIORef (intermission between) >>= Foldable.traverse_ (Link.send (Browser.channel (page shell) (build shell) n)) . Intermission.request seat
+    IORef.readIORef (intermission between) >>= Foldable.traverse_ (Link.send (Browser.channel (page shell) n)) . Intermission.request seat
   pure between
 
 -- | What a guest of the match, or anyone else, said between its games.
@@ -1431,7 +1428,7 @@ heardBetween shell reg between linked = do
     Nothing -> pure MkElse
     Just seat -> case Text.unpack (Browser.kind linked) of
       "closed" -> dropped seat
-      "message" -> case Link.decode (build shell) (Browser.said linked) of
+      "message" -> case Link.decode (Browser.said linked) of
         Left _ -> Browser.linkClose n >> dropped seat
         Right message' -> do
           state <- IORef.readIORef (intermission between)
@@ -1446,7 +1443,7 @@ heardBetween shell reg between linked = do
             Intermission.MkLeft -> pure MkOver
             Intermission.MkAnswered state' replies -> do
               IORef.writeIORef (intermission between) state'
-              Foldable.traverse_ (Link.send (Browser.channel (page shell) (build shell) n)) replies
+              Foldable.traverse_ (Link.send (Browser.channel (page shell) n)) replies
               pure MkCarryOn
       _ -> pure MkCarryOn
 
@@ -1456,7 +1453,7 @@ leaveMatch shell between = do
   Browser.forgetGame
   links <- IORef.readIORef (linking between)
   down <- IORef.readIORef (unlinked between)
-  Foldable.for_ (Map.withoutKeys links down) (\n -> Link.send (Browser.channel (page shell) (build shell) n) Link.MkLeaves)
+  Foldable.for_ (Map.withoutKeys links down) (\n -> Link.send (Browser.channel (page shell) n) Link.MkLeaves)
   Foldable.traverse_ Browser.linkClose links
 
 -- | The match over, the other player having left it between its games.
@@ -1474,7 +1471,7 @@ onward shell dealt links onlooking = do
       begun = seatingOf dealt invited
       started seat n viewpoint = do
         places <- Seating.places seat begun <$> placesOf shell dealt invited
-        Link.send (Browser.channel (page shell) (build shell) n) (Link.MkMatchup places [])
+        Link.send (Browser.channel (page shell) n) (Link.MkMatchup places [])
         tellStart shell (Link.series dealt) (Link.names dealt) host n viewpoint
   Foldable.for_ (Map.toList links) (\(seat, n) -> started (Just seat) n (Viewpoint.Seat seat))
   Foldable.for_ (Map.toList (Map.filter Lobby.connected spectators)) (\(n, invite) -> started Nothing n (Lobby.sees invite))
@@ -1525,7 +1522,7 @@ sideboarding shell hear between = do
                 let now = Intermission.next state
                     slots = Map.fromList (Maybe.mapMaybe (\i -> (,) i <$> Map.lookup (Lobby.seatOf host i) links) (Link.invited now))
                 places <- Seating.places (Just seat) (seatingOf now slots) <$> placesOf shell now slots
-                Foldable.traverse_ (Link.send (Browser.channel (page shell) (build shell) n)) (Intermission.rejoined places seat state)
+                Foldable.traverse_ (Link.send (Browser.channel (page shell) n)) (Intermission.rejoined places seat state)
                 pure Nothing
               Rejoin.MkGivenUp -> Just (pure Navigate.MkToHome) <$ leaveMatch shell between
               Rejoin.MkHandedOver -> do
@@ -1535,7 +1532,7 @@ sideboarding shell hear between = do
                 now <- Intermission.next <$> IORef.readIORef (intermission between)
                 bots <- IORef.readIORef (opponent shell)
                 key <- Key.fresh
-                Nothing <$ Browser.keepGame (Link.saved (build shell) (Link.MkSaved key (Link.MkLobby now) bots [] Nothing))
+                Nothing <$ Browser.keepGame (Link.saved (Browser.build (page shell)) (Link.MkSaved key (Link.MkLobby now) bots [] Nothing))
       relinked :: IO (Maybe (IO Navigate.Next))
       relinked = do
         down <- IORef.readIORef (unlinked between)
@@ -1691,7 +1688,7 @@ endingScreen called match between kept = Bar.framed Screen.MkNav (Just Bar.MkPla
 remember :: Shell -> [History.Seat] -> Maybe Text.Text -> Ending.Played -> IO (Maybe Text.Text)
 remember shell seats format played = do
   (at, ahead) <- Browser.clock
-  Traversable.for (History.recordOf at ahead (build shell) seats format played) $ \(game, scenario) -> do
+  Traversable.for (History.recordOf at ahead (Browser.build (page shell)) seats format played) $ \(game, scenario) -> do
     (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
     Browser.keepPlayed (History.key game) (History.encode game) scenario
     Foldable.traverse_ (Browser.forgetPlayed . History.key) dropped
@@ -1706,7 +1703,7 @@ importFile shell file = case History.scenarioOf file of
   Left problem -> pure (Left (Text.pack "That file is not a replay or a scenario: " <> problem))
   Right scenario -> do
     (at, ahead) <- Browser.clock
-    let game = Web.Scenario.importedOf at ahead (build shell) scenario
+    let game = Web.Scenario.importedOf at ahead (Browser.build (page shell)) scenario
     (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
     Browser.keepPlayed (History.key game) (History.encode game) file
     Foldable.traverse_ (Browser.forgetPlayed . History.key) dropped
@@ -1755,7 +1752,7 @@ guestsOver shell started matchup match watching resumed host = do
   watchers <- IORef.newIORef (Onlookers.new (Seating.wiredNaming started) host match watching {Table.nextLink = Foldable.foldl' (\next n -> max next (n + 1)) (Table.nextLink watching) linked})
   attached <- IORef.newIORef Hotseat.MkRunning {Hotseat.logs = const (pure ()), Hotseat.banksNow = pure Map.empty, Hotseat.hands = \_ _ _ -> pure ()}
   let now = IORef.readIORef seatingRef
-      channelAt = Browser.channel (page shell) (build shell)
+      channelAt = Browser.channel (page shell)
       naming = Seating.wiredNaming <$> now
       placesFor seat = Seating.places seat <$> now <*> matchup
       overWatchers act = IORef.readIORef watchers >>= act >>= IORef.writeIORef watchers
@@ -1886,15 +1883,15 @@ guestsOver shell started matchup match watching resumed host = do
 -- until they play it, whatever screen the game shows.
 hearingSpectators :: Shell -> Guests -> IO a -> IO a
 hearingSpectators shell guests =
-  Browser.minding (page shell) (\n -> Table.invites n <$> tableNow guests) (hearSpectator shell guests)
+  Browser.minding (page shell) (\n -> Table.invites n <$> tableNow guests) (hearSpectator guests)
 
 -- | What a spectator's channel, or that of a player invited to a seat, said.
-hearSpectator :: Shell -> Guests -> Browser.Linked -> IO ()
-hearSpectator shell guests linked =
+hearSpectator :: Guests -> Browser.Linked -> IO ()
+hearSpectator guests linked =
   let n = Browser.link linked
    in case Text.unpack (Browser.kind linked) of
         "offer" -> changeTable guests (\table -> (Table.offered n (Browser.said linked) table, []))
-        "message" -> changeTable guests $ case Link.decode (build shell) (Browser.said linked) of
+        "message" -> changeTable guests $ case Link.decode (Browser.said linked) of
           Right message' -> Table.heard n message'
           Left problem -> Table.dropped n (Lobby.capitalised problem <> Text.pack ".")
         "closed" -> changeTable guests (Table.dropped n connectionClosed)
@@ -1973,7 +1970,7 @@ joinGame :: (Stack.HasCallStack) => Shell -> Route.Stage -> Text.Text -> IO Navi
 joinGame shell stage offer =
   let n :: Int
       n = 0
-      hostChannel = Browser.channel (page shell) (build shell) n
+      hostChannel = Browser.channel (page shell) n
       go shown = do
         loaded' <- IORef.readIORef (loaded shell)
         let withDecks = case deckFiles loaded' of
@@ -1989,7 +1986,7 @@ joinGame shell stage offer =
           MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
             "reply" -> go current {Join.reply = Just (Browser.said heard')}
             "open" -> hello current >> go current {Join.connected = True, Join.problem = Nothing}
-            "message" -> case Link.decode (build shell) (Browser.said heard') of
+            "message" -> case Link.decode (Browser.said heard') of
               Left problem -> Browser.linkClose n >> go (lost (Lobby.capitalised problem <> Text.pack ".") current)
               Right (Link.MkMatchup places options) -> matched current {Join.places = places, Join.options = options}
               Right (Link.MkStart viewpoint seen match) -> guestGame current {Join.series = match} viewpoint seen
@@ -2036,7 +2033,7 @@ joinGame shell stage offer =
                 naming seated = Name.naming (Join.seatNames current {Join.places = seated})
                 -- Only the host's page leads to the table's screen.
                 leave _ board = IORef.readIORef placesRef >>= \seated -> leaveFor shell False (naming seated) chosen (Join.labels current {Join.places = seated}) board
-                playing pid from = Guest.play (page shell) catalog (level shell) (build shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid from placesRef matchRef leave
+                playing pid from = Guest.play (page shell) catalog (level shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid from placesRef matchRef leave
             -- A spectator who took a seat plays it from there on.
             (joined, played) <- case viewpoint of
               Viewpoint.Seat pid -> (,) current <$> playing pid seen
@@ -2073,7 +2070,7 @@ joinGame shell stage offer =
                       case woke of
                         MkTapped (Screen.MkNav section) _ -> away (Navigate.sectionNext section)
                         MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
-                          "message" -> case Link.decode (build shell) (Browser.said heard') of
+                          "message" -> case Link.decode (Browser.said heard') of
                             Right (Link.MkMatchup places options)
                               -- The next game, a player with nothing to swap
                               -- not waited for.
@@ -2133,7 +2130,7 @@ joinGame shell stage offer =
         | Browser.link linked /= n = pure Nothing
         | otherwise = case Text.unpack (Browser.kind linked) of
             "closed" -> pure (Just Nothing)
-            "message" -> pure $ case Link.decode (build shell) (Browser.said linked) of
+            "message" -> pure $ case Link.decode (Browser.said linked) of
               Left _ -> Just Nothing
               Right said | heeded said -> Just (Just said)
               Right _ -> Nothing
@@ -2344,7 +2341,7 @@ playOnFrom :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Map.Map PlayerId
 playOnFrom shell game invited watching resuming = opened shell (Link.replayed game) $ \reg _ played puzzle described -> do
   chosen <- IORef.newIORef Navigate.MkToHome
   key <- maybe Key.fresh (pure . Link.seed) resuming
-  Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved key (Link.MkReplayed game) Map.empty [] Nothing)
+  Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (Browser.build (page shell)) (Link.MkSaved key (Link.MkReplayed game) Map.empty [] Nothing)
   parsed <- foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
   let host = Link.host game
       -- A puzzle's board, without its solution.
@@ -2394,7 +2391,7 @@ playOnFrom shell game invited watching resuming = opened shell (Link.replayed ga
   let -- Seated again as its seats are held now.
       again = (Link.withGuests (Seating.newcomers seated final) (Link.withBots (Set.difference (Map.keysSet seated) (Map.keysSet (Seating.remote final))) game)) {Link.seatNames = Seating.names final, Link.host = maybe host Link.MkWatching (Monad.mplus (Link.hostSees host) sees)}
       over verdict said' = do
-        let said = foldMap (Maybe.maybeToList . History.drift (build shell)) played <> said'
+        let said = foldMap (Maybe.maybeToList . History.drift (Browser.build (page shell))) played <> said'
             go = do
               Browser.display (page shell) . fmap Screen.MkReplay $ if Maybe.isJust puzzle then Web.Replay.puzzled verdict said else Web.Replay.ended said
               woke <- await shell
@@ -2448,7 +2445,7 @@ opened shell source continue = do
           (_, Left problem) -> notice shell [Text.pack "The game kept does not decode:", problem]
           (Just g, Right scenario)
             | History.imported g -> continue reg (History.title g) (Just g) Nothing scenario
-            | otherwise -> continue reg (History.title g) (Just g) Nothing scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
+            | otherwise -> continue reg (History.title g) (Just g) Nothing scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (Browser.build (page shell)) g)}
 
 -- | Why a game could not be played, until the player goes home.
 notice :: (Stack.HasCallStack) => Shell -> [Text.Text] -> IO Navigate.Next
