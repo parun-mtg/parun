@@ -34,7 +34,6 @@
                           }
                         }
                       },
-                      "linked": true,
                       "quality": {
                         "type": "Word",
                         "value": [

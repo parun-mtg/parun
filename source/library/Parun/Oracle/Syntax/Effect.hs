@@ -212,6 +212,11 @@ stated =
     Grammar.only InTurn.paying,
     Grammar.only InTurn.putting,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
+    Grammar.only Selecting.exhuming,
+    Selecting.pared,
+    Pile.scrutinized,
+    Pile.regrouped,
+    Selecting.repeated,
     Selecting.evening,
     Grammar.only Apiece.siding,
     Grammar.only Apiece.sorted,
@@ -258,10 +263,16 @@ statements mood =
          Changing.crowned quotation mood,
          -- "It assigns no combat damage this turn and you put a cube counter on ~".
          Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.ahead "put " (Picking.picked Counters.counters)) else Grammar.choice []),
+         -- "You return that card to the battlefield."
+         Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.choice (fmap (\verb -> Grammar.ahead verb (Grammar.only moved)) ["put ", "return "])) else Grammar.choice []),
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
          players mood
        ]
+
+-- | What is moved.
+moved :: Grammar Effect
+moved = Doing.kept (Move.exiling (Return.garbed (Grammar.choice [Move.move, Return.move Pile.Told])))
 
 -- | What you are told to do: "destroy target creature".
 commands :: Mood.Mood -> [Grammar [Effect]]
@@ -407,7 +418,7 @@ players mood =
       about = informed (\s -> Grammar.depending (Grammar.after (Grammar.choice [Reference.player, Doing.doers]) " ") (whoever s) (Player.performed quotation person))
       aboutThem = informed (\s -> Grammar.depending Reference.severally (whoever s) (Player.performed quotation Mood.Bare))
       -- An effect on a card that names nobody is by whose hand it is in.
-      whoever s es = case take 1 (foldMap Player.actor es) of
+      whoever s es = case take 1 (PhraseBook.doers es <> foldMap Player.actor es) of
         [] -> foldMap (pure . snd) (Scope.exposed s)
         whom -> whom <> foldMap (friendly s) whom
       -- A friend's hand is that of a player in a slot.
@@ -458,6 +469,7 @@ sentence =
             ],
           Grammar.only Sentence.rebounding,
           Grammar.only (Doing.severally together),
+          Grammar.only (Selecting.worded together),
           Grammar.only (Doing.pricedly (Payment.unless (instruction Mood.Stated))),
           Grammar.only (Grammar.ahead "choose " (Doing.singled together)),
           Grammar.only Doing.drawn,
@@ -534,10 +546,12 @@ permitted =
         PlayerRef.HolderOfBound {} -> Player.performed quotation Mood.Bare who
         _ -> Player.performed quotation Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)
       optionally who = Optionality.Optional who MayPass.AllSeatsFirst
+      -- "May have ~ deal 1 damage to the second player".
+      had = Grammar.ahead "have " (Grammar.before "have " (instruction Mood.Had))
    in Grammar.partial
         (\(who, es) -> Monad.guard (not (shed who es)) *> Just (Sentence.clause (optionally who) Nothing es))
         (\c -> case Clause.optionality c of Optionality.Optional who MayPass.AllSeatsFirst | who /= Reference.you, c == Sentence.clause (Clause.optionality c) Nothing (Sentence.effects c) -> Just (who, Sentence.effects c); _ -> Nothing)
-        (Grammar.depending (Grammar.after (Grammar.choice [Reference.player, Doing.doers]) " may ") (\(who, _) -> [who]) (\who -> Grammar.partial (Just . (,) who) (\(p, es) -> Monad.guard (p == who) *> Just es) (granted who)))
+        (Grammar.depending (Grammar.after (Grammar.choice [Reference.player, Doing.doers]) " may ") (\(who, _) -> [who]) (\who -> Grammar.partial (Just . (,) who) (\(p, es) -> Monad.guard (p == who) *> Just es) (Grammar.choice [granted who, Grammar.admitting (\s _ -> Maybe.isJust (Scope.ranked s)) had])))
 
 -- | "You may discard a card. If you do, draw a card", where paying it is no cost
 -- 'Payment.gated' reads.
@@ -650,6 +664,7 @@ units place =
         spanning 1 (Grammar.only (Payment.unpaid sentence)),
         spanning 1 (Grammar.only Counters.monstrosity)
       ]
+        <> fmap (\n -> spanning n (settled (PhraseBook.passages n))) PhraseBook.sizes
 
 -- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
@@ -859,6 +874,14 @@ chosen =
             Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
             fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
         }
+
+-- | "An opponent chooses one \8212", of whom "that player" is said in the modes
+-- (CR 700.2e).
+conceded :: Grammar (Modal.Modal Card.Card Ability)
+conceded =
+  let whole = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
+      known = Reference.supposing (\s -> s {Scope.person = Just (SlotName.MkSlotName (Text.pack "modeChooser"))})
+   in Grammar.embed whole (Just . Foldable.toList . Modal.modes) (Grammar.before "an opponent chooses one \8212 " (Grammar.admitting (const ((> 1) . Foldable.length)) (known (itemised "\8226 " mode))))
 
 -- | The modes of a spell with spree or tiered, each after its own cost (CR
 -- 700.2h): "+ {1} \8212 Destroy target artifact."

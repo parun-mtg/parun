@@ -510,9 +510,15 @@ move manner =
           ]
       interred s slot = Scope.interred s == Just (slot, True) && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
       said n literals = taking n True Nothing (Reference.inSlot (Grammar.admitting interred (Grammar.choice (fmap (Reference.anaphor n) literals))))
+      -- What a player chose in a graveyard, not yours.
+      elected s slot = Scope.interred s == Just (slot, False) && Foldable.notElem slot (Scope.targeted s) && Scope.adrift s /= Just slot
+      picked_ n literals = taking n False Nothing (Reference.inSlot (Grammar.admitting elected (Grammar.choice (fmap (Reference.anaphor n) literals))))
       chosen =
         Grammar.choice
-          [ said Oracle.Filter.Singular ["it", "that card"],
+          [ picked_ Oracle.Filter.Singular ["that card"],
+            picked_ Oracle.Filter.Plural ["those cards"],
+            taking Oracle.Filter.Plural True Nothing (Reference.inSlot (Grammar.admitting (\s slot -> interred s slot && Foldable.notElem slot (Scope.targeted s)) (Reference.anaphor Oracle.Filter.Plural "each card chosen this way"))),
+            said Oracle.Filter.Singular ["it", "that card"],
             said Oracle.Filter.Plural ["them", "those cards"],
             Scope.rarely (said Oracle.Filter.Plural ["the chosen cards"]),
             Scope.rarely (taking Oracle.Filter.Singular True Nothing (Reference.inSlot (Grammar.after (Grammar.admitting interred (Reference.pronoun "that card")) " from your graveyard"))),

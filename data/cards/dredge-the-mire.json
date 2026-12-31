@@ -50,15 +50,6 @@
                           }
                         }
                       ],
-                      "order": {
-                        "type": "StartingWith",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          }
-                        }
-                      },
                       "ref": {
                         "type": "Players",
                         "value": {
