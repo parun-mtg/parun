@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the web client into a directory ready to serve (default dist-web/):
-# the page, its style sheet, manifest, icons and version, the service worker, the
-# engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
+# the page, its style sheet, manifest, icons and version, the service worker,
+# the engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
 # shim, and the data directory the engine mounts, in chunks it fetches one at
 # a time (decks, four slices of the cards, rules, and the scenarios' list, each
 # shard of the scenarios, printed texts and boosters on demand). Every file but

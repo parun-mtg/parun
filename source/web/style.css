@@ -690,10 +690,10 @@ progress::-moz-progress-bar {
 }
 
 /* The page's notices (page.js), under the bar at the top, whose buttons stay
-   in reach, and over everything else until dismissed. */
+   in reach, and over the game until dismissed, but under the settings menu. */
 #notices {
   position: fixed;
-  z-index: 70;
+  z-index: 59;
   top: calc(68px + env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;
