@@ -2,6 +2,7 @@
 
 module Parun.Engine.Quantity where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
@@ -19,6 +20,7 @@ import qualified Parun.Engine.Card as Card.Engine
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -470,6 +472,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.StartingDeckSize ref -> case playersOf ref of
           Just [pid] -> fmap (toInteger . Foldable.sum . Player.startingDeck) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
+        Quantity.MinimumDeckSize ref -> case playersOf ref of
+          Just [pid] -> Just (toInteger (Conspiracy.minimumDeckSize pid gs))
+          _ -> Nothing
         -- CR 702.179f is applied here: Player.speed of Nothing (CR 702.179b)
         -- answers Just 0. The outer Nothing means "which player?" went
         -- unanswered.
@@ -617,7 +622,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   )
             )
             mView
-        Quantity.LettersInName letters -> fmap (toInteger . Foldable.sum . fmap (NameWords.letterCount letters . CardName.unwrap) . Set.toList . Filter.names) mView
+        Quantity.LettersInName written -> do
+          letters <- written Applicative.<|> fmap Text.singleton (NameWords.letterAt =<< Filter.sourceChosenNumber context)
+          fmap (toInteger . Foldable.sum . fmap (NameWords.letterCount letters . CardName.unwrap) . Set.toList . Filter.names) mView
+        Quantity.WordsInName -> fmap (toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . Filter.names) mView
         Quantity.NameStickers test ->
           fmap
             ( \v ->
@@ -1571,6 +1579,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.LifeTotal _ -> False
   Quantity.StartingLifeTotal _ -> False
   Quantity.StartingDeckSize _ -> False
+  Quantity.MinimumDeckSize _ -> False
   Quantity.Speed _ -> False
   Quantity.IsMonarch _ -> False
   Quantity.Boons _ -> False
@@ -1591,6 +1600,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.CountersMovedThisTurn {} -> False
   Quantity.LettersOnNameStickers _ -> False
   Quantity.LettersInName _ -> False
+  Quantity.WordsInName -> False
   Quantity.NameStickers _ -> False
   Quantity.PowerOfStickers -> False
   Quantity.ToughnessOfStickers -> False

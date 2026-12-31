@@ -89,6 +89,7 @@ data Subtype
   | Dihada
   | Domri
   | Dovin
+  | Duck
   | Dyfed
   | Ellywick
   | Elminster
@@ -746,6 +747,7 @@ subtypeWord subtype = case subtype of
   Dihada -> Text.pack "Dihada"
   Domri -> Text.pack "Domri"
   Dovin -> Text.pack "Dovin"
+  Duck -> Text.pack "Duck"
   Dyfed -> Text.pack "Dyfed"
   Ellywick -> Text.pack "Ellywick"
   Elminster -> Text.pack "Elminster"

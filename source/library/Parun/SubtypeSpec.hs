@@ -57,7 +57,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
-    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Key", "Note", "Cloud", "Deb", "Luxior", "You", "Chorus", "Gunk", "Alicorn", "Armored", "Athlete", "Brainiac", "Cephalid", "Chicken", "Clamfolk", "Cow", "Cyborg", "Die", "Elves", "Fan", "Gorilla", "Naga", "Nautilid", "Pigeon", "Pony", "Shrimp", "Amsterdam", "Atlanta", "Blind Eternities", "Bloomburrow", "Chicago", "City in a Bottle", "Clashablanca", "Duskmourn", "Hell", "Las Vegas", "MagicCon", "New Capenna", "New Coopenna", "New York", "Schoolyard", "Secret Lair", "Serra's Jace's Realm", "Sothera System", "Thunder Junction"])
+    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Key", "Note", "Cloud", "Deb", "Duck", "Luxior", "You", "Chorus", "Gunk", "Alicorn", "Armored", "Athlete", "Brainiac", "Cephalid", "Chicken", "Clamfolk", "Cow", "Cyborg", "Die", "Elves", "Fan", "Gorilla", "Naga", "Nautilid", "Pigeon", "Pony", "Shrimp", "Amsterdam", "Atlanta", "Blind Eternities", "Bloomburrow", "Chicago", "City in a Bottle", "Clashablanca", "Duskmourn", "Hell", "Las Vegas", "MagicCon", "New Capenna", "New Coopenna", "New York", "Schoolyard", "Secret Lair", "Serra's Jace's Realm", "Sothera System", "Thunder Junction"])
 
 -- CR 205.3's subtype lists: the rule, the marker(s) its list follows, and the
 -- card types correlatedCardTypes files the family under.

@@ -366,6 +366,7 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
@@ -533,6 +534,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -1012,7 +1014,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
-        ("promote-to-commander", Effect.PromoteToCommander (plantedRef "pc"), [plantedRef "pc"]),
+        ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
@@ -2434,12 +2436,13 @@ cardNamesAbilityBesideOtherClause :: (Surveyable a) => a -> Bool
 cardNamesAbilityBesideOtherClause =
   Foldable.any (\grant -> Maybe.isJust (LoyaltyGrant.ability grant) && LoyaltyGrant.relaxes grant /= LoyaltyClause.OncePerTurn) . cardLoyaltyGrants
 
--- Does a face hand a combat declaration to the defending player
--- (Parun.Types.PlayerEffect.YouChoose)?
+-- Does a face hand a combat declaration to the defending player, or the choice
+-- of targets to any role (Parun.Types.PlayerEffect.YouChoose)?
 cardHandsDeclarationToDefender :: (Surveyable a) => a -> Bool
 cardHandsDeclarationToDefender =
   let toDefender effect = case effect of
         PlayerEffect.YouChoose (Just PlayerRole.Defending) _ -> True
+        PlayerEffect.YouChoose (Just _) HandedChoice.Targets -> True
         _ -> False
    in cardWritesPlayerEffect toDefender
 
@@ -3183,7 +3186,9 @@ namedTokens =
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
       CardName.MkCardName (Text.pack "Rondvaartboot"),
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
-      CardName.MkCardName (Text.pack "Spawn of Azar")
+      CardName.MkCardName (Text.pack "Spawn of Azar"),
+      -- Waste Land's "a Wastes token", a land.
+      CardName.MkCardName (Text.pack "Wastes")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4222,6 +4227,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.LifeTotal _ -> []
   Quantity.Type.StartingLifeTotal _ -> []
   Quantity.Type.StartingDeckSize _ -> []
+  Quantity.Type.MinimumDeckSize _ -> []
   Quantity.Type.Speed _ -> []
   Quantity.Type.IsMonarch _ -> []
   Quantity.Type.Boons _ -> []
@@ -4276,6 +4282,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.LettersInName _ -> []
+  Quantity.Type.WordsInName -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4888,6 +4895,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
   PlayerEffect.TurnEffectsDontEnd -> []
+  PlayerEffect.StackReversed -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []
@@ -6159,7 +6167,7 @@ effectFilters effect = case effect of
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.PromoteToCommander ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PromoteToCommander x -> frame SourceHostFramed (objectRefFilters (PromoteToCommander.objects x))
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
@@ -8470,8 +8478,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored (LoyaltyClause.TimesEachTurn 2))) "a raised count of one ability is rejected"
     Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored LoyaltyClause.Window)) "a window for one ability is rejected"
   -- Unprinted: a combat declaration handed to the defending player
-  -- (Parun.Engine.Combat.rowChooser).
-  Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do
+  -- (Parun.Engine.Combat.rowChooser), or targets handed to a role
+  -- (Parun.Engine.PlayerEffect.targetDecider).
+  Spec.it s "CR 509.1a / 601.2c no card hands a combat declaration to the defending player, or targets to a role" $ do
     Spec.assertEqWith s "no declaration handed to the defending player" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardHandsDeclarationToDefender . snd) pool)) []
   -- And the rejecting direction, against Invasion Plans misauthored on purpose.
   Spec.it s "the lint itself catches a declaration handed to the defending player" $ do
@@ -8480,9 +8489,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         toDefender effect = case effect of
           PlayerEffect.YouChoose _ declaration -> PlayerEffect.YouChoose (Just PlayerRole.Defending) declaration
           other -> other
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = toDefender (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        targeting effect = case effect of
+          PlayerEffect.YouChoose role _ -> PlayerEffect.YouChoose role HandedChoice.Targets
+          other -> other
+        rewritten change = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = change (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        doctored = rewritten toDefender
     Spec.assertBool s (not (cardHandsDeclarationToDefender face)) "Invasion Plans' attacking player is accepted"
     Spec.assertBool s (cardHandsDeclarationToDefender doctored) "a declaration handed to the defending player is rejected"
+    Spec.assertBool s (cardHandsDeclarationToDefender (rewritten targeting)) "targets handed to the attacking player are rejected"
   -- Unprinted: a second CR 602.2 grant to tap another player's permanents for
   -- mana whose CR 106.6 restriction differs (Parun.Engine.Mana's routeAccess):
   -- the corpus half.
@@ -8570,11 +8584,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have" or Can't Quite Recall's "Forbidden"; Parun.Legality reads the field
-  -- and never the text.
+  -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
+  -- the Compleat); Parun.Legality reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let phrases = fmap Text.pack ["A deck can have", "Forbidden ("]
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->

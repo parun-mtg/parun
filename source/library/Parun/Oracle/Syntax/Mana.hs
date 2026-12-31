@@ -13,6 +13,7 @@ import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -227,7 +228,7 @@ hued =
         Effect.AddMana
           ManaAddition.MkManaAddition
             { ManaAddition.player = Reference.you,
-              ManaAddition.production = ManaProduction.ColorAmong ColorAmong.MkColorAmong {ColorAmong.among = Noun.conjunction (Filter.IsInZone Zone.Battlefield : Noun.conjuncts f), ColorAmong.spread = Nothing},
+              ManaAddition.production = ManaProduction.ColorAmong ColorAmong.MkColorAmong {ColorAmong.among = f, ColorAmong.spread = Nothing},
               ManaAddition.count = Quantity.Literal 1,
               ManaAddition.retention = ManaRetention.Ordinary,
               ManaAddition.restriction = Nothing,
@@ -236,6 +237,9 @@ hued =
               ManaAddition.choosesColor = False
             }
       match e = case e of
-        Effect.AddMana a | ManaProduction.ColorAmong among <- ManaAddition.production a -> let f = Noun.conjunction (List.delete (Filter.IsInZone Zone.Battlefield) (Noun.conjuncts (ColorAmong.among among))) in Monad.guard (make f == e) *> Just f
+        Effect.AddMana a | ManaProduction.ColorAmong hues <- ManaAddition.production a -> let f = ColorAmong.among hues in Monad.guard (make f == e) *> Just f
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "for each color among " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) ", add one mana of that color"))
+      -- What is in a zone, which no word says.
+      lying zone = Grammar.partial (\f -> Just (Noun.conjunction (Filter.IsInZone zone : Noun.conjuncts f))) (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem (Filter.IsInZone zone) fs) *> Just (Noun.conjunction (List.delete (Filter.IsInZone zone) fs)))
+      among = Grammar.choice [lying Zone.Battlefield (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), lying Zone.Exile (Grammar.embed (const Exiled.materials) (const (Just ())) (Grammar.before "the " (Exiled.crafted Oracle.Filter.Plural)))]
+   in Grammar.embed make match (Grammar.before "for each color among " (Grammar.after among ", add one mana of that color"))

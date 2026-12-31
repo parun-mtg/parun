@@ -89,13 +89,14 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Dragon), Athlete (Jeskai Baller), Brainiac (Painiac), Cephalid and Nautilid
 -- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Chorus (Ribald Shanty),
 -- Clamfolk (Clam-I-Am), Cloud (Barry's Land), Cow (Krazy Kow), Cyborg (Rules
--- Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of Dice's token), Elves
--- (Elvish Impersonators), Fan (The Sphere's token), Gorilla (Gorilla Tactics'
--- token), Gunk (Fludge, Gunk Guardian's card), Key (Corrupted Key), Luxior
--- (Luxior, Ignited), Naga (Hish of the Snake Cult's text), Note (Saheeli,
--- Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's
--- list), You (Liliana's Undead Minion) and planar types (Mojave Desert). An
--- object printed with one keeps it, but no enumeration of a family reaches it.
+-- Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of Dice's token), Duck
+-- (Personal Decoy), Elves (Elvish Impersonators), Fan (The Sphere's token),
+-- Gorilla (Gorilla Tactics' token), Gunk (Fludge, Gunk Guardian's card), Key
+-- (Corrupted Key), Luxior (Luxior, Ignited), Naga (Hish of the Snake Cult's
+-- text), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp
+-- (Auspicious Aquarium's list), You (Liliana's Undead Minion) and planar types
+-- (Mojave Desert). An object printed with one keeps it, but no enumeration of a
+-- family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -112,6 +113,7 @@ printedOnly =
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
+      Subtype.Duck,
       Subtype.Elves,
       Subtype.Fan,
       Subtype.Gorilla,
@@ -273,6 +275,7 @@ correlatedCardTypes subtype
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker
       Subtype.Dovin -> Set.singleton CardType.Planeswalker
+      Subtype.Duck -> Set.singleton CardType.Planeswalker
       Subtype.Dyfed -> Set.singleton CardType.Planeswalker
       Subtype.Ellywick -> Set.singleton CardType.Planeswalker
       Subtype.Elminster -> Set.singleton CardType.Planeswalker
