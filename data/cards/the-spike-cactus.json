@@ -121,14 +121,14 @@
         "value": 0
       },
       "typeLine": {
+        "types": [
+          "Creature"
+        ],
         "subtypes": [
           "Spike"
         ],
         "supertypes": [
           "Legendary"
-        ],
-        "types": [
-          "Creature"
         ]
       }
     }
