@@ -151,6 +151,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
@@ -1569,6 +1570,8 @@ part quotation number =
             Grammar.only (Grammar.before is (change (becoming number))),
             -- CR 701.15.
             Grammar.only (Grammar.before is (change (Grammar.exactly "goaded" (Modification.Goaded Nothing)))),
+            -- CR 612.8.
+            Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             Grammar.before loses (changed Becoming.losing),
@@ -1918,6 +1921,8 @@ entering quotation =
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
+                  -- As older text says it (The Forgotten Place).
+                  always (Scope.rarely (Grammar.exactly "the battlefield tapped" tapped)),
                   always ordered,
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),
                   failing (Grammar.before "tapped" Condition.unless),

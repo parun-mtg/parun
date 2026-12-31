@@ -1080,7 +1080,7 @@ playerRefPositions =
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False []), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
-        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") []), [plantedPlayer "cj"]),
+        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
         ("skip-phase", Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = plantedPlayer "sn", SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = SkipPhase.defaultCount}, [plantedPlayer "sn"]),
         ("gain-player-counters", Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (plantedPlayer "gp") PlayerCounterKind.Rad one []), [plantedPlayer "gp"]),
@@ -3197,6 +3197,22 @@ namedTokens =
       CardName.MkCardName (Text.pack "Spawn of Azar"),
       -- Waste Land's "a Wastes token", a land.
       CardName.MkCardName (Text.pack "Wastes"),
+      -- The Bringer of the Red Beard's "a red Equipment artifact token named Red Beard".
+      CardName.MkCardName (Text.pack "Red Beard"),
+      -- The Cobra King's "a 1/1 blue Serpent creature token named Cobra Coil".
+      CardName.MkCardName (Text.pack "Cobra Coil"),
+      -- The Covert Blue Mage's "a colorless Equipment artifact token named Covert Sunglasses".
+      CardName.MkCardName (Text.pack "Covert Sunglasses"),
+      -- The Crafter's "an equipment token named Bling".
+      CardName.MkCardName (Text.pack "Bling"),
+      -- The Keeper of Four Scythes' "four Scythe tokens", Equipment.
+      CardName.MkCardName (Text.pack "Scythe"),
+      -- Then, Dreadmaws Ate Everyone's "6/6 green Dinosaur creature tokens with trample named Colossal Dreadmaw".
+      CardName.MkCardName (Text.pack "Colossal Dreadmaw"),
+      -- Urza's Hot Dog Stand's "two Food tokens named Hot Dog".
+      CardName.MkCardName (Text.pack "Hot Dog"),
+      -- Wistful Puppeteer's "an Animated Role".
+      CardName.MkCardName (Text.pack "Animated"),
       -- Critter, Behind the Camera's "Equipment token named Camera".
       CardName.MkCardName (Text.pack "Camera"),
       -- Garruk's Lost Wolf's "a Huntsman Role token".
@@ -3233,7 +3249,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akro
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Fire and Ice and War and Peace", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -7048,7 +7064,7 @@ createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (one
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) [])
+conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) Nothing [])
 
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
@@ -8642,12 +8658,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- instruction; Parun.Legality reads the flag and never the text.
   Spec.it s "CR 207.5 a card circles two colours exactly when it prints the instruction" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let line = Text.pack "circle two of the colors"
+    -- Your Mana Rock's own words are the second.
+    let instructions = fmap Text.pack ["circle two of the colors", "write two different colors on"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
+                prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
                 flagged = Foldable.any Face.circlesTwo faces
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []

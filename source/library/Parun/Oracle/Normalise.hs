@@ -239,4 +239,8 @@ withoutHeadingsBut kept =
         let cs = Text.unpack heading
          in Text.pack
               (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
-   in Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')
+      -- A list of modes opened with no space before its dash (Tragda, the Burner).
+      spaced line = case Text.stripSuffix (Text.singleton '\8212') line of
+        Just opening | not (Text.null opening), not (Text.isSuffixOf (Text.singleton ' ') opening) -> opening <> Text.stripEnd dash
+        _ -> line
+   in Text.intercalate (Text.pack "\n") . fmap (spaced . unheaded) . Text.Extra.splitOn (pure '\n')

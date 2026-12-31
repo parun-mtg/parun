@@ -31,6 +31,7 @@ import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Aggregation as Aggregation
@@ -128,6 +129,7 @@ conjuring who drafted ((n, (cards, selection)), to) =
         Conjure.destination = to,
         Conjure.slot = Nothing,
         Conjure.conjurer = who,
+        Conjure.owner = Nothing,
         Conjure.also = []
       }
 
@@ -200,6 +202,20 @@ conjuresBoth =
         _ -> Nothing
    in Reference.forgetting . Grammar.embed make match . Grammar.before "conjure " $
         Grammar.both (Grammar.both called (Grammar.before " and " called)) (destination Reference.you)
+
+-- | "Conjure three cards named Sunscorched Desert into the top ten cards of each
+-- player's library at random": as many for each, whose cards they are.
+strews :: Grammar Effect
+strews =
+  let everyone = PlayerRef.Relative PlayerRelation.AnyPlayer
+      make (c, n) = case conjuring Reference.you False (c, ConjureDestination.Library (Just (LibraryDepth.AtRandomInTop (Integer.toNaturalSaturating n)))) of
+        Effect.Conjure x -> Effect.Conjure x {Conjure.owner = Just everyone}
+        e -> e
+      match e = case conjured e of
+        Just (c, ConjureDestination.Library (Just (LibraryDepth.AtRandomInTop n))) -> Just (c, toInteger n)
+        _ -> Nothing
+   in Grammar.mentioning " cards of each player's library at random" . Reference.forgetting . Grammar.embed make match . Grammar.before "conjure " $
+        Grammar.both called (Grammar.before " into the top " (Grammar.after Number.several " cards of each player's library at random"))
 
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
 -- which is put into its drafter's hand unless they are told to exile it.
@@ -543,7 +559,7 @@ seeks verb who =
             -- "A land card and a nonland card".
             Grammar.mentioning " and a" (Grammar.partial (\(a, b) -> Just (a :| [b])) (\parts -> case parts of a :| [b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after single " and ") single))
           ]
-      single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Noun.workedOut (Cost.articled Noun.Card))
+      single = Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Noun.workedOut (Grammar.choice [Cost.articled Noun.Card, Searching.reckoning (Cost.articled Noun.Card)]))
       alone = Grammar.partial (Just . pure) (\parts -> case parts of a :| [] -> Just a; _ -> Nothing)
       get e = case e of
         Effect.MoveToZone m -> MoveToZone.slot m
@@ -551,7 +567,8 @@ seeks verb who =
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
-   in Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap (fmap fst) (found e) /= Just (pure (Quantity.Literal 1)))) . Reference.forgetting $
+   in -- "It" is no longer what was exiled before.
+      Reference.noting (\_ s -> s {Scope.exiled = Nothing}) . Reference.filling "sought" get set (\slot e -> held slot True [Text.pack "card"] (fmap (fmap fst) (found e) /= Just (pure (Quantity.Literal 1)))) . Reference.forgetting $
         Grammar.embed make found (Grammar.before (verb "seek" "seeks") described)
 
 -- | "Seek a card with the highest mana value among cards in your library with
