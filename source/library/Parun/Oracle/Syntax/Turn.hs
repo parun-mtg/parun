@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Turn where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -53,13 +54,19 @@ adding =
       anchored = Grammar.spelled [(Text.pack "after this phase", PhaseAnchor.ThisPhase), (Text.pack "after this main phase", PhaseAnchor.ThisMainPhase)]
       one = Grammar.spelled [(Text.pack "an additional beginning phase", ExtraPhase.ExtraBeginning), (Text.pack "an additional combat phase", ExtraPhase.ExtraCombat), (Text.pack "an additional main phase", ExtraPhase.ExtraMain)]
       followed joint = Grammar.choice [Grammar.exactly "" [], Grammar.embed pure (\ps -> case ps of [p] -> Just p; _ -> Nothing) (Grammar.before joint one)]
+      -- "Two additional combat phases".
+      several =
+        Grammar.embed
+          (uncurry List.genericReplicate)
+          (\ps -> case ps of p : _ : _ -> Just (List.genericLength ps, p); _ -> Nothing)
+          (Grammar.both (Grammar.after Number.several " additional ") (Grammar.spelled [(Text.pack "combat phases", ExtraPhase.ExtraCombat)]))
       -- The words order the phases, not the place they are added.
       there = "there is "
       placedFirst = Grammar.embed (\(anchor, (p, ps)) -> (anchor, p : ps)) (\(anchor, ps) -> case ps of p : rest -> Just (anchor, (p, rest)); [] -> Nothing) (Grammar.both (Grammar.after anchored (", " <> there)) (Grammar.both one (followed " followed by ")))
       placedAfter joint = Grammar.embed (\(p, (anchor, ps)) -> (anchor, p : ps)) (\(anchor, ps) -> case ps of p : rest -> Just (p, (anchor, rest)); [] -> Nothing) (Grammar.both (Grammar.before there one) (Grammar.both (Grammar.before " " anchored) (followed joint)))
       step = Grammar.spelled [(Text.pack "upkeep", Phase.Beginning BeginningStep.Upkeep), (Text.pack "end", Phase.Ending EndingStep.EndStep)]
    in Grammar.choice
-        [ Grammar.embed make match (Grammar.choice [placedFirst, placedAfter " followed by ", Scope.rarely (placedAfter ", followed by ")]),
+        [ Grammar.embed make match (Grammar.choice [placedFirst, Grammar.both (Grammar.after anchored ", there are ") several, placedAfter " followed by ", Scope.rarely (placedAfter ", followed by ")]),
           Grammar.embed Effect.AddStep (\e -> case e of Effect.AddStep p -> Just p; _ -> Nothing) (Grammar.before (there <> "an additional ") (Grammar.after step " step after this step"))
         ]
 
@@ -109,3 +116,19 @@ skipped =
             Scope.rarely (saying "each player skips their " fst PlayerRelation.AnyPlayer),
             Scope.rarely (saying "each opponent skips their " fst PlayerRelation.Opponent)
           ]
+
+-- | A turn, or a step or phase of one, that would begin, and whose: "an opponent
+-- would begin an extra turn", "you would begin your draw step".
+beginning :: Grammar PhasePattern.PhasePattern
+beginning =
+  let pattern_ whose window = PhasePattern.MkPhasePattern {PhasePattern.whichPhase = window, PhasePattern.whosePhase = ControllerRelation.Related whose}
+      extra (who, whose) = Grammar.exactly (who <> " would begin an extra turn") (pattern_ whose (SkipWindow.WholeTurn TurnKind.ExtraTurn))
+      own ((one, _), window) = Grammar.exactly ("you would begin your " <> one) (pattern_ PlayerRelation.You window)
+   in Grammar.choice (fmap extra [("an opponent", PlayerRelation.Opponent), ("a player", PlayerRelation.AnyPlayer)] <> fmap own parts)
+
+-- | What a turn, step or phase is called once it has been said which.
+called :: SkipWindow.SkipWindow -> String
+called window = case window of
+  SkipWindow.WholeTurn _ -> "turn"
+  SkipWindow.PartOfTurn (PhaseSelector.Step _) -> "step"
+  SkipWindow.PartOfTurn _ -> "phase"

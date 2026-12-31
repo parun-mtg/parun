@@ -1847,6 +1847,9 @@ library
     Parun.Codec.ReselectAttackSpec
     Parun.Codec.ReselectedAttack
     Parun.Codec.ReselectedAttackSpec
+    Parun.Codec.ResolutionMoment
+    Parun.Codec.Resolving
+    Parun.Codec.ResolvingSpec
     Parun.Codec.RestrictedAction
     Parun.Codec.RestrictedActionSpec
     Parun.Codec.RestrictedCreatures
@@ -2512,6 +2515,7 @@ library
     Parun.Engine.Resolve.Effect
     Parun.Engine.Resolve.Slots
     Parun.Engine.Restamp
+    Parun.Engine.Restart
     Parun.Engine.RestrictedCreatures
     Parun.Engine.Reversal
     Parun.Engine.Ring
@@ -2895,6 +2899,7 @@ library
     Parun.ReplySpec
     Parun.ResolveSpec
     Parun.RestampSpec
+    Parun.RestartSpec
     Parun.ReversalSpec
     Parun.RingSpec
     Parun.RoomSpec
@@ -4066,6 +4071,8 @@ library
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
     Parun.Types.Resolution
+    Parun.Types.ResolutionMoment
+    Parun.Types.Resolving
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction

@@ -54,12 +54,9 @@ play page catalog levelRef channel link rejoin called seat seen placesRef matchR
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
-    let -- A concession is the host's to take the seat out with, at once
-        -- where the game it hosts can (Command.rewinding).
+    let -- A concession is the host's to take the seat out with at once
+        -- (Command.rewinding).
         concede _ = Link.send channel Link.MkConcede
-        -- One the guest's own question asks passes too, which the host
-        -- reads where the seat cannot leave yet.
-        conceded asked = False <$ concede asked
         -- The clocks as the host says they read, the seat's own running
         -- until it answers.
         clocked deciding banks = Clock.getMonotonicTime >>= \at -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.heard at deciding banks})
@@ -71,7 +68,7 @@ play page catalog levelRef channel link rejoin called seat seen placesRef matchR
         local banks request = do
           IORef.writeIORef decidingRef Nothing
           clocked seat banks
-          answered <- Browser.heeding page link news (Hotseat.exchange catalog page seatRef leave conceded request)
+          answered <- Browser.heeding page link news (Hotseat.exchange catalog page seatRef leave concede request)
           at <- Clock.getMonotonicTime
           IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
           pure (Monad.join answered)

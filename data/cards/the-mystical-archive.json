@@ -1,0 +1,282 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colorless"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 1
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "production": {
+                            "type": "AnyColor",
+                            "value": "AnyCombination"
+                          },
+                          "restriction": {
+                            "casts": {
+                              "type": "Not",
+                              "value": {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "StartingDeck",
+                                  "relation": "You"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "ChosenPermanents",
+                            "value": {
+                              "filter": {
+                                "type": "IsExiledWithSource",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
+                              },
+                              "zone": "Exile"
+                            }
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "name": "The Mystical Archive",
+      "oracleText": "As this land enters, draft a card from The Mystical Archive's spellbook and exile it face down.\n{T}: Add {C}.\n{1}, {T}: Add two mana in any combination of colors. Spend this mana only to cast spells that aren't from your starting deck.\n{2}, {T}: Put a card exiled with this land into its owner's hand.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "RunEffects",
+                "value": [
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Reference",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasName",
+                                "value": "Abrade"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Ad Nauseam"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Armageddon"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Berserk"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Big Score"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Bulk Up"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Crackle with Power"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Deduce"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Disdainful Stroke"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Empty the Warrens"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Force of Will"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Giant Growth"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Hop to It"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Knockout Maneuver"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Pick Your Poison"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Pongify"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Prismatic Ending"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Reprieve"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Requisition Raid"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Shamanic Revelation"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Sheoldred's Edict"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Smallpox"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Stargaze"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Stock Up"
+                              },
+                              {
+                                "type": "HasName",
+                                "value": "Zombify"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "destination": {
+                        "type": "ExileFaceDown"
+                      },
+                      "drafted": true,
+                      "selection": "ByChoice"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Land"
+        ]
+      }
+    }
+  ]
+}

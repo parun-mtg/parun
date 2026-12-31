@@ -150,6 +150,7 @@ revealOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- CR 701.20d's new object for a library card shown to a player, revealed or

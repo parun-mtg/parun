@@ -1142,6 +1142,7 @@ anyTriggerReads event = case event of
   GameEvent.ActivatedAbilityResolved {} -> False
   GameEvent.TriggeredAbilityResolved {} -> False
   GameEvent.TriggeredAbilityFinished {} -> True
+  GameEvent.Resolving _ -> False
   GameEvent.PermanentActed {} -> True
   GameEvent.PlayerActed {} -> True
   GameEvent.CountedAct {} -> True

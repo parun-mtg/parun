@@ -129,7 +129,7 @@ linesAfter :: Maybe Natural.Type.Natural -> [Step.Step] -> PlayerId.PlayerId -> 
 linesAfter through forcing pid action world =
   let go :: Bool -> [Step.Step] -> Maybe Natural.Type.Natural -> [Step.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step.Step]]
       go acted forced left taken program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go acted forced left taken (k Concession.Continues)
           Prompt.ChooseAction _ holder _ | holder == pid && not acted -> go True forced left taken (k action)
           prompt

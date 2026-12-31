@@ -894,6 +894,7 @@ anchorPoolChildren children pool = case pool of
   AnchorPool.ExiledCards -> pure pool
   AnchorPool.GraveyardCards -> pure pool
   AnchorPool.LibraryTops -> pure pool
+  AnchorPool.LibraryCards -> pure pool
   AnchorPool.SpellsCastThisTurn -> pure pool
   AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
 
@@ -1008,12 +1009,13 @@ manaSpentChildren onColorWord spent = case spent of
   ManaSpent.Colors -> pure spent
   ManaSpent.Tagged _ -> pure spent
 
--- | A kind of mana symbol, whose colour is always stated as a word (Light from
--- Within's "each white mana symbol").
+-- | A kind of mana symbol, whose colour is stated as a word (Light from Within's
+-- "each white mana symbol") unless the symbol itself is named, which is no word
+-- (CR 612.2, Managorger Phoenix).
 manaSymbolKindChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSymbolKind.ManaSymbolKind -> f ManaSymbolKind.ManaSymbolKind
 manaSymbolKindChildren onColorWord kind = case kind of
   ManaSymbolKind.VariableSymbol -> pure kind
-  ManaSymbolKind.ColorlessSymbol -> pure kind
+  ManaSymbolKind.PlainSymbol _ -> pure kind
   ManaSymbolKind.PhyrexianSymbol -> pure kind
   ManaSymbolKind.ColoredSymbol color -> fmap ManaSymbolKind.ColoredSymbol (traverse onColorWord color)
 
@@ -1805,7 +1807,7 @@ conjureDestinationChildren c destination = case destination of
   ConjureDestination.Hand -> pure destination
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
-  ConjureDestination.Exile -> pure destination
+  ConjureDestination.Exile _ -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
 
 -- | A copy's original: the object it is read off, a name, a card the effect
@@ -3424,10 +3426,11 @@ costReductionChildren c (CostReduction.MkCostReduction amount components perEach
     <*> pure direction
 
 alternativeCostChildren :: (Applicative f) => AbilityChildren card ability effect f -> AlternativeCost.AlternativeCost -> f AlternativeCost.AlternativeCost
-alternativeCostChildren c (AlternativeCost.MkAlternativeCost condition cost spendOnly) =
+alternativeCostChildren c (AlternativeCost.MkAlternativeCost condition cost payingManaValue spendOnly) =
   AlternativeCost.MkAlternativeCost
     <$> traverse (abilityCondition c) condition
     <*> abilityCost c cost
+    <*> pure payingManaValue
     <*> pure spendOnly
 
 -- | A granted ability (CR 113.3), its record descended with the same visitors.
@@ -3514,7 +3517,7 @@ clauseChildren :: (Applicative f) => ModalChildren card ability f -> Clause.Clau
 clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate simultaneous effects) =
   Clause.MkClause ifTaken
     <$> traverse (modalCondition c) condition
-    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
+    <*> traverse (\(OrElse.MkOrElse siblings chooser villainous selection count drafted loop) -> (\who -> OrElse.MkOrElse siblings who villainous selection count drafted) <$> modalPlayer c chooser <*> traverse (\(OrElseLoop.MkOrElseLoop members named) -> OrElseLoop.MkOrElseLoop <$> modalLoopSlot c members <*> modalLoopSlot c named) loop) orElse
     <*> optionalityChildren c optionality
     <*> traverse (modalPayGate c) payGate
     <*> pure simultaneous

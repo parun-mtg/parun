@@ -21,7 +21,9 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Color as Codec.Color
+import qualified Parun.Codec.EventGroup as Codec.EventGroup
 import qualified Parun.Codec.GameSettings as Codec.GameSettings
+import qualified Parun.Codec.ObjectId as Codec.ObjectId
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Codec.Reply as Codec.Reply
@@ -103,7 +105,7 @@ data Message
     MkAnswer R.Reply
   | -- | The guest's seat concedes at once: ending a game of two
     -- (Parun.Web.Question.decisive), whoever is asked, or leaving a game of
-    -- more, or a subgame, at a priority (Parun.Web.Question.atPriority).
+    -- more, or a subgame.
     MkConcede
   | -- | The host offers a spectator this seat, a bot's until they take it, or
     -- none any longer.
@@ -332,6 +334,14 @@ entryValue e = case e of
   Log.MkTurn n active -> Value.object [Value.pair "turn" (Value.integer (toInteger n)), Value.pair "active" (Codec.encode Codec.PlayerId.codec active)]
   Log.MkEvent weight said -> Value.object [Value.pair "event" (Value.text said), Value.pair "minor" (Value.boolean (weight == Log.MkMinor))]
   Log.MkMana pid sources -> Value.object [Value.pair "mana" (Codec.encode Codec.PlayerId.codec pid), Value.pair "from" (Value.array (fmap Value.text sources))]
+  Log.MkDeed deed heading under ->
+    Value.object
+      [ case deed of
+          Log.MkResolution oid -> Value.pair "resolution" (Codec.encode Codec.ObjectId.codec oid)
+          Log.MkCombatDamage group -> Value.pair "combatDamage" (Codec.encode Codec.EventGroup.codec group),
+        Value.pair "heading" (Value.text heading),
+        Value.pair "entries" (Value.array (fmap entryValue under))
+      ]
   Log.MkChanged said -> Value.object [Value.pair "changed" (Value.text said)]
 
 -- | A log entry from the wire (entryValue).
@@ -340,10 +350,16 @@ entryOf value = do
   fields <- Common.asObject value
   case (Common.optionalField "pregame" fields, Common.optionalField "turn" fields, Common.optionalField "mana" fields) of
     _ | Just said <- Common.optionalField "changed" fields -> Log.MkChanged <$> Common.asText said
+    _ | Just oid <- Common.optionalField "resolution" fields -> Codec.decode Codec.ObjectId.codec oid >>= deedOf fields . Log.MkResolution
+    _ | Just group <- Common.optionalField "combatDamage" fields -> Codec.decode Codec.EventGroup.codec group >>= deedOf fields . Log.MkCombatDamage
     (Just _, _, _) -> Right Log.MkPregame
     (Nothing, Just n, _) -> Log.MkTurn <$> Codec.decode Common.natural n <*> (Common.field "active" fields >>= Codec.decode Codec.PlayerId.codec)
     (Nothing, Nothing, Just pid) -> Log.MkMana <$> Codec.decode Codec.PlayerId.codec pid <*> (Common.field "from" fields >>= Common.asArray >>= traverse Common.asText)
     (Nothing, Nothing, Nothing) -> flip Log.MkEvent <$> (Common.field "event" fields >>= Common.asText) <*> (Common.field "minor" fields >>= Common.asBoolean >>= \minor -> pure (if minor then Log.MkMinor else Log.MkMajor))
+
+-- | One deed's entries from the wire (entryValue), given the deed.
+deedOf :: [Pair.Pair Value.Value] -> Log.Deed -> Either Text.Text Log.Entry
+deedOf fields deed = Log.MkDeed deed <$> (Common.field "heading" fields >>= Common.asText) <*> (Common.field "entries" fields >>= Common.asArray >>= traverse entryOf)
 
 -- | What a page has seen (Ending.Seen) on the wire.
 seenValue :: Ending.Seen -> Value.Value
@@ -370,8 +386,8 @@ seenOf value =
         pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives') Set.empty)
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
-marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
-marks = Common.list (Common.tuple (Common.tuple (Common.maybe Codec.PlayerId.codec) Common.natural) (Common.tuple Common.natural Common.natural))
+marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), Log.Mark)]
+marks = Common.list (Common.tuple (Common.tuple (Common.maybe Codec.PlayerId.codec) Common.natural) (Common.tuple Common.natural (Common.tuple Common.natural Common.natural)))
 
 -- | A life trail (Ending.trail) on the wire.
 trail :: Codec.Codec [(Natural.Type.Natural, [(PlayerId.PlayerId, Integer)])]
@@ -597,6 +613,9 @@ data Step
     MkReplied R.Reply
   | -- | Someone else plays this seat from here on.
     MkHanded PlayerId.PlayerId Taker
+  | -- | This seat leaves the game (CR 104.3a) at the next question a seat
+    -- answers, or who plays first at that one's.
+    MkLeft PlayerId.PlayerId
   deriving (Eq, Show)
 
 -- | Who takes a seat over during a game.
@@ -621,12 +640,20 @@ botsAfter =
         MkHanded seat (MkBot _) -> Set.insert seat held
         MkHanded seat (MkPerson _) -> Set.delete seat held
         MkReplied _ -> held
+        MkLeft _ -> held
    in Foldable.foldl' after Set.empty
 
 -- | The next reply, if it is the next step, and the steps after it.
 nextReply :: [Step] -> (Maybe R.Reply, [Step])
 nextReply left = case left of
   MkReplied reply : rest -> (Just reply, rest)
+  _ -> (Nothing, left)
+
+-- | The seat leaving before the next reply, if it is the next step, and the
+-- steps after it.
+nextLeft :: [Step] -> (Maybe PlayerId.PlayerId, [Step])
+nextLeft left = case left of
+  MkLeft seat : rest -> (Just seat, rest)
   _ -> (Nothing, left)
 
 -- | A game as the page playing it keeps it (the host's, for a game with
@@ -873,6 +900,7 @@ savedStep :: (Step, Banks) -> Text.Text
 savedStep (step, clocks) =
   let said = case step of
         MkReplied reply -> Value.pair "reply" (Codec.Reply.toValue reply)
+        MkLeft seat -> Value.pair "left" (Codec.encode Codec.PlayerId.codec seat)
         MkHanded seat taker ->
           Value.pair "handover" . Value.object $
             Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat) : case taker of
@@ -905,7 +933,7 @@ unsaved build kept =
         started <- Common.field "started" fields >>= Common.asInteger
         leaving <- traverse Common.asInteger (Common.optionalField "left" fields)
         pure (Clock.MkKept seat' (Natural.toDouble bank / 1000) started leaving)
-      stepOf fields = (,) <$> maybe (MkReplied <$> (Common.field "reply" fields >>= Codec.Reply.fromValue)) handedOf (Common.optionalField "handover" fields) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
+      stepOf fields = (,) <$> maybe (maybe (MkReplied <$> (Common.field "reply" fields >>= Codec.Reply.fromValue)) (fmap MkLeft . Codec.decode Codec.PlayerId.codec) (Common.optionalField "left" fields)) handedOf (Common.optionalField "handover" fields) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
       seat value = do
         fields <- Common.asObject value
         (,) <$> (Common.field "deck" fields >>= Common.asText) <*> (Common.field "list" fields >>= Common.asText)

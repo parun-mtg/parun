@@ -17,8 +17,10 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key.Type
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Question as Question
@@ -52,7 +54,7 @@ spec s =
                     Link.MkStart Viewpoint.Everything Ending.unseen Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty Nothing False []) Nothing,
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen Nothing,
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, (2, 40))), ((Nothing, 0), (1, (1, 7)))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
@@ -71,7 +73,7 @@ spec s =
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [] 1 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 50 (Just (PlayerId.MkPlayerId 1, 2))),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen) Nothing,
-                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters."), Log.MkDeed (Log.MkResolution (ObjectId.MkObjectId 7)) (Text.pack "Player 1's Shock") [Log.MkEvent Log.MkMajor (Text.pack "Shock deals 2 damage to you.")], Log.MkDeed (Log.MkCombatDamage (EventGroup.MkEventGroup 9)) (Text.pack "Combat damage") []]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []) Nothing,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (pure (PlayerId.MkPlayerId 1))) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []) Nothing,
                     Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []) Nothing,
@@ -199,17 +201,17 @@ spec s =
                 let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just series) Nothing)) Map.empty steps Nothing
                 Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
 
-          Spec.it s "reads back a seat handed to a bot, and to someone new, in its place between the replies" $ do
+          Spec.it s "reads back a seat handed to a bot, and to someone new, and one leaving, in its place between the replies" $ do
             let build = Text.pack "b"
                 game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), (Link.MkLeft (PlayerId.MkPlayerId 2), Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
                 taken :: Maybe Name.Name -> (Link.Step, Link.Banks)
                 taken name = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkPerson name), Map.empty)
                 handover :: (Link.Step, Link.Banks)
                 handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkBot (Difficulty.MkHard, Persona.MkBalanced)), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
             Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
             let steps = fmap fst (Link.steps game)
-            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 3 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
+            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 4 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
             -- page.js keeps a handover's line, by this start, where a reply is
             -- taken back.
             Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep handover) && Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep (taken Nothing))) "the line's start"

@@ -217,6 +217,7 @@ damageOf event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
 -- CR 704.5h: the damage the state-based-action check has not yet consumed.

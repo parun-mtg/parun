@@ -35,7 +35,11 @@
                         "value": 2
                       }
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "PayAny",
                     "value": {

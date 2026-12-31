@@ -168,7 +168,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
     CommonSpec.assertCodec
       s
       codec
-      (GrantedAbility.SelfAlternativeCost (AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing))
+      (GrantedAbility.SelfAlternativeCost (AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing Nothing))
       " {\"type\":\"SelfAlternativeCost\",\"value\":{\"cost\":{\"mana\":[]}}} "
   -- CR 609.4b: Tome of the Infinite's "You may spend mana as though it were mana
   -- of any color to cast this spell", one color shown.

@@ -265,7 +265,7 @@ menuAgain :: PlayerId.PlayerId -> GameState.GameState -> Maybe [Action.Action]
 menuAgain pid gs =
   let go :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe [Action.Action]
       go program = case program of
-        Program.Then asked k -> case Asked.prompt asked of
+        Program.Then asked _ k -> case Asked.prompt asked of
           Prompt.Concede _ -> go (k Concession.Continues)
           Prompt.ChooseAction _ holder menu | holder == pid -> Just menu
           _ -> Nothing

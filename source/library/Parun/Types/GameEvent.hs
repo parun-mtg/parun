@@ -66,6 +66,7 @@ import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -292,6 +293,8 @@ data GameEvent
     -- TriggeredAbilityResolved is filed before the clauses run instead, so they
     -- count this resolution.
     TriggeredAbilityFinished AbilityTriggered.AbilityTriggered
+  | -- | CR 608: a moment of a spell's or ability's resolution, which no trigger or count reads.
+    Resolving Resolving.Resolving
   | -- | CR 603.2: a permanent performed a Parun.Types.PermanentAction, with any reveal it made.
     PermanentActed (PermanentActed.PermanentActed (Maybe Revealed.Revealed) (Maybe Mana.Mana) [PlayerId.PlayerId] (Maybe AbilityName.AbilityName) ObjectId.ObjectId)
   | -- | CR 603.2: a player performed a Parun.Types.PlayerAction.

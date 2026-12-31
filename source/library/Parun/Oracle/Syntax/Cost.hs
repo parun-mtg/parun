@@ -143,7 +143,14 @@ mana =
 -- | A cost to activate: its mana, then each other part, with commas between.
 cost :: Grammar (Cost.Type.Cost Keyword.Keyword)
 cost =
-  let listed = Grammar.separated (Grammar.word ", ") component
+  let listed = Grammar.chunkedAt (\cs -> [1 .. min 2 (Foldable.length cs)]) (Grammar.word ", ") (Grammar.choice [Grammar.only component, some_])
+      -- "Sacrifice one or more artifacts", which announces X (CR 601.2b) as "any
+      -- number of" them does, and that it is no 0.
+      some_ =
+        Grammar.embed
+          (\c -> [c, CostComponent.VariableAtLeast 1])
+          (\cs -> case cs of [c, CostComponent.VariableAtLeast 1] -> Just c; _ -> Nothing)
+          (Grammar.choice (fmap (\verb -> Grammar.admitting (const (announcing . pure)) (Grammar.before (verb <> " one or more ") (dropping (verb <> " any number of ") component))) ["Sacrifice", "Exile"]))
       components = Grammar.choice [listed, ending (Grammar.word " and sacrifice it") fromThis, Scope.rarely (ending (Grammar.word (" and sacrifice " <> Reference.self)) (not . fromThis))]
       -- "Remove three quest counters from ~ and sacrifice it".
       ending said allowed =
@@ -287,6 +294,7 @@ announcing =
         CostComponent.CollectEvidence _ a -> varying a
         CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
         CostComponent.RemoveLoyaltyFromThis a -> varying a
+        CostComponent.ExileCardsTotalling e -> varying (ExileCardsTotalling.threshold e)
         _ -> False
    in Foldable.any announces
 
@@ -654,6 +662,13 @@ component =
           (\(f, (tally, n)) -> CostComponent.ExileCardsTotalling ExileCardsTotalling.MkExileCardsTotalling {ExileCardsTotalling.threshold = CostAmount.Fixed (Integer.toNaturalSaturating n), ExileCardsTotalling.comparison = Comparison.AtLeast, ExileCardsTotalling.fewest = 0, ExileCardsTotalling.tally = tally, ExileCardsTotalling.whichCards = f, ExileCardsTotalling.zone = Zone.Graveyard})
           (\c -> case c of CostComponent.ExileCardsTotalling x | CostAmount.Fixed n <- ExileCardsTotalling.threshold x -> Just (ExileCardsTotalling.whichCards x, (ExileCardsTotalling.tally x, toInteger n)); _ -> Nothing)
           (Grammar.before "Exile any number of " (Grammar.both (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) (Grammar.before " from your graveyard with " amounting)))
+      -- "Exile one or more other artifacts you control with total mana value X".
+      reaching :: Grammar Component
+      reaching =
+        Grammar.embed
+          (\f -> CostComponent.ExileCardsTotalling ExileCardsTotalling.MkExileCardsTotalling {ExileCardsTotalling.threshold = CostAmount.Announced Target.xSlot, ExileCardsTotalling.comparison = Comparison.Exactly, ExileCardsTotalling.fewest = 1, ExileCardsTotalling.tally = CardTally.ManaValue, ExileCardsTotalling.whichCards = f, ExileCardsTotalling.zone = Zone.Battlefield})
+          (\c -> case c of CostComponent.ExileCardsTotalling x -> Just (ExileCardsTotalling.whichCards x); _ -> Nothing)
+          (Grammar.before "Exile one or more " (Grammar.closed (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural))) " with total mana value X"))
       amounting =
         Grammar.choice
           [ Grammar.partial (Just . (,) CardTally.ManaValue) (\(tally, n) -> Monad.guard (tally == CardTally.ManaValue) *> Just n) (Grammar.before "total mana value " (Grammar.after Grammar.digits " or greater")),
@@ -666,6 +681,7 @@ component =
             giving,
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             totalling,
+            reaching,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),

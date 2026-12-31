@@ -59,24 +59,18 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
   Spec.describe s "leftEarly" $ do
     Spec.it s "loses the game for the seat out of time and wins it for the other of two" $ do
-      Spec.assertEqWith s "the seat out of time" (Ending.leftEarly Wording.unnamed 2 outOfTime two (Just two)) (Ending.MkLost, [Text.pack "Player 1 wins.", Text.pack "Player 2 ran out of time."])
-      Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly Wording.unnamed 2 outOfTime two (Just one), Ending.leftEarly Wording.unnamed 2 outOfTime two Nothing]) [Ending.MkWon, Ending.MkWonBy (pure one)]
+      Spec.assertEqWith s "the seat out of time" (Ending.leftEarly Wording.unnamed outOfTime one two (Just two)) (Ending.MkLost, [Text.pack "Player 1 wins.", Text.pack "Player 2 ran out of time."])
+      Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly Wording.unnamed outOfTime one two (Just one), Ending.leftEarly Wording.unnamed outOfTime one two Nothing]) [Ending.MkWon, Ending.MkWonBy (pure one)]
     Spec.it s "keeps why the game ended under the headline of each seat's ending (#9819)" $ do
-      let shown told shared' = let (verdict', said') = Ending.leftEarly Wording.unnamed 2 outOfTime two told in Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
+      let shown told shared' = let (verdict', said') = Ending.leftEarly Wording.unnamed outOfTime one two told in Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
           has :: (Stack.HasCallStack) => Text.Text -> String -> m ()
           has page piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) (Text.unpack page)
       has (shown (Just two) False) "<h1>You lose</h1><p>Player 2 ran out of time.</p></section>"
       has (shown (Just one) False) "<h1>You win!</h1><p>Player 2 ran out of time.</p></section>"
       has (shown Nothing True) "<h1>Player 1 wins!</h1><p>Player 2 ran out of time.</p></section>"
-      let (verdict', said') = Ending.leftEarly Wording.unnamed 3 outOfTime two (Just two)
-          page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said'})
-      has page "<h1>You lose</h1><p>The game stopped: Player 2 ran out of time.</p></section>"
-    Spec.it s "stops a game of three for the rest where the seat's time ran out but at its priority (#9646)" $ do
-      Spec.assertEqWith s "the rest" (Ending.leftEarly Wording.unnamed 3 outOfTime two (Just one)) (Ending.MkStopped, [Text.pack "The game stopped: Player 2 ran out of time."])
-      Spec.assertEqWith s "the seat out of time" (fst (Ending.leftEarly Wording.unnamed 3 outOfTime two (Just two))) Ending.MkLost
     Spec.it s "CR 104.3a / 104.2a a concession in a game of two loses it for the seat conceding, saying so" $ do
-      Spec.assertEqWith s "the seat conceding" (Ending.leftEarly Wording.unnamed 2 (Text.pack "conceded") one (Just one)) (Ending.MkLost, [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."])
-      Spec.assertEqWith s "the other" (Ending.leftEarly Wording.unnamed 2 (Text.pack "conceded") one (Just two)) (Ending.MkWon, [Text.pack "You win.", Text.pack "Player 1 conceded."])
+      Spec.assertEqWith s "the seat conceding" (Ending.leftEarly Wording.unnamed (Text.pack "conceded") two one (Just one)) (Ending.MkLost, [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."])
+      Spec.assertEqWith s "the other" (Ending.leftEarly Wording.unnamed (Text.pack "conceded") two one (Just two)) (Ending.MkWon, [Text.pack "You win.", Text.pack "Player 1 conceded."])
 
   Spec.describe s "note" $ do
     Spec.it s "logs what the host sees only where it last read otherwise, and every other change each time" $ do
