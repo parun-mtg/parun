@@ -185,10 +185,10 @@ data PlayerEffect
     BearersTrigger BearersTrigger.BearersTrigger
   | -- | CR 724.2: while they search their library, CR 109.5's "you" of the row controls them.
     ControlledWhileSearching
-  | -- | CR 508.1a / 509.1a / 701.38a / 613.11: someone else makes this choice for this player.
+  | -- | CR 508.1a / 509.1a / 601.2c / 701.38a / 613.11: someone else makes this choice for them.
     --
     -- CR 109.5's "you" of the row (Nothing), or the role's holder. This player
-    -- still attacks, blocks, pays or votes.
+    -- still attacks, blocks, pays, votes or aims.
     YouChoose (Maybe PlayerRole.PlayerRole) HandedChoice.HandedChoice
   | -- | CR 509.1 / 700.3: divides creatures into piles instead of blocking (Camouflage).
     --
