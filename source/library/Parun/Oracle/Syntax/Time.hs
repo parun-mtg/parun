@@ -53,7 +53,7 @@ durations :: [(String, Duration.Duration)]
 durations =
   let next phase = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = phase, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
       -- CR 706.2.
-      anyOne = RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult}
+      anyOne = RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = Nothing}
    in [ ("until end of turn", Duration.UntilEndOfTurn),
         ("until end of turn, or until any player rolls a 1, whichever comes first", Duration.UntilEvent (DurationEvent.DieRolled anyOne) WhileLimit.UntilEndOfTurn),
         ("until your next turn", Duration.UntilNextTurnOf Reference.you),

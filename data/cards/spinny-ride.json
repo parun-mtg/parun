@@ -1,0 +1,58 @@
+{
+  "faces": [
+    {
+      "name": "Spinny Ride",
+      "oracleText": "Visit — Tap target creature an opponent controls.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Visit"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Tap",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Attraction"
+        ],
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

@@ -459,6 +459,7 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -1017,6 +1018,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl")))), [plantedRef "cl"]),
         ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
@@ -1077,7 +1079,7 @@ playerRefPositions =
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False []), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
-        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") []), [plantedPlayer "cj"]),
+        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
         ("skip-phase", Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = plantedPlayer "sn", SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = SkipPhase.defaultCount}, [plantedPlayer "sn"]),
         ("gain-player-counters", Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (plantedPlayer "gp") PlayerCounterKind.Rad one []), [plantedPlayer "gp"]),
@@ -1106,7 +1108,7 @@ playerRefPositions =
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
-        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start") Nothing)), [plantedPlayer "fe-start"]),
@@ -2369,7 +2371,7 @@ cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
 -- Parun.Engine.Event.Match.matchesTriggerGiven never reads.
 cardSilencesUnreadMove :: (Surveyable a) => a -> Bool
 cardSilencesUnreadMove = cardWritesEntriesTrigger $ \e ->
-  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp, TriggeringMove.DealingCombatDamageToPlayer, TriggeringMove.BeingDealtDamage] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
+  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp, TriggeringMove.DealingCombatDamageToPlayer, TriggeringMove.BeingDealtDamage, TriggeringMove.BecomingTarget] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
 -- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
@@ -3194,6 +3196,22 @@ namedTokens =
       CardName.MkCardName (Text.pack "Spawn of Azar"),
       -- Waste Land's "a Wastes token", a land.
       CardName.MkCardName (Text.pack "Wastes"),
+      -- The Bringer of the Red Beard's "a red Equipment artifact token named Red Beard".
+      CardName.MkCardName (Text.pack "Red Beard"),
+      -- The Cobra King's "a 1/1 blue Serpent creature token named Cobra Coil".
+      CardName.MkCardName (Text.pack "Cobra Coil"),
+      -- The Covert Blue Mage's "a colorless Equipment artifact token named Covert Sunglasses".
+      CardName.MkCardName (Text.pack "Covert Sunglasses"),
+      -- The Crafter's "an equipment token named Bling".
+      CardName.MkCardName (Text.pack "Bling"),
+      -- The Keeper of Four Scythes' "four Scythe tokens", Equipment.
+      CardName.MkCardName (Text.pack "Scythe"),
+      -- Then, Dreadmaws Ate Everyone's "6/6 green Dinosaur creature tokens with trample named Colossal Dreadmaw".
+      CardName.MkCardName (Text.pack "Colossal Dreadmaw"),
+      -- Urza's Hot Dog Stand's "two Food tokens named Hot Dog".
+      CardName.MkCardName (Text.pack "Hot Dog"),
+      -- Wistful Puppeteer's "an Animated Role".
+      CardName.MkCardName (Text.pack "Animated"),
       -- Critter, Behind the Camera's "Equipment token named Camera".
       CardName.MkCardName (Text.pack "Camera"),
       -- Garruk's Lost Wolf's "a Huntsman Role token".
@@ -3230,7 +3248,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akro
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Dominaria's Judgment", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Mask of Law and Grace", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Questing Phelddagrif", "Sabertooth Nishoba", "Sanctifier en-Vec", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Fire and Ice and War and Peace", "Sword of Forge and Frontier", "Sword of Hearth and Home", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of Sinew and Steel", "Sword of Truth and Justice", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -4070,6 +4088,7 @@ copyOriginalFilters :: CopyOriginal.CopyOriginal card -> [(Framing, Filter.Type.
 copyOriginalFilters original = case original of
   CopyOriginal.OfObject ref -> objectRefFilters ref
   CopyOriginal.Named _ -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
   CopyOriginal.AtRandom _ -> []
 
@@ -4079,6 +4098,7 @@ copyOriginalReferenceFilters original = case original of
   CopyOriginal.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   CopyOriginal.OfObject _ -> []
   CopyOriginal.Named _ -> []
+  CopyOriginal.ChosenName -> []
   CopyOriginal.Defined _ -> []
 
 -- TAGGED pairs, PR #2739's reader's test: a path from here reaches
@@ -4232,6 +4252,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Measure _ -> []
   Quantity.Type.Intensity -> []
   Quantity.Type.ManaSymbolCount _ -> []
+  Quantity.Type.GenericMana -> []
   Quantity.Type.InSlot _ -> []
   Quantity.Type.Share _ -> []
   Quantity.Type.WasBound _ -> []
@@ -5770,7 +5791,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter _ -> []
+  ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
@@ -5921,7 +5942,7 @@ effectFilters effect = case effect of
   -- Parun.Interpreter.legalCardName matches it against a printed FACE. An
   -- `among` slot also matches it against cards in the game, but a filter a
   -- printed face can answer those can too, so this frame is the stricter.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _) -> outsideTheGameFramed [restriction]
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _ likeness) -> outsideTheGameFramed [restriction] <> frame SourceHostFramed (foldMap (objectRefFilters . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> chosenQualityFilters (ChooseQuality.quality choice)
   -- THE one wish-framed position. CR 400.11c's filter is matched against a
   -- PRINTED FACE (Parun.Engine.Projection.View.viewOfCard) rather than against an
@@ -7034,7 +7055,7 @@ createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (one
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) [])
+conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) Nothing [])
 
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
@@ -8388,7 +8409,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: an attack, a leaving, a cast, a draw, a turning face up or
   -- damage that doesn't cause abilities to trigger: the corpus half.
   Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 120.3 no card keeps an attack, a leaving, a cast, a draw, a turning face up or damage from causing abilities to trigger" $ do
-    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing, TurningFaceUp, DealingCombatDamageToPlayer or BeingDealtDamage" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
+    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing, TurningFaceUp, DealingCombatDamageToPlayer, BeingDealtDamage or BecomingTarget" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
   -- And the rejecting direction, against Hushbringer misauthored on purpose.
   Spec.it s "the lint itself catches an attack, a leaving, a cast, a draw, a turning face up or damage that doesn't cause abilities to trigger" $ do
     hushbringer <- S.printingOf s registry "Hushbringer"
@@ -8410,6 +8431,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.TurningFaceUp)) "its creatures turned face up without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.DealingCombatDamageToPlayer)) "its creatures dealing combat damage without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.BeingDealtDamage)) "its creatures dealt damage without triggering are rejected"
+    Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.BecomingTarget)) "its creatures targeted without triggering are rejected"
   Spec.it s "CR 309.2c / 109.2 no bearer filter reaches a dungeon card or a spell unless it names one" $ do
     Spec.assertEqWith s "no bearers reaching a dungeon or a spell" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersOverreach . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
@@ -8628,12 +8650,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- instruction; Parun.Legality reads the flag and never the text.
   Spec.it s "CR 207.5 a card circles two colours exactly when it prints the instruction" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let line = Text.pack "circle two of the colors"
+    -- Your Mana Rock's own words are the second.
+    let instructions = fmap Text.pack ["circle two of the colors", "write two different colors on"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
+                prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
                 flagged = Foldable.any Face.circlesTwo faces
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []

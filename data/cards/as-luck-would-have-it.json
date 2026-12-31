@@ -20,15 +20,28 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PlayerRollsResult",
-            "value": {
-              "comparison": "AtLeast",
-              "result": {
-                "type": "Stated",
-                "value": 0
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "PlayerRollsResult",
+                "value": {
+                  "result": {
+                    "type": "Unread"
+                  },
+                  "roller": "You"
+                }
               },
-              "roller": "You"
-            }
+              {
+                "type": "PlayerRollsResult",
+                "value": {
+                  "reading": "ReplacedResult",
+                  "result": {
+                    "type": "Unread"
+                  },
+                  "roller": "You"
+                }
+              }
+            ]
           },
           "modal": {
             "modes": [

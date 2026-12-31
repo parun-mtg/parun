@@ -23,8 +23,8 @@ import qualified Parun.Types.Zone as Zone.Type
 -- refers to the ability writes one. So is @functionsFrom@, empty for an ability
 -- stating no zone.
 --
--- Unprinted: a @functionsFrom@ naming a zone other than Battlefield, Command
--- or Stack. It is refused, and Parun.Codec.PlayerStaticAbilitySpec's "rejects
+-- Unprinted: a @functionsFrom@ naming a zone other than Battlefield, Command,
+-- Library or Stack. It is refused, and Parun.Codec.PlayerStaticAbilitySpec's "rejects
 -- a zone" proves the refusal.
 codec :: Codec.Codec PlayerStaticAbility.PlayerStaticAbility
 codec =
@@ -38,5 +38,5 @@ codec =
 
 zonesArePrinted :: PlayerStaticAbility.PlayerStaticAbility -> Either Text.Text PlayerStaticAbility.PlayerStaticAbility
 zonesArePrinted ability
-  | Foldable.all (\x -> Foldable.elem x [Zone.Type.Battlefield, Zone.Type.Command, Zone.Type.Stack]) (PlayerStaticAbility.functionsFrom ability) = Right ability
-  | otherwise = Left (Text.pack "PlayerStaticAbility: a functionsFrom zone other than Battlefield, Command or Stack is unprinted and not supported")
+  | Foldable.all (\x -> Foldable.elem x [Zone.Type.Battlefield, Zone.Type.Command, Zone.Type.Library, Zone.Type.Stack]) (PlayerStaticAbility.functionsFrom ability) = Right ability
+  | otherwise = Left (Text.pack "PlayerStaticAbility: a functionsFrom zone other than Battlefield, Command, Library or Stack is unprinted and not supported")

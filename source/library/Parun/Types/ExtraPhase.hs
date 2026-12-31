@@ -9,6 +9,10 @@ data ExtraPhase
     ExtraBeginning
   | -- | CR 500.10: a beginning phase holding only its upkeep step.
     ExtraUpkeep
+  | -- | CR 500.10: a beginning phase holding only its untap step.
+    ExtraUntap
+  | -- | CR 500.10: a beginning phase holding only its draw step.
+    ExtraDraw
   | -- | CR 506.1's five steps.
     ExtraCombat
   | -- | CR 505.1a: an added main phase is a POSTCOMBAT main phase.

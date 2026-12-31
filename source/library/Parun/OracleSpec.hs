@@ -260,6 +260,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s kept (Normalise.withoutFlavorWords kept)
     Spec.assertEq s (Text.pack "Whenever ~ attacks, draw a card.\n{1}: Draw a card.") (Normalise.withoutFlavorWords (Text.pack "Do You Like Squirrels? \8212 Whenever ~ attacks, draw a card.\nI LOVE Squirrels! \8212 {1}: Draw a card."))
     Spec.assertEq s (Text.pack "\8226 Draw a card.\n\8226 {1} \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "\8226 Technopathy \8212 Draw a card.\n\8226 {1} \8212 Draw a card."))
+    Spec.assertEq s (Text.pack "Whenever ~ attacks, choose one \8212\n\8226 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "Whenever ~ attacks, choose one\8212\n\8226 Burn the village \8212 Draw a card."))
     let choice = Text.pack "IV \8212 Target opponent faces a villainous choice \8212 Draw a card."
     Spec.assertEq s (Text.pack "II, III \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "II, III \8212 Gestalt Mode \8212 Draw a card."))
     Spec.assertEq s (Text.pack "8+ | Draw a card.") (Normalise.withoutFlavorWords (Text.pack "8+ | Multivector Assault Mode \8212 Draw a card."))
@@ -424,7 +425,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Oracle.says both spark (Text.pack (rest <> "Flying, vigilance"))) "every ability unsaid"
     Spec.assertBool s (not (Oracle.says both spark (Text.pack (rest <> "Flying")))) "an ability left out said"
     Spec.assertBool s (not (Oracle.says both spark (Text.pack (rest <> "Flying, vigilance, trample")))) "an ability added said"
-    let partly = withFace (\f -> f {Face.keywords = Map.singleton Keyword.Flying 1, Face.activatedAbilities = [tomb], Face.minimumX = 1})
+    let partly = withFace (\f -> f {Face.keywords = Map.singleton Keyword.Flying 1, Face.activatedAbilities = [tomb], Face.anteOnly = True})
     Spec.assertEq s Nothing (Oracle.render partly)
     Spec.assertBool s (not (Oracle.says partly spark (Text.pack "Flying\n{T}: Add {G}. Spark deals 2 damage to you."))) "a card not rendered in full said"
 

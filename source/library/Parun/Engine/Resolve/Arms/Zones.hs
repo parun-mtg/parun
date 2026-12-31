@@ -395,7 +395,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                 ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand (Resolution.controller resolution))
                 -- Gathered in the order written, before anything moves, so the
                 -- members move as ONE batch (CR 608.2f).
-                ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse gather (NonEmpty.toList refs))
+                ObjectRef.AllOf refs -> Common.allOf gather resolution refs
                 -- Swept or asked ONCE off the pre-move state (CR 608.2c,
                 -- 608.2f). Only a slot read needing fromAmongMembers' single
                 -- binding belongs in an arm above.
@@ -506,8 +506,10 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- Parun.Types.RandomCard: such a move is a seek, by each library's
           -- owner once however many cards it found.
           Monad.when (zone == Zone.Hand && seeks ref) $ do
-            found <- State.gets (\gs -> Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) (Foldable.concatMap Foldable.toList arrived))
-            Foldable.for_ (ListUtils.nubOrd found) (State.modify' . Event.recordAct PlayerAction.Seek)
+            found <- State.gets (\gs -> Maybe.mapMaybe (\oid -> fmap (\obj -> (Object.owner obj, oid)) (Game.lookupObject oid gs)) (Foldable.concatMap Foldable.toList arrived))
+            Foldable.for_ (ListUtils.nubOrd (fmap fst found)) $ \seeker ->
+              let cards = fmap snd (filter ((== seeker) . fst) found)
+               in State.modify' (Event.recordEvent (GameEvent.CountedAct CountedAct.MkCountedAct {CountedAct.action = PlayerAction.Seek, CountedAct.player = seeker, CountedAct.value = Natural.length cards, CountedAct.total = Nothing, CountedAct.cards = Seq.fromList cards}))
           -- CR 700.3 / 608.2c: the controller made them a pile.
           Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
             State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just (Resolution.controller resolution)) (Resolution.resolving resolution))
@@ -891,8 +893,7 @@ grantPlayFromExile resolution (GrantPlayFromExile.MkGrantPlayFromExile duration 
 grantCopyCast :: Resolution.Resolution -> GrantCopyCast.GrantCopyCast -> Game.Type.Game ()
 grantCopyCast resolution (GrantCopyCast.MkGrantCopyCast duration player spending recopy) = do
   gs <- State.get
-  let chosen = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Resolution.source resolution) gs)
-      names = ListUtils.nubOrd (foldMap Set.toList (Map.elems chosen))
+  let names = Common.chosenNames resolution gs
   case (Slots.playerRefPlayers resolution gs player, Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs) of
     ([holder], Just expiry) -> Foldable.for_ names $ \name -> do
       found <- Game.lookUpCard name

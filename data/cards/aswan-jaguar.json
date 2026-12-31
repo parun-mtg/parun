@@ -121,7 +121,9 @@
                       {
                         "type": "ChooseQuality",
                         "value": {
-                          "among": "deck",
+                          "among": {
+                            "slot": "deck"
+                          },
                           "linked": true,
                           "quality": {
                             "type": "Subtype",

@@ -169,14 +169,20 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Letter Nothing)
+      (ChosenQuality.Letter ChoiceOrdinal.First Nothing)
       " {\"type\":\"Letter\"} "
   Spec.it s "Letter, of a list (Staff of the Letter Magus)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Letter (Just (Text.pack "BC")))
-      " {\"type\":\"Letter\",\"value\":\"BC\"} "
+      (ChosenQuality.Letter ChoiceOrdinal.First (Just (Text.pack "BC")))
+      " {\"type\":\"Letter\",\"value\":{\"among\":\"BC\"}} "
+  Spec.it s "Letter, a second one (Leading Performance)" $
+    CommonSpec.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Letter ChoiceOrdinal.Second Nothing)
+      " {\"type\":\"Letter\",\"value\":{\"ordinal\":\"Second\"}} "
   Spec.it s "ExiledCard (Koh, the Face Stealer)" $
     CommonSpec.assertCodec
       s

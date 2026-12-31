@@ -127,11 +127,17 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.PlanarDieRolls (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"PlanarDieRollsThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "DiceRolledThisTurn of any result" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.DiceRolled Nothing) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DiceRolledThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "DiceRolledThisTurn" $
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.Tallied (TurnTally.DiceRolled Comparison.AtLeast 6) (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.Tallied (TurnTally.DiceRolled (Just (Comparison.AtLeast, 6))) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DiceRolledThisTurn\",\"value\":{\"comparison\":\"AtLeast\",\"result\":6,\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "AttractionsVisitedThisTurn" $
     CommonSpec.assertCodec
@@ -188,6 +194,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.ManaSymbolCount (ManaSymbolKind.ColoredSymbol (Just Color.Blue)))
       " {\"type\":\"ManaSymbolCount\",\"value\":{\"type\":\"ColoredSymbol\",\"value\":\"Blue\"}} "
+  Spec.it s "GenericMana" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      Quantity.GenericMana
+      " {\"type\":\"GenericMana\"} "
   -- A number an earlier effect of the same resolution bound into a slot. Unlike
   -- X it carries the slot name on the wire, nested under Plus here since
   -- composition is where a recursive decoder loses a payload.
@@ -1131,6 +1143,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- CR 903.8's tax, likewise (Tax Bolt).
+  Spec.it s "CommanderTax" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.CommanderTax (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
   Spec.it s "RingTemptations" $
     CommonSpec.assertCodec

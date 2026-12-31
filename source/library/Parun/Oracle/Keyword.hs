@@ -355,6 +355,7 @@ printed self keyword = case keyword of
     Just _ -> []
   Keyword.Fabricate n -> [numbered "Fabricate" n]
   Keyword.Partner -> [Text.pack "Partner"]
+  Keyword.PartnerText PartnerText.ReadyToRun -> [Text.pack "Ready to run"]
   Keyword.PartnerText t -> [Text.pack "Partner\8212" <> partnerText t]
   Keyword.PartnerWith name -> [Text.pack "Partner with " <> CardName.unwrap name]
   Keyword.ChooseABackground -> [Text.pack "Choose a Background"]
@@ -501,6 +502,7 @@ gift g = case g of
   Gift.Octopus s -> let word = Subtype.subtypeWord s in Text.unwords [Prose.article word, word]
   Gift.Treasure -> Text.pack "a Treasure"
   Gift.ExtraTurn -> Text.pack "an extra turn"
+  Gift.Conjured name -> let word = CardName.unwrap name in Text.unwords [Prose.article word, word]
 
 -- | The words after "partner" (CR 702.124i).
 partnerText :: PartnerText.PartnerText -> Text.Text
@@ -509,6 +511,8 @@ partnerText t = Text.pack $ case t of
   PartnerText.FatherAndSon -> "Father & son"
   PartnerText.FriendsForever -> "Friends forever"
   PartnerText.Survivors -> "Survivors"
+  PartnerText.KingAndQueen -> "King and Queen"
+  PartnerText.ReadyToRun -> "Ready to run"
 
 -- | A keyword and its cost, or the choice of costs printed in its place:
 -- "Ward--Discard a card or pay {2}." (Titania, Rugged Rumbler).
@@ -732,7 +736,7 @@ worded :: [Keyword.Keyword]
 worded =
   Keyword.Hexproof (Just Filter.Type.IsAbility)
     : fmap Keyword.PartnerText [minBound .. maxBound]
-      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn]
+      <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish Subtype.Fish, Gift.Octopus Subtype.Octopus, Gift.Treasure, Gift.ExtraTurn, Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study"))]
 
 -- | What a typecycling ability may search for (CR 702.29e).
 typecyclings :: [Filter.Type.Filter Keyword.Keyword]

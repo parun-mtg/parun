@@ -94,6 +94,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseNumber as ChooseNumber
@@ -101,6 +102,7 @@ import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
@@ -125,6 +127,7 @@ import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.Game as Game.Type
@@ -140,16 +143,20 @@ import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -194,6 +201,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
@@ -445,8 +453,26 @@ putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachK
 -- instruction's (ChooseCardName.earlier): "the chosen name" is the last alone,
 -- "a name chosen" any.
 chooseCardName :: Resolution.Resolution -> ChooseCardName.ChooseCardName -> Game.Type.Game ()
-chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among selection earlier) = do
+chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among selection earlier likeness) = do
   gs <- State.get
+  -- CR 202.1 / 202.3 / 608.2h: the likeness as a number or a cost, read off the
+  -- one object it names. An object with no mana cost is like no card
+  -- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md), and where
+  -- the reference holds no such card there is no name to choose (CR 609.3), so
+  -- one is asked for only where there is.
+  let alike likened = do
+        view <- case Slots.objectRefObjects resolution gs (NameLikeness.objectOf likened) of
+          [oid] -> Projection.viewWithLastKnownAnywhere gs oid
+          _ -> Nothing
+        case likened of
+          NameLikeness.SameManaCost _ -> fmap Filter.Type.HasManaCost (Filter.manaCost view)
+          NameLikeness.SameManaValue _ -> fmap (Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly . Operand.Literal) (Filter.manaValue view)
+      restriction = maybe printed (\x -> Filter.Type.And [printed, x]) (alike =<< likeness)
+  someLike <- case likeness of
+    Nothing -> pure True
+    Just likened
+      | Maybe.isNothing (alike likened) -> pure False
+      | otherwise -> not . Foldable.null <$> Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)
   -- CR 201.4a: a slot confines the offer to the names of its cards the
   -- restriction admits. Every face's name, each judged by that face alone off
   -- the printed card, since the rule reads Oracle text (CR 201.4b/d, 716.5): an
@@ -479,7 +505,7 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
             drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
             traverse Game.lookUpChosenName drawn
         pure (maybe made (\name -> made |> (chooser, name)) picked)
-  picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty (Common.apnapDecidersOf ref resolution gs))
+  picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty (if someLike then Common.apnapDecidersOf ref resolution gs else []))
   -- CR 101.3: a reference naming NOBODY skips the write, since assigning the
   -- empty set would clear a name an earlier instruction chose.
   --
@@ -489,6 +515,9 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
   let record standing = case earlier of
         EarlierChoices.Forgotten -> picked
         EarlierChoices.Kept -> Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
+  -- Nor is a name an earlier resolution chose read as this one's.
+  Monad.unless someLike $
+    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (const Nothing) (Resolution.source resolution))
   Monad.unless (Map.null picked) $
     State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just . record) (Resolution.source resolution))
   Foldable.for_ (Map.toList picked) $ \(chooser, names) -> Event.announce chooser (Resolution.source resolution) (fmap AnnouncedChoice.MkName (Set.toList names))
@@ -505,14 +534,26 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
 chooseQuality :: Resolution.Resolution -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
 chooseQuality resolution choice = do
   gs <- State.get
+  let heldBy :: (Ord a) => SubtypesHeld.SubtypesHeld -> (Filter.View -> Set.Set a) -> Game.Type.Game (Set.Set a)
+      heldBy held traits = do
+        members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) (SubtypesHeld.slot held)
+        let tally = Map.unionsWith (+) (fmap (Map.fromSet (const (1 :: Int)) . traits) (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members))
+        -- A tie is the chooser's to break
+        -- (docs/decisions/who-breaks-a-tie-for-the-most-prevalent-creature-type.md).
+        pure (Map.keysSet (if SubtypesHeld.mostCommon held then Map.filter (== Foldable.foldl' max 0 tally) tally else tally))
   -- CR 205.3m / 608.2h: a slot confines the offer to the family's subtypes its
-  -- objects have; where they have none there is nothing to choose (CR 609.3).
+  -- objects have, or to the colours they are; where they have none there is
+  -- nothing to choose (CR 609.3).
   confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
-    (Just slot, ChosenQuality.Subtype subtypes) -> do
-      members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) (Resolution.legal resolution) slot
+    (Just held, ChosenQuality.Subtype subtypes) -> do
       let offered subtype = Subtype.Engine.inFamily (SubtypeChoice.family subtypes) subtype && maybe True (Foldable.elem subtype) (SubtypeChoice.among subtypes)
-          had = foldMap Filter.subtypes (Maybe.mapMaybe (Slots.effectViewOf resolution gs) members)
-      pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList (Set.filter offered had))))
+      had <- heldBy held (Set.filter offered . Filter.subtypes)
+      pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
+    (Just held, ChosenQuality.Colors range colorless among selection) -> do
+      had <- heldBy held (maybe id (Set.intersection . Set.fromList . NonEmpty.toList) among . Filter.colors)
+      let atMost = min (Natural.length had)
+          fitting = ChooseBetween.MkChooseBetween (atMost (ChooseBetween.least range)) (atMost (ChooseBetween.most range))
+      pure (fmap (\offers -> ChosenQuality.Colors fitting colorless (Just offers) selection) (NonEmpty.nonEmpty (Set.toList had)))
     (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)
       seats ref = Common.apnapDecidersOf ref resolution gs
@@ -1750,7 +1791,7 @@ addPhases controller added =
   State.modify' $ \gs ->
     let turn = GameState.turn gs
         elsewhere = AddPhases.grant added == PhaseGrant.YouGet && TurnRegisters.activePlayer turn /= controller
-        begun = Turn.mainPhasesBegun gs
+        begun = Turn.stepsBegun gs
         spliced = Turn.splicePhases added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
         recount = Turn.recountCombatPhase added begun (TurnRegisters.phase turn) (TurnRegisters.remaining turn)
         extended phases = Event.recountCombatPhases recount (Expiry.recountCombatPhases recount gs {GameState.turn = turn {TurnRegisters.remaining = phases}})

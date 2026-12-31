@@ -144,12 +144,14 @@ befalling who =
           (" attacking", [TriggeringMove.Attacking]),
           (" dealing combat damage to a player", [TriggeringMove.DealingCombatDamageToPlayer]),
           (" being dealt damage", [TriggeringMove.BeingDealtDamage]),
+          (" becoming the target of a spell or ability", [TriggeringMove.BecomingTarget]),
           (" entering or dying", [TriggeringMove.Entering, TriggeringMove.Dying]),
           (" entering or leaving the battlefield", [TriggeringMove.Entering, TriggeringMove.Leaving])
         ]
       -- "A permanent" says nothing of it but where it is (CR 109.2).
-      placed f = if Foldable.null (Noun.conjuncts f) then standing f else f
-      make (f, each) = fmap ((,) (placed f)) each
+      -- A creature card or spell may be a target too.
+      placed f each = if Foldable.null (Noun.conjuncts f) || Foldable.elem TriggeringMove.BecomingTarget each then standing f else f
+      make (f, each) = fmap ((,) (placed f each)) each
       match event = do
         f <- fmap fst (Maybe.listToMaybe event)
         Monad.guard (Foldable.all ((== f) . fst) event) *> Just (anywhere f, fmap snd event)

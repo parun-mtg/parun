@@ -71,6 +71,7 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Audience as Audience
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
@@ -150,7 +151,9 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
@@ -158,6 +161,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -176,6 +180,8 @@ import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequiredDefender as RequiredDefender
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedAction as RestrictedAction
+import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
@@ -191,6 +197,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
@@ -1569,6 +1576,8 @@ part quotation number =
             Grammar.only (Grammar.before is (change (becoming number))),
             -- CR 701.15.
             Grammar.only (Grammar.before is (change (Grammar.exactly "goaded" (Modification.Goaded Nothing)))),
+            -- CR 612.8.
+            Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             Grammar.before loses (changed Becoming.losing),
@@ -1918,6 +1927,8 @@ entering quotation =
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
+                  -- As older text says it (The Forgotten Place).
+                  always (Scope.rarely (Grammar.exactly "the battlefield tapped" tapped)),
                   always ordered,
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),
                   failing (Grammar.before "tapped" Condition.unless),
@@ -2337,17 +2348,19 @@ choices r =
   let made rewrite = case rewrite of
         EntryRewrite.ChooseQuality _ quality -> case quality of
           ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ _ -> Set.singleton Scope.Color
+          ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 _) _ _ _ -> Set.singleton Scope.Colors
           ChosenQuality.Subtype subtype | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First -> Set.singleton (Scope.Subtype (SubtypeChoice.family subtype))
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
           ChosenQuality.Parity -> Set.singleton Scope.Parity
+          ChosenQuality.Letter ChoiceOrdinal.First _ -> Set.singleton Scope.Letter
           ChosenQuality.Number ChoiceOrdinal.First _ _ _ _ -> Set.singleton Scope.Number
           ChosenQuality.Word ws -> Set.singleton (Scope.Word (NonEmpty.toList ws))
           _ -> Set.empty
         EntryRewrite.ChoosePlayer {} -> Set.singleton Scope.Player
         EntryRewrite.RunEffects _ es | Foldable.any (Maybe.isJust . linkedChoice) es -> Set.singleton Scope.Object
-        -- One chosen in secret.
-        EntryRewrite.RunEffects _ (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
+        -- One chosen in secret, or among what cards are.
+        EntryRewrite.RunEffects _ (_ Seq.:|> Effect.ChooseQuality c) | ChooseQuality.linked c -> made (EntryRewrite.ChooseQuality PlayerRelation.You (ChooseQuality.quality c))
         EntryRewrite.InOrder _ rs -> foldMap made rs
         _ -> Set.empty
    in case PrintedReplacement.effect r of
@@ -2408,6 +2421,13 @@ choosable =
       subtype = ChosenQuality.Subtype . SubtypeChoice.plain
       colors n = ChosenQuality.Colors (ChooseBetween.MkChooseBetween n n) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice
       among hues_ = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just hues_) CardSelection.ByChoice
+      -- Those the cards are, no more of them than that.
+      shades =
+        let hand = SlotName.MkSlotName (Text.pack "hand")
+         in EntryRewrite.RunEffects EntryRun.AsEnters . Seq.fromList $
+              [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.EachCardInYourHand, BindObjects.slot = hand, BindObjects.act = Nothing},
+                Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 0 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = True, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Just SubtypesHeld.MkSubtypesHeld {SubtypesHeld.slot = hand, SubtypesHeld.mostCommon = False}}
+              ]
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)
       oneOf options = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . NonEmpty.nonEmpty) (Monad.mfilter ((> 1) . Foldable.length) . Just . Foldable.toList) (Grammar.listed "or" (Grammar.spelled options))
@@ -2447,6 +2467,7 @@ choosable =
           quality "a color" (colors 1),
           quality "a color at random" (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom),
           quality "two colors" (colors 2),
+          Grammar.exactly "up to two colors from among cards in your hand" shades,
           quality "a creature type" (subtype SubtypeFamily.CreatureType),
           quality "a basic land type" (subtype SubtypeFamily.BasicLandType),
           quality "a basic land type at random" (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.selection = CardSelection.AtRandom}),
@@ -2454,6 +2475,7 @@ choosable =
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
+          quality "a letter" (ChosenQuality.Letter ChoiceOrdinal.First Nothing),
           asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
           asked quantified,
           -- Whose ability words the two by where they stand: left is the first.
@@ -2690,4 +2712,13 @@ forbidden =
           (\e -> (binding PlayerRelation.AnyPlayer e) {PlayerStaticAbility.scope = enchanted})
           (\a -> Monad.guard (PlayerStaticAbility.scope a == enchanted) *> Just (PlayerStaticAbility.effect a))
           (Grammar.before "enchanted player " Forbidding.act)
-   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, ofEnchanted, related Forbidding.kept, during ("your turn", Condition.yourTurn) said, during ("combat", fighting) said]
+      -- CR 706.2b.
+      shifting :: Grammar PlayerStaticAbility.PlayerStaticAbility
+      shifting =
+        let make (price, (n, limit)) = binding PlayerRelation.You (PlayerEffect.ModifyDieRoll ModifiedRoll.MkModifiedRoll {ModifiedRoll.sides = Nothing, ModifiedRoll.natural = Nothing, ModifiedRoll.modifier = RollModifier.Shift RollShift.MkRollShift {RollShift.amount = Integer.toNaturalSaturating n, RollShift.ways = RollShift.eitherWay, RollShift.mandatory = False}, ModifiedRoll.cost = Just price, ModifiedRoll.limit = limit})
+            match a = case PlayerStaticAbility.effect a of
+              PlayerEffect.ModifyDieRoll m | RollModifier.Shift shift <- ModifiedRoll.modifier m, Just price <- ModifiedRoll.cost m -> let read_ = (price, (toInteger (RollShift.amount shift), ModifiedRoll.limit m)) in Monad.guard (a == make read_) *> Just read_
+              _ -> Nothing
+            limits = Grammar.choice [Grammar.exactly "" PermissionLimit.Unlimited, Grammar.exactly ". do this only once each turn" PermissionLimit.OnceEachTurn]
+         in Grammar.embed make match (Grammar.before "after you roll a die, you may " (Grammar.both (Grammar.after (Syntax.Cost.paying Syntax.Cost.Base) ". if you do, ") (Grammar.before "increase or decrease the result by " (Grammar.both Grammar.digits limits))))
+   in flip Grammar.rather PhraseBook.rules $ Grammar.choice [said, ofEnchanted, related Forbidding.kept, shifting, during ("your turn", Condition.yourTurn) said, during ("combat", fighting) said]

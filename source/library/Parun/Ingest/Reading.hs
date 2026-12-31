@@ -262,10 +262,12 @@ add f ability =
       -- A static ability functions on the battlefield, where these never are
       -- (CR 113.6).
       lasting g = if spell then misplaced else Right g
+      -- One keyword heads each of several abilities (Loot, the Pathfinder).
+      heads k = Foldable.any ((== Just k) . ActivatedAbility.keyword) (Face.activatedAbilities f)
       -- The face names the reflexive abilities a payload holds (CR 603.12).
       arming m with = let (outer, named) = Reflexive.outlined (Face.delayedAbilities f) m in Right (with f {Face.delayedAbilities = named} outer)
    in case ability of
-        Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) ks))}
+        Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) (filter (not . heads) ks)))}
         Ability.Enchant slot -> Right f {Face.enchant = Face.enchant f <> [slot]}
         -- Nothing remembers the modes of a spell or a mana ability.
         Ability.Spell m
@@ -312,6 +314,7 @@ add f ability =
         Ability.Building rs -> Right f {Face.deckRules = Set.union rs (Face.deckRules f)}
         Ability.Limited n -> Right f {Face.deckLimit = Just n}
         Ability.Intense n -> Right f {Face.startingIntensity = Just n}
+        Ability.Least n -> Right f {Face.minimumX = n}
         Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})
         Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)

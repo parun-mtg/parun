@@ -776,7 +776,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult))
+      (TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult Nothing))
       " {\"type\":\"PlayerRollsResult\",\"value\":{\"roller\":\"You\",\"result\":{\"type\":\"Stated\",\"value\":6}}} "
   -- CR 702.159a: nullary, the lights being the printing's.
   Spec.it s "Visit" $

@@ -1,0 +1,84 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Vigilance"
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ]
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Tap",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "pool": {
+                        "type": "Creatures"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 4
+    }
+  ],
+  "art": 3,
+  "name": "Spooky Clown Mox",
+  "names": [
+    "Spooky",
+    "Clown",
+    "Mox"
+  ],
+  "number": 10,
+  "oracleText": "{TK}{TK} — Vigilance\n{TK}{TK}{TK}{TK} — {1}, {T}: Tap target creature.\n{TK}{TK} — 1/5\n{TK}{TK}{TK} — 5/4",
+  "powerToughness": [
+    {
+      "power": 1,
+      "tickets": 2,
+      "toughness": 5
+    },
+    {
+      "power": 5,
+      "tickets": 3,
+      "toughness": 4
+    }
+  ]
+}

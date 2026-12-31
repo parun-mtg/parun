@@ -2,6 +2,7 @@
 
 module Parun.Codec.Gift where
 
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,8 @@ codec =
       Arm.payload "TappedFish" Subtype.codec Gift.TappedFish (\x -> case x of Gift.TappedFish y -> Just y; _ -> Nothing),
       Arm.payload "Octopus" Subtype.codec Gift.Octopus (\x -> case x of Gift.Octopus y -> Just y; _ -> Nothing),
       Arm.nullary "Treasure" Gift.Treasure,
-      Arm.nullary "ExtraTurn" Gift.ExtraTurn
+      Arm.nullary "ExtraTurn" Gift.ExtraTurn,
+      Arm.payload "Conjured" CardName.codec Gift.Conjured (\x -> case x of Gift.Conjured y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: Gift.Gift -> String
@@ -27,3 +29,4 @@ tagOf x = case x of
   Gift.Octopus {} -> "Octopus"
   Gift.Treasure -> "Treasure"
   Gift.ExtraTurn -> "ExtraTurn"
+  Gift.Conjured {} -> "Conjured"

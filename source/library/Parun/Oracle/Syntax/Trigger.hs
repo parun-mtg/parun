@@ -894,9 +894,14 @@ recurring =
           -- CR 706.2.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
             Grammar.embed
-              (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
-              (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+              (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading, RollTrigger.nth = Nothing})
+              (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t, Maybe.isNothing (RollTrigger.nth t) -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
               rolling,
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
+            Grammar.embed
+              rolledNth
+              (\c -> case c of TriggerCondition.PlayerRollsResult t | c == rolledNth (RollTrigger.nth t) -> Just (RollTrigger.nth t); _ -> Nothing)
+              (Grammar.choice [Grammar.exactly "you roll a die" Nothing, Grammar.partial (Just . Just) id (Grammar.before "you roll your " (Grammar.after nth " die each turn"))]),
           -- One die shows one of them.
           Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) . Befalling.amounting $
             Grammar.embed
@@ -1109,23 +1114,24 @@ rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
 
 -- | You roll exactly this number, and the number (CR 706.2).
 cameUp :: Integer -> TriggerCondition.TriggerCondition
-cameUp n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult}
+cameUp n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = Nothing}
+
+-- | You roll a die, or your nth each turn, whatever it shows (CR 706.7).
+rolledNth :: Maybe Natural.Natural -> TriggerCondition.TriggerCondition
+rolledNth n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Unread, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = n}
 
 shown :: TriggerCondition.TriggerCondition -> Maybe Integer
 shown c = case c of
-  TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just (toInteger n)
+  TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t, c == cameUp (toInteger n) -> Just (toInteger n)
   _ -> Nothing
 
--- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20", "you roll a
--- die".
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
 rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
 rolling =
   let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
       to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
    in Grammar.choice
         [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher"), Scope.rarely (to Comparison.AtLeast (Grammar.after Grammar.digits " or higher on a die"))])),
-          -- Any number, which the planar die alone doesn't show (CR 706.7).
-          as RollReading.FinalResult (Grammar.exactly "you roll a die" (Comparison.AtLeast, 0)),
           as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
         ]
 
@@ -1511,11 +1517,11 @@ acting =
       mana =
         Verb.MkVerb
           { Verb.said = " is tapped for mana",
-            Verb.of_ = others,
+            Verb.of_ = every,
             Verb.slots = [Trigger.manaSource],
-            Verb.noted = \s -> s {Scope.called = fmap Text.pack ["land", "permanent"] <> Scope.called s},
+            Verb.noted = \s -> s {Scope.called = fmap Text.pack ["land", "permanent"] <> Scope.called s, Scope.befallen = [Trigger.manaSource]},
             Verb.make = \a -> tappedForMana PlayerRelation.AnyPlayer (case a of ActingPermanent.Self -> Filter.IsSource; ActingPermanent.Matching f -> f),
-            Verb.match = fmap ActingPermanent.Matching . manaTapped
+            Verb.match = fmap (\f -> if f == Filter.IsSource then ActingPermanent.Self else ActingPermanent.Matching f) . manaTapped
           }
       exploits =
         Verb.MkVerb
@@ -1816,16 +1822,19 @@ deeds =
       tapping relation verb =
         Reference.noting (\c s -> s {Scope.called = Text.pack "permanent" : foldMap Noun.callings (manaTapped c)}) . Befalling.about [Trigger.manaSource] $
           Grammar.embed (tappedForMana relation) manaTapped (Grammar.before verb (Grammar.after (Cost.articled Noun.Permanent) " for mana"))
+      -- What you exert or visit is yours.
+      mine verb action =
+        Grammar.embed
+          (\f -> TriggerCondition.PermanentActs (performing action (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
+          (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
+          (Befalling.describing [Target.becameSlot] (Grammar.before verb (Cost.articled Noun.Permanent)))
    in Grammar.choice
         [ tapping PlayerRelation.You "you tap ",
           Befalling.befalling (tapping PlayerRelation.AnyPlayer "a player taps "),
           Befalling.befalling (tapping PlayerRelation.Opponent "an opponent taps "),
           Befalling.about [Target.selfSlot] (Grammar.exactly ("you tap " <> Reference.self <> " for mana") (tappedForMana PlayerRelation.You Filter.IsSource)),
-          -- What you exert is yours.
-          Grammar.embed
-            (\f -> TriggerCondition.PermanentActs (performing PermanentAction.Exert (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [yours])))))
-            (\c -> case c of TriggerCondition.PermanentActs t | ActingPermanent.Matching f <- PermanentActed.permanent (PermanentActsTrigger.acted t) -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts f))); _ -> Nothing)
-            (Befalling.describing [Target.becameSlot] (Grammar.before "you exert " (Cost.articled Noun.Permanent)))
+          mine "you exert " PermanentAction.Exert,
+          mine "you visit " PermanentAction.Visit
         ]
 
 -- | The source becoming attached or unattached (CR 701.3).
@@ -2049,20 +2058,21 @@ doing =
       played_ = Befalling.noting (\s -> s {Scope.called = [Text.pack "card"]}) . Befalling.about [Trigger.castSpell]
       land = Filter.HasCardType CardType.Land
       -- "An Island" is a land (CR 205.3i).
-      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]; _ -> False) . Noun.conjuncts
-      played from f = TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = from, PlaysLand.filter = f, PlaysLand.thisWay = False}
+      landed = Foldable.any (\g -> case g of Filter.HasSubtype t -> Foldable.elem t [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest, Subtype.Desert]; _ -> False) . Noun.conjuncts
+      played = playedBy PlayerRelation.You
+      playedBy relation from f = TriggerCondition.PlayerPlaysLand PlaysLand.MkPlaysLand {PlaysLand.player = relation, PlaysLand.from = from, PlaysLand.filter = f, PlaysLand.thisWay = False}
       cast zone f = TriggerCondition.SpellCast (SpellCast.matching f) {SpellCast.zone = zone}
       yours = Filter.HeldBy Holder.Controller you
       -- "An Island", "another land"; "a land" is said with the rest.
-      lands =
-        nothing $
-          Grammar.partial
-            (\f -> let fs = Noun.conjuncts f in Monad.guard (fs /= [land] && (Foldable.elem land fs || landed f)) *> Just (played Nothing (Noun.conjunction (List.delete land fs))))
-            ( \c -> case c of
-                TriggerCondition.PlayerPlaysLand t | c == played Nothing (PlaysLand.filter t), PlaysLand.filter t /= Filter.And [] -> let f = PlaysLand.filter t in Just (if landed f then f else Noun.conjunction (Noun.conjuncts f <> [land]))
-                _ -> Nothing
-            )
-            (Grammar.before "you play " (Cost.articled Noun.Permanent))
+      lands = Grammar.choice [nothing (landing PlayerRelation.You "you play "), Befalling.befalling (landing PlayerRelation.AnyPlayer "a player plays ")]
+      landing relation who =
+        Grammar.partial
+          (\f -> let fs = Noun.conjuncts f in Monad.guard (fs /= [land] && (Foldable.elem land fs || landed f)) *> Just (playedBy relation Nothing (Noun.conjunction (List.delete land fs))))
+          ( \c -> case c of
+              TriggerCondition.PlayerPlaysLand t | c == playedBy relation Nothing (PlaysLand.filter t), PlaysLand.filter t /= Filter.And [] -> let f = PlaysLand.filter t in Just (if landed f then f else Noun.conjunction (Noun.conjuncts f <> [land]))
+              _ -> Nothing
+          )
+          (Grammar.before who (Cost.articled Noun.Permanent))
       -- CR 601.1a: played or cast, a card and no copy of one.
       card zone = TriggerCondition.AnyOf [played zone (Filter.And []), cast zone (Filter.And [Filter.IsCard, yours])]
       legendary = Filter.HasSupertype Supertype.Legendary
@@ -2188,6 +2198,8 @@ happening =
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- The cards sought are "those cards".
+      soughtBy action = if action == PlayerAction.Seek then Befalling.noting (\s -> s {Scope.antecedent = [Target.becameSlot], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.plural = True}) else nobody
       conjuring = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime True)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
@@ -2235,7 +2247,7 @@ happening =
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
    in Grammar.choice $
         [nobody (Grammar.exactly "you conjure one or more other cards" conjuring)]
-          <> fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
+          <> fmap (\(action, verb, _) -> looking action (soughtBy action (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions
           <> fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb <> " for the first time each turn") (firstly action))) actions

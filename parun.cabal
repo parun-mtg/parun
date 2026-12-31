@@ -1469,6 +1469,7 @@ library
     Parun.Codec.NamedCopySource
     Parun.Codec.NamedCopySourceSpec
     Parun.Codec.NameInsertion
+    Parun.Codec.NameLikeness
     Parun.Codec.NamesAre
     Parun.Codec.NamesAreSpec
     Parun.Codec.NameSource
@@ -2073,6 +2074,8 @@ library
     Parun.Codec.SubtypeFamilySpec
     Parun.Codec.SubtypesAre
     Parun.Codec.SubtypesAreSpec
+    Parun.Codec.SubtypesHeld
+    Parun.Codec.SubtypesHeldSpec
     Parun.Codec.SubtypeSpec
     Parun.Codec.Superlative
     Parun.Codec.SuperlativeSpec
@@ -3839,6 +3842,7 @@ library
     Parun.Types.NameChooser
     Parun.Types.NamedCopySource
     Parun.Types.NameInsertion
+    Parun.Types.NameLikeness
     Parun.Types.NameReading
     Parun.Types.NamesAre
     Parun.Types.NameSource
@@ -4258,6 +4262,7 @@ library
     Parun.Types.SubtypeChoice
     Parun.Types.SubtypeFamily
     Parun.Types.SubtypesAre
+    Parun.Types.SubtypesHeld
     Parun.Types.Superlative
     Parun.Types.Supertype
     Parun.Types.Surveil

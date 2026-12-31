@@ -4524,7 +4524,12 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom]
+countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
+
+-- | Those whose event names the cards too (CountedAct.cards), which a trigger
+-- watching one binds under Binding.became.
+cardedActions :: Set.Set PlayerAction.PlayerAction
+cardedActions = Set.fromList [PlayerAction.Conjure, PlayerAction.Seek]
 
 -- | CR 603.2.
 actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed () PlayerId.PlayerId)
@@ -4583,6 +4588,18 @@ rollerOf :: (Natural.Type.Natural -> Bool) -> GameEvent.GameEvent -> Maybe Playe
 rollerOf admits event = case event of
   GameEvent.DieResultSettled settled | DieResult.reading settled == RollReading.FinalResult && admits (DieResult.result settled) -> Just (DieResult.roller settled)
   _ -> Nothing
+
+-- | CR 706.7: who rolled a die, whatever it showed, the planar die included. A
+-- reroll replaces the die it rerolls and is none of its own (Resolute
+-- Veggiesaur's ruling).
+dieRoller :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+dieRoller event = case event of
+  GameEvent.PlanarDieRolled rolled -> PlanarDieRolled.roller rolled <$ PlanarDieRolled.face rolled
+  _ -> rollerOf (const True) event
+
+-- | The place among this player's dice this turn the next one they roll takes.
+nextDie :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
+nextDie pid gs = Int.toNaturalSaturating (doneThisTurn dieRoller gs pid) + 1
 
 -- | CR 701.52a: the Attractions this player visited this turn, gone or not.
 visitedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId

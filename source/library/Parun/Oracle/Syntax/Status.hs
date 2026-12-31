@@ -147,7 +147,8 @@ turning place =
    in Grammar.choice [turned Sentence.may "you may tap or untap ", turned Optionality.Mandatory "tap or untap "]
 
 -- | "Target creature gets +1/+1 and gains your choice of deathtouch or lifelink
--- until end of turn" (CR 608.2d): so many clauses from the place given on, all but
+-- until end of turn", "creatures you control perpetually gain your choice of
+-- menace or haste" (CR 608.2d): so many clauses from the place given on, all but
 -- what the words say first in place of one another.
 elected :: Natural.Natural -> Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 elected place size =
@@ -175,4 +176,15 @@ elected place size =
           ]
       whole = Grammar.both (Reference.subject Oracle.Filter.Singular) verb
       flipped = Grammar.partial (\(d, x) -> Just (x, d)) (\(x, d) -> Just (d, x)) (Grammar.both Time.leading whole)
-   in Grammar.whereSaid [" your choice of "] (Grammar.partial make match (Grammar.choice [Grammar.both whole Time.trailing, Scope.rarely flipped]))
+      -- Digital-only, and kept from zone to zone.
+      perpetual number words_ = Grammar.both (Grammar.both (Reference.subject number) (Grammar.both (Grammar.exactly words_ Nothing) keywords)) (Grammar.exactly "" Duration.Perpetual)
+      -- What a spell gains it keeps (CR 400.7a).
+      kept = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "spell") (Scope.called s)) (Grammar.both whole (Grammar.exactly "" Duration.Indefinite))
+   in Grammar.whereSaid [" your choice of "] . Grammar.partial make match $
+        Grammar.choice
+          [ Grammar.both whole Time.trailing,
+            perpetual Oracle.Filter.Singular " perpetually gains your choice of ",
+            perpetual Oracle.Filter.Plural " perpetually gain your choice of ",
+            kept,
+            Scope.rarely flipped
+          ]

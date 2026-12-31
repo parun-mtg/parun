@@ -829,6 +829,8 @@ settles effect = case effect of
   Effect.RerollStoredResults _ -> Nothing
   Effect.ChooseCardName _ -> Nothing
   Effect.ChooseQuality choice -> case ChooseQuality.quality choice of
+    -- Unprinted: a mana ability confining the colors to a slot's objects.
+    _ | Maybe.isJust (ChooseQuality.among choice) -> Nothing
     ChosenQuality.Colors range _ among CardSelection.ByChoice -> Just (Settled.Colors range among)
     -- CR 701.9b: nobody can count on a color drawn at random.
     ChosenQuality.Colors _ _ _ CardSelection.AtRandom -> Nothing
@@ -838,7 +840,7 @@ settles effect = case effect of
     ChosenQuality.Number {} -> Nothing
     ChosenQuality.Parity -> Nothing
     ChosenQuality.Word {} -> Nothing
-    ChosenQuality.Letter _ -> Nothing
+    ChosenQuality.Letter {} -> Nothing
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
@@ -1206,7 +1208,7 @@ movesLibraryCard effect = case effect of
   -- docs/synthetic-readings/whether-conjuring-into-a-library-is-a-library-move-for-a-mana-ability.md.
   -- The scenario "CR 605.1a conjuring into a library keeps an ability that adds
   -- mana off the mana path" proves it.
-  Effect.Conjure (Conjure.MkConjure _ _ _ _ destination _ _ _) -> case destination of
+  Effect.Conjure (Conjure.MkConjure _ _ _ _ destination _ _ _ _) -> case destination of
     ConjureDestination.Hand -> False
     ConjureDestination.Library _ -> True
     ConjureDestination.Graveyard -> False

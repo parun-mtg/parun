@@ -119,6 +119,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -275,6 +276,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NameLikeness as NameLikeness
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -520,6 +522,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Measure _ -> False
   Quantity.Type.Intensity -> False
   Quantity.Type.ManaSymbolCount _ -> False
+  Quantity.Type.GenericMana -> False
   Quantity.Type.InSlot _ -> False
   Quantity.Type.Share _ -> False
   Quantity.Type.WasBound _ -> False
@@ -1819,7 +1822,7 @@ effectObjectRefs effect =
         Effect.Proliferate _ -> []
         Effect.Rethrow -> []
         Effect.RerollStoredResults _ -> []
-        Effect.ChooseCardName {} -> []
+        Effect.ChooseCardName choice -> foldMap (\likeness -> [([], NameLikeness.objectOf likeness)]) (ChooseCardName.likeness choice)
         Effect.ChooseQuality _ -> []
         Effect.FromOutsideTheGame {} -> []
         Effect.ExileThisSpell -> []
@@ -3170,18 +3173,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its target's controller is accepted"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.Relative PlayerRelation.Opponent)) card)) "an opponent is rejected"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.EachInSlot target)) card)) "and every player a slot names is rejected"
-  -- Unprinted: a secret choice by one player of any quality but a subtype or a
-  -- bounded number, which Event.secretChoiceOf cannot read back nor
-  -- Event.secretsOffered list. The printed card that writes one deletes this
-  -- lint.
-  Spec.it s "one player's secret choice is of a subtype or a bounded number" $ do
+  -- Unprinted: a secret choice by one player of any quality but a subtype, a
+  -- bounded number or a word that ends with its resolution, which
+  -- Event.secretChoiceOf cannot read back. The printed card that writes one
+  -- deletes this lint.
+  Spec.it s "one player's secret choice is of a subtype, a bounded number or an unlinked word" $ do
     let secretly effect = case effect of
           Effect.ChooseQuality choice
             | ChooseQuality.secret choice,
               QualityChooser.Player _ <- ChooseQuality.chooser choice ->
-                Just (ChooseQuality.quality choice)
+                Just choice
           _ -> Nothing
-        readable quality = case quality of
+        readable choice = case ChooseQuality.quality choice of
+          ChosenQuality.Word _ -> not (ChooseQuality.linked choice)
           ChosenQuality.Subtype _ -> True
           ChosenQuality.Number _ _ most _ _ -> Maybe.isJust most
           _ -> False
@@ -3193,18 +3197,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         choosing quality effect = case effect of
           Effect.ChooseQuality choice -> Effect.ChooseQuality choice {ChooseQuality.quality = quality}
           other -> other
-        doctored quality =
-          card
+        rewriting change face =
+          face
             { Face.triggeredAbilities =
                 fmap
-                  (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap (choosing quality) (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}})
-                  (Face.triggeredAbilities card)
+                  (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap change (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}})
+                  (Face.triggeredAbilities face)
             }
+        doctored quality = rewriting (choosing quality) card
         number most = ChosenQuality.Number ChoiceOrdinal.First 0 most CardSelection.ByChoice ChoiceDistinct.MayRepeat
     Spec.assertBool s (not (offends card)) "A Killer Among Us's creature type is accepted"
     Spec.assertBool s (offends (doctored ChosenQuality.Parity)) "a parity is rejected"
     Spec.assertBool s (offends (doctored (number Nothing))) "and an unbounded number"
     Spec.assertBool s (not (offends (doctored (number (Just 6))))) "and a bounded one is accepted"
+    azurescale <- S.printingOf s registry "Cunning Azurescale"
+    let dragon = S.combinedFace azurescale
+        linking effect = case effect of
+          Effect.ChooseQuality choice -> Effect.ChooseQuality choice {ChooseQuality.linked = True}
+          other -> other
+    Spec.assertBool s (not (offends dragon)) "Cunning Azurescale's word is accepted"
+    Spec.assertBool s (offends (rewriting linking dragon)) "and a linked one is rejected"
   -- Unprinted: a total-power cost several players are offered severally.
   -- Prompt.ChooseForTotalPower does not carry what the offer's earlier payers
   -- chose (CR 101.4b), which Prompt.ChooseSacrifices does. The printed card

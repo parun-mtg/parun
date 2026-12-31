@@ -113,12 +113,25 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.NameHasChosenLetter LetterPlace.InFirstWord)
       " {\"type\":\"NameHasChosenLetter\",\"value\":\"InFirstWord\"} "
+  Spec.it s "NameAlliterates" $ CommonSpec.assertCodec s codec Filter.NameAlliterates " {\"type\":\"NameAlliterates\"} "
   Spec.it s "NameContains carries its text" $
     CommonSpec.assertCodec
       s
       (Filter.codec Keyword.codec)
       (Filter.NameContains (Text.pack "T"))
       " {\"type\":\"NameContains\",\"value\":\"T\"} "
+  Spec.it s "NameHasChosenLetter carries where the letter is" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameHasChosenLetter LetterPlace.Anywhere)
+      " {\"type\":\"NameHasChosenLetter\",\"value\":\"Anywhere\"} "
+  Spec.it s "NameBeginsWithAny carries its letters" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameBeginsWithAny (Text.pack "ABC"))
+      " {\"type\":\"NameBeginsWithAny\",\"value\":\"ABC\"} "
   Spec.it s "HasCardType" $
     CommonSpec.assertCodec
       s

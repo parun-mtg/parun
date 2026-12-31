@@ -109,6 +109,7 @@ codec =
       Arm.payload "Measure" Measure.codec Quantity.Measure (\x -> case x of Quantity.Measure y -> Just y; _ -> Nothing),
       Arm.nullary "Intensity" Quantity.Intensity,
       Arm.payload "ManaSymbolCount" ManaSymbolKind.codec Quantity.ManaSymbolCount (\x -> case x of Quantity.ManaSymbolCount y -> Just y; _ -> Nothing),
+      Arm.nullary "GenericMana" Quantity.GenericMana,
       Arm.payload "InSlot" SlotName.codec Quantity.InSlot (\x -> case x of Quantity.InSlot y -> Just y; _ -> Nothing),
       Arm.payload "Share" SlotName.codec Quantity.Share (\x -> case x of Quantity.Share y -> Just y; _ -> Nothing),
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
@@ -248,7 +249,7 @@ codec =
       Arm.payload "DilemmasFacedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.DilemmasFaced) (\x -> case x of Quantity.Tallied TurnTally.DilemmasFaced y -> Just y; _ -> Nothing),
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRollsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.PlanarDieRolls) (\x -> case x of Quantity.Tallied TurnTally.PlanarDieRolls y -> Just y; _ -> Nothing),
-      Arm.payload "DiceRolledThisTurn" diceRolledCodec (\(comparison, number, ref) -> Quantity.Tallied (TurnTally.DiceRolled comparison number) ref) (\x -> case x of Quantity.Tallied (TurnTally.DiceRolled comparison number) ref -> Just (comparison, number, ref); _ -> Nothing),
+      Arm.payload "DiceRolledThisTurn" diceRolledCodec (\(rolled, ref) -> Quantity.Tallied (TurnTally.DiceRolled rolled) ref) (\x -> case x of Quantity.Tallied (TurnTally.DiceRolled rolled) ref -> Just (rolled, ref); _ -> Nothing),
       Arm.payload "AttractionsVisitedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.AttractionsVisited) (\x -> case x of Quantity.Tallied TurnTally.AttractionsVisited y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
       Arm.payload "LifeGainsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.LifeGains) (\x -> case x of Quantity.Tallied TurnTally.LifeGains y -> Just y; _ -> Nothing),
@@ -297,6 +298,7 @@ codec =
       -- Comparison's, not this arm's.
       Arm.payload "DungeonsCompleted" PlayerRef.codec (Quantity.Recorded PlayerRecord.DungeonsCompleted) (\x -> case x of Quantity.Recorded PlayerRecord.DungeonsCompleted y -> Just y; _ -> Nothing),
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
+      Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
@@ -356,14 +358,15 @@ landsPlayedCodec =
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
--- TurnTally.DiceRolled's payload, beside whose rolls they are.
-diceRolledCodec :: Codec.Codec (ComparisonType.Comparison, Natural.Natural, PlayerRefType.PlayerRef)
+-- TurnTally.DiceRolled's payload, beside whose rolls they are. No result is any,
+-- whatever comparison is written.
+diceRolledCodec :: Codec.Codec (Maybe (ComparisonType.Comparison, Natural.Natural), PlayerRefType.PlayerRef)
 diceRolledCodec =
   Fields.object $
-    (,,)
-      <$> Fields.defaulted "comparison" ComparisonType.Exactly Comparison.codec (\(comparison, _, _) -> comparison)
-      <*> Fields.required "result" Common.natural (\(_, number, _) -> number)
-      <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
+    (\comparison number ref -> (fmap ((,) comparison) number, ref))
+      <$> Fields.defaulted "comparison" ComparisonType.Exactly Comparison.codec (maybe ComparisonType.Exactly fst . fst)
+      <*> Fields.optional "result" Common.natural (fmap snd . fst)
+      <*> Fields.required "player" PlayerRef.codec snd
 
 -- Quantity.DeclaredDuring's payload: which window, which combat parts, and
 -- whose window it is.
@@ -435,6 +438,7 @@ tagOf x = case x of
   Quantity.Measure {} -> "Measure"
   Quantity.Intensity {} -> "Intensity"
   Quantity.ManaSymbolCount {} -> "ManaSymbolCount"
+  Quantity.GenericMana -> "GenericMana"
   Quantity.InSlot {} -> "InSlot"
   Quantity.Share {} -> "Share"
   Quantity.WasBound {} -> "WasBound"
@@ -518,7 +522,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"
   Quantity.Tallied TurnTally.CrimesCommitted _ -> "CrimesCommittedThisTurn"
   Quantity.Tallied TurnTally.PlanarDieRolls _ -> "PlanarDieRollsThisTurn"
-  Quantity.Tallied (TurnTally.DiceRolled _ _) _ -> "DiceRolledThisTurn"
+  Quantity.Tallied (TurnTally.DiceRolled _) _ -> "DiceRolledThisTurn"
   Quantity.Tallied TurnTally.AttractionsVisited _ -> "AttractionsVisitedThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
   Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
@@ -540,6 +544,7 @@ tagOf x = case x of
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"
   Quantity.Recorded PlayerRecord.DungeonsCompleted _ -> "DungeonsCompleted"
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
+  Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"

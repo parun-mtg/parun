@@ -69,7 +69,7 @@ type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
 -- | The choice of a quality by you. A card's name is a choice of its own.
 choosing :: Quality -> Effect.Effect card ability
 choosing q = case q of
-  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
+  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten, ChooseCardName.likeness = Nothing}
   _ -> electing (QualityChooser.Player Reference.you) q
 
 -- | The choice of a quality by one player or each.
@@ -142,7 +142,7 @@ demanded g =
 -- ability where the ability says no more (CR 607.2d).
 letter :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 letter =
-  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+  let make linked among = Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Letter ChoiceOrdinal.First among, ChooseQuality.linked = linked, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
       ending wanted g = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> wanted == Text.null (Text.dropWhile (== '.') rest)) (Grammar.parse g s t)}
    in Grammar.choice $ do
         linked <- [True, False]
@@ -201,7 +201,7 @@ mana =
         Grammar.embed add (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing) (Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount])
 
 -- | "Choose land or nonland. Seek a permanent card of the chosen kind": sought
--- according to which was chosen (CR 608.2d).
+-- according to which was chosen (CR 608.2d), in secret or not.
 kindly :: Grammar [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 kindly =
   let words_ = fmap Text.pack ("land" :| ["nonland"])
@@ -209,11 +209,16 @@ kindly =
       of_ each e = case e of
         Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts (RandomCard.filter c)) <> [each])}})
         _ -> Nothing
-      make e = do
+      choice secret = case choosing (ChosenQuality.Word words_) of
+        Effect.ChooseQuality c -> Effect.ChooseQuality c {ChooseQuality.secret = secret}
+        e -> e
+      make (secret, e) = do
         sought <- traverse (\(n, each) -> fmap (\x -> (Sentence.clause Optionality.Mandatory Nothing [x]) {Clause.condition = Just (Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly n)}) (of_ each e)) [(1, land), (2, Filter.Not land)]
-        Just (Sentence.clause Optionality.Mandatory Nothing [choosing (ChosenQuality.Word words_)] : sought)
+        Just (Sentence.clause Optionality.Mandatory Nothing [choice secret] : sought)
       match cs = case fmap Sentence.effects cs of
-        [_, [Effect.MoveToZone m], _] | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (List.delete land (Noun.conjuncts (RandomCard.filter c)))}})
+        [[Effect.ChooseQuality q], [Effect.MoveToZone m], _] | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (ChooseQuality.secret q, Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (List.delete land (Noun.conjuncts (RandomCard.filter c)))}})
         _ -> Nothing
-   in Grammar.partial make (\cs -> Monad.mfilter ((== Just cs) . make) (match cs)) . Grammar.before "choose land or nonland. " $
-        Grammar.after (Conjuring.seeks (\base _ -> base <> " ") Reference.you) " of the chosen kind"
+   in Grammar.partial make (\cs -> Monad.mfilter ((== Just cs) . make) (match cs)) $
+        Grammar.both
+          (Grammar.choice [Grammar.exactly "choose land or nonland. " False, Grammar.exactly "secretly choose land or nonland. " True])
+          (Grammar.after (Conjuring.seeks (\base _ -> base <> " ") Reference.you) " of the chosen kind")

@@ -1291,7 +1291,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard offered resolution fromGraveyard
         ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand offered resolution inHand
         ObjectRef.ChosenCardFromAmong from -> chooseCardFromAmong offered resolution chosen from
-        ObjectRef.RandomCard random -> randomCards resolution random
+        ObjectRef.RandomCard random -> randomCards [] resolution random
         ObjectRef.RandomCardInGraveyard random -> randomCardsInGraveyard resolution random
         -- The pool is read or asked first, then one drawn from it. The pool's
         -- InSlot reads `legal`, so a target CR 608.2b made illegal is not among
@@ -1314,7 +1314,7 @@ askingObjects offered forKind resolution chosen ref =
               Target.onePiled (Resolution.source resolution) Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who (Resolution.source resolution) candidates Seq.empty forKind) (Resolution.controller resolution) (filter reachable pool)
         ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents offered AnyNumberOf.Permanents resolution choice
         -- Each asked or read in the order written, before anything moves.
-        ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . Foldable.concat) (traverse (askingObjects offered forKind resolution chosen) (NonEmpty.toList refs))
+        ObjectRef.AllOf refs -> allOf (askingObjects offered forKind resolution chosen) resolution refs
         -- Exhaustive with no `_`: a new asking arm falling through to
         -- objectRefObjects would name nothing.
         ObjectRef.InSlot _ -> findable
@@ -2402,6 +2402,13 @@ pickReferenceCards resolution pick from = do
   picked <- pick (ListUtils.nubOrd names)
   Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) picked
 
+-- | CR 201.4: the names chosen for the resolution's source, by whoever chose.
+chosenNames :: Resolution.Resolution -> GameState.GameState -> [CardName.CardName]
+chosenNames resolution gs =
+  let source = Resolution.source resolution
+      acquisition = Game.readingAcquisition (Resolution.resolving resolution) source gs source
+   in ListUtils.nubOrd (foldMap (foldMap Set.toList . Map.elems) (Game.choiceWithLastKnown Chosen.Names acquisition source gs))
+
 -- CR 201.4a: a card name chosen from a list the engine holds (CR 707.13). None
 -- chooses nothing (CR 609.3), and one is chosen unasked. An answer off the list
 -- chooses nothing.
@@ -2637,21 +2644,33 @@ takePile resolution pileRef matching split = do
     Monad.unless (Set.null pile) (State.modify' (recordLoopPick (LoopPick.MkLoopPick who pile False)))
   pure (foldMap Set.toList taken)
 
+-- What each ref names, by `naming`, in the order written. A card one names is
+-- none a later seek draws: "a Mountain card, a Forest card" are two cards.
+-- (data/scenarios/song-of-seasons-finds-a-second-card-where-the-first-is-both-types.json)
+allOf :: (ObjectRef.ObjectRef -> Game.Type.Game [ObjectId.ObjectId]) -> Resolution.Resolution -> NonEmpty.NonEmpty ObjectRef.ObjectRef -> Game.Type.Game [ObjectId.ObjectId]
+allOf naming resolution refs =
+  let next named ref =
+        fmap (named <>) $ case ref of
+          ObjectRef.RandomCard random -> randomCards named resolution random
+          _ -> naming ref
+   in ListUtils.nubOrd <$> Foldable.foldlM next [] refs
+
 -- askingObjects' RandomCard arm. CR 701.20a / 701.9b: the cards randomness
 -- names out of each hand or library the ref reaches. The question goes to the
--- INTERPRETER, and the count names DISTINCT cards.
+-- INTERPRETER, and the count names DISTINCT cards, none of them `except`.
 --
 -- Seek over a library looks at nothing, reveals nothing and shuffles nothing.
 randomCards ::
+  [ObjectId.ObjectId] ->
   Resolution.Resolution ->
   RandomCard.RandomCard ->
   Game.Type.Game [ObjectId.ObjectId]
-randomCards resolution (RandomCard.MkRandomCard zone player filter_ count) = do
+randomCards except resolution (RandomCard.MkRandomCard zone player filter_ count) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       wanted = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) count)
-  fmap Foldable.concat . traverse (\pid -> Game.drawDistinct Prompt.RandomObject wanted (Slots.hiddenCardsOf zone context gs pid filter_)) $
+  fmap Foldable.concat . traverse (\pid -> Game.drawDistinct Prompt.RandomObject wanted (filter (\oid -> Foldable.notElem oid except) (Slots.hiddenCardsOf zone context gs pid filter_))) $
     handChoosers resolution gs player
 
 -- askingObjects' RandomCardInGraveyard arm (CR 404.1 / 608.2c). randomCards
@@ -4591,15 +4610,18 @@ recordRoll controller sides throwers results = do
   -- CR 706.2's final number, one entry per die the instruction kept, after
   -- every modifier, and never for an ignored roll (CR 706.6). Recorded under
   -- the player who threw the die's final natural result (Pippa, Duchess of
-  -- Dice's ruling). Beside it the natural result of the die's first roll, under
-  -- the player who threw it. A reroll's own results are recorded with the
-  -- reroll (docs/decisions/which-result-a-rerolls-trigger-reads.md,
-  -- docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
+  -- Dice's ruling), and once however often the die was rerolled (Resolute
+  -- Veggiesaur's ruling;
+  -- resolute-veggiesaur-counts-a-rerolled-die-once). Beside it the natural
+  -- result of the die's first roll, under the player who threw it
+  -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
-    State.modify' (Event.recordEvent (settledResult RollReading.FinalResult sides thrower result))
-    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult sides))
+    nth <- State.gets (Game.nextDie thrower)
+    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
+    State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
+    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (naturalResult sides))
     -- CR 611.2a: before anything else happens (Drop Tower's ruling).
-    State.modify' (Expiry.sweep (Expiry.Rolled DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+    State.modify' (Expiry.sweep (Expiry.Rolled settled))
 
 -- | CR 706.1: the event of `by` rolling dice that came up `results`: a
 -- CountedAct of the highest, and their total
@@ -4615,10 +4637,14 @@ rolledDice by results =
         CountedAct.cards = Seq.empty
       }
 
--- | CR 706.2: the number one roll by `by` of a die with `sides` sides came up,
--- under `reading`.
-settledResult :: RollReading.RollReading -> Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-settledResult reading sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = reading}
+-- | CR 706.2b: the natural result of a roll by `by` that a reroll replaced.
+replacedResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
+replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing}
+
+-- | CR 706.2: the natural result of one roll by `by` of a die with `sides`
+-- sides.
+naturalResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
+naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing}
 
 -- | CR 614.12a: `act` run with every materialized-but-not-entered permanent out
 -- of the battlefield index, put back on the way out, so a cost paid inside a

@@ -5,7 +5,7 @@ module Parun.Types.ChooseQuality where
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.QualityChooser as QualityChooser
-import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SubtypesHeld as SubtypesHeld
 
 -- | The payload of Parun.Types.Effect's ChooseQuality arm: CR 608.2d's choice
 -- of a quality as a spell or ability resolves, and whose choice it is.
@@ -22,9 +22,9 @@ data ChooseQuality = MkChooseQuality
     -- first or Distinct; a Distinct word in secret; or a number in the
     -- open. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser,
-    -- | CR 205.3m: confines a subtype choice to those the objects in that slot have.
+    -- | CR 205.3m / 105.2: confines a choice of subtype or colours to those a slot's objects have.
     --
     -- Unprinted: beside any other quality. Parun.Codec.ChooseQuality refuses it.
-    among :: Maybe SlotName.SlotName
+    among :: Maybe SubtypesHeld.SubtypesHeld
   }
   deriving (Eq, Ord, Show)

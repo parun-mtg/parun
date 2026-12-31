@@ -281,6 +281,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
         Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
+        -- CR 107.4b: the mana value less what every symbol but the numerical ones
+        -- adds to it, so an {X} counts as announced (CR 202.3e), which the view
+        -- carries in the value alone. {2/W} is not generic:
+        -- docs/decisions/whether-a-monocolored-hybrid-symbol-is-generic-mana.md.
+        -- None without a mana cost (CR 202.1b).
+        Quantity.GenericMana ->
+          let isNumerical symbol = case symbol of
+                ManaSymbol.Generic _ -> True
+                _ -> False
+              besides = manaCostValue . ManaCost.MkManaCost . filter (not . isNumerical) . ManaCost.unwrap
+           in mView >>= \view -> maybe (Just 0) (\cost -> fmap (subtract (besides cost)) (Filter.manaValue view)) (Filter.manaCost view)
         -- Nothing when none of the four holders below has an amount: the
         -- producing effect has not run, or bound nothing.
         --
@@ -1492,11 +1503,14 @@ bakePlayerRef players objects ref = case ref of
 -- | The game-long tally a Quantity.Recorded names, off one player. Commander
 -- casts sum every commander's (Commander's Insignia's ruling for a partner
 -- pair); a cast in progress is not among them, Cast recording it only after CR
--- 601.2f has priced it.
+-- 601.2f has priced it. The tax is {2} for each cast of the commander cast the
+-- most (CR 903.8), whatever was paid instead
+-- (docs/decisions/what-commander-tax-a-commander-paid-for-another-way-has.md).
 recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
 recordOf record p = toInteger $ case record of
   PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
+  PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
@@ -1587,6 +1601,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Measure _ -> False
   Quantity.Intensity -> False
   Quantity.ManaSymbolCount _ -> False
+  Quantity.GenericMana -> False
   Quantity.Star -> False
   Quantity.ManaCount _ -> False
   Quantity.LifeTotal _ -> False
@@ -1796,7 +1811,8 @@ tallied viewOf context tally pid gs =
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
         TurnTally.PlanarDieRolls -> toInteger (Game.doneThisTurn Game.planarRoller gs pid)
-        TurnTally.DiceRolled comparison number -> toInteger (Game.doneThisTurn (Game.rollerOf (\n -> Filter.compares comparison (toInteger n) (toInteger number))) gs pid)
+        TurnTally.DiceRolled Nothing -> toInteger (Game.doneThisTurn Game.dieRoller gs pid)
+        TurnTally.DiceRolled (Just (comparison, number)) -> toInteger (Game.doneThisTurn (Game.rollerOf (\n -> Filter.compares comparison (toInteger n) (toInteger number))) gs pid)
         TurnTally.AttractionsVisited -> toInteger (Set.size (Game.visitedThisTurn gs pid))
         -- CR 702.15e: simultaneous lifelink gains are events of their own.
         TurnTally.LifeGains -> toInteger (Game.doneThisTurn (fmap fst . Game.lifeChangeOf LifeDirection.Gained) gs pid)

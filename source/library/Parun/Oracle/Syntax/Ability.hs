@@ -176,6 +176,8 @@ data Ability
     Limited DeckLimit.DeckLimit
   | -- | The intensity Alchemy has it start with.
     Intense Natural.Natural
+  | -- | The least its X may be (CR 107.3a).
+    Least Natural.Natural
   | -- | What it lets you do with it from your opening hand (CR 103.6).
     Opening (HandAction.HandAction Card.Card)
   | -- | Several, which one passage says.
@@ -372,6 +374,7 @@ unqualified =
               (" cards named " <> Reference.self <> ".")
         ),
       Grammar.embed (Intense . Integer.toNaturalSaturating) (\a -> case a of Intense n -> Just (toInteger n); _ -> Nothing) (Grammar.before "Starting intensity " Grammar.digits),
+      Grammar.exactly "X can't be 0." (Least 1),
       Grammar.embed Opening (\a -> case a of Opening h -> Just h; _ -> Nothing) handAction,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),
       -- "... sacrifice any number of creatures. ~ costs {2} less to cast for each

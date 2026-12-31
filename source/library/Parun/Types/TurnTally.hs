@@ -28,8 +28,8 @@ data TurnTally
     --
     -- docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md.
     PlanarDieRolls
-  | -- | CR 706.2: dice whose result compares thus with this number, an ignored roll being none.
-    DiceRolled Comparison.Comparison Natural.Natural
+  | -- | CR 706.2: dice whose result compares thus with a number, or CR 706.7's all; an ignored roll is none.
+    DiceRolled (Maybe (Comparison.Comparison, Natural.Natural))
   | -- | CR 701.52a: different Attractions visited, those since gone among them.
     AttractionsVisited
   | -- | CR 305.2a: lands played, but not from these of the player's own zones (CR 400.3).
