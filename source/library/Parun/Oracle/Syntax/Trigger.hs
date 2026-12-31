@@ -2198,7 +2198,7 @@ happening =
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
-      conjuring = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime True)
+      conjuring others = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime others)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
       firstly action = case acts PlayerRelation.You action of
@@ -2244,7 +2244,7 @@ happening =
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
    in Grammar.choice $
-        [nobody (Grammar.exactly "you conjure one or more other cards" conjuring)]
+        [nobody (Grammar.exactly "you conjure one or more other cards" (conjuring True)), nobody (Grammar.exactly "you conjure one or more cards" (conjuring False))]
           <> fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions

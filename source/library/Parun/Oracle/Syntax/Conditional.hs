@@ -254,13 +254,23 @@ effected = Sentence.clause Optionality.Mandatory Nothing
 uneffected :: Clause.Clause Card.Card Ability -> Maybe [Effect]
 uneffected x = let es = Sentence.effects x in Monad.guard (x == effected es) *> Just es
 
+-- | What an "if" before two parts asks, at the place given.
+asks :: Natural.Natural -> Grammar Condition.Type.Condition
+asks at = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general at])
+
+-- | "If c, B" and "B if c".
+supposing :: Natural.Natural -> Grammar [Effect] -> Grammar (Condition.Type.Condition, [Effect])
+supposing place sentence =
+  Grammar.choice
+    [ Sentence.against (Grammar.before "if " (Grammar.after (asks place) ", ")) (const sentence),
+      Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both sentence (Grammar.before " if " asked))
+    ]
+
 -- | "If c, B. Otherwise, A", whose second part knows nothing of the first having
 -- been done. A card put one way or the other is 'parting'.
 forked :: Natural.Natural -> Grammar [Effect] -> Grammar (Branches [Effect])
 forked place sentence =
-  let ask = asks place
-      asks at = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general at])
-      first = Grammar.choice [Sentence.against (Grammar.before "if " (Grammar.after ask ", ")) (const sentence), Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both sentence (Grammar.before " if " asked))]
+  let first = supposing place sentence
       -- "Draw a card if you control a Glimmer. If you don't control a Glimmer, ...",
       -- which asks nothing again that the first part may have changed (CR 608.2c).
       denied =
@@ -387,12 +397,25 @@ unfailingFirst xs = case xs of
 -- | 'forked' as two clauses, the failing part last, or as three with the
 -- condition worked out ahead.
 otherwise_ :: Bool -> Natural.Natural -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
-otherwise_ bound place =
-  let arrange (a, (c, b)) = [(c, b), (contrary c, a)]
-      unarrange xs = case xs of
-        [(c, b), (d, a)] | Condition.opposes c d -> Just (a, (c, b))
-        _ -> Nothing
-   in twice bound arrange unarrange . forked place
+otherwise_ bound place = twice bound passingFirst unpassingFirst . forked place
+
+-- | 'otherwise_', whose second part may be left undone: "Otherwise, you may mill
+-- a card".
+otherwiseOffered :: Bool -> Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+otherwiseOffered bound place sentence offer =
+  Grammar.mentioning ". otherwise, you may " . twiceOf bound passingFirst unpassingFirst . Grammar.admitting (const (\(a, (c, _)) -> not (rehouses (Sentence.effects a) && Maybe.isJust (Pile.opposite c)))) $
+    Grammar.partial
+      (\((c, b), a) -> Just (a, (c, effected b)))
+      (\(a, (c, x)) -> fmap (\b -> ((c, b), a)) (uneffected x))
+      (Sentence.undone (Reference.stating snd (supposing place sentence)) (Grammar.before ". otherwise, " offer))
+
+passingFirst :: Branches a -> [(Condition.Type.Condition, a)]
+passingFirst (a, (c, b)) = [(c, b), (contrary c, a)]
+
+unpassingFirst :: [(Condition.Type.Condition, a)] -> Maybe (Branches a)
+unpassingFirst xs = case xs of
+  [(c, b), (d, a)] | Condition.opposes c d -> Just (a, (c, b))
+  _ -> Nothing
 
 -- | Whether this puts the card asked of somewhere else. Another instruction is
 -- one for a library with no card in it too

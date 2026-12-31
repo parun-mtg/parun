@@ -278,6 +278,7 @@ attacking =
                besides,
                -- CR 508.5: a player, or a planeswalker of theirs.
                Subject.shaped [] (\f -> TriggerCondition.AnyOf [attacks (whoever (related PlayerRelation.Opponent)) lone f, attacks (AttackerTarget.Permanent (Filter.And [Filter.HasCardType CardType.Planeswalker, Subject.theirs])) lone f]) (Grammar.after (Befalling.describing [Trigger.attackingCreature] Subject.one) " attacks one of your opponents or a planeswalker an opponent controls"),
+               Subject.shaped [] (\f -> TriggerCondition.AnyOf [attacks (whoever (related PlayerRelation.You)) lone f, attacks (AttackerTarget.Permanent Filter.IsSource) lone f]) (Grammar.after (Befalling.describing [Trigger.attackingCreature] Subject.one) (" attacks you or " <> Reference.self)),
                Befalling.about [Target.selfSlot] (Grammar.exactly (Reference.self <> " attacks while you have the most life or are tied for most life") (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just richest}))),
                joinedBy,
                -- CR 508.1: whom each was declared attacking.

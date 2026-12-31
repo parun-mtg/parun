@@ -694,14 +694,16 @@ units place =
             Conditional.instead False sentence,
             Conditional.insteadLaden False sentence,
             Conditional.insteadPriced False unless sentence,
-            Conditional.otherwise_ False place sentence
+            Conditional.otherwise_ False place sentence,
+            Conditional.otherwiseOffered False place sentence optional
           ],
         spanning 3 . settled . Grammar.choice $
           [ Copying.retargeted (Conditional.instead True sentence),
             Conditional.instead True sentence,
             Conditional.insteadLaden True sentence,
             Conditional.insteadPriced True unless sentence,
-            Conditional.otherwise_ True place sentence
+            Conditional.otherwise_ True place sentence,
+            Conditional.otherwiseOffered True place sentence optional
           ],
         spanning 2 (settled (Conditional.echoed plain)),
         spanning 2 (settled (Conditional.parting (Grammar.choice [told, optional]))),

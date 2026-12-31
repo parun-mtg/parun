@@ -786,7 +786,26 @@ returns who =
                   (Grammar.before "returns each " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " they control from the battlefield to the command zone"))
               ]
         _ -> []
-   in Reference.forgetting (Grammar.choice (linked <> recalled <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
+      -- "Puts a creature card of their choice from their graveyard onto the
+      -- battlefield under your control", which is then "that creature".
+      surrendered = case who of
+        PlayerRef.InSlot slot ->
+          let chosenBy r = moving (MkTaken Oracle.Filter.Singular True Nothing r) Zone.Battlefield LibraryPlacement.defaultValue EntryRiders.defaultValue
+              get e = case e of
+                Effect.MoveToZone m -> MoveToZone.slot m
+                _ -> Nothing
+              set into e = case e of
+                Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = into}
+                _ -> e
+              arrived into _ s = s {Scope.antecedent = [into], Scope.arrived = Just into, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+              one =
+                Grammar.partial
+                  (\(count, f) -> Monad.guard (count == HowMany.one) *> Just (ObjectRef.ChosenCardInGraveyard ChosenCardInGraveyard.MkChosenCardInGraveyard {ChosenCardInGraveyard.chooser = Chooser.BoundInSlot slot, ChosenCardInGraveyard.players = ZoneScope.InSlot slot, ChosenCardInGraveyard.filter = f, ChosenCardInGraveyard.count = count, ChosenCardInGraveyard.total = Nothing, ChosenCardInGraveyard.differentIn = Set.empty}))
+                  (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing)
+                  (Grammar.after (picked Oracle.Filter.Singular) " of their choice from their graveyard")
+           in [Reference.filling "put" get set arrived . Reference.forgetting $ Grammar.embed chosenBy (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "puts " (Grammar.after one " onto the battlefield under your control"))]
+        _ -> []
+   in Grammar.choice . (<> surrendered) . pure $ Reference.forgetting (Grammar.choice (linked <> recalled <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
 
 -- | Whom 'returns' says moves the cards of a reference.
 putting :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
