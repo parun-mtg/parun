@@ -21,7 +21,6 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Changing as Changing
-import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -386,7 +385,7 @@ intensifies =
         Grammar.partial
           (\name -> Just (everywhere [Filter.HasName name]))
           (\r -> case r of ObjectRef.EachCard (Filter.And [f, Filter.HasName name]) | f == yours -> Just name; _ -> Nothing)
-          (Grammar.before "cards you own named " (Grammar.after Conjuring.titled " intensify"))
+          (Grammar.before "cards you own named " (Grammar.after Reference.cardName " intensify"))
       by = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " by " Number.amount]
    in Grammar.embed
         (\(r, n) -> modify r (Modification.Intensify n))
