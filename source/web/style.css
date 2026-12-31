@@ -92,6 +92,16 @@
   --ms-generic-text: #2b2722;
   --ms-rim: var(--control);
 
+  /* A rarity's fill and letter (Parun.Web.Rarity), as CR 206.2 colours it:
+     common alone turns with the theme, black or white. */
+  --rarity-c: #16171c;
+  --rarity-c-text: #ffffff;
+  --rarity-u: #b9c1cb;
+  --rarity-r: #dcb23c;
+  --rarity-m: #f58a5a;
+  --rarity-s: #b894e6;
+  --rarity-text: #16171c;
+
   --radius: 10px;
   --card-w-size: 92px;
   /* How strongly a tile's picture (Parun.Web.Art) shows. */
@@ -166,6 +176,9 @@
   --band-none: #b8c0cc;
 
   --ms-rim: rgb(0 0 0 / 0.35);
+
+  --rarity-c: #f4f4f6;
+  --rarity-c-text: #16171c;
 }
 
 @media (min-width: 700px) {
@@ -1781,6 +1794,46 @@ ul.pack {
 .pack-card .stats-row {
   margin-top: auto;
   align-self: flex-end;
+}
+
+/* How rare a card is (Parun.Web.Rarity), in a pack beside its cost. */
+.rarity {
+  display: inline-block;
+  flex: none;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--ms-rim);
+  border-radius: 6px;
+  color: var(--rarity-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.rarity-C {
+  background: var(--rarity-c);
+  color: var(--rarity-c-text);
+}
+
+.rarity-U {
+  background: var(--rarity-u);
+}
+
+.rarity-R {
+  background: var(--rarity-r);
+}
+
+.rarity-M {
+  background: var(--rarity-m);
+}
+
+.rarity-S {
+  background: var(--rarity-s);
+}
+
+.pack-card .face-head .rarity {
+  margin-left: auto;
 }
 
 /* A draft (Parun.Web.Drafting): the pack, each card a button, beside the
