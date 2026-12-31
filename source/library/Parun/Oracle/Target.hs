@@ -376,6 +376,7 @@ measure m = case m of
   Measure.MarkedDamage -> []
   Measure.UnlockedDoors -> []
   Measure.LockedDoors -> []
+  Measure.AlphabeticalPlace -> []
   Measure.ModesChosen -> []
   Measure.TargetCount -> []
   Measure.ActivatedAbilityCount -> []

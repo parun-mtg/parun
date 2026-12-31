@@ -39,6 +39,7 @@ import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
+import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
@@ -140,6 +141,8 @@ import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
@@ -148,6 +151,8 @@ import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
@@ -217,6 +222,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
@@ -279,6 +285,7 @@ import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -345,6 +352,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WhileLimit as WhileLimit
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -1593,7 +1601,120 @@ entries =
             CounterTrigger.frequency = TriggerFrequency.EveryTime,
             CounterTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
           },
-    entry "they put the same number and kind of counters on ~" (Instructed [Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot "thoseKinds", PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot Target.selfSlot, PutCountersFrom.putter = Just (PlayerRef.InSlot (slot "thatPutter"))}])
+    entry "they put the same number and kind of counters on ~" (Instructed [Effect.PutCountersFrom PutCountersFrom.MkPutCountersFrom {PutCountersFrom.from = slot "thoseKinds", PutCountersFrom.kind = Nothing, PutCountersFrom.ref = ObjectRef.InSlot Target.selfSlot, PutCountersFrom.putter = Just (PlayerRef.InSlot (slot "thatPutter"))}]),
+    -- CR 607.2a.
+    entry "all cards exiled with ~ share a card type" . Asked . Condition.Compares $
+      Compares.MkCompares (piled (Aggregation.MostSharing (Trait.CardType Nothing)) []) Comparison.Exactly (piled Aggregation.Members []),
+    entry "they exile a nonland card from their graveyard" $
+      Instructed [moving Zone.Exile (buried (Chooser.BoundInSlot (slot "target")) (ZoneScope.InSlot (slot "target")) HowMany.one (Filter.Not (Filter.HasCardType CardType.Land))) Nothing LibraryPlacement.defaultValue],
+    entry "a nonland permanent an opponent owns enters the battlefield under your control" . Happens . TriggerCondition.Enters . EntersTrigger.matching $
+      Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent), yours],
+    entry "they lose life equal to its mana value" $
+      Instructed [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.HolderOfBound Holder.Owner Hop.Itself Target.becameSlot, LifeLoss.quantity = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.becameSlot (Quantity.Measure Measure.ManaValue)), LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}],
+    entry "players can't play nonbasic lands with the same name as a nontoken permanent" $
+      Governed
+        PlayerStaticAbility.MkPlayerStaticAbility
+          { PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+            PlayerStaticAbility.condition = Nothing,
+            PlayerStaticAbility.functionsFrom = Set.empty,
+            PlayerStaticAbility.name = Nothing,
+            PlayerStaticAbility.effect =
+              PlayerEffect.CantPlayLands $
+                Filter.And [Filter.Not (Filter.HasSupertype Supertype.Basic), Filter.Shares Trait.Name (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Not Filter.IsToken))]
+          },
+    entry "~ and each other creature with the same name as it get +3/+3 until end of turn" $
+      let alike = Filter.Or [Filter.IsBound Target.selfSlot, Filter.Shares Trait.Name (Anchor.Bound Nothing Target.selfSlot)]
+       in Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 3) (Quantity.Literal 3)), ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield, alike]), ModifyTarget.each = Nothing}],
+    entry "choose a card at random in your graveyard. if it's a creature card, put it onto the battlefield. otherwise, put it into your hand" $
+      let creature = Filter.HasCardType CardType.Creature
+          is f = Just (least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you)) (Filter.And [Filter.IsBound chosen, f]) Aggregation.Members)))
+          put zone = moving zone (ObjectRef.InSlot chosen) Nothing LibraryPlacement.defaultValue
+       in Told
+            [ clause [looking chosen (blindly (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.And []))],
+              (clause [put Zone.Battlefield]) {Clause.condition = is creature},
+              (clause [put Zone.Hand]) {Clause.condition = is (Filter.Not creature)}
+            ],
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "choose a creature card at random from target opponent's graveyard. put that card onto the battlefield under your control" $
+      Instructed [moving Zone.Battlefield (blindly (ZoneScope.InSlot (slot "target")) (Filter.HasCardType CardType.Creature)) Nothing LibraryPlacement.defaultValue],
+    entry "each player turns face up all cards they own exiled with ~, then puts all permanent cards among them onto the battlefield" $
+      let kinds = fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker]
+       in Instructed
+            [ Effect.TurnFaceUp (exiledWith Nothing),
+              placing (exiledWith (Just (Filter.Or kinds))) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner}
+            ],
+    entry "that creature's owner can't cast spells with the same name as that creature until your next turn" $
+      Instructed
+        [ Effect.AffectPlayers
+            AffectPlayers.MkAffectPlayers
+              { AffectPlayers.duration = Duration.UntilNextTurnOf you,
+                AffectPlayers.players = AffectedPlayers.Named (PlayerRef.HolderOfBound Holder.Owner Hop.Itself (slot "target")),
+                AffectPlayers.effect = PlayerEffect.CantCastMatching (Filter.Shares Trait.Name (Anchor.Bound Nothing (slot "target"))) Nothing
+              }
+        ],
+    entry "choose one of them at random. you may cast it without paying its mana cost" $
+      Instructed [holding chosen (ObjectRef.OneAmong CardSelection.AtRandom (exiledWith Nothing)), Effect.OfferCast (freely (ObjectRef.InSlot chosen))],
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "target opponent exiles a creature they control and their graveyard" $
+      let creature = ObjectRef.ChosenPermanents (anyOne (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldByBound Holder.Controller (slot "target")])) {ChosenPermanents.chooser = PlayerRef.EachInSlot (slot "target")}
+          grave = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = ZoneScope.InSlot (slot "target"), EachCardInGraveyard.filter = Filter.And []}
+       in Instructed [moving Zone.Exile (ObjectRef.AllOf (creature :| [grave])) Nothing LibraryPlacement.defaultValue],
+    entry "turn the exiled card face up. if it's a creature card, you lose life equal to its mana value" $
+      Told
+        [ clause [Effect.TurnFaceUp (exiledWith Nothing)],
+          (clause [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = you, LifeLoss.quantity = piled (Aggregation.Total (Quantity.Measure Measure.ManaValue)) [], LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}]) {Clause.condition = Just (least 1 (piled Aggregation.Members [Filter.HasCardType CardType.Creature]))}
+        ],
+    entry "you may put the exiled card onto the battlefield if it's a creature card. if you don't put it onto the battlefield, put it into its owner's hand" $
+      Told
+        [ (clause [moving Zone.Battlefield (exiledWith (Just (Filter.Not (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])))) Nothing LibraryPlacement.defaultValue]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst, Clause.condition = Just (least 1 (piled Aggregation.Members [Filter.HasCardType CardType.Creature]))},
+          clause [moving Zone.Hand (exiledWith Nothing) Nothing LibraryPlacement.defaultValue]
+        ],
+    entry "for each Aura attached to you, attach it to an opponent of your choice" $
+      let aura = slot "aura"
+          worn = Filter.And [Filter.HasSubtype Subtype.Aura, Filter.IsAttachedTo (Anchor.Bound Nothing Target.youSlot)]
+       in Instructed
+            [ loop
+                (ObjectRef.EachMatching worn)
+                aura
+                False
+                [ Effect.ChoosePlayer ChoosePlayer.MkChoosePlayer {ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent, ChoosePlayer.who = Nothing, ChoosePlayer.slot = slot "opponent", ChoosePlayer.excluding = Nothing, ChoosePlayer.attaching = Just aura, ChoosePlayer.linked = False, ChoosePlayer.secret = False, ChoosePlayer.chooser = you, ChoosePlayer.perspective = you},
+                  Effect.AttachBound (AttachBound.MkAttachBound aura (slot "opponent"))
+                ]
+            ],
+    -- One hand after another, so that each is that player's own.
+    entry "each opponent reveals their hand. for each opponent, exile a creature card they revealed this way until ~ leaves the battlefield" $
+      let player = slot "player"
+          hand = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot player, EachCardInHiddenZone.filter = Nothing}
+          taking e = case e of
+            Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing)}
+            _ -> e
+       in Instructed
+            [ loop
+                (eachOf (PlayerRef.Relative PlayerRelation.Opponent))
+                player
+                False
+                [ Effect.Reveal Reveal.MkReveal {Reveal.ref = hand, Reveal.slot = Just (slot "revealed"), Reveal.revealer = Nothing},
+                  taking (moving Zone.Exile (ObjectRef.ChosenCardFromAmong (amongst (slot "revealed") HowMany.one (Filter.HasCardType CardType.Creature))) Nothing LibraryPlacement.defaultValue)
+                ]
+            ],
+    entry "it enters with an additional +1/+1 counter on it and gains hexproof until your next turn" $
+      Instructed
+        [ Effect.Replace
+            Replace.MkReplace
+              { Replace.duration = Duration.Indefinite,
+                Replace.uses = Uses.Once,
+                Replace.origin = ReplacementOrigin.Other,
+                Replace.condition = Nothing,
+                Replace.effect = ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.IsBound Trigger.castSpell) (EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Literal 1))))
+              },
+          Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilNextTurnOf you, ModifyTarget.modification = Modification.GainKeyword (Keyword.Hexproof Nothing), ModifyTarget.ref = ObjectRef.InSlot Trigger.castSpell, ModifyTarget.each = Nothing}
+        ],
+    entry "search your library for a Curse card that doesn't have the same name as a Curse attached to enchanted player, put it onto the battlefield attached to that player, then shuffle" $
+      let player = slot "enchantedPlayer"
+          curse = Filter.HasSubtype Subtype.Curse
+          worn = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.And [curse, Filter.IsAttachedTo (Anchor.Bound Nothing player)])
+       in Instructed
+            [ Effect.BindPlayers (BindPlayers.MkBindPlayers (PlayerRef.PlayerHostOfBound Target.selfSlot) player),
+              Effect.Search searching {Search.filter = Filter.And [curse, Filter.Not (Filter.Shares Trait.Name worn)], Search.destination = SearchDestination.BattlefieldAttached, Search.subject = Just player}
+            ]
   ]
 
 -- | A creature that player controls.
@@ -1661,6 +1782,21 @@ prismatic =
 -- | So many counters of a kind put on something.
 tallying :: CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 tallying kind n ref = Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = [], PutCounters.quantity = n, PutCounters.ref = ref, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+
+-- | The cards the source's abilities have exiled (CR 607.2a), those of a
+-- description or all.
+exiledWith :: Maybe (Filter.Filter Keyword.Keyword) -> ObjectRef.ObjectRef
+exiledWith f = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = f, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+
+-- | A number of those cards.
+piled :: Aggregation.Aggregation Quantity.Quantity -> [Filter.Filter Keyword.Keyword] -> Quantity.Quantity
+piled how fs =
+  let linked = Filter.IsExiledWithSource ExiledPile.OwnAbilities
+   in Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (if Foldable.null fs then linked else Filter.And (linked : fs)) how)
+
+-- | One card of a description, at random, in the graveyards given.
+blindly :: ZoneScope.ZoneScope -> Filter.Filter Keyword.Keyword -> ObjectRef.ObjectRef
+blindly whose f = ObjectRef.RandomCardInGraveyard RandomCardInGraveyard.MkRandomCardInGraveyard {RandomCardInGraveyard.players = whose, RandomCardInGraveyard.filter = f, RandomCardInGraveyard.count = Quantity.Literal 1}
 
 -- | One mana of that type, added by you.
 adding :: ManaType.ManaType -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

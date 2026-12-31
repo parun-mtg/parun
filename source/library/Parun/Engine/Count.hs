@@ -34,6 +34,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
@@ -812,6 +813,7 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 201.2b counts names, not members: a Room with both doors unlocked
         -- adds two (CR 709.5), a nameless one none.
         Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
+        Aggregation.Distinct DistinctOf.NameLetters -> toInteger (Set.size (Set.unions (fmap (foldMap NameWords.englishLetters . Filter.names . snd) members)))
         -- The size of the largest group of members holding one value in common,
         -- not "pairwise sharing", which is not transitive. A member joins a
         -- group per value (CR 205.2b, 105.2b, 702.73a); one with no value joins

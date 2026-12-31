@@ -550,6 +550,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
+  Quantity.Type.WordsInName -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -6572,7 +6573,7 @@ exilePileTags =
 standingSourceReaders :: [String]
 standingSourceReaders =
   -- The amount or the condition matters to the source alone.
-  ["Inferno of the Star Mounts", "_____ _____ Rocketship"]
+  ["Inferno of the Star Mounts", "The Fallen Apart", "Togglodyte", "_____ _____ Rocketship"]
     -- No counter is removed from a source that has left, so "if you can't"
     -- holds.
     <> ["Cocoon"]

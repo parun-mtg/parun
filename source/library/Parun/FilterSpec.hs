@@ -586,7 +586,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "measuresOf answers every Measure" $ do
       let view =
             blackCreature
-              { Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
+              { Filter.names = Set.singleton (CardName.MkCardName (Text.pack "Air Servant")),
+                Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
                 Filter.modesChosen = Just 2,
                 Filter.castOrdinal = Just 1
               }

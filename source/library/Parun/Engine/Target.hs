@@ -1927,7 +1927,7 @@ stampChoosers slots seats =
 askChooser :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId)
 askChooser reader controller chooser oid source seed x slots sets mine = do
   gs <- State.get
-  let decider = Decide.deciderFor chooser gs
+  let decider = PlayerEffect.targetDecider chooser gs
       counting = countingBy reader (Just controller) seed source gs
       counted = fmap (siblingCountOffered (\bindings -> countingBy reader (Just controller) bindings source gs) x seed slots sets) slots
       most slot = TargetCount.most . SlotCount.at counting x . TargetSlot.count =<< Map.lookup slot counted
