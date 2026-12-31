@@ -271,6 +271,7 @@ commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
     Copying.duplicatePicked,
+    Grammar.only Copying.duplicateRandom,
     Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling . Perpetual.handed $ Return.garbed (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]))),
     Grammar.only (Doing.kept (Grammar.choice [Apiece.hued, Apiece.typed])),
     Picking.picked (Picking.counting Status.status),

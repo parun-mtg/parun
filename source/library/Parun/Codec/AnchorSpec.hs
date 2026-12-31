@@ -95,6 +95,12 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
       " {\"type\":\"AnyOtherLibraryTop\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "MostCommonLibraryCard" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.Type.HasCardType CardType.Creature))
+      " {\"type\":\"MostCommonLibraryCard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "AnySpellCastThisTurn" $
     CommonSpec.assertCodec
       s

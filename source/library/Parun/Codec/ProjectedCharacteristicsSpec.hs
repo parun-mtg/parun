@@ -154,14 +154,14 @@ testCharacteristics =
           { CastingCosts.additionalCosts = [CostComponent.TapThis],
             CastingCosts.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
             CastingCosts.optionalCosts = [OptionalCost.MkOptionalCost (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Just 1)],
-            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
+            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing Nothing],
             CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
           },
       PC.castingRestrictions = [CastingRestriction.AttackedThisStep],
       PC.actsBeforeGame = True,
       PC.grantedCostReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
       PC.costIncreases = [ManaCost.MkManaCost [ManaSymbol.Generic 3]],
-      PC.grantedAlternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) Nothing],
+      PC.grantedAlternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) Nothing Nothing],
       PC.grantedSpendManaAsThough = [SpendManaAsThough.MkSpendManaAsThough ManaFilter.Any (Set.singleton ManaType.Colorless) True SpendScope.EveryPayment False],
       -- Synthetic like the rest of this value: a Mountain has no halves, and
       -- what the case is about is that the field carries a whole card through

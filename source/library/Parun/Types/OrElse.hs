@@ -39,6 +39,11 @@ data OrElse = MkOrElse
     -- random villainous choice, or a random group naming a chooser;
     -- Parun.CardSpec's cardBranchesAreAsymmetric keeps all four out of card data.
     count :: Natural.Natural,
+    -- | Whether that choice is over three distinct random branches, as Conjure.drafted's is.
+    --
+    -- Unprinted: a drafted group randomness picks from, or a villainous one;
+    -- Parun.CardSpec's cardBranchesAreAsymmetric keeps both out of card data.
+    drafted :: Bool,
     -- | CR 608.2f: the slot for each member of which the whole choice is made; Nothing for once.
     --
     -- Unprinted: a loop over a choice that isn't villainous;

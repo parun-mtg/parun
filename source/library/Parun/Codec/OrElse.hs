@@ -16,7 +16,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | Every key but the siblings' ordinals is elided at its unmarked value: the
 -- chooser at "you" (CR 405.4), the villainous flag at CR 608.2d's ordinary
--- either-or, and the selection, count and loop at one choice of one branch.
+-- either-or, and the selection, count, draft and loop at one choice of one branch.
 codec :: Codec.Codec OrElse.OrElse
 codec =
   Fields.object $
@@ -26,6 +26,7 @@ codec =
       <*> Fields.defaulted "villainous" False Common.boolean OrElse.villainous
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec OrElse.selection
       <*> Fields.defaulted "count" 1 Common.natural OrElse.count
+      <*> Fields.defaulted "drafted" False Common.boolean OrElse.drafted
       <*> Fields.defaulted "forEach" Nothing (Common.maybe OrElseLoop.codec) OrElse.forEach
 
 -- | CR 608.2d: who announces the branch unless the card names somebody else.
