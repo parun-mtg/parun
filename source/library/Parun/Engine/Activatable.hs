@@ -85,43 +85,31 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 302.6: a creature's {T}-cost ability can't be activated while summoning
--- sick. The whole reading lives in Parun.Engine.Cost, because the mana window
--- needs the same one and cannot come through here -- CR 605.3b is why
--- activatableGiven refuses a mana ability outright. All that is left on this
--- side is handing over the ability's cost.
+-- CR 302.6, asked of the ability's cost. The whole reading lives in
+-- Parun.Engine.Cost, because the mana window needs it too and cannot come
+-- through here (CR 605.3b).
 sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 sicknessOkGiven grants pcs pid srcId ability =
   Cost.sicknessOkGiven grants pcs pid srcId (ActivatedAbility.cost ability)
 
--- The abilities to consider activating, which depends on the zone the object is
--- in.
---
--- On the battlefield: the projection's, so Humility (layer 6) strips them. In a
--- hand or a graveyard: the ones CR 702 mints for the card's projected keywords,
--- plus its own authored abilities that name that zone (CR 113.6b, 113.6j,
--- 113.6m), through zoneAbilitiesOf. In the command zone: CR 702.49d's commander
--- ninjutsu, plus the same reader, whose CR 113.6p limb keeps an emblem's (CR
--- 114.4) and a face-up vanguard card's (CR 902.7) rows that state no zone. In
--- exile and on the stack: only a row stating that zone (CR 113.6b). Anywhere
--- else, nothing: flashback and its like are casting permissions (CR 702.34a),
--- so they reach Parun.Engine.Cast, and no cost in the vocabulary is payable
--- from a library.
+-- The abilities to consider activating, by the zone the object is in
+-- (abilitiesForGiven's arms). None from a library: flashback and its like are
+-- casting permissions (CR 702.34a), so they reach Parun.Engine.Cast, and no
+-- cost in the vocabulary is payable from there.
 --
 -- This gates activation and not existence (CR 702.29b, 702.77b): an effect
 -- depending on objects having activated abilities reads
 -- Parun.Engine.Projection.abilitiesGiven instead.
 --
--- This wrapper precomputes nothing and projects for itself; an enumeration goes
--- through abilitiesForGiven.
+-- This wrapper projects for itself; an enumeration goes through
+-- abilitiesForGiven.
 abilitiesFor :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesFor = abilitiesForGiven Map.empty Map.empty
 
--- The ...Given half of the pair, and the one the enumeration calls:
--- Action.legalActions hands it the board it projected once, and the
--- Snapshot.offBoard map of the same state for an object in a hand, a graveyard
--- or the command zone, so nothing here re-derives a projection per object
--- (#6472). An object either map lacks is projected afresh.
+-- `pcs` is the board projected once, and `offBoard` the Snapshot.offBoard map
+-- of the same state for an object in a hand, a graveyard or the command zone,
+-- so nothing here re-derives a projection per object. An object either map
+-- lacks is projected afresh.
 abilitiesForGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesForGiven pcs offBoard oid gs =
   let -- One projection for both halves of an off-battlefield arm.
@@ -131,87 +119,77 @@ abilitiesForGiven pcs offBoard oid gs =
         | Maybe.isJust (Game.faceOf oid gs) = Map.keysSet (PC.keywords offProjected)
         | otherwise = Set.empty
    in case fmap Object.zone (Game.lookupObject oid gs) of
-        -- Filtered by CR 113.6m's "functions only in that zone". Only this
-        -- filter stops Reassembling Skeleton's "{1}{B}: Return this card from
-        -- your graveyard to the battlefield", whose cost is payable on the
-        -- battlefield, from being offered there.
+        -- CR 113.6m. Only this filter stops Reassembling Skeleton's return from
+        -- the graveyard, whose cost is payable on the battlefield, from being
+        -- offered there.
         --
         -- The delayed map is the projection's too (CR 707.2), so a copy reads
         -- the text it copied. A granted ability's arm carries its delayed
-        -- ability (Parun.AbilitySlotLintSpec's quoted-arm lint), so the host's
-        -- map never has to hold the grantor's text; a lending card's is filed
-        -- in it under that card's name (Binding.delayedAsRead).
-        -- Parun.Engine.Event.battlefieldAbilitiesOf carries the same pairing.
+        -- ability (Parun.AbilitySlotLintSpec's "every arm inside a quoted
+        -- ability carries its delayed ability"), so the host's map never has to
+        -- hold the grantor's text; a lending card's is filed in it under that
+        -- card's name (Binding.delayedAsRead).
         Just Zone.Battlefield -> filter (AbilityZone.functionsIn Zone.Battlefield (PC.delayedAbilities (Projection.projectGiven pcs oid gs)) Zone.Battlefield) (Projection.abilitiesGiven pcs oid gs)
         -- CR 113.6j: the minted abilities, plus the authored ones that name the
         -- hand. handAbilitiesOf reads keywords and zoneAbilitiesOf reads
         -- PC.activatedAbilities, so nothing is offered twice.
         --
         -- The keywords are the projection's (CR 613.1f names no zone), so a
-        -- copy of another card (CR 707.2) offers the copy's: Parun.CopySpec's
-        -- Synthetic Mirror of the Fallen pair proves the graveyard arm below,
-        -- and the scenarios/activate/cr-613-1f-* Tectonic Reformation pair this
-        -- one.
+        -- copy offers the ones it copied (CR 707.2) and a granted one is
+        -- offered (data/scenarios/activate's
+        -- cr-613-1f-tectonic-reformations-granted-cycling-*).
         Just Zone.Hand -> Keyword.handAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Hand oid gs
-        -- The hand arm's shape. Each minted ability states its zone (CR
-        -- 113.6b), enforced one of two ways: unearth's cost is payable
-        -- anywhere, so it leans on its return's MoveToZone.origin (CR 113.6m,
-        -- AbilityZone.zonesFunctionedIn), while the costs of CR 702.128a and
-        -- 702.129a exile the card from a graveyard and are payable only there.
+        -- Each minted ability states its zone (CR 113.6b), enforced one of two
+        -- ways: unearth's cost is payable anywhere, so it leans on its return's
+        -- MoveToZone.origin (CR 113.6m, AbilityZone.zonesFunctionedIn), while
+        -- the costs of CR 702.128a and 702.129a exile the card from a graveyard
+        -- and are payable only there. The keywords are the projection's:
+        -- data/scenarios/copy's "CR 707.2 a graveyard card offers the embalm of
+        -- what it is a copy of" proves it.
         Just Zone.Graveyard -> Keyword.graveyardAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Graveyard oid gs
         -- CR 114.4 and 902.7. zoneAbilitiesOf narrows to the objects CR 113.6p
         -- names, so a commander or a dungeon card sharing this zone offers only
         -- a row that states it (CR 113.6b).
         --
-        -- The minted half is CR 702.49d's commander ninjutsu;
-        -- Parun.CommanderSpec's commander ninjutsu pair proves it.
-        --
-        -- CR 901.7: a face-up plane card's keywords mint here what a
-        -- permanent's do on the battlefield; the Mysterious Planet station
-        -- scenario in data/scenarios/planechase proves it.
+        -- The minted half is CR 702.49d's commander ninjutsu
+        -- (Parun.CommanderSpec's "plain ninjutsu is not offered from the
+        -- command zone, where commander ninjutsu is") and CR 901.7's, a face-up
+        -- plane card's keywords minting here what a permanent's do on the
+        -- battlefield (data/scenarios/planechase's "Mysterious Planet is
+        -- stationed from the command zone").
         Just Zone.Command ->
           (Monad.guard (Vanguard.functionsFromCommandZone oid gs) *> Keyword.battlefieldAbilitiesOf (PC.keywords offProjected))
             <> Keyword.commandZoneAbilitiesOf cardKeywords
             <> zoneAbilitiesOf offProjected Zone.Command oid gs
-        -- CR 113.6b: only a row stating exile functions here, rule 702 minting no
-        -- exile ability. Q, Stacking the Deck's grant ("Activate only ... if this card
-        -- is exiled") is the producer; its scenario proves it.
+        -- CR 113.6b: only a row stating exile functions here, rule 702 minting
+        -- no exile ability. The scenario
+        -- q-stacking-the-deck-grants-its-exiled-card-* proves it.
         Just Zone.Exile -> zoneAbilitiesOf offProjected Zone.Exile oid gs
         -- CR 113.6b: only a row stating the stack functions here, so a spell's
-        -- own -- Lightning Storm's "only if Lightning Storm is on the stack".
-        -- An ability on the stack has no card, so zoneAbilitiesOf offers it none.
-        -- data/scenarios/lightning-storm proves it.
+        -- own (data/scenarios/lightning-storm's "an opponent discards a land to
+        -- pump Lightning Storm"). An ability on the stack has no card, so
+        -- zoneAbilitiesOf offers it none.
         Just Zone.Stack -> zoneAbilitiesOf offProjected Zone.Stack oid gs
         _ -> []
 
--- CR 113.6j + CR 113.6m + CR 702.178b: the AUTHORED abilities a card outside
--- the battlefield offers from the zone it is in. The zone is a parameter
--- because nothing below is about which zone it is: CR 113.6j says an ability
--- functions "from any zone in which its cost can be paid", and functionsIn is
--- the same question asked of whichever zone the card is in.
+-- CR 113.6j, 113.6m, 702.178b: the AUTHORED abilities a card outside the
+-- battlefield offers from `zone`. Where one functions is DERIVED from the
+-- ability (AbilityZone.zonesFunctionedIn), never declared by the card.
 --
--- CR 113.6m is why Loxodon Surveyor's "Exile this card from your graveyard"
--- cost and Reassembling Skeleton's "Return this card from your graveyard"
--- effect function in the graveyard. DERIVED from the ability by
--- AbilityZone.zonesFunctionedIn, never declared by the card.
---
--- CR 702.178b is the reason the CONDITION is re-asked here: the Surveyor's
+-- CR 702.178b is the reason the CONDITION is re-asked here: Loxodon Surveyor's
 -- ability is granted by a max speed ability (CR 702.178a, spelled as
 -- ActivatedAbility.condition) and states the graveyard, so the GRANT functions
 -- there too.
 --
--- The abilities are the PROJECTION's (CR 613.1f and CR 707.2 name no zone), so
--- a graveyard card that Synthetic Mirror of the Fallen made a copy of
--- Reassembling Skeleton offers the Skeleton's return; Parun.CopySpec's Mirror
--- pair proves it. The delayed map is the same projection's.
+-- The abilities are the PROJECTION's (CR 613.1f and CR 707.2 name no zone),
+-- and the delayed map is the same projection's. data/scenarios/copy's "CR 707.2
+-- a graveyard card offers the authored abilities of what it is" proves it.
 --
 -- The condition's perspective is activatorOf's: the OWNER of a card off the
 -- battlefield (the Max Speed glossary entry, CR 108.4 giving it no controller),
 -- but for a face-up plane card's planar controller (CR 901.6) and a spell's
--- controller.
---
--- The VIEW is Projection.fullView, matching Projection.abilitiesGiven: nothing
--- here is inside the layer fold, so there is no circularity to bound against.
+-- controller. Its VIEW is Projection.fullView: nothing here is inside the layer
+-- fold, so there is no circularity to bound against.
 zoneAbilitiesOf :: PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 zoneAbilitiesOf projected zone oid gs = case (Game.faceOf oid gs, Game.lookupObject oid gs) of
   (Just _, Just _) ->
@@ -228,22 +206,15 @@ zoneAbilitiesOf projected zone oid gs = case (Game.faceOf oid gs, Game.lookupObj
   _ -> []
 
 -- CR 602.2's default activator: an object's controller, or its owner if it has
--- no controller. Not simply Projection.controllerOf, since a card in a hand or
--- a graveyard has no controller (CR 108.4).
---
--- The command zone answers the owner as well (CR 902.6, 114.2, 108.4a), as
--- Parun.Engine.Event's command-zone trigger walk does.
---
--- The default only: an ability's own "unless the object specifically says
--- otherwise" is mayActivateGiven's.
+-- no controller (CR 108.4). The default only: an ability's own "unless the
+-- object specifically says otherwise" is mayActivateGiven's.
 --
 -- Nothing for every other zone, matching abilitiesFor's silence there.
 activatorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 activatorOf oid gs = activatorOfGiven (Projection.controlGrants gs) oid gs
 
 -- activatorOf with the control-grant list PRECOMPUTED, so an enumeration over
--- every permanent walks the battlefield for control-granting statics once rather
--- than once per permanent (#200).
+-- every permanent walks the battlefield for control-granting statics once.
 activatorOfGiven :: [Projection.ControlGrant] -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
@@ -251,7 +222,8 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
     Zone.Battlefield -> Projection.controllerOfGiven grants oid gs
     Zone.Hand -> Just (Object.owner obj)
     Zone.Graveyard -> Just (Object.owner obj)
-    -- CR 901.6: a face-up plane card's abilities are the planar controller's.
+    -- The planar controller of a face-up plane card (CR 901.6), and otherwise
+    -- the owner (CR 902.6, 114.2, 108.4a).
     Zone.Command -> Just (Plane.commandControllerOf oid obj gs)
     -- CR 108.4a: an exiled card has no controller, so its owner.
     Zone.Exile -> Just (Object.owner obj)
@@ -260,11 +232,10 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
     _ -> Nothing
 
 -- CR 602.2's whole permission conjunct: its default, and the exception CR
--- 602.1b lets an ability write (Players.activatorPermits).
---
--- activatorOfGiven's Nothing is a zone abilities are not read from at all, so a
--- printed "any player" or "owner" widens who and nothing else. CR 800.4 takes a
--- departed player out of "any player", hence `stillPlaying`.
+-- 602.1b lets an ability write (Players.activatorPermits). A printed "any
+-- player" or "owner" widens who and never the zone, activatorOfGiven answering
+-- Nothing where abilities are not read at all. CR 800.4 takes a departed player
+-- out of "any player", hence `stillPlaying`.
 mayActivateGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
   Nothing -> False
@@ -292,26 +263,20 @@ activationSourcesGiven grants pcs pid gs =
       mine = Set.fromList own
       openToThem oid ability = ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You && mayActivateGiven grants pid oid ability gs
       others = filter (\oid -> not (Set.member oid mine) && Foldable.any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
-      -- CR 113.6b: a spell on the live stack whose own ability `pid` may
-      -- activate, whoever controls it (Lightning Storm's "any player").
       spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
    in own <> others <> Game.activationZoneMembers pid gs <> spells
 
--- CR 606.3 (and 306.5d): a loyalty ability may be activated only with priority
--- and an empty stack during a main phase of its controller's turn, and only if
--- no player has already activated a loyalty ability of that permanent this
--- turn. Vacuously true for every other ability.
+-- CR 606.3, 306.5d: a loyalty ability's window and once-per-turn limit.
+-- Vacuously true for every other ability.
 --
 -- Derived from the cost (CR 606.2, Parun.Engine.Loyalty.isLoyaltyCost), never
 -- read off Parun.Types.ActivationRestriction. Priority is not re-checked
--- because only the priority holder is asked.
---
--- The once-per-turn clause is a fold over the CR 608.2i log, keyed on the
--- permanent and not on the player.
+-- because only the priority holder is asked. The once-per-turn clause is keyed
+-- on the permanent and not on the player.
 --
 -- "Any time you could cast an instant" (The Wandering Emperor) replaces the
--- window alone; the once-per-turn clause stands, per her ruling.
--- Parun.PlaneswalkerSpec's WanderingEmperor group proves it.
+-- window alone; the once-per-turn clause stands, per her ruling
+-- (Parun.PlaneswalkerSpec's WanderingEmperor group).
 --
 -- "As though none of its loyalty abilities have been activated this turn" (The
 -- Chain Veil) is one more activation per grant, each resolution counting, per
@@ -322,9 +287,11 @@ activationSourcesGiven grants pcs pid gs =
 -- (docs/decisions/whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md).
 -- The grant is its holder's: it ignores every earlier activation, whoever made
 -- it, and only its holder's own activations beyond the turn's first spend it
--- (unspentLoyalty). data/scenarios/the-chain-veil proves the count and the
--- per-player spending, data/scenarios/comet-stellar-pup a grant of one ability,
--- and the kaito-dancing-shadow scenarios the raised count.
+-- (unspentLoyalty). The scenarios
+-- the-chain-veil-each-players-grant-is-spent-by-their-own-activations,
+-- comet-s-six-allows-two-more-rolls-and-no-other-loyalty-ability and
+-- kaito-dancing-shadow-returns-a-damager-and-activates-twice prove the
+-- per-player spending, a grant of one ability and the raised count.
 loyaltyOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 loyaltyOk pid srcId ability gs =
   not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ability))
@@ -338,11 +305,12 @@ covers :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.Gra
 covers ability = maybe True (\named -> (ActivatedAbility.name =<< ability) == Just named)
 
 -- CR 602.5: ActivationRestriction.riderOk over the grants reaching this
--- ability -- Leonin Shikari's reads CR 602.5d's clause as CR 602.5e's, Birgi's
--- raises CR 602.5b's per-turn count, Wonder Man's its once-only count, Elvish
--- Refueler's lifts it. data/scenarios/activate's Leonin Shikari case proves the
--- first and its Birgi cases the second, and data/scenarios'
--- wonder-man-hollywood-hero and elvish-refueler cases the last two.
+-- ability. The scenarios
+-- activate/cr-602-5e-with-leonin-shikari-alice-equips-during-bob-s-turn,
+-- birgi-god-of-storytelling-lets-a-creature-boast-twice-during-your-turn,
+-- wonder-man-hollywood-hero-powers-up-twice-and-not-a-third-time and
+-- elvish-refueler-reactivates-a-spent-exhaust-ability-on-your-turn-* prove one
+-- grant each.
 riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 riderOk pid srcId ability gs =
   ActivationRestriction.riderOk pid srcId (Just ability) (Keyword.restrictionsOf ability) (PlayerEffect.keywordRiderGrants (ActivatedAbility.keyword ability) pid srcId gs) gs
@@ -387,21 +355,19 @@ unspentLoyalty pid srcId grants gs =
          in before <> drop 1 rest
    in Foldable.foldl' spend (narrow <> wide) further
 
--- CR 602.2b's routing of an activation cost through CR 601.2b, at one X.
--- `activatable` conjoins it at the least X its activator may announce (0, or CR
--- 101.1's printed floor, Cost.variableFloor) and `affordableX` climbs it, so
--- the two cannot drift apart.
+-- CR 602.2b's routing of an activation cost through CR 601.2b, at one X. The
+-- gate (announceableGiven) and `affordableX` both ask it, so the two cannot
+-- drift apart.
 --
 -- The X must be substituted: a ManaSymbol.Variable that reaches payment demands
 -- nothing at all (Mana.waysOf). It is also passed on afterwards, since a "spend
 -- only" clause confines that much of the total (Cost.confineX).
 --
--- CR 601.2f's totalling is against the activation adjustments (Heartstone), not
--- the spell's and not Cost.total, so Thalia's tax cannot arrive here
--- (Parun.Engine.PlayerEffect.activationCostAdjustments). Both halves: the mana
--- arithmetic rides in as a function, and the additional non-mana components
--- (Brutal Suppression's "Sacrifice a land") are appended to the cost before it
--- is measured (Cost.plusComponents).
+-- CR 601.2f's totalling is against the activation adjustments, not the spell's
+-- and not Cost.total, so Thalia's tax cannot arrive here
+-- (Parun.Engine.PlayerEffect.activationCostAdjustments). The additional
+-- non-mana components (Brutal Suppression's "Sacrifice a land") are appended to
+-- the cost before it is measured (Cost.plusComponents).
 --
 -- Cost.canPaySomeCompletion and not Cost.canPay: CR 601.2b's completion comes
 -- before CR 601.2f's totalling, so a {2/R} totalled while still spelled {2/R}
@@ -411,8 +377,7 @@ payableCostAt aimable x facts spendable pid srcId gs =
   let board = Snapshot.whole gs
    in payableCostAtGiven aimable (Cost.supplyManaSourcesGiven board pid) board x facts spendable pid srcId
 
--- The same predicate on a board the caller already walked -- see
--- Cost.canPaySomeCompletionGiven.
+-- The same predicate on a board the caller already walked.
 payableCostAtGiven :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAtGiven aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) x facts spendable pid srcId cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
@@ -460,10 +425,9 @@ payableCostAtGiven aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = 
 -- so a criterion arriving on an added component takes the cost search too.
 aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
 aimingSomewhere effects costWith aimable facts pid srcId gs payable =
-  -- The kind is AbilityKind.NonManaAbility at all three sites in this module:
+  -- The kind is AbilityKind.NonManaAbility throughout this module:
   -- activatableGiven refuses a mana ability, and activateAbility puts the
-  -- ability on the stack (CR 605.3b). "Unless they're mana abilities" is
-  -- Cost.manaActivationAdjustments' to read.
+  -- ability on the stack (CR 605.3b).
   --
   -- CR 606.2's kind and CR 107.5's tap symbol are the caller's facts,
   -- Game.abilityFacts off the ability's printed cost and not off the cost
@@ -488,10 +452,9 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
           payable Map.empty blind
             || (gather candidates /= blind && Foldable.any (payable Map.empty . gather . Set.singleton) (Set.toList candidates))
 
--- The objects a chosen or offered target set names. CR 601.2c lets a player be a
--- target too, and Recipient.objectOf drops those: a reduction's criterion is
--- matched against an OBJECT's projection, so a player recipient is not something
--- it could answer about.
+-- The objects a target set names. CR 601.2c lets a player be a target too, and
+-- those are dropped: a reduction's criterion is matched against an OBJECT's
+-- projection.
 recipientObjects :: Set.Set Recipient.Recipient -> Set.Set ObjectId.ObjectId
 recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 
@@ -499,10 +462,10 @@ recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 -- before it asks: one slot map per selection of fillable modes (CR 700.2,
 -- 700.2a, Modal.selections), each slot holding every object that selection
 -- could name for it. Whole selections, because an announcement choosing two
--- modes aims across both: Parun.CostSpec's "CR 700.2 a choose-two activation is
--- priced across both modes' targets" proves it. Built by
--- Modal.modesTargetSlots, which renames a repeated mode's slots (CR 700.2d); a
--- union of slot maps would drop a slot name two modes share.
+-- modes aims across both (Parun.CostSpec's "CR 700.2 a choose-two activation is
+-- priced across both modes' targets"). Built by Modal.modesTargetSlots, which
+-- renames a repeated mode's slots (CR 700.2d); a union of slot maps would drop
+-- a slot name two modes share.
 --
 -- `seed` is empty, or CR 601.2b's X alone where activatableGiven asks at an X
 -- (boundReadsX): a bound reading it then narrows as at CR 601.2c.
@@ -588,8 +551,7 @@ gateXs mCeiling floorX pid srcId gs cost =
 
 -- The values of X, past the floor and up to CR 101.1's ceiling, lying at one of
 -- `offsets` from a compared number of some object, each read off its view:
--- where an X-reading comparison can change its answer. gateXs' and boundXs' one
--- enumeration.
+-- where an X-reading comparison can change its answer.
 breakpointXs :: [Integer] -> Maybe Natural.Type.Natural -> Natural.Type.Natural -> GameState.GameState -> [Filter.View -> Maybe Integer] -> [Natural.Type.Natural]
 breakpointXs offsets mCeiling floorX gs compared =
   let viewOf = Projection.viewsOf gs
@@ -675,13 +637,11 @@ ruleComponents ability =
 -- about permission (CR 605.3b): CR 605.3a's windows are served by
 -- Action.ActivateManaAbility and Cost.payMana.
 --
--- activatableGiven is the half an enumeration wants: `pools` carries one
--- control-grant walk, one whole-board projection and the base target pools, and
--- `sources` one sweep of this player's mana sources, each a function of `gs`
--- alone and each otherwise rebuilt once per permanent per ability. Build
--- `sources` with Cost.supplyManaSourcesGiven, not
--- Cost.activationManaSourcesGiven, which is CR 605.3a's wider offer. No test
--- asserts that sharing, by choice; see #578.
+-- activatableGiven is the half an enumeration wants: `pools` and `sources` are
+-- each a function of `gs` alone, and each otherwise rebuilt once per permanent
+-- per ability. Build `sources` with Cost.supplyManaSourcesGiven, not
+-- Cost.activationManaSourcesGiven, which is CR 605.3a's offer. No test asserts
+-- that sharing, by choice.
 --
 -- `activatable` takes Snapshot.each: its engine caller asks about a handful of
 -- abilities, and so reads few of the permanents.
@@ -693,8 +653,6 @@ activatable pid srcId ability gs =
 activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 activatableGiven pools sources pid srcId ability =
   let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
-      -- The player rows and CR 602.5's prohibitions out of the enumeration's
-      -- pools, each a walk of the board that does not depend on this ability.
       rows = Snapshot.playerRowsOf (Target.board pools) pid
    in mayActivateGiven grants pid srcId ability gs
         -- CR 801.6. Not asked of a mana ability's windows (Cost.manaActivations):
@@ -703,34 +661,24 @@ activatableGiven pools sources pid srcId ability =
         && Projection.objectInRangeGiven grants pid srcId gs
         && Foldable.elem ability (abilitiesForGiven pcs offBoard srcId gs)
         && not (ManaAbility.isManaAbility ability)
-        -- CR 702.61a's other limb -- "players can't ... activate abilities that
-        -- aren't mana abilities" -- and it sits AFTER the mana conjunct on purpose:
-        -- CR 702.61b's exemption for mana abilities is then the same fact CR 605.3b
-        -- already established here, rather than a second reading of the rule. The
-        -- windows that do serve a mana ability (Action.ActivateManaAbility,
-        -- Cost.payMana) never reach this function, so neither is gated.
+        -- CR 702.61a. CR 702.61b's exemption for mana abilities is the conjunct
+        -- above, and the windows that serve one (Action.ActivateManaAbility,
+        -- Cost.payMana) never reach this function.
         && not (SplitSecond.inForce gs)
-        -- CR 701.35a's third clause. UNLIKE split second one line up, this reaches a
-        -- mana ability too -- rule 701.35a says "its activated abilities" with no
-        -- carve-out where CR 702.61b writes one -- so Cost.manaActivations carries the
-        -- same conjunct for CR 605.3a's windows, exactly as sickness below and the
-        -- printed rider two lines down are asked in both places.
+        -- CR 701.35a, which exempts no mana ability: Cost.manaActivations
+        -- carries the same conjunct for CR 605.3a's windows, as it does
+        -- sickness and the printed rider below.
         && not (Detain.detained srcId gs)
         -- CR 101.2 over CR 602.2's permission: an effect aimed at this
         -- permanent saying its activated abilities can't be activated, printed
         -- (Arrest) or stored by a resolution (Deadlock Trap).
         -- Cost.manaActivations carries the same gate for CR 605.3a's windows.
         --
-        -- Asked as NonManaAbility, which the mana conjunct has already settled
-        -- (CR 605.3b), so a row exempting mana abilities (Realmbreaker's Grasp)
-        -- still refuses here.
+        -- Asked as NonManaAbility, so a row exempting mana abilities
+        -- (Realmbreaker's Grasp) still refuses here.
         && not (ActivationProhibition.prohibitedGiven pcs grants (Snapshot.activationProhibitions (Target.board pools)) (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs)
-        -- CR 602.5's player-axis prohibition (Sen Triplets), beside detain for
-        -- its reason: rule 701.35a stamps one object and this names a player, and
-        -- Sen Triplets carves no mana ability out -- so Cost.manaActivations
-        -- carries this conjunct too, for the CR 605.3a windows that never reach
-        -- this function. Asked as NonManaAbility for the prohibition above's
-        -- reason.
+        -- CR 602.5's player-axis prohibition (Sen Triplets), which exempts no
+        -- mana ability, so Cost.manaActivations carries this conjunct too.
         && not (PlayerEffect.prohibitsActivatingGiven (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs rows)
         && sicknessOkGiven grants pcs pid srcId ability gs
         && riderOk pid srcId ability gs
@@ -752,14 +700,13 @@ announceableGiven pools sources pid srcId ability =
       modal = ActivatedAbility.modal ability
       -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
       -- seed: one choice's (unattachSeed), with one X or none (see `legalAt`).
-      -- The cost conjunct is handed the targets this activation could still name
-      -- -- see aimingSomewhere -- shared with the mode conjunct's own fillable
-      -- modes rather than taken twice: they are the same question.
+      -- The candidates are what the cost conjunct is measured against
+      -- (aimingSomewhere).
       announcement seed =
         let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal
          in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder)
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
-      -- an ability with too few left is not offered (Activate's `legal`).
+      -- an ability with too few left is not offered.
       remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs

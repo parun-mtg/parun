@@ -78,13 +78,12 @@ import qualified Parun.Types.Zone as Zone
 
 -- CR 602.2a: an ability activated from a hidden zone reveals the card that has
 -- it (CR 701.20a), whatever its cost. The revealer is the activating player,
--- the hand being theirs (Activatable.activatorOf).
+-- the hand being theirs.
 --
 -- This reveal is also what CR 702.49a's and CR 702.57a's "Reveal this card from
 -- your hand" come to, so paying CostComponent.RevealThis reveals nothing.
 --
--- Answers whether it revealed, so the caller can stamp CR 701.20a's duration
--- once the ability's stack object exists: `revealWindowFor`.
+-- Answers whether it revealed.
 revealIfHidden :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 revealIfHidden pid srcId = do
   gs <- State.get
@@ -96,23 +95,22 @@ revealIfHidden pid srcId = do
 
 -- How long CR 602.2a's reveal lasts. CR 701.20a: until the ability leaves the
 -- stack, which is CR 702.49b's ninjutsu window too. CR 702.57b: a forecast card
--- stays revealed while this upkeep lasts, or until it leaves its hand, which
--- ends the window anyway (CR 400.7).
+-- while this upkeep lasts, or until it leaves its hand, which ends the window
+-- anyway (CR 400.7).
 revealWindowFor :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ObjectId.ObjectId -> GameState.GameState -> RevealWindow.RevealWindow
 revealWindowFor ability abilId gs = case ActivatedAbility.keyword ability of
   Just Keyword.Type.Forecast -> RevealWindow.DuringUpkeep (TurnRegisters.turnNumber (GameState.turn gs))
   _ -> RevealWindow.WhileOnStack abilId
 
--- The no-subgame activation (every test that activates directly): a triggered
--- mana ability that plays a subgame while the cost is paid would draw. Engine's
--- live loop uses activateAbilityWith.
+-- The no-subgame activation, for tests: a triggered mana ability that plays a
+-- subgame while the cost is paid would draw. Engine's live loop uses
+-- activateAbilityWith.
 activateAbility :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game ()
 activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False) Resolve.noSubgame pid srcId ability)
 
--- CR 602.2: announce the activation, revealing the card if it is coming from a
--- hidden zone (602.2a), put the ability on the stack (a fresh OfAbility
--- object), then walk CR 601.2b-i as CR 602.2b sends it, and keep priority
--- (117.3c). Reject-not-repair on an illegal mode or target answer.
+-- CR 602.2: announce the activation, put the ability on the stack, then walk CR
+-- 601.2b-i as CR 602.2b sends it. Reject-not-repair on an illegal mode or
+-- target answer.
 --
 -- `before` is the pre-announcement state and is the ONLY thing the rejection
 -- paths restore to, which puts CR 602.2a's reveal inside the rollback.
@@ -125,8 +123,7 @@ activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False
 activateAbilityWith :: (Completion.Completion -> Bool) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
 activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Event.activating $ do
   before <- State.get
-  -- CR 602.2a's own order: the reveal is part of announcing, and so precedes
-  -- the ability becoming an object on the stack (the rest of that same rule).
+  -- CR 602.2a: the reveal precedes the ability becoming an object on the stack.
   revealed <- revealIfHidden pid srcId
   gs <- State.get
   let (abilId, gs1) = Game.freshObjectId gs
@@ -152,26 +149,21 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       --
       -- CR 700.2a: a mode an earlier activation chose and the modal remembers
       -- can't be chosen, as an unfillable one can't. Keyed as printed (CR
-      -- 612.1). data/scenarios'
-      -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen proves it.
+      -- 612.1; the scenario
+      -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen).
       legalUnder announced = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) announced srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
       memoryKey = fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)
       selection = Modal.Type.selection (ActivatedAbility.modal ability)
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
       reject = Nothing <$ (State.put before >> Game.noteUndoing pid Undoing.IllegalProposal)
-      -- CR 601.2f's reductions can name the KIND of ability (Fluctuator's
-      -- "cycling abilities"), so every totalling below is asked with this
-      -- ability's provenance -- the two gates and the payment alike, or a
-      -- reduction the gate withheld could still be applied when the cost is
-      -- paid. Read off the ability's own stamp, so the answer does not depend on
-      -- the zone its source is in when this is asked.
       stamp = ActivatedAbility.keyword ability
       -- CR 605.1a / 606.2 / 107.5: the ability's facts off its PRINTED cost
       -- (Game.abilityFacts), asked by both gates and the payment alike, so a
-      -- cost criterion reads one ability whichever cost is measured.
+      -- cost criterion reads one ability whichever cost is measured, and a
+      -- reduction naming a KIND of ability (Fluctuator) applies at all or none.
       facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability)
       -- The mana this activation may be paid with, asked by both gates and the
-      -- payment alike (ActivationRestriction.SpendOnly, SpendOnlyOnX).
+      -- payment alike.
       spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
@@ -182,11 +174,10 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
   Monad.when revealed (Event.stampReveal (revealWindowFor ability abilId gs) srcId)
   -- CR 601.2d: which permanent the cost unattaches, where a division reads it
   -- (Cost.unattachChoices), offered only those the activation could be
-  -- announced and paid with (Activatable.announceable). Ahead of the modes,
-  -- whose targets read it. The scenarios
-  -- captain-america-first-avenger-divides-the-chosen-equipment-s-mana-value and
-  -- captain-america-first-avenger-does-not-divide-for-an-equipment-its-mana-would-take
-  -- prove it.
+  -- announced and paid with. Ahead of the modes, whose targets read it. The
+  -- scenario
+  -- captain-america-first-avenger-divides-the-chosen-equipment-s-mana-value
+  -- proves it.
   mUnattached <-
     Game.chooseAmong
       (\asked chooser offered -> Prompt.ChoosePermanent asked chooser srcId offered Seq.empty Nothing)
@@ -196,13 +187,12 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       legal = legalUnder unattachedSeed
       -- CR 601.2h: the cost is then paid with that one.
       costsFor = Activatable.costsUnattaching mUnattached (PlayerEffect.applying pid gs) pid srcId ability gs
-  -- Sorted on the way in, for the reason Cast.castProposed gives: printed order
-  -- (CR 608.2c), with a repeated mode's instances adjacent (CR 700.2d).
+  -- Sorted into printed order (CR 608.2c), with a repeated mode's instances
+  -- adjacent (CR 700.2d).
   chosenModes <- case Modal.forcedSelection legal selection of
     Just forced -> pure forced
     Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes decider pid abilId legal selection))
-  -- Reject-not-repair: an answer that does not satisfy the printed instruction
-  -- makes the whole activation a no-op, guarding every step below.
+  -- Reject-not-repair, guarding every step below.
   if not (Modal.selectionSatisfiedBy legal selection chosenModes)
     then reject
     else do
@@ -218,72 +208,61 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- hexproof and shroud do not refuse it (Players.chooseOne). Asked after
       -- the modes and before X (Bargaining Table's ruling) and targets
       -- (Lodestone Bauble's), and bound under its slot in every seed below, so
-      -- a pool's "that player's graveyard" reads it at CR 601.2c and CR 608.2b
-      -- alike. Nobody to choose rejects the activation below.
+      -- a pool's "that player's graveyard" reads it. Nobody to choose rejects
+      -- the activation below.
       announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid abilId Nothing (Players.offer pid gs (PlayerSlot.players each))) (ActivatedAbility.chosenPlayer ability)
       let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
           chosenSeed =
             Map.union unattachedSeed . Map.fromList $ do
               Just (slot, Just who) <- [announcedPlayer]
               pure (slot, Binding.toPlayer who)
-      -- CR 601.2b's announcement of a variable cost (CR 107.3), through CR
-      -- 602.2b: after the modes, before CR 118.13a's announcement and before CR
-      -- 601.2c's targets. It must be asked, since a ManaSymbol.Variable that
-      -- survives to payment demands nothing (Mana.waysOf).
+      -- CR 601.2b's announcement of a variable cost (CR 107.3): after the
+      -- modes, before CR 118.13a's announcement and CR 601.2c's targets. It
+      -- must be asked, since a ManaSymbol.Variable that survives to payment
+      -- demands nothing (Mana.waysOf).
       --
-      -- The bound rides the PRINTED cost, which is what `activatable` gated on:
-      -- CR 601.2f's totalling is applied by payableCostAt rather than baked
-      -- into the cost handed to it. Nothing filters the answer against the
-      -- bound (see Prompt.ChooseX).
-      let -- CR 601.2c's slots and their legal recipients, taken HERE rather than
-          -- below where they are answered: the gate one step down has to measure
-          -- a cost the targets can still change, so it is handed what they could
-          -- be (aimingSomewhere). Read off `gs`, the same pre-stack board
-          -- Target.chooseTargets is offered from, so one binding serves both.
+      -- The bound rides the PRINTED cost: CR 601.2f's totalling is applied by
+      -- payableCostAt rather than baked into the cost handed to it. Nothing
+      -- filters the answer against the bound.
+      let -- CR 601.2c's slots and their legal recipients, taken ahead of where
+          -- they are answered: the gate below has to measure a cost the targets
+          -- can still change (aimingSomewhere). Read off `gs`, the pre-stack
+          -- board.
           slots = Target.announcedSlots pid srcId gs (Modal.modesTargetSlots chosenModes (ActivatedAbility.modal ability))
           -- The PRE-X map: `unannounced` is True, so a slot's CR 202.3 computed
-          -- bound reading the X states no bound rather than an unmeetable one,
-          -- and the lookahead measures the cost against every recipient the
-          -- announcement could still reach. A regression fence: no ability in
-          -- `data/cards/` has both a cost that reads a bound slot
-          -- (aimingSomewhere's slotReading) and a slot with a computed bound.
-          --
-          -- The map CR 601.2c is ANSWERED from is the second one below, taken
-          -- once the X exists.
+          -- bound reading the X states no bound rather than an unmeetable one.
+          -- A regression fence: no ability in `data/cards/` has both a cost
+          -- that reads a bound slot (aimingSomewhere's slotReading) and a slot
+          -- with a computed bound. CR 601.2c is ANSWERED from `sets` below.
           unannouncedSets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) True chosenSeed srcId slots gs
           aimableUnannounced = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId Nothing slots unannouncedSets gs, fmap Activatable.recipientObjects unannouncedSets)]
           -- CR 101.1: the ceiling this ABILITY's own words put on X (Blighted
-          -- Nightmare). Read HERE and once (CR 601.2b), so a creature that
-          -- leaves in response cannot shrink it. Off the SOURCE permanent
-          -- (`srcId`, CR 113.7), still in its zone here, the activation cost
-          -- being unpaid until below.
+          -- Nightmare). Read once, HERE (CR 601.2b), so a creature that leaves
+          -- in response cannot shrink it, and off the SOURCE permanent (CR
+          -- 113.7), still in its zone while the cost is unpaid.
           mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
-          -- CR 101.1: the floor the same words put on it -- Katara, Water Tribe's
-          -- Hope's "X can't be 0" -- or the defined X itself (Activatable.leastX).
+          -- CR 101.1: the floor the same words put on it, or the defined X
+          -- itself (Activatable.leastX).
           floorX = Activatable.leastX pid srcId ability gs
           -- CR 601.4 via CR 602.2b: the instruction the chosen modes are judged
           -- against once a cost is announced (Modal.settle). CR 601.2b
           -- announces the cost's own options with it, so "if you blighted this
           -- way" is read off the records its payment WILL bind
-          -- (Cost.announcedRecords), as Cast.castProposed does. `bound` is the
-          -- announcement so far and `counting` its reading of a computed number
-          -- of modes, if it can be read yet.
-          -- data/scenarios/synthetic-withering-relay-chooses-both-modes-when-its-blight-was-announced.json
-          -- proves the read.
+          -- (Cost.announcedRecords). `bound` is the announcement so far and
+          -- `counting` its reading of a computed number of modes, if it can be
+          -- read yet (data/scenarios'
+          -- synthetic-withering-relay-chooses-both-modes-when-its-*).
           settledGiven bound counting cost =
             let context = Target.slotContext (ActivatedAbility.name ability) (Just pid) False bound (Game.acquisitionFor (ActivatedAbility.name ability) srcId gs) srcId Nothing gs
                 recorded = context {Filter.boundAmounts = Map.union (Filter.boundAmounts context) (Map.fromSet (const 0) (Cost.announcedRecords cost))}
              in Modal.settle (Condition.holds (Projection.fullView gs) recorded gs srcId) counting selection
-      -- CR 601.2b / 118.9 through CR 602.2b: announce which cost is paid, the
-      -- printed activation cost or an alternative an effect offers in its place
-      -- (Kíli the Resourceful's {0} for an equip cost), and which option of
-      -- each choice printed inside it (ActivatedAbility.costChoices). Only the
-      -- payable ones are offered, and a question with one answer is not asked.
-      -- The printed cost is FIRST, so a default answer pays it.
+      -- CR 601.2b / 118.9 through CR 602.2b: announce which cost is paid
+      -- (Activatable.costsFor). Only the payable ones are offered, and a
+      -- question with one answer is not asked. The printed cost is FIRST, so a
+      -- default answer pays it.
       --
-      -- CR 601.4: and only the ones the chosen modes satisfy (Synthetic
-      -- Withering Relay's blight). X is unannounced here, so a "choose up to X"
-      -- is read with no ceiling, as the modes themselves were above.
+      -- CR 601.4: and only the ones the chosen modes satisfy. X is unannounced
+      -- here, so a "choose up to X" is read with no ceiling.
       --
       -- Each cost is asked at every X the gate asks (Activatable.gateXs). A
       -- fence: no card pairs a criterion reading X with a second cost.
@@ -299,8 +278,8 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- CR 601.2b: a choice that defines X is made as X would be announced
       -- rather than as the ability resolves (Caller of the Untamed's ruling of
       -- 2016-08-23), and bound below as Binding.definingCard. One candidate is
-      -- no choice; data/scenarios/caller-of-the-untamed-chooses-its-card-as-x-is-defined.json
-      -- proves the timing.
+      -- no choice (the scenario
+      -- caller-of-the-untamed-chooses-its-card-as-x-is-defined).
       let definingCandidates = Cost.definingCandidates pid srcId ability gs
           -- CR 107.3: the chosen cost's {X}, kept for CR 106.6 once X is
           -- substituted (Cost.announcing).
@@ -311,15 +290,15 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
         _ -> pure Nothing
       -- CR 601.2b: a target the defined X reads (Cost.definingSlots) is a
       -- choice made later in the announcement, so the targets are announced
-      -- here instead, against no X, and reused at CR 601.2c's position below.
-      -- data/scenarios/reflecting-mirror-x-is-twice-its-target-spell-s-mana-value.json
-      -- proves the read.
+      -- here instead, against no X, and reused at CR 601.2c's position below
+      -- (the scenario
+      -- reflecting-mirror-x-is-twice-its-target-spell-s-mana-value).
       earlyTargets <-
         if Set.null (Cost.definingSlots ability slots)
           then pure Nothing
           else Just <$> Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId chosenSeed 0 slots unannouncedSets
       let -- CR 107.3c: the X the ability's own text defines, which its activator
-          -- does not get to choose -- read here and once, the ceiling's timing.
+          -- does not get to choose, read once.
           defined = Cost.definedX (sequenceA =<< announcedPlayer) mDefining (maybe Map.empty (\(aimed, _, _) -> aimed) earlyTargets) pid srcId ability gs
           -- CR 107.3c: no card to define X leaves it undefined, and an answer
           -- outside the offer is rejected. A fence: Activatable's gate and the
@@ -335,21 +314,16 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
             _ -> Nothing
           xWithdrawn = xAnswer == Just XDecision.Withdraws
           announcedAtX = maybe printedCost (\x -> Cost.substituteX x printedCost) mAmount
-          -- CR 101.1, and CR 101.2 for its direction, exactly as Cast.castProposed
-          -- reads a face's: the ability's printed sentence overrides the rule that
-          -- would otherwise leave X free, and a "can't" beats the permission.
-          -- REJECT rather than clamp, which is this whole step's posture.
+          -- CR 101.1, and CR 101.2 for its direction. REJECT rather than clamp.
           overCeiling = case (mCeiling, mAmount) of
             (Just c, Just x) -> x > c
             _ -> False
           -- The floor's side of the same sentence, rejected the same way.
           underFloor = maybe False (< floorX) mAmount
-          -- CR 601.2c's slots and their legal recipients as the announcement
-          -- ACTUALLY made can reach them, seeded with CR 601.2b's X: a slot's
-          -- own CR 202.3 computed bound reads it (Blighted Nightmare).
-          -- Binding.fromChoices is the same writer CR 601.2c's record stamps
-          -- the ability object with below, so the offer and the record cannot
-          -- spell one X two ways.
+          -- CR 601.2c's slots and their legal recipients, seeded with CR
+          -- 601.2b's X: a slot's own CR 202.3 computed bound reads it (Blighted
+          -- Nightmare). Binding.fromChoices also stamps the ability object
+          -- below, so the offer and the record cannot spell one X two ways.
           --
           -- The SAME seed reaches Target.selectionLegal's joint check below, so
           -- a slot offered against the announced X is not re-judged against no
@@ -363,61 +337,54 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           aimable = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId (Just (Maybe.fromMaybe 0 mAmount)) slots sets gs, fmap Activatable.recipientObjects sets)]
           -- CR 601.4 via CR 602.2b: the chosen modes judged against the
           -- instruction as the announcement settles it (Modal.settle), its
-          -- ceiling reading the X just announced, so Synthetic Tiered Relay's
-          -- "choose up to X" refuses more modes than the X paid, which
-          -- data/scenarios/synthetic-tiered-relay-chooses-up-to-the-x-its-activation-announced.json
-          -- proves. The modes were checked above against no ceiling, CR 601.2b
-          -- choosing them before X.
+          -- ceiling reading the X just announced, so a "choose up to X" refuses
+          -- more modes than the X paid (data/scenarios'
+          -- synthetic-tiered-relay-chooses-up-to-the-x-*). The modes were
+          -- checked above against no ceiling, CR 601.2b choosing them before X.
           settledSelection = settledGiven seed (Just . Target.countingBy (ActivatedAbility.name ability) (Just pid) seed srcId gs) printedCost
-      -- CR 602.2: an activation a player cannot comply with is illegal. The X
-      -- just named is where that can first become true: `activatable` measured
-      -- the cost at the least X the ability permits. The gate looks ahead to CR
-      -- 601.2c's candidate targets (aimingSomewhere); a choice that reduces
-      -- nothing loses the ability at the payment rather than here. Measured
-      -- against the POST-X map, exact once the value is named.
+      -- CR 602.2: an activation a player cannot comply with is illegal, and the
+      -- X just named is where that can first become true. The gate looks ahead
+      -- to CR 601.2c's candidate targets (aimingSomewhere); a choice that
+      -- reduces nothing loses the ability at the payment rather than here.
+      -- Measured against the POST-X map, exact once the value is named.
       --
       -- Asked before CR 118.13a's announcement below: an X large enough to
       -- leave neither of CR 107.4f's routes payable would leave Mana.announce
-      -- with no offer to make (#417).
+      -- with no offer to make.
       --
       -- The announcement is NOT clamped to affordableX: it is honoured and then
-      -- loses the ability. An answer outside the offered costs is rejected,
-      -- ChooseCost's contract.
+      -- loses the ability. An answer outside the offered costs is rejected.
       if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (Foldable.length offeredCosts > 1 && Foldable.notElem printedCost offeredCosts) || not (Activatable.payableCostAt aimable (Maybe.fromMaybe 0 mAmount) facts paying pid srcId gs announcedAtX)
-        then reject -- the whole activation is a no-op
+        then reject
         else do
-          -- CR 118.13a's announcement, which names an activated ability's
-          -- activation cost, happens here at 601.2b's position and not when the
+          -- CR 118.13a's announcement, at CR 601.2b's position and not when the
           -- cost is paid.
           --
           -- Measured through the SAME totalling payableCostAt gated on, off the
           -- same adjustments: against the printed cost instead, a reduction
           -- could hide a route and Mana.announce would elide the prompt and pay
-          -- life on the player's behalf (#416). Run on the cost carrying the
-          -- ANNOUNCED X, CR 601.2b's own order.
+          -- life on the player's behalf. Run on the cost carrying the ANNOUNCED
+          -- X, CR 601.2b's own order.
           --
           -- CR 601.2f's additional components are on the cost by this point
-          -- (Cost.plusComponents): the offers are filtered against the claims a
-          -- component makes on a zone, so a Phyrexian symbol offered without
-          -- the added "Sacrifice a land" in view would be offered against a
-          -- board that has one land too many.
+          -- (Cost.plusComponents): without the added "Sacrifice a land" in
+          -- view, a Phyrexian symbol would be offered against a board that has
+          -- one land too many.
           --
           -- TARGET-BLIND, unlike the gate above: CR 601.2c's targets are not
-          -- announced until below, so no target-aware adjustment is in view
-          -- (Dwarven Mauler; Kopala, Warden of Waves). Both are gathered again
-          -- below, once they are.
+          -- announced until below, where the target-aware adjustments (Dwarven
+          -- Mauler; Kopala, Warden of Waves) are gathered again.
           let gathered = Cost.activationAdjustments Set.empty facts pid srcId gs
-          -- The Phyrexian life record is DISCARDED here: CR 702.150a reads what
-          -- the player who CAST a spell announced, and no rule asks the same of
-          -- an activation cost.
-          -- CR 701.67a's taps counted into the totalling the announcement
-          -- measures through, Cast.castSpellWith's posture and for its reason
-          -- (Cost.substitutedManas): a half this offer makes payable is a half
-          -- CR 601.2b leaves to the payer rather than to the fallback.
+          -- No Phyrexian life record comes back: CR 702.150a reads only what
+          -- the player who CAST a spell announced.
+          --
+          -- CR 701.67a's taps are counted into the totalling the announcement
+          -- measures through (Cost.substitutedManas): a half this offer makes
+          -- payable is a half CR 601.2b leaves to the payer.
           announcedCost <- Cost.announceNonManaActivation paying (Maybe.fromMaybe 0 mAmount) pid srcId ability gathered gs announcedAtX
           (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
-            then reject -- the whole activation is a no-op
+            then reject
             else do
               -- CR 602.2b / 601.2d: the division among the targets just fixed.
               announcedDivisions <- Target.announceDivision (ActivatedAbility.name ability) pid abilId srcId seed slots seats chosen
@@ -425,13 +392,12 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                 Nothing -> reject
                 Just divisions -> do
                   -- CR 113.7: bind the source permanent under the reserved self
-                  -- slot, so an activated ability that refers to "this
-                  -- creature" resolves the reference as a slot read, and CR
+                  -- slot, so "this creature" resolves as a slot read, and CR
                   -- 109.5's "you", the activating player `pid`, under its own.
                   --
                   -- CR 601.2b's announced X is stamped alongside, onto the
-                  -- ABILITY object and not the source permanent: Cinder
-                  -- Elemental sacrifices that permanent to pay (CR 113.7a).
+                  -- ABILITY object and not the source permanent, which paying
+                  -- may sacrifice (Cinder Elemental; CR 113.7a).
                   --
                   -- CR 201.5a: a granted ability that refers to its granter
                   -- binds it too (Referent.granterReferredTo), so CR 608.2h
@@ -447,20 +413,18 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- CR 601.2c's board, before CR 601.2g/h's window and payment can
                   -- change it: what Event.becameTarget samples below.
                   announced <- State.get
-                  -- CR 601.2f through CR 602.2b: the reductions that apply to
-                  -- this activation are announced (CR 118.7e's choice of half)
-                  -- and then applied to the announced cost. The record
-                  -- announced is the record applied. The seam is here so that a
-                  -- reduction written with a hybrid symbol cannot arrive unasked.
+                  -- CR 601.2f through CR 602.2b: the reductions that apply are
+                  -- announced (CR 118.7e's choice of half) and then applied to
+                  -- the announced cost; the record announced is the record
+                  -- applied.
                   --
-                  -- CR 601.2f's ORDER is asked at the same seam and does reach
-                  -- a board: Heartstone's floor beside Blossoming Tortoise's
-                  -- absence of one on an animated Mishra's Foundry. The
-                  -- ANNOUNCED cost goes in because the order is chosen against
-                  -- the cost it will be applied to.
+                  -- CR 601.2f's ORDER is asked at the same seam: Heartstone's
+                  -- floor beside Blossoming Tortoise's absence of one on an
+                  -- animated Mishra's Foundry. The ANNOUNCED cost goes in
+                  -- because the order is chosen against the cost it will be
+                  -- applied to.
                   --
-                  -- CR 601.2c's announced targets, gathered a SECOND time now
-                  -- that they exist (Dwarven Mauler; Kopala, Warden of Waves),
+                  -- Gathered a SECOND time now that CR 601.2c's targets exist,
                   -- and `totalWith` charges this record's increases and
                   -- reductions. The CR 601.2f components cannot differ, since
                   -- Parun.Codec.CostModifier refuses a target criterion on an
@@ -471,7 +435,8 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- The total comes back confined where the ability says "Spend
                   -- only black mana on X" (Cost.confineX).
                   (adjustments, chosenTotal) <- Cost.announceTotal (ManaNarrowing.onX spendable) (Maybe.fromMaybe 0 mAmount) pid srcId gs announcedCost targeted
-                  -- Cast.castProposed's lock of a computed amount, one road over.
+                  -- A computed amount is locked in once the targets are chosen
+                  -- and before any of the cost is paid.
                   boundGs <- State.get
                   let paidCost = Cost.fixComputedIn chosen boundGs (Cost.totalWith adjustments announcedCost) {Cost.Type.mana = chosenTotal}
                   -- CR 733.3: the announcement and the payment as the game choice
@@ -496,8 +461,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- CR 601.2g/h via Parun.Engine.Cost.pay. The gates above
                   -- prove SOME sequence of choices pays, but Unpaid is
                   -- reachable all the same: a mis-tapped colour is a choice the
-                  -- engine must honour (Cost.payMana). An unpaid cost reverses
-                  -- the whole activation (CR 734.1).
+                  -- engine must honour (Cost.payMana).
                   --
                   -- CR 701.67a's offer is handed to the PAYMENT rather than
                   -- made here: CR 601.2g's mana window opens first, and the
@@ -509,42 +473,35 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   completed <- State.gets completedBy
                   case payment of
                     -- CR 602.2b / 601.2i: record that the ability has become
-                    -- activated, what "whenever you activate" watches (Kurkesh,
-                    -- Onakke Ancient) and the whole of CR 606.3's once-per-turn
-                    -- limit's storage (Activatable.loyaltyActivatedThisTurn).
-                    -- Every path that rejects the activation restores `before`,
-                    -- and the log lives in that state, so no rejected activation
-                    -- can leave a record behind.
+                    -- activated, which is also the whole of CR 606.3's
+                    -- once-per-turn limit's storage
+                    -- (Activatable.loyaltyActivatedThisTurn). Every rejecting
+                    -- path restores `before`, so no rejected activation leaves
+                    -- a record of any kind below.
                     Payment.Paid bound -> do
                       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor bound activation)))
                       -- CR 106.6: the delayed abilities on the mana spent to
                       -- activate it trigger.
                       State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) (Just abilId))
-                      -- CR 608.2h: the slots the PAYMENT bound -- the permanent a
-                      -- Sacrifice component put in a graveyard -- folded onto the
-                      -- ability object, so "the sacrificed creature's power" has a
-                      -- name to read at resolution (Jarad, Golgari Lich Lord). After
-                      -- the payment because that is when the payment knows them, and
-                      -- onto the ABILITY for the reason CR 113.7a gives above: the
-                      -- source may itself be what was sacrificed.
+                      -- CR 608.2h: the slots the PAYMENT bound, folded onto the
+                      -- ability object so "the sacrificed creature's power" has
+                      -- a name to read at resolution (Jarad, Golgari Lich
+                      -- Lord). Onto the ABILITY because the source may itself
+                      -- be what was sacrificed (CR 113.7a).
                       State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setPaid bound (Object.bindings o)}) abilId (GameState.objects g)})
                       -- CR 602.2b: which of the spent mana paid the ability's {X}
                       -- (Object.manaSpentOnX), split off CR 601.2f's total the mana
                       -- was spent against, an increase's included.
                       xNow <- State.gets (Game.lookupObject abilId >=> (Binding.amountOf Binding.variableX . Object.bindings))
                       Cost.recordXShares manaPayment pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) (Maybe.listToMaybe =<< ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost))
-                      -- CR 602.5b: record that THIS ability of this permanent has now
-                      -- been activated, which is the whole of both counted riders'
-                      -- storage -- see ActivationRestriction.recordActivation, the
-                      -- one writer this and CR 605.3b's mana road share. Beside the
-                      -- loyalty record above and for its reason: every rejecting path
-                      -- restores `before`, so no refused activation leaves one behind.
+                      -- CR 602.5b: both counted riders' storage.
                       State.modify' (ActivationRestriction.recordActivation srcId ability)
-                      -- CR 702.122b / 702.171c: the creatures this crew or saddle
-                      -- cost tapped crewed the Vehicle or saddled the Mount as they
-                      -- were tapped, so the relation is recorded at the payment and
-                      -- an ability that never resolves still leaves it
-                      -- (data/scenarios/crew). A case on the rule-702 keyword
+                      -- CR 702.122b / 702.171c: the creatures this crew or
+                      -- saddle cost tapped crewed the Vehicle or saddled the
+                      -- Mount as they were tapped, so an ability that never
+                      -- resolves still leaves the relation
+                      -- (data/scenarios/crew's "a countered crew ability still
+                      -- crewed the Vehicle"). A case on the rule-702 keyword
                       -- stamp, never on an effect.
                       let tappers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
                       case Keyword.familyOf =<< stamp of
@@ -553,31 +510,27 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                         Just KeywordFamily.Saddle ->
                           State.modify' (Event.recordEvent (GameEvent.Saddled Saddling.MkSaddling {Saddling.mount = srcId, Saddling.saddledBy = tappers}))
                         _ -> pure ()
-                      -- CR 602.2b / 601.2h: each permanent a tap component of the
-                      -- cost tapped became tapped to pay for this source's ability
-                      -- (Vodalian War Machine's "tapped this turn to pay for its
-                      -- abilities"), recorded at the payment for the crew record's
-                      -- reason, naming the keyword its stamp names. The source's
-                      -- own {T} is not recorded: no reader can observe it.
+                      -- CR 602.2b / 601.2h: each permanent a tap component of
+                      -- the cost tapped became tapped to pay for this source's
+                      -- ability (Vodalian War Machine), recorded at the payment
+                      -- for the crew record's reason. The source's own {T} is
+                      -- not recorded: no reader can observe it.
                       let costTapped = Set.union tappers (Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf bound)))))
                       Cost.recordTapsToPay srcId [Keyword.familyOf =<< stamp] costTapped
                       -- CR 601.2c through CR 602.2b: each chosen object became
-                      -- a target of this ability, which is what CR 702.21a's
-                      -- ward watches: the ABILITY object, not its source
-                      -- permanent (CR 113.7a), under `pid` (CR 113.8).
-                      --
-                      -- After the payment, since everything above can still
-                      -- restore `before` and unwind the activation.
+                      -- a target of this ability, the ABILITY object and not
+                      -- its source permanent (CR 113.7a), under `pid` (CR
+                      -- 113.8). After the payment, since everything above can
+                      -- still restore `before` and unwind the activation.
                       Event.becameTarget announced abilId StackObjectKind.ActivatedAbility pid Nothing (Target.playerChose slots chosen) chosen
                       Event.selectedAtRandom announced (Target.drewTargets slots seats chosen)
                       -- CR 700.13: and activating it may be a crime.
                       Event.committedCrime announced abilId pid chosen
-                      -- CR 406.4 through CR 602.2b: Cast.castProposed's reveal of a
-                      -- target drawn out of a face-down pile, as briefly.
+                      -- CR 406.4 through CR 602.2b: reveal a target drawn out
+                      -- of a face-down pile.
                       Foldable.traverse_ (Event.reveal RevealCause.Ordinary pid) drawn
-                      -- CR 121.8: the ability has become activated (CR 602.2b), so
-                      -- a card drawn while paying for it turns face up and its
-                      -- reveal is offered.
+                      -- CR 121.8: a card drawn while paying for the ability
+                      -- turns face up and its reveal is offered.
                       Event.turnUpKeptDraws
                       pure (Just completed)
                     -- CR 734.1: the payment reversed the activation back to
