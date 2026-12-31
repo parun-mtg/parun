@@ -4083,6 +4083,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Measured Refrain", 1),
         ("Blighted Nightmare", 1),
         ("Pool of Vigorous Growth", 1),
+        -- A conjure names its bound, as the token copy above does.
+        ("Roalesk, Prime Specimen", 1),
+        ("Tajic, Legion's Valor", 1),
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),
         ("Astelli Reclaimer", 1),

@@ -1198,6 +1198,7 @@ measureNames asking x = case x of
   Measure.CreatureTypeCount -> mempty
   Measure.CardTypeCount -> mempty
   Measure.Loyalty -> mempty
+  Measure.MarkedDamage -> mempty
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty
   Measure.ModesChosen -> mempty

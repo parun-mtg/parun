@@ -686,6 +686,9 @@ data View = MkView
     -- applied here: Parun.Engine.Quantity's ClassLevel arm defaults at the
     -- read.
     classLevel :: Maybe ClassLevel.ClassLevel,
+    -- CR 120.3e: Object.damage, read live. LastKnown files none, and no printed
+    -- card asks it of what has left.
+    markedDamage :: Natural.Natural,
     -- CR 709.5c: the halves holding an unlocked designation, read live off
     -- Object.unlockedHalves. LastKnown files none, and no printed card counts a
     -- departed Room's doors.
@@ -1004,6 +1007,7 @@ nobodyView =
       storedResults = Map.empty,
       dieResult = Nothing,
       classLevel = Nothing,
+      markedDamage = 0,
       unlockedHalves = Set.empty,
       lockedHalves = Set.empty,
       paidCosts = Map.empty,
@@ -1821,6 +1825,7 @@ measureOf measure = case measure of
           | loyaltyIsToughness view -> maybe 0 (max 0) (toughness view)
           | otherwise -> toInteger (Map.findWithDefault 0 CounterKind.Loyalty (counters view))
       else Nothing
+  Measure.MarkedDamage -> Just . toInteger . markedDamage
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.ModesChosen -> fmap toInteger . modesChosen
@@ -3337,6 +3342,7 @@ manaValueThresholds predicate = case predicate of
       Measure.CreatureTypeCount -> []
       Measure.CardTypeCount -> []
       Measure.Loyalty -> []
+      Measure.MarkedDamage -> []
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []
       Measure.ModesChosen -> []

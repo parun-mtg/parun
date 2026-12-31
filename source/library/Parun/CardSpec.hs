@@ -4434,6 +4434,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbility _ -> []
   -- Minted, and swept as the Backup keyword -- see modificationCounts.
   Modification.GainAbilitiesOfSource _ -> []
+  -- The ability it names is swept where it is written.
+  Modification.GainThisAbility -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator

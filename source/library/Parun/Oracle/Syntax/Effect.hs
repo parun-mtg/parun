@@ -271,6 +271,7 @@ statements mood =
     <> [ Changing.change quotation mood,
          Perpetual.change quotation mood,
          Grammar.only Perpetual.intensifies,
+         Changing.assembling mood,
          Changing.crowned quotation mood,
          -- "It assigns no combat damage this turn and you put a cube counter on ~".
          Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.ahead "put " (Picking.picked Counters.counters)) else Grammar.choice []),
@@ -309,6 +310,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenEither,
     Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,

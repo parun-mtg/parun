@@ -373,6 +373,7 @@ measure m = case m of
   Measure.CreatureTypeCount -> []
   Measure.CardTypeCount -> []
   Measure.Loyalty -> [Text.pack "loyalty"]
+  Measure.MarkedDamage -> []
   Measure.UnlockedDoors -> []
   Measure.LockedDoors -> []
   Measure.ModesChosen -> []

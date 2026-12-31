@@ -165,7 +165,7 @@ actions verb who = do
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles, blindly, detained, emptied, partly, disposes, banishes :: Grammar Effect
+      reveals, showing, randomly, described, exiles, blindly, detained, emptied, partly, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
         exposing True $
@@ -177,6 +177,13 @@ actions verb who = do
       alone = case who of
         PlayerRef.Relative relation -> relation == PlayerRelation.You
         _ -> True
+      -- "Reveals each nonland card in their hand".
+      showing =
+        exposing False $
+          Grammar.partial
+            (Just . revealing (Just Pile.revealedSlot) . cards scope . Just)
+            (\e -> case e of Effect.Reveal r | ObjectRef.EachCardInHiddenZone c <- Reveal.ref r, Just f <- EachCardInHiddenZone.filter c, e == revealing (Reveal.slot r) (cards scope (Just f)) -> Just f; _ -> Nothing)
+            (Grammar.before (verb "reveal" "reveals" <> "each ") (Grammar.closed (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular)) (" in " <> hand)))
       exposing whole_ = Reference.noting (\e s -> case e of Effect.Reveal r -> s {Scope.hand = Monad.guard alone *> fmap (\slot -> Scope.MkHand {Scope.shownIn = slot, Scope.holder = who, Scope.entire = whole_, Scope.lookedAt = False}) (Reveal.slot r), Scope.shown = Reveal.slot r}; _ -> s)
       -- "Reveals X cards from their hand", which that player chooses.
       partly =
@@ -234,6 +241,7 @@ actions verb who = do
   if scoped
     then
       [ reveals,
+        showing,
         randomly,
         Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
         described,
@@ -330,7 +338,7 @@ choose offered =
         let said (joint, who) = Grammar.word (joint <> who <> " " <> (if who == "they" then "discard " else "discards ") <> those)
          in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Scope.rarely . said) (do joint <- [". ", ", then ", " and "]; who <- ["that player", "they", "the player"]; Monad.guard (joint == " and " || who /= "that player"); pure (joint, who)))
       -- Exiling it is yours to do or that player's, which is the same.
-      exiling = fmap (<> "exile that card") [". ", " and ", ", then "] <> [". that player exiles that card"]
+      exiling = fmap (<> "exile that card") [". ", " and ", ", then "] <> [". that player exiles that card", " and exile it"]
       done make match g joints = Grammar.embed make match (Grammar.partial (Just . fst) (\a -> Just (a, ())) (Grammar.both g joints))
       taking h =
         let slot = Scope.shownIn h

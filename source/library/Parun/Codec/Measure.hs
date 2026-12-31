@@ -26,6 +26,7 @@ arms =
     Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
     Arm.nullary "CardTypeCount" Measure.CardTypeCount,
     Arm.nullary "Loyalty" Measure.Loyalty,
+    Arm.nullary "MarkedDamage" Measure.MarkedDamage,
     Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
     Arm.nullary "LockedDoors" Measure.LockedDoors,
     Arm.nullary "ModesChosen" Measure.ModesChosen,
@@ -49,6 +50,7 @@ tagOf x = case x of
   Measure.CreatureTypeCount -> "CreatureTypeCount"
   Measure.CardTypeCount -> "CardTypeCount"
   Measure.Loyalty -> "Loyalty"
+  Measure.MarkedDamage -> "MarkedDamage"
   Measure.UnlockedDoors -> "UnlockedDoors"
   Measure.LockedDoors -> "LockedDoors"
   Measure.ModesChosen -> "ModesChosen"
