@@ -4223,6 +4223,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Measure _ -> []
   Quantity.Type.Intensity -> []
   Quantity.Type.ManaSymbolCount _ -> []
+  Quantity.Type.GenericMana -> []
   Quantity.Type.InSlot _ -> []
   Quantity.Type.Share _ -> []
   Quantity.Type.WasBound _ -> []

@@ -1,0 +1,108 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Deathtouch"
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "DealsDamage",
+              "value": {
+                "actor": {
+                  "type": "Self"
+                },
+                "kind": "Combat",
+                "recipients": [
+                  {
+                    "type": "Player",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Create",
+                          "value": {
+                            "card": {
+                              "faces": [
+                                {
+                                  "colorIndicator": [
+                                    "Green"
+                                  ],
+                                  "name": "Squirrel Token",
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "typeLine": {
+                                    "subtypes": [
+                                      "Squirrel"
+                                    ],
+                                    "types": [
+                                      "Creature"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "quantity": {
+                              "type": "InSlot",
+                              "value": "thatMuch"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 5
+    }
+  ],
+  "art": 3,
+  "name": "Trendy Circus Pirate",
+  "names": [
+    "Trendy",
+    "Circus",
+    "Pirate"
+  ],
+  "number": 2,
+  "oracleText": "{TK}{TK} — Deathtouch\n{TK}{TK}{TK}{TK}{TK} — Whenever this creature deals combat damage to a player, create that many 1/1 green Squirrel creature tokens.\n{TK}{TK} — 5/1\n{TK}{TK}{TK} — 3/6",
+  "powerToughness": [
+    {
+      "power": 5,
+      "tickets": 2,
+      "toughness": 1
+    },
+    {
+      "power": 3,
+      "tickets": 3,
+      "toughness": 6
+    }
+  ]
+}

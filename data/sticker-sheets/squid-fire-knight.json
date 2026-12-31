@@ -1,0 +1,106 @@
+{
+  "abilities": [
+    {
+      "abilities": [
+        {
+          "type": "Activated",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "TapThis"
+                }
+              ],
+              "mana": []
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "Replace",
+                          "value": {
+                            "duration": {
+                              "type": "UntilEndOfTurn"
+                            },
+                            "effect": {
+                              "type": "DieRollR",
+                              "value": {
+                                "rewrite": {
+                                  "type": "ExtraIgnoring",
+                                  "value": "OneByController"
+                                },
+                                "whose": {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                }
+                              }
+                            },
+                            "origin": "Other",
+                            "uses": "Once"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "targetSlots": {
+                    "target": {
+                      "pool": {
+                        "type": "Players"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "keywords": [
+        {
+          "type": "Protection",
+          "value": {
+            "quality": {
+              "type": "MeasureParity",
+              "value": {
+                "measure": "ManaValue",
+                "parity": {
+                  "type": "Printed",
+                  "value": "Odd"
+                }
+              }
+            },
+            "spares": null
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Squid Fire Knight",
+  "names": [
+    "Squid",
+    "Fire",
+    "Knight"
+  ],
+  "number": 27,
+  "oracleText": "{TK}{TK} — {T}: The next time target player would roll one or more dice this turn, instead they roll that many dice plus one, then you choose one of those rolls to ignore.\n{TK}{TK}{TK} — Protection from odd mana values\n{TK}{TK} — 4/1\n{TK}{TK}{TK}{TK} — 6/6",
+  "powerToughness": [
+    {
+      "power": 4,
+      "tickets": 2,
+      "toughness": 1
+    },
+    {
+      "power": 6,
+      "tickets": 4,
+      "toughness": 6
+    }
+  ]
+}

@@ -176,6 +176,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.ManaSymbolCount (ManaSymbolKind.ColoredSymbol (Just Color.Blue)))
       " {\"type\":\"ManaSymbolCount\",\"value\":{\"type\":\"ColoredSymbol\",\"value\":\"Blue\"}} "
+  Spec.it s "GenericMana" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      Quantity.GenericMana
+      " {\"type\":\"GenericMana\"} "
   -- A number an earlier effect of the same resolution bound into a slot. Unlike
   -- X it carries the slot name on the wire, nested under Plus here since
   -- composition is where a recursive decoder loses a payload.

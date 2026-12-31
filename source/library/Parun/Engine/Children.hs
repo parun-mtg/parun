@@ -1048,6 +1048,7 @@ quantityChildren children quantity =
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity
         Quantity.Intensity -> pure quantity
+        Quantity.GenericMana -> pure quantity
         Quantity.ManaSymbolCount kind -> fmap Quantity.ManaSymbolCount (manaSymbolKindChildren (colorWord children) kind)
         -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
         -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,

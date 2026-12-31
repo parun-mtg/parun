@@ -1,0 +1,87 @@
+{
+  "abilities": [
+    {
+      "keywords": [
+        {
+          "type": "Outlast",
+          "value": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 1
+              }
+            ]
+          }
+        }
+      ],
+      "tickets": 2
+    },
+    {
+      "abilities": [
+        {
+          "type": "Triggered",
+          "value": {
+            "condition": {
+              "type": "Leaves",
+              "value": {
+                "destinations": [
+                  {
+                    "zone": "Graveyard"
+                  }
+                ]
+              }
+            },
+            "modal": {
+              "modes": [
+                {
+                  "clauses": [
+                    {
+                      "effects": [
+                        {
+                          "type": "GainPlayerCounters",
+                          "value": {
+                            "kind": "Ticket",
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 7
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tickets": 3
+    }
+  ],
+  "art": 3,
+  "name": "Demonic Tourist Laser",
+  "names": [
+    "Demonic",
+    "Tourist",
+    "Laser"
+  ],
+  "number": 21,
+  "oracleText": "{TK}{TK} — Outlast {1} ({1}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)\n{TK}{TK}{TK} — When this permanent dies, you get seven {TK}.\n{TK}{TK} — 1/4\n{TK}{TK}{TK}{TK}{TK} — 9/6",
+  "powerToughness": [
+    {
+      "power": 1,
+      "tickets": 2,
+      "toughness": 4
+    },
+    {
+      "power": 9,
+      "tickets": 5,
+      "toughness": 6
+    }
+  ]
+}
