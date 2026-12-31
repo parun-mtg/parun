@@ -119,6 +119,8 @@ move =
       itself = Grammar.admitting (\s _ -> Scope.permanent s && not (gone s) && not (Reference.widowed s) && not (Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) && Foldable.null (Scope.host s))) Reference.source
       one = Reference.inSlot (Grammar.choice [Reference.remains, became, Reference.again itself (Reference.pronoun "it"), Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
       picks = Grammar.choice [Picking.one, Picking.several]
+      -- "That land" is the source's host no longer, but what it was (CR 608.2h).
+      unhoused r s = if r == ObjectRef.EachMatching Filter.IsHostOfSource then s {Scope.housed = False} else s
       -- The card something became as it left, or the permanent a card has become.
       followed = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s) || Scope.risen s == Just slot || Scope.arrived s == Just slot) (Grammar.choice [Reference.pronoun "it", Reference.pronoun "that card", Reference.that])
       mine r = case r of
@@ -137,7 +139,7 @@ move =
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
       many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.targetsAkin, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
-        [ destroy Regenerability.Regenerable (Grammar.before "destroy " Reference.objects),
+        [ destroy Regenerability.Regenerable (Reference.noting unhoused (Grammar.before "destroy " Reference.objects)),
           destroy Regenerability.CantBeRegenerated (unregenerated Reference.object ["it", "that creature"]),
           destroy Regenerability.CantBeRegenerated (unregenerated (Grammar.choice [Reference.every "all " Oracle.Filter.Plural, Reference.every "each " Oracle.Filter.Singular]) ["they", "those creatures"]),
           Reference.preferring (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.exactly ("exile " <> Reference.self) Effect.ExileThisSpell)) (put Zone.Exile (Grammar.before "exile " (Reference.preferring fallen Reference.objects))),
