@@ -90,5 +90,5 @@ throughout. Rules only: the incidents behind them are in git history.
   - It must be all that stops its card: with it the card reads in full.
   - A wording two cards share goes in the grammar. Once the grammar reads an
     entry's phrase, delete the entry.
-  - At most 50 entries, the more played card first. A one-off left out needs no
-    issue: its marker in `data/oracle-unrendered/` stays.
+  - A one-off left out needs no issue: its marker in `data/oracle-unrendered/`
+    stays.
