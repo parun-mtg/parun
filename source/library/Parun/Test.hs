@@ -598,7 +598,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Web.HtmlSpec.spec s
   Parun.Web.HomeSpec.spec s
   Parun.Web.HistorySpec.spec s
-  Parun.Web.LoadingSpec.spec s
+  Parun.Web.LoadingSpec.spec dataRoot s
   Parun.Web.BuilderSpec.spec s
   Parun.Web.CardIndexSpec.spec s
   Parun.Web.CardsSpec.spec s

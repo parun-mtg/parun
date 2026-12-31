@@ -3,10 +3,10 @@
 # the page, its style sheet, manifest and icons, the service worker, the
 # engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
 # shim, and the data directory the engine mounts, in chunks it fetches one at
-# a time (decks, four slices of the cards, rules, and scenarios, printed
-# texts and boosters on demand). Every file but the page,
-# its manifest and icons and the service worker is named by a hash of its
-# contents, so a browser caches each until it changes, and the service
+# a time (decks, four slices of the cards, rules, and the scenarios' list, each
+# shard of the scenarios, printed texts and boosters on demand). Every file but
+# the page, its manifest and icons and the service worker is named by a hash of
+# its contents, so a browser caches each until it changes, and the service
 # worker (sw.js) keeps them for later visits. Runs in the wasm dev shell;
 # serve the result from localhost (a secure context) with any static server:
 #   nix develop .#wasm --command script/build-web.sh
@@ -30,9 +30,10 @@ sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
 # The data directory the engine mounts, reproducibly packed in chunks, each
 # merged into /data as it arrives (engine.js): the decks, formats and puzzles; the
 # cards as four bundles (Parun.Registry.bundlePaths) of equal count, in path
-# order; the rules data; and the scenarios with their titles, fetched only
-# for a replay; the printed texts, fetched only for a card's sheet; and what
-# each set's boosters hold, fetched only to open some.
+# order; the rules data; the scenarios' titles and manifest, fetched only for
+# their list, and the scenarios in shards, each fetched only to replay one of
+# its own (script/scenario-shards.js); the printed texts, fetched only for a
+# card's sheet; and what each set's boosters hold, fetched only to open some.
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 bundle_cards
@@ -53,7 +54,16 @@ const names = fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith
 const titles = Object.fromEntries(names.map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(root + "/" + f, "utf8")).description]));
 fs.writeFileSync(process.argv[1], JSON.stringify(titles));
 ' "$staging/scenario-titles.json"
-pack scenarios -C "$staging/data" --exclude=README.md scenario-manifest.json scenarios -C "$staging" scenario-titles.json
+pack scenarios -C "$staging/data" scenario-manifest.json -C "$staging" scenario-titles.json
+node script/scenario-shards.js "$staging"
+shards=()
+listed=
+for k in $(seq 0 $(($(node -p 'require("./script/scenario-shards.json").count') - 1))); do
+  shards+=("scenarios-$k")
+  listed+="\"scenarios-$k\": \"./scenarios-$k.tar.gz\", "
+  pack "scenarios-$k" -C "$staging/data" --files-from="$staging/shard-$k"
+done
+sed -i "s|// @SHARDS@|$listed|" "$out/engine.js"
 
 # Content addressing, leaves first: a file's hash covers the names it refers
 # to, so a change anywhere renames every file that leads to it.
@@ -78,7 +88,7 @@ mv "$out/browser_wasi_shim" "$out/$shim"
 sed -i "s|\"\\./browser_wasi_shim/|\"./$shim/|g" "$out/engine.js" "$out/data.js"
 address data.js engine.js
 address parun.wasm engine.js
-for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios printed boosters; do
+for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios "${shards[@]}" printed boosters; do
   address "$chunk.tar.gz" engine.js
 done
 address ghc_wasm_jsffi.js engine.js

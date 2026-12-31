@@ -158,8 +158,8 @@ data Loaded = MkLoaded
     -- | The decks whose colours are still to read.
     unread :: [(Text.Text, FilePath)],
     registry :: Maybe (Registry.Registry Identity.Identity),
-    -- | The manifest's themes (or why it does not decode), the description
-    -- of each scenario it names, and every scenario's name, once listed.
+    -- | The manifest's themes (or why the list does not decode), and every
+    -- scenario's description and name, once listed.
     scenarioList :: Maybe (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text]),
     -- | Every puzzle by name, or why one does not decode, once listed.
     puzzleList :: Maybe (Either Text.Text [(Text.Text, Puzzle.Type.Puzzle)]),
@@ -2243,7 +2243,7 @@ replays shell wanted = do
           Just known -> pure (Just known)
           Nothing
             | Just problem <- Loading.problemFor Loading.MkScenarios (loading now) -> pure (Just (Left problem, Map.empty, []))
-            -- Tens of thousands of names, so listed only to be shown.
+            -- Tens of thousands of titles, so read only to be shown.
             | Web.Replay.shelf shown == Web.Replay.MkScenarios,
               Loading.ready Loading.MkScenarios (loading now) -> do
                 known <- Replay.listing
@@ -2414,7 +2414,7 @@ opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
   let needs =
         [Loading.MkCards, Loading.MkRules] <> case source of
-          Web.Replay.MkScenario _ -> Web.Replay.needs Web.Replay.MkScenarios
+          Web.Replay.MkScenario name -> [Loading.MkScenario name]
           Web.Replay.MkPlayed _ -> Web.Replay.needs Web.Replay.MkYourGames
           Web.Replay.MkPuzzle _ -> Web.Replay.needs Web.Replay.MkPuzzles
   built <- untilBuilt shell (loadingScreen shell) needs $ do
@@ -2498,12 +2498,15 @@ arrived shell chunks =
         Browser.MkFailed name -> Left name
    in IORef.modifyIORef' (loaded shell) $ \l -> l {loading = Foldable.foldr (Loading.arrive . arrival) (loading l) chunks}
 
--- | Asks the worker for what a screen waits on, first.
+-- | Asks the worker for what a screen waits on, first, letting go of what it
+-- need no longer hold (Loading.release).
 need :: Shell -> Loading.Need -> IO ()
 need shell wanted = do
   now <- IORef.readIORef (loaded shell)
-  let (next, chunks) = Loading.demand wanted (loading now)
+  let (kept, spare) = Loading.release wanted (loading now)
+      (next, chunks) = Loading.demand wanted kept
   IORef.writeIORef (loaded shell) now {loading = next}
+  Foldable.traverse_ Browser.release spare
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
