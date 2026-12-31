@@ -42,6 +42,22 @@
       },
       "replacementEffects": [
         {
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtMost",
+              "measured": {
+                "type": "ManaSpent",
+                "value": {
+                  "type": "Total"
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 0
+              }
+            }
+          },
           "effect": {
             "type": "EntryR",
             "value": {
@@ -53,42 +69,8 @@
                 "value": [
                   {
                     "count": {
-                      "type": "Times",
-                      "value": {
-                        "factor": {
-                          "type": "Literal",
-                          "value": 2
-                        },
-                        "quantity": {
-                          "type": "Plus",
-                          "value": {
-                            "left": {
-                              "type": "Literal",
-                              "value": 1
-                            },
-                            "right": {
-                              "type": "Negate",
-                              "value": {
-                                "type": "AtMost",
-                                "value": {
-                                  "limits": [
-                                    {
-                                      "type": "Literal",
-                                      "value": 1
-                                    }
-                                  ],
-                                  "quantity": {
-                                    "type": "ManaSpent",
-                                    "value": {
-                                      "type": "Total"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
+                      "type": "Literal",
+                      "value": 2
                     },
                     "kind": {
                       "type": "PlusOnePlusOne"

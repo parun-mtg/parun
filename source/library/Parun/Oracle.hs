@@ -236,8 +236,9 @@ scopeOf face =
         Monad.guard (Foldable.null (Cost.Type.components (AlternativeCost.cost a))) *> Foldable.toList (Cost.Type.mana (AlternativeCost.cost a))
       -- What the text says is chosen as it enters.
       chosen = do
-        Monad.guard (tells ["enters, choose "])
-        passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
+        let ways = ["enters, choose ", "enters, secretly choose a number "]
+        Monad.guard (tells ways)
+        passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ways) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
       -- What a chapter says is chosen, for the chapters after it.
