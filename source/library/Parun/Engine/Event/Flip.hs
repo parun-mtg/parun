@@ -134,7 +134,7 @@ callCoin flipper = do
 
 -- | `flipSettled`'s coins once they have landed: each flip's member, CR 706.6
 -- ignore and units, each unit its call and its coins' faces.
-landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, (Natural.Type.Natural, Natural.Type.Natural)), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
+landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, (Natural.Type.Natural, [PlayerId.PlayerId])), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
 landedCoins reflip flipper stated flips =
   let shown = ThrownBeside.MkThrownBeside flipper . fmap (fmap ThrowResult.CoinCameUp)
       -- Each coin beside everything a card can tell it by.
@@ -176,8 +176,8 @@ landedCoins reflip flipper stated flips =
           -- Two coins tied for the lowest can be a won flip and a lost one, so
           -- CR 706.6's choice is asked, each shown with its flip's event. The
           -- at-will ignore may take any, so all are of one value there.
-          let ignoring valueOf = Dice.ignoreLowest flipper valueOf snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], []))
-          survivors <- Throwing.throwingFor member $ ignoring (toInteger . resultOfFace . fst) ignored (fmap outcome kept) >>= ignoring (const 0) atWill
+          let ignoring picker valueOf = Dice.ignoreLowest picker valueOf snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], []))
+          survivors <- Throwing.throwingFor member $ ignoring flipper (toInteger . resultOfFace . fst) ignored (fmap outcome kept) >>= \left -> Foldable.foldlM (\some picker -> ignoring picker (const 0) 1 some) left atWill
           fmap ((member, survivors) :) (keepingFlips (place + List.genericLength units) rest)
    in LandedThrow.MkLandedThrow
         { LandedThrow.showing = shown (fmap fst coins),

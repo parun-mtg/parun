@@ -28,6 +28,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.DieResult as DieResult
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Players as Players
@@ -61,6 +62,7 @@ import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DieResult as DieResult.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
@@ -243,10 +245,10 @@ arm resolution targets controller source duration gs =
         -- CR 611.2a: the seat CR 109.5 reads a cast's criterion from is baked, and
         -- so is any seat the criterion names by slot, since the sweep has no
         -- resolution to read one off.
-        Duration.UntilEvent event ->
+        Duration.UntilEvent event limit ->
           Just
             ( Expiry.OnEvent
-                ( EventExpiry.MkEventExpiry controller $ case event of
+                ( (\baked -> EventExpiry.MkEventExpiry controller baked limit) $ case event of
                     DurationEvent.SourceTurnedFaceDown -> event
                     DurationEvent.Planeswalked _ -> event
                     DurationEvent.SourceExiledCard -> event
@@ -256,6 +258,7 @@ arm resolution targets controller source duration gs =
                     -- never arrived, so no cast of it can end the effect.
                     DurationEvent.BoundCardCast slot -> maybe event DurationEvent.CardCast (Map.lookup slot (Binding.objectsIn targets))
                     DurationEvent.CardCast _ -> event
+                    DurationEvent.DieRolled _ -> event
                 )
             )
 
@@ -325,7 +328,7 @@ perSeat duration = case duration of
   Duration.UntilEndOfCombatOnYourNextTurn -> Nothing
   Duration.UntilPaid _ -> Nothing
   Duration.UntilUsed _ _ -> Nothing
-  Duration.UntilEvent _ -> Nothing
+  Duration.UntilEvent _ _ -> Nothing
 
 -- CR 400.7: does a stored effect under this duration FOLLOW its objects across
 -- a zone change, as Alchemy's "perpetually" does? Asked here because this
@@ -451,6 +454,8 @@ data Moment
     -- controlling it (CR 109.5's "you"), where one can be read. Ends that
     -- player's effects it is the source of.
     ExiledWith ObjectId.ObjectId (Maybe PlayerId.PlayerId)
+  | -- | CR 706.2: a die came up so.
+    Rolled (DieResult.Type.DieResult PlayerId.PlayerId)
   deriving (Eq, Show)
 
 -- CR 611.2: does the expiry a row from `source` stores end at this moment? The
@@ -563,20 +568,22 @@ endsAt gs moment source expiry =
         Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid)
         -- CR 611.2a: ended by its use, and at cleanup where it says "this turn".
         Expiry.WhenUsed _ limit -> moment == Used || (turnEffectsEnd && limit == WhileLimit.UntilEndOfTurn)
+        -- CR 514.2: a stated "until end of turn" ends it at cleanup as well.
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ _ WhileLimit.UntilEndOfTurn) | turnEffectsEnd -> True
         -- CR 611.2a / 701.27b. A source that has left the game's objects (CR
         -- 400.7) can never turn face down, so the row is dropped at the next
         -- settle: Parun.Engine.Interchangeable still reads every row's timestamp.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceTurnedFaceDown) ->
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceTurnedFaceDown _) ->
           moment == TurnedFaceDown source || (moment == Settle && Maybe.isNothing (Game.lookupObject source gs))
         -- CR 611.2a / 601.2i, read off the spell from the baked seat. Not by its
         -- source leaving: the effect is a resolved one, which outlives it.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry you (DurationEvent.SpellCast criterion)) -> case moment of
+        Expiry.OnEvent (EventExpiry.MkEventExpiry you (DurationEvent.SpellCast criterion) _) -> case moment of
           Cast _ spell -> Filter.matches (Projection.sourceContext gs (Just you) source) (Projection.viewOfObject spell gs) criterion
           _ -> False
         -- CR 901.11 (Chaotic Aether's ruling: walking away from a phenomenon does
         -- not end one that wants a plane). Not by its source leaving: the effect
         -- is a resolved one, which outlives it.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.Planeswalked wanted)) -> case moment of
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.Planeswalked wanted) _) -> case moment of
           Planeswalked walked -> case wanted of
             PlaneswalkedFrom.AnyCard -> True
             PlaneswalkedFrom.APlane -> walked == PlaneswalkedFrom.APlane
@@ -584,17 +591,22 @@ endsAt gs moment source expiry =
         -- CR 607.2a / 109.5. Not by its source leaving (Furious Rise's 2020-06-23
         -- ruling): the row names the old id, which a later object's exile can't
         -- end (CR 400.7).
-        Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard) -> moment == ExiledWith source (Just you)
+        Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard _) -> moment == ExiledWith source (Just you)
         -- CR 601.2i / 400.7: the very object the slot bound, so a card that left
         -- that zone first and was cast as a new object never ends it.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.CardCast card)) -> case moment of
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.CardCast card) _) -> case moment of
           Cast former _ -> former == card
           _ -> False
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.BoundCardCast _)) -> False
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.BoundCardCast _) _) -> False
+        -- CR 706.2, off the final result, an ignored roll being none (CR 706.6).
+        -- Not by its source leaving: the effect is a resolved one.
+        Expiry.OnEvent (EventExpiry.MkEventExpiry you (DurationEvent.DieRolled watched) _) -> case moment of
+          Rolled settled -> DieResult.answers (Game.teams gs) you watched settled
+          _ -> False
         -- CR 702.26d: a phased-out source has not left. One that left before
         -- the row was armed ends it at the first settle, so the effect does
         -- nothing: Squidnapper's 2019-11-12 ruling.
-        Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield) ->
+        Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield _) ->
           moment == Settle && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
 
 -- CR 603.7b: how many more times a delayed trigger triggers, Nothing for no

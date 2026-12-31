@@ -377,7 +377,9 @@ adjectiveWords =
         -- CR 700.6.
         (Text.pack "historic", Oracle.Filter.historicFilter),
         -- CR 708.2.
-        (Text.pack "face-down", Filter.IsFaceDown)
+        (Text.pack "face-down", Filter.IsFaceDown),
+        -- CR 123.4.
+        (Text.pack "stickered", Filter.Stickered)
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
@@ -599,6 +601,7 @@ isQualifier f = case f of
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
+  Filter.NameHasChosenLetter _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
@@ -1419,12 +1422,19 @@ foremost kind plain =
       theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
       nouns_ = filter (\f -> not (isHeld f) && Maybe.isNothing (rank f))
       -- Whether it says who else is measured, and of whom.
-      among scope beside literal =
+      among = ranked chosen_ most mostOf
+      ranked said_ top topOf scope beside literal =
         Grammar.partial
-          (\((fs, m), gs) -> Monad.guard (List.sort (nouns_ fs) == List.sort gs) *> Just (fs <> beside <> [most scope m]))
-          (\fs -> case List.partition (Maybe.isJust . mostOf) fs of ([f], others) | Just (held, m) <- mostOf f, held == scope, Foldable.all (\b -> Foldable.elem b others) beside -> let rest = filter (\g -> Foldable.notElem g beside) others in Just ((rest, m), nouns_ rest); _ -> Nothing)
-          (Grammar.both chosen_ (Grammar.before " among " (Grammar.after (nouns kind Oracle.Filter.Plural) literal)))
+          (\((fs, m), gs) -> Monad.guard (List.sort (nouns_ fs) == List.sort gs) *> Just (fs <> beside <> [top scope m]))
+          (\fs -> case List.partition (Maybe.isJust . topOf) fs of ([f], others) | Just (held, m) <- topOf f, held == scope, Foldable.all (\b -> Foldable.elem b others) beside -> let rest = filter (\g -> Foldable.notElem g beside) others in Just ((rest, m), nouns_ rest); _ -> Nothing)
+          (Grammar.both said_ (Grammar.before " among " (Grammar.after (nouns kind Oracle.Filter.Plural) literal)))
       chosen_ = Grammar.both plain (Grammar.before " with the greatest " characteristic)
+      -- The least of them, of permanents you don't control.
+      fewest scope m = Filter.Measures (Measures.MkMeasures m Comparison.AtMost (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates m scope)))
+      fewestOf f = case f of
+        Filter.Measures (Measures.MkMeasures m Comparison.AtMost (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates _ scope))) | f == fewest scope m -> Just (scope, m)
+        _ -> Nothing
+      unheldLeast = ranked (Grammar.both plain (Grammar.before " with the lowest " characteristic)) fewest fewestOf CandidateScope.EveryCandidate [] " you don't control"
       alone =
         Grammar.partial
           (\(fs, m) -> Monad.guard (Foldable.any isHeld fs) *> Just (fs <> [most CandidateScope.SameController m]))
@@ -1454,13 +1464,14 @@ foremost kind plain =
                     let rest = filter (\g -> Foldable.notElem g (whose s)) others in [((rest, m), Just (nouns_ rest)), ((rest, m), Nothing)]
               _ -> []
          in Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s fs -> foldMap (Grammar.render (Grammar.both said compared_) s) (worded s fs)}
-   in Grammar.whereSaid [" with the greatest "] $
+   in Grammar.whereSaid [" with the greatest ", " with the lowest "] $
         Grammar.choice
           [ among CandidateScope.EveryCandidate [] " on the battlefield",
             theirOwn,
             among CandidateScope.SameController [] " that player controls",
             among CandidateScope.EveryCandidate [theirs] " your opponents control",
             alone,
+            unheldLeast,
             Scope.rarely heldFirst
           ]
 

@@ -11,6 +11,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
@@ -531,6 +532,11 @@ happened =
           Grammar.exactly "no creatures attacked this turn" (never (Quantity.Count (Record.attacked (Filter.And [])))),
           Comparing.tallying Record.sacrificed [yours] (Grammar.before "you sacrificed " (Grammar.closed (Comparing.anySome Noun.Permanent) " this turn")),
           Grammar.exactly "you created a token this turn" (ever (Quantity.Count Record.created)),
+          -- CR 706.2.
+          Grammar.embed
+            (\n -> ever (Quantity.Tallied (TurnTally.DiceRolled Comparison.Exactly (Integer.toNaturalSaturating n)) Reference.you))
+            (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.DiceRolled _ n) _) _ _) -> Just (toInteger n); _ -> Nothing)
+            (Grammar.before "you've rolled a " (Grammar.after Grammar.digits " this turn")),
           Grammar.exactly "you've surveilled this turn" (ever (acted [PlayerAction.Surveil])),
           Grammar.exactly "you've scried or surveilled this turn" (ever (acted [PlayerAction.Scry, PlayerAction.Surveil])),
           -- CR 122.6.

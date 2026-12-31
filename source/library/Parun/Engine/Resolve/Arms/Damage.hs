@@ -1565,6 +1565,8 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
           (Just _, _) -> pure Nothing
           -- CR 706.4's total; of no dice it is zero rather than unbound.
           (Nothing, DiceReading.Total) -> pure (Just (Foldable.sum results))
+          -- CR 706.4, after their modifiers (CR 706.2).
+          (Nothing, DiceReading.Different) -> pure (Just (Natural.length (Set.fromList results)))
           -- CR 706.4: each of two results read on its own, the first die rolled
           -- at `slot` and the second at `other`. The card's readers are
           -- symmetric in the two, so which die lands where is unobservable. Any

@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Event as Event
 import qualified Parun.Oracle.Syntax.Fighting as Fighting
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.KeywordAction as KeywordAction
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
@@ -176,7 +177,6 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOrdinal as StepOrdinal
-import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
@@ -895,6 +895,12 @@ recurring =
               (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
               (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
               rolling,
+          -- One die shows one of them.
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die Target.thatMuchSlot)}) $
+            Grammar.embed
+              (\(a, b) -> TriggerCondition.AnyOf (fmap cameUp [a, b]))
+              (\c -> case c of TriggerCondition.AnyOf cs | Just [a, b] <- traverse shown cs -> Just (a, b); _ -> Nothing)
+              (Grammar.both (Grammar.after (Grammar.before "you roll a " Grammar.digits) " or ") Grammar.digits),
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           Befalling.befalling . Befalling.about [Trigger.combatDamager] $
@@ -1098,6 +1104,15 @@ aboutCreatures =
 -- import.
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
+
+-- | You roll exactly this number, and the number (CR 706.2).
+cameUp :: Integer -> TriggerCondition.TriggerCondition
+cameUp n = TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult}
+
+shown :: TriggerCondition.TriggerCondition -> Maybe Integer
+shown c = case c of
+  TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just (toInteger n)
+  _ -> Nothing
 
 -- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20", "you roll a
 -- die".
@@ -2078,7 +2093,6 @@ doing =
           (\f -> placing kinds (Noun.conjunction (Noun.conjuncts f <> [battlefield])))
           (\c -> case c of TriggerCondition.PlacesSticker t | Foldable.elem battlefield (Noun.conjuncts (PlacesSticker.object t)), PlacesSticker.kinds t == Set.fromList kinds -> Just (Noun.conjunction (List.delete battlefield (Noun.conjuncts (PlacesSticker.object t)))); _ -> Nothing)
           (Grammar.before ("you put " <> literal <> " on ") (Befalling.describing [Target.becameSlot] (Cost.articled Noun.Permanent)))
-      stickers = [("a sticker", [minBound .. maxBound]), ("a name sticker", [StickerKind.Name]), ("an ability sticker", [StickerKind.Ability]), ("a power and toughness sticker", [StickerKind.PowerToughness]), ("an art sticker", [StickerKind.Art])]
       -- "Two or more creatures you control attack", of a number and not "one or
       -- more", which is said with the rest.
       plural = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
@@ -2105,7 +2119,7 @@ doing =
       ontoPlayer n f = TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) (Just AttackCount.MkAttackCount {AttackCount.measure = AttackMeasure.Creatures, AttackCount.floor = Integer.toNaturalSaturating n, AttackCount.filter = f})))
    in Grammar.choice $
         targeted
-          <> fmap stuck stickers
+          <> fmap stuck KeywordAction.stickers
           <> [ lands,
                nothing (Grammar.exactly "you play a card" (card Nothing)),
                nothing (Grammar.exactly "you play a card from exile" (card (Just Zone.Exile))),

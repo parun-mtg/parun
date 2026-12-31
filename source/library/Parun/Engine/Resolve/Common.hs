@@ -4568,6 +4568,8 @@ recordRoll controller sides throwers results = do
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
     State.modify' (Event.recordEvent (settledResult RollReading.FinalResult sides thrower result))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult sides))
+    -- CR 611.2a: before anything else happens (Drop Tower's ruling).
+    State.modify' (Expiry.sweep (Expiry.Rolled DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
 
 -- | CR 706.1: the event of `by` rolling dice that came up `results`: a
 -- CountedAct of the highest, and their total

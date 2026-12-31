@@ -1265,6 +1265,8 @@ library
     Parun.Codec.LethalDamage
     Parun.Codec.LethalDamageSpec
     Parun.Codec.LetterCount
+    Parun.Codec.LetterPlace
+    Parun.Codec.LetterPlaceSpec
     Parun.Codec.LibraryDeparture
     Parun.Codec.LibraryDepartureSpec
     Parun.Codec.LibraryDepth
@@ -2236,6 +2238,8 @@ library
     Parun.Codec.ViewIsSpec
     Parun.Codec.Viewpoint
     Parun.Codec.ViewpointSpec
+    Parun.Codec.VisitRoll
+    Parun.Codec.VisitRollSpec
     Parun.Codec.Vote
     Parun.Codec.VoteChoices
     Parun.Codec.Voted
@@ -2408,6 +2412,7 @@ library
     Parun.Engine.Detain
     Parun.Engine.Devotion
     Parun.Engine.Dice
+    Parun.Engine.DieResult
     Parun.Engine.Discover
     Parun.Engine.DraftNote
     Parun.Engine.Driver
@@ -3697,6 +3702,7 @@ library
     Parun.Types.LentKeyword
     Parun.Types.LethalDamage
     Parun.Types.LetterCount
+    Parun.Types.LetterPlace
     Parun.Types.LibraryDeparture
     Parun.Types.LibraryDepth
     Parun.Types.LibraryPlacement
@@ -4356,6 +4362,7 @@ library
     Parun.Types.Viewpoint
     Parun.Types.Violation
     Parun.Types.Visibility
+    Parun.Types.VisitRoll
     Parun.Types.Vote
     Parun.Types.VoteChoices
     Parun.Types.Voted

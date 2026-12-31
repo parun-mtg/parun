@@ -21,6 +21,10 @@ data DistinctOf
     NonbasicLandTypes
   | -- | CR 205.3m: creature types, a changeling adding every one (CR 702.73a).
     CreatureTypes
+  | -- | CR 205.3: subtypes of every kind.
+    Subtypes
+  | -- | CR 205.4a: supertypes.
+    Supertypes
   | -- | CR 202.3: mana values, a member with no mana cost adding 0 (CR 202.3a).
     ManaValues
   | -- | CR 202.1 / 202.1b: mana costs by symbol, a costless member adding none.

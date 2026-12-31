@@ -6,6 +6,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
+import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 611.2a: the event a stated "until ..." duration ends at.
@@ -24,4 +25,6 @@ data DurationEvent
     BoundCardCast SlotName.SlotName
   | -- | BoundCardCast with its slot baked by Parun.Engine.Expiry.arm; runtime-only.
     CardCast ObjectId.ObjectId
+  | -- | CR 706.2: a die roll comes out so (Drop Tower).
+    DieRolled RollTrigger.RollTrigger
   deriving (Eq, Ord, Show)

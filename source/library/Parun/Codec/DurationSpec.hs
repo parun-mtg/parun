@@ -188,5 +188,5 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     CommonSpec.assertCodec
       s
       Duration.codec
-      (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown)
+      (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown WhileLimit.Unlimited)
       " {\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}} "

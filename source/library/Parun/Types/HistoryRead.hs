@@ -65,6 +65,8 @@ data HistoryRead
     Moves
   | -- | Planar die rolls (CR 901.9).
     PlanarRolls
+  | -- | Die rolls, and the Attractions a roll visited (CR 706.2, 701.52a).
+    Rolls
   | -- | Planeswalks (CR 901.11).
     Planeswalks
   | -- | Permanents that regenerated (CR 701.19a).

@@ -90,6 +90,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -1121,7 +1122,7 @@ permitted =
         [ ("this turn", Duration.UntilEndOfTurn),
           ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
           ("until your next end step", nextEnd),
-          ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard),
+          ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard WhileLimit.Unlimited),
           ("for as long as it remains exiled", Duration.Indefinite),
           ("for as long as they remain exiled", Duration.Indefinite)
         ]

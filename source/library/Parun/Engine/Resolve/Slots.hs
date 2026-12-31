@@ -1470,7 +1470,7 @@ durationPlayerRefs duration = case duration of
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
   Duration.UntilUsed _ _ -> []
-  Duration.UntilEvent _ -> []
+  Duration.UntilEvent _ _ -> []
 
 -- CR 610.3: the one object whose leaving ends the move.
 moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -1505,14 +1505,15 @@ durationSlots duration = case duration of
   Duration.UntilUsed _ _ -> Map.empty
   -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
-  Duration.UntilEvent DurationEvent.SourceTurnedFaceDown -> Map.empty
-  Duration.UntilEvent DurationEvent.Planeswalked {} -> Map.empty
-  Duration.UntilEvent DurationEvent.SourceExiledCard -> Map.empty
-  Duration.UntilEvent DurationEvent.SourceLeftBattlefield -> Map.empty
-  Duration.UntilEvent (DurationEvent.SpellCast criterion) -> filterSlotsOf criterion
+  Duration.UntilEvent DurationEvent.SourceTurnedFaceDown _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.Planeswalked _) _ -> Map.empty
+  Duration.UntilEvent DurationEvent.SourceExiledCard _ -> Map.empty
+  Duration.UntilEvent DurationEvent.SourceLeftBattlefield _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.SpellCast criterion) _ -> filterSlotsOf criterion
   -- CR 601.2i / 400.7: baked the same way.
-  Duration.UntilEvent (DurationEvent.BoundCardCast slot) -> oneSlot slot
-  Duration.UntilEvent (DurationEvent.CardCast _) -> Map.empty
+  Duration.UntilEvent (DurationEvent.BoundCardCast slot) _ -> oneSlot slot
+  Duration.UntilEvent (DurationEvent.CardCast _) _ -> Map.empty
+  Duration.UntilEvent (DurationEvent.DieRolled _) _ -> Map.empty
 
 conditionSlots :: Condition.Type.Condition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 conditionSlots condition = case condition of
@@ -2259,7 +2260,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.UntilEndOfCombat -> True
   Duration.UntilEndOfCombatOnYourNextTurn -> True
   Duration.UntilUsed _ _ -> True
-  Duration.UntilEvent _ -> True
+  Duration.UntilEvent _ _ -> True
 
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
 conditionSlotsAreExhaustive condition = case condition of

@@ -55,6 +55,8 @@ data Keyword
     LastStrike
   | -- | Unstable, no rule (CR 701.45a): it deals first-strike, regular and last-strike combat damage.
     TripleStrike
+  | -- | Unfinity, no rule (CR 701.45a): first strike in combat with what comes after it alphabetically.
+    AlphaStrike
   | -- | 702.8a: may be played any time you could cast an instant.
     Flash
   | Flying -- 702.9

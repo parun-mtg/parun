@@ -256,8 +256,8 @@ expiries =
     Expiry.DuringTurnOfControllerOf (AfterObjectTurn.MkAfterObjectTurn o1 9),
     Expiry.DuringCombatPhaseOfControllerOf o1,
     Expiry.WhenPaid (PaidExpiry.MkPaidExpiry S.alice (Cost.MkCost Nothing [sacrifice 1]) o3),
-    Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.CardCast o1)),
-    Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.SpellCast (criterion 1)))
+    Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.CardCast o1) WhileLimit.Unlimited),
+    Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.SpellCast (criterion 1)) WhileLimit.Unlimited)
   ]
 
 manaUnit :: ManaUnit.ManaUnit

@@ -1118,6 +1118,7 @@ matchesPrinted viewOf gs event candidate =
               && case rewrite of
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
                 DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> False
@@ -1127,6 +1128,7 @@ matchesPrinted viewOf gs event candidate =
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.ExtraIgnoring IgnoredRoll.One -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OneByController -> True
                 DieRollRewrite.EachTwice -> True
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a, read through last known information (CR 608.2h, 701.50b): a

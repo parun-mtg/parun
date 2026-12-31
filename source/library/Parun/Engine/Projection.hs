@@ -4908,7 +4908,7 @@ filterReads f = case f of
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
-  Filter.Type.NameBeginsWithChosenLetter -> Set.empty
+  Filter.Type.NameHasChosenLetter _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5261,7 +5261,7 @@ filterReadsPeers f = case f of
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
   Filter.Type.NameContains _ -> False
-  Filter.Type.NameBeginsWithChosenLetter -> False
+  Filter.Type.NameHasChosenLetter _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5765,6 +5765,8 @@ aggregationReads a = case a of
   Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> Set.singleton Subtypes
   -- CR 109.3 lists no counters among the characteristics.
   Aggregation.Distinct DistinctOf.CounterKinds -> Set.empty
+  Aggregation.Distinct DistinctOf.Subtypes -> Set.singleton Subtypes
+  Aggregation.Distinct DistinctOf.Supertypes -> Set.singleton Supertypes
   -- CR 201.1's names have no Aspect.
   Aggregation.Distinct DistinctOf.Names -> Set.empty
   Aggregation.Distinct DistinctOf.NameLetters -> Set.empty

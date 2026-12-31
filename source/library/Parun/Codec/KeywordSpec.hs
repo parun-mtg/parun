@@ -84,6 +84,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"FirstStrike\"} "
   Spec.it s "LastStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.LastStrike " {\"type\":\"LastStrike\"} "
   Spec.it s "TripleStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.TripleStrike " {\"type\":\"TripleStrike\"} "
+  Spec.it s "AlphaStrike" $ CommonSpec.assertCodec s Keyword.codec Keyword.AlphaStrike " {\"type\":\"AlphaStrike\"} "
   Spec.it s "Flash" $
     CommonSpec.assertCodec
       s
