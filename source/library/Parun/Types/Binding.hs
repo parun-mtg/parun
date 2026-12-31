@@ -71,6 +71,8 @@ data Binding = MkBinding
     -- Under producedMana, CR 106.12a's types of mana produced, a unit each.
     mana :: Maybe Mana.Mana,
     -- | CR 122.6 / 603.2: the counters a counter trigger's event moved, under thoseKinds.
+    --
+    -- Also one of the kind an Effect.ChooseCounterKind had chosen (CR 608.2d).
     kinds :: Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
   }
   deriving (Eq, Ord, Show)

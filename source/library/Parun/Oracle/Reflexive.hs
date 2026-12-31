@@ -5,8 +5,10 @@
 -- creates them, where a face keeps them by name in Face.delayedAbilities.
 module Parun.Oracle.Reflexive where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor as Functor
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -29,6 +31,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -40,6 +43,7 @@ import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.WhenSpent as WhenSpent
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -62,6 +66,22 @@ held = AbilityName.MkAbilityName (Text.pack "when you do")
 -- | The name of any other delayed ability held inside its instruction.
 postponed :: AbilityName.AbilityName
 postponed = AbilityName.MkAbilityName (Text.pack "later")
+
+-- | The name of an ability that spending mana triggers (CR 106.6), held in an
+-- instruction before the one adding the mana.
+spent :: AbilityName.AbilityName
+spent = AbilityName.MkAbilityName (Text.pack "when spent")
+
+-- | An addition of mana that names 'spent', and what holds the ability.
+spending :: ManaAddition.ManaAddition -> Payload -> [Effect.Effect Card.Card Ability]
+spending a m = [Effect.ArmDelayedTrigger (holding spent) {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m))}, Effect.AddMana a]
+
+-- | The payload 'spending' was given, if it wrote these.
+unspent :: [Effect.Effect Card.Card Ability] -> Maybe Payload
+unspent es = case es of
+  [Effect.ArmDelayedTrigger a, Effect.AddMana b]
+    | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a, es == spending b (TriggeredAbility.modal t) -> Just (TriggeredAbility.modal t)
+  _ -> Nothing
 
 -- | The name an ability held inside its instruction goes by.
 heldName :: Triggered -> AbilityName.AbilityName
@@ -146,8 +166,12 @@ arms f m =
 
 -- | Each instruction of the clauses.
 effects :: (Applicative f) => (Effect.Effect Card.Card Ability -> f (Effect.Effect Card.Card Ability)) -> Payload -> f Payload
-effects effect m =
-  let clause c = fmap (\es -> c {Clause.effects = es}) (Traversable.traverse effect (Clause.effects c))
+effects effect = rewriting (fmap Seq.singleton . effect)
+
+-- | Each instruction of the clauses, as any number of them.
+rewriting :: (Applicative f) => (Effect.Effect Card.Card Ability -> f (Seq.Seq (Effect.Effect Card.Card Ability))) -> Payload -> f Payload
+rewriting effect m =
+  let clause c = fmap (\es -> c {Clause.effects = Monad.join es}) (Traversable.traverse effect (Clause.effects c))
       mode x = fmap (\cs -> x {Mode.clauses = cs}) (Traversable.traverse clause (Mode.clauses x))
    in fmap (\ms -> m {Modal.modes = ms}) (Traversable.traverse mode (Modal.modes m))
 
@@ -180,26 +204,47 @@ inlined named m =
           -- No ability creates itself, whatever a file says.
           within (Map.delete (ArmDelayedTrigger.name a) named) t a
         _ -> pure a
+      each e = case e of
+        Effect.ArmDelayedTrigger a -> fmap (Seq.singleton . Effect.ArmDelayedTrigger) (one a)
+        Effect.AddMana a
+          | Just w <- ManaAddition.whenSpent a,
+            Just t <- Map.lookup (WhenSpent.ability w) named -> do
+              let (inner, names) = inlined (Map.delete (WhenSpent.ability w) named) (TriggeredAbility.modal t)
+              State.modify' (Set.insert (WhenSpent.ability w) . Set.union names)
+              pure (Seq.fromList [Effect.ArmDelayedTrigger (holding spent) {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered t {TriggeredAbility.modal = inner})}, Effect.AddMana a {ManaAddition.whenSpent = Just w {WhenSpent.ability = spent}}])
+        _ -> pure (Seq.singleton e)
       -- An emblem's abilities name their own.
       emblem e = case e of
         Effect.CreateEmblem c -> Effect.CreateEmblem c {CreateEmblem.card = (CreateEmblem.card c) {Card.faces = fmap inlinedFace (Card.faces (CreateEmblem.card c))}}
         _ -> e
-   in State.runState (arms one (Identity.runIdentity (effects (Identity.Identity . emblem) m))) Set.empty
+   in State.runState (rewriting each (Identity.runIdentity (effects (Identity.Identity . emblem) m))) Set.empty
 
 -- | A payload with each delayed ability held inside it moved to the face's
 -- abilities by name.
 outlined :: Named -> Payload -> (Payload, Named)
 outlined named m =
-  let one a = case ArmDelayedTrigger.ability a of
-        Just (GrantedAbility.Triggered t)
-          | ArmDelayedTrigger.name a == heldName t -> do
-              inner <- arms one (TriggeredAbility.modal t)
-              taken <- State.get
-              let name = freshly (heldName t) (Map.keysSet taken)
-              State.put (Map.insert name t {TriggeredAbility.modal = inner} taken)
-              pure a {ArmDelayedTrigger.name = name, ArmDelayedTrigger.ability = Nothing}
-        _ -> pure a
-   in State.runState (arms one m) named
+  let declare name t = do
+        inner <- rewriting each (TriggeredAbility.modal t)
+        (_, taken) <- State.get
+        let unused = freshly name (Map.keysSet taken)
+        State.put (unused, Map.insert unused t {TriggeredAbility.modal = inner} taken)
+        pure unused
+      -- The name declared last is that of the ability the mana after it triggers.
+      each e = case e of
+        Effect.ArmDelayedTrigger a | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a -> held_ e a t
+        Effect.AddMana a
+          | Just w <- ManaAddition.whenSpent a,
+            WhenSpent.ability w == spent -> do
+              (name, _) <- State.get
+              pure (Seq.singleton (Effect.AddMana a {ManaAddition.whenSpent = Just w {WhenSpent.ability = name}}))
+        _ -> pure (Seq.singleton e)
+      held_ e a t
+        | ArmDelayedTrigger.name a == spent = declare spent t Functor.$> Seq.empty
+        | ArmDelayedTrigger.name a == heldName t = do
+            name <- declare (heldName t) t
+            pure (Seq.singleton (Effect.ArmDelayedTrigger a {ArmDelayedTrigger.name = name, ArmDelayedTrigger.ability = Nothing}))
+        | otherwise = pure (Seq.singleton e)
+   in fmap snd (State.runState (rewriting each m) (spent, named))
 
 -- | A trigger's condition with the exert paragraph it is linked to, if any,
 -- renamed (CR 607.2h).

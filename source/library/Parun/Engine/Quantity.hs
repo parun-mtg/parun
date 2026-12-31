@@ -1313,7 +1313,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.Attacking _ -> False
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
-  PlayerRef.Neighbor _ -> True
+  PlayerRef.Neighbor _ anchor -> Maybe.isNothing anchor
   PlayerRef.LostTheGame -> True
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1381,7 +1381,7 @@ forCandidate pid =
         PlayerRef.Attacking _ -> ref
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
-        PlayerRef.Neighbor _ -> ref
+        PlayerRef.Neighbor _ _ -> ref
         PlayerRef.LostTheGame -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
@@ -1436,8 +1436,8 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.AtGrant _ -> ref
   -- Unprinted: a stored condition reading the player an object chose, which
   -- standing here answers no one. Parun.AbilitySlotLintSpec's "CR 611.2b no
-  -- card writes a chosen player in a stored condition" keeps it out of card
-  -- data.
+  -- card writes a chosen player or a slot's neighbor in a stored condition"
+  -- keeps it out of card data.
   PlayerRef.ChosenPlayerOfBound _ _ -> ref
   -- The slot this names holds a PLAYER, but what the reference reads is the
   -- live combat record, which no baking can fix in place.
@@ -1445,7 +1445,11 @@ bakePlayerRef players objects ref = case ref of
   -- Read off the live board.
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
-  PlayerRef.Neighbor _ -> ref
+  -- Unprinted: a stored condition reading the neighbor of a slot's player,
+  -- which standing here answers no one. Parun.AbilitySlotLintSpec's "CR 611.2b
+  -- no card writes a chosen player or a slot's neighbor in a stored condition"
+  -- keeps it out of card data.
+  PlayerRef.Neighbor _ _ -> ref
   PlayerRef.LostTheGame -> ref
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 

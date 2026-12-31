@@ -311,15 +311,20 @@ inCombat shown pid =
    in Foldable.any (\(attacker, target) -> ours attacker || attacked target) (Map.toList (PlayerView.attackers shown))
         || Foldable.any (Foldable.any ours) (PlayerView.blockers shown)
 
--- | Whether something on the stack another player controls targets (CR 115.1)
--- the player, a permanent they control, or a spell or ability of theirs on
--- the stack, shown so the seat sees it before it resolves.
+-- | Whether something on the stack is aimed at the player (aims), shown so
+-- the seat sees it before it resolves.
 aimedAt :: PlayerView.PlayerView -> PlayerId.PlayerId -> Bool
-aimedAt shown pid =
+aimedAt shown pid = Foldable.any (aims shown pid) (PlayerView.stack shown)
+
+-- | Whether this spell or ability is another player's and targets (CR 115.1)
+-- the player, a permanent they control, or a spell or ability of theirs on
+-- the stack.
+aims :: PlayerView.PlayerView -> PlayerId.PlayerId -> ObjectView.ObjectView -> Bool
+aims shown pid v =
   let hits target =
         Recipient.playerOf target == Just pid
           || Foldable.any (\o -> controlledBy (PlayerView.battlefield shown) pid o || controlledBy (PlayerView.stack shown) pid o) (Recipient.objectOf target)
-   in Foldable.any (\v -> Foldable.any (/= pid) (ObjectView.controller v) && Foldable.any hits (ObjectView.targets v)) (PlayerView.stack shown)
+   in Foldable.any (/= pid) (ObjectView.controller v) && Foldable.any hits (ObjectView.targets v)
 
 -- | Whether this is one of these objects and the player controls it.
 controlledBy :: [ObjectView.ObjectView] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool

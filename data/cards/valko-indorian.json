@@ -53,12 +53,12 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
                   "type": "HasSubtype",
                   "value": "Phyrexian"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
                 },
                 {
                   "type": "HeldBy",

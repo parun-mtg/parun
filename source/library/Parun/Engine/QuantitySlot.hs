@@ -165,6 +165,7 @@ overPlayerRefSlots f ref = case ref of
   -- holding the grant.
   PlayerRef.AtGrant inner -> fmap PlayerRef.AtGrant (overPlayerRefSlots f inner)
   PlayerRef.Attacking attacking -> fmap (\slot -> PlayerRef.Attacking attacking {AttackingPlayers.attacked = slot}) (f (AttackingPlayers.attacked attacking))
+  PlayerRef.Neighbor neighbor anchor -> fmap (PlayerRef.Neighbor neighbor) (traverse f anchor)
   -- The ones that name no slot at all.
   PlayerRef.Relative _ -> pure ref
   PlayerRef.Specific _ -> pure ref
@@ -172,7 +173,6 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.Candidate -> pure ref
   PlayerRef.Superlative _ -> pure ref
   PlayerRef.InRole _ -> pure ref
-  PlayerRef.Neighbor _ -> pure ref
   PlayerRef.LostTheGame -> pure ref
 
 -- | The slots a chosen player's choice names in the reader's namespace:

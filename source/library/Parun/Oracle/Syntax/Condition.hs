@@ -58,6 +58,8 @@ import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
+import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
@@ -79,6 +81,7 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Phase as Phase
@@ -557,6 +560,7 @@ standing ofSource sourceStatus =
       entered = Comparing.least 1 Quantity.EnteredThisTurn
       before = Comparing.least 1 (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) Reference.you)
       absent = Comparing.compares Quantity.EnteredThisTurn Comparison.Exactly 0
+      suffered = Quantity.DamageDealtThisTurn ObjectDamage.MkObjectDamage {ObjectDamage.direction = DamageDirection.DealtTo, ObjectDamage.by = Nothing, ObjectDamage.kind = Nothing, ObjectDamage.to = Nothing, ObjectDamage.extent = DamageExtent.Overall, ObjectDamage.excess = False}
       -- What the source did this turn, its arrival being a number of its own.
       past =
         Grammar.embed
@@ -587,7 +591,9 @@ standing ofSource sourceStatus =
          in Condition.Any [some [host, Filter.IsBlocking (Just f)], some [f, Filter.IsBlocking (Just host)]]
       facing = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.HasDaytime Daytime.Day) (Quantity.HasDaytime Daytime.Night)))
    in Grammar.choice
-        [ -- CR 702.179e.
+        [ -- CR 120.1, CR 608.2i.
+          Comparing.reached suffered (Grammar.partial (Just . fst) (Just . flip (,) Target.selfSlot) (Grammar.both (Grammar.closed Grammar.digits " or more damage was dealt to ") (Grammar.after (Grammar.admitting (\s slot -> slot == Target.selfSlot || Syntax.Scope.departed s == Just Target.selfSlot) (Reference.pronoun "it")) " this turn"))),
+          -- CR 702.179e.
           Grammar.exactly "you have max speed" maxSpeed,
           -- CR 702.131c.
           Grammar.exactly "you have the city's blessing" (designated PlayerDesignation.CitysBlessing),
@@ -967,6 +973,8 @@ paid =
         [ was " was kicked" (Comparing.least 1 kicked),
           was " wasn't kicked" (Comparing.compares kicked Comparison.Exactly 0),
           withCost,
+          -- CR 702.138b.
+          was " escaped" (Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))),
           Grammar.exactly "the gift was promised" (Comparing.least 1 gifted),
           Grammar.exactly "the gift wasn't promised" (Comparing.compares gifted Comparison.Exactly 0),
           alternatively,

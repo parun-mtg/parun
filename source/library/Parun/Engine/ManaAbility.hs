@@ -497,6 +497,7 @@ manaProduced effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects _ -> Nothing
@@ -715,6 +716,7 @@ playerChoice effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects _ -> Nothing
@@ -944,6 +946,7 @@ settles effect = case effect of
   Effect.RemovePlayerCounters {} -> Nothing
   Effect.PayAny _ -> Nothing
   Effect.ChooseNumber _ -> Nothing
+  Effect.ChooseCounterKind _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
   Effect.BindObjects payload -> Just (Settled.Objects (BindObjects.slot payload) (BindObjects.objects payload) False)
@@ -1205,7 +1208,7 @@ movesLibraryCard effect = case effect of
     ConjureDestination.Library _ -> True
     ConjureDestination.Graveyard -> False
     ConjureDestination.Battlefield _ -> False
-    ConjureDestination.Exile -> False
+    ConjureDestination.Exile _ -> False
   Effect.CreateCopy {} -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False
@@ -1236,6 +1239,7 @@ movesLibraryCard effect = case effect of
   Effect.RemovePlayerCounters {} -> False
   Effect.PayAny _ -> False
   Effect.ChooseNumber _ -> False
+  Effect.ChooseCounterKind _ -> False
   Effect.BindAmount _ -> False
   Effect.BindPlayers _ -> False
   Effect.BindObjects _ -> False

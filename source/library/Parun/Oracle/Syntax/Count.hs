@@ -334,6 +334,7 @@ counting number =
           kicked (plural "time " "times "),
           -- CR 903.8.
           Grammar.choice (fmap (\whose -> Grammar.exactly (plural "time" "times" <> " you've cast " <> whose <> " commander from the command zone this game") (Quantity.Recorded PlayerRecord.CommanderCasts Reference.you)) ["your", "a"]),
+          Grammar.embed (Quantity.Recorded PlayerRecord.CommanderCasts . PlayerRef.InSlot) (\q -> case q of Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (plural "time " "times ") (Grammar.after (Reference.they "they") "'ve cast a commander from the command zone this game")),
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you)
         ]
@@ -791,6 +792,8 @@ term =
           discovered,
           lasting $ aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) (Grammar.choice [many, gathered])),
           Grammar.embed Quantity.AsCast (\q -> case q of Quantity.AsCast n -> Just n; _ -> Nothing) (aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) (formerly Oracle.Filter.Plural))),
+          -- "The toughness of the creature you sacrificed this way".
+          Scope.rarely (aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the " (Grammar.after measure " of the ")) (Grammar.admitting (const (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) . Noun.conjuncts . Count.filter)) (wrought Oracle.Filter.Singular)))),
           lasting $ aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) (Grammar.choice [many, Scope.rarely (Grammar.before "the " (wrought Oracle.Filter.Plural))])),
           foremost,
           crowded,
@@ -801,7 +804,8 @@ term =
           Grammar.before "the total number of " owning,
           Grammar.choice (fmap (\kind -> Grammar.exactly ("the total number of " <> Text.unpack (Oracle.Cost.playerCounterWord kind) <> " counters among players") (countersAmong (Just kind))) [minBound .. maxBound]),
           Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
-          Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" commanded,
+          Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" (commanded [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),
+          Grammar.exactly "the greatest mana value among your commanders" (commanded []),
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
           -- CR 103.4.
           Grammar.partial
@@ -810,6 +814,10 @@ term =
             (Grammar.after (Grammar.choice [Grammar.exactly "your" Reference.you, Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) (Reference.they "their")]) " starting life total"),
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
+          Grammar.embed
+            (\slot -> against slot timesCommanded)
+            (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot n) | n == timesCommanded -> Just slot; _ -> Nothing)
+            (Grammar.before "the number of times " (Grammar.after (Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")) "'s been cast from the command zone this game")),
           Record.amount,
           -- CR 202.3, CR 601.2h.
           Grammar.before "the amount of mana spent to cast " (spent ManaSpent.Total),
@@ -846,13 +854,17 @@ excess =
             fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
         }
 
--- | Of your commanders, wherever they can be seen (CR 903.3).
-commanded :: Quantity.Quantity
-commanded =
+-- | How often an object has been cast from the command zone (CR 903.8).
+timesCommanded :: Quantity.Quantity
+timesCommanded = Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.CastFromCommandZone WhichTurn.ThisGame)
+
+-- | Of your commanders, and where they are (CR 903.3).
+commanded :: [Noun.Conjunct] -> Quantity.Quantity
+commanded places =
   Quantity.Count
     Count.MkCount
       { Count.scope = Scope.Type.Anywhere,
-        Count.filter = Noun.conjunction (Noun.conjuncts Noun.commander <> [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),
+        Count.filter = Noun.conjunction (Noun.conjuncts Noun.commander <> places),
         Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)
       }
 

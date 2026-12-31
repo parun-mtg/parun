@@ -360,7 +360,13 @@ namedUncut given gs ref =
         PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
         -- CR 103.1 / 800.5: one found outside the 'roster' is nobody (CR 801.10,
         -- docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
-        PlayerRef.Neighbor neighbor -> fmap pure (Monad.mfilter (\x -> Foldable.elem x (roster given)) (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor))
+        PlayerRef.Neighbor neighbor anchor ->
+          let anchored = case anchor of
+                Nothing -> you
+                Just slot -> case slotPlayers given slot of
+                  Just [pid] -> Just pid
+                  _ -> Nothing
+           in fmap pure (Monad.mfilter (\x -> Foldable.elem x (roster given)) (anchored >>= Filter.neighborOf (Game.teams gs) (Turn.orderReversed gs) (Game.stillPlayingInOrder gs) neighbor))
         -- CR 104.3 / 104.5: off the 'roster', so nobody but where a count reads
         -- the seats that began the game (Count.historyPlayersFor).
         PlayerRef.LostTheGame -> Just (filter (\x -> Game.hasLost x gs) (roster given))

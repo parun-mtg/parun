@@ -21,7 +21,9 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Color as Codec.Color
+import qualified Parun.Codec.EventGroup as Codec.EventGroup
 import qualified Parun.Codec.GameSettings as Codec.GameSettings
+import qualified Parun.Codec.ObjectId as Codec.ObjectId
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Codec.Reply as Codec.Reply
@@ -332,6 +334,14 @@ entryValue e = case e of
   Log.MkTurn n active -> Value.object [Value.pair "turn" (Value.integer (toInteger n)), Value.pair "active" (Codec.encode Codec.PlayerId.codec active)]
   Log.MkEvent weight said -> Value.object [Value.pair "event" (Value.text said), Value.pair "minor" (Value.boolean (weight == Log.MkMinor))]
   Log.MkMana pid sources -> Value.object [Value.pair "mana" (Codec.encode Codec.PlayerId.codec pid), Value.pair "from" (Value.array (fmap Value.text sources))]
+  Log.MkDeed deed heading under ->
+    Value.object
+      [ case deed of
+          Log.MkResolution oid -> Value.pair "resolution" (Codec.encode Codec.ObjectId.codec oid)
+          Log.MkCombatDamage group -> Value.pair "combatDamage" (Codec.encode Codec.EventGroup.codec group),
+        Value.pair "heading" (Value.text heading),
+        Value.pair "entries" (Value.array (fmap entryValue under))
+      ]
   Log.MkChanged said -> Value.object [Value.pair "changed" (Value.text said)]
 
 -- | A log entry from the wire (entryValue).
@@ -340,10 +350,16 @@ entryOf value = do
   fields <- Common.asObject value
   case (Common.optionalField "pregame" fields, Common.optionalField "turn" fields, Common.optionalField "mana" fields) of
     _ | Just said <- Common.optionalField "changed" fields -> Log.MkChanged <$> Common.asText said
+    _ | Just oid <- Common.optionalField "resolution" fields -> Codec.decode Codec.ObjectId.codec oid >>= deedOf fields . Log.MkResolution
+    _ | Just group <- Common.optionalField "combatDamage" fields -> Codec.decode Codec.EventGroup.codec group >>= deedOf fields . Log.MkCombatDamage
     (Just _, _, _) -> Right Log.MkPregame
     (Nothing, Just n, _) -> Log.MkTurn <$> Codec.decode Common.natural n <*> (Common.field "active" fields >>= Codec.decode Codec.PlayerId.codec)
     (Nothing, Nothing, Just pid) -> Log.MkMana <$> Codec.decode Codec.PlayerId.codec pid <*> (Common.field "from" fields >>= Common.asArray >>= traverse Common.asText)
     (Nothing, Nothing, Nothing) -> flip Log.MkEvent <$> (Common.field "event" fields >>= Common.asText) <*> (Common.field "minor" fields >>= Common.asBoolean >>= \minor -> pure (if minor then Log.MkMinor else Log.MkMajor))
+
+-- | One deed's entries from the wire (entryValue), given the deed.
+deedOf :: [Pair.Pair Value.Value] -> Log.Deed -> Either Text.Text Log.Entry
+deedOf fields deed = Log.MkDeed deed <$> (Common.field "heading" fields >>= Common.asText) <*> (Common.field "entries" fields >>= Common.asArray >>= traverse entryOf)
 
 -- | What a page has seen (Ending.Seen) on the wire.
 seenValue :: Ending.Seen -> Value.Value

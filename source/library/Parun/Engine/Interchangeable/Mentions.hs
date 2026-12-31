@@ -1397,7 +1397,7 @@ playerRefNames asking x = case x of
   PlayerRef.Attacking attackingPlayers -> attackingPlayersNames asking attackingPlayers
   PlayerRef.Superlative _ -> mempty
   PlayerRef.InRole _ -> mempty
-  PlayerRef.Neighbor _ -> mempty
+  PlayerRef.Neighbor _neighbor anchor -> foldMap (slotNames asking) anchor
   PlayerRef.LostTheGame -> mempty
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 

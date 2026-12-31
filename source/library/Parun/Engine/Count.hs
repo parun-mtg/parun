@@ -1375,6 +1375,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
+  GameEvent.Resolving _ -> Nothing
   -- CR 713.8e: every arrival after the leading one. Read under the card shape
   -- alone: MovedBetween would see a melded creature three times.
   --

@@ -10,9 +10,11 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -30,14 +32,19 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -50,12 +57,14 @@ import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Piling as Piling
@@ -64,7 +73,12 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
+import qualified Parun.Types.SacrificeEffect as SacrificeEffect
+import qualified Parun.Types.Sacrificer as Sacrificer
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -181,7 +195,20 @@ fromGraveyards =
           (\(f, slot) -> buried (ZoneScope.InSlot slot) f)
           (\r -> case r of ObjectRef.EachCardInGraveyard e | ZoneScope.InSlot slot <- EachCardInGraveyard.graveyards e, EachCardInGraveyard.filter e /= Filter.And [] -> Just (EachCardInGraveyard.filter e, slot); _ -> Nothing)
           (Grammar.both (Grammar.before "all " (Grammar.after (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))) " from ")) (Grammar.after (Reference.possessed (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender])) " graveyard"))
-   in Grammar.choice (targets <> several <> kindred <> theirs <> others <> every <> [taking Oracle.Filter.Plural False Nothing (Reference.forgetting possessed), itself])
+      -- "Another permanent card", than what you just sacrificed became (CR 400.7).
+      another =
+        let mine = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+            besides d = Filter.Not (Filter.BeforeMove (Filter.And [Filter.IsBound (Scope.done d), mine]))
+            with d =
+              Grammar.partial
+                (\(n, f) -> Just (n, Noun.conjunction (Noun.conjuncts f <> [besides d])))
+                (\(n, f) -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem (besides d) fs) *> Just (n, Noun.conjunction (List.delete (besides d) fs)))
+                (Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Grammar.before "another " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Singular))))
+            picks (n, f) = ObjectRef.ChosenCardInGraveyard ChosenCardInGraveyard.MkChosenCardInGraveyard {ChosenCardInGraveyard.chooser = Chooser.TheController, ChosenCardInGraveyard.players = related PlayerRelation.You, ChosenCardInGraveyard.filter = f, ChosenCardInGraveyard.count = n, ChosenCardInGraveyard.total = Nothing, ChosenCardInGraveyard.differentIn = Set.empty}
+            said d = Grammar.embed picks (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing) (Grammar.after (with d) " from your graveyard")
+            worded s = Grammar.choice (fmap said (filter (\d -> not (Scope.carded d) && Foldable.elem (Text.pack "sacrificed") (Scope.participles d)) (Scope.deeds s)))
+         in taking Oracle.Filter.Singular True Nothing (Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["another "], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s r -> Grammar.render (worded s) s r})
+   in Grammar.choice (another : targets <> several <> kindred <> theirs <> others <> every <> [taking Oracle.Filter.Plural False Nothing (Reference.forgetting possessed), itself])
 
 -- | Cards another ability of the source has exiled (CR 607.2a).
 fromExile :: Grammar Taken
@@ -327,6 +354,64 @@ entering word taken =
         _ -> s
    in Reference.noting (const rise) (moved taken Zone.Battlefield LibraryPlacement.defaultValue (Grammar.before word (riding (yours taken) (number taken))))
 
+-- | "Return target creature card from your graveyard to the battlefield. That
+-- creature is a black Zombie in addition to its other colors and types", which it
+-- is as it enters (CR 611.2e).
+garbed :: Grammar Effect -> Grammar Effect
+garbed g =
+  let make (e, ((), (hues, kind))) = case e of
+        Effect.MoveToZone m
+          | MoveToZone.zone m == Zone.Battlefield,
+            Foldable.null (EntryRiders.characteristics (MoveToZone.riders m)) ->
+              Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.fromList [Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.fromList hues), Modification.CreatureSubtype ChangeMode.InAddition kind]}})
+        _ -> Nothing
+      match e = case e of
+        Effect.MoveToZone m | [Modification.Colors _ _ hues, Modification.CreatureSubtype _ kind] <- Foldable.toList (EntryRiders.characteristics (MoveToZone.riders m)) -> Just (Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.characteristics = Seq.empty}}, ((), (Set.toList hues, kind)))
+        _ -> Nothing
+      subject = Grammar.choice [Grammar.word "that creature is ", Scope.rarely (Grammar.word "it's "), Scope.rarely (Grammar.word "each of those creatures is ")]
+      kinds = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\w -> (w, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
+      described = Grammar.both (Grammar.before "a " (Grammar.after (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))) " ")) (Grammar.after kinds " in addition to its other colors and types")
+      dressed = Grammar.partial make match (Grammar.both g (Grammar.before ". " (Grammar.both subject described)))
+   in Grammar.choice [Grammar.mentioning " in addition to its other colors and types" dressed, g]
+
+-- | "Each player exiles all creature cards from their graveyard, then sacrifices
+-- all creatures they control, then puts all cards they exiled this way onto the
+-- battlefield", each done by all of them before the next (CR 608.2e, CR 101.4).
+renewed :: Grammar [Effect]
+renewed =
+  let slot = SlotName.MkSlotName (Text.pack "exiled")
+      every = related PlayerRelation.AnyPlayer
+      moves ref_ zone from to riders = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref_, MoveToZone.zone = zone, MoveToZone.riders = riders, MoveToZone.slot = to, MoveToZone.origin = Just from, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
+      make (f, g) =
+        [ moves (buried every f) Zone.Exile Zone.Graveyard (Just slot) EntryRiders.defaultValue,
+          Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.EachMatching (Noun.conjunction (Noun.conjuncts g <> [Filter.IsInZone Zone.Battlefield]))) Sacrificer.PermanentController Nothing Nothing),
+          moves (ObjectRef.InSlot slot) Zone.Battlefield Zone.Exile Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner}
+        ]
+      match es = case es of
+        [Effect.MoveToZone m, Effect.Sacrifice x, _]
+          | ObjectRef.EachCardInGraveyard c <- MoveToZone.ref m,
+            ObjectRef.EachMatching g <- SacrificeEffect.ref x ->
+              Just (EachCardInGraveyard.filter c, Noun.conjunction (List.delete (Filter.IsInZone Zone.Battlefield) (Noun.conjuncts g)))
+        _ -> Nothing
+      described kind = Noun.filtered (Noun.phrase kind Oracle.Filter.Plural)
+   in Reference.forgetting . Grammar.embed make match . Grammar.mentioning " they exiled this way onto the battlefield" . Grammar.before "each player exiles all " $
+        Grammar.both (Grammar.after (described Noun.Card) " from their graveyard, then sacrifices all ") (Grammar.after (described Noun.Permanent) " they control, then puts all cards they exiled this way onto the battlefield")
+
+-- | "Each player discards their hand and returns to their hand each card they exiled
+-- this way", of the hands exiled before.
+regained :: Grammar [Effect]
+regained =
+  let everywhere = related PlayerRelation.AnyPlayer
+      hands = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = everywhere, EachCardInHiddenZone.filter = Nothing}
+      back slot = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.IsBound slot), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      make slot =
+        [ Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = hands, TheseDiscard.discarded = Nothing}),
+          moving (MkTaken Oracle.Filter.Plural False Nothing (back slot)) Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue
+        ]
+      worded slot = Reference.noting (const (Reference.reading slot)) (Grammar.exactly "each player discards their hand and returns to their hand each card they exiled this way" (make slot))
+      named s = Grammar.choice (foldMap (pure . worded . fst) (Scope.exiled s))
+   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each player "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s es -> Grammar.render (named s) s es}
+
 moved :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Grammar Riders -> Grammar Effect
 moved taken zone placement =
   Grammar.embed
@@ -418,7 +503,9 @@ move manner =
             Grammar.before "return " (from remaining returned),
             Grammar.before "put " (from remaining (Grammar.choice . library)),
             Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
+            Grammar.before "put " (from (taking Oracle.Filter.Singular True Nothing (Reference.forgetting (Grammar.exactly "a commander you own from the command zone" (ref commander)))) laid),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
+            Grammar.exactly "exile all opponents' graveyards" (moving (MkTaken Oracle.Filter.Plural False Nothing (buried (related PlayerRelation.Opponent) (Filter.And []))) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue),
             Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
           ]
       interred s slot = Scope.interred s == Just (slot, True) && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
@@ -635,7 +722,19 @@ returns who =
         [ Grammar.partial (const (Just (laid pile))) (\e -> Monad.guard (e == laid pile) *> Just ()) (Grammar.before "returns to the battlefield " all_exiled),
           Scope.rarely (Grammar.partial (const (Just (held pile))) (\e -> Monad.guard (e == held pile) *> Just ()) (Grammar.before "returns to their hand " all_exiled))
           ]
-   in Reference.forgetting (Grammar.choice (linked <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
+      -- "Returns each commander they control from the battlefield to the command
+      -- zone".
+      recalled = case who of
+        PlayerRef.InSlot slot ->
+          let theirs = Filter.HeldByBound Holder.Controller slot
+              back f = moving (MkTaken Oracle.Filter.Plural False (Just Zone.Battlefield) (ObjectRef.EachMatching (Noun.conjunction (Noun.conjuncts f <> [theirs])))) Zone.Command LibraryPlacement.defaultValue EntryRiders.defaultValue
+           in [ Grammar.embed
+                  back
+                  (\e -> case e of Effect.MoveToZone m | ObjectRef.EachMatching f <- MoveToZone.ref m -> Just (Noun.conjunction (List.delete theirs (Noun.conjuncts f))); _ -> Nothing)
+                  (Grammar.before "returns each " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " they control from the battlefield to the command zone"))
+              ]
+        _ -> []
+   in Reference.forgetting (Grammar.choice (linked <> recalled <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
 
 -- | Whom 'returns' says moves the cards of a reference.
 putting :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
@@ -650,4 +749,6 @@ putting r =
         ObjectRef.ChosenCardInGraveyard c | ZoneScope.InSlot slot <- ChosenCardInGraveyard.players c, ChosenCardInGraveyard.chooser c == Chooser.EachInScope -> [PlayerRef.EachInSlot slot]
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
         ObjectRef.EachCardInExiledPile _ -> [PlayerRef.Relative PlayerRelation.AnyPlayer]
+        -- Permanents that player controls.
+        ObjectRef.EachMatching f -> foldMap (\g -> case g of Filter.HeldByBound Holder.Controller slot -> [PlayerRef.InSlot slot]; _ -> []) (Noun.conjuncts f)
         _ -> []

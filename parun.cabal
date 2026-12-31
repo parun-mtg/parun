@@ -480,6 +480,8 @@ library
     Parun.Codec.ChooseCardName
     Parun.Codec.ChooseCastSpell
     Parun.Codec.ChooseCastSpellSpec
+    Parun.Codec.ChooseCounterKind
+    Parun.Codec.ChooseCounterKindSpec
     Parun.Codec.ChooseDamageSource
     Parun.Codec.ChooseDamageSourceSpec
     Parun.Codec.ChooseGroup
@@ -1845,6 +1847,9 @@ library
     Parun.Codec.ReselectAttackSpec
     Parun.Codec.ReselectedAttack
     Parun.Codec.ReselectedAttackSpec
+    Parun.Codec.ResolutionMoment
+    Parun.Codec.Resolving
+    Parun.Codec.ResolvingSpec
     Parun.Codec.RestrictedAction
     Parun.Codec.RestrictedActionSpec
     Parun.Codec.RestrictedCreatures
@@ -3188,6 +3193,7 @@ library
     Parun.Types.ChooseBetween
     Parun.Types.ChooseCardName
     Parun.Types.ChooseCastSpell
+    Parun.Types.ChooseCounterKind
     Parun.Types.ChooseDamageSource
     Parun.Types.ChooseGroup
     Parun.Types.ChooseInstead
@@ -4065,6 +4071,8 @@ library
     Parun.Types.ReselectAttack
     Parun.Types.ReselectedAttack
     Parun.Types.Resolution
+    Parun.Types.ResolutionMoment
+    Parun.Types.Resolving
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction
@@ -4462,6 +4470,7 @@ library
     Parun.Web.TournamentSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.Web.Yields
     Parun.WebCardSpec
     Parun.WebManabrewHostSpec
     Parun.WebManabrewSpec

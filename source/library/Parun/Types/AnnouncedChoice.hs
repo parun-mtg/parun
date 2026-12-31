@@ -8,7 +8,9 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GuessAnswer as GuessAnswer
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PlayerId as PlayerId
@@ -24,6 +26,8 @@ data AnnouncedChoice
     MkSubtype Subtype.Subtype
   | -- | A card type (CR 205.2a).
     MkCardType CardType.CardType
+  | -- | A kind of counter (CR 122.1).
+    MkCounterKind (CounterKind.CounterKind Keyword.Keyword)
   | -- | A number (CR 107.1).
     MkNumber Natural.Natural
   | -- | Odd or even (CR 107.1).

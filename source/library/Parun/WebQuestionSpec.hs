@@ -73,6 +73,7 @@ import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.Answerer as Answerer
@@ -1879,11 +1880,23 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "nowhere else on the screen" (Text.count (Text.pack "log-panel\"") (Html.toText screen)) (maybe 0 (Text.count (Text.pack "log-panel\"") . Html.toText) bar)
     Spec.assertBool s (maybe True (Maybe.isNothing . opens) (within "div class=\"turn-bar" (Question.Web.view Wording.unnamed asked Question.Web.blank))) "nothing to open while nothing is logged"
     let shock = ObjectId.MkObjectId 5
-        linked = Log.item Wording.unnamed (Just S.alice) (Just (Map.fromList [(Text.pack "Shock", shock), (Text.pack "Shocking Grasp", ObjectId.MkObjectId 6)], Question.Web.MkRead)) False (event "You cast Shocking Grasp, then Shock.")
+        linked = Log.item Wording.unnamed (Just S.alice) (Just (Map.fromList [(Text.pack "Shock", shock), (Text.pack "Shocking Grasp", ObjectId.MkObjectId 6)], Question.Web.MkRead)) True False (event "You cast Shocking Grasp, then Shock.")
         tapped label = Html.labelled (Text.pack "button") (Text.pack label) linked >>= \path -> Html.handler (Text.pack "click") path linked
     Spec.assertEqWith s "a named card opens its sheet" (tapped "Shock") (Just (Question.Web.MkRead shock))
     Spec.assertEqWith s "the longest name wins" (tapped "Shocking Grasp") (Just (Question.Web.MkRead (ObjectId.MkObjectId 6)))
     Spec.assertEqWith s "newest turn first, its heading on top" (fmap snd (Foldable.toList (Log.newestFirst (Seq.fromList (zip [0 :: Int ..] [event "a", turn 1, event "b", event "c", turn 2, event "d"]))))) [turn 2, event "d", turn 1, event "c", event "b", event "a"]
+
+  Spec.it s "a deed is folded in the log, listed where it is only read out, and one entry however it is read" $ do
+    let deed heading = Log.MkDeed (Log.MkResolution (ObjectId.MkObjectId 5)) (Text.pack heading) . fmap (Log.MkEvent Log.MkMajor . Text.pack)
+        shown = Text.unpack . Html.toText . (\folding -> Log.item Wording.unnamed (Just S.alice) Nothing folding False (deed "Your Shock" ["It hits."]))
+        noted = Log.MkChanged (Text.pack "Zoe now plays Player 2's seat.")
+        turn = Log.MkTurn 2 S.bob
+    Spec.assertEqWith s "folded" (shown True) "<li><details class=\"log-deed\"><summary>Your Shock</summary><ul class=\"log-list\"><li>It hits.</li></ul></details></li>"
+    Spec.assertEqWith s "read out" (shown False) "<li>Your Shock<ul class=\"log-list\"><li>It hits.</li></ul></li>"
+    Spec.assertEqWith s "read on past a change of seat" (Foldable.toList (Log.appended (Seq.fromList [deed "Your Shock" ["a"], noted]) [deed "Your Shock: no legal target" ["b"]])) [deed "Your Shock: no legal target" ["a", "b"], noted]
+    Spec.assertEqWith s "another turn's is another's" (Foldable.toList (Log.appended (Seq.fromList [deed "Your Shock" ["a"], turn]) [deed "Your Shock" ["b"]])) [deed "Your Shock" ["a"], turn, deed "Your Shock" ["b"]]
+    let screen = Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank {Question.Web.logged = Seq.fromList [Log.MkTurn 1 S.alice, deed "Your Shock" ["It hits."]]}
+    Spec.assertEqWith s "folded in the panel alone" (Text.count (Text.pack "class=\"log-deed\"") (Html.toText screen), Text.count (Text.pack "It hits.") (Html.toText screen)) (1, 2)
 
   Spec.it s "a priority offering only a pass, the hotseat's concession, and play or draw are answered unasked" $ do
     let gs = Setup.emptyGame S.bothPlayers
@@ -2319,6 +2332,92 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "her Growth over his Bolt" (controllers response) [Just S.alice, Just S.bob]
     Spec.assertEqWith s "her Growth over his Bolt passes" (asked Stops.standard response) passed
     Spec.assertEqWith s "CR 117.3b his Bolt with her Growth resolved asks" (asked Stops.standard (S.runPure S.identityAnswer response Stack.resolveTop)) Nothing
+
+  Spec.it s "an ability always passed for is passed on every copy of its card, unless it is aimed at the seat" $ do
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    fanatic <- S.printingOf s registry "Mogg Fanatic"
+    morphling <- S.printingOf s registry "Morphling"
+    pyromancer <- S.printingOf s registry "Prodigal Pyromancer"
+    warden <- S.printingOf s registry "Soul Warden"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    island <- S.printingOf s registry "Island"
+    forest <- S.printingOf s registry "Forest"
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    let abilities name = foldMap Face.activatedAbilities . Card.Type.faces <$> S.cardOf s registry name
+        placed gs (printing, pid) = let (oid, next) = S.addPermanent printing pid gs in (next, oid)
+        (b1, permanents) = Traversable.mapAccumL placed (Setup.emptyGame S.threePlayers) [(sorcerer, S.bob), (sorcerer, S.carol), (fanatic, S.bob), (fanatic, S.bob), (morphling, S.bob), (warden, S.carol), (bears, S.alice), (sorcerer, S.alice), (pyromancer, S.bob)]
+        (held, b2) = S.addHandCard bolt S.alice b1
+        board = S.landsFor forest S.bob 2 (S.landsFor island S.bob 3 b2)
+        aiming wanted p = case p of
+          Prompt.ChooseTargets _ _ _ offer -> fmap (Set.filter wanted . snd) offer
+          _ -> S.identityAnswer p
+        atPlayer pid = (== Just pid) . Recipient.playerOf
+        atObject oid = (== Just oid) . Recipient.objectOf
+        activating pid source ability wanted gs = S.runPure (aiming wanted) gs (Activate.activateAbility pid source ability)
+        priority decider pid gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) pid [Action.Pass, Action.Cast held (CardName.MkCardName (Text.pack "Lightning Bolt")) Facing.FaceUp])
+        asked = priority S.alice S.alice
+        -- Full control asks at every priority but one a seat always passes.
+        fresh = Seat.newSeat Wording.unnamed (Just S.alice) Ending.unseen Stops.full
+        -- Alice's page, reading the top of the stack's sheet, asked.
+        pageAt state request = do
+          top <- foldMap PlayerView.Type.stack (Request.view request) List.!? 0
+          Just (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.alwaysPassed = Seat.yieldsOf S.alice state, Question.Web.reading = Just (Card.MkReading (ObjectView.object top) [] True Nothing)})
+        press label page = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
+        tapped label state request = pageAt state request >>= press label
+        kept event state = case event of
+          Question.Web.MkYielding seat yields -> Seat.yields seat yields state
+          _ -> state
+        always label state gs = maybe state (\event -> kept event state) (tapped label state (asked gs))
+        yielding = always "Always pass for this" fresh
+        passed = Just (R.Number 0)
+    pings <- abilities "Prodigal Sorcerer"
+    flings <- abilities "Mogg Fanatic"
+    shifts <- abilities "Morphling"
+    case (permanents, pings, flings, shifts) of
+      ([bobs, carols, mogg, moggToo, shifter, _, hers, herOwn, burner], [ping], [fling], untap : fly : _) -> do
+        let first = activating S.bob bobs ping (atPlayer S.carol) board
+            another = activating S.carol carols ping (atPlayer S.bob)
+            state = yielding first
+        Spec.assertEqWith s "asked before" (Seat.automatic (asked first) fresh) Nothing
+        Spec.assertEqWith s "the same copy" (Seat.automatic (asked first) state) passed
+        Spec.assertEqWith s "another copy, another player's" (Seat.automatic (asked (another board)) state) passed
+        Spec.assertEqWith s "her own copy" (Seat.automatic (asked (activating S.alice herOwn ping (atObject hers) board)) state) passed
+        Spec.assertEqWith s "the same ability of another card" (Seat.automatic (asked (activating S.bob burner ping (atPlayer S.carol) board)) state) Nothing
+        Spec.assertEqWith s "aimed at her" (Seat.automatic (asked (activating S.bob bobs ping (atPlayer S.alice) board)) state) Nothing
+        Spec.assertEqWith s "aimed at her creature" (Seat.automatic (asked (activating S.bob bobs ping (atObject hers) board)) state) Nothing
+        Spec.assertEqWith s "over one aimed at her" (Seat.automatic (asked (another (activating S.bob bobs ping (atPlayer S.alice) board))) state) passed
+        Spec.assertEqWith s "under another ability" (Seat.automatic (asked (activating S.bob mogg fling (atPlayer S.carol) first)) state) Nothing
+        Spec.assertEqWith s "an empty stack" (Seat.automatic (asked board) state) Nothing
+        Spec.assertEqWith s "another seat's priority" (Seat.automatic (priority S.bob S.bob first) state) Nothing
+        Spec.assertEqWith s "CR 724.1 aimed at the player she chooses for" (Seat.automatic (priority S.alice S.carol first {GameState.control = S.turnControl S.alice S.carol}) state) Nothing
+        let untapping = activating S.bob shifter untap (const True) board
+            flying = activating S.bob shifter fly (const True) board
+        Spec.assertEqWith s "one of a card's abilities" (Seat.automatic (asked untapping) (yielding untapping)) passed
+        Spec.assertEqWith s "not another of them" (Seat.automatic (asked flying) (yielding untapping)) Nothing
+        let sacrificed source = activating S.bob source fling (atPlayer S.carol) board
+        Spec.assertEqWith s "CR 113.7a a source that left" (Seat.automatic (asked (sacrificed moggToo)) (yielding (sacrificed mogg))) passed
+        let (bear, ready) = S.addHandCard bears S.bob board
+            spell = S.runPure S.identityAnswer ready (S.cast S.bob bear)
+            triggered = S.runPure S.identityAnswer (S.runPure S.identityAnswer spell Stack.resolveTop) Engine.settleForPriority
+        Spec.assertEqWith s "a triggered ability" (Seat.automatic (asked triggered) (yielding triggered)) passed
+        Spec.assertEqWith s "a spell offers none" (tapped "Always pass for this" fresh (asked spell)) Nothing
+        let unnamed request = request {Request.view = fmap (\shown -> shown {PlayerView.Type.stack = fmap (\o -> o {ObjectView.ability = fmap (\a -> a {AbilityView.source = Nothing}) (ObjectView.ability o)}) (PlayerView.Type.stack shown)}) (Request.view request)}
+        Spec.assertEqWith s "nor does an ability with no source shown" (tapped "Always pass for this" fresh (unnamed (asked first))) Nothing
+        -- Tapped while asked, it passes that priority too; not one aimed at her.
+        let stepped gs = fmap (\event -> Question.Web.step Wording.unnamed (asked gs) Set.empty event Text.empty) (tapped "Always pass for this" fresh (asked gs))
+        Spec.assertEqWith s "the tap passes" (stepped first) (Just (Question.Web.MkReplied (R.Number 0)))
+        Spec.assertEqWith s "but not past one aimed at her" (stepped (activating S.bob bobs ping (atPlayer S.alice) board)) (Just (Question.Web.MkPicking Set.empty))
+        -- Cleared from the sheet, or from the list beside the stops, asked or watching.
+        Spec.assertEqWith s "cleared from the sheet" (Seat.automatic (asked first) (always "Stop always passing for this" state first)) Nothing
+        let screen = Question.Web.blank {Question.Web.alwaysPassed = Seat.yieldsOf S.alice state}
+            clearing = "Stop always passing for Prodigal Sorcerer \""
+            cleared page = do
+              path <- Html.search (Text.isPrefixOf (Text.pack clearing) . Html.spoken) page
+              Html.handler (Text.pack "click") path page
+        Spec.assertEqWith s "nothing listed" (cleared (Question.Web.view Wording.unnamed (asked board) Question.Web.blank)) Nothing
+        Spec.assertEqWith s "listed, asked" (cleared (Question.Web.view Wording.unnamed (asked board) screen)) (Just (Question.Web.MkYielding S.alice Map.empty))
+        Spec.assertEqWith s "listed, watching" (Question.Web.watching Wording.unnamed (Just S.alice) [] False (asked board) screen >>= cleared) (Just (Question.Web.MkYielding S.alice Map.empty))
+      _ -> Spec.assertFailure s "the cards' abilities changed"
 
   Spec.it s "the stops menu's switch holds priority or not, asked or watching, and says the settings it leaves" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
@@ -3374,6 +3473,221 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
             "Cavalry Drillmaster's ability targets Grizzly Bears."
           ]
       )
+
+  Spec.describe s "the log folds one deed's lines under its heading" $ do
+    let outlined entry = case entry of
+          Log.MkDeed _ heading under -> heading : fmap (Text.pack "  " <>) (Foldable.concatMap outlined under)
+          _ -> [Log.sentence Wording.unnamed (Just S.alice) entry]
+        logOf named stops = do
+          views <- traverse (fmap (PlayerView.viewFor (Viewpoint.Seat S.alice) . Stop.state) . replayed dataRoot s registry named) stops
+          pure (Foldable.concatMap outlined (Foldable.toList (Replay.logOf Wording.unnamed views)))
+        tells label named stops expected = Spec.it s label $ do
+          told <- logOf named stops
+          Spec.assertEqWith s "the entries" told (fmap Text.pack expected)
+    tells
+      "a trigger from what a resolution did is its own"
+      "a-festering-goblin-that-dies-gives-a-creature-minus-one-minus-one"
+      [10]
+      [ "Turn 1: your turn",
+        "You discard Island.",
+        "You activate Skirk Ridge Exhumer's ability.",
+        "Your Skirk Ridge Exhumer's ability",
+        "  Festering Goblin is created.",
+        "You cast Shock.",
+        "Shock targets Festering Goblin.",
+        "Your Shock",
+        "  Shock deals 2 damage to Festering Goblin.",
+        "  Shock is put into your graveyard from the stack.",
+        "Festering Goblin is put into your graveyard from the battlefield.",
+        "Festering Goblin's ability triggers: \"When Festering Goblin is put into a graveyard from the battlefield, target creature gets -1/-1 until end of turn.\"",
+        "Festering Goblin's ability targets Goblin Piker.",
+        "Your Festering Goblin's ability",
+        "Goblin Piker is put into your graveyard from the battlefield."
+      ]
+    tells
+      "CR 608.2b no legal target"
+      "color/cr-608-2b-doom-blade-fizzles-when-its-target-becomes-black-in-response"
+      [7]
+      [ "Turn 1: your turn",
+        "You get mana from Swamp and Swamp.",
+        "You cast Doom Blade.",
+        "Doom Blade targets Llanowar Elves.",
+        "You get mana from Swamp.",
+        "You cast Aphotic Wisps.",
+        "Aphotic Wisps targets Llanowar Elves.",
+        "Your Aphotic Wisps",
+        "  You draw a card.",
+        "  Aphotic Wisps is put into your graveyard from the stack.",
+        "Your Doom Blade: no legal target",
+        "  Doom Blade is put into your graveyard from the stack."
+      ]
+    tells
+      "CR 608.2b an ability's"
+      "cast-prohibition/cr-702-16k-an-opponent-s-ping-from-a-source-she-stole-in-response-fizzles"
+      [3]
+      [ "Turn 1: Player 2's turn",
+        "Player 2 activates Prodigal Sorcerer's ability.",
+        "Prodigal Sorcerer's ability targets you.",
+        "You get mana from Island, Plains, Plains and Plains.",
+        "You cast Ray of Command.",
+        "Ray of Command targets Prodigal Sorcerer.",
+        "You get mana from Island, Plains, Plains, Plains, Plains, Plains, Island and Island.",
+        "You cast Absolute Virtue.",
+        "Your Absolute Virtue",
+        "  Absolute Virtue moves from the stack to the battlefield.",
+        "Your Ray of Command",
+        "  You gain control of Prodigal Sorcerer.",
+        "  Ray of Command is put into your graveyard from the stack.",
+        "Player 2's Prodigal Sorcerer's ability: no legal target"
+      ]
+    tells
+      "CR 608.2a its condition"
+      "attack-keyword-trigger/cr-608-2a-pumping-the-raptor-in-response-takes-the-counter-away"
+      [8]
+      [ "Turn 1: your turn",
+        "You get mana from Mountain and Mountain.",
+        "You cast Goblin Piker.",
+        "Your Goblin Piker",
+        "  Goblin Piker moves from the stack to the battlefield.",
+        "Cloudfin Raptor's ability triggers.",
+        "You get mana from Forest.",
+        "You cast Giant Growth.",
+        "Giant Growth targets Cloudfin Raptor.",
+        "Your Giant Growth",
+        "  Giant Growth is put into your graveyard from the stack.",
+        "Your Cloudfin Raptor's ability: its condition is no longer true"
+      ]
+    tells
+      "CR 608.3b an Aura's"
+      "aura/cr-608-3b-the-aura-spell-whose-graveyard-target-left-does-not-resolve"
+      [99]
+      [ "Turn 1: your turn",
+        "You get mana from Swamp and Swamp.",
+        "You cast Animate Dead.",
+        "Animate Dead targets Goblin Piker.",
+        "Player 2 sacrifices Tormod's Crypt.",
+        "Tormod's Crypt is put into Player 2's graveyard from the battlefield.",
+        "Player 2 activates Tormod's Crypt's ability.",
+        "Tormod's Crypt's ability targets Player 2.",
+        "Player 2's Tormod's Crypt's ability",
+        "  Goblin Piker moves from Player 2's graveyard to exile.",
+        "  Tormod's Crypt moves from Player 2's graveyard to exile.",
+        "Your Animate Dead: no legal target",
+        "  Animate Dead is put into your graveyard from the stack."
+      ]
+    tells
+      "CR 608.2a a sourceless ability's"
+      "speed/cr-608-2a-gomif-gone-before-the-trigger-resolves-speed-stops-at-4"
+      [8]
+      [ "Turn 1: your turn",
+        "You get mana from Mountain.",
+        "You cast Lightning Bolt.",
+        "Lightning Bolt targets Player 2.",
+        "Your Lightning Bolt",
+        "  Lightning Bolt deals 3 damage to Player 2.",
+        "  Lightning Bolt is put into your graveyard from the stack.",
+        "You get mana from Mountain.",
+        "You cast Shock.",
+        "Shock targets Gomif, Fast Racer.",
+        "Your Shock",
+        "  Shock deals 2 damage to Gomif, Fast Racer.",
+        "  Shock is put into your graveyard from the stack.",
+        "Gomif, Fast Racer is put into your graveyard from the battlefield.",
+        "Your ability: its condition is no longer true"
+      ]
+    tells
+      "a question in the middle"
+      "darksteel-pendant-pays-one-and-taps-to-scry-one"
+      [3, 4]
+      [ "Turn 1: your turn",
+        "You get mana from Island.",
+        "You activate Darksteel Pendant's ability.",
+        "Your Darksteel Pendant's ability",
+        "  You look at Hill Giant.",
+        "  You scry.",
+        "  You put 1 scried cards on the bottom."
+      ]
+    tells
+      "CR 701.6a countered"
+      "bygone-marvels-countered-still-copies-itself-twice"
+      [9]
+      [ "Turn 1: your turn",
+        "You get mana from Forest and Forest.",
+        "You cast Bygone Marvels.",
+        "Bygone Marvels targets Grizzly Bears.",
+        "Bygone Marvels's ability triggers.",
+        "Player 2 gets mana from Island and Island.",
+        "Player 2 casts Counterspell.",
+        "Counterspell targets Bygone Marvels.",
+        "Player 2's Counterspell: Bygone Marvels is countered",
+        "  Bygone Marvels is put into your graveyard from the stack.",
+        "  Bygone Marvels is countered.",
+        "  Counterspell is put into Player 2's graveyard from the stack.",
+        "Your Bygone Marvels's ability",
+        "  You copy Bygone Marvels.",
+        "  You copy Bygone Marvels.",
+        "Your Bygone Marvels",
+        "  Coral Merfolk moves from your graveyard to your hand.",
+        "  Bygone Marvels moves from the stack to exile.",
+        "Your Bygone Marvels",
+        "  Hill Giant moves from your graveyard to your hand.",
+        "  Bygone Marvels moves from the stack to exile."
+      ]
+    tells
+      "CR 615.13 prevented"
+      "amulet-of-kroog-prevents-the-next-1-damage"
+      [5]
+      [ "Turn 1: your turn",
+        "You activate Amulet of Kroog's ability.",
+        "Amulet of Kroog's ability targets Player 2.",
+        "Your Amulet of Kroog's ability",
+        "You get mana from Mountain.",
+        "You cast Lightning Bolt.",
+        "Lightning Bolt targets Player 2.",
+        "Your Lightning Bolt: some damage prevented",
+        "  1 damage Lightning Bolt would deal to Player 2 is prevented.",
+        "  Lightning Bolt deals 2 damage to Player 2.",
+        "  Lightning Bolt is put into your graveyard from the stack."
+      ]
+    tells
+      "CR 615.13 combat damage prevented"
+      "angelsong-prevents-all-combat-damage-this-turn"
+      [4]
+      [ "Turn 1: your turn",
+        "You cast Angelsong.",
+        "Your Angelsong",
+        "  Angelsong is put into your graveyard from the stack.",
+        "Grizzly Bears attacks Player 2.",
+        "Combat damage: damage prevented",
+        "  2 damage Grizzly Bears would deal to Player 2 is prevented."
+      ]
+    tells
+      "CR 510.2 / 702.15e combat damage and its lifelink"
+      "deafening-clarion-lifelink-mode-gains-life-from-an-attack"
+      [3]
+      [ "Turn 1: your turn",
+        "You face a dilemma over Deafening Clarion.",
+        "You cast Deafening Clarion.",
+        "Your Deafening Clarion",
+        "  Deafening Clarion is put into your graveyard from the stack.",
+        "Serra Angel attacks Player 2.",
+        "Combat damage",
+        "  Serra Angel deals 4 damage to Player 2.",
+        "  You gain 4 life."
+      ]
+    tells
+      "CR 728.1 a game restarted by a resolution never heads it"
+      "conspiracy/cr-728-1-702-106e-a-restart-shows-every-seat-the-face-down-conspiracy-it-revealed"
+      [7]
+      [ "Before the first turn",
+        "Your library is shuffled.",
+        "Player 2's library is shuffled.",
+        "You draw 7 cards.",
+        "Player 2 draws 7 cards.",
+        "You keep.",
+        "Player 2 keeps.",
+        "Turn 1: your turn"
+      ]
 
   Spec.it s "CR 601.2c / 602.2b the log tells a spell's and an activated ability's targets after the cast or activation" $ do
     let logOf named = do
