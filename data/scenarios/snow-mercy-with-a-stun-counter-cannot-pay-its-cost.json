@@ -69,6 +69,20 @@
   "description": "CR 122.1d A stun counter keeps Snow Mercy tapped through its cost's first {Q}, so the {T} after it can't be paid",
   "timeline": [
     {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Activate": {
