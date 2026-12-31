@@ -43,6 +43,7 @@ import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatPart as CombatPart
@@ -684,7 +685,7 @@ answering =
         Syntax.Scope.Word ws <- Set.toList (Syntax.Scope.choices s)
         (w, n) <- zip ws [1 ..]
         player <- ["that player", "the player"]
-        [Grammar.exactly (player <> " chooses " <> Text.unpack (Text.toLower w)) (Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly n)]
+        [Grammar.exactly (player <> " chooses " <> Text.unpack (Text.toLower w)) (Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly n)]
    in Grammar.mentioning " chooses " Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player chooses ", "the player chooses "], Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s c -> Grammar.render (among s) s c}
 
 -- | "Enchanted creature is red", "equipped creature has flying" (CR 303.4b).

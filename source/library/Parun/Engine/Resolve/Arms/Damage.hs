@@ -1324,8 +1324,11 @@ choosePlayerAtRandom :: Resolution.Resolution -> ChoosePlayerAtRandom.ChoosePlay
 choosePlayerAtRandom resolution choice = do
   gs <- State.get
   let slot = ChoosePlayerAtRandom.slot choice
+      viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      holdsFor pid = Foldable.all (Condition.holds viewOf context gs (Resolution.source resolution) . Condition.forCandidate pid) (ChoosePlayerAtRandom.whose choice)
       excluded = foldMap (Common.decidersOf resolution gs) (ChoosePlayerAtRandom.excluding choice)
-      candidates = filter (\pid -> Foldable.notElem pid excluded) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just (Resolution.source resolution)) (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) gs (ChoosePlayerAtRandom.scope choice)))
+      candidates = filter (\pid -> Foldable.notElem pid excluded && holdsFor pid) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just (Resolution.source resolution)) (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) gs (ChoosePlayerAtRandom.scope choice)))
   chosenPlayer <- Game.drawAmong Prompt.RandomPlayer candidates
   Foldable.for_ chosenPlayer $ \pid -> State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot (Set.singleton pid))
 

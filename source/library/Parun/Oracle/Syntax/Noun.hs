@@ -1310,7 +1310,7 @@ standard =
         Quantity.ObjectCounters (CounterKind.Named k) -> Just (Operand.OfSourceCounters k)
         Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just k)) -> Just (Operand.Yours (PlayerMeasure.CountersOf k))
         Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You) -> Just (Operand.Yours PlayerMeasure.LifeTotal)
-        Quantity.ChosenNumber Nothing -> Just Operand.ChosenNumber
+        Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing -> Just Operand.ChosenNumber
         _ -> own q
       stands o = case o of
         Operand.OfSource m -> Just (Quantity.Measure m)
@@ -1318,7 +1318,7 @@ standard =
         Operand.OfSourceCounters k -> Just (Quantity.ObjectCounters (CounterKind.Named k))
         Operand.Yours (PlayerMeasure.CountersOf k) -> Just (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just k)))
         Operand.Yours PlayerMeasure.LifeTotal -> Just (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You))
-        Operand.ChosenNumber -> Just (Quantity.ChosenNumber Nothing)
+        Operand.ChosenNumber -> Just (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing)
         _ -> Nothing
       kept s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s, Scope.limit = Scope.limit s, Scope.reckoning = Scope.reckoning s}
       inner s = s {Scope.limit = Nothing, Scope.reckoning = False}

@@ -2652,7 +2652,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing))
+      (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing Nothing))
       " {\"type\":\"ChoosePlayerAtRandom\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
   Spec.it s "ChooseDamageSource" $
     CommonSpec.assertJsonCodec
@@ -2786,7 +2786,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}}} "
   -- Shapeshifter: a choice its static ability reads.
   Spec.it s "ChooseQuality linked" $
@@ -2794,7 +2794,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}}}} "
   -- A Killer Among Us: a secret choice.
   Spec.it s "ChooseQuality secret" $
@@ -2802,7 +2802,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 (Just 7) CardSelection.ByChoice ChoiceDistinct.MayRepeat) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}},\"secret\":true}} "
   -- Two Streams Facility: each player chooses a word.
   Spec.it s "ChooseQuality by each player" $
@@ -2849,7 +2849,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number ChoiceOrdinal.First 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
   Spec.it s "ChooseQuality refuses each player choosing a number in the open" $
     Spec.assertBool

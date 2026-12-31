@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -579,7 +580,7 @@ reads_ m = case m of
 -- to its other types": chosen as the effect resolves (CR 608.2d).
 electing :: Oracle.Filter.Number -> Grammar [Step]
 electing number =
-  let hue least most = ChosenQuality.Colors (ChooseBetween.MkChooseBetween least most) ColorlessOption.ColorsOnly Nothing
+  let hue least most = ChosenQuality.Colors (ChooseBetween.MkChooseBetween least most) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice
       colored literal quality =
         Grammar.embed
           (\how -> [Choose quality, Change (Modification.ChosenColor how)])
@@ -605,7 +606,7 @@ shielding =
 
 -- | One color.
 colorChosen :: ChosenQuality.ChosenQuality Keyword.Keyword
-colorChosen = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing
+colorChosen = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice
 
 -- | Whether two changes in a row may be said apart, which the types one
 -- description gives an object may not.
