@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
       ModifiedRoll.MkModifiedRoll
         { ModifiedRoll.sides = Nothing,
           ModifiedRoll.natural = Nothing,
-          ModifiedRoll.modifier = RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay),
+          ModifiedRoll.modifier = RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay False),
           ModifiedRoll.cost = Just Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 1)]},
           ModifiedRoll.limit = PermissionLimit.OnceEachTurn
         }

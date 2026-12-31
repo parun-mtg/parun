@@ -91,6 +91,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
+import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
@@ -370,8 +371,10 @@ data Prompt r where
   --
   -- An answer outside the candidates is rejected rather than repaired.
   ChooseEnlist :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
-  -- | CR 706.2b: which Die creature a nested "reroll any die" rerolls; Nothing, the die under way.
-  ChooseRerolledDie :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
+  -- | CR 706.2b: which other die or coin a nested "reroll any die" throws again; Nothing, the one under way.
+  --
+  -- What the throws further out show is in Parun.Types.Scratch.throwing.
+  ChooseRerolledDie :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty RerolledDie.RerolledDie -> Prompt (Maybe RerolledDie.RerolledDie)
   -- | CR 702.99a: the creature, if any, a resolving spell with cipher is exiled encoded on.
   ChooseEncode :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
   -- | CR 509.1: the legal blockers, each with what it may block (CR 509.1b), then the attackers.

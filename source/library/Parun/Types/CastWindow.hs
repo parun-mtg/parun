@@ -8,6 +8,8 @@ data CastWindow
     ThisTurn
   | -- | CR 601.2i: every spell cast this game (Game.castsThisGame).
     ThisGame
+  | -- | CR 601.2i / 109.5: every spell cast since your last turn began, this turn included.
+    SinceYourLastTurnBegan
   | -- | CR 702.40a: this turn's casts before the object the count is evaluated against.
     BeforeEvaluated
   | -- | CR 601.2i / 707.10 / 400.7d: this turn's casts but the one that is, or became, the asker.

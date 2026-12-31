@@ -22,6 +22,12 @@ spec s = Spec.describe s "Parun.Codec.CastWindow" $ do
       CastWindow.codec
       CastWindow.ThisGame
       " \"ThisGame\" "
+  Spec.it s "SinceYourLastTurnBegan" $
+    CommonSpec.assertCodec
+      s
+      CastWindow.codec
+      CastWindow.SinceYourLastTurnBegan
+      " \"SinceYourLastTurnBegan\" "
   Spec.it s "BeforeEvaluated" $
     CommonSpec.assertCodec
       s

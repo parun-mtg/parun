@@ -132,7 +132,7 @@ asking place =
             Melding.paired,
             general place
           ]
-   in governed (Grammar.before "if " (Grammar.after (naming what) ", "))
+   in governed (Grammar.choice [Grammar.before "if " (Grammar.after (naming what) ", "), Scope.rarely (Grammar.before "on " (Grammar.after (naming Chance.landing) ", "))])
 
 -- | "When you discard a card this way, ...": a reflexive ability (CR 603.12) of
 -- what an instruction before did, asked as this resolves whether it did.

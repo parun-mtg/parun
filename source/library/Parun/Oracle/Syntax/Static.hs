@@ -85,6 +85,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
@@ -153,6 +154,7 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -1736,6 +1738,12 @@ entering quotation =
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s
          in g {Grammar.parse = Grammar.parse g . known, Grammar.render = Grammar.render g . known}
+      -- CR 607.2d.
+      secretly :: Grammar (Integer, Integer) -> Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      secretly =
+        Grammar.embed
+          (\(least, most) -> EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Number ChoiceOrdinal.First (Integer.toNaturalSaturating least) (Just (Integer.toNaturalSaturating most)) CardSelection.ByChoice ChoiceDistinct.MayRepeat, ChooseQuality.linked = True, ChooseQuality.secret = True, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing})))
+          (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ChooseQuality c Seq.:<| Seq.Empty) | ChosenQuality.Number _ least (Just most) _ _ <- ChooseQuality.quality c -> Just (toInteger least, toInteger most); _ -> Nothing)
       -- CR 614.1c.
       avoiding p = EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Nothing}
       avoided r = case r of
@@ -1795,6 +1803,7 @@ entering quotation =
               (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
             always (Grammar.partial (Just . EntryRewrite.RunEffects EntryRun.AsEnters . Seq.singleton) (\r -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (e Seq.:<| Seq.Empty) -> Just e; _ -> Nothing) (Grammar.before ("As " <> Reference.self <> " enters, ") (Conjuring.drafts (\verb _ -> verb <> " ") Reference.you))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
+            always (secretly (Grammar.before ("As " <> Reference.self <> " enters, secretly choose a number between ") (Grammar.both (Grammar.after Grammar.digits " and ") Grammar.digits))),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.before ("As " <> Reference.self <> " enters, it becomes your choice of ") shaped),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
@@ -2278,7 +2287,8 @@ heading =
 -- | A power, a toughness or both said to be a number (CR 604.3).
 characteristic :: Grammar (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
 characteristic =
-  let said literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> "'s " <> literal <> " equal to ") number)
+  let said literal = stated ("'s " <> literal)
+      stated literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> literal <> " equal to ") number)
       -- "It" is the source.
       number = Reference.supposing (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}) Count.amount
       raised q = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) q))
@@ -2287,6 +2297,8 @@ characteristic =
           -- its toughness is equal to that number plus 1".
           Grammar.partial (\q -> Just (Just q, Just (raised q))) (\(p, t) -> p >>= \q -> Monad.guard (t == Just (raised q)) *> Just q) (Grammar.before (Reference.self <> "'s power is equal to ") (Grammar.after number " and its toughness is equal to that number plus 1")),
           said "power and toughness are each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p),
+          -- Drop Bear's own, only worded here: 'Becoming' reads it, as setting them.
+          (stated " has power and toughness each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p)) {Grammar.parse = \_ _ -> Monad.mzero},
           said "power is" (\q -> (Just q, Nothing)) (\(p, t) -> maybe p (const Nothing) t),
           said "toughness is" (\q -> (Nothing, Just q)) (\(p, t) -> maybe t (const Nothing) p)
         ]

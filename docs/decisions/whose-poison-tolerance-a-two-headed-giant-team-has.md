@@ -9,7 +9,7 @@
 - **Rejected**: Raising it only for the head who has the tolerance. The other
   would lose at fifteen, and take the team along (CR 810.8), so the tolerance
   would never do anything.
-- **Site**: `Parun.Engine.Sba.poisonThreshold`. Proved by the scenarios
+- **Site**: `Parun.Engine.Sba.lostToPoison`. Proved by the scenarios
   `burn-the-phyresis-keeps-its-team-in-at-sixteen-poison-counters` and
   `burn-the-phyresis-loses-with-its-team-at-seventeen-poison-counters`.
 - **Issue**: #16699.
