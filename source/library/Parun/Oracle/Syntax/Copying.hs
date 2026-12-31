@@ -243,8 +243,9 @@ exceptions ms =
       merged e es = case (e, es) of
         (CopyException.GainKeywords a, CopyException.GainKeywords b : rest) -> CopyException.GainKeywords (Set.union a b) : rest
         (CopyException.CardTypes h a, CopyException.CardTypes k b : rest) | h == k -> CopyException.CardTypes h (Set.union a b) : rest
-        (CopyException.AddSubtypes a, CopyException.AddSubtypes b : rest) -> CopyException.AddSubtypes (Set.union a b) : rest
         -- What follows the first of a set replaces with it.
+        (CopyException.CardTypes ChangeMode.Replace a, CopyException.CardTypes ChangeMode.InAddition b : rest) -> CopyException.CardTypes ChangeMode.Replace (Set.union a b) : rest
+        (CopyException.AddSubtypes a, CopyException.AddSubtypes b : rest) -> CopyException.AddSubtypes (Set.union a b) : rest
         (CopyException.SetSubtypes a, CopyException.AddSubtypes b : rest) -> CopyException.SetSubtypes (Set.union a b) : rest
         (CopyException.SetSubtypes a, CopyException.SetSubtypes b : rest) -> CopyException.SetSubtypes (Set.union a b) : rest
         _ -> e : es
@@ -280,7 +281,7 @@ alterations es =
         CopyException.GainKeywords ks -> fmap (fmap Modification.GainKeyword) (orders ks)
         CopyException.GainAbility a -> [[Modification.GainAbility a]]
         CopyException.AddSupertypes ts -> [fmap Modification.AddSupertype (Set.toList ts)]
-        CopyException.CardTypes how ts -> [fmap (Modification.CardType how) (Set.toList ts)]
+        CopyException.CardTypes how ts -> [fmap (uncurry Modification.CardType) (zip (how : repeat ChangeMode.InAddition) (List.sortOn (Noun.nounRank . Filter.HasCardType) (Set.toList ts)))]
         CopyException.SetColors how cs -> [[Modification.Colors ColorScope.AsCharacteristic how cs]]
         CopyException.AddSubtypes ts -> fmap (Becoming.subtyped True) (orders ts)
         CopyException.SetSubtypes ts -> fmap (Becoming.subtyped False) (orders ts)

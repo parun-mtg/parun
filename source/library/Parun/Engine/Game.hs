@@ -3363,9 +3363,8 @@ castOf event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.Moved {} -> Nothing
@@ -3637,9 +3636,8 @@ abilityResolved event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.Moved {} -> Nothing
@@ -3738,9 +3736,8 @@ discardOf event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.Moved {} -> Nothing
@@ -4112,9 +4109,8 @@ movedChange event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.DamageDealt _ -> Nothing
@@ -4225,9 +4221,8 @@ damageDealt event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.Moved {} -> Nothing
@@ -4435,9 +4430,8 @@ lifeChangeOf direction event =
         GameEvent.Exploited {} -> Nothing
         GameEvent.BecameCrewed _ -> Nothing
         GameEvent.Convoked _ -> Nothing
-        GameEvent.Saddled _ -> Nothing
+        GameEvent.TappedForKeyword _ -> Nothing
         GameEvent.Enlisted {} -> Nothing
-        GameEvent.Crewed _ -> Nothing
         GameEvent.PermanentSacrificed {} -> Nothing
         GameEvent.AbilityTriggered {} -> Nothing
         GameEvent.DamageDealt _ -> Nothing
@@ -4524,7 +4518,12 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom]
+countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
+
+-- | Those whose event names the cards too (CountedAct.cards), which a trigger
+-- watching one binds under Binding.became.
+cardedActions :: Set.Set PlayerAction.PlayerAction
+cardedActions = Set.fromList [PlayerAction.Conjure, PlayerAction.Seek]
 
 -- | CR 603.2.
 actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed () PlayerId.PlayerId)

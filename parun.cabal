@@ -1556,6 +1556,8 @@ library
     Parun.Codec.OwnedZoneSpec
     Parun.Codec.OwnPrice
     Parun.Codec.OwnPriceSpec
+    Parun.Codec.PaidCopies
+    Parun.Codec.PaidCopiesSpec
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
@@ -1945,8 +1947,6 @@ library
     Parun.Codec.SacrificeSpec
     Parun.Codec.SacrificeTrigger
     Parun.Codec.SacrificeTriggerSpec
-    Parun.Codec.Saddling
-    Parun.Codec.SaddlingSpec
     Parun.Codec.Scaling
     Parun.Codec.ScalingSpec
     Parun.Codec.Scenario
@@ -2040,6 +2040,8 @@ library
     Parun.Codec.StackObjectKindSpec
     Parun.Codec.StackPlacement
     Parun.Codec.StackPlacementSpec
+    Parun.Codec.StartingHandSize
+    Parun.Codec.StartingHandSizeSpec
     Parun.Codec.StartingLifeTotal
     Parun.Codec.StateBasedAction
     Parun.Codec.StateBasedActionSpec
@@ -2103,6 +2105,8 @@ library
     Parun.Codec.TapForTotalPowerSpec
     Parun.Codec.TapKeyword
     Parun.Codec.TapKeywordSpec
+    Parun.Codec.TappedForKeyword
+    Parun.Codec.TappedForKeywordSpec
     Parun.Codec.TappedForMana
     Parun.Codec.TappedForManaSpec
     Parun.Codec.TappedForManaTrigger
@@ -3906,6 +3910,7 @@ library
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
     Parun.Types.OwnPrice
+    Parun.Types.PaidCopies
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
     Parun.Types.PairedAction
@@ -4163,7 +4168,6 @@ library
     Parun.Types.SacrificeEffect
     Parun.Types.Sacrificer
     Parun.Types.SacrificeTrigger
-    Parun.Types.Saddling
     Parun.Types.Scaling
     Parun.Types.Scenario
     Parun.Types.ScenarioFailure
@@ -4237,6 +4241,7 @@ library
     Parun.Types.StackTop
     Parun.Types.Staged
     Parun.Types.Start
+    Parun.Types.StartingHandSize
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip
@@ -4282,6 +4287,7 @@ library
     Parun.Types.TapForMana
     Parun.Types.TapForTotalPower
     Parun.Types.TapKeyword
+    Parun.Types.TappedForKeyword
     Parun.Types.TappedForMana
     Parun.Types.TappedForManaTrigger
     Parun.Types.TappedIs

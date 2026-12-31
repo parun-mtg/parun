@@ -77,7 +77,6 @@ import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
-import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -140,6 +139,8 @@ import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype.Type
+import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Teams as Teams
@@ -1262,9 +1263,8 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   -- CR 701.21a / 608.2h: the permanent as it last existed on the battlefield.
   -- Its controller there is the player who sacrificed it (CR 701.21a).
   GameEvent.PermanentSacrificed sacrificed -> case shape of
@@ -1944,14 +1944,14 @@ actedThisTurn oid gs =
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 702.122c / 702.110b / 608.2i: what this object crewed or exploited this
--- turn. GameEvent.Crewed is written as the cost is paid, so a crew ability that
+-- turn. GameEvent.TappedForKeyword is written as the cost is paid, so a crew ability that
 -- never resolves still leaves the relation behind. An exploited creature is
 -- named as the permanent it was (CR 400.7).
 actedOnThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (PairedAction.PairedAction, ObjectId.ObjectId)
 actedOnThisTurn oid gs =
   let doneByIt event = case event of
-        GameEvent.Crewed crewed
-          | Set.member oid (Crewing.crewedBy crewed) -> Just (PairedAction.Crew, Crewing.vehicle crewed)
+        GameEvent.TappedForKeyword tapped
+          | TappedForKeyword.keyword tapped == TapKeyword.Crew, TappedForKeyword.creature tapped == oid -> Just (PairedAction.Crew, TappedForKeyword.permanent tapped)
         GameEvent.Exploited exploit
           | Exploited.exploiter exploit == oid -> Just (PairedAction.Exploit, Exploited.exploited exploit)
         _ -> Nothing

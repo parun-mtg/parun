@@ -19,6 +19,8 @@ data DeckRule
     ChosenExtraColor (Filter.Filter Keyword.Keyword)
   | -- | "Your minimum deck size is reduced by" this many, each copy again (CR 100.2b).
     MinimumReducedBy Natural.Natural
+  | -- | "[Quality] cards in your deck have 'Your deck may contain any number of this card.'" (CR 101.1)
+    AnyNumberOf (Filter.Filter Keyword.Keyword)
   | -- | "Your starting deck can't have" matching cards (CR 101.1; Sovereign's Realm).
     NoneMatching (Filter.Filter Keyword.Keyword)
   | -- | "If this is your commander, a [quality] card can also be your commander" (CR 101.1, 903.3).

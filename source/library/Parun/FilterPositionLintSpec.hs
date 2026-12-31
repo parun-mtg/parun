@@ -1438,7 +1438,12 @@ otherCandidateCounts card
                   onBattlefield = filter (\v -> Foldable.null (field "zone" v) && Foldable.null (field "ownZones" v))
                   -- A graveyard choice's chooser, only the controller's gathering one pool.
                   byController = filter (Foldable.any (Foldable.any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
+                  -- Your own hand (Resolve.Slots.handCardsOf), one pool: a scope of
+                  -- several players would compare within each hand apart.
+                  inYourHand = filter (\v -> Foldable.any (isString "Hand") (field "zone" v) && Foldable.any (Foldable.any (isTyped "You") . field "value") (field "scope" v))
+                  isString text v = case v of Value.String x -> String.unwrap x == Text.pack text; _ -> False
                   positioned
+                    | typed "EachCardInHiddenZone" = Just (Foldable.concatMap (field "filter") (inYourHand (keyed "value")))
                     | typed "PlayerSacrifices" || typed "ChosenCardInHand" || typed "EachCardFromAmong" = Just (Foldable.concatMap (field "filter") (keyed "value"))
                     -- The battlefield's sweep (Resolve.Slots.battlefieldMatching).
                     | typed "EachMatching" = Just (keyed "value")
@@ -3582,6 +3587,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
         ("Barrin's Unmaking", 1), -- its bounce clause's "if"'s Count filter, Color at MostCommonPermanent
         ("Tsabo's Assassin", 1), -- its destroy clause's "if"'s Count filter, Color at MostCommonPermanent
+        ("Stroke of Luck", 1), -- its from-among sweep's filter, against the card chosen
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
         ("Retraced Image", 1), -- its from-among choice's filter, Name at AnyPermanent
@@ -3589,6 +3595,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
+        ("Mace of Disruption", 2), -- its trigger's clause "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
         ("Bazaar of Wonders", 2), -- its two counter clauses' "if"'s Count filters, against its trigger's spell
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
@@ -4134,6 +4141,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pool of Vigorous Growth", 1),
         ("Svega, the Unconventional", 1),
         -- A conjure names its bound, as the token copy above does.
+        ("Cosmic Sovereign", 1),
         ("Roalesk, Prime Specimen", 1),
         ("Tajic, Legion's Valor", 1),
         ("Fabrication Foundry", 1),
@@ -4286,9 +4294,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Abaddon's affected set is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace abaddon))) (1, 0)
     Spec.assertEqWith s "an affected set naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey granting)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
-  -- a sweep, a bound group's matches, a leaves trigger or a static ability's set
-  -- gathers a pool. See otherCandidateCounts.
-  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a sweep's, a group's, a leaves trigger's or a static ability's pool" $ do
+  -- a sweep, a bound group's matches, your hand, a leaves trigger or a static
+  -- ability's set gathers a pool. See otherCandidateCounts.
+  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a sweep's, a group's, your hand's, a leaves trigger's or a static ability's pool" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
     Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a sweep's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
@@ -4310,6 +4318,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Fall of the Impostor", 1),
             ("Favor of the Mighty", 1), -- a static ability's set
             ("Flare of Malice", 1),
+            ("Fuel Tank Feaster", 1), -- an EachCardInHiddenZone
             ("Gix's Command", 1),
             ("Highcliff Felidar", 1),
             ("Intruder's Inquisition", 1), -- a ChosenCardInHand
@@ -4404,6 +4413,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "the atom in the controller's graveyard choice is accepted" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.TheController))) (1, 0)
     Spec.assertEqWith s "and in each scoped player's is an offence" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.EachInScope))) (0, 1)
+    -- And among the cards of a hidden zone, your own hand's alone: a library's
+    -- are matched with no pool.
+    let hidden relation zone =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone zone (ZoneScope.Scoped (PlayerScope.Related relation)) (Just atom))) Regenerability.Regenerable Nothing Nothing Nothing)))
+            }
+    Spec.assertEqWith s "the atom among the cards of your hand is accepted" (otherCandidateCounts (CardSpec.survey (hidden PlayerRelation.You HiddenZone.Hand))) (1, 0)
+    Spec.assertEqWith s "and of each player's is an offence" (otherCandidateCounts (CardSpec.survey (hidden PlayerRelation.AnyPlayer HiddenZone.Hand))) (0, 1)
+    Spec.assertEqWith s "and of your library an offence" (otherCandidateCounts (CardSpec.survey (hidden PlayerRelation.You HiddenZone.Library))) (0, 1)
   -- CR 303.4b / 607.2d's source player as IsAttackingPlayer and HeldBy name it
   -- is answerable only where Filter.Context.sourcePlayers is filled: the
   -- positions `sourceFramed` admits. Their InSlot and Among relations name a
@@ -4484,7 +4503,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Myth Unbound", 1), ("Sheltering Prayers", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Myth Unbound", 1), ("Out of Town", 1), ("Sheltering Prayers", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

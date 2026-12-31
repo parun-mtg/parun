@@ -52,4 +52,9 @@ data TriggeringMove
     -- Unprinted: being dealt damage that doesn't cause abilities to trigger is
     -- unsupported; CastingOrCopying's lint keeps it out of card data.
     BeingDealtDamage
+  | -- | CR 601.2c / 603.2c: the permanent becoming the target of a spell or ability.
+    --
+    -- Unprinted: becoming a target that doesn't cause abilities to trigger is
+    -- unsupported; CastingOrCopying's lint keeps it out of card data.
+    BecomingTarget
   deriving (Bounded, Enum, Eq, Ord, Show)

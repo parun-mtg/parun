@@ -117,12 +117,14 @@
           "keyword": {
             "type": "Offspring",
             "value": {
-              "mana": [
-                {
-                  "type": "Generic",
-                  "value": 1
-                }
-              ]
+              "cost": {
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 1
+                  }
+                ]
+              }
             }
           },
           "object": "$hero"

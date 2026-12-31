@@ -255,8 +255,9 @@ union kind number =
    in Grammar.choice
         [ Grammar.whereSaid (fmap (\w -> " " <> w <> " ") conjunctions) (joined conjunctions),
           Grammar.whereSaid [" and/or "] (Grammar.admitting (const owning) (joined either_)),
-          -- "Basic land cards and/or Gate cards".
-          Scope.rarely (Grammar.admitting (\_ _ -> kind == Card) (Grammar.whereSaid [" and/or "] (joined either_)))
+          -- "Basic land cards and/or Gate cards", "each artifact creature and/or
+          -- Vehicle".
+          Scope.rarely (Grammar.admitting (\_ _ -> kind == Card || number == Oracle.Filter.Singular) (Grammar.whereSaid [" and/or "] (joined ["and/or"])))
         ]
 
 -- | Whether only a creature is said to be so: "with flying", "with power 4 or
@@ -697,6 +698,8 @@ qualifiers kind number =
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@(Filter.HasKeywordFamily _) -> Just g; _ -> Nothing) keywordFamily),
           -- CR 702.29e.
           Grammar.exactly " with a cycling ability" (Filter.HasKeywordFamily KeywordFamily.Cycling),
+          -- CR 702.177a.
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " with an exhaust ability"; Oracle.Filter.Plural -> " with exhaust abilities") (Filter.HasKeyword Keyword.Exhaust),
           Grammar.before " with " measured,
           Grammar.before " with " (compared variable),
           Grammar.before " with " outnumbered,
@@ -1471,12 +1474,15 @@ standard =
           }
    in Grammar.choice [befell, picked, counted]
 
+-- | No other a player may take, of those given, has more.
+most :: CandidateScope.CandidateScope -> Measure.Measure -> Conjunct
+most scope m = Filter.Measures (Measures.MkMeasures m Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates m scope)))
+
 -- | "Creature with the greatest power among creatures on the battlefield": no
 -- other a player may take has more.
 foremost :: Kind -> Grammar.Grammar Scope.Scope [Conjunct] -> Grammar.Grammar Scope.Scope [Conjunct]
 foremost kind plain =
-  let most scope m = Filter.Measures (Measures.MkMeasures m Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates m scope)))
-      mostOf f = case f of
+  let mostOf f = case f of
         Filter.Measures (Measures.MkMeasures m Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates _ scope))) | f == most scope m -> Just (scope, m)
         _ -> Nothing
       theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)

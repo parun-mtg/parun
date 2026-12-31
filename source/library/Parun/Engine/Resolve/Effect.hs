@@ -270,8 +270,9 @@ offerCast runSubgame context reading admits named caster optionality verb retake
 -- CR 707.13 / 707.14: offer the cast of one copy of these printings, each
 -- created outside the game. Under CopyChoice.ChooseThenTokenOrCast the caster
 -- first chooses one among them all (CR 608.2d), unasked for one: a permanent
--- card's copy offers a token copy of it (CR 111.1, 707.2), an instant or
--- sorcery card's its cast, and any other nothing.
+-- card's copy offers a token copy of it (CR 111.1, 707.2), made unasked where
+-- `optionality` says it must be, an instant or sorcery card's its cast, and any
+-- other nothing.
 --
 -- An uncast copy is deleted as the offer returns, which nothing can observe
 -- (CR 109.1, 400.11c); it bounds Object.zone's placeholder to one resolution.
@@ -288,7 +289,9 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice op
         let types = Filter.cardTypes view
             name = Maybe.fromMaybe (CardName.MkCardName Text.empty) (Set.lookupMin (Filter.names view))
             token = do
-              decision <- Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
+              decision <- case optionality of
+                CastObligation.Mandatory -> pure OptionalDecision.Exercises
+                CastObligation.Optional -> Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
               Monad.when (decision == OptionalDecision.Exercises) (Foldable.for_ (Event.copiedTokenCard copy gs) mint)
             mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs))))
          in if Foldable.any Card.isPermanentType types

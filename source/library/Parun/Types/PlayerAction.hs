@@ -76,6 +76,8 @@ data PlayerAction
     ChooseModeAtRandom
   | -- | Arena's, in no CR rule: a GameEvent.CountedAct once for the cards one instruction conjured.
     Conjure
-  | -- | Digital-only: one or more library cards sought into a hand, once per instruction.
+  | -- | Digital-only: a GameEvent.CountedAct once for the library cards one instruction sought.
     Seek
+  | -- | CR 106.4 / 106.13 / 500.5: the player lost one or more unspent mana, once however many.
+    LoseUnspentMana
   deriving (Bounded, Enum, Eq, Ord, Show)

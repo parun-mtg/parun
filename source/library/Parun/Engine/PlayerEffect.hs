@@ -28,6 +28,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
@@ -113,6 +114,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
@@ -131,6 +133,8 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Neighbor as Neighbor
+import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -389,7 +393,13 @@ printedRows gs =
       -- CR 113.6b: a spell whose ability states the stack; functionsIn keeps
       -- which (the kaervek-s-torch-* scenarios).
       onStack = filter (\oid -> Game.isSpell oid gs) (Game.allStacks gs)
-   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack)
+      -- CR 113.6b: a card whose ability states the library, only while it is the
+      -- top one (the chittering-illuminator-* scenarios). Its controller is its
+      -- owner (CR 108.4a).
+      stating = Projection.statingPrintings KnownPrintings.playersStating gs Zone.Library
+      statesLibrary oid = Foldable.any (Projection.mayStateZone stating) (Game.lookupObject oid gs)
+      onLibrary = if Set.null stating then [] else filter statesLibrary (Maybe.mapMaybe (\pid -> Game.topOf Zone.Library pid gs) (Game.stillPlaying gs))
+   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack <> onLibrary)
         <> (if Projection.grantsPlayerAbilityAnywhere gs then Foldable.concatMap grantedFrom onBattlefield else [])
 
 -- CR 113.6 / 113.6p: whether an ability stating no zone functions on this
@@ -1134,6 +1144,11 @@ prohibitsCounters pid kind gs =
 prohibitsBecomingMonarch :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 
+-- CR 122.1 / 101.2: is `pid` forbidden from removing counters of this kind from a
+-- player?
+prohibitsRemovingPlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Bool
+prohibitsRemovingPlayerCounters kind = forbids (== ForbiddenAct.RemovePlayerCounters kind)
+
 -- CR 704.5c / 704.6b: how many more poison counters than the rules' number it
 -- takes for `pid` to lose the game, every effect's added.
 poisonTolerance :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
@@ -1519,6 +1534,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.TurningFaceUp -> anySubject source entries
         TriggeringMove.DealingCombatDamageToPlayer -> anySubject source entries
         TriggeringMove.BeingDealtDamage -> anySubject source entries
+        TriggeringMove.BecomingTarget -> anySubject source entries
       anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -2035,8 +2051,11 @@ spellCostAdjustments targets pid oid gs =
 specialActionCostAdjustments :: CostedSpecialAction.CostedSpecialAction -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 specialActionCostAdjustments action pid oid gs =
   let reaches source modifier =
-        CostModifier.subject modifier == CostSubject.SpecialActions action
+        Foldable.elem (CostModifier.subject modifier) (CostSubject.SpecialActions action : anyWay)
           && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
+      anyWay = case action of
+        CostedSpecialAction.TurnFaceUp _ -> [CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing)]
+        _ -> []
    in modifierAdjustments
         ( do
             (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
@@ -2543,8 +2562,16 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         | Foldable.any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
+      -- CR 903.8's tax, on the one ability that says it owes it.
+      commanderTax = do
+        Just (Keyword.Type.Ninjutsu payload) <- [AbilityFacts.keyword facts]
+        Monad.guard (Ninjutsu.variant payload == NinjutsuVariant.FixedCommander)
+        let casts = Commander.taxedCasts pid srcId gs
+        Monad.guard (casts > 0)
+        pure (ManaCost.MkManaCost [ManaSymbol.Generic (2 * casts)])
    in gathered
-        { CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
+        { CostAdjustments.increases = commanderTax <> CostAdjustments.increases gathered,
+          CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered,
           -- The cost adjusted is the one paid alone, an alternative one
           -- included.
           CostAdjustments.keywordCost = keywordCostChange (const effects) (AbilityFacts.keyword facts) 0 pid srcId gs
@@ -4912,6 +4939,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.RemovePlayerCounters _ -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CastForAlternativeCost -> False
@@ -4934,6 +4962,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.RemovePlayerCounters _ -> False
         ForbiddenAct.BecomeDaytime _ -> False
         ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CastForAlternativeCost -> False

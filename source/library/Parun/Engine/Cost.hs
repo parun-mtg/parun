@@ -9985,7 +9985,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- Binds Binding.tappedForTotalPower, CR 702.122b's "crews a Vehicle"
   -- relation: Parun.Engine.Activate reads the slot off this payment and records
-  -- GameEvent.Crewed. NOT the sibling arm's Binding.tappedPermanent: one name
+  -- GameEvent.TappedForKeyword. NOT the sibling arm's Binding.tappedPermanent: one name
   -- for both would go quiet on a cost carrying both components. This component
   -- is not crew's alone (data/cards/synthetic-crewed-battery.json), so the
   -- binding is unconditional here and the crew reading, CR 702.122d's
@@ -10725,4 +10725,4 @@ payPayable perform moment paidFor slots pid oid component = case component of
 -- The one writer, so Parun.Engine.Resolve.Arms.Counters.payAny spends through
 -- exactly the same edit CostComponent.PayPlayerCounters does.
 spendPlayerCounters :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
-spendPlayerCounters kind pid n = State.modify' (snd . Event.removePlayerCounters kind pid n)
+spendPlayerCounters kind pid n = State.modify' (snd . Event.removePlayerCounters pid kind pid n)

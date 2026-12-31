@@ -1551,9 +1551,17 @@
     "name": "Alchemy: The Brothers' War",
     "releaseDate": "2022-12-13"
   },
+  "YDFT": {
+    "name": "Alchemy: Aetherdrift",
+    "releaseDate": "2025-03-04"
+  },
   "YDMU": {
     "name": "Alchemy: Dominaria",
     "releaseDate": "2022-10-05"
+  },
+  "YDSK": {
+    "name": "Alchemy: Duskmourn",
+    "releaseDate": "2024-10-15"
   },
   "YLCI": {
     "name": "Alchemy: Ixalan",

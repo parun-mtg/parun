@@ -9,10 +9,12 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
@@ -64,12 +66,13 @@ changing quotation =
       -- "A creature spell" is any of them.
       creatures c = CastFromZone.verb c == PermissionVerb.Cast && Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts (CastFromZone.matching c))
       gained = Grammar.partial (\(ms, duration) -> Just (duration, ms)) (\(duration, ms) -> Just (ms, duration)) (Grammar.both (Grammar.before "it gains " (Becoming.granted quotation)) (Grammar.choice [Grammar.exactly "" Duration.Indefinite, Grammar.exactly " until end of turn" Duration.UntilEndOfTurn]))
+      becoming = Grammar.partial (Just . (,) Duration.Perpetual) (\(duration, ms) -> Monad.guard (duration == Duration.Perpetual) *> Just ms) (Grammar.before "it perpetually becomes " (Becoming.described quotation Count.amount Oracle.Filter.Singular))
       openings =
         [ (const True, ". if you do, "),
           (creatures, ". if you cast a creature spell this way, ")
         ]
-      said (admits, words_) = Grammar.admitting (\_ (rs, _) -> Foldable.any admits (opening rs)) (Grammar.both Casting.rules (Grammar.before words_ (Grammar.partial make match gained)))
-   in Grammar.mentioning ", it gains " (Grammar.choice (fmap said openings))
+      said (admits, words_) = Grammar.admitting (\_ (rs, _) -> Foldable.any admits (opening rs)) (Grammar.both Casting.rules (Grammar.before words_ (Grammar.partial make match (Grammar.choice [gained, becoming]))))
+   in Grammar.whereSaid [", it gains ", ", it perpetually becomes "] (Grammar.choice (fmap said openings))
 
 -- | "Once each turn, you may play a historic land or cast a historic spell from
 -- the top of your library. When you do, create a Food token", its period

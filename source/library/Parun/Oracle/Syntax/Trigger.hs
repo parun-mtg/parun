@@ -179,6 +179,7 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -1538,8 +1539,8 @@ acting =
             Verb.of_ = every,
             Verb.slots = [],
             Verb.noted = \s -> s {Scope.worded = [([Text.pack "that Vehicle"], SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled"))]},
-            Verb.make = TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew,
-            Verb.match = \c -> case c of TriggerCondition.Crews (CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger KeywordFamily.Crew a)) -> Just a; _ -> Nothing
+            Verb.make = TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.by TapKeyword.Crew,
+            Verb.match = \c -> case c of TriggerCondition.Crews (CrewRole.Crewer t) | t == CrewerTrigger.by TapKeyword.Crew (CrewerTrigger.crewer t) -> Just (CrewerTrigger.crewer t); _ -> Nothing
           }
       becomesCrewed words_ role = Verb.MkVerb words_ [Verb.Itself] [] id (const (TriggerCondition.Crews role)) (const (Just ActingPermanent.Self))
       attackingYou = Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)
@@ -2000,6 +2001,8 @@ castingAs soonest =
           ]
             <> ( Monad.guard (relation == PlayerRelation.You)
                    *> [ asking " you don't own" stolen,
+                        -- CR 702.185a.
+                        asking " for its warp cost" (Filter.Paid (KeywordDesignator.OfFamily KeywordFamily.Warp)),
                         asking " from anywhere other than your hand" elsewhere,
                         from " from your hand" [pile] Zone.Hand,
                         from " from your library" [pile] Zone.Library,
@@ -2195,10 +2198,13 @@ happening =
           (PlayerAction.Discover, "discover", "discovers"),
           (PlayerAction.Seek, "seek one or more cards", "seeks one or more cards"),
           (PlayerAction.Clash, "clash", "clashes"),
+          (PlayerAction.LoseUnspentMana, "lose one or more unspent mana", "loses one or more unspent mana"),
           (PlayerAction.SearchLibrary, "search your library", "searches their library"),
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- The cards sought are "those cards".
+      soughtBy action = if action == PlayerAction.Seek then Befalling.noting (\s -> s {Scope.antecedent = [Target.becameSlot], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"], Scope.plural = True}) else nobody
       conjuring = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime True)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
@@ -2243,17 +2249,19 @@ happening =
             others = Grammar.choice [Grammar.exactly " that isn't a mana ability" True, Grammar.exactly "" False, Scope.rarely (Grammar.exactly ", if it isn't a mana ability" True)]
          in Befalling.about [Trigger.thatAbility] $
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
-      exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
+      exhausting which = TriggerCondition.AbilityActivated (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust), ActivationCriteria.whichKind = which}])
    in Grammar.choice $
         [nobody (Grammar.exactly "you conjure one or more other cards" conjuring)]
-          <> fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
+          <> fmap (\(action, verb, _) -> looking action (soughtBy action (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions
           <> fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb <> " for the first time each turn") (firstly action))) actions
           <> [ -- CR 701.65b, CR 701.66b, CR 701.67c, CR 702.189b.
                nobody (Grammar.exactly "you waterbend, earthbend, firebend, or airbend" (TriggerCondition.AnyOf (fmap (acts PlayerRelation.You) [PlayerAction.Waterbend, PlayerAction.Earthbend, PlayerAction.Firebend, PlayerAction.Airbend]))),
                Befalling.amounting (Grammar.exactly "you choose to put one or more cards on the bottom of your library while scrying" (acts PlayerRelation.You PlayerAction.ScryToBottom)),
-               Grammar.exactly "you scry or surveil" (TriggerCondition.AnyOf [acts PlayerRelation.You PlayerAction.Scry, acts PlayerRelation.You PlayerAction.Surveil]),
+               -- "You scry or surveil".
+               nobody . Grammar.partial (\as -> Monad.guard (Foldable.length as > 1) *> Just (TriggerCondition.AnyOf (fmap (acts PlayerRelation.You) as))) (\c -> case c of TriggerCondition.AnyOf cs -> traverse (\x -> Foldable.find ((== x) . acts PlayerRelation.You) (fmap (\(action, _, _) -> action) actions)) cs; _ -> Nothing) $
+                 Grammar.before "you " (Grammar.listed "or" (Grammar.spelled (fmap (\(action, verb, _) -> (Text.pack verb, action)) actions))),
                Grammar.exactly "the Ring tempts you" (acts PlayerRelation.You PlayerAction.TemptedByRing),
                -- CR 701.54a: it is chosen as the Ring tempts you, and at no other time.
                Befalling.about [Target.selfSlot] (Grammar.exactly ("the Ring tempts you, if you chose a creature other than " <> Reference.self <> " as your Ring-bearer") (TriggerCondition.PermanentActs (performing PermanentAction.ChosenAsRingBearer (ActingPermanent.Matching (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsSource]))))),
@@ -2264,7 +2272,8 @@ happening =
                Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
                Grammar.exactly "day becomes night or night becomes day" TriggerCondition.DaytimeChanges,
                Befalling.noting (\s -> s {Scope.poll = Just Scope.Finished}) (Grammar.exactly "players finish voting" TriggerCondition.PlayersFinishVoting),
-               Grammar.exactly "you activate an exhaust ability" (TriggerCondition.AbilityActivated exhausting),
+               Grammar.exactly "you activate an exhaust ability" (exhausting Nothing),
+               Befalling.noting (\s -> s {Scope.called = [Text.pack "ability"]}) (Befalling.about [Trigger.thatAbility] (Grammar.exactly "you activate an exhaust ability that isn't a mana ability" (exhausting (Just AbilityKind.NonManaAbility)))),
                activated "you activate " PlayerRelation.You,
                Befalling.befalling (activated "an opponent activates " PlayerRelation.Opponent),
                Grammar.embed

@@ -122,6 +122,7 @@ said a =
         Ability.Building rs -> Codec.encode (Common.set Codec.DeckRule.codec) rs
         Ability.Limited n -> Codec.encode Codec.DeckLimit.codec n
         Ability.Intense n -> Value.array [Value.string "intensity", Value.integer (toInteger n)]
+        Ability.Least n -> Value.array [Value.string "minimumX", Value.integer (toInteger n)]
         Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h
         Ability.Joined _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Section _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))

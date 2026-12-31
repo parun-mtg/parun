@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.PhraseBook where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -39,6 +40,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
+import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AtMost as AtMost
@@ -112,10 +114,15 @@ import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -208,6 +215,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -249,6 +257,8 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -387,9 +397,12 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TriggerLimit as TriggerLimit
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Unblocking as Unblocking
@@ -527,6 +540,53 @@ entries =
     entry "the chosen permanent is put into a graveyard from the battlefield" . Happens $ TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Chosen),
     -- CR 400.7d: asked of the spell, the permanent not being foretold.
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
+    after [discarded] "seek two cards that don't share a card type with the discarded card" $
+      Instructed [moving Zone.Hand (seeking you (Filter.Not (Filter.Shares (Trait.CardType Nothing) (Anchor.Bound Nothing discarded))) (Quantity.Literal 2)) Nothing LibraryPlacement.defaultValue],
+    -- docs/decisions/whether-gilded-ambusher-counts-every-opponents-cards.md
+    entry "each opponent exiles a nonland, nontoken permanent they control and a random nonland card from their library, then ~ deals damage to them equal to the total mana value of the cards exiled this way" $
+      let opponent = slot "opponent"
+          who = PlayerRef.InSlot opponent
+          nonland = Filter.Not (Filter.HasCardType CardType.Land)
+          theirs = ObjectRef.ChosenPermanents (anyOne (Filter.And [nonland, Filter.Not Filter.IsToken, Filter.HeldByBound Holder.Controller opponent])) {ChosenPermanents.chooser = who}
+          total = Quantity.Count (amongst_ exiled (Aggregation.Total (Quantity.Measure Measure.ManaValue)))
+       in Instructed
+            [ loop
+                (eachOf (PlayerRef.Relative PlayerRelation.Opponent))
+                opponent
+                False
+                [placing (ObjectRef.AllOf (theirs :| [seeking who nonland (Quantity.Literal 1)])) Zone.Exile (Just exiled) EntryRiders.defaultValue, dealing (eachOf who) total]
+            ],
+    -- Those there are then (CR 611.2c), by whichever procedure (CR 708.7).
+    entry "each face-down creature you control gains \"~ costs {2} less to turn face up\" and \"when ~ is turned face up, if it's a creature, put a +1/+1 counter on it.\"" $
+      let cheaper =
+            forbidding PlayerRelation.You $
+              PlayerEffect.ModifyCost
+                CostModifier.MkCostModifier
+                  { CostModifier.subject = CostSubject.SpecialActions (CostedSpecialAction.TurnFaceUp Nothing),
+                    CostModifier.matching = Filter.IsSource,
+                    CostModifier.whichTargets = Nothing,
+                    CostModifier.leastTargets = 1,
+                    CostModifier.perTarget = Nothing,
+                    CostModifier.perEach = Nothing,
+                    CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+                    CostModifier.onlyNth = Nothing,
+                    CostModifier.change = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 2], AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                  }
+          grown = Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.PlusOnePlusOne, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 1, PutCounters.ref = ObjectRef.InSlot Target.selfSlot, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []}
+          countered =
+            TriggeredAbility.MkTriggeredAbility
+              { TriggeredAbility.condition = TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue,
+                TriggeredAbility.modal = Modal.MkModal {Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton (clause [grown]), Mode.targetSlots = Map.empty}, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty},
+                TriggeredAbility.intervening = Just (least 1 (Quantity.Count (amongst_ Target.selfSlot Aggregation.Members) {Count.filter = Filter.HasCardType CardType.Creature})),
+                TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+                TriggeredAbility.name = Nothing,
+                TriggeredAbility.limit = TriggerLimit.Unlimited,
+                TriggeredAbility.functionsFrom = Set.empty,
+                TriggeredAbility.keyword = Nothing,
+                TriggeredAbility.fixed = []
+              }
+          given a = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainAbility a, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.IsFaceDown, Filter.HasCardType CardType.Creature, yours]), ModifyTarget.each = Nothing}
+       in Instructed (fmap given [GrantedAbility.Player cheaper, GrantedAbility.Triggered countered]),
     entry "seek two creature cards from among the top ten cards of your library" $
       let seen = slot "top"
           sought = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.HasCardType CardType.Creature, ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2), ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.AtRandom, ChosenCardFromAmong.rest = False}
@@ -541,6 +601,16 @@ entries =
        in Instructed
             [ Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand you), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}) counted),
               Effect.OfferCast (freely held) {OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True, CastOffer.restriction = Just equal}}
+            ],
+    after [slot "looked"] "choose one of them and put all cards with the same name as the chosen card from among them into your hand. you lose 1 life for each card put into your hand this way" $
+      let seen = slot "looked"
+          taken = slot "taken"
+          one = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = seen, ChosenCardFromAmong.filter = Filter.And [], ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
+          alike = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = seen, EachCardFromAmong.filter = Filter.Shares Trait.Name (Anchor.Bound Nothing chosen)}
+       in Instructed
+            [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong one, BindObjects.slot = chosen, BindObjects.act = Nothing},
+              placing alike Zone.Hand (Just taken) EntryRiders.defaultValue,
+              Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = you, LifeLoss.quantity = Quantity.Count (amongst_ taken Aggregation.Members) {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove taken}, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}
             ],
     -- CR 701.12a: both or neither.
     aiming [(slot "target", TargetSlot.required Pool.Creatures Nothing), (slot "target2", TargetSlot.required Pool.Creatures (Just (Filter.Not (Filter.IsBound (slot "target")))))] "perpetually exchange target creature's base power with another target creature's base power" $
@@ -709,7 +779,6 @@ entries =
     entry "of the noted type" (Described (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
     entry "its power is greater than 0" (Asked (least 1 (Quantity.Measure Measure.Power))),
     entry "note its power" (Instructed [Effect.BindAmount (BindAmount.MkBindAmount (Quantity.Measure Measure.Power) (slot "noted"))]),
-    entry "+X/+0, where X is the noted number" (Resized (ModifyPowerToughness.MkModifyPowerToughness (Quantity.InSlot (slot "noted")) (Quantity.Literal 0))),
     after [destroyed] "conjure a duplicate of each nontoken artifact destroyed this way into your hand" $
       Instructed [duplicating (those destroyed (Filter.Not Filter.IsToken)) (Quantity.Literal 1) (slot "duplicate") you],
     entry "as ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed this way" . replacing . entering Filter.IsSource $
@@ -762,6 +831,8 @@ entries =
     entry "that player may put a land card from their hand onto the battlefield" $
       let owner = PlayerRef.HolderOfBound Holder.Owner Hop.Itself (slot "self")
        in Instructed [placing (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = owner, ChosenCardInHand.filter = Filter.HasCardType CardType.Land, ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing}) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed owner}],
+    after [slot "conjured"] "you may put one of them from your hand onto the battlefield" $
+      Instructed [placing (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = you, ChosenCardInHand.filter = Filter.IsBound (slot "conjured"), ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing}) Zone.Battlefield Nothing EntryRiders.defaultValue],
     entry "for each {W}{W} spent to cast ~, put a +1/+1 counter on each of them" $
       let pairs = Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored Color.White) CostPortion.TotalCost ColorWording.Unwritten), Quotient.divisor = Quantity.Literal 2})
        in Instructed [tallying CounterKind.PlusOnePlusOne pairs (ObjectRef.InSlot (slot "target"))],
@@ -869,6 +940,10 @@ entries =
     entry "its controller can't cast spells this turn" $
       Instructed [Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Named targetsController, AffectPlayers.effect = PlayerEffect.CantCastSpells}],
     entry "its mana value is X" (Asked (ofTarget (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot Target.xSlot))))),
+    entry "that card's toughness is 1 or greater" (Asked (least 1 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.becameSlot (Quantity.Measure Measure.Toughness))))),
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "your library has more cards in it than target opponent's library" . Asked $
+      let stock who = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Library who)) (Filter.And []) Aggregation.Members)
+       in Condition.Compares (Compares.MkCompares (stock you) Comparison.GreaterThan (stock (PlayerRef.InSlot (slot "target")))),
     entry "it has the same name as that card" (Asked (ofTarget (Filter.Shares Trait.Name (Anchor.Bound Nothing (slot "thatGraveyardedCard"))))),
     entry "it would destroy a land you control" (Asked (ofTarget (Filter.WouldDestroy (Filter.And [Filter.HasCardType CardType.Land, yours])))),
     entry "that spell targets a commander you control" (Asked (ofTarget (Filter.TargetsMatching (Filter.And [Filter.IsInZone Zone.Battlefield, Filter.IsCommander, yours])))),
@@ -1258,6 +1333,16 @@ entries =
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
           Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.BlockedBy Nothing)
         ],
+    after [slot "sought"] "exile that card face down" $
+      Instructed [placing (ObjectRef.InSlot (slot "sought")) Zone.Exile Nothing EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}],
+    entry "put all cards you own exiled with it into your hand. at the beginning of the end step of your next turn, discard those cards" $
+      let yourEnd = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn you))
+          discards = Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.InSlot (slot "handed"), TheseDiscard.discarded = Nothing})
+       in Instructed
+            [ placing (exiledWith (Just owned)) Zone.Hand (Just (slot "handed")) EntryRiders.defaultValue,
+              Reflexive.delay ((Onset.FromNextTurnOf (Just you), Nothing), yourEnd) Nothing (Reflexive.taking [discards])
+            ],
+    entry "they didn't reveal a card this way" (Asked (Condition.Compares (Compares.MkCompares (Quantity.BoundCount (slot "revealed")) Comparison.Exactly (Quantity.Literal 0)))),
     after [exiled] "that card is still exiled" (Asked (least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.IsBound exiled, Count.aggregation = Aggregation.Members}))),
     entry "that shares a card type with one of the discarded cards" . Described $
       Filter.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt Target.becameSlot) SelfInclusion.IncludesCandidate (Filter.And [])),
@@ -1710,6 +1795,31 @@ entries =
       Instructed
         [ Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing (ObjectRef.EachMatching (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.HeldByBound Holder.Controller (slot "target")])) Nothing)
         ],
+    entry "secretly choose a creature or planeswalker that player controls. that player sacrifices a creature or planeswalker of their choice, then sacrifices the chosen permanent" $
+      let target = slot "target"
+          either_ = Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Planeswalker]
+       in Instructed
+            [ Effect.ChoosePermanents ((choice you HowMany.one Zone.Battlefield (Filter.And [either_, Filter.HeldByBound Holder.Controller target]) chosen) {ChoosePermanents.secret = True}),
+              Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = PlayerRef.InSlot target, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = either_, PlayerSacrifices.also = [], PlayerSacrifices.quantity = Quantity.Literal 1, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice},
+              sacrificing (ObjectRef.InSlot chosen)
+            ],
+    -- The Vehicle may be no creature by then.
+    entry "at the beginning of the next end step, sacrifice that vehicle. when you sacrifice a creature this way, it deals damage equal to its power to any target" $
+      let sacrificed = slot "sacrificed"
+          power = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot sacrificed (Quantity.Measure Measure.Power))
+          endStep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn anyone))
+          anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
+          harm = case dealing (ObjectRef.InSlot (slot "target")) power of
+            Effect.DealDamage d -> Effect.DealDamage d {DealDamage.dealer = Just sacrificed}
+            e -> e
+          anything = Map.singleton (slot "target") (TargetSlot.required Pool.AnyTarget Nothing)
+          single mode = (Reflexive.taking []) {Modal.modes = Seq.singleton mode}
+          harming = single Mode.MkMode {Mode.clauses = Seq.singleton (clause [harm]), Mode.targetSlots = anything}
+          ending = single Mode.MkMode {Mode.clauses = Seq.fromList [clause [sacrificingThat], (clause [Reflexive.arm harming]) {Clause.condition = Just wasCreature}], Mode.targetSlots = Map.empty}
+          sacrificingThat = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot crewed) Sacrificer.EffectController Nothing (Just sacrificed))
+          crewed = slot "thatCrewedOrSaddled"
+          wasCreature = least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound sacrificed, Count.filter = Filter.HasCardType CardType.Creature, Count.aggregation = Aggregation.Members})
+       in Instructed [Reflexive.delay ((Onset.Immediately, Nothing), endStep) Nothing ending],
     aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "you and target opponent each secretly choose a creature that player controls. then those choices are revealed, and that player sacrifices those creatures" $
       Instructed
         [ Effect.ChoosePermanents ((choice you HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldByBound Holder.Controller (slot "target")]) (slot "yours")) {ChoosePermanents.secret = True}),
@@ -2400,7 +2510,7 @@ copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Li
 
 -- | A card of the reference conjured by you onto the battlefield, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
+conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -2474,14 +2584,20 @@ titles = offered (\m -> case m of Titled a -> Just a; _ -> Nothing)
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions =
   let -- What the last of them puts onto the battlefield is "that creature" after,
-      -- what it creates one after another "those tokens", and what it conjures
-      -- "the duplicates".
+      -- what it creates one after another "those tokens", what it conjures "the
+      -- duplicates", and what it notes "the noted number".
       entered es s = case reverse es of
+        Effect.BindAmount b : _ | BindAmount.slot b == slot "noted" -> s {Scope.noted = Just (BindAmount.slot b)}
         Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
         Effect.ForEach f : _ | [Effect.CreateCopy c] <- Foldable.toList (ForEach.body f), Just made <- CreateCopy.slot c -> s {Scope.antecedent = [made], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = True, Scope.minted = True, Scope.filled = Set.insert made (Scope.filled s)}
         Effect.Conjure c : _ | ConjureCards.Duplicate _ <- Conjure.cards c, Just to <- Conjure.slot c -> s {Scope.antecedent = [to], Scope.called = [Text.pack "duplicate", Text.pack "card"], Scope.gathered = Nothing, Scope.plural = True, Scope.filled = Set.insert to (Scope.filled s)}
         _ -> s
-   in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
+      -- Cards taken from among those looked at leave "the rest".
+      takes pile e = case e of
+        Effect.MoveToZone m | ObjectRef.EachCardFromAmong c <- MoveToZone.ref m -> EachCardFromAmong.slot c == Scope.cards pile
+        _ -> False
+      parting es s = s {Scope.pile = fmap (\pile -> if Foldable.any (takes pile) es then pile {Scope.parted = True, Scope.left = Nothing} else pile) (Scope.pile s)}
+   in noting (\es -> parting es . entered es) (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
 -- | What that player does.
 deeds :: PlayerRef.PlayerRef -> Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
@@ -2637,6 +2753,20 @@ rules = offered (\m -> case m of Governed a -> Just a; _ -> Nothing)
 sets :: Grammar.Grammar Scope.Scope Text.Text
 sets = offered (\m -> case m of FromSet code -> Just code; _ -> Nothing)
 
+-- | Phrases, of which one ending in a quotation holds the sentence's period as
+-- Oracle text prints it: the period is left to be read after it. What is quoted
+-- calls its holder "this permanent".
+quoting :: Grammar.Grammar s Text.Text -> Grammar.Grammar s Text.Text
+quoting g =
+  let mark = Text.pack "\""
+      closing = Text.pack ".\""
+      ending = Text.isSuffixOf closing
+      held p = Text.intercalate mark (zipWith ($) (cycle [id, Text.replace (Text.pack "~") (Text.pack "this permanent")]) (Text.splitOn mark (Text.dropEnd 2 p <> mark)))
+   in g
+        { Grammar.parse = \s t -> fmap (\(p, after_, rest) -> (p, after_, if ending p then Text.pack "." <> rest else rest)) (Grammar.parse g s t),
+          Grammar.render = \s p -> if ending p then fmap (Bifunctor.first held) (Grammar.render g s p) else Grammar.render g s p
+        }
+
 -- | The entries of one kind. 'Grammar.rather' puts them after the grammar's own
 -- wordings.
 offered :: (Ord a) => (Meaning -> Maybe a) -> Grammar.Grammar Scope.Scope a
@@ -2650,5 +2780,5 @@ offered kind =
       aimed = Map.fromList (Maybe.mapMaybe (\e -> if Foldable.null (aims e) then Nothing else Just (phrase e, aims e)) entries)
       -- Two may mean the same.
       phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
-      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+      spelled = announcing (\p -> Map.findWithDefault [] p aimed) . noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) . quoting $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
    in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}

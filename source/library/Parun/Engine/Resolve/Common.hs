@@ -4510,6 +4510,7 @@ expandGrant resolution gs modification = case modification of
   Modification.GainKeywordsAmong designator from among ->
     let holders = case from of
           KeywordHolders.InZone Zone.Battlefield -> Slots.battlefieldMatching resolution gs among
+          KeywordHolders.Bound -> Slots.matchingFromAmong resolution gs among (boundObjects resolution gs)
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
@@ -4538,7 +4539,7 @@ expandGrant resolution gs modification = case modification of
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of
-              LentCards.Bound -> (Slots.matchingFromAmong resolution gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)))), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
+              LentCards.Bound -> (Slots.matchingFromAmong resolution gs among (boundObjects resolution gs), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching resolution gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom (Resolution.resolving resolution) (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) (Projection.delayedSnapshotOf oid gs) (ActivatedAbility.modal a)}
@@ -4549,6 +4550,10 @@ expandGrant resolution gs modification = case modification of
                in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows (Resolution.resolving resolution) (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]
+
+-- Every object the resolution's slots name.
+boundObjects :: Resolution.Resolution -> GameState.GameState -> [ObjectId.ObjectId]
+boundObjects resolution gs = Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)))
 
 -- CR 702.1c: every keyword the designator names that one of these objects has,
 -- each variant once.
