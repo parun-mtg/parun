@@ -92,43 +92,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "AgainstSlot",
-                            "value": {
-                              "quantity": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "Named",
-                                  "value": "funk"
-                                }
-                              },
-                              "slot": "self"
-                            }
-                          },
-                          "slot": "funk"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "InSlot",
-                          "value": "funk"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
-                      {
                         "type": "RemoveCounters",
                         "value": {
                           "kind": {
@@ -148,20 +111,6 @@
                     ]
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "InSlot",
-                          "value": "funk"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 0
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "Sacrifice",
@@ -172,7 +121,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "Couldnt",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }
