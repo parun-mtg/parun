@@ -370,7 +370,6 @@ withoutAnnouncement before entry between closed =
         -- Written only between priority decisions, which no announcement spans.
         loopTrail <- one (TurnRegisters.loopTrail . GameState.turn)
         throwing <- one (Scratch.throwing . GameState.scratch)
-        rethrowRequested <- one (Scratch.rethrowRequested . GameState.scratch)
         thrownBeside <- one (Scratch.thrownBeside . GameState.scratch)
         thrownFor <- one (Scratch.thrownFor . GameState.scratch)
         rerolling <- one (Scratch.rerolling . GameState.scratch)
@@ -477,7 +476,6 @@ withoutAnnouncement before entry between closed =
                     Scratch.choosingLoops = choosingLoops,
                     Scratch.loopPool = loopPool,
                     Scratch.throwing = throwing,
-                    Scratch.rethrowRequested = rethrowRequested,
                     Scratch.thrownBeside = thrownBeside,
                     Scratch.thrownFor = thrownFor,
                     Scratch.rerolling = rerolling,

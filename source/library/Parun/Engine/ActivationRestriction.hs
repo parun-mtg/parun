@@ -135,7 +135,7 @@ restrictionMet pid srcId ability gs restriction =
         -- to reroll -- Pippa, Duchess of Dice's rulings let a Die creature be
         -- rerolled at any time -- and not with nothing to reroll
         -- (docs/decisions/whether-goblin-bookie-can-be-activated-with-nothing-to-reroll.md).
-        ActivationRestriction.DuringThrow -> Maybe.isJust (Scratch.throwing (GameState.scratch gs)) || not (Foldable.null (Game.diceOnBattlefield gs))
+        ActivationRestriction.DuringThrow -> not (Foldable.null (Scratch.throwing (GameState.scratch gs))) || not (Foldable.null (Game.diceOnBattlefield gs))
         -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only
         -- the mana it names.
         ActivationRestriction.SpendOnly _ -> True
