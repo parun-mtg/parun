@@ -1,0 +1,313 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Wrath of Sod",
+      "oracleText": "Put a manabond counter on all creatures. (They lose all other abilities and become lands with \"{T}: Add one mana of this card's color.\")",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      },
+                      "slot": "creatures"
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Named",
+                        "value": "manabond"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "creatures"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "ForAsLongAs",
+                              "value": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsBound",
+                                            "value": "bonded"
+                                          },
+                                          {
+                                            "type": "HasCounters",
+                                            "value": {
+                                              "kind": {
+                                                "type": "Named",
+                                                "value": "manabond"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            },
+                            "modification": {
+                              "type": "CardType",
+                              "value": {
+                                "cardType": "Land",
+                                "mode": "Replace"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "bonded"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "ForAsLongAs",
+                              "value": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsBound",
+                                            "value": "bonded"
+                                          },
+                                          {
+                                            "type": "HasCounters",
+                                            "value": {
+                                              "kind": {
+                                                "type": "Named",
+                                                "value": "manabond"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            },
+                            "modification": {
+                              "type": "LoseAllAbilities"
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "bonded"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ModifyTarget",
+                          "value": {
+                            "duration": {
+                              "type": "ForAsLongAs",
+                              "value": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsBound",
+                                            "value": "bonded"
+                                          },
+                                          {
+                                            "type": "HasCounters",
+                                            "value": {
+                                              "kind": {
+                                                "type": "Named",
+                                                "value": "manabond"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            },
+                            "modification": {
+                              "type": "GainAbility",
+                              "value": {
+                                "type": "Activated",
+                                "value": {
+                                  "cost": {
+                                    "components": [
+                                      {
+                                        "type": "TapThis"
+                                      }
+                                    ],
+                                    "mana": []
+                                  },
+                                  "modal": {
+                                    "modes": [
+                                      {
+                                        "clauses": [
+                                          {
+                                            "effects": [
+                                              {
+                                                "type": "AddMana",
+                                                "value": {
+                                                  "production": {
+                                                    "type": "ColorAmong",
+                                                    "value": {
+                                                      "among": {
+                                                        "type": "IsSource"
+                                                      },
+                                                      "spread": "OneColor"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "bonded"
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "creatures"
+                      },
+                      "slot": "bonded"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

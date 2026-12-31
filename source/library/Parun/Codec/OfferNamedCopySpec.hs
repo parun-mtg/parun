@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.Cost as Cost
@@ -51,17 +52,24 @@ spec s = Spec.describe s "Parun.Codec.OfferNamedCopy" $ do
     CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
-      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne)
+      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne CastObligation.Optional)
       " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]}} "
   Spec.it s "a count and an offer" $
     CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
-      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing)) 3 CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True} Nothing CopyChoice.CastOne)
+      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing)) 3 CastOffer.defaultValue {CastOffer.withoutPayingManaCost = True} Nothing CopyChoice.CastOne CastObligation.Optional)
       " {\"names\":{\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}}},\"count\":3,\"offer\":{\"withoutPayingManaCost\":true}} "
+  -- Tibalt the Chaotic.
+  Spec.it s "a cast instructed" $
+    CommonSpec.assertCodec
+      s
+      OfferNamedCopy.codec
+      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne CastObligation.Mandatory)
+      " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]},\"optionality\":\"Mandatory\"} "
   Spec.it s "a cost and a choice" $
     CommonSpec.assertCodec
       s
       OfferNamedCopy.codec
-      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue (Just payThree) CopyChoice.ChooseThenTokenOrCast)
+      (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue (Just payThree) CopyChoice.ChooseThenTokenOrCast CastObligation.Optional)
       " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]},\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\"},\"choice\":\"ChooseThenTokenOrCast\"} "

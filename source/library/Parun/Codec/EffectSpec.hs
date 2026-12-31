@@ -239,6 +239,7 @@ import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -1526,7 +1527,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") :| [CardName.MkCardName (Text.pack "Black Lotus")])) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne))
+      (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") :| [CardName.MkCardName (Text.pack "Black Lotus")])) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne CastObligation.Optional))
       " {\"type\":\"OfferNamedCopy\",\"value\":{\"names\":{\"type\":\"Unchosen\",\"value\":[\"Disenchant\",\"Black Lotus\"]}}} "
   -- CR 104.3e, a bare PlayerRef too. Door to Nothingness writes the targeted
   -- spelling; Final Fortune and the Pacts write this self one.
@@ -2335,8 +2336,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PromoteToCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))))
-      " {\"type\":\"PromoteToCommander\",\"value\":{\"type\":\"InSlot\",\"value\":\"chosen\"}} "
+      (Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) True))
+      " {\"type\":\"PromoteToCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"only\":true}} "
   Spec.it s "ResetCommanderTax" $
     CommonSpec.assertJsonCodec
       s

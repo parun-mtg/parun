@@ -243,7 +243,6 @@
                                           {
                                             "type": "MoveToZone",
                                             "value": {
-                                              "origin": "Battlefield",
                                               "ref": {
                                                 "type": "InSlot",
                                                 "value": "found"
