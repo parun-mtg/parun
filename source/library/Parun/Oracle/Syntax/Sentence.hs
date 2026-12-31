@@ -304,7 +304,7 @@ foregoing g =
   let postponed = Grammar.admitting (const (Foldable.all isLater)) (postponing g)
       skip = Turn.skipping "skip" "your" Reference.you
    in Grammar.mentioning " and you skip " $
-        Grammar.partial (\(es, e) -> Just (es <> [e])) (\es -> case es of [a, b] -> Just ([a], b); _ -> Nothing) (Grammar.both postponed (Grammar.before " and you " skip))
+        Grammar.partial (\(es, e) -> Just (es <> [e])) (\es -> case es of [a, b@(Effect.SkipPhase _)] | isLater a -> Just ([a], b); _ -> Nothing) (Grammar.both postponed (Grammar.before " and you " skip))
 
 -- | "Exile it at end of combat, then return it to the battlefield transformed
 -- under your control": both are done then, by one delayed ability (CR 603.7).
