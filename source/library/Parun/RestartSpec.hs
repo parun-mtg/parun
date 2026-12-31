@@ -10,6 +10,8 @@ module Parun.RestartSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
+import qualified Control.Monad.Trans.Class as Trans
+import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
@@ -27,27 +29,35 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.KindOf as KindOf
 import qualified Parun.Engine.Restart as Restart
+import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure
+import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.PromptKind as PromptKind
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 type Suspended = Program.Program (Asked.Asked GameState.GameState) ((), GameState.GameState)
@@ -137,6 +147,26 @@ playedOn program = case program of
           Just pid | Foldable.notElem kind [PromptKind.ChooseAction, PromptKind.Concede] -> Bifunctor.first ((pid, kind) :) rest
           _ -> rest
 
+-- | The same, a player leaving at the first question `at` admits.
+leavingNext :: (Maybe PlayerId.PlayerId -> PromptKind.PromptKind -> Bool) -> PlayerId.PlayerId -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Program.Program (Asked.Asked GameState.GameState) a)
+leavingNext at pid program = case program of
+  Program.Return _ -> Nothing
+  Program.Then asked again k
+    | at (AskedOf.deciderOf (Asked.prompt asked)) (KindOf.promptKindOf (Asked.prompt asked)) -> fmap (Restart.leaving pid asked) again
+    | otherwise -> leavingNext at pid (k (Scenario.quietAnswer (Asked.prompt asked)))
+
+-- | A whole game with these decks.
+opened :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState)
+opened matchup = State.runStateT (Engine.playFrom matchup) (Setup.gameWith GameSettings.plain (fmap fst matchup))
+
+-- | The game at its next priority.
+nextPriority :: Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Maybe GameState.GameState
+nextPriority program = case program of
+  Program.Return _ -> Nothing
+  Program.Then asked _ k
+    | KindOf.promptKindOf (Asked.prompt asked) == PromptKind.ChooseAction -> Just (Asked.game asked)
+    | otherwise -> nextPriority (k (Scenario.quietAnswer (Asked.prompt asked)))
+
 -- | Alice, first of three, casts Unnerve, each opponent holding three cards to
 -- discard two of; Bob's are chosen already.
 unnerve :: String
@@ -154,6 +184,66 @@ unnerve =
         <> entry "alice" "\"Pass\""
         <> ","
         <> entry "bob" "{\"Answer\":{\"prompt\":\"ChooseDiscard\",\"with\":[\"$bolt\",\"$giant\"]}}"
+        <> "]}"
+
+-- | Alice casts Urza's Guilt: each player draws two cards, then discards three.
+urzasGuilt :: String
+urzasGuilt =
+  let labelled name label = "{\"card\":\"" <> name <> "\",\"label\":\"" <> label <> "\"}"
+      forests n = List.intercalate "," (replicate n "{\"card\":\"Forest\"}")
+      cards = "\"library\":[" <> forests 4 <> "],\"hand\":[" <> forests 3
+   in "{\"description\":\"Urza's Guilt\",\"board\":{\"active\":\"alice\",\"step\":\"PrecombatMain\",\"seats\":["
+        <> "{\"name\":\"alice\",\"battlefield\":["
+        <> List.intercalate "," [labelled "Island" "i1", labelled "Island" "i2", labelled "Swamp" "s1", labelled "Swamp" "s2"]
+        <> "],"
+        <> cards
+        <> ","
+        <> labelled "Urza's Guilt" "guilt"
+        <> "]},{\"name\":\"bob\","
+        <> cards
+        <> "]},{\"name\":\"carol\","
+        <> cards
+        <> "]}]},\"timeline\":["
+        <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$guilt\",\"mana\":[\"$i1\",\"$i2\",\"$s1\",\"$s2\"]}}}]}"
+
+-- | Alice casts Ravenous Chupacabra, Bob with two creatures its ability may
+-- target.
+chupacabra :: String
+chupacabra =
+  let card name = "{\"card\":\"" <> name <> "\"}"
+      labelled name label = "{\"card\":\"" <> name <> "\",\"label\":\"" <> label <> "\"}"
+   in "{\"description\":\"Ravenous Chupacabra\",\"board\":{\"active\":\"alice\",\"step\":\"PrecombatMain\",\"seats\":["
+        <> "{\"name\":\"alice\",\"battlefield\":["
+        <> List.intercalate "," (fmap (labelled "Swamp") ["s1", "s2", "s3", "s4"])
+        <> "],\"hand\":["
+        <> labelled "Ravenous Chupacabra" "chupacabra"
+        <> "]},{\"name\":\"bob\",\"battlefield\":["
+        <> card "Goblin Piker"
+        <> ","
+        <> card "Hill Giant"
+        <> "]},{\"name\":\"carol\"}]},\"timeline\":["
+        <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$chupacabra\",\"mana\":[\"$s1\",\"$s2\",\"$s3\",\"$s4\"]}}}]}"
+
+-- | Alice's Voice of All, cast through Vedalken Orrery over Bob's Shock, waits
+-- on the color she chooses as it enters.
+voice :: String
+voice =
+  let card name = "{\"card\":\"" <> name <> "\"}"
+      labelled name label = "{\"card\":\"" <> name <> "\",\"label\":\"" <> label <> "\"}"
+      entry who what = "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"" <> who <> "\",\"do\":" <> what <> "}"
+   in "{\"description\":\"Voice of All\",\"board\":{\"active\":\"bob\",\"step\":\"PrecombatMain\",\"seats\":["
+        <> "{\"name\":\"alice\",\"battlefield\":["
+        <> List.intercalate "," (card "Vedalken Orrery" : fmap (labelled "Plains") ["p1", "p2", "p3", "p4"])
+        <> "],\"hand\":["
+        <> labelled "Voice of All" "voice"
+        <> "]},{\"name\":\"bob\",\"battlefield\":["
+        <> labelled "Mountain" "m"
+        <> "],\"hand\":["
+        <> labelled "Shock" "shock"
+        <> "]},{\"name\":\"carol\"}]},\"timeline\":["
+        <> entry "bob" "{\"Cast\":{\"object\":\"$shock\",\"targets\":[\"$carol\"],\"mana\":[\"$m\"]}}"
+        <> ","
+        <> entry "alice" "{\"Cast\":{\"object\":\"$voice\",\"mana\":[\"$p1\",\"$p2\",\"$p3\",\"$p4\"]}}"
         <> "]}"
 
 spec :: forall m n. (Stack.HasCallStack, MonadIO.MonadIO m, Monad n) => DataRoot.DataRoot -> Spec.Spec m n -> Registry.Registry m -> n ()
@@ -206,6 +296,69 @@ spec dataRoot s registry = Spec.describe s "Restart" $ do
   Spec.it s "CR 800.4d a player leaving as they pick a room brings no dungeon in" $ do
     (_, gs) <- shipped "initiative/cr-727-2-the-holder-s-own-upkeep-ventures-her-again-and-an-opponent-s-upkeep-does-not" >>= leavingAt (asked S.alice PromptKind.ChooseRoom) S.alice
     Spec.assertEqWith s "nothing of hers is left" (Map.keys (Map.filter ((== S.alice) . Object.owner) (GameState.objects gs))) []
+
+  Spec.it s "CR 104.2a a player leaving who leaves one other there ends the game, that one asked nothing more" $ do
+    (scenario, board) <- casting
+    -- Alice's Unnerve goes on resolving once she has left (CR 608.2m).
+    let gone = suspendedAt (discards S.bob) scenario board >>= \suspended -> leavingNext (discards S.bob) S.bob (suspended S.alice)
+    (after', gs) <- maybe (Spec.assertFailure s "setup: Bob is asked again") (pure . playedOn) gone
+    Spec.assertEqWith s "Carol wins" (GameState.result gs) (Just (Result.Won (pure S.carol)))
+    Spec.assertEqWith s "asked nothing" after' []
+
+  Spec.it s "CR 800.4a / 117.4 a player leaving as their own spell resolves takes it off the stack, the spell under it waiting on priority" $ do
+    (scenario, board) <- staged (Encoding.encodeUtf8 (Text.pack voice))
+    suspended <- maybe (Spec.assertFailure s "setup: Alice is asked a color") pure (suspendedAt (asked S.alice PromptKind.ChooseColor) scenario board)
+    Spec.assertEqWith s "Shock on the stack yet" (fmap (Foldable.length . TurnRegisters.stack . GameState.turn) (nextPriority (suspended S.alice))) (Just 1)
+
+  Spec.it s "CR 103.1 / 800.4k a starting player leaving before the first turn begins none, the next player's the first" $ do
+    printings <- traverse (S.printingOf s registry) ["Grizzly Bears", "Forest"]
+    let deck = Deck.fromCards (Map.fromList (fmap (\printing -> (printing, 5)) printings))
+        matchup = fmap (\pid -> (pid, deck)) (S.alice NonEmpty.:| [S.bob, S.carol])
+        begun = leavingNext (asked S.alice PromptKind.DeclareMulligan) S.alice (opened matchup) >>= nextPriority
+    Spec.assertEqWith s "Alice has left" (begun >>= statusOf S.alice) conceded
+    Spec.assertEqWith s "Bob's turn" (fmap (TurnRegisters.activePlayer . GameState.turn) begun) (Just S.bob)
+
+  Spec.it s "CR 104.3a / 702.106a a player leaving as they name a card for a hidden agenda brings no deck to the game" $ do
+    forest <- S.printingOf s registry "Forest"
+    favor <- S.printingOf s registry "Brago's Favor"
+    let deck = Deck.fromCards (Map.singleton forest 10)
+        matchup = (S.alice, deck) NonEmpty.:| [(S.bob, deck {Deck.conspiracies = Map.singleton favor 1}), (S.carol, deck)]
+        begun = leavingNext (asked S.bob PromptKind.ChooseCardName) S.bob (opened matchup) >>= nextPriority
+    Spec.assertEqWith s "the game begins without him" (begun >>= statusOf S.bob) conceded
+    Spec.assertEqWith s "nor anything of his" (fmap (Map.keys . Map.filter ((== S.bob) . Object.owner) . GameState.objects) begun) (Just [])
+
+  Spec.it s "CR 104.3a / 603.3d a player leaving as another targets an ability that triggered leaves what resolved before it so" $ do
+    (scenario, board) <- staged (Encoding.encodeUtf8 (Text.pack chupacabra))
+    suspended <- maybe (Spec.assertFailure s "setup: Alice is asked a target") pure (suspendedAt (asked S.alice PromptKind.ChooseTargets) scenario board)
+    case suspended S.carol of
+      Program.Then prompted _ _ -> do
+        Spec.assertEqWith s "Alice is asked next, no priority between" (AskedOf.deciderOf (Asked.prompt prompted), KindOf.promptKindOf (Asked.prompt prompted)) (Just S.alice, PromptKind.ChooseTargets)
+        Spec.assertEqWith s "her creature on the battlefield" (named Zone.Battlefield S.alice (Asked.game prompted)) (["Ravenous Chupacabra"] <> replicate 4 "Swamp")
+      Program.Return _ -> Spec.assertFailure s "the step is over"
+
+  Spec.it s "CR 104.3a / 608.2c a player leaving at a later instruction of a sentence took the earlier part in it they had" $ do
+    (after', gs) <- staged (Encoding.encodeUtf8 (Text.pack urzasGuilt)) >>= leavingAt (discards S.alice) S.carol
+    let drew = do
+          GameEvent.Drew x <- S.eventsOf gs
+          pure (Drew.player x)
+    Spec.assertEqWith s "each has drawn two" (List.sort drew) [S.alice, S.alice, S.bob, S.bob, S.carol, S.carol]
+    Spec.assertEqWith s "the others are asked their discards" after' [(S.alice, PromptKind.ChooseDiscard), (S.bob, PromptKind.ChooseDiscard)]
+
+  Spec.it s "CR 104.3a a player leaving at the position a game is played on from leaves it, the rest played on" $ do
+    (scenario, _) <- shipped "send-in-the-pest-makes-each-opponent-discard-and-makes-a-lifegain-pest"
+    let onward :: Answerer.Answerer (Asked.Asked GameState.GameState) (Except.ExceptT PlayerId.PlayerId m)
+        onward = Answerer.MkAnswerer $ \prompted ->
+          if AskedOf.deciderOf (Asked.prompt prompted) == Just S.bob
+            then Except.throwE S.bob
+            else pure (Scenario.quietAnswer (Asked.prompt prompted))
+    -- Bob's discard is the timeline's third entry.
+    ended <- Except.runExceptT (Scenario.branch Except.catchE (Registry.hoist Trans.lift registry) 2 (const True) onward scenario)
+    case ended of
+      Right (Right gs) -> do
+        Spec.assertEqWith s "Bob has left" (statusOf S.bob gs) conceded
+        Spec.assertEqWith s "Carol has discarded" (named Zone.Graveyard S.carol gs) ["Shock"]
+      Right (Left failure) -> Spec.assertFailure s (S.renderFailure failure)
+      Left _ -> Spec.assertFailure s "left again"
 
   Spec.it s "CR 104.3a / 800.4 every question a player answers can have any player leave at it, who is asked nothing after" . Foldable.for_ sampled $ \name -> do
     found <- uncurry leavings <$> shipped name

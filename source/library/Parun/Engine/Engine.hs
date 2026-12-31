@@ -520,7 +520,7 @@ skipsDraw gs =
       [] -> False
 
 runTurnBasedActions :: Phase.Phase -> Game.Type.Game ()
-runTurnBasedActions phase = Restart.whole $ do
+runTurnBasedActions phase = do
   active <- State.gets (TurnRegisters.activePlayer . GameState.turn)
   -- CR 800.4j: a turn whose player has left continues without an active player,
   -- so the turn-based actions the rules assign to THE ACTIVE PLAYER (CR 703.4c,

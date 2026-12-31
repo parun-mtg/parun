@@ -408,7 +408,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     now <- seatedNow
                     Monad.unless (Set.member seat (Seating.here now)) (Exception.Extra.throw Unseated.MkUnseated)
                     pure left
-               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (concedeAt request)) request
+               in timed seat (Exception.handle (\Unseated.MkUnseated -> pure Nothing) . exchange catalog page seatRef leaving' (Monad.void . concedeAt request)) request
             -- The page stays live while another browser's seat decides,
             -- and while the engine works; a guest conceding at its own
             -- question leaves at once.
@@ -589,10 +589,9 @@ keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatR
 -- person plays (Web.Question.handsOver). A card tapped shows its text through
 -- `catalog`, and the home screen is through `leave`, given the board the
 -- question shows. Each tap made while the board was only watched is handled as
--- then (heedTaps). A concession that leaves at once where it can
--- (Web.Question.MkConceded) goes to `concede`, and answers nothing where it
--- did, else passes.
-exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
+-- then (heedTaps). A concession (Web.Question.MkConceded) goes to `concede`,
+-- the question left unanswered.
+exchange :: (Stack.HasCallStack) => Catalog.Catalog InvalidCorpus.InvalidCorpus -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> Protocol.Exchange IO
 exchange catalog page seatRef leave concede request =
   let -- The taps made while the seat watched, handled as then (Seat.heed).
       heedWatched = Browser.flush page >>= heedTaps catalog page seatRef leave concede
@@ -683,7 +682,9 @@ exchange catalog page seatRef leave concede request =
                 | Maybe.isNothing auto = Map.delete seat
                 | kind == Text.pack "ChooseManaSource" = Map.insert seat request
                 | otherwise = id
-          IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state)}
+          -- Asked anything, the seat is still in this game: one it conceded was
+          -- a subgame (CR 730.1a).
+          IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state), Seat.conceding = Set.delete seat (Seat.conceding state)}
           let -- The board as it stands, while the seat is not asked: redrawn only
               -- when what it shows changed, not at every pass of priority, and
               -- only while the screen faces the seat, or one the same person plays,
@@ -700,8 +701,7 @@ exchange catalog page seatRef leave concede request =
                     IORef.writeIORef seatRef now {Seat.watched = Just seen}
                     Browser.display page (fmap Screen.MkQuestion board)
                 pure (Just reply)
-              conceded = if Set.member seat (Seat.conceding state) && kind == Text.pack "Concede" then Just (R.Text (Text.pack "Concedes")) else Nothing
-          case (Monad.mplus conceded (Web.Question.automatic (Seat.level state) request), auto, skipped) of
+          case (Web.Question.automatic (Seat.level state) request, auto, skipped) of
             (Just reply, _, _) -> watch reply
             (_, Just reply, _) -> watch reply
             (_, _, Just reply) -> watch reply
@@ -731,7 +731,7 @@ exchange catalog page seatRef leave concede request =
 askingPrinted :: Browser.Page Screen.Event -> (Web.Question.Event -> Screen.Event) -> [Web.Question.Event] -> IO ()
 askingPrinted page wrapped events = Monad.when (Foldable.any Web.Question.showsPrinted events) (Browser.askPrinted page (wrapped Web.Question.MkPrintedTexts))
 
--- | Seat `seat` conceding at once where it can (Web.Question.MkConceded),
+-- | Seat `seat` conceding (Web.Question.MkConceded),
 -- kept among those that conceded, then given to `concede`.
 concedeAtOnce :: IORef.IORef Seat.Seat -> (PlayerId.PlayerId -> IO a) -> PlayerId.PlayerId -> IO a
 concedeAtOnce seatRef concede seat = do

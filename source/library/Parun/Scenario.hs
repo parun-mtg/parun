@@ -544,8 +544,9 @@ branch catchLeaving registry at halting onward scenario =
           MkScripted _ -> pure False
           MkOnward -> pure (halting gs)
       -- A seat leaving in the timeline leaves there (`leaving`); one leaving
-      -- in the play from it is asked its concession question again at a
-      -- priority (Parun.Play.Command.rewinding).
+      -- in the play from it, which alone waits on anyone, is asked its
+      -- concession question again at a priority
+      -- (Parun.Play.Command.rewinding).
       folded :: Driver.Fold (State.StateT Branching (Except.ExceptT (Either (PlayerId.PlayerId, Rehearsal) Failure.ScenarioFailure) m))
       folded =
         Program.foldProgramResuming
@@ -553,7 +554,7 @@ branch catchLeaving registry at halting onward scenario =
           (\who asked again -> pure (Restart.leaving (either id id who) asked again))
           ( \act left -> State.StateT $ \before ->
               Except.catchE
-                (Except.ExceptT (catchLeaving (Except.runExceptT (State.runStateT act before)) (\pid -> Except.runExceptT (State.runStateT (left (Right pid)) before))))
+                (Except.ExceptT (catchLeaving (Except.runExceptT (State.runStateT act before)) (\pid -> Except.runExceptT (State.runStateT (left (Right pid)) MkOnward))))
                 (either (\(pid, past) -> State.runStateT (left (Left pid)) (MkScripted past)) (Except.throwE . Right))
           )
           (\_ -> Trans.lift (Except.throwE (Right strayLeaving)))
