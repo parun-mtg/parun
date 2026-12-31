@@ -9,6 +9,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- stack: a triggered ability placed, or a copy of an ability.
 data AbilityPutOntoStack = MkAbilityPutOntoStack
   { controller :: PlayerId.PlayerId,
-    ability :: ObjectId.ObjectId
+    ability :: ObjectId.ObjectId,
+    -- | Whether it is a triggered ability only its audience is shown (TriggeredAbilitySource.audience).
+    concealed :: Bool
   }
   deriving (Eq, Ord, Show)

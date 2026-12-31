@@ -491,7 +491,7 @@ aimedAt view = Set.fromList (foldMap (Maybe.mapMaybe Recipient.objectOf . Object
 claimedBy :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
 claimedBy view = Set.fromList $ do
   top <- Maybe.maybeToList (Maybe.listToMaybe (PlayerView.stack view))
-  AbilityView.MkAbilityView (Just source) (StackedAbility.Activated ability) <- Maybe.maybeToList (ObjectView.ability top)
+  AbilityView.MkAbilityView (Just source) _ (Just (StackedAbility.Activated ability)) <- Maybe.maybeToList (ObjectView.ability top)
   Monad.guard (Foldable.elem CostComponent.TapThis (Cost.components (ActivatedAbility.cost ability)))
   pure source
 

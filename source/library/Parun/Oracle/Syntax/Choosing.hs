@@ -6,16 +6,24 @@ module Parun.Oracle.Syntax.Choosing where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
+import qualified Parun.Oracle.Syntax.Conjuring as Conjuring
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -23,23 +31,30 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -158,3 +173,21 @@ mana =
       one = Grammar.exactly "one mana of that color" (Quantity.Literal 1) :: Grammar Quantity.Quantity
    in Grammar.before "choose a color. add " $
         Grammar.embed add (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing) (Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount])
+
+-- | "Choose land or nonland. Seek a permanent card of the chosen kind": sought
+-- according to which was chosen (CR 608.2d).
+kindly :: Grammar [Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+kindly =
+  let words_ = fmap Text.pack ("land" :| ["nonland"])
+      land = Filter.HasCardType CardType.Land
+      of_ each e = case e of
+        Effect.MoveToZone m | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts (RandomCard.filter c)) <> [each])}})
+        _ -> Nothing
+      make e = do
+        sought <- traverse (\(n, each) -> fmap (\x -> (Sentence.clause Optionality.Mandatory Nothing [x]) {Clause.condition = Just (Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly n)}) (of_ each e)) [(1, land), (2, Filter.Not land)]
+        Just (Sentence.clause Optionality.Mandatory Nothing [choosing (ChosenQuality.Word words_)] : sought)
+      match cs = case fmap Sentence.effects cs of
+        [_, [Effect.MoveToZone m], _] | ObjectRef.RandomCard c <- MoveToZone.ref m -> Just (Effect.MoveToZone m {MoveToZone.ref = ObjectRef.RandomCard c {RandomCard.filter = Noun.conjunction (List.delete land (Noun.conjuncts (RandomCard.filter c)))}})
+        _ -> Nothing
+   in Grammar.partial make (\cs -> Monad.mfilter ((== Just cs) . make) (match cs)) . Grammar.before "choose land or nonland. " $
+        Grammar.after (Conjuring.seeks (\base _ -> base <> " ") Reference.you) " of the chosen kind"

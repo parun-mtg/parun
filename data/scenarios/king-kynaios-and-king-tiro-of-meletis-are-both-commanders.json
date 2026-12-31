@@ -1,0 +1,50 @@
+{
+  "description": "CR 101.1, 903.3: King Kynaios and King Tiro of Meletis each allow the other beside them, so both are designated",
+  "final": [
+    {
+      "Count": {
+        "card": "King Kynaios of Meletis",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "King Tiro of Meletis",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "King Kynaios of Meletis",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "King Kynaios of Meletis",
+        "King Tiro of Meletis"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "King Kynaios of Meletis"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

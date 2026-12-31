@@ -240,6 +240,7 @@ codec =
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRollsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.PlanarDieRolls) (\x -> case x of Quantity.Tallied TurnTally.PlanarDieRolls y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
+      Arm.payload "LifeGainsThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.LifeGains) (\x -> case x of Quantity.Tallied TurnTally.LifeGains y -> Just y; _ -> Nothing),
       Arm.payload "CountersLostThisTurn" countersLostCodec (\(kind, ref) -> Quantity.Tallied (TurnTally.CountersLost kind) ref) (\x -> case x of Quantity.Tallied (TurnTally.CountersLost kind) ref -> Just (kind, ref); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
       -- DilemmasFacedThisTurn's reason above. What is SUMMED is the amounts and
@@ -488,6 +489,7 @@ tagOf x = case x of
   Quantity.Tallied TurnTally.PlanarDieRolls _ -> "PlanarDieRollsThisTurn"
   Quantity.Tallied TurnTally.LandsPlayed {} _ -> "LandsPlayedThisTurn"
   Quantity.Tallied TurnTally.CountersLost {} _ -> "CountersLostThisTurn"
+  Quantity.Tallied TurnTally.LifeGains _ -> "LifeGainsThisTurn"
   Quantity.LifeChanged {} -> "LifeChanged"
   Quantity.PlayersDealtDamage {} -> "PlayersDealtDamage"
   Quantity.DamageDealtToPlayersThisTurn {} -> "DamageDealtToPlayersThisTurn"

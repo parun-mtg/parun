@@ -43,18 +43,21 @@
                           },
                           "slot": "chosen"
                         }
-                      },
-                      {
-                        "type": "PreventAllDamage",
-                        "value": {
-                          "direction": "DealtBy",
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "kind": "Combat",
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
                               "type": "And",
                               "value": [
                                 {
@@ -76,7 +79,37 @@
                                   }
                                 }
                               ]
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
                             }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "PreventAllDamage",
+                        "value": {
+                          "direction": "DealtBy",
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "kind": "Combat",
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
                           }
                         }
                       }

@@ -30,4 +30,6 @@ data TurnTally
     LandsPlayed (Set.Set Zone.Zone)
   | -- | CR 107.14 / 122.1: counters of this kind paid or otherwise lost.
     CountersLost PlayerCounterKind.PlayerCounterKind
+  | -- | CR 119.3 / 119.9: times life was gained, each gaining event once, however much it gained.
+    LifeGains
   deriving (Eq, Ord, Show)

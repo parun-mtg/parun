@@ -62,61 +62,63 @@
                     {
                       "type": "Not",
                       "value": {
-                        "type": "Shares",
-                        "value": {
-                          "anchor": {
-                            "type": "AnyPermanent",
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "Shares",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
+                              "anchor": {
+                                "type": "AnyPermanent",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HeldBy",
+                                      "value": {
+                                        "holder": "Controller",
+                                        "relation": "You"
+                                      }
+                                    }
+                                  ]
                                 }
-                              ]
+                              },
+                              "trait": {
+                                "type": "CreatureType"
+                              }
                             }
                           },
-                          "trait": {
-                            "type": "CreatureType"
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "Shares",
-                        "value": {
-                          "anchor": {
-                            "type": "AnyGraveyardCard",
+                          {
+                            "type": "Shares",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Owner",
-                                    "relation": "You"
-                                  }
+                              "anchor": {
+                                "type": "AnyGraveyardCard",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HeldBy",
+                                      "value": {
+                                        "holder": "Owner",
+                                        "relation": "You"
+                                      }
+                                    }
+                                  ]
                                 }
-                              ]
+                              },
+                              "trait": {
+                                "type": "CreatureType"
+                              }
                             }
-                          },
-                          "trait": {
-                            "type": "CreatureType"
                           }
-                        }
+                        ]
                       }
                     }
                   ]

@@ -138,6 +138,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -1312,6 +1313,12 @@ admitsUnder subject cost pid gs =
         PaymentSubject.Activating {} -> Projection.viewOfAbilitySource oid board
         _ -> Projection.viewOfObject oid board
       asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, viewOf oid)) paidFor
+      -- CR 601.2h before CR 601.2i: the spell being paid for is not yet among
+      -- the turn's casts.
+      ordinal = 1 + Natural.length (filter ((== pid) . SpellWasCast.player) (Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs))))
+      nth restriction = case subject of
+        PaymentSubject.Casting _ _ -> Foldable.all (== ordinal) (ManaRestriction.nthCast restriction)
+        _ -> True
       symbols = ManaCost.unwrap cost <> ManaCost.unwrap (ManaNarrowing.announcedCost (narrowingOf subject))
       contains kind = Foldable.any (ManaSymbolText.isOfKind kind) symbols
    in \unit ->
@@ -1321,7 +1328,7 @@ admitsUnder subject cost pid gs =
                       Nothing -> False
                       Just (half, context, view) -> case half restriction of
                         Nothing -> False
-                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted
+                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted && nth restriction
                in -- A prohibition (Hydraulic Helper) admits exactly the payments a
                   -- permission would refuse, ForNeither among them.
                   if ManaRestriction.prohibits restriction then not named else named
