@@ -132,6 +132,8 @@ data Ability
     Spell (Modal.Modal Card.Card Effect.Ability)
   | -- | The same of a spell each of whose modes has a cost of its own (CR 700.2h).
     Priced [Cost.Type.Cost Keyword.Keyword] (Modal.Modal Card.Card Effect.Ability)
+  | -- | The same where an opponent chooses the mode (CR 700.2e).
+    Conceded (Modal.Modal Card.Card Effect.Ability)
   | -- | CR 113.3b.
     Activated (ActivatedAbility.ActivatedAbility Card.Card Effect.Ability)
   | -- | CR 113.3c.
@@ -361,6 +363,7 @@ unqualified =
       -- "At end of combat, ..." on a permanent is a trigger of its own, not a
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) (Overload.overloading Effect.modal)),
+      Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
 
@@ -392,12 +395,14 @@ building =
           extra
         ]
 
--- | What a face's spell does, with the costs of its modes where each has one.
+-- | What a face's spell does, with the costs of its modes where each has one, or
+-- that an opponent chooses among them.
 spelling :: Face.Face Card.Card -> Ability
 spelling f =
   let costs = Face.modeCosts f
       every = fmap ModeIndex.MkModeIndex (List.genericTake (Foldable.length (Modal.modes (Face.spell f))) [0 ..])
-   in if Map.null costs || Map.keys costs /= every then Spell (Face.spell f) else Priced (Map.elems costs) (Face.spell f)
+      whole = if Face.modeChooser f == PlayerRelation.Opponent then Conceded (Face.spell f) else Spell (Face.spell f)
+   in if Map.null costs || Map.keys costs /= every then whole else Priced (Map.elems costs) (Face.spell f)
 
 -- | "If ~ is in your opening hand, you may begin the game with it on the
 -- battlefield" (CR 103.6a), and "you may reveal ~ from your opening hand. If you
