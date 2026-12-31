@@ -3191,6 +3191,7 @@ modificationReadsCards modification =
           KeywordHolders.InZone zone -> zone /= Zone.Battlefield
           -- CR 608.2i: a card that has left exile still counts.
           KeywordHolders.EverExiledWithSource -> False
+          KeywordHolders.Bound -> False
           -- Never written after the draft (CR 905.1d).
           KeywordHolders.RemovedFromDraft _ -> False
         Modification.GainCardAbilities lent -> case CardAbilities.from lent of
@@ -6935,6 +6936,8 @@ combatDamageObligation option oid gs = Map.lookup option (PC.combatDamageOptions
 keywordHolders :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 keywordHolders from src gs = case from of
   KeywordHolders.RemovedFromDraft _ -> []
+  -- A resolving grant's, which Resolve.Common's expandGrant reads.
+  KeywordHolders.Bound -> []
   KeywordHolders.EverExiledWithSource -> Set.toAscList (Game.everExiled Nothing (Game.acquisitionOf src gs) ExiledPile.OwnAbilities src gs)
   KeywordHolders.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
   KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
@@ -6951,6 +6954,7 @@ notedKeywords from src gs = case from of
           _ -> Set.empty
      in foldMap (foldMap ofNote) notes
   KeywordHolders.EverExiledWithSource -> Set.empty
+  KeywordHolders.Bound -> Set.empty
   KeywordHolders.InZone _ -> Set.empty
 
 -- Where a static lend of `src`'s walks for its lenders, and the objects there,

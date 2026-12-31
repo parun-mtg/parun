@@ -2556,6 +2556,15 @@ tapsCounted counts power toughness =
 tapCountsOn :: (Filter.Filter Keyword.Keyword -> Bool) -> TapKeyword.TapKeyword -> Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
 tapCountsOn paying keyword counts = fmap snd (filter (\(permanent, _) -> paying permanent) (Map.findWithDefault [] keyword counts))
 
+-- CR 702.122a / 702.171a / 702.184a: which keyword whose cost taps creatures
+-- this is.
+tapKeywordOf :: Keyword.Keyword -> Maybe TapKeyword.TapKeyword
+tapKeywordOf keyword = case keyword of
+  Keyword.Crew _ -> Just TapKeyword.Crew
+  Keyword.Saddle _ -> Just TapKeyword.Saddle
+  Keyword.Station -> Just TapKeyword.Station
+  _ -> Nothing
+
 -- CR 702.184a's whole ability.
 --
 -- THE COST is CostComponent.TapPermanents, which binds Binding.tappedPermanent

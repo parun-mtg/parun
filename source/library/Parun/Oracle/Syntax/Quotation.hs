@@ -244,6 +244,8 @@ quotable costed payload =
           Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) Syntax.Keyword.quotedTogether,
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
+          -- CR 702.177a, CR 702.142a.
+          Grammar.choice (fmap (\(word, k) -> gaining (\x -> GrantedAbility.Activated x {ActivatedAbility.keyword = Just k}) (\a -> case a of GrantedAbility.Activated x | ActivatedAbility.keyword x == Just k -> Just x {ActivatedAbility.keyword = Nothing}; _ -> Nothing) (Grammar.before (word <> " \8212 ") (activated costed))) [("Exhaust", Keyword.Exhaust), ("Boast", Keyword.Boast)]),
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
           gaining (GrantedAbility.Static . Becoming.measuring) (\a -> case a of GrantedAbility.Static x -> Becoming.measured x; _ -> Nothing) (sentence Static.characteristic),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),

@@ -1832,14 +1832,19 @@ conjureCardsChildren c cards = case cards of
   ConjureCards.Reference from -> fmap ConjureCards.Reference (fromReferenceChildren c from)
 
 -- | Where a conjure puts its card: the host it enters attached to (CR 303.4i),
--- by the slot visit.
+-- by the slot visit, and the counters it enters with (CR 122.6a).
 conjureDestinationChildren :: (Applicative f) => EffectChildren card ability f -> ConjureDestination.ConjureDestination -> f ConjureDestination.ConjureDestination
 conjureDestinationChildren c destination = case destination of
   ConjureDestination.Hand -> pure destination
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
   ConjureDestination.Exile _ -> pure destination
-  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
+  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
+    ConjureDestination.Battlefield
+      <$> ( ConjureEntry.MkConjureEntry tapped attacking
+              <$> traverse (onSlot c) host
+              <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
+          )
 
 -- | A copy's original: the object it is read off, a name, a card the effect
 -- defines, or a reference pick (CR 707.2).
@@ -2153,7 +2158,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> fmap TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger <$> actingChildren c exploiter <*> triggerFilter c exploited)
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c (HistoryRead.PairedActs PairedAction.Crew) frequency)
-    CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger family crewer) -> fmap (TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.MkCrewerTrigger family) (actingChildren c crewer)
+    CrewRole.Crewer (CrewerTrigger.MkCrewerTrigger paid crewer crewed) -> TriggerCondition.Crews . CrewRole.Crewer <$> (CrewerTrigger.MkCrewerTrigger paid <$> actingChildren c crewer <*> triggerFilter c crewed)
     CrewRole.Enlister enlisted -> fmap (TriggerCondition.Crews . CrewRole.Enlister) (triggerFilter c enlisted)
   TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
   TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch watched relation) -> fmap (\renamed -> TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch renamed relation)) $ case watched of

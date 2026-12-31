@@ -203,6 +203,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -4067,6 +4068,12 @@ conjureCardsRefFilters cards = case cards of
   ConjureCards.Duplicate ref -> objectRefFilters ref
   ConjureCards.Reference {} -> []
 
+-- The Filters in the counters a conjured card enters with (CR 122.6a).
+conjureEntryFilters :: ConjureDestination.ConjureDestination -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+conjureEntryFilters destination = case destination of
+  ConjureDestination.Battlefield entry -> Foldable.concatMap counterKindFilters (Map.keys (ConjureEntry.counters entry)) <> Foldable.concatMap quantityFilters (Map.elems (ConjureEntry.counters entry))
+  _ -> []
+
 -- A conjure reference pick's own Filters, Unframed:
 -- Parun.Engine.Projection.View.referenceAdmits reads the filter in a context
 -- carrying the bound alone, and the bound is a Quantity like any other.
@@ -4610,7 +4617,7 @@ triggerConditionFilters triggerCondition =
         -- creature, card text like Exploits' two.
         TriggerCondition.Crews role -> case role of
           CrewRole.Vehicle _ -> []
-          CrewRole.Crewer t -> actingFilters (CrewerTrigger.crewer t)
+          CrewRole.Crewer t -> actingFilters (CrewerTrigger.crewer t) <> unframed [CrewerTrigger.crewed t]
           CrewRole.Enlister enlisted -> unframed [enlisted]
         -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
         -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
@@ -6085,7 +6092,7 @@ effectFilters effect = case effect of
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
-  Effect.Conjure x -> foldMap (\(ConjurePart.MkConjurePart quantity cards) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)) (Conjure.parts x)
+  Effect.Conjure x -> foldMap (\(ConjurePart.MkConjurePart quantity cards) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)) (Conjure.parts x) <> frame Unframed (conjureEntryFilters (Conjure.destination x))
   -- An EachMatching ref's Filter is card text like RequireBlock's below, and the
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
@@ -6777,7 +6784,9 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 investigateMisflagged :: (Surveyable a) => a -> Bool
 investigateMisflagged card =
   let face = ownFace card
-      paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
+      -- Val, Marooned Surveyor's event, which names investigating among others and
+      -- tells no one to.
+      paragraphs = Text.lines (Text.replace (Text.pack "Whenever you discover, investigate,") Text.empty (maybe Text.empty Normalise.withoutReminders (Face.oracleText face)))
       says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
       -- "I, III -- ..." is two abilities, and a line no chapter symbol heads is one.
       abilities line =

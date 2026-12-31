@@ -33,6 +33,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
@@ -61,6 +62,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaCost as ManaCost
@@ -155,6 +157,22 @@ change quotation mood =
         Effect.BindObjects _ : _ -> s {Scope.filled = Set.insert slot (Scope.filled s)}
         _ -> s
    in Grammar.mentioning " perpetually " . Reference.noting picking . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : whichever (said Oracle.Filter.Singular) : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+
+-- | "~ perpetually gains flying if that creature has flying. The same is true for
+-- first strike and haste" (CR 702.1c), of an object named before.
+sharing :: Grammar [Effect]
+sharing =
+  let gained slot k = Modification.GainKeywordsAmong k KeywordHolders.Bound (Filter.IsBound slot)
+      make ((r, k), ((slot, l), ks)) = Monad.guard (k == l) *> Just (fmap (modify r . gained slot) (k : ks))
+      match es = do
+        each <- traverse (\e -> case e of Effect.ModifyTarget m | Modification.GainKeywordsAmong k KeywordHolders.Bound (Filter.IsBound slot) <- ModifyTarget.modification m -> Just (ModifyTarget.ref m, slot, k); _ -> Nothing) es
+        case each of
+          (r, slot, k) : rest@(_ : _) -> Monad.mfilter ((== Just es) . make) (Just ((r, k), ((slot, k), fmap (\(_, _, x) -> x) rest)))
+          _ -> Nothing
+   in Grammar.mentioning ". the same is true for " . Reference.forgetting . Grammar.partial make match $
+        Grammar.both
+          (Grammar.both (Grammar.after (Reference.subject Oracle.Filter.Singular) " perpetually gains ") (Grammar.after Static.designated " if "))
+          (Grammar.both (Grammar.both (Grammar.after Reference.that " has ") Static.designated) (Grammar.before ". The same is true for " (Grammar.listed "and" Static.designated)))
 
 -- | "If it's a creature card, it perpetually gets +1/+1", of a card put into a
 -- hand, where no later instruction finds it to ask about (CR 400.7j): the change

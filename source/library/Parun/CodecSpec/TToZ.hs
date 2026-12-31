@@ -15,6 +15,7 @@ import qualified Parun.Codec.TapKeywordSpec
 import qualified Parun.Codec.TapPermanentsSpec
 import qualified Parun.Codec.TapSpec
 import qualified Parun.Codec.TapStateSpec
+import qualified Parun.Codec.TappedForKeywordSpec
 import qualified Parun.Codec.TappedForManaSpec
 import qualified Parun.Codec.TappedForManaTriggerSpec
 import qualified Parun.Codec.TappedIsSpec
@@ -132,6 +133,7 @@ spec s = do
   Parun.Codec.TapForManaSpec.spec s
   Parun.Codec.TapForTotalPowerSpec.spec s
   Parun.Codec.TappedForManaSpec.spec s
+  Parun.Codec.TappedForKeywordSpec.spec s
   Parun.Codec.TappedToPaySpec.spec s
   Parun.Codec.TappedIsSpec.spec s
   Parun.Codec.TapPermanentsSpec.spec s

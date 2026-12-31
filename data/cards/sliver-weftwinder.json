@@ -1,0 +1,304 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Warp",
+          "value": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 3
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Sliver Weftwinder",
+      "oracleText": "Sliver cards in your hand have warp {3}.\nSliver creatures you control have \"When this creature enters, conjure a random card from the Slivers Spellbook into the top five cards of your library at random, then draw a card.\"\nWarp {3}",
+      "power": {
+        "type": "Literal",
+        "value": 7
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingOffBattlefield",
+            "value": {
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasSubtype",
+                    "value": "Sliver"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Hand"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Owner",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Warp",
+                "value": {
+                  "mana": [
+                    {
+                      "type": "Generic",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Sliver"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Triggered",
+                "value": {
+                  "condition": {
+                    "type": "Enters",
+                    "value": {}
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "Conjure",
+                                "value": {
+                                  "cards": {
+                                    "type": "Reference",
+                                    "value": {
+                                      "filter": {
+                                        "type": "Or",
+                                        "value": [
+                                          {
+                                            "type": "HasName",
+                                            "value": "Belligerent Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Bladeback Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Blur Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Bonescythe Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Cleaving Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Cloudshredder Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Diffusion Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Dregscape Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Enduring Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "First Sliver's Chosen"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Hollowhead Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Lancer Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Lavabelly Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Leeching Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Manaweft Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Predatory Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Scuttling Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Sentinel Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Sliver Hivelord"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Spiteful Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Steelform Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Striking Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "Tempered Sliver"
+                                          },
+                                          {
+                                            "type": "HasName",
+                                            "value": "The First Sliver"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "destination": {
+                                    "type": "Library",
+                                    "value": {
+                                      "type": "AtRandomInTop",
+                                      "value": 5
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "Draw",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "quantity": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 7
+      },
+      "typeLine": {
+        "subtypes": [
+          "Sliver"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

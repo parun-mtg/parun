@@ -74,7 +74,6 @@ import qualified Parun.Codec.SacrificeEffectSpec
 import qualified Parun.Codec.SacrificeSpec
 import qualified Parun.Codec.SacrificeTriggerSpec
 import qualified Parun.Codec.SacrificerSpec
-import qualified Parun.Codec.SaddlingSpec
 import qualified Parun.Codec.ScalingSpec
 import qualified Parun.Codec.ScenarioSpec
 import qualified Parun.Codec.SchemaSpec
@@ -219,7 +218,6 @@ spec s = do
   Parun.Codec.SacrificeEffectSpec.spec s
   Parun.Codec.SacrificerSpec.spec s
   Parun.Codec.SacrificeSpec.spec s
-  Parun.Codec.SaddlingSpec.spec s
   Parun.Codec.ScalingSpec.spec s
   Parun.Codec.ScenarioSpec.spec s
   Parun.Codec.SchemaSpec.spec s

@@ -1947,8 +1947,6 @@ library
     Parun.Codec.SacrificeSpec
     Parun.Codec.SacrificeTrigger
     Parun.Codec.SacrificeTriggerSpec
-    Parun.Codec.Saddling
-    Parun.Codec.SaddlingSpec
     Parun.Codec.Scaling
     Parun.Codec.ScalingSpec
     Parun.Codec.Scenario
@@ -2105,6 +2103,8 @@ library
     Parun.Codec.TapForTotalPowerSpec
     Parun.Codec.TapKeyword
     Parun.Codec.TapKeywordSpec
+    Parun.Codec.TappedForKeyword
+    Parun.Codec.TappedForKeywordSpec
     Parun.Codec.TappedForMana
     Parun.Codec.TappedForManaSpec
     Parun.Codec.TappedForManaTrigger
@@ -4165,7 +4165,6 @@ library
     Parun.Types.SacrificeEffect
     Parun.Types.Sacrificer
     Parun.Types.SacrificeTrigger
-    Parun.Types.Saddling
     Parun.Types.Scaling
     Parun.Types.Scenario
     Parun.Types.ScenarioFailure
@@ -4284,6 +4283,7 @@ library
     Parun.Types.TapForMana
     Parun.Types.TapForTotalPower
     Parun.Types.TapKeyword
+    Parun.Types.TappedForKeyword
     Parun.Types.TappedForMana
     Parun.Types.TappedForManaTrigger
     Parun.Types.TappedIs
