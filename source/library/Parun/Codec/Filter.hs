@@ -41,6 +41,7 @@ import qualified Parun.Codec.KeywordCostPart as KeywordCostPart
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Codec.Layout as Layout
+import qualified Parun.Codec.LetterPlace as LetterPlace
 import qualified Parun.Codec.LibraryDeparture as LibraryDeparture
 import qualified Parun.Codec.Lookback as Lookback
 import qualified Parun.Codec.ManaCost as ManaCost
@@ -115,7 +116,7 @@ codec keywordCodec =
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
       Arm.payload "NameContains" Common.text Filter.NameContains (\x -> case x of Filter.NameContains y -> Just y; _ -> Nothing),
-      Arm.nullary "NameBeginsWithChosenLetter" Filter.NameBeginsWithChosenLetter,
+      Arm.payload "NameHasChosenLetter" LetterPlace.codec Filter.NameHasChosenLetter (\x -> case x of Filter.NameHasChosenLetter y -> Just y; _ -> Nothing),
       Arm.payload "HasKeyword" keywordCodec Filter.HasKeyword (\x -> case x of Filter.HasKeyword y -> Just y; _ -> Nothing),
       Arm.payload "HasKeywordFamily" KeywordFamily.codec Filter.HasKeywordFamily (\x -> case x of Filter.HasKeywordFamily y -> Just y; _ -> Nothing),
       Arm.payload "HasEnchant" CardType.codec Filter.HasEnchant (\x -> case x of Filter.HasEnchant y -> Just y; _ -> Nothing),
@@ -438,7 +439,7 @@ tagOf x = case x of
   Filter.HasName {} -> "HasName"
   Filter.HasNameOriginallyPrintedIn {} -> "HasNameOriginallyPrintedIn"
   Filter.NameContains {} -> "NameContains"
-  Filter.NameBeginsWithChosenLetter {} -> "NameBeginsWithChosenLetter"
+  Filter.NameHasChosenLetter {} -> "NameHasChosenLetter"
   Filter.HasKeyword {} -> "HasKeyword"
   Filter.HasKeywordFamily {} -> "HasKeywordFamily"
   Filter.HasEnchant {} -> "HasEnchant"

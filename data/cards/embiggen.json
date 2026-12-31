@@ -1,0 +1,231 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Embiggen",
+      "oracleText": "Until end of turn, target non-Brushwagg creature gets +1/+1 for each supertype, card type, and subtype it has.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
+                        "value": {
+                          "power": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Distinct",
+                                    "value": "Supertypes"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "target"
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Distinct",
+                                        "value": "CardTypes"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": []
+                                      },
+                                      "scope": {
+                                        "type": "OverBound",
+                                        "value": "target"
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "CreatureTypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "NoncreatureSubtypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "toughness": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Distinct",
+                                    "value": "Supertypes"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "target"
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Distinct",
+                                        "value": "CardTypes"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": []
+                                      },
+                                      "scope": {
+                                        "type": "OverBound",
+                                        "value": "target"
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "CreatureTypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Distinct",
+                                            "value": "NoncreatureSubtypes"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "target"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasSubtype",
+                    "value": "Brushwagg"
+                  }
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

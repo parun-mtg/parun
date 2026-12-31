@@ -80,6 +80,7 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure
+import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
@@ -153,6 +154,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShownComponent as ShownComponent
@@ -187,6 +189,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -4574,6 +4577,20 @@ criminal :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 criminal event = case event of
   GameEvent.CommittedCrime crime -> Just (CommittedCrime.player crime)
   _ -> Nothing
+
+-- | CR 706.2: who rolled a die with such a result, after every modifier.
+rollerOf :: (Natural.Type.Natural -> Bool) -> GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+rollerOf admits event = case event of
+  GameEvent.DieResultSettled settled | DieResult.reading settled == RollReading.FinalResult && admits (DieResult.result settled) -> Just (DieResult.roller settled)
+  _ -> Nothing
+
+-- | CR 701.52a: the Attractions this player visited this turn, gone or not.
+visitedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId
+visitedThisTurn gs pid =
+  let visitedBy event = case event of
+        GameEvent.RolledToVisit roll | DieResult.roller (VisitRoll.rolled roll) == pid -> VisitRoll.visited roll
+        _ -> Set.empty
+   in foldMap (visitedBy . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- | CR 901.9.
 planarRoller :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
