@@ -63,15 +63,19 @@
                         "measured": {
                           "type": "ChosenNumber",
                           "value": {
-                            "type": "Relative",
-                            "value": "You"
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
                           }
                         },
                         "threshold": {
                           "type": "ChosenNumber",
                           "value": {
-                            "type": "InSlot",
-                            "value": "opponent"
+                            "player": {
+                              "type": "InSlot",
+                              "value": "opponent"
+                            }
                           }
                         }
                       }
@@ -113,15 +117,19 @@
                             "measured": {
                               "type": "ChosenNumber",
                               "value": {
-                                "type": "Relative",
-                                "value": "You"
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                }
                               }
                             },
                             "threshold": {
                               "type": "ChosenNumber",
                               "value": {
-                                "type": "InSlot",
-                                "value": "opponent"
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "opponent"
+                                }
                               }
                             }
                           }
@@ -133,15 +141,19 @@
                             "measured": {
                               "type": "ChosenNumber",
                               "value": {
-                                "type": "Relative",
-                                "value": "You"
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                }
                               }
                             },
                             "threshold": {
                               "type": "ChosenNumber",
                               "value": {
-                                "type": "InSlot",
-                                "value": "opponent"
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "opponent"
+                                }
                               }
                             }
                           }

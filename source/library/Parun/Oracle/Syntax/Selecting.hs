@@ -33,6 +33,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
@@ -437,7 +438,7 @@ wording =
 worded :: Grammar [Effect] -> Grammar Effect
 worded doing =
   let holder = SlotName.MkSlotName (Text.pack "that")
-      whose n = Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber (Just PlayerRef.Candidate)) Comparison.Exactly (Quantity.Literal n))
+      whose n = Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest (Just PlayerRef.Candidate)) Comparison.Exactly (Quantity.Literal n))
       -- A card drawn is seen before the next is (CR 121.2).
       draws e = case e of
         Effect.Draw _ -> True

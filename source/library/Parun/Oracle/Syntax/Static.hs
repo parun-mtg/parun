@@ -77,6 +77,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -2053,7 +2054,7 @@ choices :: Replacement -> Set.Set Scope.Choice
 choices r =
   let made rewrite = case rewrite of
         EntryRewrite.ChooseQuality _ quality -> case quality of
-          ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ -> Set.singleton Scope.Color
+          ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ _ -> Set.singleton Scope.Color
           ChosenQuality.Subtype subtype | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First -> Set.singleton (Scope.Subtype (SubtypeChoice.family subtype))
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
@@ -2085,8 +2086,8 @@ choosable =
       asked :: Grammar (ChosenQuality.ChosenQuality Keyword.Keyword) -> Grammar (EntryRewrite.EntryRewrite Ability Effect)
       asked = Grammar.embed (EntryRewrite.ChooseQuality PlayerRelation.You) (\r -> case r of EntryRewrite.ChooseQuality _ q -> Just q; _ -> Nothing)
       subtype = ChosenQuality.Subtype . SubtypeChoice.plain
-      colors n = ChosenQuality.Colors (ChooseBetween.MkChooseBetween n n) ColorlessOption.ColorsOnly Nothing
-      among = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly . Just
+      colors n = ChosenQuality.Colors (ChooseBetween.MkChooseBetween n n) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice
+      among hues_ = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just hues_) CardSelection.ByChoice
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)
       oneOf options = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . NonEmpty.nonEmpty) (Monad.mfilter ((> 1) . Foldable.length) . Just . Foldable.toList) (Grammar.listed "or" (Grammar.spelled options))
@@ -2101,12 +2102,12 @@ choosable =
       kindsOf family inFamily =
         Grammar.embed
           (\listed -> ChosenQuality.Subtype (SubtypeChoice.plain family) {SubtypeChoice.among = Just listed})
-          (\q -> case q of ChosenQuality.Subtype choice -> SubtypeChoice.among choice; _ -> Nothing)
+          (\q -> case q of ChosenQuality.Subtype choice | SubtypeChoice.selection choice == CardSelection.ByChoice -> SubtypeChoice.among choice; _ -> Nothing)
           (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily [minBound .. maxBound])))
       basics = [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
    in Grammar.choice
         [ asked (Grammar.before "a color other than " otherThan),
-          asked (Grammar.embed among (\q -> case q of ChosenQuality.Colors _ _ cs -> cs; _ -> Nothing) (oneOf hues)),
+          asked (Grammar.embed among (\q -> case q of ChosenQuality.Colors _ _ cs CardSelection.ByChoice -> cs; _ -> Nothing) (oneOf hues)),
           asked (kindsOf SubtypeFamily.BasicLandType (\s -> Foldable.elem s basics)),
           asked (kindsOf SubtypeFamily.CreatureType (Maybe.isJust . Subtype.creatureTypeWord)),
           quality "a planeswalker type" (subtype SubtypeFamily.PlaneswalkerType),
@@ -2114,9 +2115,11 @@ choosable =
           asked (Grammar.embed (\ts -> ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat ts CardTypeOffer.Every) (\q -> case q of ChosenQuality.CardType _ _ ts _ | not (Foldable.null ts) -> Just ts; _ -> Nothing) (Grammar.before "a card type other than " (Grammar.listed "or" (Grammar.spelled types)))),
           asked (Grammar.embed (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] . CardTypeOffer.Listed) (\q -> case q of ChosenQuality.CardType _ _ _ (CardTypeOffer.Listed ts) -> Just ts; _ -> Nothing) (oneOf types)),
           quality "a color" (colors 1),
+          quality "a color at random" (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.AtRandom),
           quality "two colors" (colors 2),
           quality "a creature type" (subtype SubtypeFamily.CreatureType),
           quality "a basic land type" (subtype SubtypeFamily.BasicLandType),
+          quality "a basic land type at random" (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.selection = CardSelection.AtRandom}),
           quality "a land type" (subtype SubtypeFamily.LandType),
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
@@ -2130,7 +2133,7 @@ choosable =
 anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
 anchored make match g =
   let among s = foldMap (\c -> case c of Scope.Word ws -> zip ws [1 ..]; _ -> []) (Scope.choices s)
-      chosenAt = Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
+      chosenAt = Comparing.compares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly
       opened w = Text.pack "\8226 " <> w <> Text.pack " \8212 "
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["\8226 "],

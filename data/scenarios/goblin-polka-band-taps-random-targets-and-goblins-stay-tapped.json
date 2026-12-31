@@ -1,0 +1,24 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Mountain", "label": "s0"}, {"card": "Mountain", "label": "s1"}, {"card": "Mountain", "label": "s2"}, {"card": "Mountain", "label": "s3"}, {"card": "Goblin Polka Band", "label": "band", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Mons's Goblin Raiders", "label": "raiders"}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "description": "CR 601.2c, 601.2f, 701.9b, 502.3: Goblin Polka Band costs {R} more for each target, randomness picks them, and only the Goblins among them stay tapped",
+  "note": "Two targets make the cost {2}{R}{R}, which four Mountains pay exactly. Randomness names a Goblin and the Bears; in bob's untap step the Bears untap and the Goblin doesn't.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$band", "mana": ["$s0", "$s1", "$s2", "$s3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "AnnounceTargets", "with": [["targets", 2]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomTarget", "with": ["Creature", "$raiders"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "RandomTarget", "with": ["Creature", "$bears"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$raiders", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$giant", "tapped": false}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": false}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$raiders", "tapped": true}}}
+  ]
+}

@@ -25,6 +25,6 @@ codec =
       <*> Fields.defaulted "colors" Set.empty (Common.set Color.codec) SourceChoices.colors
       <*> Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty ChosenSubtype.codec)) SourceChoices.subtype
       <*> Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
-      <*> Fields.defaulted "number" Nothing (Common.maybe Common.natural) SourceChoices.number
+      <*> Fields.defaulted "number" Nothing (Common.maybe (Common.nonEmpty Common.natural)) SourceChoices.number
       <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition
       <*> Fields.defaulted "resolution" Nothing (Common.maybe ObjectId.codec) SourceChoices.resolution
