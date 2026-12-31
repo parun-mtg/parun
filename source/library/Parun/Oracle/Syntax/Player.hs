@@ -454,6 +454,7 @@ performed quotation person who =
           Searching.sorted person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only (Perpetual.boon quotation who))),
+          Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Reference.forgetting (Grammar.only (Perpetual.notedBoon quotation))]),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted, guarding])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [Copying.duplicate quotation who, Copying.entitled who])))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),

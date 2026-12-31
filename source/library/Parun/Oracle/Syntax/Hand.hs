@@ -52,12 +52,9 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.Measure as Measure
-import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.Operand as Operand
-import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -237,8 +234,7 @@ actions verb who = do
           (\f -> discarding Nothing (picked (Noun.conjunction (filter (/= Filter.And []) [f] <> [most])) HowMany.one))
           (discarded Monad.>=> (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (Noun.conjunction (List.delete most (Noun.conjuncts (ChosenCardInHand.filter c)))); _ -> Nothing))
           (Grammar.before (verb "discard" "discards") (Grammar.closed (Cost.articled Noun.Card) (" with the greatest mana value among cards in " <> hand)))
-      -- No other a player may take has more.
-      most = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.ManaValue CandidateScope.EveryCandidate)))
+      most = Noun.most CandidateScope.EveryCandidate Measure.ManaValue
       -- CR 701.24a.
       shuffled = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hidden scope Nothing NonEmpty.:| [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}]), ShuffleIntoLibrary.slot = Nothing}
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
@@ -352,7 +348,7 @@ oneOf h =
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
       lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
       described = Grammar.choice [parted (Cost.articled Noun.Card), Scope.rarely (Grammar.after (Cost.articled Noun.Card) " from it")]
-   in lone (if Scope.entire h then described else Grammar.choice (fmap (\w -> Grammar.exactly w (Filter.And [])) ["one of them", "one of those cards", "a card from among those cards"]))
+   in lone (if Scope.entire h then described else Grammar.choice (fmap (\w -> Grammar.exactly w (Filter.And [])) ["one of them", "one of those cards", "a card from among those cards", "a card revealed this way"]))
 
 -- | "You choose a nonland card from it. That player discards that card": the
 -- choice and what is done with what is chosen are one instruction. After "you

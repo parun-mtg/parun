@@ -73,12 +73,12 @@ import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Regenerated as Regenerated
 import qualified Parun.Codec.Resolving as Resolving
 import qualified Parun.Codec.Revealed as Revealed
-import qualified Parun.Codec.Saddling as Saddling
 import qualified Parun.Codec.SecretChoice as SecretChoice
 import qualified Parun.Codec.SpellWasCast as SpellWasCast
 import qualified Parun.Codec.SpellWasCopied as SpellWasCopied
 import qualified Parun.Codec.StepBegan as StepBegan
 import qualified Parun.Codec.StickerPut as StickerPut
+import qualified Parun.Codec.TappedForKeyword as TappedForKeyword
 import qualified Parun.Codec.TappedForMana as TappedForMana
 import qualified Parun.Codec.TappedToPay as TappedToPay
 import qualified Parun.Codec.Transformed as Transformed
@@ -151,9 +151,8 @@ codec =
       Arm.payload "Mentored" Mentored.codec GameEvent.Mentored (\x -> case x of GameEvent.Mentored y -> Just y; _ -> Nothing),
       Arm.payload "Exploited" Exploited.codec GameEvent.Exploited (\x -> case x of GameEvent.Exploited y -> Just y; _ -> Nothing),
       Arm.payload "Convoked" Convoking.codec GameEvent.Convoked (\x -> case x of GameEvent.Convoked y -> Just y; _ -> Nothing),
-      Arm.payload "Crewed" Crewing.codec GameEvent.Crewed (\x -> case x of GameEvent.Crewed y -> Just y; _ -> Nothing),
       Arm.payload "BecameCrewed" Crewing.codec GameEvent.BecameCrewed (\x -> case x of GameEvent.BecameCrewed y -> Just y; _ -> Nothing),
-      Arm.payload "Saddled" Saddling.codec GameEvent.Saddled (\x -> case x of GameEvent.Saddled y -> Just y; _ -> Nothing),
+      Arm.payload "TappedForKeyword" TappedForKeyword.codec GameEvent.TappedForKeyword (\x -> case x of GameEvent.TappedForKeyword y -> Just y; _ -> Nothing),
       Arm.payload "Enlisted" Enlisted.codec GameEvent.Enlisted (\x -> case x of GameEvent.Enlisted y -> Just y; _ -> Nothing),
       Arm.payload "PermanentSacrificed" PermanentWasSacrificed.codec GameEvent.PermanentSacrificed (\x -> case x of GameEvent.PermanentSacrificed y -> Just y; _ -> Nothing),
       Arm.payload "AbilityTriggered" AbilityTriggered.codec GameEvent.AbilityTriggered (\x -> case x of GameEvent.AbilityTriggered y -> Just y; _ -> Nothing),
@@ -249,9 +248,8 @@ tagOf x = case x of
   GameEvent.Mentored {} -> "Mentored"
   GameEvent.Exploited {} -> "Exploited"
   GameEvent.Convoked {} -> "Convoked"
-  GameEvent.Saddled {} -> "Saddled"
+  GameEvent.TappedForKeyword {} -> "TappedForKeyword"
   GameEvent.Enlisted {} -> "Enlisted"
-  GameEvent.Crewed {} -> "Crewed"
   GameEvent.BecameCrewed {} -> "BecameCrewed"
   GameEvent.PermanentSacrificed {} -> "PermanentSacrificed"
   GameEvent.AbilityTriggered {} -> "AbilityTriggered"

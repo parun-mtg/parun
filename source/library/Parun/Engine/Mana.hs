@@ -125,6 +125,7 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -1016,14 +1017,17 @@ emptyManaPools settle = do
       lostBy pid before = Natural.minusSaturating (sizeOf before) (maybe 0 sizeOf (Map.lookup pid (GameState.manaPool swept)))
   chargeForLostMana settle gs (Map.mapWithKey lostBy (GameState.manaPool gs))
 
--- The charge both roads share: each player who lost a nonzero amount, and on
+-- What both roads share: the act of losing it, recorded for each player who lost
+-- any, and the charge. Each player who lost a nonzero amount, and on
 -- whom `gs` (the state the loss happened in) has the static, loses that much
 -- life. `settle` is Event.drawSeries', for the draws Lich makes in place of
 -- a gain made in the loss's place.
 chargeForLostMana :: Settle.Settle -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game ()
 chargeForLostMana settle gs losses =
   let charged pid lost = lost /= 0 && PlayerEffect.losesLifeForUnspentMana pid gs
-   in Monad.void . Event.simultaneously $ Event.loseTogether settle LifeLossCause.ByEffect (Seq.singleton <$> Map.filterWithKey charged losses)
+   in do
+        Foldable.for_ (Map.keys (Map.filter (/= 0) losses)) (State.modify' . Event.recordAct PlayerAction.LoseUnspentMana)
+        Monad.void . Event.simultaneously $ Event.loseTogether settle LifeLossCause.ByEffect (Seq.singleton <$> Map.filterWithKey charged losses)
 
 -- CR 514.2: a unit's "until end of turn" retention ends in the cleanup step.
 -- Only the duration is cleared; the CR 500.5 sweep at the next step or phase

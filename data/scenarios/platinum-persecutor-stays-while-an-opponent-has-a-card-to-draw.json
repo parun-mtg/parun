@@ -1,0 +1,41 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "Untap",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Platinum Persecutor",
+            "label": "p"
+          }
+        ],
+        "library": []
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Wastes"
+          }
+        ]
+      }
+    ],
+    "turn": 1
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Upkeep",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": []
+        }
+      }
+    }
+  ],
+  "description": "Platinum persecutor stays while an opponent has a card to draw"
+}

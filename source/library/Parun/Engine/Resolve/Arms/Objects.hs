@@ -126,6 +126,7 @@ import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryBlock as EntryBlock
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -459,12 +460,14 @@ conjure settle resolution chosen payload =
                     | reach < 2 -> pure 1
                     | otherwise -> fmap (max 1 . min reach) (Game.ask (Prompt.RandomNumber 1 reach))
               State.modify' (Game.sinkInLibrary (Natural.toIntSaturating ordinal - 1) owning oid)
+            -- CR 122.6a, counted once as the effect is applied (CR 608.2h).
+            entering = Map.mapKeys EntryCounter.unconditional . Common.freezeCounters viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) . ConjureEntry.counters
             -- CR 508.4: into combat once the cards have entered.
             onto entry count (card, copied) =
               Common.creatingIntoCombat
                 (if ConjureEntry.attacking entry then Just AttackChoice.Any else Nothing)
                 Nothing
-                (Foldable.toList <$> Event.conjureOntoBattlefield settle owning card copied count (ConjureEntry.tapped entry) attached)
+                (Foldable.toList <$> Event.conjureOntoBattlefield settle owning card copied count (ConjureEntry.tapped entry) (entering entry) attached)
         case Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring quantity of
           Just n
             | n > 0 -> case destination of

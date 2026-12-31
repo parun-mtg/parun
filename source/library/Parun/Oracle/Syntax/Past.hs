@@ -81,6 +81,9 @@ did number =
       has = case number of
         Oracle.Filter.Singular -> "has "
         Oracle.Filter.Plural -> "have "
+      hasn't = case number of
+        Oracle.Filter.Singular -> "hasn't "
+        Oracle.Filter.Plural -> "haven't "
    in Grammar.choice
         [ Grammar.exactly "attacked this turn" attacked,
           Grammar.exactly "blocked this turn" blocked,
@@ -103,6 +106,8 @@ did number =
           -- CR 120.10.
           Grammar.exactly (was <> "dealt excess damage this turn") (damaged Nothing Nothing True),
           dealing,
+          -- CR 400.7: since it became the object it is.
+          Grammar.exactly (hasn't <> "dealt damage yet") (Filter.Not (dealt Lookback.AsThisObject Nothing DamagedParty.Anyone)),
           -- CR 700.10.
           Grammar.exactly (was <> "activated this turn") Filter.ActivatedThisTurn,
           paying "crewed " (Filter.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)),
@@ -130,11 +135,14 @@ byHost =
   let named s = Grammar.choice (fmap (\w -> Grammar.exactly (" dealt damage by " <> Text.unpack w <> " this turn") (damaged Nothing (Just Filter.IsHostOfSource) False)) (Scope.host s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" dealt damage by "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
+-- | It dealt damage, of this kind, to this, so far back (CR 120.1).
+dealt :: Lookback.Lookback -> Maybe DamageKind.DamageKind -> DamagedParty.DamagedParty -> Conjunct
+dealt window kind party = Filter.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = party, DealtDamageTo.kind = kind, DealtDamageTo.window = window, DealtDamageTo.dealer = Actor.Candidate}
+
 -- | "Dealt damage to you this turn", of what dealt it (CR 120.1).
 dealing :: Grammar Conjunct
 dealing =
-  let to kind party = Filter.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = party, DealtDamageTo.kind = kind, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate}
-      parties =
+  let parties =
         [ (" to you", DamagedParty.Related PlayerRelation.You),
           (" to an opponent", DamagedParty.Related PlayerRelation.Opponent),
           (" to a player", DamagedParty.Related PlayerRelation.AnyPlayer),
@@ -145,7 +153,7 @@ dealing =
    in Grammar.choice $ do
         (damage, kind) <- kinds
         (whom, party) <- parties
-        pure (Grammar.exactly ("dealt" <> damage <> whom <> " this turn") (to kind party))
+        pure (Grammar.exactly ("dealt" <> damage <> whom <> " this turn") (dealt Lookback.ThisTurn kind party))
 
 -- | "Crewed it this turn", "it" being the source, and its name.
 paying :: String -> Conjunct -> Grammar Conjunct

@@ -3625,7 +3625,10 @@ conjureQuantities =
           ConjureCards.Written {} -> []
           ConjureCards.Duplicate {} -> []
           ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
-   in Foldable.concatMap ofPart . Conjure.parts
+      entering conjure = case Conjure.destination conjure of
+        ConjureDestination.Battlefield entry -> Map.elems (ConjureEntry.counters entry)
+        _ -> []
+   in \conjure -> Foldable.concatMap ofPart (Conjure.parts conjure) <> entering conjure
 
 -- The slot naming what a conjured card enters attached to (CR 303.4i).
 conjureHost :: Conjure.Conjure card -> Maybe SlotName.SlotName

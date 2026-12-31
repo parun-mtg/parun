@@ -147,9 +147,8 @@ witnessed viewpoint logged =
     GameEvent.Mentored {} -> Visibility.Visible
     GameEvent.Exploited {} -> Visibility.Visible
     GameEvent.Convoked {} -> Visibility.Visible
-    GameEvent.Crewed {} -> Visibility.Visible
     GameEvent.BecameCrewed {} -> Visibility.Visible
-    GameEvent.Saddled {} -> Visibility.Visible
+    GameEvent.TappedForKeyword {} -> Visibility.Visible
     GameEvent.Enlisted {} -> Visibility.Visible
     GameEvent.PermanentSacrificed {} -> Visibility.Visible
     GameEvent.AbilityTriggered triggered -> shownTo viewpoint (AbilityTriggered.audience triggered) -- CR 603.3: it goes on the stack

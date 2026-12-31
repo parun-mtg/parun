@@ -175,7 +175,6 @@ import qualified Parun.Types.Resolving as Resolving
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SlotName as SlotName
@@ -190,6 +189,7 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Transformed as Transformed
@@ -586,9 +586,8 @@ movedOf event = case event of
   GameEvent.Exploited {} -> Nothing
   GameEvent.BecameCrewed _ -> Nothing
   GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
+  GameEvent.TappedForKeyword _ -> Nothing
   GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
   GameEvent.PermanentSacrificed {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.AbilityActivated _ -> Nothing
@@ -753,12 +752,11 @@ participants event =
         GameEvent.BecameDesignated d -> one (BecameDesignated.object d)
         GameEvent.Mentored m -> ([Mentored.mentor m, Mentored.mentored m], [])
         GameEvent.Exploited e -> ([Exploited.exploiter e, Exploited.exploited e], [])
-        -- "Becomes crewed" names the Vehicle alone; Crewed is the crewers'
-        -- event.
+        -- "Becomes crewed" names the Vehicle alone; TappedForKeyword is the
+        -- crewers' event.
         GameEvent.BecameCrewed c -> one (Crewing.vehicle c)
         GameEvent.Convoked c -> (Convoking.spell c : Set.toList (Convoking.convokedBy c), [])
-        GameEvent.Crewed c -> (Crewing.vehicle c : Set.toList (Crewing.crewedBy c), [])
-        GameEvent.Saddled c -> (Saddling.mount c : Set.toList (Saddling.saddledBy c), [])
+        GameEvent.TappedForKeyword t -> ([TappedForKeyword.permanent t, TappedForKeyword.creature t], [])
         GameEvent.Enlisted e -> ([Enlisted.enlister e, Enlisted.enlisted e], [])
         GameEvent.PermanentSacrificed p -> ([PermanentWasSacrificed.permanent p], [PermanentWasSacrificed.player p])
         GameEvent.AbilityTriggered t -> abilityParticipants t
@@ -1451,9 +1449,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Exploited {} -> Map.empty
         GameEvent.BecameCrewed _ -> Map.empty
         GameEvent.Convoked _ -> Map.empty
-        GameEvent.Saddled _ -> Map.empty
+        GameEvent.TappedForKeyword _ -> Map.empty
         GameEvent.Enlisted {} -> Map.empty
-        GameEvent.Crewed _ -> Map.empty
         GameEvent.PermanentSacrificed {} -> Map.empty
         GameEvent.AbilityTriggered {} -> Map.empty
         GameEvent.AbilityActivated _ -> Map.empty
@@ -1790,9 +1787,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Exploited {} -> Map.empty
         GameEvent.BecameCrewed _ -> Map.empty
         GameEvent.Convoked _ -> Map.empty
-        GameEvent.Saddled _ -> Map.empty
+        GameEvent.TappedForKeyword _ -> Map.empty
         GameEvent.Enlisted {} -> Map.empty
-        GameEvent.Crewed _ -> Map.empty
         GameEvent.PermanentSacrificed {} -> Map.empty
         GameEvent.AbilityTriggered {} -> Map.empty
         GameEvent.AbilityActivated _ -> Map.empty
@@ -1903,9 +1899,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Exploited {} -> Map.empty
         GameEvent.BecameCrewed _ -> Map.empty
         GameEvent.Convoked _ -> Map.empty
-        GameEvent.Saddled _ -> Map.empty
+        GameEvent.TappedForKeyword _ -> Map.empty
         GameEvent.Enlisted {} -> Map.empty
-        GameEvent.Crewed _ -> Map.empty
         GameEvent.PermanentSacrificed {} -> Map.empty
         GameEvent.AbilityTriggered {} -> Map.empty
         GameEvent.AbilityActivated _ -> Map.empty
@@ -3209,8 +3204,7 @@ resnapshot gs without event =
         GameEvent.Exploited {} -> Just event
         GameEvent.BecameCrewed {} -> Just event
         GameEvent.Convoked {} -> Just event
-        GameEvent.Crewed {} -> Just event
-        GameEvent.Saddled {} -> Just event
+        GameEvent.TappedForKeyword {} -> Just event
         GameEvent.Enlisted {} -> Just event
         GameEvent.PermanentSacrificed {} -> Just event
         GameEvent.AbilityTriggered {} -> Just event

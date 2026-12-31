@@ -44,7 +44,6 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Completion as Completion
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostStep as CostStep
-import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -52,7 +51,6 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword.Type
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.Modal as Modal.Type
@@ -66,11 +64,11 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StaticRead as StaticRead
+import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.XDecision as XDecision
@@ -496,28 +494,25 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       Cost.recordXShares manaPayment pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) (Maybe.listToMaybe =<< ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost))
                       -- CR 602.5b: both counted riders' storage.
                       State.modify' (ActivationRestriction.recordActivation srcId ability)
-                      -- CR 702.122b / 702.171c: the creatures this crew or
-                      -- saddle cost tapped crewed the Vehicle or saddled the
-                      -- Mount as they were tapped, so an ability that never
-                      -- resolves still leaves the relation
-                      -- (data/scenarios/crew's "a countered crew ability still
-                      -- crewed the Vehicle"). One event each, since each
-                      -- crewed it (CR 702.122b) and may trigger an ability (CR
-                      -- 603.2c). A case on the rule-702 keyword stamp, never
-                      -- on an effect.
-                      let tappers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
-                      case Keyword.familyOf =<< stamp of
-                        Just KeywordFamily.Crew ->
-                          Foldable.traverse_ (\tapper -> State.modify' (Event.recordEvent (GameEvent.Crewed Crewing.MkCrewing {Crewing.vehicle = srcId, Crewing.crewedBy = Set.singleton tapper}))) tappers
-                        Just KeywordFamily.Saddle ->
-                          Foldable.traverse_ (\tapper -> State.modify' (Event.recordEvent (GameEvent.Saddled Saddling.MkSaddling {Saddling.mount = srcId, Saddling.saddledBy = Set.singleton tapper}))) tappers
-                        _ -> pure ()
+                      -- CR 702.122b / 702.171c / 702.184a: the creatures this
+                      -- crew, saddle or station cost tapped crewed the
+                      -- Vehicle, saddled the Mount or stationed the permanent
+                      -- as they were tapped, so an ability that never resolves
+                      -- still leaves the relation (data/scenarios/crew's "a
+                      -- countered crew ability still crewed the Vehicle"). One
+                      -- event each, since each crewed it (CR 702.122b) and may
+                      -- trigger an ability (CR 603.2c). A case on the rule-702
+                      -- keyword stamp, never on an effect.
+                      let tappedUnder slot = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup slot (Binding.targetsOf bound))))
+                          costTapped = Set.union (tappedUnder Binding.tappedForTotalPower) (tappedUnder Binding.tappedPermanent)
+                      Foldable.for_ (Keyword.tapKeywordOf =<< stamp) $ \keyword ->
+                        Foldable.for_ costTapped $ \creature ->
+                          State.modify' (Event.recordEvent (GameEvent.TappedForKeyword TappedForKeyword.MkTappedForKeyword {TappedForKeyword.keyword = keyword, TappedForKeyword.permanent = srcId, TappedForKeyword.creature = creature}))
                       -- CR 602.2b / 601.2h: each permanent a tap component of
                       -- the cost tapped became tapped to pay for this source's
                       -- ability (Vodalian War Machine), recorded at the payment
                       -- for the crew record's reason. The source's own {T} is
                       -- not recorded: no reader can observe it.
-                      let costTapped = Set.union tappers (Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf bound)))))
                       Cost.recordTapsToPay srcId [Keyword.familyOf =<< stamp] costTapped
                       -- CR 601.2c through CR 602.2b: each chosen object became
                       -- a target of this ability, the ABILITY object and not

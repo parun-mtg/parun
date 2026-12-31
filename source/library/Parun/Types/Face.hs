@@ -65,6 +65,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.SpecialAction as SpecialAction
+import qualified Parun.Types.StartingHandSize as StartingHandSize
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
@@ -110,7 +111,7 @@ data Face card = MkFace
     -- | CR 315.5a: how many cards the "additional hand" this card has its owner draw holds.
     additionalHand :: Maybe Natural.Natural,
     -- | CR 103.5 / 315.5a: the starting hand size this card gives its owner.
-    startingHandSize :: Maybe Natural.Natural,
+    startingHandSize :: Maybe StartingHandSize.StartingHandSize,
     -- | CR 407.3: whether this card is removed from its deck when not playing for ante.
     anteOnly :: Bool,
     -- | CR 207.5: whether its player circles two of its colours as they create their deck.

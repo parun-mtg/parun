@@ -16,7 +16,7 @@
                         "type": "AttachBound",
                         "value": {
                           "destination": "target",
-                          "subject": "returned"
+                          "subject": "housed"
                         }
                       }
                     ]
@@ -176,7 +176,7 @@
                             "type": "InSlot",
                             "value": "conjured"
                           },
-                          "slot": "returned",
+                          "slot": "housed",
                           "zone": "Battlefield"
                         }
                       }
@@ -194,12 +194,21 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "HasSubtype",
-                              "value": "Equipment"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Equipment"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
                             },
                             "scope": {
                               "type": "OverBound",
-                              "value": "returned"
+                              "value": "housed"
                             }
                           }
                         },

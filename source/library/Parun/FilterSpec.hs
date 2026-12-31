@@ -80,6 +80,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -2878,7 +2879,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a kicker, multikicker or sticker kicker payment kicks; a declined one or a squad payment does not" $ do
       Spec.assertBool s (Foldable.all (\k -> Filter.matches self (paid k 1) kicked) [Keyword.Kicker one, Keyword.Multikicker one, Keyword.StickerKicker one]) "each kicker kind"
       Spec.assertBool s (not (Filter.matches self (paid (Keyword.Kicker one) 0) kicked)) "and not when declined"
-      Spec.assertBool s (not (Filter.matches self (paid (Keyword.Squad one) 1) kicked)) "nor squad"
+      Spec.assertBool s (not (Filter.matches self (paid (Keyword.Squad (PaidCopies.MkPaidCopies one False)) 1) kicked)) "nor squad"
 
   Spec.describe s "IsToken" $ do
     Spec.it s "matches a view whose object is a token" $ do

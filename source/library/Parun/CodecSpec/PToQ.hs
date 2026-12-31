@@ -4,6 +4,7 @@
 module Parun.CodecSpec.PToQ where
 
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.PaidCopiesSpec
 import qualified Parun.Codec.PaidExpirySpec
 import qualified Parun.Codec.PairedActionSpec
 import qualified Parun.Codec.PairwiseFrameSpec
@@ -158,6 +159,7 @@ spec s = do
   Parun.Codec.PhaseSpec.spec s
   Parun.Codec.PickedActSpec.spec s
   Parun.Codec.PileDrawSpec.spec s
+  Parun.Codec.PaidCopiesSpec.spec s
   Parun.Codec.PileSpec.spec s
   Parun.Codec.PilingSpec.spec s
   Parun.Codec.PlacementSpec.spec s

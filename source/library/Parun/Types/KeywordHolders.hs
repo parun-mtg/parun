@@ -12,6 +12,12 @@ data KeywordHolders
     InZone Zone.Zone
   | -- | CR 607.2q / 608.2i: every card the source's own abilities ever exiled, as last there.
     EverExiledWithSource
+  | -- | CR 608.2h: the objects the resolution's slots name, each as it is or last was (Mutable Pupa).
+    --
+    -- Unprinted: a static grant of these, which names no resolution's slots;
+    -- Parun.AbilitySlotLintSpec's "CR 608.2h no card writes a static lend of
+    -- bound objects" keeps it out of card data.
+    Bound
   | -- | CR 905.2b: the creature cards of this name the source's controller removed from the draft.
     --
     -- By the keywords noted of them: no object, so the grant's Filter is asked
