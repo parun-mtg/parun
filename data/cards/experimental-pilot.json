@@ -1,0 +1,201 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "DiscardCards",
+                "value": {
+                  "count": {
+                    "type": "Fixed",
+                    "value": 2
+                  },
+                  "whichCards": {
+                    "type": "And",
+                    "value": []
+                  }
+                }
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Blue"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bomat Bazaar Barge"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Cultivator's Caravan"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Daredevil Dragster"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Demolition Stomper"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Futurist Sentinel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "High-Speed Hoverbike"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mechtitan Core"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mindlink Mech"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Mobile Garrison"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ovalchase Dragster"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Raiders' Karve"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Reckoner Bankbuster"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Silent Submersible"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thundering Chariot"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Untethered Express"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          },
+                          "drafted": true,
+                          "selection": "ByChoice"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Ward",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Experimental Pilot",
+      "oracleText": "Ward {2}\n{U}, Discard two cards: Draft a card from Experimental Pilot's spellbook.\nThis creature crews Vehicles as though its power were 2 greater.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "modifications": [
+            {
+              "type": "TapsCounting",
+              "value": {
+                "count": {
+                  "type": "GreaterBy",
+                  "value": 2
+                },
+                "keywords": [
+                  {
+                    "keyword": "Crew",
+                    "permanent": {
+                      "type": "HasSubtype",
+                      "value": "Vehicle"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Pilot"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

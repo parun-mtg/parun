@@ -1,0 +1,175 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Undercity Plunder",
+      "oracleText": "Target opponent discards a card. Then they may discard an additional card. If they don't, conjure a duplicate of a random card from their library into your hand. It perpetually gains prismatic.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "Counted",
+                      "value": {
+                        "player": {
+                          "type": "InSlot",
+                          "value": "target"
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "AtRandom",
+                        "value": {
+                          "type": "EachCardInHiddenZone",
+                          "value": {
+                            "scope": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "zone": "Library"
+                          }
+                        }
+                      },
+                      "slot": "random"
+                    }
+                  },
+                  {
+                    "type": "Conjure",
+                    "value": {
+                      "cards": {
+                        "type": "Duplicate",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "random"
+                        }
+                      },
+                      "destination": {
+                        "type": "Hand"
+                      },
+                      "slot": "conjured"
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "Perpetual"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
+                        "value": {
+                          "type": "SelfSpendManaAsThough",
+                          "value": {
+                            "asThough": [
+                              {
+                                "type": "Colored",
+                                "value": "White"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Blue"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Black"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Red"
+                              },
+                              {
+                                "type": "Colored",
+                                "value": "Green"
+                              }
+                            ],
+                            "only": false,
+                            "which": {
+                              "type": "Any"
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "conjured"
+                      }
+                    }
+                  }
+                ],
+                "payGate": {
+                  "branch": "IfNotPaid",
+                  "cost": {
+                    "components": [
+                      {
+                        "type": "DiscardCards",
+                        "value": {
+                          "count": {
+                            "type": "Fixed",
+                            "value": 1
+                          },
+                          "whichCards": {
+                            "type": "And",
+                            "value": []
+                          }
+                        }
+                      }
+                    ],
+                    "mana": []
+                  },
+                  "payer": {
+                    "type": "InSlot",
+                    "value": "target"
+                  }
+                }
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "IsPlayer",
+                  "value": "Opponent"
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

@@ -1517,6 +1517,7 @@ payGateBound modal =
           Monad.guard (Foldable.any sacrificesAsCost (payGateCostsOf modal))
           [Binding.sacrificedPermanent]
       )
+        <> (Monad.guard (Foldable.any discardsAsCost (payGateCostsOf modal)) *> [Binding.discardedCard])
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
         <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
         <> ( do
@@ -4984,6 +4985,7 @@ copyExceptionFilters statedFilters exception = case exception of
   -- ability it points at is the resolving one, which this walk reaches where the
   -- card prints it.
   CopyException.GainThisAbility -> []
+  CopyException.LoseThisAbility -> []
   -- Nothing HERE, for modificationFilters' GainAbility reason: a quoted ability
   -- is swept by grantedActivatedAbilities, grantedTriggeredAbilities and
   -- grantedStaticAbilities, which keep its Framing (copyGrants).

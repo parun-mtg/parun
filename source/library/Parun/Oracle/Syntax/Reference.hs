@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -358,6 +359,17 @@ reading slot s = s {Scope.unread = Set.delete slot (Scope.unread s)}
 -- | "Those tokens", where tokens were named last.
 thoseTokens :: Grammar SlotName.SlotName
 thoseTokens = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "token") (Scope.called s)) (Grammar.choice [pronouns "those tokens", pronouns "the tokens"])
+
+-- | A card's name after "named", the source's own among them.
+cardName :: Grammar CardName.CardName
+cardName =
+  let own =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting [self],
+            Grammar.parse = \s t -> fmap (\((), after, rest) -> (CardName.MkCardName (Scope.title s), after, rest)) (Grammar.parse (Grammar.word self) s t),
+            Grammar.render = \s n -> Monad.guard (CardName.unwrap n == Scope.title s) *> [(Text.pack self, s)]
+          }
+   in Grammar.choice [own, Noun.title]
 
 -- | Words announcing a target slot (CR 601.2c). Each slot is announced once, and
 -- takes the next name the scope supplies.
