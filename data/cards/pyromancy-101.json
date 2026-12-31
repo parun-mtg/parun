@@ -64,16 +64,8 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "exiled"
-                            },
-                            {
-                              "type": "IsCard"
-                            }
-                          ]
+                          "type": "IsBound",
+                          "value": "exiled"
                         },
                         "scope": {
                           "type": "InZone",

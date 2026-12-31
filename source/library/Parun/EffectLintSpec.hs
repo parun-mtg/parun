@@ -241,6 +241,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layer as Layer
@@ -4835,6 +4836,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (isUnpreventable . snd) . cardPlayerScopes) . snd) pool) "the pool has a card printing unpreventable damage"
     Spec.assertEqWith s "CR 615.12 names no player, so its carrier is scoped to every player" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Parun.Engine.Resolve.Effect's land offers play a land with madness without
+  -- paying; Madlands' {0} is nothing to pay.
+  Spec.it s "no land has a madness cost but {0}" $ do
+    let free = KeywordCost.Stated (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [])
+        dearer cost keyword = case keyword of
+          Keyword.Madness stated -> stated /= cost
+          _ -> False
+        offends cost surveyed =
+          let face = CardSpec.ownFace surveyed
+           in Set.member CardType.Land (TypeLine.types (Face.typeLine face)) && Foldable.any (dearer cost) (Face.keywordSet face)
+    Spec.assertBool s (Foldable.any (Foldable.any (offends (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) . snd) pool) "setup: Madlands is a land with madness"
+    Spec.assertEqWith s "played without paying" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends free) . snd) pool)) []
   -- See devotionIncreaseOffends; Altar of the Pantheon is the card that
   -- prints one, and rescoped to every player it is what the lint rejects.
   Spec.it s "no card authors a devotion increase Parun.Engine.Devotion cannot read" $ do

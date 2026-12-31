@@ -540,10 +540,12 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               Just card <- [Game.cardOf oid gs]
               -- CR 702.35a lets madness CAST the card, and Madlands' reminder text
               -- plays it, so only a card whose front face is a land is played with
-              -- it: not a modal double-faced card's land back.
+              -- it: not a modal double-faced card's land back, a regression
+              -- fence, no card in the pool being one with madness.
               --
-              -- Unprinted: a land whose madness cost is not {0}, which is
-              -- played here without paying it.
+              -- Unprinted: a land whose madness cost is not {0}, which would be
+              -- played here without paying it (Parun.EffectLintSpec's "no land
+              -- has a madness cost but {0}").
               Monad.guard (not byMadness || Set.member CardType.Land (TypeLine.types (Face.typeLine (Card.frontFace card))))
               (mName, face) <- Cast.playableFaces (PlayerEffect.applying caster gs) caster oid obj card gs
               pure (oid, mName, Face.name face)

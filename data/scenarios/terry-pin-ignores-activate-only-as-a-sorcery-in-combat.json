@@ -113,7 +113,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Terry Pin, Turboturtle: \"Activate only as a sorcery\" is ignored for an equip ability and for one no keyword names, and other timing words are not",
+  "description": "Terry Pin, Turboturtle: \"Activate only as a sorcery\" is ignored in combat, for an equip ability and for one no keyword names",
   "timeline": [
     {
       "do": {
