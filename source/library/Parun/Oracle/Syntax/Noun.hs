@@ -60,6 +60,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.Parity as Parity
@@ -71,6 +72,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -1020,10 +1022,12 @@ arrived fs =
 -- who chooses among them.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
-  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " they control" (Filter.HeldByBound Holder.Controller slot)]) (Scope.chooser s) <> foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot), Scope.rarely (Grammar.exactly " that opponent controls" (held s slot))]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " they control" (Filter.HeldByBound Holder.Controller slot), Grammar.exactly " controlled by the player to their left" (leftward slot)]) (Scope.chooser s) <> foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot), Scope.rarely (Grammar.exactly " that opponent controls" (held s slot))]) (Scope.person s))
+      -- CR 103.1.
+      leftward slot = Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just slot))
       -- Of another target it is asked together with that one (CR 601.2c).
       held s slot = if Maybe.isJust (Scope.limit s) && Foldable.elem slot (Scope.targeted s) then heldByEither slot else Filter.HeldByBound Holder.Controller slot
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls", " that opponent controls", " they control"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls", " that opponent controls", " they control", " controlled by the player to their left"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | A card's name after "named", cased as the source's text has it: up to any
 -- mark or space, what comes after telling which.

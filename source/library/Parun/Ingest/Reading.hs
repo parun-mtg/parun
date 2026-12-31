@@ -52,6 +52,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
@@ -199,7 +200,7 @@ asRead passages named =
         f
           { Face.keywords = Map.mapKeysWith (+) (\k -> Map.findWithDefault k (Meaning.keyword k) keywords) (Face.keywords f),
             Face.enchant = fmap (as Ability.Enchant (\a -> case a of Ability.Enchant x -> Just x; _ -> Nothing)) (Face.enchant f),
-            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as (\x -> Ability.spelling f {Face.spell = x}) (\a -> case a of Ability.Spell x -> Just x; Ability.Priced _ x -> Just x; _ -> Nothing) (Face.spell f),
+            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as (\x -> Ability.spelling f {Face.spell = x}) (\a -> case a of Ability.Spell x -> Just x; Ability.Priced _ x -> Just x; Ability.Conceded x -> Just x; _ -> Nothing) (Face.spell f),
             Face.activatedAbilities = fmap (as Ability.Activated (\a -> case a of Ability.Activated x -> Just x; _ -> Nothing)) (Face.activatedAbilities f),
             Face.triggeredAbilities = fmap (as Ability.Triggered (\a -> case a of Ability.Triggered x -> Just x; _ -> Nothing)) (Face.triggeredAbilities f),
             Face.replacementEffects = fmap (as Ability.Entering (\a -> case a of Ability.Entering x -> Just x; _ -> Nothing)) (Face.replacementEffects f),
@@ -269,6 +270,9 @@ add f ability =
           | otherwise -> misplaced
         Ability.Priced costs m
           | spell && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x, Face.modeCosts = Map.fromList (zip (fmap ModeIndex.MkModeIndex [0 ..]) costs)})
+          | otherwise -> misplaced
+        Ability.Conceded m
+          | spell && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x, Face.modeChooser = PlayerRelation.Opponent})
           | otherwise -> misplaced
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced

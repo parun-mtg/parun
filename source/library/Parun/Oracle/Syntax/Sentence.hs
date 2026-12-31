@@ -41,6 +41,8 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlMargin as ControlMargin
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Create as Create
@@ -51,6 +53,7 @@ import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
@@ -71,12 +74,14 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -610,7 +615,81 @@ rolling cs = case Foldable.toList . Clause.effects =<< take 1 cs of
 -- it says "target creature" itself, unless the text wanted is so or a die says
 -- what that is.
 choosing :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
-choosing g = Grammar.choice [choosingOne g, choosingTwo g]
+choosing g = Grammar.choice [choosingOne g, choosingTwo g, choosingAlike g, conceding g]
+
+-- | "Choose two target creatures controlled by the same player."
+choosingAlike :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+choosingAlike g =
+  let pair = Grammar.before "choose " (Grammar.after Reference.compatriots ". ")
+   in Grammar.mentioning " controlled by the same " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens pair,
+            Grammar.parse = \s t -> do
+              (_, after, rest) <- Grammar.parse pair s t
+              Grammar.parse g after rest,
+            Grammar.render = \s a -> do
+              [x, y] <- [Map.keys (Scope.slots s)]
+              slots <- [(x, y), (y, x)]
+              (t1, s1) <- Grammar.render pair s slots
+              (t2, s2) <- Grammar.render g s1 a
+              pure (t1 <> t2, s2)
+          }
+
+-- | "An opponent chooses target creature they control." and what is done with it,
+-- another player choosing the target (CR 601.2c).
+conceding :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+conceding g =
+  let seat = SlotName.MkSlotName (Text.pack "chooser")
+      someone = SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just seat)
+      person slot = SlotChooser.MkSlotChooser (PlayerRef.InSlot slot) Nothing
+      who =
+        Grammar.choice
+          [ Reference.noting (\_ s -> s {Scope.chooser = Just seat, Scope.person = Nothing, Scope.whom = Nothing}) (Grammar.exactly "an opponent" someone),
+            Reference.noting (\c s -> s {Scope.chooser = seated c}) (Grammar.partial (Just . person) (\c -> Monad.mfilter ((== c) . person) (seated c)) Reference.thatPlayer)
+          ]
+      seated c = case SlotChooser.player c of
+        PlayerRef.InSlot slot -> Just slot
+        _ -> Nothing
+      by c slot = slot {TargetSlot.chooser = c}
+      target c = Grammar.choice (Reference.targetPermanent Oracle.Filter.Singular : foldMap (pure . rival) (seated c))
+      left s after = after {Scope.chooser = Scope.chooser s}
+   in Grammar.mentioning " chooses target " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens who,
+            Grammar.parse = \s t -> do
+              (c, s1, t1) <- Grammar.parse (Grammar.after who " chooses ") s t
+              (slot, s2, t2) <- Grammar.parse (Grammar.after (target c) ". ") s1 t1
+              Grammar.parse g (left s s2) {Scope.slots = Map.adjust (by (Just c)) slot (Scope.slots s2)} t2,
+            Grammar.render = \s a -> do
+              (slot, held) <- Map.toList (Scope.slots s)
+              c <- Foldable.toList (TargetSlot.chooser held)
+              (t1, s1) <- Grammar.render (Grammar.after who " chooses ") s {Scope.slots = Map.adjust (by Nothing) slot (Scope.slots s)} c
+              (t2, s2) <- Grammar.render (Grammar.after (target c) ". ") s1 slot
+              (t3, s3) <- Grammar.render g (left s s2) a
+              pure (t1 <> t2 <> t3, s3)
+          }
+
+-- | "Target player who controls more creatures than they do and is their
+-- opponent", of the player choosing, who is "the first player" after it.
+rival :: SlotName.SlotName -> Grammar SlotName.SlotName
+rival chooser =
+  let filtered f = TargetSlot.required Pool.Players (Just (Filter.FromPerspective (FilterPerspective.OfBound chooser) (Filter.And [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), f])))
+      match slot = case TargetSlot.filter slot of
+        Just (Filter.FromPerspective _ (Filter.And [_, f])) -> Just f
+        _ -> Nothing
+      permanents = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      cards = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
+      more = ControlMargin.MoreThanYou 1
+      fewer = ControlMargin.FewerThanYou 1
+      margin =
+        Grammar.choice
+          [ Grammar.embed (Filter.Controls more) (\f -> case f of Filter.Controls _ x -> Just x; _ -> Nothing) (Grammar.before "who controls more " (Grammar.after permanents " than they do")),
+            Grammar.exactly "who has more life than they do" (Filter.HasLife more),
+            Grammar.exactly "who has more cards in hand than they do" (Filter.CardsInZone Zone.Hand more (Filter.And [])),
+            Grammar.embed (Filter.CardsInZone Zone.Graveyard fewer) (\f -> case f of Filter.CardsInZone _ _ x -> Just x; _ -> Nothing) (Grammar.before "whose graveyard has fewer " (Grammar.after cards " in it than their graveyard does"))
+          ]
+   in Reference.noting (\slot s -> s {Scope.ranked = Just (chooser, slot), Scope.person = Nothing}) $
+        Reference.announced (Grammar.embed filtered match (Grammar.before "target player " (Grammar.after margin " and is their opponent")))
 
 -- | "Choose target creature you control and target creature you don't control.",
 -- whom the words after call "the creature you control" and "the creature you
