@@ -37,6 +37,7 @@ import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
@@ -532,6 +533,8 @@ entries =
     entry "the number of turns you've begun since it was foretold" (Amount (Quantity.AsCast (Quantity.TurnsBegun TurnKind.AnyTurn TurnsSince.BecameForetold you))),
     after [exiled] "2 plus the exiled creature's mana value" . Amount . Quantity.Arithmetic . Arithmetic.Plus $
       Plus.MkPlus (Quantity.Literal 2) (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove exiled, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)}),
+    entry "you may pay {0} rather than pay the unearth cost of the first unearth ability you activate each turn" . Governed . forbidding PlayerRelation.You . PlayerEffect.AlternativeKeywordCost $
+      AlternativeKeywordCost.MkAlternativeKeywordCost {AlternativeKeywordCost.criterion = Filter.And [], AlternativeKeywordCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, AlternativeKeywordCost.grantedBy = KeywordDesignator.OfFamily KeywordFamily.Unearth, AlternativeKeywordCost.onlyFirst = Just (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))},
     entry "you have a boon" (Asked (least 1 (Quantity.Boons you))),
     after [slot "conjured"] "that card is on the battlefield" . Asked . least 1 . Quantity.Count $ standing (Filter.IsBound (slot "conjured")),
     entry "you have fewer cards in hand than the number of basic land types among lands you control" . Asked . Condition.Compares $
