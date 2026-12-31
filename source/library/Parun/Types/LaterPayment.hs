@@ -9,7 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 116.2c: "for this long, you may pay this; if you do, this happens", an
--- action a resolution leaves its controller (Guardian Angel).
+-- action a resolution leaves a player (Guardian Angel).
 data LaterPayment effect = MkLaterPayment
   { duration :: Duration.Duration,
     cost :: Cost.Cost Keyword.Keyword,

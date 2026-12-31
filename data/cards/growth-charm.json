@@ -113,7 +113,7 @@
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "target"
+                        "value": "regrown"
                       },
                       "zone": "Hand"
                     }
@@ -122,7 +122,7 @@
               }
             ],
             "targetSlots": {
-              "target": {
+              "regrown": {
                 "pool": {
                   "type": "CardsInGraveyard",
                   "value": {
