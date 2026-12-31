@@ -1,0 +1,103 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "The Crab Queen",
+      "oracleText": "Whenever The Crab Queen attacks, create a token that's a copy of one of the following at random: Skitter Eel; Skittering Crustacean; Ruin Crab; Charix, the Raging Isle; Scuttletide; or Heartstone.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 6
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Attacker",
+              "value": {}
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CreateCopy",
+                        "value": {
+                          "original": {
+                            "type": "AtRandom",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skitter Eel"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skittering Crustacean"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ruin Crab"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Charix, the Raging Isle"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Scuttletide"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Heartstone"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Crab",
+          "Human"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -429,7 +429,7 @@ castAndResolveWith answer spell gs =
 -- an additional combat phase followed by an additional main phase.)
 -- Turn.splicePhases after the phase under way, which always names one.
 spliceHere :: Phase.Phase -> [ExtraPhase.ExtraPhase] -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
-spliceHere phase extras = Foldable.fold . Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase extras PhaseGrant.ThereIs) 0 phase
+spliceHere phase extras = Foldable.fold . Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase extras PhaseGrant.ThereIs) [] phase
 
 extraPhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 extraPhaseSpec s = Spec.describe s "ExtraPhase" $ do
@@ -504,17 +504,28 @@ extraPhaseSpec s = Spec.describe s "ExtraPhase" $ do
     let schedule = Seq.fromList [Phase.Combat CombatStep.BeginningOfCombat, Phase.PostcombatMain, Phase.Ending EndingStep.EndStep]
         second = Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.SecondMainPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs)
         afterSecond = Just (Seq.fromList [Phase.Combat CombatStep.BeginningOfCombat, Phase.PostcombatMain] <> Turn.combatAndMainPhase <> Seq.fromList [Phase.Ending EndingStep.EndStep])
-    Spec.assertEqWith s "from the first main phase" (second 1 Phase.PrecombatMain schedule) afterSecond
-    Spec.assertEqWith s "from the upkeep" (second 0 (Phase.Beginning BeginningStep.Upkeep) (Seq.fromList [Phase.Beginning BeginningStep.DrawStep, Phase.PrecombatMain] <> schedule)) (fmap (Seq.fromList [Phase.Beginning BeginningStep.DrawStep, Phase.PrecombatMain] <>) afterSecond)
-    Spec.assertEqWith s "from the second main phase" (second 2 Phase.PostcombatMain (Seq.fromList [Phase.Ending EndingStep.EndStep])) (Just (Turn.combatAndMainPhase <> Seq.fromList [Phase.Ending EndingStep.EndStep]))
+    Spec.assertEqWith s "from the first main phase" (second [Phase.PrecombatMain] Phase.PrecombatMain schedule) afterSecond
+    Spec.assertEqWith s "from the upkeep" (second [] (Phase.Beginning BeginningStep.Upkeep) (Seq.fromList [Phase.Beginning BeginningStep.DrawStep, Phase.PrecombatMain] <> schedule)) (fmap (Seq.fromList [Phase.Beginning BeginningStep.DrawStep, Phase.PrecombatMain] <>) afterSecond)
+    Spec.assertEqWith s "from the second main phase" (second [Phase.PrecombatMain, Phase.PostcombatMain] Phase.PostcombatMain (Seq.fromList [Phase.Ending EndingStep.EndStep])) (Just (Turn.combatAndMainPhase <> Seq.fromList [Phase.Ending EndingStep.EndStep]))
   Spec.it s "CR 500.8 / 505.1b splicePhases after the second main phase adds nothing once it is over" $
     -- World at War's 2010-06-15 ruling: cast in a third main phase, no
     -- phases are created.
     Spec.assertEqWith
       s
       "no second main phase left"
-      (Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.SecondMainPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs) 3 Phase.PostcombatMain (Seq.fromList [Phase.Ending EndingStep.EndStep]))
+      (Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.SecondMainPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs) [Phase.PrecombatMain, Phase.PostcombatMain, Phase.PostcombatMain] Phase.PostcombatMain (Seq.fromList [Phase.Ending EndingStep.EndStep]))
       Nothing
+  Spec.it s "CR 500.8 splicePhases after the first combat phase wants it ahead or under way" $ do
+    -- Swinging Ship's ruling: visited once the first combat phase is over, it
+    -- adds nothing.
+    let combat = Turn.expandExtraPhase ExtraPhase.ExtraCombat
+        begins = Phase.Combat CombatStep.BeginningOfCombat
+        first = Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.FirstCombatPhase [ExtraPhase.ExtraCombat] PhaseGrant.ThereIs)
+        after = Seq.fromList [Phase.PostcombatMain]
+    Spec.assertEqWith s "from the first main phase" (first [Phase.PrecombatMain] Phase.PrecombatMain (combat <> after)) (Just (combat <> combat <> after))
+    Spec.assertEqWith s "from inside it" (first [Phase.PrecombatMain, begins] begins (Seq.drop 1 combat <> after)) (Just (Seq.drop 1 combat <> combat <> after))
+    Spec.assertEqWith s "from the second main phase" (first [Phase.PrecombatMain, begins, Phase.PostcombatMain] Phase.PostcombatMain combat) Nothing
+    Spec.assertEqWith s "from inside a second one" (first [begins, begins] begins (Seq.drop 1 combat)) Nothing
 
 -- Aim every target slot at one player. Time Warp's slot is Pool.Players, so a
 -- recipient tagged for any other pool is not in its legal set at all.

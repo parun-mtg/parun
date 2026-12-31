@@ -80,7 +80,7 @@ spec s = Spec.describe s "Parun.Codec.DurationEvent" $ do
     CommonSpec.assertCodec
       s
       Codec.codec
-      (DurationEvent.DieRolled RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult})
+      (DurationEvent.DieRolled RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult, RollTrigger.nth = Nothing})
       " {\"type\":\"DieRolled\",\"value\":{\"roller\":\"AnyPlayer\",\"result\":{\"type\":\"Stated\",\"value\":1}}} "
   Spec.it s "DieRolled refuses a roll to visit and a natural result" . Foldable.for_ [("roll", "ToVisit"), ("reading", "NaturalResult")] $ \(key, value) ->
     Spec.assertBool

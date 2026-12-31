@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.RolledNumber" $ do
       RolledNumber.codec
       RolledNumber.Highest
       " {\"type\":\"Highest\"} "
+  Spec.it s "Unread" $
+    CommonSpec.assertCodec
+      s
+      RolledNumber.codec
+      RolledNumber.Unread
+      " {\"type\":\"Unread\"} "

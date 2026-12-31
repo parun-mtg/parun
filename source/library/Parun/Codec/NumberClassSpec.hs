@@ -29,3 +29,21 @@ spec s = Spec.describe s "Parun.Codec.NumberClass" $ do
       NumberClass.codec
       (NumberClass.Exactly 6)
       " {\"type\":\"Exactly\",\"value\":6} "
+  Spec.it s "Square (Zimone's Homework)" $
+    CommonSpec.assertCodec
+      s
+      NumberClass.codec
+      NumberClass.Square
+      " {\"type\":\"Square\"} "
+  Spec.it s "Fibonacci (Zimone's Homework)" $
+    CommonSpec.assertCodec
+      s
+      NumberClass.codec
+      NumberClass.Fibonacci
+      " {\"type\":\"Fibonacci\"} "
+  Spec.it s "LazyCaterer (Zimone's Homework)" $
+    CommonSpec.assertCodec
+      s
+      NumberClass.codec
+      NumberClass.LazyCaterer
+      " {\"type\":\"LazyCaterer\"} "

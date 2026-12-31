@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.VisitRoll" $ do
       s
       Codec.codec
       ( VisitRoll.MkVisitRoll
-          { VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 1, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult},
+          { VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 1, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing},
             VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 4)
           }
       )

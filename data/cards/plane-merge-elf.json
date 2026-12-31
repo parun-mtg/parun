@@ -213,34 +213,19 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsBound",
-                        "value": "became"
+                    "type": "Shares",
+                    "value": {
+                      "anchor": {
+                        "type": "Source"
                       },
-                      {
-                        "type": "Shares",
-                        "value": {
-                          "anchor": {
-                            "type": "Source"
-                          },
-                          "trait": {
-                            "type": "CreatureType"
-                          }
-                        }
+                      "trait": {
+                        "type": "CreatureType"
                       }
-                    ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "became"
                   }
                 }
               },

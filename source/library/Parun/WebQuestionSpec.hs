@@ -182,7 +182,6 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -1522,13 +1521,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (button "An earlier throw by Player 2 (1 of 2), showing 6" rethrown && button "An earlier throw by Player 2 (2 of 2), showing 2" rethrown) "CR 608.2d each die of a throw further out"
     Spec.assertBool s (button "An earlier throw by Player 2, showing tails" rethrown) "CR 608.2d a coin further out still"
     Spec.assertBool s (button "The one just thrown" rethrown) "CR 706.2b the throw under way"
-    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
+    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.naturalResult 6 S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"
-    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [2])]))
+    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((2, S.alice, [Resolve.Common.naturalResult 6 S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.naturalResult 6 S.alice 2], [2])]))
     Spec.assertBool s (button "2 (you rolled 2; from the roll's reroll 1)" rerolled && button "2 (you rolled 2; from the roll's reroll 2)" rerolled) "CR 706.6 results alike but for the reroll each carries"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the result to use.") (Html.content rerolled)) "CR 706.4 a result used"
-    let face number symbol = (number, S.alice, [GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled S.alice (Just symbol) PlanarRollCause.Instruction)], [])
+    let face number symbol = (number, S.alice, [GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled S.alice (Just symbol) PlanarRollCause.Instruction Nothing)], [])
         planar = shown (Prompt.ChooseDieResult alice S.alice Nothing True (face 5 PlanarDieFace.Chaos :| [face 1 PlanarDieFace.Blank]))
     Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the result to ignore.") (Html.content planar)) "CR 706.6 a result ignored"
     Spec.assertBool s (Text.isInfixOf (Text.pack "a blank on the planar die") (Html.content planar)) "CR 901.3a a planar die by its face"
