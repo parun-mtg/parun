@@ -325,7 +325,7 @@ outsideOffer predicate source pid gs =
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
 bringChosen arrival revealIt pid chosen = do
   brought <- bringUnlogged arrival revealIt pid chosen
-  Record.recordExiled False (fst arrival) brought
+  Record.recordPlaced False (fst arrival) brought
   pure brought
 
 -- `bringChosen` with no exile logged: Setup.exileBeforeShuffling's cards were put

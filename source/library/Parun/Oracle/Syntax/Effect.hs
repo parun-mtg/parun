@@ -300,7 +300,7 @@ commands mood =
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,
-    Grammar.only Conjuring.placed,
+    Grammar.only (Return.garbed Conjuring.placed),
     Grammar.only Perpetual.chosen,
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
@@ -345,6 +345,7 @@ commands mood =
     Grammar.only Mana.hued,
     KeywordAction.repeated,
     Conjuring.heists,
+    Conjuring.conjuresBoth,
     Prevention.prevention rider
   ]
 

@@ -1,0 +1,192 @@
+{
+  "description": "Phyresis Roach's combat damage perpetually gives toxic 1 to Insects on the battlefield and Insect cards in the graveyard, hand and library",
+  "note": "Blight Mamba in hand is no Insect, and bob's Insect is not yours.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Giant Cockroach",
+            "label": "l"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Phyresis Roach",
+            "label": "roach",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Giant Cockroach",
+            "label": "g"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Giant Cockroach",
+            "label": "h"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "m"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Giant Cockroach",
+            "label": "b",
+            "tapped": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$roach"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "PlayerCounters": {
+          "player": "bob",
+          "kind": "Poison",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$roach",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$g",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$h",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$l",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$m",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "Keywords": {
+          "object": "$b",
+          "keyword": {
+            "type": "Toxic",
+            "value": 1
+          },
+          "count": 0
+        }
+      }
+    }
+  ]
+}

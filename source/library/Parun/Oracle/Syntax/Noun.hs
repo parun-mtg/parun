@@ -590,6 +590,7 @@ isQualifier f = case f of
   Filter.MeasureParity _ _ -> True
   Filter.PaidWithManaFromSource -> True
   Filter.WasCastFrom (Just Zone.Graveyard) -> True
+  Filter.BeforeMove _ -> True
   Filter.Not (Filter.MeasureParity _ _) -> True
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True

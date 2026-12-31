@@ -74,4 +74,6 @@ data PlayerAction
     SelectTargetAtRandom
   | -- | CR 700.2a, 700.2b: one or more modes drawn at random, once per instruction.
     ChooseModeAtRandom
+  | -- | Digital-only: one or more library cards sought into a hand, once per instruction.
+    Seek
   deriving (Bounded, Enum, Eq, Ord, Show)

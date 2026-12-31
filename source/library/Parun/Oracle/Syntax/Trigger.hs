@@ -2125,6 +2125,7 @@ happening =
           (PlayerAction.CompleteDungeon, "complete a dungeon", "completes a dungeon"),
           (PlayerAction.CollectEvidence, "collect evidence", "collects evidence"),
           (PlayerAction.Discover, "discover", "discovers"),
+          (PlayerAction.Seek, "seek one or more cards", "seeks one or more cards"),
           (PlayerAction.Clash, "clash", "clashes"),
           (PlayerAction.SearchLibrary, "search your library", "searches their library"),
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")

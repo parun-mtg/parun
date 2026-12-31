@@ -139,6 +139,7 @@ import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandedChoice as HandedChoice
+import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -183,6 +184,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Repeat as Repeat
@@ -499,9 +501,21 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
           -- CR 400.7j: what arrived, for a later effect of this resolution or a
           -- delayed ability it arms (CR 603.7c).
           Common.bindObjects (Resolution.resolving resolution) mSlot (Foldable.concatMap Foldable.toList arrived)
+          -- Parun.Types.RandomCard: such a move is a seek, by each library's
+          -- owner once however many cards it found.
+          Monad.when (zone == Zone.Hand && seeks ref) $ do
+            found <- State.gets (\gs -> Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) (Foldable.concatMap Foldable.toList arrived))
+            Foldable.for_ (ListUtils.nubOrd found) (State.modify' . Event.recordAct PlayerAction.Seek)
           -- CR 700.3 / 608.2c: the controller made them a pile.
           Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
             State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just (Resolution.controller resolution)) (Resolution.resolving resolution))
+
+-- Does the ref name nothing but cards randomness picks out of a library?
+seeks :: ObjectRef.ObjectRef -> Bool
+seeks ref = case ref of
+  ObjectRef.RandomCard random -> RandomCard.zone random == HiddenZone.Library
+  ObjectRef.AllOf refs -> Foldable.all seeks refs
+  _ -> False
 
 -- CR 701.12d / 701.12f: every named player's two zones swap their cards. One
 -- CR 608.2f event over every card, each direction read off the same pre-move

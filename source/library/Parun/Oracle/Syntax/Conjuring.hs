@@ -118,6 +118,17 @@ conjures verb who =
   named . Grammar.embed (conjuring who False) conjured . Grammar.before (verb "conjure" "conjures") $
     Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
 
+-- | "Conjure a card named Darksteel Ingot and a card named Darksteel Plate into
+-- your hand".
+conjuresBoth :: Grammar [Effect]
+conjuresBoth =
+  let make ((a, b), to) = fmap (\c -> conjuring Reference.you False (c, to)) [a, b]
+      match es = case Maybe.mapMaybe conjured es of
+        [(a, to), (b, _)] -> Monad.mfilter ((== es) . make) (Just ((a, b), to))
+        _ -> Nothing
+   in Reference.forgetting . Grammar.embed make match . Grammar.before "conjure " $
+        Grammar.both (Grammar.both called (Grammar.before " and " called)) (destination Reference.you)
+
 -- | "Draft a card from ~'s spellbook", one of three drawn at random from it,
 -- which is put into its drafter's hand unless they are told to exile it.
 drafts :: (String -> String -> String) -> PlayerRef.PlayerRef -> Grammar Effect
@@ -190,7 +201,7 @@ titled =
 -- | "A duplicate of that card", "X duplicates of it".
 duplicates :: Grammar Conjured
 duplicates =
-  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.source, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
+  let singular = Grammar.choice [Reference.pronoun "it", Reference.that, Reference.banished False ["that card"], Reference.source, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardExiled Oracle.Filter.Singular, inGraveyard]
       inGraveyard = Grammar.choice [Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.Opponent Nothing " in an opponent's graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.AnyPlayer Nothing " in a graveyard" Oracle.Filter.Singular]
       each = Grammar.choice [Grammar.before "each of " (Reference.targetPermanent Oracle.Filter.Plural), Reference.pronouns "each of those cards", Reference.pronouns "each of them"]
    in Grammar.embed

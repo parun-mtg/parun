@@ -1019,6 +1019,7 @@ playerActed naming reader pid action =
         PlayerAction.DiscardAtRandom -> Nothing
         PlayerAction.SelectTargetAtRandom -> does "selects targets at random"
         PlayerAction.ChooseModeAtRandom -> does "chooses modes at random"
+        PlayerAction.Seek -> does "seeks"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
