@@ -45,6 +45,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityName as AbilityName
@@ -66,6 +67,7 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DeckLimit as DeckLimit
@@ -76,6 +78,9 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -319,6 +324,7 @@ unqualified =
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
+      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering emblazoned,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Grammar.choice [Static.enteringTapped, Static.enteringTwice, Static.escaping, Static.graded]),
       -- "When it enters this way", which was so as it entered.
       Grammar.mentioning ". when it enters this way, " $
@@ -378,6 +384,16 @@ unqualified =
       Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
+
+-- | "As ~ enters, you get an emblem with ..." (CR 114.1, CR 614.1c).
+emblazoned :: Grammar Static.Replacement
+emblazoned =
+  let given c = EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.Type.CreateEmblem CreateEmblem.MkCreateEmblem {CreateEmblem.card = c, CreateEmblem.player = PlayerRef.Relative PlayerRelation.You}))
+      make c = PrintedReplacement.MkPrintedReplacement {PrintedReplacement.condition = Nothing, PrintedReplacement.effect = ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (given c)), PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.name = Nothing}
+      match r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e | EntryRewrite.RunEffects _ es <- EntryR.rewrite e, [Effect.Type.CreateEmblem c] <- Foldable.toList es -> Just (CreateEmblem.card c)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before ("As " <> Reference.self <> " enters, you get ") (Token.emblem Effect.quotation))
 
 -- | Whether the first prevents damage and does no more, and the other watches for
 -- that.

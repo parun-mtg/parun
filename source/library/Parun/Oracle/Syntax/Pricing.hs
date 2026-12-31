@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -29,6 +30,8 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.CardType as CardType
@@ -40,7 +43,9 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
+import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
@@ -61,6 +66,7 @@ import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
@@ -312,13 +318,33 @@ governing =
       gate = Grammar.embed Just id
       -- "Your opponents cast during your turn".
       within = Grammar.partial (\((p, c), x) -> Just (Just c, (p, x))) (\(c, (p, x)) -> fmap (\c1 -> ((p, c1), x)) c) (Grammar.both (Grammar.both spells (Grammar.before " " turns)) (Grammar.before " cost " (change " to cast")))
-   in Grammar.embed make match $
+      -- "For each card with the same name as that spell in your graveyard", worked
+      -- out for each spell.
+      each =
+        Grammar.whereSaid [" as that spell in your graveyard", " they share with "] $
+          Grammar.embed
+            (\((k, p), q) -> counting CountedAgainst.PaidFor (make (Nothing, (p, (CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}, Just q)))))
+            (\a -> case match (counting CountedAgainst.ChangeSource a) of Just (_, (p, (CostChange.Reduce r, Just q))) -> Just ((AppliedReduction.amount r, p), q); _ -> Nothing)
+            (Grammar.partial (\(p, (k, q)) -> Just ((k, p), q)) (\((k, p), q) -> Just (p, (k, q))) (Grammar.both spells (Grammar.before " cost " (Grammar.both (Grammar.after amount " less to cast for each ") ofEach))))
+      counting whom a = case PlayerStaticAbility.effect a of
+        PlayerEffect.ModifyCost m -> a {PlayerStaticAbility.effect = PlayerEffect.ModifyCost m {CostModifier.countedAgainst = whom}}
+        _ -> a
+   in Grammar.choice . (: [each]) . Grammar.embed make match $
         Grammar.choice
           [ Grammar.both (Grammar.exactly "" Nothing) body,
             Grammar.both (gate (Grammar.after (Grammar.choice [turns, Grammar.before "as long as " Condition.condition]) ", ")) body,
             Grammar.partial (\(x, c) -> Just (c, x)) (\(c, x) -> Just (x, c)) (Grammar.both body (gate (Grammar.before " as long as " Condition.condition))),
             within
           ]
+
+-- | What there may be of a spell being cast besides it: cards that share its name
+-- or, exiled with the source, a card type (CR 201.2, CR 205.2a).
+ofEach :: Grammar Quantity.Quantity
+ofEach =
+  Grammar.choice
+    [ Grammar.exactly "card with the same name as that spell in your graveyard" (Quantity.Count (Count.members Zone.Graveyard Reference.you (Filter.Shares Trait.Name Anchor.Evaluated))),
+      Grammar.exactly ("card type they share with cards exiled with " <> Reference.self) (Quantity.Count (Count.members Zone.Exile Count.anyone Exiled.linked) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.CardTypesShared})
+    ]
 
 -- | That the spells or abilities described cost so much more or less (CR 601.2f).
 modifying :: (Priced, (CostChange.CostChange, Maybe Quantity.Quantity)) -> PlayerEffect.PlayerEffect

@@ -1110,12 +1110,13 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.IsAttachedTo (Anchor.Bound Nothing slot)]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.IsAttachedTo (Anchor.Bound Nothing slot)) -> Just (rest, slot); _ -> Nothing)
             (Grammar.mentioning " attached to " (Grammar.both g (Grammar.before " attached to " (targetPermanent Oracle.Filter.Singular))))
-        -- What is attached to an object that may have left by then (CR 608.2h).
+        -- What is attached to an object that may have left by then (CR 608.2h), as
+        -- you have not.
         make f = case List.partition (Maybe.isJust . hostOf) (Noun.conjuncts f) of
           ([g], fs) | Just slot <- hostOf g -> ObjectRef.AttachedToBound AttachedToBound.MkAttachedToBound {AttachedToBound.slot = slot, AttachedToBound.filter = Noun.conjunction fs, AttachedToBound.zone = Zone.Battlefield}
           _ -> ObjectRef.EachMatching f
         hostOf g = case g of
-          Filter.IsAttachedTo (Anchor.Bound Nothing slot) -> Just slot
+          Filter.IsAttachedTo (Anchor.Bound Nothing slot) | slot /= Target.youSlot -> Just slot
           _ -> Nothing
      in Grammar.embed
           make
@@ -1601,7 +1602,9 @@ namesakes =
          in if Foldable.all (\f -> Foldable.elem f (asked s slot)) rest
               then ObjectRef.EachMatching (Noun.conjunction (rest <> [Filter.Or (Filter.IsBound slot : shared)]))
               else ObjectRef.EachMatching (Filter.Or [Filter.IsBound slot, Noun.conjunction fs])
-      others slot = Grammar.choice [Grammar.before " and all other " (alike_ slot Oracle.Filter.Plural), Grammar.before " and each other " (alike_ slot Oracle.Filter.Singular), Scope.rarely (Grammar.before " and other " (alike_ slot Oracle.Filter.Plural))]
+      others slot = Grammar.choice [Grammar.before " and all other " (alike_ slot Oracle.Filter.Plural), Grammar.before " and each other " (alike_ slot Oracle.Filter.Singular), Scope.rarely (Grammar.before " and other " (alike_ slot Oracle.Filter.Plural)), tokens slot]
+      -- "And all tokens", none of which the target need be.
+      tokens slot = Grammar.admitting (const (Foldable.elem Filter.IsToken)) (Grammar.before " and all " (fellow slot Oracle.Filter.Plural))
       alike_ slot number = Grammar.choice [Noun.phrase Noun.Permanent number, fellow slot number]
       -- "Creatures its controller controls with the same name as that creature".
       fellow slot number =
