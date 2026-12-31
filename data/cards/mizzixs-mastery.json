@@ -83,6 +83,25 @@
                       "slot": "exiled",
                       "zone": "Exile"
                     }
+                  },
+                  {
+                    "type": "OfferCast",
+                    "value": {
+                      "copied": true,
+                      "offer": {
+                        "withoutPayingManaCost": true
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      },
+                      "repetition": {
+                        "type": "AnyNumber"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ExileThisSpell"
                   }
                 ]
               },
@@ -135,11 +154,7 @@
                       "slot": "exiled",
                       "zone": "Exile"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "OfferCast",
                     "value": {
@@ -155,20 +170,9 @@
                         "type": "AnyNumber"
                       }
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      },
-                      "zone": "Exile"
-                    }
+                    "type": "ExileThisSpell"
                   }
                 ]
               }

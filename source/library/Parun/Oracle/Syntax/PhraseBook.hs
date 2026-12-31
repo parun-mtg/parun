@@ -21,6 +21,7 @@ import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.Batching as Batching
@@ -29,6 +30,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
@@ -37,12 +39,12 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
-import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.DeclaredRole as DeclaredRole
@@ -71,17 +73,21 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairedAction as PairedAction
@@ -113,6 +119,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
@@ -160,11 +167,8 @@ entries =
           picks = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Filter.And [Filter.IsBound exiled, nonland], ChosenPermanents.chooser = PlayerRef.Relative PlayerRelation.Opponent, ChosenPermanents.count = HowMany.one, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Exile, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
        in Instructed
             [ Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = picks, ChoosePermanents.slot = chosen, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False},
-              Effect.OfferCast (casting (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong exiled (Filter.Not (Filter.IsBound chosen))))) {OfferCast.repetition = CastRepetition.UpTo UpToCasts.MkUpToCasts {UpToCasts.casts = Quantity.Literal 2, UpToCasts.total = Nothing}}
+              Effect.OfferCast (freely (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong exiled (Filter.Not (Filter.IsBound chosen))))) {OfferCast.repetition = CastRepetition.UpTo UpToCasts.MkUpToCasts {UpToCasts.casts = Quantity.Literal 2, UpToCasts.total = Nothing}}
             ],
-    after [exiled] "choose an instant or sorcery card exiled this way and copy it three times. you may cast the copies without paying their mana costs" $
-      let copy = Effect.OfferCast (casting (ObjectRef.InSlot chosen)) {OfferCast.copied = True}
-       in Instructed [loop (ObjectRef.ChosenCardFromAmong (among exiled (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]))) chosen True [copy, copy, copy]],
     after [destroyed] "for each permanent destroyed this way, its controller reveals cards from the top of their library until an artifact or creature card is revealed and exiles that card. those players put the exiled cards onto the battlefield, then shuffle" $
       let victim = slot "victim"
           revealed = slot "revealed"
@@ -178,9 +182,9 @@ entries =
                 victim
                 True
                 [ Effect.Reveal Reveal.MkReveal {Reveal.ref = walked, Reveal.slot = Just revealed, Reveal.revealer = Nothing},
-                  moving (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong revealed sought)) Zone.Exile (Just exiledCards) EntryRiders.defaultValue
+                  placing (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong revealed sought)) Zone.Exile (Just exiledCards) EntryRiders.defaultValue
                 ],
-              moving (ObjectRef.InSlot exiledCards) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner},
+              placing (ObjectRef.InSlot exiledCards) Zone.Battlefield Nothing EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner},
               Effect.Shuffle (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (destroyed :| []))
             ],
     after [destroyed] "for each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card. put those cards onto the battlefield tapped, then shuffle" $
@@ -234,6 +238,17 @@ entries =
                 }
         },
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
+    entry "choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. create a copy of the card with the chosen name. you may cast the copy" $
+      Instructed
+        [ Effect.OfferNamedCopy
+            OfferNamedCopy.MkOfferNamedCopy
+              { OfferNamedCopy.names = NamedCopySource.Unchosen (fmap (CardName.MkCardName . Text.pack) ("Disenchant" :| ["Braingeyser", "Terror", "Shivan Dragon", "Regrowth", "Black Lotus"])),
+                OfferNamedCopy.count = 1,
+                OfferNamedCopy.offer = casting,
+                OfferNamedCopy.payGate = Nothing,
+                OfferNamedCopy.choice = CopyChoice.CastOne
+              }
+        ],
     entry "counter all abilities your opponents control" $
       Instructed [Effect.Counter Counter.MkCounter {Counter.ref = ObjectRef.EachAbility (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)), Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}],
     -- CR 702.122c.
@@ -252,8 +267,17 @@ entries =
           yours,
           Filter.Not (Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.singleton Zone.Hand, EnteredZone.to = Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])
         ],
+    entry "of the other type" . Described $
+      Filter.Or (fmap (\kind -> Filter.And [Filter.HasCardType kind, Filter.Not (Filter.Shares (Trait.CardType (Just (Set.singleton kind))) (Anchor.Bound Nothing (slot "thatSpell")))]) [CardType.Instant, CardType.Sorcery]),
     entry "one or more other cards are put into exile from anywhere" . Happens $
       TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.And [Filter.IsCard, Filter.Not Filter.IsSource]), PutIntoZoneTrigger.batching = Batching.OneOrMore},
+    entry "put any of those cards you didn't play into your graveyard" $
+      Instructed [moving Zone.Graveyard (ObjectRef.InSlot (slot "exiled")) (Just Zone.Exile) LibraryPlacement.defaultValue],
+    entry "put the exiled instant and sorcery cards that weren't cast this way into your hand and the rest on the bottom of your library in a random order" $
+      Instructed
+        [ moving Zone.Hand (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (slot "exiled") (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]))) Nothing LibraryPlacement.defaultValue,
+          moving Zone.Library (ObjectRef.InSlot (slot "exiled")) Nothing (LibraryPlacement.RandomOrder LibraryPosition.Bottom)
+        ],
     entry "that blocked or was blocked this turn" . Described $
       Filter.Or
         [ Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked (Just (Filter.And []))),
@@ -268,6 +292,9 @@ entries =
             (Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.InSlot Trigger.attackingPlayer)) (Filter.Or (fmap attacked [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Aggregation.Members))
             Comparison.AtLeast
             (Quantity.Literal 1),
+    entry "until end of turn, that creature's controller may play that card and they may spend mana as though it were mana of any color to cast that spell" $
+      Instructed
+        [playing Duration.UntilEndOfTurn (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "thatDamager")) (ObjectRef.InSlot (slot "exiled")) (ManaSpending.AnyColor ManaFilter.Any)],
     -- CR 202.3.
     entry "with equal or lesser mana value than that spell" (Described (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.OfBound (BoundMeasure.MkBoundMeasure Trigger.castSpell Measure.ManaValue))))),
     -- CR 208.1, CR 202.3.
@@ -280,31 +307,58 @@ entries =
             [ Effect.Draw Draw.MkDraw {Draw.player = everyone, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False},
               Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = everyone, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal 1}, TheseDiscard.discarded = Nothing})
             ],
-    entry "you may play those cards until the end of your next turn. mana of any type can be spent to cast spells this way" $
+    entry "you may play a land from the top of your library or cast a spell with mana value less than or equal to the damage dealt from the top of your library without paying its mana cost" $
       Instructed
-        [ Effect.GrantPlayFromExile
-            GrantPlayFromExile.MkGrantPlayFromExile
-              { GrantPlayFromExile.duration = Duration.UntilEndOfYourNextTurn,
-                GrantPlayFromExile.player = you,
-                GrantPlayFromExile.ref = ObjectRef.InSlot Target.becameSlot,
-                GrantPlayFromExile.spending = ManaSpending.AnyType,
-                GrantPlayFromExile.alternativeCost = Nothing,
-                GrantPlayFromExile.condition = Nothing,
-                GrantPlayFromExile.verb = PermissionVerb.Play,
-                GrantPlayFromExile.increase = 0,
-                GrantPlayFromExile.increaseUnless = Nothing,
-                GrantPlayFromExile.landEnters = TapState.Untapped,
-                GrantPlayFromExile.spellEnters = TapState.Untapped,
-                GrantPlayFromExile.upTo = Nothing,
-                GrantPlayFromExile.keywords = [],
-                GrantPlayFromExile.zone = GrantZone.Exile,
-                GrantPlayFromExile.matching = Filter.And []
+        [ Effect.OfferCast
+            (offering (slot "looked"))
+              { OfferCast.verb = PermissionVerb.Play,
+                OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True, CastOffer.restriction = Just (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot (slot "thatMuch"))))}
               }
         ],
+    entry "you may play those cards until the end of your next turn. mana of any type can be spent to cast spells this way" $
+      Instructed
+        [playing Duration.UntilEndOfYourNextTurn you (ObjectRef.InSlot Target.becameSlot) ManaSpending.AnyType],
     -- CR 706.1a.
     entry "you roll a die's highest natural result" . Happens $
       TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Highest, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = RollReading.NaturalResult}
   ]
+
+-- | The slot an instruction or an event before the phrase put it in, by the name
+-- the grammar gives it.
+slot :: String -> SlotName.SlotName
+slot = SlotName.MkSlotName . Text.pack
+
+-- | An offer to cast what the slot holds, for its cost.
+offering :: SlotName.SlotName -> OfferCast.OfferCast
+offering held = OfferCast.MkOfferCast {OfferCast.ref = Just (ObjectRef.InSlot held), OfferCast.outsideTheGame = False, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = casting, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing}
+
+casting :: CastOffer.CastOffer
+casting = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing}
+
+-- | Leave to play those cards in exile.
+playing :: Duration.Duration -> PlayerRef.PlayerRef -> ObjectRef.ObjectRef -> ManaSpending.ManaSpending -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+playing duration who cards how =
+  Effect.GrantPlayFromExile
+    GrantPlayFromExile.MkGrantPlayFromExile
+      { GrantPlayFromExile.duration = duration,
+        GrantPlayFromExile.player = who,
+        GrantPlayFromExile.ref = cards,
+        GrantPlayFromExile.spending = how,
+        GrantPlayFromExile.alternativeCost = Nothing,
+        GrantPlayFromExile.condition = Nothing,
+        GrantPlayFromExile.verb = PermissionVerb.Play,
+        GrantPlayFromExile.increase = 0,
+        GrantPlayFromExile.increaseUnless = Nothing,
+        GrantPlayFromExile.landEnters = TapState.Untapped,
+        GrantPlayFromExile.spellEnters = TapState.Untapped,
+        GrantPlayFromExile.upTo = Nothing,
+        GrantPlayFromExile.keywords = [],
+        GrantPlayFromExile.zone = GrantZone.Exile,
+        GrantPlayFromExile.matching = Filter.And []
+      }
+
+moving :: Zone.Zone -> ObjectRef.ObjectRef -> Maybe Zone.Zone -> LibraryPlacement.LibraryPlacement -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+moving zone ref origin placement = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Nothing, MoveToZone.origin = origin, MoveToZone.placement = placement, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
 
 entry :: String -> Meaning -> Entry
 entry literal m = MkEntry {phrase = Text.pack literal, meaning = m, heeds = []}
@@ -345,19 +399,15 @@ destroyed = slot "destroyed"
 discarded = slot "discarded"
 chosen = slot "chosen"
 
-slot :: String -> SlotName.SlotName
-slot = SlotName.MkSlotName . Text.pack
-
--- | One card you pick of those a slot holds.
-among :: SlotName.SlotName -> Filter.Filter Keyword.Keyword -> ChosenCardFromAmong.ChosenCardFromAmong
-among from f = ChosenCardFromAmong.MkChosenCardFromAmong {ChosenCardFromAmong.slot = from, ChosenCardFromAmong.filter = f, ChosenCardFromAmong.count = HowMany.one, ChosenCardFromAmong.total = Nothing, ChosenCardFromAmong.onePer = Nothing, ChosenCardFromAmong.differentIn = Set.empty, ChosenCardFromAmong.chooser = you, ChosenCardFromAmong.pileChooser = Nothing, ChosenCardFromAmong.faceUpPile = False, ChosenCardFromAmong.selection = CardSelection.ByChoice, ChosenCardFromAmong.rest = False}
-
 -- | You may cast it without paying its mana cost.
-casting :: ObjectRef.ObjectRef -> OfferCast.OfferCast
-casting ref = OfferCast.MkOfferCast {OfferCast.ref = Just ref, OfferCast.outsideTheGame = False, OfferCast.caster = you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing}, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing}
+freely :: ObjectRef.ObjectRef -> OfferCast.OfferCast
+freely ref = (offering chosen) {OfferCast.ref = Just ref, OfferCast.offer = casting {CastOffer.withoutPayingManaCost = True}}
 
-moving :: ObjectRef.ObjectRef -> Zone.Zone -> Maybe SlotName.SlotName -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-moving ref zone to riders = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = ref, MoveToZone.zone = zone, MoveToZone.riders = riders, MoveToZone.slot = to, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
+-- | 'moving', into a slot and with what a permanent enters with.
+placing :: ObjectRef.ObjectRef -> Zone.Zone -> Maybe SlotName.SlotName -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+placing ref zone to riders = case moving zone ref Nothing LibraryPlacement.defaultValue of
+  Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = to, MoveToZone.riders = riders}
+  e -> e
 
 -- | The same for each of some objects, in turn or not.
 loop :: ObjectRef.ObjectRef -> SlotName.SlotName -> Bool -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

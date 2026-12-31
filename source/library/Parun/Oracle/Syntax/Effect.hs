@@ -166,6 +166,7 @@ reckoning g =
 stated :: [Grammar [Effect]]
 stated =
   [ Grammar.only (Replacement.lasting instructing),
+    Grammar.only Replacement.confines,
     Grammar.only Restricting.unprevented,
     Grammar.only Dealing.shieldless,
     Grammar.only Restricting.prohibited,
@@ -277,6 +278,7 @@ commands mood =
     Grammar.only (Copying.spell quotation Reference.you),
     Copying.whichever,
     Grammar.only Offer.copying,
+    Grammar.only Offer.elected,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
     Grammar.only (Counters.numbered Counters.uncounting),
@@ -433,6 +435,7 @@ sentence =
           Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
+          Grammar.only (Sentence.contingent Time.then_ Offer.unplayed (Sentence.alone (Offer.stranded waiting))),
           Grammar.only (Lending.copied (Sentence.awaiting Trigger.next_ waiting)),
           -- "It" in a sentence after is of the event, and so a part of the ability.
           Grammar.only (Reference.forgetting (Sentence.contingent Trigger.watching contingency (Grammar.choice [Sentence.alone (Sentence.enduring sentence waiting), Grammar.mentioning ". if you do, " (Sentence.two optional (Conditional.following 0 branching))])))
@@ -585,6 +588,9 @@ units place =
         (spanning 2 (Paying.prompting modal)) {closing = True},
         (spanning 2 (settled (Sentence.two (asking optional) following))) {branched = True},
         spanning 2 (settled (Offer.spurned place optional sentences)),
+        (spanning 3 (settled (Offer.rewarded place told branching))) {branched = True},
+        spanning 2 (settled (Offer.welcomed place sentences)),
+        spanning 2 (settled Offer.dearer),
         spanning 3 (settled (Offer.outbid reckoning place optional sentences)),
         (spanning 1 (settled (Grammar.only (Conditional.lining (Grammar.choice [plain, optional]))))) {lined = True},
         (spanning 2 (settled (Conditional.liningBoth (Sentence.two optional (Grammar.choice [following, Grammar.before ". " plain]))))) {lined = True},
@@ -677,9 +683,10 @@ modal =
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
   let -- "The exiled card" of 'Offer.casting' is what another ability exiled (CR
-      -- 607.2a), so not where this one exiles something.
+      -- 607.2a), so not where this one exiles something; 'Offer.copying' tells the
+      -- two apart itself.
       linked e = case e of
-        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
+        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> not (OfferCast.copied o)
         Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap (\(_, _, m) -> m) (Reflexive.deferred e))
         _ -> False
       exiles e = case e of

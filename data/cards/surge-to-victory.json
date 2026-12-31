@@ -117,23 +117,13 @@
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
-                            "type": "Count",
+                            "type": "AgainstSlot",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                }
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
                               },
-                              "filter": {
-                                "type": "IsBound",
-                                "value": "exiled"
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "exiled"
-                              }
+                              "slot": "target"
                             }
                           },
                           "toughness": {

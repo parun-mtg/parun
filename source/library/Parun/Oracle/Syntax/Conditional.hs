@@ -335,7 +335,11 @@ exhumed sentence =
 
 -- | "If you do", of the clause at the place given.
 following :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
+following place = taking place . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
+
+-- | A clause for where the one at the place given was taken.
+taking :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+taking place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects)
 
 -- | "If you do, you may", of the clause at the place given.
 offering :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)

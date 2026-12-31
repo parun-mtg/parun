@@ -955,6 +955,14 @@ ofNumber number = Grammar.partial (\(n, a) -> Monad.guard (n == number) *> Just 
 -- and of what kind.
 type Leave = (PermissionVerb.PermissionVerb, ((GrantZone.GrantZone, ObjectRef.ObjectRef), (Maybe PlayAllowance.PlayAllowance, Noun.Conjunct)))
 
+-- | Who may play what a permission is of.
+data Leaver
+  = Yours
+  | -- | Each card's owner.
+    Owners
+  | Theirs PlayerRef.PlayerRef
+  deriving (Eq, Show)
+
 -- | "You may play that card this turn", "until the end of your next turn, you may
 -- cast those cards" (CR 611.2a), said of cards exiled.
 permitted :: Grammar Effect
@@ -962,9 +970,11 @@ permitted =
   let none = Filter.And []
       make (owned, (duration, (taken, paid))) = do
         let ((verb, ((zone, ref), (most, f))), free) = taken
-        player <- case ref of
-          ObjectRef.InSlot slot | owned -> Just (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot))
-          _ -> Monad.guard (not owned) *> Just Reference.you
+        player <- case (owned, ref) of
+          (Owners, ObjectRef.InSlot slot) -> Just (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot))
+          (Owners, _) -> Nothing
+          (Theirs who, _) -> Just who
+          (Yours, _) -> Just Reference.you
         Just (granting (\g -> g {GrantPlayFromExile.player = player, GrantPlayFromExile.zone = zone, GrantPlayFromExile.alternativeCost = Monad.guard free *> Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])), GrantPlayFromExile.upTo = most, GrantPlayFromExile.matching = f}) (permission duration verb ref paid))
       granting f e = case e of
         Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile (f g)
@@ -972,7 +982,7 @@ permitted =
       match e = case e of
         Effect.GrantPlayFromExile g ->
           Just
-            ( GrantPlayFromExile.player g /= Reference.you,
+            ( case GrantPlayFromExile.player g of PlayerRef.HoldersOfBound {} -> Owners; who | who == Reference.you -> Yours | otherwise -> Theirs who,
               ( GrantPlayFromExile.duration g,
                 ( ((GrantPlayFromExile.verb g, ((GrantPlayFromExile.zone g, GrantPlayFromExile.ref g), (GrantPlayFromExile.upTo g, GrantPlayFromExile.matching g))), Maybe.isJust (GrantPlayFromExile.alternativeCost g)),
                   GrantPlayFromExile.spending g
@@ -1045,7 +1055,11 @@ permitted =
         ]
           <> Time.whiles
       remaining = Scope.rarely (Grammar.choice (fmap (\what -> Grammar.exactly ("for as long as " <> what <> " exiled") Duration.Indefinite) ["that card remains", "it remains", "those cards remain", "they remain"]))
-      may = Grammar.choice [Grammar.exactly "you may " False, Grammar.exactly "its owner may " True]
+      may = Grammar.choice [Grammar.exactly "you may " Yours, Grammar.exactly "its owner may " Owners, theirs]
+      -- Whoever was told to exile it.
+      theirs =
+        let named s = Grammar.choice (foldMap (\slot -> fmap (\words_ -> Grammar.exactly words_ (Theirs (PlayerRef.InSlot slot))) ["that player may ", "the player may "]) (Scope.person s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player may ", "the player may "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s who -> Grammar.render (named s) s who}
       spelled :: [(String, Duration.Duration)] -> Grammar Duration.Duration
       spelled = Grammar.choice . fmap (uncurry Grammar.exactly)
       swapped = Grammar.partial (\(d, (o, x)) -> Just (o, (d, x))) (\(o, (d, x)) -> Just (d, (o, x)))
