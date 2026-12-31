@@ -208,6 +208,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 EventShape.SpellCast CastWindow.BeforeEvaluated -> foldMap (fmap GameEvent.SpellCast) (Filter.evaluated context >>= \spell -> Game.castsBefore spell gs)
                 EventShape.SpellCast CastWindow.OtherThanEvaluated -> List.filter (not . isEvaluatedCast) thisTurn
                 EventShape.SpellCast CastWindow.ThisGame -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsThisGame gs))
+                EventShape.SpellCast CastWindow.SinceYourLastTurnBegan -> foldMap (\you -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsSinceLastTurnBegan you gs))) (Filter.perspective context)
                 EventShape.AttackerDeclared AttackWindow.ThisCombat -> fmap GameEvent.AttackerDeclared (declaredThisCombat gs)
                 EventShape.CardArrivedIn arrival -> fmap LoggedEvent.event (Foldable.toList (Game.turnLog (CardArrivedIn.turn arrival) (Filter.windowPlayer (CardArrivedIn.turn arrival) context) gs))
                 _ -> thisTurn
@@ -2256,6 +2257,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 717.2b: a designation.
       Filter.classLevel = Nothing,
       -- CR 709.5c: a designation.
+      Filter.markedDamage = 0,
       Filter.unlockedHalves = Set.empty,
       Filter.lockedHalves = Set.empty,
       -- CR 601.2b: the SpellCast arm supplies it off the event.

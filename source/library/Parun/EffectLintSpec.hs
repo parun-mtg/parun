@@ -555,7 +555,6 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
-  Quantity.Type.WordsInName -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -2003,8 +2002,9 @@ effectObjectRefs effect =
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
-        -- choice and Hew the Entwood's "any number" are two.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong], BindObjects.objects payload)]
+        -- choice, Hew the Entwood's "any number" and Juggle the Performance's
+        -- random cards of a library are three.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks
@@ -5535,8 +5535,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
@@ -6014,8 +6014,8 @@ controllerOfDealtToOffends card =
 
 -- Unprinted: a tally window Game.drawsDuring and Game.turnLog answer but no
 -- printing words (Scryfall, 2026-11-29 to 2026-12-20): a draw or life tally
--- since your last turn; any tally but a discard, mutation or command-zone-cast
--- tally this game; a discard tally last turn or since your last turn, or
+-- since your last turn; any tally but a discard, attack, mutation or
+-- command-zone-cast tally this game; a discard tally last turn or since your last turn, or
 -- counting madness's exiles; an arrival tally since your last turn or this
 -- game; the sources of damage of any but this turn and last turn (MTGJSON
 -- AtomicCards, 2026-12-30, `dealt damage to you last turn`: Herald of Vengeance
@@ -6033,7 +6033,12 @@ tallyWindowOffends card =
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> Foldable.elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
         Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> Foldable.elem (DiscardTally.turn tally) [WhichTurn.LastTurn, WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || DiscardTally.way tally == DiscardWay.ExiledForMadness
-        Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if Foldable.elem (TimesHappened.happening times) [Happening.Mutated, Happening.CastFromCommandZone] then WhichTurn.ThisGame else WhichTurn.ThisTurn)
+        Quantity.Type.TimesHappened times -> Foldable.notElem (TimesHappened.turn times) $ case TimesHappened.happening times of
+          Happening.Mutated -> [WhichTurn.ThisGame]
+          Happening.CastFromCommandZone -> [WhichTurn.ThisGame]
+          -- Rampaging Ursaguana.
+          Happening.Attacked -> [WhichTurn.ThisTurn, WhichTurn.ThisGame]
+          _ -> [WhichTurn.ThisTurn]
         _ -> False
       sourcesOffend = writesTagged ObjectRef.Codec.codec ["DamageSources"] $ \ref -> case ref of
         ObjectRef.DamageSources sources -> Foldable.notElem (DamageSources.turn sources) [WhichTurn.ThisTurn, WhichTurn.LastTurn]

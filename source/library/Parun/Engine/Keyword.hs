@@ -346,6 +346,8 @@ expansionOf keyword = case keyword of
         KeywordExpansion.onBattlefield = perInstance [equip payload]
       }
   Keyword.FirstStrike -> mempty
+  Keyword.LastStrike -> mempty
+  Keyword.TripleStrike -> mempty
   Keyword.Flash ->
     mempty
       { -- CR 702.8a grants no permission: its SECOND sentence widens the TIME a
@@ -2248,6 +2250,8 @@ numberOf keyword = case keyword of
   Keyword.Defender -> Nothing
   Keyword.DoubleStrike -> Nothing
   Keyword.FirstStrike -> Nothing
+  Keyword.LastStrike -> Nothing
+  Keyword.TripleStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing
@@ -4328,6 +4332,8 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Fear -> True
   Keyword.Firebending _ -> True
   Keyword.FirstStrike -> True
+  Keyword.LastStrike -> True
+  Keyword.TripleStrike -> True
   Keyword.Flanking -> True
   Keyword.Flying -> True
   Keyword.ForMirrodin -> True
@@ -4778,6 +4784,8 @@ familyOf keyword = case keyword of
   Keyword.Defender -> Nothing
   Keyword.DoubleStrike -> Nothing
   Keyword.FirstStrike -> Nothing
+  Keyword.LastStrike -> Nothing
+  Keyword.TripleStrike -> Nothing
   Keyword.Flash -> Nothing
   Keyword.Flying -> Nothing
   Keyword.Haste -> Nothing

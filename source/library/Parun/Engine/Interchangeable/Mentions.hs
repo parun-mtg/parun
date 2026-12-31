@@ -1187,6 +1187,7 @@ measuresNames asking x = case x of
 measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
 measureNames asking x = case x of
   Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
+  Measure.NameWords -> mempty
   Measure.Power -> mempty
   Measure.Toughness -> mempty
   Measure.TotalPowerAndToughness -> mempty
@@ -1199,6 +1200,7 @@ measureNames asking x = case x of
   Measure.CreatureTypeCount -> mempty
   Measure.CardTypeCount -> mempty
   Measure.Loyalty -> mempty
+  Measure.MarkedDamage -> mempty
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty
   Measure.AlphabeticalPlace -> mempty

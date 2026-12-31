@@ -108,6 +108,7 @@ emptyCombat =
     { Combat.attackers = Map.empty,
       Combat.blockers = Map.empty,
       Combat.struckFirst = Nothing,
+      Combat.struckRegular = False,
       Combat.joinedUnder = Map.empty,
       Combat.attackedUnder = Map.empty,
       Combat.attackedControlledBy = Map.empty,

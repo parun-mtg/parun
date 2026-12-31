@@ -178,6 +178,8 @@ printed self keyword = case keyword of
       [text <> rider]
     _ -> []
   Keyword.FirstStrike -> [Text.pack "First strike"]
+  Keyword.LastStrike -> [Text.pack "Last strike"]
+  Keyword.TripleStrike -> [Text.pack "Triple strike"]
   Keyword.Flash -> [Text.pack "Flash"]
   Keyword.Flying -> [Text.pack "Flying"]
   Keyword.Haste -> [Text.pack "Haste"]
@@ -614,6 +616,8 @@ standalone =
     Keyword.Defender,
     Keyword.DoubleStrike,
     Keyword.FirstStrike,
+    Keyword.LastStrike,
+    Keyword.TripleStrike,
     Keyword.Flash,
     Keyword.Flying,
     Keyword.Haste,

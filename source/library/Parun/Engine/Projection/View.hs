@@ -270,6 +270,7 @@ viewOfCardLapsed lapsed face =
           Filter.storedResults = Map.empty,
           Filter.dieResult = Nothing,
           Filter.classLevel = Nothing,
+          Filter.markedDamage = 0,
           Filter.unlockedHalves = Set.empty,
           Filter.lockedHalves = Set.empty,
           Filter.paidCosts = Map.empty,
@@ -770,6 +771,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- card reads a departed permanent's level.
       Filter.classLevel = Game.lookupObject oid gs >>= Object.classLevel,
       -- CR 709.5c.
+      Filter.markedDamage = maybe 0 Object.damage (Game.lookupObject oid gs),
       Filter.unlockedHalves = foldMap Object.unlockedHalves (Game.lookupObject oid gs),
       Filter.lockedHalves = lockedHalvesOf oid gs,
       -- CR 601.2b: Count.lastKnownView overrides this with LastKnown.paidCosts,

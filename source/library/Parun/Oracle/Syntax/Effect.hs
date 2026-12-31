@@ -266,6 +266,7 @@ statements mood =
   [ Grammar.only (Doubling.totalling (mood == Mood.Had)),
     Grammar.only (Dealing.damage mood),
     Grammar.only (KeywordAction.acts mood),
+    KeywordAction.rigged,
     KeywordAction.kept mood
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
@@ -312,6 +313,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenEither,
     Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,
@@ -356,6 +358,7 @@ commands mood =
     Mana.mana,
     Grammar.only Mana.hued,
     KeywordAction.repeated,
+    KeywordAction.assembled,
     Conjuring.heists,
     Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider

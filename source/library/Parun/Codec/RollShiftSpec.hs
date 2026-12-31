@@ -17,12 +17,19 @@ spec s = Spec.describe s "Parun.Codec.RollShift" $ do
     CommonSpec.assertCodec
       s
       RollShift.codec
-      RollShift.MkRollShift {RollShift.amount = 1, RollShift.ways = RollShift.eitherWay}
+      RollShift.MkRollShift {RollShift.amount = 1, RollShift.ways = RollShift.eitherWay, RollShift.mandatory = False}
       " {\"amount\":1} "
   -- Snickering Squirrel.
   Spec.it s "increase alone" $
     CommonSpec.assertCodec
       s
       RollShift.codec
-      RollShift.MkRollShift {RollShift.amount = 2, RollShift.ways = RollAdjustment.Increase :| []}
+      RollShift.MkRollShift {RollShift.amount = 2, RollShift.ways = RollAdjustment.Increase :| [], RollShift.mandatory = False}
       " {\"amount\":2,\"ways\":[\"Increase\"]} "
+  -- Squirrel-Powered Scheme.
+  Spec.it s "mandatory" $
+    CommonSpec.assertCodec
+      s
+      RollShift.codec
+      RollShift.MkRollShift {RollShift.amount = 2, RollShift.ways = RollAdjustment.Increase :| [], RollShift.mandatory = True}
+      " {\"amount\":2,\"mandatory\":true,\"ways\":[\"Increase\"]} "

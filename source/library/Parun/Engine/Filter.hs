@@ -687,6 +687,9 @@ data View = MkView
     -- applied here: Parun.Engine.Quantity's ClassLevel arm defaults at the
     -- read.
     classLevel :: Maybe ClassLevel.ClassLevel,
+    -- CR 120.3e: Object.damage, read live. LastKnown files none, and no printed
+    -- card asks it of what has left.
+    markedDamage :: Natural.Natural,
     -- CR 709.5c: the halves holding an unlocked designation, read live off
     -- Object.unlockedHalves. LastKnown files none, and no printed card counts a
     -- departed Room's doors.
@@ -1005,6 +1008,7 @@ nobodyView =
       storedResults = Map.empty,
       dieResult = Nothing,
       classLevel = Nothing,
+      markedDamage = 0,
       unlockedHalves = Set.empty,
       lockedHalves = Set.empty,
       paidCosts = Map.empty,
@@ -1823,6 +1827,7 @@ measureOf measure = case measure of
           | loyaltyIsToughness view -> maybe 0 (max 0) (toughness view)
           | otherwise -> toInteger (Map.findWithDefault 0 CounterKind.Loyalty (counters view))
       else Nothing
+  Measure.MarkedDamage -> Just . toInteger . markedDamage
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.AlphabeticalPlace -> Set.lookupMin . Set.map NameWords.alphabeticalPlace . names
@@ -1836,6 +1841,7 @@ measureOf measure = case measure of
   -- CR 702.164b: 0 for an object with no ability of the family.
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
+  Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
 
 -- CR 306.5a: the printed loyalty of an object in zone `at`, Nothing on the
 -- battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -2448,7 +2454,6 @@ matches context view predicate = case predicate of
     Set.member n (names view)
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
-  Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
   Filter.NameBeginsWithChosenLetter -> maybe False (\n -> Foldable.any (NameWords.beginsWithLetterAt n . CardName.unwrap) (names view)) (sourceChosenNumber context)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
@@ -3365,6 +3370,7 @@ manaValueThresholds predicate = case predicate of
       Measure.CreatureTypeCount -> []
       Measure.CardTypeCount -> []
       Measure.Loyalty -> []
+      Measure.MarkedDamage -> []
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []
       Measure.AlphabeticalPlace -> []
@@ -3373,6 +3379,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ActivatedAbilityCount -> []
       Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
+      Measure.NameWords -> []
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []
@@ -3416,7 +3423,6 @@ manaValueThresholds predicate = case predicate of
   Filter.ProducesColorOf _ -> []
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
-  Filter.NameWordsAtLeast _ -> []
   Filter.NameContains _ -> []
   Filter.NameBeginsWithChosenLetter -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
@@ -3585,7 +3591,6 @@ statesAQuality predicate = case predicate of
   Filter.ProducesColorOf _ -> True
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
-  Filter.NameWordsAtLeast _ -> True
   Filter.NameContains _ -> True
   Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> True
@@ -3783,7 +3788,6 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameWordsAtLeast _ -> False
   Filter.NameContains _ -> False
   Filter.NameBeginsWithChosenLetter -> True
   Filter.HasNameOriginallyPrintedIn _ -> False
@@ -3943,7 +3947,6 @@ talliesWhatHappened predicate = case predicate of
   Filter.ProducesColorOf {} -> False
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
-  Filter.NameWordsAtLeast {} -> False
   Filter.NameContains {} -> False
   Filter.NameBeginsWithChosenLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False

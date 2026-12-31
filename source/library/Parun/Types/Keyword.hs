@@ -51,6 +51,10 @@ data Keyword
   | -- | 702.6a: equip [cost], with CR 702.6c's quality and CR 702.6e's variant on the payload.
     Equip (Equip.Equip Keyword)
   | FirstStrike -- 702.7
+  | -- | Unstable, no rule (CR 701.45a): it deals combat damage in a step after the regular one.
+    LastStrike
+  | -- | Unstable, no rule (CR 701.45a): it deals first-strike, regular and last-strike combat damage.
+    TripleStrike
   | -- | 702.8a: may be played any time you could cast an instant.
     Flash
   | Flying -- 702.9

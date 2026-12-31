@@ -297,13 +297,25 @@ seeking person who becoming =
       several e = case e of
         Effect.Search x -> Search.quantity x /= Just (Quantity.Literal 1)
         _ -> False
+      -- The card found and put into a hand, which "it perpetually becomes" speaks
+      -- of.
+      handing g =
+        let hands e = case e of
+              Effect.Search x -> Foldable.elem (Search.destination x) [SearchDestination.Hand, SearchDestination.RevealThenHand] && not (several e)
+              _ -> False
+            spoken = Reference.fillingSuch hands "found" slotted held (\slot _ s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = False, Scope.loosed = Just slot}) g
+         in Grammar.MkGrammar
+              { Grammar.opens = Grammar.opens g,
+                Grammar.parse = \s t -> if Text.isInfixOf (Text.pack " perpetually ") t then Grammar.parse spoken s t else Grammar.parse g s t,
+                Grammar.render = \s e -> Grammar.render (if hands e && Maybe.isJust (slotted e) then spoken else g) s e
+              }
       -- One card you put onto the battlefield, which "it" then is, and nothing else.
       enters e = case e of
         Effect.Search x -> person == Mood.Imperative && not (several e) && Foldable.elem (Search.destination x) [SearchDestination.Battlefield, SearchDestination.BattlefieldTapped]
         _ -> False
       clearing e s = if enters e then s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing} else s
       entered slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
-   in Reference.fillingSuch enters "found" slotted held entered . Reference.noting clearing . Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
+   in handing . Reference.fillingSuch enters "found" slotted held entered . Reference.noting clearing . Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
             [ undescribed . Grammar.admitting (const isOne) $ Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular),

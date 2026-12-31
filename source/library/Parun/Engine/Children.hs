@@ -726,7 +726,6 @@ filterChildren children predicate = case predicate of
   Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
-  Filter.NameWordsAtLeast _ -> pure predicate
   Filter.NameContains _ -> pure predicate
   Filter.NameBeginsWithChosenLetter -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
@@ -1059,7 +1058,6 @@ quantityChildren children quantity =
         Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
         Quantity.LettersOnNameStickers _ -> pure quantity
         Quantity.LettersInName _ -> pure quantity
-        Quantity.WordsInName -> pure quantity
         Quantity.NameStickers _ -> pure quantity
         Quantity.PowerOfStickers -> pure quantity
         Quantity.ToughnessOfStickers -> pure quantity
@@ -2291,6 +2289,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.DoubleStrike -> pure keyword_
   Keyword.Equip (Equip.MkEquip cost choices defined quality onto limit) -> fmap Keyword.Equip (Equip.MkEquip <$> keywordCost c cost <*> traverse (traverse (keywordCost c)) choices <*> pure defined <*> traverse (keywordFilter c) quality <*> pure onto <*> pure limit)
   Keyword.FirstStrike -> pure keyword_
+  Keyword.LastStrike -> pure keyword_
+  Keyword.TripleStrike -> pure keyword_
   Keyword.Flash -> pure keyword_
   Keyword.Flying -> pure keyword_
   Keyword.Haste -> pure keyword_
@@ -3062,7 +3062,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
-  ChosenQuality.Letter -> pure quality
+  ChosenQuality.Letter _ -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 
@@ -4335,6 +4335,7 @@ modificationChildren c modification = case modification of
   Modification.GainCastingPermission permission -> Modification.GainCastingPermission <$> modificationCastingPermission c permission
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
   Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
+  Modification.GainThisAbility -> pure Modification.GainThisAbility
   Modification.GainKeywordsAmong designator from among ->
     (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->

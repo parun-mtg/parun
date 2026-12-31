@@ -1451,14 +1451,16 @@ lifelinkGains survivors =
       totals = Map.fromListWith (+) keyed
    in fmap (\key -> (snd key, Map.findWithDefault 0 key totals)) (ListUtils.nubOrd (fmap fst keyed))
 
--- Deal one combat damage step, returning True iff this was the FIRST of two,
--- i.e. a second combat damage step must be spliced (CR 510.4).
+-- Deal one combat damage step, returning True iff another must be spliced after
+-- it (CR 510.4): the regular step after first strike's, and last strike's after
+-- the regular one (Unstable's last and triple strike, by their reminder text and
+-- rulings, CR 701.45a leaving them out).
 --
 -- Which creatures assign is read LIVE off the projection at this boundary,
 -- never precomputed, and only creatures still on the battlefield assign.
 -- `struckFirst` both routes the wave and records CR 510.4's "had first strike
--- or double strike as the first step began" snapshot. `settle` is
--- applyDamage's.
+-- or double strike as the first step began" snapshot; `struckRegular` says the
+-- regular step has been. `settle` is applyDamage's.
 dealCombatDamage :: Settle.Settle -> Game.Type.Game Bool
 dealCombatDamage settle = do
   gs <- State.get
@@ -1466,32 +1468,31 @@ dealCombatDamage settle = do
       -- CR 510.4's "attacking or blocking creature": Combat.blockingNothing's
       -- count (CR 509.1g).
       participants = Combat.combatants combat
-      striking oid = Projection.hasKeyword Keyword.FirstStrike oid gs || Projection.hasKeyword Keyword.DoubleStrike oid gs
-      strikers = Set.filter striking participants
+      having keywords oid = Foldable.any (\keyword -> Projection.hasKeyword keyword oid gs) keywords
+      strikers = Set.filter (having [Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.TripleStrike]) participants
+      late = having [Keyword.LastStrike, Keyword.TripleStrike]
+      again = having [Keyword.DoubleStrike, Keyword.TripleStrike]
       alive oid = onBattlefield oid gs
-  case Combat.Type.struckFirst combat of
-    Nothing
-      -- CR 510.4 does not apply: no striker, so one step and everyone deals.
-      | Set.null strikers -> do
-          dealWave settle alive
-          pure False
-      -- CR 510.4: the first of two steps.
-      | otherwise -> do
-          State.modify'
-            ( \g ->
-                g
-                  { GameState.turn =
-                      (GameState.turn g)
-                        { TurnRegisters.combat = (TurnRegisters.combat (GameState.turn g)) {Combat.Type.struckFirst = Just strikers}
-                        }
-                  }
-            )
+      noting change g = g {GameState.turn = (GameState.turn g) {TurnRegisters.combat = change (TurnRegisters.combat (GameState.turn g))}}
+      struck = Combat.Type.struckFirst combat
+  if Combat.Type.struckRegular combat
+    then do
+      dealWave settle (\oid -> alive oid && late oid)
+      pure False
+    else
+      if Maybe.isNothing struck && not (Set.null strikers)
+        -- CR 510.4: the first of two steps.
+        then do
+          State.modify' (noting (\c -> c {Combat.Type.struckFirst = Just strikers}))
           dealWave settle (\oid -> alive oid && Set.member oid strikers)
           pure True
-    -- CR 510.4's second step.
-    Just snapshot -> do
-      dealWave settle (\oid -> alive oid && (Set.notMember oid snapshot || Projection.hasKeyword Keyword.DoubleStrike oid gs))
-      pure False
+        -- The only step, or CR 510.4's second. The snapshot is empty where no
+        -- creature struck first, and then everyone but last strikers deals.
+        else do
+          State.modify' (noting (\c -> c {Combat.Type.struckRegular = True}))
+          let snapshot = Maybe.fromMaybe Set.empty struck
+          dealWave settle (\oid -> alive oid && (again oid || (Set.notMember oid snapshot && not (late oid))))
+          pure (Foldable.any late participants)
 
 -- Gather this wave's damage under `assigns` and apply it.
 --

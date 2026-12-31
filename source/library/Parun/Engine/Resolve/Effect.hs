@@ -1728,10 +1728,13 @@ throwSettled runSubgame roll perDie = do
       -- rest of this look and is offered again once another modifier applies,
       -- over the number that left (`waiting`). The budget and the cost are
       -- re-read before each question.
+      --
+      -- What nobody is asked about (CR 706.2a) moves every result first, sums
+      -- commuting, so the numbers shown are what a choice is made over.
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
-        adjustingThrough (fmap (\(stated, offer, shift) -> (payerOf gs stated, stated, (offer, shift))) (Dice.adjustOffers sides modifiers)) [] results
+        adjustingThrough (fmap (\(stated, offer, shift) -> (payerOf gs stated, stated, (offer, shift))) (Dice.adjustOffers sides modifiers)) [] (if numbered then fmap (+ Dice.mandatoryShift sides modifiers) results else results)
       adjustingThrough offers waiting results = case NonEmpty.nonEmpty results of
         Nothing -> pure results
         Just shown -> do
@@ -1741,7 +1744,7 @@ throwSettled runSubgame roll perDie = do
           picked <- Dice.pickModifier controller (const Nothing) up
           case picked of
             Nothing -> pure results
-            Just (chosen@(payer, stated, (offer, RollShift.MkRollShift amount ways)), rest) -> do
+            Just (chosen@(payer, stated, (offer, RollShift.MkRollShift amount ways _)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   passed = adjustingThrough rest (chosen : idle <> waiting) results
               taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount ways mCost))

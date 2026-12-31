@@ -238,6 +238,7 @@ layer m = case m of
   Modification.GainCastingPermission _ -> Layer.Ability
   Modification.GainAbility _ -> Layer.Ability
   Modification.GainAbilitiesOfSource _ -> Layer.Ability
+  Modification.GainThisAbility -> Layer.Ability
   Modification.GainKeywordsAmong {} -> Layer.Ability
   Modification.GainCardAbilities _ -> Layer.Ability
   Modification.GainLentKeyword _ -> Layer.Ability
@@ -543,6 +544,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- turns it into the GainKeyword and GainAbility arms above as the
         -- ability resolves. The identity keeps the walk total.
         Modification.GainAbilitiesOfSource _ -> pc
+        Modification.GainThisAbility -> pc
         -- CR 702.1c / 613.1f: a static ability's grant, one GainKeyword per
         -- distinct keyword the designator names, read each time the fold runs.
         -- A resolving ability's is expanded first (Resolve.Common's
@@ -1187,6 +1189,7 @@ cardTypesAfter m types = case m of
   Modification.GainCastingPermission _ -> types
   Modification.GainAbility _ -> types
   Modification.GainAbilitiesOfSource _ -> types
+  Modification.GainThisAbility -> types
   Modification.GainKeywordsAmong {} -> types
   Modification.GainCardAbilities _ -> types
   Modification.GainLentKeyword _ -> types
@@ -2400,6 +2403,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- variable in this effect, not in a quoted ability's own future one.
         Modification.GainAbility _ -> Just m
         Modification.GainAbilitiesOfSource _ -> Just m
+        Modification.GainThisAbility -> Just m
         Modification.GainKeywordsAmong {} -> Just m
         Modification.GainCardAbilities _ -> Just m
         Modification.GainLentKeyword _ -> Just m
@@ -2480,6 +2484,7 @@ quantitiesOf m = case m of
   -- The layer fold evaluates nothing inside a quoted ability.
   Modification.GainAbility _ -> []
   Modification.GainAbilitiesOfSource _ -> []
+  Modification.GainThisAbility -> []
   Modification.GainKeywordsAmong {} -> []
   Modification.GainCardAbilities _ -> []
   Modification.GainLentKeyword _ -> []
@@ -2542,6 +2547,7 @@ referenceQuery m = case m of
   Modification.GainCastingPermission _ -> Nothing
   Modification.GainAbility _ -> Nothing
   Modification.GainAbilitiesOfSource _ -> Nothing
+  Modification.GainThisAbility -> Nothing
   Modification.GainKeywordsAmong {} -> Nothing
   Modification.GainCardAbilities _ -> Nothing
   Modification.GainLentKeyword _ -> Nothing
@@ -2618,6 +2624,7 @@ setsLandSubtype m = case m of
     SubtypeFamily.PlaneswalkerType -> False
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
+  Modification.GainThisAbility -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -4077,6 +4084,7 @@ removesAbilities m = case m of
   -- is a regression fence.
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
+  Modification.GainThisAbility -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -4841,6 +4849,8 @@ measureReads measure = case measure of
   Measure.CardTypeCount -> Set.singleton Types
   -- CR 306.5c's counters are no layer's; being a planeswalker is layer 4's.
   Measure.Loyalty -> Set.singleton Types
+  -- CR 120.6: a mark on the permanent, no layer's.
+  Measure.MarkedDamage -> Set.empty
   -- CR 709.5c's designations are no layer's, and the halves they sit on are
   -- copiable values (CR 709.5).
   Measure.UnlockedDoors -> Set.empty
@@ -4856,6 +4866,7 @@ measureReads measure = case measure of
   Measure.TotalKeywordValue _ -> Set.singleton Keywords
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
+  Measure.NameWords -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -4901,7 +4912,6 @@ filterReads f = case f of
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameWordsAtLeast _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   Filter.Type.NameBeginsWithChosenLetter -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
@@ -5255,7 +5265,6 @@ filterReadsPeers f = case f of
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
-  Filter.Type.NameWordsAtLeast _ -> False
   Filter.Type.NameContains _ -> False
   Filter.Type.NameBeginsWithChosenLetter -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
@@ -5432,6 +5441,7 @@ modificationWrites m = case m of
   -- (Parun.ProjectionSpec's "puts the creature into the Ascent's set").
   Modification.GainAbility _ -> Set.singleton Keywords
   Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
+  Modification.GainThisAbility -> Set.singleton Keywords
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   Modification.GainLentKeyword _ -> Set.singleton Keywords
@@ -5540,6 +5550,7 @@ modificationReads m = case m of
   -- A quoted ability's quantities are read at ITS resolution.
   Modification.GainAbility _ -> Set.empty
   Modification.GainAbilitiesOfSource _ -> Set.empty
+  Modification.GainThisAbility -> Set.empty
   -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
   -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -5678,7 +5689,6 @@ quantityReads q = case q of
   Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.LettersInName _ -> Set.empty
-  Quantity.Type.WordsInName -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty
   Quantity.Type.ToughnessOfStickers -> Set.empty
@@ -7690,6 +7700,7 @@ grantsKeywordWhere p m = case m of
   -- grant one.
   Modification.GainAbility g -> grantedStaticWrites (grantsKeywordWhere p) g
   Modification.GainAbilitiesOfSource _ -> False
+  Modification.GainThisAbility -> False
   -- The keywords are on the objects swept and not in the modification, so the
   -- designator answers where it writes one and True over-approximates where it
   -- names a family.
@@ -7788,6 +7799,7 @@ grantsMintingType m = case m of
   Modification.GainCastingPermission _ -> False
   Modification.GainAbility g -> grantedStaticWrites grantsMintingType g
   Modification.GainAbilitiesOfSource _ -> False
+  Modification.GainThisAbility -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -7891,6 +7903,7 @@ grantsAbilityWhere p m = case m of
   Modification.LoseEnchant _ -> False
   Modification.GainCastingPermission _ -> False
   Modification.GainAbilitiesOfSource _ -> False
+  Modification.GainThisAbility -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False

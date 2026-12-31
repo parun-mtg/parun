@@ -138,7 +138,6 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.LettersInName Nothing)
       " {\"type\":\"LettersInName\"} "
-  Spec.it s "WordsInName" $ CommonSpec.assertCodec s Quantity.codec Quantity.WordsInName " {\"type\":\"WordsInName\"} "
   Spec.it s "Literal" $
     CommonSpec.assertCodec
       s
