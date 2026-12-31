@@ -300,7 +300,7 @@ commands mood =
     Counters.exiled,
     Counters.capped,
     Counters.kindred,
-    Lending.lending,
+    Lending.lending quotation,
     Grammar.only Control.exchanged,
     Control.restored,
     Grammar.only Changing.switched,

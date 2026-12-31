@@ -2844,6 +2844,19 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Creature spells you cast gain offspring {2} as you cast them.",
         "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them."
       ]
+    -- What spells and cards elsewhere are given (CR 109.2a, CR 109.2b).
+    Foldable.traverse_
+      (\text -> inWording permanent {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+      [ "The first artifact spell you cast from exile each turn has cascade.",
+        "The first spell you cast from anywhere other than your hand each turn costs {1} less to cast.",
+        "The first creature spell you cast during each of your turns with mana value 3 or greater has cascade.",
+        "Creature spells players cast have convoke.",
+        "Colorless spells you cast from your hand have \"Cascade, cascade.\"",
+        "Each nonland card in your graveyard without flashback has flashback. The flashback cost is equal to its mana cost.",
+        "Each Goblin card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost.",
+        "Each creature card in your graveyard that's an Elf and/or Druid has unearth {2}.",
+        "{T}: Until end of turn, each artifact card in your graveyard gains \"Escape\8212{3}, exile two other cards from your graveyard.\""
+      ]
     let read_ text = Ability.parse permanent (Text.toLower (Text.pack text))
         same name one other = do
           Spec.assertEqWith s name (read_ one) (read_ other)

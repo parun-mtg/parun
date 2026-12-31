@@ -229,6 +229,7 @@ quotable costed payload =
         _ -> Nothing
    in Grammar.choice
         [ Grammar.embed (pure . Modification.GainKeyword) (\ms -> case ms of [Modification.GainKeyword k] -> Just k; _ -> Nothing) Syntax.Keyword.quoted,
+          Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) Syntax.Keyword.quotedTogether,
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
