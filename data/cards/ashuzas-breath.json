@@ -1,0 +1,81 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Ashuza's Breath",
+      "oracleText": "For each creature, choose a number from 0 to 2 at random. Ashuza's Breath deals that much damage to that creature.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "ChooseNumber",
+                          "value": {
+                            "selection": "AtRandom",
+                            "slot": "number",
+                            "upTo": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
+                        },
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "InSlot",
+                                  "value": "number"
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "creature"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      },
+                      "slot": "creature"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

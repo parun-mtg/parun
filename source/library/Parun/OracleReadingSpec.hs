@@ -91,6 +91,7 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -5924,7 +5925,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         anchored text = do
           Ability.Static x <- Ability.parse khans (Text.toLower (Text.pack text))
           fmap StaticAbility.condition (Static.changes x)
-        chosen n = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal n)))
+        chosen n = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber ChoiceOrdinal.Latest Nothing) Comparison.Exactly (Quantity.Literal n)))
     Foldable.for_ ["\8226 Khans \8212 At the beginning of your upkeep, draw a card.", "\8226 Dragons \8212 Creatures you control get +1/+0."] (inWording khans)
     Spec.assertEqWith s "the first" (anchored "\8226 Khans \8212 At the beginning of your upkeep, draw a card.") [chosen 1]
     Spec.assertEqWith s "the second" (anchored "\8226 Dragons \8212 At the beginning of your upkeep, draw a card.") [chosen 2]

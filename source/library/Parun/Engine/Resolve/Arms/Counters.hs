@@ -93,6 +93,7 @@ import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseCounterKind as ChooseCounterKind
 import qualified Parun.Types.ChooseNumber as ChooseNumber
@@ -518,7 +519,7 @@ chooseQuality resolution choice = do
   Foldable.for_ confined $ \offer -> case (ChooseQuality.chooser choice, offer) of
     (QualityChooser.EachPlayer ref distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (seats ref) (ChooseQuality.secret choice) distinct offered acquisition (Resolution.source resolution)
     (QualityChooser.EachPlayer ref _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (seats ref) quality (Slots.resolvingAbilityName (Resolution.resolving resolution) gs) acquisition (Resolution.source resolution)
-    (QualityChooser.EachPlayer ref ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+    (QualityChooser.EachPlayer ref ChoiceDistinct.MayRepeat, ChosenQuality.Number ChoiceOrdinal.First least most CardSelection.ByChoice ChoiceDistinct.MayRepeat)
       | ChooseQuality.secret choice -> Event.chooseNumberEach (seats ref) least most acquisition (Resolution.source resolution)
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
     (QualityChooser.EachPlayer _ _, _) -> pure ()
@@ -1503,9 +1504,9 @@ chooseNumber resolution (ChooseNumber.MkChooseNumber slot least upTo chooser sel
       bind n = State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot n)
   case selection of
     CardSelection.AtRandom -> Foldable.for_ (Monad.join (bound gs0)) $ \most ->
-      case most of
-        0 -> bind 0
-        _ -> Game.ask (Prompt.RandomNumber 0 most) >>= bind . min most
+      if most <= least
+        then Monad.when (most == least) (bind least)
+        else Game.ask (Prompt.RandomNumber least most) >>= bind . min most . max least
     CardSelection.ByChoice -> do
       asked <- Common.askedChooser resolution chooser
       Foldable.for_ asked $ \pid -> do
@@ -1589,8 +1590,9 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
   State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) slot leaders)
 
 -- CR 701.26a: tap each named permanent. The victims are enumerated ONCE
--- (CR 608.2f), before any of them is tapped, and go through Event.tap rather
--- than a direct write, for the becomes-tapped events.
+-- (CR 608.2f), before any of them is tapped, through askingObjects, since "tap X
+-- creatures" is a CR 608.2d choice, and go through Event.tap rather than a
+-- direct write, for the becomes-tapped events.
 --
 -- The `tapped` slot binds what this turned sideways, in sweep order; no test
 -- observes the exclusion of one already tapped.
@@ -1600,11 +1602,11 @@ bindLeaders resolution (BindLeaders.MkBindLeaders among measure slot) = do
 -- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
 --
 -- Implementation-defined: so does a tapper naming nobody, or several.
-tap :: Resolution.Resolution -> Tap.Tap -> Game.Type.Game ()
-tap resolution (Tap.MkTap ref mTapped mTapper) = do
+tap :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Tap.Tap -> Game.Type.Game ()
+tap resolution chosen (Tap.MkTap ref mTapped mTapper) = do
+  victims <- fmap (ListUtils.nubOrd . Foldable.toList) (Common.askingObjects Common.Present Nothing resolution chosen ref)
   gs <- State.get
-  let victims = ListUtils.nubOrd (Slots.objectRefObjects resolution gs ref)
-      tappedIn g oid = fmap Object.tapped (Game.lookupObject oid g) == Just TapState.Tapped
+  let tappedIn g oid = fmap Object.tapped (Game.lookupObject oid g) == Just TapState.Tapped
       tapper = case foldMap (Slots.playerRefPlayers resolution gs) mTapper of
         [one] -> one
         _ -> Resolution.controller resolution

@@ -93,7 +93,9 @@
                           "value": {
                             "type": "ChosenNumber",
                             "value": {
-                              "type": "Candidate"
+                              "player": {
+                                "type": "Candidate"
+                              }
                             }
                           }
                         },
@@ -156,7 +158,9 @@
                             "value": {
                               "type": "ChosenNumber",
                               "value": {
-                                "type": "Candidate"
+                                "player": {
+                                  "type": "Candidate"
+                                }
                               }
                             }
                           }
@@ -221,7 +225,9 @@
                           "value": {
                             "type": "ChosenNumber",
                             "value": {
-                              "type": "Candidate"
+                              "player": {
+                                "type": "Candidate"
+                              }
                             }
                           }
                         },
@@ -268,7 +274,9 @@
                                   "measured": {
                                     "type": "ChosenNumber",
                                     "value": {
-                                      "type": "Candidate"
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
                                     }
                                   },
                                   "threshold": {

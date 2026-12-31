@@ -1089,7 +1089,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenSubtypes -> pure quantity
-        Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
+        Quantity.ChosenNumber ordinal chooser -> fmap (Quantity.ChosenNumber ordinal) (traverse (player children) chooser)
         Quantity.NotedNumber reading -> case reading of
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
@@ -1588,7 +1588,7 @@ effectChildren c effect = case effect of
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
   Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life)) (onSlot c winner)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
-  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
+  Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding whose) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding <*> traverse (onCondition c) whose)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
@@ -3037,8 +3037,8 @@ qualityChooserChildren onSeat chooser = case chooser of
 -- children, as a card type, a number and a CR 614.12c anchor word hold none.
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
-  ChosenQuality.Colors range colorless among -> ChosenQuality.Colors range colorless <$> traverse (traverse onListedColor) among
-  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
+  ChosenQuality.Colors range colorless among selection -> (\x -> ChosenQuality.Colors range colorless x selection) <$> traverse (traverse onListedColor) among
+  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among selection) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among <*> pure selection
   ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
