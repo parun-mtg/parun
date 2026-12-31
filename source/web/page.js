@@ -55,7 +55,7 @@ function note(line) {
     const cardsDone = cardsFetched.size === cardChunks;
     progress.querySelector("progress").value = Math.round((100 * cardsFetched.size) / cardChunks);
     progress.querySelector("label").textContent = !cardsDone ? "Loading the cards\u2026" : compiled ? "Setting the table\u2026" : "Starting the engine\u2026";
-  } else if (!["decks", "rules", "scenarios", "started"].includes(name)) {
+  } else if (!["decks", "rules", "scenarios", "started"].includes(name) && !name.startsWith("scenarios-")) {
     const phase = document.getElementById("phase");
     if (phase) phase.textContent = line;
     document.querySelector(".splash .loading-ring")?.classList.add("stopped");

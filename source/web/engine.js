@@ -3,7 +3,7 @@
 // page's events back. Parun's data directory is mounted at /data, empty at
 // first and filled in memory chunk by chunk as each downloads.
 import { ConsoleStdout, File, OpenFile, PreopenDirectory, WASI } from "./browser_wasi_shim/index.js";
-import { gunzip, merge, untar } from "./data.js";
+import { gunzip, merge, unmerge, untar } from "./data.js";
 import jsffi from "./ghc_wasm_jsffi.js";
 
 // What Haskell calls (Parun.Browser): patches go to the page, and the page's
@@ -157,9 +157,10 @@ globalThis.parunForget = (slug) => {
 
 // The data's chunks (script/build-web.sh), fetched one at a time in this
 // order, each merged into /data and then named to Haskell
-// (Parun.Browser.nextInput), a failed one with a leading "!". The scenarios,
-// the printed texts and the boosters are fetched only when Haskell asks for
-// them (parunWant), as a replay and a card's sheet do.
+// (Parun.Browser.nextInput), a failed one with a leading "!". The scenarios'
+// list and shards, the printed texts and the boosters are fetched only when
+// Haskell asks for them (parunWant), as a replay and a card's sheet do.
+// script/build-web.sh lists the shards, "scenarios-0" and on.
 const urls = {
   decks: "./decks.tar.gz",
   "cards-0": "./cards-0.tar.gz",
@@ -168,6 +169,7 @@ const urls = {
   "cards-3": "./cards-3.tar.gz",
   rules: "./rules.tar.gz",
   scenarios: "./scenarios.tar.gz",
+  // @SHARDS@
   printed: "./printed.tar.gz",
   boosters: "./boosters.tar.gz",
 };
@@ -194,12 +196,25 @@ globalThis.parunWant = (name) => {
   }
   if (!fetching) fetchAll();
 };
+// A shard's files are remembered until Haskell is done with them
+// (Parun.Web.Loading.release), then taken out of /data; wanted again, it is
+// fetched again.
+const shards = new Map();
+globalThis.parunRelease = (name) => {
+  if (!shards.has(name)) return;
+  unmerge(mounted.dir, shards.get(name));
+  mounted.listing = undefined;
+  shards.delete(name);
+  asked.delete(name);
+};
 async function fetchAll() {
   fetching = true;
   while (queue.length > 0) {
     const name = queue.shift();
     try {
-      merge(mounted.dir, untar(await gunzip(await fetch(urls[name]))));
+      const tree = untar(await gunzip(await fetch(urls[name])));
+      merge(mounted.dir, tree);
+      if (name.startsWith("scenarios-")) shards.set(name, tree);
       if (name === "decks") merge(mounted.dir, savedTree((await savedArrived).saved));
       // The root's listing, if read, is read afresh.
       mounted.listing = undefined;
