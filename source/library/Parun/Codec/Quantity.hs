@@ -134,6 +134,7 @@ codec =
       Arm.payload "LifeTotal" PlayerRef.codec Quantity.LifeTotal (\x -> case x of Quantity.LifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "StartingLifeTotal" StartingLifeTotal.codec Quantity.StartingLifeTotal (\x -> case x of Quantity.StartingLifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "StartingDeckSize" PlayerRef.codec Quantity.StartingDeckSize (\x -> case x of Quantity.StartingDeckSize y -> Just y; _ -> Nothing),
+      Arm.payload "MinimumDeckSize" PlayerRef.codec Quantity.MinimumDeckSize (\x -> case x of Quantity.MinimumDeckSize y -> Just y; _ -> Nothing),
       Arm.payload "Speed" PlayerRef.codec Quantity.Speed (\x -> case x of Quantity.Speed y -> Just y; _ -> Nothing),
       -- CR 726.1's designation, with only a PlayerRef on the wire: the answer is
       -- a 0/1 rather than a stored number, so there is nothing beside the
@@ -432,6 +433,7 @@ tagOf x = case x of
   Quantity.LifeTotal {} -> "LifeTotal"
   Quantity.StartingLifeTotal {} -> "StartingLifeTotal"
   Quantity.StartingDeckSize {} -> "StartingDeckSize"
+  Quantity.MinimumDeckSize {} -> "MinimumDeckSize"
   Quantity.Speed {} -> "Speed"
   Quantity.IsMonarch {} -> "IsMonarch"
   Quantity.Boons {} -> "Boons"

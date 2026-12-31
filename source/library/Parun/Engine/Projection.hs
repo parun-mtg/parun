@@ -5641,6 +5641,7 @@ quantityReads q = case q of
   Quantity.Type.LifeTotal _ -> Set.empty
   Quantity.Type.StartingLifeTotal _ -> Set.empty
   Quantity.Type.StartingDeckSize _ -> Set.empty
+  Quantity.Type.MinimumDeckSize _ -> Set.empty
   Quantity.Type.Speed _ -> Set.empty
   Quantity.Type.IsMonarch _ -> Set.empty
   Quantity.Type.Boons _ -> Set.empty

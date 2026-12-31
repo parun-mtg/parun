@@ -14,7 +14,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Conspiracy as Conspiracy
@@ -24,7 +23,6 @@ import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -32,9 +30,7 @@ import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Format as Format
 import qualified Parun.Types.Game as Game.Type
-import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -50,8 +46,6 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.RuleFamily as RuleFamily.Type
-import qualified Parun.Types.Zone as Zone
 
 -- CR 116.2g. Minted here rather than read off Keyword.Companion: the rule fixes
 -- this amount for every printing, and the keyword's own payload is the CONDITION
@@ -124,9 +118,7 @@ fulfilled condition pid gs =
             [] -> True
             first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
         CompanionCondition.CardsOverMinimum extra ->
-          let conspiracies = fmap (\face -> (face, 1 :: Natural.Type.Natural)) (Maybe.mapMaybe (\oid -> Game.faceOf oid gs) (Game.zoneMembers Zone.Command pid gs))
-              family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
-           in Foldable.sum (fmap snd deck) >= Conspiracy.reducedMinimum conspiracies (RuleFamily.minimumDeckSize family) + extra
+          Foldable.sum (fmap snd deck) >= Conspiracy.minimumDeckSize pid gs + extra
 
 -- CR 103.2b, in interning order.
 --

@@ -108,6 +108,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer.Type
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
@@ -332,6 +333,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -524,6 +526,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.LifeTotal {} -> False
   Quantity.Type.StartingLifeTotal {} -> False
   Quantity.Type.StartingDeckSize {} -> False
+  Quantity.Type.MinimumDeckSize {} -> False
   Quantity.Type.Speed {} -> False
   Quantity.Type.IsMonarch {} -> False
   Quantity.Type.Boons {} -> False
@@ -1356,6 +1359,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
   PlayerEffect.TurnEffectsDontEnd -> False
+  PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
@@ -1441,6 +1445,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.CantSetSchemesInMotion -> False
   PlayerEffect.PhasesReversed -> False
   PlayerEffect.TurnEffectsDontEnd -> False
+  PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFromBottom -> False
   PlayerEffect.TurnOrderReversed -> False
@@ -2006,7 +2011,7 @@ effectObjectRefs effect =
         Effect.Pair ref -> [([OnePermanent], ref)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
         Effect.MakePlotted ref -> read_ [ref]
-        Effect.PromoteToCommander ref -> read_ [ref]
+        Effect.PromoteToCommander x -> read_ [PromoteToCommander.objects x]
         Effect.MakeForetold x -> read_ [MakeForetold.cards x]
         Effect.MakeWarped ref -> read_ [ref]
         Effect.DoesNotUntapNext payload -> read_ [DoesNotUntapNext.ref payload]
@@ -2437,7 +2442,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any severalUnchosen . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored two-copy Garth offends.
-    Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne))) "two unchosen copies offend"
+    Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne CastObligation.Optional))) "two unchosen copies offend"
   -- Unprinted: anything but a mana-spent read aimed at a payment's mana
   -- (Binding.paidMana), which names no object, so it would read the resolving
   -- object itself (Parun.Engine.Quantity's AgainstSlot arm).
@@ -4987,7 +4992,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- Two back faces alone print no loyalty (MTGJSON, 2026-12-23): each keeps its
   -- counters as it transforms, and a copy of one enters with none.
-  Spec.it s "a face is a planeswalker iff it has a printed loyalty, two back faces aside" $ do
+  Spec.it s "a face is a planeswalker iff it has a printed loyalty, two back faces and a printed * aside" $ do
     ps <- S.allPrintings s corpus
     let isPlaneswalker c = Set.member CardType.Planeswalker (TypeLine.types (Face.typeLine c))
         offends c = isPlaneswalker c /= Maybe.isJust (Face.loyalty c)
@@ -4996,7 +5001,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "planeswalker iff loyalty"
       (Set.fromList (fmap Face.name offenders))
-      (Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Arlinn, Embraced by the Moon", "Garruk, the Veil-Cursed"]))
+      (Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Arlinn, Embraced by the Moon", "Garruk, the Veil-Cursed", "Personal Decoy"]))
   -- CR 313.6 / 313.7: the same biconditional again, and the tightest of the
   -- family, since rule 313.6 and rule 313.7 each say "each vanguard card has" one
   -- of these. A vanguard without them has no number for CR 902.4 and CR 902.5 to

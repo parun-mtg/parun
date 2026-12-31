@@ -18,6 +18,7 @@ import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Outside as Outside
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -55,12 +56,14 @@ staysAsDoubleFaced riders card = Maybe.isNothing (EntryRiders.faceDown riders) &
 -- where it was unless the instruction overrides the rule (CR 101.1,
 -- EntryRiders.admitsInstantOrSorcery).
 -- (data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json)
-cardStaysPut :: EntryRiders.EntryRiders count ability -> Card.Type.Card -> Bool
-cardStaysPut riders card =
+-- `types` is what the card is where it moves from, an effect's additions
+-- included (visitor-from-planet-q-keeps-a-flash-creature-in-the-graveyard).
+cardStaysPut :: EntryRiders.EntryRiders count ability -> Set.Set CardType.CardType -> Card.Type.Card -> Bool
+cardStaysPut riders types card =
   let transformed = EntryRiders.transformed riders
       turned = transformed && Maybe.isJust (Card.backFace card)
       faceUpEntry = Maybe.isNothing (EntryRiders.faceDown riders)
-      instantOrSorcery = Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine (Card.combined card)))) [CardType.Instant, CardType.Sorcery]
+      instantOrSorcery = Foldable.any (\x -> Set.member x types || Set.member x (TypeLine.types (Face.typeLine (Card.combined card)))) [CardType.Instant, CardType.Sorcery]
    in staysAsDoubleFaced riders card
         || (faceUpEntry && not (EntryRiders.admitsInstantOrSorcery riders) && instantOrSorcery && not turned) -- CR 400.4a
         || (transformed && not turned && not (Card.isDoubleFaced card)) -- CR 712.11a, 713.1
@@ -106,7 +109,7 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
       -- CR 712.11a. Nothing also means a card that isn't double-faced or a meld
       -- card (CR 713.1c), so the rider and the layout are read alongside it.
       mBack = if EntryRiders.transformed riders then mCard >>= Card.backFace else Nothing
-      refused = onto && Foldable.any (cardStaysPut riders) mCard
+      refused = onto && Foldable.any (cardStaysPut riders (Projection.cardTypesOf oid gs)) mCard
       -- CR 712.11: front face up by default, which is Nothing (CR 712.6c).
       shown = if onto then fmap Face.name mBack else Nothing
       -- CR 708.3: turned face down BEFORE entering, so the CR 614.1c entry

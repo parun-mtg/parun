@@ -32,6 +32,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve as Resolve
@@ -94,7 +95,10 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 resolveTopWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
-resolveTopWith runSubgame = State.gets (TurnRegisters.stack . GameState.turn) >>= resolveIfTop runSubgame . take 1
+resolveTopWith runSubgame = do
+  -- The object to resolve is put on top first, where all below looks for it.
+  State.modify' (\gs -> gs {GameState.turn = (GameState.turn gs) {TurnRegisters.stack = PlayerEffect.resolutionOrder gs}})
+  State.gets (TurnRegisters.stack . GameState.turn) >>= resolveIfTop runSubgame . take 1
 
 -- resolveTopWith while the object it began with, if any, is still on top: one
 -- that left with its owner (CR 800.4a) as it began to resolve leaves the next

@@ -88,11 +88,12 @@ offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) 
 -- Pony (Princess Twilight Sparkle), Brainiac (Painiac), Cephalid and Nautilid
 -- (Khod, Etlan Shiis Envoy), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
 -- Cloud (Barry's Land), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa,
--- Duchess of Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's
--- token), Gorilla (Gorilla Tactics' token), Key (Corrupted Key), Note (Saheeli,
--- Poet's Muse's token), Pigeon (New Coopenna), Shrimp (Auspicious Aquarium's
--- list) and planar types (Mojave Desert). An object printed with one keeps it,
--- but no enumeration of a family reaches it.
+-- Duchess of Dice's token), Duck (Personal Decoy), Elves (Elvish
+-- Impersonators), Fan (The Sphere's token), Gorilla (Gorilla Tactics' token),
+-- Key (Corrupted Key), Note (Saheeli, Poet's Muse's token), Pigeon (New
+-- Coopenna), Shrimp (Auspicious Aquarium's list) and planar types (Mojave
+-- Desert). An object printed with one keeps it, but no enumeration of a family
+-- reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -105,6 +106,7 @@ printedOnly =
       Subtype.Cyborg,
       Subtype.Deb,
       Subtype.Die,
+      Subtype.Duck,
       Subtype.Elves,
       Subtype.Fan,
       Subtype.Gorilla,
@@ -262,6 +264,7 @@ correlatedCardTypes subtype
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker
       Subtype.Dovin -> Set.singleton CardType.Planeswalker
+      Subtype.Duck -> Set.singleton CardType.Planeswalker
       Subtype.Dyfed -> Set.singleton CardType.Planeswalker
       Subtype.Ellywick -> Set.singleton CardType.Planeswalker
       Subtype.Elminster -> Set.singleton CardType.Planeswalker

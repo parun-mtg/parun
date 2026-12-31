@@ -611,7 +611,8 @@ entries =
                 OfferNamedCopy.count = 1,
                 OfferNamedCopy.offer = casting,
                 OfferNamedCopy.payGate = Nothing,
-                OfferNamedCopy.choice = CopyChoice.CastOne
+                OfferNamedCopy.choice = CopyChoice.CastOne,
+                OfferNamedCopy.optionality = CastObligation.Optional
               }
         ],
     -- CR 608.2d.

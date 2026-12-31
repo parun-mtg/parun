@@ -18,6 +18,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -466,6 +467,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 103.2a: the deck setup recorded.
         Quantity.StartingDeckSize ref -> case playersOf ref of
           Just [pid] -> fmap (toInteger . Foldable.sum . Player.startingDeck) (Map.lookup pid (GameState.players gs))
+          _ -> Nothing
+        Quantity.MinimumDeckSize ref -> case playersOf ref of
+          Just [pid] -> Just (toInteger (Conspiracy.minimumDeckSize pid gs))
           _ -> Nothing
         -- CR 702.179f is applied here: Player.speed of Nothing (CR 702.179b)
         -- answers Just 0. The outer Nothing means "which player?" went
@@ -1558,6 +1562,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.LifeTotal _ -> False
   Quantity.StartingLifeTotal _ -> False
   Quantity.StartingDeckSize _ -> False
+  Quantity.MinimumDeckSize _ -> False
   Quantity.Speed _ -> False
   Quantity.IsMonarch _ -> False
   Quantity.Boons _ -> False
