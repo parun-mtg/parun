@@ -2,6 +2,7 @@
 
 module Parun.Types.TextWord where
 
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Subtype as Subtype
 
@@ -11,4 +12,6 @@ data TextWord
     ColorWord Color.Color
   | -- | CR 205.3's subtype word used as a subtype.
     SubtypeWord Subtype.Subtype
+  | -- | CR 205.2a's card type word used as a card type.
+    CardTypeWord CardType.CardType
   deriving (Eq, Ord, Show)

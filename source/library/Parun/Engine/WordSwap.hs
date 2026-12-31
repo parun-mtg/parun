@@ -16,8 +16,8 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.WhichCounters as WhichCounters
 
--- CR 612.1: swap subtype and colour words wherever they appear in a Filter, a
--- Filter carried by an effect being part of the object's text.
+-- CR 612.1: swap subtype, card type and colour words wherever they appear in a
+-- Filter, a Filter carried by an effect being part of the object's text.
 --
 -- A keyword FAMILY is no word a text changer names (Parun.Types.WordFamily):
 -- "creature with landwalk" still reads landwalk afterwards. CR 612.2 keeps a
@@ -30,6 +30,11 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 rewrite :: [(TextWord.TextWord, TextWord.TextWord)] -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 rewrite pairs predicate = case predicate of
   Filter.HasSubtype s -> Filter.HasSubtype (TextWord.subtypeAfter pairs s)
+  -- CR 205.2a's word used as a card type
+  -- (text-change/cr-612-1-a-burning-wish-under-deceptive-divination-*).
+  Filter.HasCardType t -> Filter.HasCardType (TextWord.cardTypeAfter pairs t)
+  -- A regression fence: no card a card type word is changed on prints this.
+  Filter.HostOfSubjectHasCardType t -> Filter.HostOfSubjectHasCardType (TextWord.cardTypeAfter pairs t)
   -- CR 612.2: a colour word used as a colour word.
   Filter.HasColor c -> Filter.HasColor (TextWord.colorAfter pairs c)
   -- Stopped, which is the atom's whole point: a colour the card never writes

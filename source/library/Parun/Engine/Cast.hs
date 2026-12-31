@@ -367,9 +367,12 @@ proposedFace oid name gs = case fmap Object.facing (Game.lookupObject oid gs) of
 -- Flash is NOT lifted inside Turn.sorcerySpeedWindow, which CR 307.5 shares:
 -- that would make an equip ability instant speed.
 --
--- `here` is the card's projection on the board asked.
+-- `here` is the card's projection on the board asked, which carries the stamp of
+-- the half being cast (asProposed), so its card types are that half's under
+-- every continuous effect reaching it (CR 601.3e;
+-- text-change/cr-601-3e-*-under-deceptive-divination-*).
 instantSpeed :: PC.ProjectedCharacteristics -> Face.Face Card.Type.Card -> Bool
-instantSpeed here face = Card.isInstant face || flashOn here (Just face)
+instantSpeed here face = Set.member CardType.Instant (PC.cardTypes here) || flashOn here (Just face)
 
 -- CR 702.8a: does this card carry flash where it now sits? The ONE reader for
 -- both a cast and a land play, each "playing a card" (CR 601.1a).
