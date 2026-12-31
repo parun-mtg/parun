@@ -3833,6 +3833,7 @@ library
     Parun.Types.OnePer
     Parun.Types.Onset
     Parun.Types.OpenSearch
+    Parun.Types.OpenThrow
     Parun.Types.Operand
     Parun.Types.OpponentPurpose
     Parun.Types.OptionalCost
