@@ -187,7 +187,6 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.OfferedTokenCopy {} -> exercisesOrDeclines
   -- Each of these is a "may" or an either-or, both answers always legal.
   Prompt.ChooseCommandZoneOfferFirst {} -> exercisesOrDeclines
-  Prompt.ChooseDredge {} -> exercisesOrDeclines
   Prompt.ChooseExert {} -> exercisesOrDeclines
   Prompt.ChooseExplore {} -> exercisesOrDeclines
   Prompt.ChoosePayLifeOnEntry {} -> exercisesOrDeclines
@@ -311,6 +310,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseCompanion _ _ companions -> orNone (NonEmpty.toList companions)
   Prompt.ChooseEncode _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseRerolledDie _ _ _ candidates -> orNone (NonEmpty.toList candidates)
+  Prompt.ChooseDredge _ _ offers -> orNone (NonEmpty.toList offers)
   Prompt.ChooseEnlist _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseLearn _ _ _ modes -> orNone (NonEmpty.toList modes)
   Prompt.ChooseCounterOrNone _ _ _ _ kinds -> orNone (NonEmpty.toList kinds)

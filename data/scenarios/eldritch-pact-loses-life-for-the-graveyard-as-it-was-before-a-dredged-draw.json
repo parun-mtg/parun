@@ -5,7 +5,8 @@
       {
         "graveyard": [
           {
-            "card": "Golgari Grave-Troll"
+            "card": "Golgari Grave-Troll",
+            "label": "troll"
           },
           {
             "card": "Forest"
@@ -104,7 +105,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$troll",
+            6
+          ]
         }
       },
       "player": "alice",

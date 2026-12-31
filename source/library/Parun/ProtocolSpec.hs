@@ -469,9 +469,11 @@ spec s registry = Spec.describe s "Protocol" $ do
         alice = Decider.MkDecider S.alice
         gs = Setup.emptyGame S.bothPlayers
         options prompt = maybe (Left (Text.pack "no options")) Right (field "options" (PromptOffer.offerOf Protocol.namer gs prompt) >>= arrayOf) >>= traverse (Protocol.decodeAnswer prompt)
-        dredge = Prompt.ChooseDredge alice S.alice o7 3
-    Spec.assertEqWith s "a yes or no, yes first" (options dredge) (Right [OptionalDecision.Exercises, OptionalDecision.Declines])
-    Spec.assertEqWith s "beside its source and count" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs dredge)) ["source", "count"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 3)]
+        exiling = Prompt.ChoosePutExiledOnEntry alice S.alice o7 3
+        dredge = Prompt.ChooseDredge alice S.alice ((o7, 3) :| [(o9, 5)])
+    Spec.assertEqWith s "a yes or no, yes first" (options exiling) (Right [OptionalDecision.Exercises, OptionalDecision.Declines])
+    Spec.assertEqWith s "beside its source and count" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs exiling)) ["source", "count"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 3)]
+    Spec.assertEqWith s "CR 702.52a each dredge card beside its number, or none" (options dredge) (Right [Just (o7, 3), Just (o9, 5), Nothing])
     Spec.assertEqWith s "a coin's faces" (options (Prompt.CallCoin alice S.alice)) (Right [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "a land, a nonland, or neither" (options (Prompt.ChooseLandOrNonland alice S.alice o7)) (Right [Just LandOrNonland.Land, Just LandOrNonland.Nonland, Nothing])
     Spec.assertEqWith s "a mutate's sides" (options (Prompt.ChooseMutateSide alice S.alice o7 o9)) (Right [MutateSide.Over, MutateSide.Under])
@@ -484,7 +486,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 901.3a the planar die by its face" (spelled "result" (Prompt.Rethrow alice S.alice ((Nothing, chaos) :| []) 0 Nothing)) (Just (R.Text (Text.pack "Chaos")))
     Spec.assertEqWith s "CR 901.3a and in an offer over several dice" (spelled "results" (Prompt.RerollDice alice S.alice (chaos :| []) Nothing)) faces
     Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing)) faces
-    Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer exiling) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [Just (o7, 3), Just (o9, 5), Nothing] && not (Offered.withinOffer dredge (Just (o7, 5)))) "each dredge offered, or none, and no card by another's number"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
     let o7 = ObjectId.MkObjectId 7

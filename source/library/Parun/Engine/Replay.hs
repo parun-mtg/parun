@@ -1142,7 +1142,7 @@ defaultAnswer p = case p of
   -- CR 702.104a.
   Prompt.ChooseTribute {} -> OptionalDecision.Declines
   -- CR 702.52a.
-  Prompt.ChooseDredge {} -> OptionalDecision.Declines
+  Prompt.ChooseDredge {} -> Nothing
   -- CR 614.1a: the draw stands and nothing is revealed.
   Prompt.ChooseLandOrNonland {} -> Nothing
   -- CR 614.1a: the move the effect proposed stands.

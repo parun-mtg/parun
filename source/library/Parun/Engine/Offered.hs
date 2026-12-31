@@ -95,6 +95,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseWord _ _ _ offered -> Foldable.elem chosen offered
   Prompt.ChooseLegend _ _ objects _ -> Foldable.elem chosen objects
   Prompt.ChooseAttackTarget _ _ _ targets -> Foldable.elem chosen targets
+  Prompt.ChooseDredge _ _ offers -> Foldable.all (\y -> Foldable.elem y offers) chosen
   Prompt.ChooseEnlist _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
   Prompt.ChooseEncode _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
   Prompt.ChooseRerolledDie _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
@@ -198,7 +199,6 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseKicker {} -> True
   Prompt.ChooseExert {} -> True
   Prompt.ChooseExplore {} -> True
-  Prompt.ChooseDredge {} -> True
   Prompt.ChooseLandOrNonland {} -> True
   Prompt.ChooseRiot {} -> True
   Prompt.ChooseUnleash {} -> True

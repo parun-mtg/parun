@@ -20,7 +20,8 @@
       {
         "graveyard": [
           {
-            "card": "Darkblast"
+            "card": "Darkblast",
+            "label": "dark"
           }
         ],
         "library": [
@@ -49,7 +50,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$dark",
+            3
+          ]
         }
       },
       "player": "bob",

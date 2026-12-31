@@ -124,11 +124,12 @@
           "is": {
             "kind": "ChooseDredge",
             "offer": {
-              "source": "$dark",
-              "count": 3,
               "options": [
-                "Exercises",
-                "Declines"
+                [
+                  "$dark",
+                  3
+                ],
+                null
               ]
             }
           }
@@ -142,7 +143,10 @@
       "do": {
         "Answer": {
           "prompt": "ChooseDredge",
-          "with": "Exercises"
+          "with": [
+            "$dark",
+            3
+          ]
         }
       }
     },

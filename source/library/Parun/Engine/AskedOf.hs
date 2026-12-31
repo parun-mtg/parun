@@ -146,7 +146,7 @@ subjectOf prompt = case prompt of
   Prompt.OrderTriggers _ pid _ -> Just pid
   Prompt.AllocateDamage _ pid _ _ _ -> Just pid
   Prompt.ChooseReplacement _ pid _ -> Just pid
-  Prompt.ChooseDredge _ pid _ _ -> Just pid
+  Prompt.ChooseDredge _ pid _ -> Just pid
   Prompt.ChooseLandOrNonland _ pid _ -> Just pid
   Prompt.ChooseRedirect _ pid _ _ -> Just pid
   Prompt.ChooseSubstitute _ pid _ -> Just pid
@@ -332,7 +332,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseRiot decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseUnleash decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTribute decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseDredge decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseDredge decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseLandOrNonland decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRedirect decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCombatDamageOption decider _ _ _ -> Just (Decider.unwrap decider)

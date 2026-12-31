@@ -129,6 +129,7 @@ ask context =
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _
           | Just (asked, yes, no) <- Question.Web.yesOrNo (View.naming (View.table (board context))) shown (request context) -> Just (boolean context asked yes no)
+          | Just (draw, cards) <- Question.Web.dredges shown (request context) -> Just (choosing context (heading context) (draw : cards) answer)
           | Just passes <- Question.Web.repeatables (View.naming (View.table (board context))) shown (request context) -> Just (proposal context passes)
           | Just (asked, labels) <- Question.Web.indexed (View.naming (View.table (board context))) shown (request context) -> Just (choosing context asked (zip (fmap R.Number [0 ..]) labels) answer)
           | Just asked <- triggers context -> Just asked
