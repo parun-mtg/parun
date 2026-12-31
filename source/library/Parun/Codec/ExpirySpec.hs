@@ -218,14 +218,20 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
     CommonSpec.assertCodec
       s
       Expiry.codec
-      (Expiry.WhenUsed Nothing)
+      (Expiry.WhenUsed Nothing WhileLimit.UntilEndOfTurn)
       " {\"type\":\"WhenUsed\"} "
   Spec.it s "WhenUsed, binding a slot" $
     CommonSpec.assertCodec
       s
       Expiry.codec
-      (Expiry.WhenUsed (Just (SlotName.MkSlotName (Text.pack "nextSpell"))))
+      (Expiry.WhenUsed (Just (SlotName.MkSlotName (Text.pack "nextSpell"))) WhileLimit.UntilEndOfTurn)
       " {\"type\":\"WhenUsed\",\"value\":\"nextSpell\"} "
+  Spec.it s "WhenUsed, at any time" $
+    CommonSpec.assertCodec
+      s
+      Expiry.codec
+      (Expiry.WhenUsed Nothing WhileLimit.Unlimited)
+      " {\"type\":\"WhenNextUsed\"} "
   -- CR 611.2a: what Duration.UntilEvent arms into.
   Spec.it s "OnEvent" $
     CommonSpec.assertCodec

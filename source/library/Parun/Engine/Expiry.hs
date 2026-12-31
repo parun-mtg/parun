@@ -239,7 +239,7 @@ arm resolution targets controller source duration gs =
         -- (`usesLeft`). They read only a player effect on PlayerEffect.castUse's or
         -- adaptUse's axes or a delayed trigger, so Parun.EffectLintSpec refuses
         -- the duration on every other carrier and axis.
-        Duration.UntilUsed slot -> Just (Expiry.WhenUsed slot)
+        Duration.UntilUsed slot limit -> Just (Expiry.WhenUsed slot limit)
         -- CR 611.2a: the seat CR 109.5 reads a cast's criterion from is baked, and
         -- so is any seat the criterion names by slot, since the sweep has no
         -- resolution to read one off.
@@ -324,7 +324,7 @@ perSeat duration = case duration of
   Duration.UntilEndOfCombat -> Nothing
   Duration.UntilEndOfCombatOnYourNextTurn -> Nothing
   Duration.UntilPaid _ -> Nothing
-  Duration.UntilUsed _ -> Nothing
+  Duration.UntilUsed _ _ -> Nothing
   Duration.UntilEvent _ -> Nothing
 
 -- CR 400.7: does a stored effect under this duration FOLLOW its objects across
@@ -387,7 +387,7 @@ begun gs expiry = case expiry of
   Expiry.AtEndOf _ -> True
   Expiry.AtEndOfCombatOn _ -> True
   Expiry.WhenPaid _ -> True
-  Expiry.WhenUsed _ -> True
+  Expiry.WhenUsed _ _ -> True
   Expiry.OnEvent _ -> True
 
 -- CR 611.2b: a "for as long as" duration armed false, which only a later
@@ -561,9 +561,8 @@ endsAt gs moment source expiry =
           namedTurn (moment == EndOf PhaseSelector.CombatPhase) afterTurn || namedTurnEnds afterTurn
         -- CR 116.2c: only a payment ends this, and CR 800.4m does not reach it.
         Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid)
-        -- CR 611.2a: ended by its use, and at cleanup, since every printed
-        -- producer also says "this turn".
-        Expiry.WhenUsed _ -> moment == Used || turnEffectsEnd
+        -- CR 611.2a: ended by its use, and at cleanup where it says "this turn".
+        Expiry.WhenUsed _ limit -> moment == Used || (turnEffectsEnd && limit == WhileLimit.UntilEndOfTurn)
         -- CR 611.2a / 701.27b. A source that has left the game's objects (CR
         -- 400.7) can never turn face down, so the row is dropped at the next
         -- settle: Parun.Engine.Interchangeable still reads every row's timestamp.

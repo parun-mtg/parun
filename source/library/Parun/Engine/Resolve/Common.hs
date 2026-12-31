@@ -4571,7 +4571,8 @@ rolledDice by results =
       { CountedAct.action = PlayerAction.RollDice,
         CountedAct.player = by,
         CountedAct.value = Foldable.foldl' max 0 results,
-        CountedAct.total = Just (Foldable.sum results)
+        CountedAct.total = Just (Foldable.sum results),
+        CountedAct.cards = Seq.empty
       }
 
 -- | CR 706.2: the number one roll by `by` of a die with `sides` sides came up,
@@ -5313,7 +5314,7 @@ clash resolution named = do
       -- the clash ends.
       Foldable.for_ clashers $ \pid -> do
         let wonIt = wonBy pid
-        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
+        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing Seq.empty)))
         Monad.when wonIt (State.modify' (Event.recordAct PlayerAction.WinClash pid))
       -- CR 701.20d: a winning card put on the bottom is a new object there.
       after <- State.get

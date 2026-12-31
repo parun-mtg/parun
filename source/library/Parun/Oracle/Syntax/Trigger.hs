@@ -190,6 +190,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -882,7 +883,7 @@ recurring =
           Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
           Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
           -- CR 706.1, "the result" being the total of them.
-          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime))),
+          Befalling.noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime False))),
           -- CR 706.2.
           Grammar.embed
             (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = reading})
@@ -1293,6 +1294,8 @@ step =
             <> fmap (each draw) [("your draw step", PlayerRelation.You), ("each player's draw step", PlayerRelation.AnyPlayer), ("each other player's draw step", PlayerRelation.AnotherPlayer), ("each opponent's draw step", PlayerRelation.Opponent)]
             <> fmap (each end) [("your end step", PlayerRelation.You), ("each end step", PlayerRelation.AnyPlayer), ("the end step", PlayerRelation.AnyPlayer), ("each player's end step", PlayerRelation.AnyPlayer), ("each opponent's end step", PlayerRelation.Opponent), ("your opponents' end step", PlayerRelation.Opponent)]
             <> fmap (each combat) [("combat on your turn", PlayerRelation.You), ("each combat", PlayerRelation.AnyPlayer), ("combat on each player's turn", PlayerRelation.AnyPlayer), ("combat on each opponent's turn", PlayerRelation.Opponent)]
+            -- Aggressive Crag.
+            <> [Scope.rarely (each combat ("your combat step", PlayerRelation.You))]
             <> fmap ofChosen [("upkeep", upkeep), ("draw step", draw), ("end step", end)]
             <> [ Grammar.exactly "your first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.You),
                  Befalling.befalling (Grammar.exactly "each player's first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.AnyPlayer)),
@@ -1820,7 +1823,7 @@ nextCast = castingAs True
 -- | "When you next cast an instant or sorcery spell this turn" (CR 603.7b).
 next_ :: Grammar Time.Moment
 next_ =
-  let next = (Onset.Immediately, Just (Duration.UntilUsed Nothing))
+  let next = (Onset.Immediately, Just (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn))
    in Grammar.embed ((,) next) (\(when_, c) -> Monad.guard (when_ == next) *> Just c) (Grammar.before "when " (Grammar.after (Grammar.choice [nextCast, Conduct.soonest]) " this turn, "))
 
 -- | "Whenever a creature dies this turn", "until your next turn, whenever a
@@ -2133,7 +2136,7 @@ doing =
 -- | What a player does with no object the words name, and what no one does.
 happening :: Grammar TriggerCondition.TriggerCondition
 happening =
-  let acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime)
+  let acts relation action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = relation, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
       actions =
         [ (PlayerAction.Investigate, "investigate", "investigates"),
           (PlayerAction.Foretell, "foretell a card", "foretells a card"),
@@ -2153,6 +2156,7 @@ happening =
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      conjuring = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Conjure, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime True)
       -- CR 701.22a.
       looking action = Befalling.noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
       firstly action = case acts PlayerRelation.You action of
@@ -2198,7 +2202,8 @@ happening =
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
    in Grammar.choice $
-        fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
+        [nobody (Grammar.exactly "you conjure one or more other cards" conjuring)]
+          <> fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (Befalling.befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions
           <> fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb <> " for the first time each turn") (firstly action))) actions

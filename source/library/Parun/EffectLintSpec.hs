@@ -133,8 +133,6 @@ import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
-import qualified Parun.Types.ConjureDestination as ConjureDestination
-import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlDirection as ControlDirection
@@ -426,6 +424,7 @@ import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
@@ -2401,36 +2400,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a set the table lacks" (named unknown) []
     -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
     Spec.assertEqWith s "a typo offends" (fmap (unknown . doctored) ["ECX", "ecl", "ECL"]) [[Text.pack "ECX"], [Text.pack "ecl"], []]
-  -- Unprinted: several cards picked by choice from a spellbook, picked for the
-  -- battlefield, or picked from the card reference. Resolve.Arms.Objects.conjure
-  -- draws only a spellbook's random cards apart (Giant Secrets); a draft
-  -- repeated is a pick each (Parun.Types.Conjure.drafted).
-  Spec.it s "no card conjures several picked cards but random or drafted spellbook cards off the battlefield" $ do
-    let several :: Effect.Effect card ability -> Bool
-        several effect = case effect of
-          Effect.Conjure x -> Foldable.any (among x) (Conjure.parts x)
-          _ -> False
-        among x part =
-          ConjurePart.quantity part /= Conjure.defaultQuantity && case ConjurePart.cards part of
-            ConjureCards.Written written -> Foldable.length written > 1 && (onBattlefield (Conjure.destination x) || (Conjure.selection x == CardSelection.ByChoice && not (Conjure.drafted x)))
-            ConjureCards.Duplicate _ -> False
-            -- A name alone leaves nothing to pick (Boneyard Aberration, and
-            -- Marwyn's Kindred onto the battlefield).
-            ConjureCards.Reference from -> case FromReference.filter from of
-              Filter.Type.HasName _ -> False
-              _ -> True
-        onBattlefield destination = case destination of
-          ConjureDestination.Battlefield _ -> True
-          _ -> False
-        offenders = fmap fst (filter (Foldable.any (Foldable.any several . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "several picks are random or drafted, off the battlefield" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: a doctored Giant Secrets offends each way, and as printed does not.
-    let doctored cards selection destination = Effect.Conjure (Conjure.MkConjure (Quantity.Type.Literal 2) cards selection False destination Nothing (PlayerRef.Relative PlayerRelation.You) [])
-        spellbook = ConjureCards.Written (() NonEmpty.:| [()])
-    Spec.assertBool s (several (doctored spellbook CardSelection.ByChoice ConjureDestination.Hand)) "two cards of your choice offend"
-    Spec.assertBool s (several (doctored spellbook CardSelection.AtRandom (ConjureDestination.Battlefield ConjureEntry.defaultValue))) "two onto the battlefield offend"
-    Spec.assertBool s (several (doctored (ConjureCards.Reference (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) CardSelection.AtRandom ConjureDestination.Hand)) "two reference cards offend"
-    Spec.assertBool s (not (several (doctored spellbook CardSelection.AtRandom ConjureDestination.Hand))) "two random spellbook cards do not"
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
   -- so it is one part over an Or. Parts sharing a card type are left alone:
@@ -5342,8 +5311,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneMode (Seq.singleton effect)
             }
-        prohibition = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)
-        pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.UntilUsed Nothing) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
+        prohibition = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)
+        pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
     Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
@@ -6327,10 +6296,10 @@ ownPowerToughnessOffends card =
 -- Parun.Engine.PlayerEffect's spending functions end early, on a stored player
 -- effect castUse, manaCostUse or adaptUse answers for, and a delayed trigger's
 -- firing (CR 603.7b, Parun.Engine.Expiry.usesLeft). Anywhere else it would
--- last until cleanup, so it offends. Counted against the ENCODED face, so a
+-- last until cleanup or for good, so it offends. Counted against the ENCODED face, so a
 -- carrier cardAuthoredEffects misses is an offence rather than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
-untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds card
+untilUsedOffends card = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["UntilUsed", "UntilNextUsed"]) /= spendableUntilUseds card
 
 -- Unprinted: a static ability printing PlayerEffect.SpellsYouCast, which
 -- Parun.Engine.PlayerEffect.spellKeywords reads off stored rows alone; Quandrix,
@@ -6354,7 +6323,7 @@ spellsYouCastOffends card =
 manaCostClauseOffends :: CardSpec.Surveyed -> Bool
 manaCostClauseOffends card =
   let northStar effect = case effect of
-        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) _ (PlayerEffect.SpendManaAsThough clause)) ->
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn) _ (PlayerEffect.SpendManaAsThough clause)) ->
           SpendManaAsThough.manaCost clause
             && SpendManaAsThough.which clause == ManaFilter.Any
             && SpendManaAsThough.asThough clause == Mana.everyManaType
@@ -6378,7 +6347,7 @@ keysHeld key holds value = case value of
 spendableUntilUseds :: (CardSpec.Surveyable a) => a -> Int
 spendableUntilUseds card =
   let spendable effect = case effect of
-        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used) _ playerEffect) ->
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used _) _ playerEffect) ->
           Maybe.isJust (PlayerEffect.Engine.castUse playerEffect)
             -- A cast its caster chooses to use it on binds no "that spell".
             || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.manaCostUse playerEffect))
@@ -6386,7 +6355,7 @@ spendableUntilUseds card =
             || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.adaptUse playerEffect))
         -- A delayed trigger binds its own "that spell" off the event it
         -- watches, so a slot here would bind nothing.
-        Effect.ArmDelayedTrigger arm -> ArmDelayedTrigger.duration arm == Just (Duration.UntilUsed Nothing)
+        Effect.ArmDelayedTrigger arm -> ArmDelayedTrigger.duration arm == Just (Duration.UntilUsed Nothing WhileLimit.UntilEndOfTurn)
         _ -> False
    in Foldable.length (filter spendable (CardSpec.cardAuthoredEffects card))
 

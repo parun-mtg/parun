@@ -444,70 +444,78 @@ resolveCardBacked runSubgame oid rest printingId = do
        in if not (Card.isPermanent face)
             then Resolve.resolveSpellWith runSubgame oid
             else
-              if mutating
-                then -- CR 702.140c: "as a mutating creature spell resolves, if
-                -- its target is legal, it doesn't enter the battlefield." So
-                -- this branch takes NO zone change: `Event.merge` rewrites the
-                -- target's component list and forgets the spell (CR 731.2b).
-                --
-                -- The side is never elided: CR 731.2a makes the two answers
-                -- differ in the merged permanent's every characteristic.
-                --
-                -- A merge that REFUSES (Event.mergeable) falls through to the
-                -- ordinary entry below. Asked BEFORE the side is, so a player is
-                -- never put a question whose answer the refusal would discard.
-                  case mutatingTarget oid gs1 of
-                    Just victim | Event.mergeable oid victim gs1 -> do
-                      side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
-                      Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
-                      merged <- Event.merge oid victim side
-                      -- A FENCE: `mergeable` above asked the same two reads off
-                      -- the same board, so this never fires.
-                      Monad.unless merged entersOrdinarily
-                    _ -> entersOrdinarily
+              -- CR 702.27a prints buyback on instants and sorceries alone; a
+              -- permanent spell bought back doesn't enter (Innocuous Insect's
+              -- ruling, 2019-11-12).
+              if Object.boughtBack obj
+                then do
+                  Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                  Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Hand
                 else
-                  -- `entering` is carried on BOTH branches below: CR 712.10 is
-                  -- about the resolving spell. So is CarryOver.Carried, for CR
-                  -- 400.7a and CR 400.7c. The move itself performs the re-key,
-                  -- before the CR 614.1c entry loop reads the entering
-                  -- permanent's own rows (CR 614.12).
-                  if not (Set.member Subtype.Aura (Projection.subtypesOf oid gs1))
-                    then -- CR 708.4's last sentence: "the permanent the spell becomes
-                    -- will be a face-down permanent". A STATUS CR 400.7
-                    -- otherwise forgets, so it is handed to the move.
+                  if mutating
+                    then -- CR 702.140c: "as a mutating creature spell resolves, if
+                    -- its target is legal, it doesn't enter the battlefield." So
+                    -- this branch takes NO zone change: `Event.merge` rewrites the
+                    -- target's component list and forgets the spell (CR 731.2b).
                     --
-                    -- The Aura branch below carries FaceUp: a face-down spell's
-                    -- subtypes are the ones the listing names, and no listing
-                    -- in the pool names Aura.
-                      entersOrdinarily
-                    else -- CR 303.4a made this spell target, so CR 608.2b applies
-                    -- to it. Off the PROJECTION rather than off the printed type
-                    -- line, because CR 702.103b's bestow makes a spell an Aura
-                    -- on the stack that prints no such subtype.
-                    -- Resolve.targetSlotsOf reads the enchant ability off that
-                    -- same projection, so the branch and its target check cannot
-                    -- disagree.
-                      if Resolve.targetsAllIllegal oid gs1
-                        then do
-                          Resolve.noteUnresolved ResolutionMoment.NoLegalTarget oid
-                          Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
-                        else
-                          -- CR 303.4: an Aura ENTERS attached, so the target is
-                          -- seeded into the new incarnation rather than written
-                          -- after the move.
-                          --
-                          -- CR 303.4i / 608.3e: a target that can't be
-                          -- enchanted is still legal (CR 608.2b), so the spell
-                          -- resolves, but the Aura goes to the graveyard
-                          -- instead of entering, a bestowed one too.
-                          -- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md.
-                          let host = enchantedBy oid gs1
-                              refused = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
-                           in if refused
-                                then do
-                                  Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
-                                  Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
-                                else entersAs host Facing.FaceUp
+                    -- The side is never elided: CR 731.2a makes the two answers
+                    -- differ in the merged permanent's every characteristic.
+                    --
+                    -- A merge that REFUSES (Event.mergeable) falls through to the
+                    -- ordinary entry below. Asked BEFORE the side is, so a player is
+                    -- never put a question whose answer the refusal would discard.
+                      case mutatingTarget oid gs1 of
+                        Just victim | Event.mergeable oid victim gs1 -> do
+                          side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
+                          Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                          merged <- Event.merge oid victim side
+                          -- A FENCE: `mergeable` above asked the same two reads off
+                          -- the same board, so this never fires.
+                          Monad.unless merged entersOrdinarily
+                        _ -> entersOrdinarily
+                    else
+                      -- `entering` is carried on BOTH branches below: CR 712.10 is
+                      -- about the resolving spell. So is CarryOver.Carried, for CR
+                      -- 400.7a and CR 400.7c. The move itself performs the re-key,
+                      -- before the CR 614.1c entry loop reads the entering
+                      -- permanent's own rows (CR 614.12).
+                      if not (Set.member Subtype.Aura (Projection.subtypesOf oid gs1))
+                        then -- CR 708.4's last sentence: "the permanent the spell becomes
+                        -- will be a face-down permanent". A STATUS CR 400.7
+                        -- otherwise forgets, so it is handed to the move.
+                        --
+                        -- The Aura branch below carries FaceUp: a face-down spell's
+                        -- subtypes are the ones the listing names, and no listing
+                        -- in the pool names Aura.
+                          entersOrdinarily
+                        else -- CR 303.4a made this spell target, so CR 608.2b applies
+                        -- to it. Off the PROJECTION rather than off the printed type
+                        -- line, because CR 702.103b's bestow makes a spell an Aura
+                        -- on the stack that prints no such subtype.
+                        -- Resolve.targetSlotsOf reads the enchant ability off that
+                        -- same projection, so the branch and its target check cannot
+                        -- disagree.
+                          if Resolve.targetsAllIllegal oid gs1
+                            then do
+                              Resolve.noteUnresolved ResolutionMoment.NoLegalTarget oid
+                              Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
+                            else
+                              -- CR 303.4: an Aura ENTERS attached, so the target is
+                              -- seeded into the new incarnation rather than written
+                              -- after the move.
+                              --
+                              -- CR 303.4i / 608.3e: a target that can't be
+                              -- enchanted is still legal (CR 608.2b), so the spell
+                              -- resolves, but the Aura goes to the graveyard
+                              -- instead of entering, a bestowed one too.
+                              -- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md.
+                              let host = enchantedBy oid gs1
+                                  refused = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
+                               in if refused
+                                    then do
+                                      Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
+                                      Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
+                                    else entersAs host Facing.FaceUp
     _ ->
       State.put
         gs

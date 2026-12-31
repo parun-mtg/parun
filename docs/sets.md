@@ -28,6 +28,7 @@ otherwise. Every other card of these sets is in the pool.
 | Promos (PAL04, H17, PTG, PUNH), no list | Dexterity: Nerf War |
 | Promos (PAL04, H17, PTG, PUNH), no list | People outside the game: Ass Whuppin' |
 | Promos (PAL04, H17, P30M, PUST), no list | Until their issue lands: Booster Tutor (#16504); Circle of Protection: Art (#16625); Sword of Dungeons & Dragons (#16628); Richard Garfield, Ph.D. (#16507); Earl of Squirrel (#16646) |
+| Mystery Booster playtest cards (CMB1, CMB2), no list | Until their issue lands: 28 of the names from A to L (#16663); the missing names from M to Z (#16378) |
 | Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |
 | Unsanctioned (UND), no list | Art: Acornelia, Fashionable Filcher; Goblin Haberdasher |

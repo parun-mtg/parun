@@ -1,0 +1,29 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        }
+      ],
+      "name": "Lantern of Undersight",
+      "oracleText": "You draw cards from the bottom of your library instead of the top of your library.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "DrawsFromBottom"
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

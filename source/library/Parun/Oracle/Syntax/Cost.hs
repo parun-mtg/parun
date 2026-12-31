@@ -454,6 +454,15 @@ resolving =
           lowered waterbending
         ]
 
+-- | "Tap an untapped Bird you control and sacrifice an artifact", both or neither.
+jointly :: Grammar (Cost.Type.Cost Keyword.Keyword)
+jointly =
+  let make (a, b) = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [a, b]}
+      match c = case Cost.Type.components c of
+        [a, b] | make (a, b) == c -> Just (a, b)
+        _ -> Nothing
+   in Grammar.mentioning " and " (Grammar.embed make match (Grammar.both (Grammar.after (lowered component) " and ") (lowered component)))
+
 -- | Who pays: "you pay", "that player pays".
 data Verb
   = Base
@@ -485,7 +494,7 @@ dropping literal g =
 -- | 'resolving', its verb agreeing with who pays.
 paying :: Verb -> Grammar (Cost.Type.Cost Keyword.Keyword)
 paying verb = case verb of
-  Base -> resolving
+  Base -> Grammar.choice [resolving, jointly]
   Plural -> chosenBy resolving
   Third ->
     Grammar.MkGrammar

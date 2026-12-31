@@ -66,6 +66,8 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
+import qualified Parun.Types.DamageR as DamageR
+import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Designate as Designate
@@ -105,6 +107,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
@@ -279,12 +282,13 @@ section =
         Section.Solved -> Grammar.only unqualified
         Section.MaxSpeed -> Grammar.only unqualified
         Section.Keyworded _ -> Grammar.only activated
-        Section.Chapters _ -> triggered
-        Section.Visit -> triggered
+        -- What befell is a counter put on the source (CR 715.2b).
+        Section.Chapters _ -> triggered [Target.selfSlot]
+        Section.Visit -> triggered []
       -- What a triggered ability of a permanent does, in whose cost no X is
       -- announced.
-      triggered =
-        let entered s = s {Scope.permanent = True, Scope.announced = False}
+      triggered befallen =
+        let entered s = s {Scope.permanent = True, Scope.announced = False, Scope.befallen = befallen}
             g = Effect.modal
          in Grammar.only (Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) g {Grammar.parse = Grammar.parse g . entered, Grammar.render = Grammar.render g . entered})
    in Grammar.admitting (const (Maybe.isJust . spread)) $
@@ -330,6 +334,12 @@ unqualified =
           (Trigger.speaking (Grammar.both (Grammar.after (Static.entering Effect.quotation) ". When it enters this way, ") Effect.modal)),
       own (\a -> case a of Joined [Entering r, Static x] -> Just (r, x); _ -> Nothing) (\(r, x) -> Joined [Entering r, Static x]) Static.stayingTapped,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
+      -- "Prevent that damage. When damage is prevented this way, ..." (CR 615.13).
+      Grammar.mentioning ". when damage is prevented this way, " $
+        Grammar.partial
+          (\(rs, (c, m)) -> let t = Quotation.triggering c m in Monad.guard (prevents rs t) *> Just (Joined [Replacing rs, Triggered t]))
+          (\a -> case a of Joined [Replacing rs, Triggered t] | prevents rs t, t == Quotation.triggering (TriggeredAbility.condition t) (TriggeredAbility.modal t) -> Just (rs, (TriggeredAbility.condition t, TriggeredAbility.modal t)); _ -> Nothing)
+          (Trigger.speaking (Grammar.both (Grammar.after (Replacement.replacing Effect.instructing) ". ") (Grammar.both (Grammar.after Trigger.prevented ", ") Effect.modal))),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
       own (\a -> case a of Joined as | Just (rs, Static x) <- List.unsnoc as -> fmap (\ys -> (ys, x)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (\(rs, x) -> Joined (fmap Rule rs <> [Static x])) Static.jointly,
@@ -374,6 +384,18 @@ unqualified =
       Grammar.embed Conceded (\a -> case a of Conceded m -> Just m; _ -> Nothing) Effect.conceded,
       Grammar.embed (uncurry Priced) (\a -> case a of Priced costs m -> Just (costs, m); _ -> Nothing) Effect.priced
     ]
+
+-- | Whether the first prevents damage and does no more, and the other watches for
+-- that.
+prevents :: [Static.Replacement] -> TriggeredAbility.TriggeredAbility Card.Card Effect.Ability -> Bool
+prevents rs t =
+  let bare r = case PrintedReplacement.effect r of
+        ReplacementEffect.DamageR d -> DamageR.rewrite d == DamageRewrite.PreventAll && Foldable.null (DamageR.riders d)
+        _ -> False
+      watches c = case c of
+        TriggerCondition.SelfPreventsDamage _ -> True
+        _ -> False
+   in Foldable.all bare rs && watches (TriggeredAbility.condition t)
 
 -- | "A deck with this commander can have Angel cards of any color identity and any
 -- basic land cards."
