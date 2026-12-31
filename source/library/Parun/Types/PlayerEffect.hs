@@ -173,6 +173,8 @@ data PlayerEffect
     PhasesReversed
   | -- | CR 514.2: "until end of turn" and "this turn" effects don't end at the cleanup step.
     TurnEffectsDontEnd
+  | -- | CR 405.5: the bottom object of the stack resolves, not the top one, as all players pass.
+    StackReversed
   | -- | CR 101.4: the turn order is reversed.
     TurnOrderReversed
   | -- | CR 504.1 / 613.11: draws a card in the draw step of each player in this relation to them.

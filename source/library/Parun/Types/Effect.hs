@@ -111,6 +111,7 @@ import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
@@ -562,8 +563,8 @@ data Effect card ability
     GrantLookAtExiled GrantLookAtExiled.GrantLookAtExiled
   | -- | CR 702.170c: the objects the ObjectRef names each become plotted.
     MakePlotted ObjectRef.ObjectRef
-  | -- | CR 903.3: each card representing the objects named becomes a commander of that object's owner.
-    PromoteToCommander ObjectRef.ObjectRef
+  | -- | CR 903.3: each card representing the objects named becomes its owner's commander, or their only one.
+    PromoteToCommander PromoteToCommander.PromoteToCommander
   | -- | CR 702.143d: the objects named each become foretold this turn, with this reduction.
     MakeForetold MakeForetold.MakeForetold
   | -- | CR 702.185b: the objects named each become warped this turn. Engine-minted, never authored.

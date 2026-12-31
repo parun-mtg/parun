@@ -86,7 +86,11 @@ data Pile = MkPile
     taken :: Maybe SlotName.SlotName,
     -- | Whether an instruction that may not have been carried out made the pile,
     -- so that what more is said of it is said of having done so.
-    contingent :: Bool
+    contingent :: Bool,
+    -- | Whether it was exiled face down, so that what is asked of a card in it is
+    -- as it was before that
+    -- (docs/decisions/whether-a-card-exiled-face-down-still-has-its-mana-value.md).
+    veiled :: Bool
   }
   deriving (Eq, Ord, Show)
 

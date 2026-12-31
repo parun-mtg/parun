@@ -1172,7 +1172,7 @@ canEnter resolution entry target g =
   let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
       shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
-      staysPut = Foldable.any (Event.cardStaysPut entry) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
+      staysPut = Foldable.any (Event.cardStaysPut entry (Projection.cardTypesOf target g)) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover resolution g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
@@ -4475,6 +4475,7 @@ expandGrant resolution gs modification = case modification of
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
+  Modification.GainThisAbility -> foldMap (pure . Modification.GainAbility) (thisAbilitySource (Resolution.resolving resolution) gs >>= Projection.thisAbility)
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics (Resolution.source resolution) gs) (Binding.placedSourceCopyOf (Slots.slotBindings (Resolution.resolving resolution) gs)))
         printedAbove keyword = Set.member keyword above

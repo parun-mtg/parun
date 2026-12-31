@@ -75,6 +75,8 @@ status =
           -- CR 701.28a, CR 710.4.
           Grammar.embed Effect.Convert (\e -> case e of Effect.Convert r -> Just r; _ -> Nothing) (Grammar.before "convert " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
           Grammar.embed Effect.Flip (\e -> case e of Effect.Flip r -> Just r; _ -> Nothing) (Grammar.before "flip " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
+          -- CR 708.7.
+          Grammar.embed Effect.TurnFaceUp (\e -> case e of Effect.TurnFaceUp r -> Just r; _ -> Nothing) (Grammar.mentioning " face up" (Grammar.before "turn " (Grammar.after (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])) " face up"))),
           -- CR 723.3a.
           Grammar.embed
             (\slot -> Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Prepared, Designate.slot = slot, Designate.value = Nothing})

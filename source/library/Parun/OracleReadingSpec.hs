@@ -1920,6 +1920,26 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
     Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ gets +1/+1 until end of turn. Put that card into your hand.") [ObjectRef.InSlot shown]
 
+  -- What a search put onto the battlefield is what is spoken of after it, never the
+  -- source, which "it" would have been before.
+  Spec.it s "reads it, after a search, as the card found" $ do
+    let effects text = do
+          Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+        hasty text = do
+          Effect.ModifyTarget m <- effects text
+          [ModifyTarget.ref m]
+        found text = do
+          Effect.Search x <- effects text
+          foldMap pure (Search.slot x)
+        slot = SlotName.MkSlotName (Text.pack "found")
+        put = "When ~ enters, search your library for a creature card, put it onto the battlefield, then shuffle. "
+        kept = "When ~ enters, search your library for a creature card, reveal it, put it into your hand, then shuffle. "
+    Spec.assertEqWith s "the card gains haste" (hasty (put <> "It gains haste.")) [ObjectRef.InSlot slot]
+    Spec.assertEqWith s "the search holds it" (found (put <> "It gains haste.")) [slot]
+    Spec.assertEqWith s "nothing holds a card nobody speaks of" (found (put <> "~ gains haste.")) []
+    Spec.assertBool s (Foldable.notElem (ObjectRef.InSlot slot) (hasty (kept <> "It gains haste."))) "not of a card put into a hand"
+
   -- CR 201.2: a name is cased as the card's own text has it, and ends where the
   -- sentence goes on.
   Spec.it s "reads the name of a card searched for" $ do
