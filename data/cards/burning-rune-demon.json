@@ -77,7 +77,14 @@
                           },
                           "slot": "found"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -97,7 +104,17 @@
                           },
                           "zone": "Hand"
                         }
-                      },
+                      }
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -116,8 +133,11 @@
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
                     }
                   }
                 ]

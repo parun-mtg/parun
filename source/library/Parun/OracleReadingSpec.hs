@@ -150,6 +150,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
@@ -173,6 +174,7 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -189,6 +191,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -237,9 +240,11 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StateTrigger as StateTrigger
@@ -5417,7 +5422,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ (permanent, "{1}, {T}, Reveal two cards from your hand that share a color: Draw a card."),
         (permanent, "Tap two untapped creatures you control that share a creature type: Draw a card."),
         (known, "Search your library for up to X creature cards with different names that each have mana value X, reveal them, put them into your hand, then shuffle."),
-        (known, "Search your library and graveyard for up to four creature cards with different names that each have mana value X or less and reveal them. An opponent chooses two of those cards. Shuffle the chosen cards into your library and put the rest onto the battlefield."),
         (permanent, "{4}, {T}: Two target creatures you control that share a creature type can't be blocked this turn."),
         (Scope.empty, "Choose two target creatures that share no creature types. Those creatures fight each other."),
         (worn, "~ can be attached only to a creature with power 3 or greater."),
@@ -5528,6 +5532,97 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.ChoosePermanents p <- looped e
           [ChosenPermanents.count (ChoosePermanents.permanents p)]
     Spec.assertEqWith s "a party" party (replicate 4 (HowMany.UpTo (Just (Quantity.Literal 1))))
+
+  Spec.it s "reads what another player chooses: a target, a card, a word, a mode or a pile" $ do
+    let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        slot = SlotName.MkSlotName . Text.pack
+        heard = Ability.parse Scope.empty . Text.toLower . Text.pack
+        unread why text = Spec.assertEqWith s (why <> ": " <> text) (Foldable.length (heard text)) 0
+        modes a = case a of
+          Ability.Spell m -> Foldable.toList (Modal.modes m)
+          Ability.Conceded m -> Foldable.toList (Modal.modes m)
+          Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          _ -> []
+        said = Foldable.concatMap (Foldable.toList . Mode.allEffects) . Foldable.concatMap modes . heard
+        aimed = Foldable.concatMap (Map.toList . Mode.targetSlots) . Foldable.concatMap modes . heard
+        related = Filter.HeldBy Holder.Controller . ControllerRelation.Related
+    Foldable.for_
+      [ -- A target (CR 601.2c).
+        "An opponent chooses target creature they control. Destroy that creature.",
+        "At the beginning of each player's upkeep, that player chooses target player who controls more artifacts than they do and is their opponent. The first player may draw a card.",
+        "At the beginning of each player's upkeep, that player chooses target player who has more life than they do and is their opponent. The first player may have ~ deal 2 damage to the second player.",
+        "At the beginning of each player's upkeep, that player chooses target player who has more cards in hand than they do and is their opponent. The first player may gain 2 life.",
+        "At the beginning of each player's upkeep, that player chooses target player whose graveyard has fewer land cards in it than their graveyard does and is their opponent. The first player may draw a card.",
+        "Choose two target creatures controlled by the same opponent. That player chooses and sacrifices one of those creatures.",
+        -- A card in a graveyard.
+        "Target opponent chooses a land card in their graveyard. Put that card onto the battlefield under your control.",
+        "Each opponent chooses an artifact card in their graveyard. Put those cards onto the battlefield under your control.",
+        "Starting with the next opponent in turn order, each opponent chooses a land card in your graveyard that hasn't been chosen. Return each card chosen this way to the battlefield under your control.",
+        "Target opponent chooses a card in your graveyard. You may pay {1}{U}. If you do, repeat this process except that opponent can't choose a card already chosen for ~. Then put the last chosen card into your hand.",
+        -- Permanents, in an order or of a neighbor's.
+        "Starting with the next opponent in turn order, each player chooses an artifact you don't control. Destroy the chosen artifacts.",
+        "Starting with you, each player chooses an artifact and a land from among the permanents controlled by the player to their left. Destroy each permanent chosen this way.",
+        -- Cards found (CR 701.23a).
+        "Search your library for up to three land cards with different powers and reveal them. An opponent chooses two of those cards. Shuffle the chosen cards into your library and put the rest onto the battlefield.",
+        "Search your library for four cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle.",
+        -- Piles (CR 700.3).
+        "Target opponent looks at the top five cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
+        "Exile up to three target land cards from your graveyard and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.",
+        -- A word.
+        "Each opponent chooses fame or fortune. For each player who chose fortune, you and that player each draw a card.",
+        "Target opponent chooses self or others. If that player chooses self, that player loses 2 life.",
+        -- A mode (CR 700.2e).
+        "An opponent chooses one \8212 \8226 You draw two cards. \8226 That player loses 5 life.",
+        "Target player loses all unspent mana."
+      ]
+      wanting
+    let choosers = fmap (\(name, t) -> (name, TargetSlot.chooser t, TargetSlot.filter t)) . aimed
+    Spec.assertEqWith
+      s
+      "an opponent, held to what is theirs"
+      (choosers "An opponent chooses target creature they control. Destroy that creature.")
+      [(slot "target", Just (SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just (slot "chooser"))), Just (Filter.HeldByBound Holder.Controller (slot "chooser")))]
+    Spec.assertEqWith
+      s
+      "the opponent of the player choosing, not yours"
+      (choosers "At the beginning of each player's upkeep, that player chooses target player who has more life than they do and is their opponent. The first player may draw a card.")
+      [(slot "target", Just (SlotChooser.MkSlotChooser (PlayerRef.InSlot (slot "thatPlayer")) Nothing), Just (Filter.FromPerspective (FilterPerspective.OfBound (slot "thatPlayer")) (Filter.And [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasLife (ControlMargin.MoreThanYou 1)])))]
+    Spec.assertEqWith
+      s
+      "the second is the first's controller's too"
+      (foldMap (\(name, t) -> fmap ((,) name) (Foldable.toList (TargetSlot.filter t))) (aimed "Choose two target creatures controlled by the same player. That player sacrifices one of them of their choice."))
+      [(slot "target2", Filter.And [Filter.Not (Filter.IsBound (slot "target")), Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself (slot "target")])]
+    let orders text = do
+          Effect.ForEach f <- said text
+          [ForEach.order f]
+        nearest = PlayerRef.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.Opponent) Nothing
+    Spec.assertEqWith s "you choose last" (orders "Starting with the next opponent in turn order, each player chooses a creature. Destroy the chosen creatures.") [LoopOrder.StartingWith nearest Nothing]
+    let kept text = do
+          Effect.ForEach f <- said text
+          Effect.BindObjects b <- Foldable.toList (ForEach.body f)
+          ObjectRef.ChosenCardInGraveyard c <- [BindObjects.objects b]
+          [ChosenCardInGraveyard.filter c]
+    Spec.assertEqWith s "none twice" (kept "Each opponent chooses a creature card in your graveyard that hasn't been chosen. Return each card chosen this way to the battlefield under your control.") [Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.IsBound (slot "thoseChosenForOthers"))]]
+    let left text = do
+          Effect.ForEach f <- said text
+          Effect.ChoosePermanents c <- Foldable.toList (ForEach.body f)
+          [ChosenPermanents.filter (ChoosePermanents.permanents c)]
+    Spec.assertEqWith s "of the player on the left" (left "Each player chooses a creature controlled by the player to their left. Destroy the chosen creatures.") [Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]]
+    -- "That player" of a mode is who chose it.
+    let losers text = do
+          Effect.LoseLife l <- said text
+          [LifeLoss.player l]
+        conceded = "An opponent chooses one \8212 \8226 You draw two cards. \8226 That player loses 5 life."
+    Spec.assertEqWith s "who chose the mode" (losers conceded) [PlayerRef.InSlot (slot "modeChooser")]
+    Spec.assertEqWith s "an opponent's choice of mode" (fmap (\a -> case a of Ability.Conceded _ -> True; _ -> False) (heard conceded)) [True]
+    Spec.assertEqWith s "each an opponent's" (Foldable.length (filter (Foldable.elem (related PlayerRelation.Opponent) . foldMap (\f -> case f of Filter.And fs -> fs; _ -> [f]) . TargetSlot.filter . snd) (aimed "Choose two target creatures controlled by the same opponent. That player sacrifices one of them of their choice."))) 2
+    unread "no one has chosen a target" "The first player may draw a card."
+    unread "no two of one player's" "Destroy target creature. That player sacrifices one of them of their choice."
+    unread "no such word" "Each opponent chooses fame or fortune. For each player who chose money, you draw a card."
+    unread "no words" "For each player who chose fortune, you draw a card."
+    unread "said of another" "Each opponent chooses a card in their hand and discards the rest."
+    unread "nothing was exiled to part" "Draw a card and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard."
+    unread "not looked at" "Draw a card. Separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles. Put the cards in that pile into your hand and the rest on the bottom of your library in any order."
 
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
@@ -6185,7 +6280,7 @@ unsaid scope face passages =
       stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
       parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = Map.empty, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.startingIntensity = Nothing, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.deckRules = Set.empty, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.modeCosts = Map.empty, Face.modeChooser = PlayerRelation.You, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.deckLimit = Nothing, Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))

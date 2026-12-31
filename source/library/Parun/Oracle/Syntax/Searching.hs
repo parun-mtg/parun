@@ -8,6 +8,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -136,44 +137,63 @@ conceals person who =
 conceded :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 conceded person who =
   let slot = SlotName.MkSlotName (Text.pack "found")
-      shown _ _ shuffling number = Grammar.partial (const (Just (SearchDestination.Reveal, Map.empty))) (\d -> Monad.guard (d == (SearchDestination.Reveal, Map.empty))) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them"]))
+      -- What an opponent is to choose among is shown to them, said or not.
+      shown _ _ shuffling number = Grammar.partial (const (Just (SearchDestination.Reveal, Map.empty))) (\d -> Monad.guard (d == (SearchDestination.Reveal, Map.empty))) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them", Scope.rarely (Grammar.word "")]))
       picks (chooser, n) = ObjectRef.ChosenCardFromAmong (Pile.amongst slot (HowMany.Exactly (Quantity.Literal n)) (Filter.And [])) {ChosenCardFromAmong.chooser = chooser}
       laid (zone, status) = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot) of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
         e -> e
-      make ((e, pick), end) = case e of
-        Effect.Search x ->
-          [Effect.Search x {Search.slot = Just slot}] <> case end of
-            Just rest -> [Move.moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (picks pick), laid rest, Effect.Shuffle who]
-            Nothing -> [held (Move.moving Zone.Library Nothing (LibraryPlacement.RandomOrder LibraryPosition.Top) (picks pick)), Move.moving Zone.Battlefield Nothing LibraryPlacement.defaultValue (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot (Filter.Not (Filter.IsBound taken)))), Effect.Shuffle who]
+      make ((e, pick), rest) = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}, Move.moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (picks pick), laid rest, Effect.Shuffle who]
         _ -> [e]
-      -- A card found in the library that goes back there is the same one still.
-      taken = SlotName.MkSlotName (Text.pack "chosen")
-      held e = case e of
-        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just taken}
-        _ -> e
       match es = case es of
         [Effect.Search x, Effect.MoveToZone m, Effect.MoveToZone l, _]
           | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m,
             HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c,
-            whole <- ((Effect.Search x {Search.slot = Nothing}, (ChosenCardFromAmong.chooser c, n)), Monad.guard (MoveToZone.zone m == Zone.Graveyard) *> Just (MoveToZone.zone l, EntryRiders.tapped (MoveToZone.riders l))),
+            whole <- ((Effect.Search x {Search.slot = Nothing}, (ChosenCardFromAmong.chooser c, n)), (MoveToZone.zone l, EntryRiders.tapped (MoveToZone.riders l))),
             make whole == es ->
               Just whole
         _ -> Nothing
-      chooser_ =
-        Grammar.choice
-          [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
-            Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) Reference.targetPlayer
-          ]
-      picking = Grammar.both (Grammar.before ". " (Grammar.after chooser_ " chooses ")) (Grammar.after Number.several " of those cards")
+      picking = Grammar.both (Grammar.before ". " (Grammar.after Reference.anOpponent " chooses ")) (Grammar.after Number.several " of those cards")
       rests = Grammar.spelled [(Text.pack "into your hand. then shuffle", (Zone.Hand, TapState.Untapped)), (Text.pack "onto the battlefield tapped, then shuffle", (Zone.Battlefield, TapState.Tapped))]
-      ends =
-        Grammar.choice
-          [ Grammar.partial (Just . Just) id (Grammar.before ". put the chosen cards into your graveyard and the rest " rests),
-            Grammar.exactly ". shuffle the chosen cards into your library and put the rest onto the battlefield" Nothing
-          ]
    in Reference.forgetting . Grammar.partial (Just . make) match $
-        Grammar.both (Grammar.both (seeking person who shown) picking) ends
+        Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
+
+-- | "Search your library for up to four creature cards with different powers and
+-- reveal them. An opponent chooses two of those cards. Shuffle the chosen cards
+-- into your library and put the rest into your hand", or "chooses one. Put that
+-- card into your hand and the rest into your graveyard. Then shuffle" (CR
+-- 701.23a).
+relinquished :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
+relinquished person who =
+  let slot = SlotName.MkSlotName (Text.pack "found")
+      chosenSlot = SlotName.MkSlotName (Text.pack "chosen")
+      stays = (SearchDestination.Reveal, Map.empty)
+      shown _ _ shuffling number = Grammar.partial (const (Just stays)) (\d -> Monad.guard (d == stays)) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them"]))
+      picks (chooser, n) = ObjectRef.ChosenCardFromAmong (Pile.amongst slot (HowMany.Exactly (Quantity.Literal n)) (Filter.And [])) {ChosenCardFromAmong.chooser = chooser}
+      lay zone = Move.moving zone Nothing LibraryPlacement.defaultValue
+      held e = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just chosenSlot}
+        _ -> e
+      others = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = slot, EachCardFromAmong.filter = Filter.Not (Filter.IsBound chosenSlot)}
+      -- Where the rest go, or that the one chosen is all that is kept.
+      dealt pick rest = case rest of
+        Just zone -> [held (Move.moving Zone.Library Nothing (LibraryPlacement.RandomOrder LibraryPosition.Top) (picks pick)), lay zone others]
+        Nothing -> [lay Zone.Hand (picks pick), lay Zone.Graveyard (ObjectRef.InSlot slot)]
+      make (e, (pick, rest)) = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}] <> dealt pick rest <> [Effect.Shuffle who]
+        _ -> [e]
+      match es = case es of
+        [Effect.Search x, Effect.MoveToZone m, Effect.MoveToZone l, _]
+          | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m,
+            HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c ->
+              Foldable.find ((== es) . make) (fmap (\rest -> (Effect.Search x {Search.slot = Nothing}, ((ChosenCardFromAmong.chooser c, n), rest))) [Just (MoveToZone.zone l), Nothing])
+        _ -> Nothing
+      chooses = Grammar.before ". " (Grammar.after Reference.anOpponent " chooses ")
+      several = Grammar.both (Grammar.both chooses (Grammar.after Number.several " of those cards. shuffle the chosen cards into your library and put the rest ")) (Grammar.embed Just id (Grammar.spelled [(Text.pack "into your hand", Zone.Hand), (Text.pack "onto the battlefield", Zone.Battlefield)]))
+      one :: Grammar ((PlayerRef.PlayerRef, Integer), Maybe Zone.Zone)
+      one = Grammar.partial (\p -> Just ((p, 1), Nothing)) (\((p, n), rest) -> Monad.guard (n == 1 && Maybe.isNothing rest) *> Just p) (Grammar.after chooses "one. put that card into your hand and the rest into your graveyard. then shuffle")
+   in Grammar.mentioning " chooses " . Reference.forgetting . Grammar.partial (Just . make) match $ Grammar.both (seeking person who shown) (Grammar.choice [several, one])
 
 -- | "Search your library for a creature or land card and reveal it. Put it onto the
 -- battlefield tapped if it's a land card. Otherwise, put it into your hand. Then
@@ -385,6 +405,8 @@ differing =
       (Text.pack " with different names", (Set.singleton DifferentIn.Names, Nothing)),
       (Text.pack " that each have different names", (Set.singleton DifferentIn.Names, Nothing)),
       (Text.pack " that have different names", (Set.singleton DifferentIn.Names, Nothing)),
+      (Text.pack " with different powers", (Set.singleton DifferentIn.Powers, Nothing)),
+      (Text.pack " that don't share a mana value, power, toughness, or card type with each other", (Set.fromList [DifferentIn.ManaValues, DifferentIn.Powers, DifferentIn.Toughnesses, DifferentIn.CardTypes], Nothing)),
       (Text.pack " that share a land type", (Set.empty, Just Trait.LandType))
     ]
 
