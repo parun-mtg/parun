@@ -151,15 +151,15 @@
                 "type": "Colored",
                 "value": "Blue"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "CardType": "Land"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",
