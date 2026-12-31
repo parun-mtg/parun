@@ -270,11 +270,19 @@ statements mood =
          -- "It assigns no combat damage this turn and you put a cube counter on ~".
          Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.ahead "put " (Picking.picked Counters.counters)) else Grammar.choice []),
          -- "You return that card to the battlefield."
-         Scope.rarely (if mood == Mood.Stated then Grammar.before "you " (Grammar.choice (fmap (\verb -> Grammar.ahead verb (Grammar.only moved)) ["put ", "return "])) else Grammar.choice []),
+         if mood == Mood.Stated then Grammar.choice (fmap yours ["put ", "return "]) else Grammar.choice [],
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
          players mood
        ]
+
+-- | "You return that card to the battlefield", written only of a text that says so:
+-- for every text it would double the wordings of what is moved.
+yours :: String -> Grammar [Effect]
+yours verb =
+  let g = Grammar.before "you " (Grammar.ahead verb (Grammar.only moved))
+      said s = Foldable.any (Text.isInfixOf (Text.pack ("you " <> verb))) (Scope.wanted s)
+   in g {Grammar.render = \s es -> Monad.guard (said s) *> Grammar.render g s es}
 
 -- | What is moved.
 moved :: Grammar Effect
