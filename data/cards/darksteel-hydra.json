@@ -116,29 +116,25 @@
                       {
                         "type": "Conjure",
                         "value": {
+                          "also": [
+                            {
+                              "cards": {
+                                "type": "Reference",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Darksteel Plate"
+                                  }
+                                }
+                              }
+                            }
+                          ],
                           "cards": {
                             "type": "Reference",
                             "value": {
                               "filter": {
                                 "type": "HasName",
                                 "value": "Darksteel Ingot"
-                              }
-                            }
-                          },
-                          "destination": {
-                            "type": "Hand"
-                          }
-                        }
-                      },
-                      {
-                        "type": "Conjure",
-                        "value": {
-                          "cards": {
-                            "type": "Reference",
-                            "value": {
-                              "filter": {
-                                "type": "HasName",
-                                "value": "Darksteel Plate"
                               }
                             }
                           },

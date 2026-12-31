@@ -43,6 +43,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
@@ -115,12 +116,13 @@ conjuring who drafted ((n, (cards, selection)), to) =
         Conjure.drafted = drafted,
         Conjure.destination = to,
         Conjure.slot = Nothing,
-        Conjure.conjurer = who
+        Conjure.conjurer = who,
+        Conjure.also = []
       }
 
 conjured :: Effect -> Maybe (Conjured, ConjureDestination.ConjureDestination)
 conjured e = case e of
-  Effect.Conjure c -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
+  Effect.Conjure c | Foldable.null (Conjure.also c) -> Just ((Conjure.quantity c, (Conjure.cards c, Conjure.selection c)), Conjure.destination c)
   _ -> Nothing
 
 -- | "Conjure a card named Ornithopter into your hand", after which "it", "that
@@ -131,12 +133,16 @@ conjures verb who =
     Grammar.both (Grammar.choice [called, duplicates, picked, spellbound]) (destination who)
 
 -- | "Conjure a card named Darksteel Ingot and a card named Darksteel Plate into
--- your hand".
-conjuresBoth :: Grammar [Effect]
+-- your hand", as one action (CR 608.2f).
+conjuresBoth :: Grammar Effect
 conjuresBoth =
-  let make ((a, b), to) = fmap (\c -> conjuring Reference.you False (c, to)) [a, b]
-      match es = case Maybe.mapMaybe conjured es of
-        [(a, to), (b, _)] -> Monad.mfilter ((== es) . make) (Just ((a, b), to))
+  let make ((a, (n, (cards, _))), to) = case conjuring Reference.you False (a, to) of
+        Effect.Conjure c -> Effect.Conjure c {Conjure.also = [ConjurePart.MkConjurePart {ConjurePart.quantity = n, ConjurePart.cards = cards}]}
+        e -> e
+      match e = case e of
+        Effect.Conjure c | [part] <- Conjure.also c -> do
+          (a, to) <- conjured (Effect.Conjure c {Conjure.also = []})
+          Monad.mfilter ((== e) . make) (Just ((a, (ConjurePart.quantity part, (ConjurePart.cards part, Conjure.defaultSelection))), to))
         _ -> Nothing
    in Reference.forgetting . Grammar.embed make match . Grammar.before "conjure " $
         Grammar.both (Grammar.both called (Grammar.before " and " called)) (destination Reference.you)

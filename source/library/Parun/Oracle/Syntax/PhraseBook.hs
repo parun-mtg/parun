@@ -366,7 +366,7 @@ entries =
           plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing}
        in Told
             [ (clause [moving Zone.Hand sought Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just corrupted, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
+              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
             ],
     after [permanent] "that permanent's activated abilities can't be activated this turn" (Instructed [dormant]),
     after [permanent] "destroy that artifact if it's on the battlefield" $

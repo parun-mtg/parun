@@ -36,6 +36,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.Misplay as Misplay
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
@@ -72,10 +73,19 @@ entryFor seats asked answer =
           | answer == Concession.Concedes -> Just (at pid Move.Concede)
           | otherwise -> Nothing
         _
-          | Scenario.recorded prompt ->
-              let replied = Reply.encode (Reply.shapeOf prompt) (namer seats gs) answer
-               in Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (AskedOf.deciderOf prompt)) (Move.Answer (Answer.MkAnswer (Scenario.Prompt.kindOf prompt) replied False)))
+          | Scenario.recorded prompt -> Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (AskedOf.deciderOf prompt)) (Move.Answer (answerOf seats asked answer)))
           | otherwise -> Nothing
+
+-- | An answer to a prompt as a recording writes it.
+answerOf :: Map.Map PlayerId.PlayerId Label.Label -> Asked.Asked GameState.GameState r -> r -> Answer.Answer
+answerOf seats asked answer =
+  let prompt = Asked.prompt asked
+   in Answer.MkAnswer (Scenario.Prompt.kindOf prompt) (Reply.encode (Reply.shapeOf prompt) (namer seats (Asked.game asked)) answer) False
+
+-- | A game recorded up to a decision, the player's answer to it its last
+-- entry, saved for the one the search bot would have given (Scenario.misplay).
+disputed :: Answer.Answer -> Scenario.Type.Scenario -> Scenario.Type.Scenario
+disputed answer recorded = recorded {Scenario.Type.misplay = Just (Misplay.MkMisplay (Natural.minusSaturating (Natural.length (Scenario.Type.timeline recorded)) 1) answer)}
 
 -- | CR 104.3a: seat `pid` conceding while a prompt is pending, asked in `gs`
 -- at that depth (CR 730.1a), so leaving there: a Concede move at `pid`'s
@@ -128,5 +138,6 @@ scenario registry description settings picked turnOrder timeline =
         { Scenario.Type.description = description,
           Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render registry Nothing deck)) order) seats) starter chooser,
           Scenario.Type.timeline = timeline,
-          Scenario.Type.final = Seq.empty
+          Scenario.Type.final = Seq.empty,
+          Scenario.Type.misplay = Nothing
         }

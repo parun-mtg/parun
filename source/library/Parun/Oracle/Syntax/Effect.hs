@@ -351,7 +351,7 @@ commands mood =
     Grammar.only Mana.hued,
     KeywordAction.repeated,
     Conjuring.heists,
-    Conjuring.conjuresBoth,
+    Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider
   ]
 

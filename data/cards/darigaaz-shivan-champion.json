@@ -1,0 +1,338 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Darigaaz, Shivan Champion",
+      "oracleText": "Flying\nAt the beginning of your end step, conjure a random card from Darigaaz, Shivan Champion's spellbook into exile face down with three egg counters on it. It gains \"At the beginning of your upkeep, if this card is exiled, remove an egg counter from it. Then if it has no egg counters on it, put it onto the battlefield.\"",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 5
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Ending",
+                "value": "EndStep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Black Dragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Bone Dragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Demanding Dragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Immersturm Predator"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Leyline Tyrant"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Manaform Hellkite"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Moonveil Regent"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Red Dragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Shivan Dragon"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skarrgan Hellkite"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skyship Stalker"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Terror of the Peaks"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Thunderbreak Regent"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "ExileFaceDown"
+                          },
+                          "slot": "conjured"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Named",
+                            "value": "egg"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Triggered",
+                              "value": {
+                                "condition": {
+                                  "type": "StepBegins",
+                                  "value": {
+                                    "phase": {
+                                      "type": "Beginning",
+                                      "value": "Upkeep"
+                                    },
+                                    "scope": {
+                                      "type": "PlayersTurn",
+                                      "value": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      }
+                                    }
+                                  }
+                                },
+                                "functionsFrom": [
+                                  "Exile"
+                                ],
+                                "intervening": {
+                                  "type": "Compares",
+                                  "value": {
+                                    "comparison": "AtLeast",
+                                    "measured": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "IsSource"
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Exile"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "RemoveCounters",
+                                              "value": {
+                                                "kind": {
+                                                  "type": "Named",
+                                                  "value": "egg"
+                                                },
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                },
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "self"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "condition": {
+                                            "type": "Compares",
+                                            "value": {
+                                              "comparison": "Exactly",
+                                              "measured": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "IsSource"
+                                                      },
+                                                      {
+                                                        "type": "HasCounters",
+                                                        "value": {
+                                                          "kind": {
+                                                            "type": "Named",
+                                                            "value": "egg"
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Exile"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "threshold": {
+                                                "type": "Literal",
+                                                "value": 0
+                                              }
+                                            }
+                                          },
+                                          "effects": [
+                                            {
+                                              "type": "MoveToZone",
+                                              "value": {
+                                                "origin": "Exile",
+                                                "ref": {
+                                                  "type": "InSlot",
+                                                  "value": "self"
+                                                },
+                                                "zone": "Battlefield"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "conjured"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Dragon"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

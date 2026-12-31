@@ -352,7 +352,7 @@ spec dataRoot s registry = Spec.describe s "Restart" $ do
             then Except.throwE S.bob
             else pure (Scenario.quietAnswer (Asked.prompt prompted))
     -- Bob's discard is the timeline's third entry.
-    ended <- Except.runExceptT (Scenario.branch Except.catchE (Registry.hoist Trans.lift registry) 2 (const True) onward scenario)
+    ended <- Except.runExceptT (Scenario.branch (\_ _ -> pure ()) Except.catchE (Registry.hoist Trans.lift registry) 2 (const True) onward scenario)
     case ended of
       Right (Right gs) -> do
         Spec.assertEqWith s "Bob has left" (statusOf S.bob gs) conceded
