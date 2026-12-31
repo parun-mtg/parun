@@ -5580,7 +5580,7 @@ enlist =
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
-   in Mint.trigger (TriggerCondition.Crews CrewRole.Enlister) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Crews (CrewRole.Enlister (Filter.And []))) (Seq.singleton effect)
 
 -- CR 702.68a. The condition is AttackTrigger.Unblocked, which the glossary's
 -- "attacks and isn't blocked" entry sends to CR 509.1h: the bonus lands in the

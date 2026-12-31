@@ -29,6 +29,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
+import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
@@ -41,10 +42,14 @@ import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Natural as Natural
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
+import qualified Parun.Play.Record as Record
 import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
@@ -56,6 +61,7 @@ import qualified Parun.Scenario as Scenario.Runner
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BecameAttached as BecameAttached
@@ -87,6 +93,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
+import qualified Parun.Types.Misplay as Misplay
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
@@ -95,6 +102,7 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.Player as Player
@@ -138,7 +146,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
-    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
+    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False (ObjectId.MkObjectId 1)))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
@@ -206,7 +214,7 @@ spec s registry = Spec.describe s "Play" $ do
     -- Turn 1 begins at its first step (Turn.pregame), under its own heading.
     let opening = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
         (marks, _) = Log.unseen Wording.unnamed Map.empty opening
-        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False)]
+        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False (ObjectId.MkObjectId 1))]
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
     Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn
@@ -214,7 +222,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 104.3a a log read past where a player leaving takes the game back to tells what came instead" $ do
     let entry n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n)
-        drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False)
+        drew pid = GameEvent.Drew (Drew.MkDrew pid 1 False (ObjectId.MkObjectId 1))
         viewed logged = (PlayerView.viewFor (Viewpoint.Seat S.alice) S.threePlayerGame) {PlayerView.Type.begun = True, PlayerView.Type.witnessed = logged}
         kept = [entry 0 (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice)), entry 1 (drew S.alice)]
         (marks, _) = Log.unseen Wording.unnamed Map.empty (viewed (kept <> [entry 2 (drew S.bob), entry 3 (drew S.carol)]))
@@ -655,7 +663,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     let seed = Generator.key (S.seeded 7)
         deck = Deck.fromCards Map.empty
     (report, reported) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
     Spec.assertEqWith s "description" (Scenario.description recorded) (Text.pack "Played with the web client, seed " <> Key.toHex seed <> Text.pack ".")
     reports <- reported
     Spec.assertEqWith s "only the seat picked to choose is told, none choosing" (Foldable.length (pickedIn reports), Foldable.length reports) (1, 1)
@@ -672,7 +680,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             IORef.writeIORef shownRef (Just shown)
             Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
     (report, reported) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     reports <- reported
     shown <- IORef.readIORef shownRef
     case (pickedIn reports, shown) of
@@ -700,7 +708,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         goldfish = PlayOptions.none {PlayOptions.goldfish = Set.fromList [1, 2]}
         played exchange playing = do
           (report, reported) <- capturing
-          (outcome, _) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) playing Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+          (outcome, _) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) playing Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
           reports <- reported
           pure (fmap fst outcome, reports)
     askedRef <- IORef.newIORef []
@@ -734,7 +742,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             IORef.writeIORef askedRef (Just seat)
             Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (other seat)))
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     asked <- IORef.readIORef askedRef
     let timeline = Scenario.timeline recorded
         final = Seq.lookup (Seq.length timeline - 1) timeline
@@ -774,7 +782,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                     Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.bob))
               _ -> pure (Just (Right (RemoteSeatSpec.answer request)))
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
     left <- IORef.readIORef leftRef
     case outcome of
       Right (Result.Won (winner :| []), gs) -> do
@@ -812,7 +820,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                 Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap leaver))
               else pure (Just (Right (RemoteSeatSpec.answer request)))
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
     left <- IORef.readIORef leftRef
     asked <- fmap reverse (IORef.readIORef askedRef)
     (winner, final) <- case outcome of
@@ -845,12 +853,93 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     askedRef <- IORef.newIORef (0 :: Int)
     let exchange _ = Nothing <$ IORef.modifyIORef' askedRef (+ 1)
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
-    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known reference Nothing recorded 0 seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    branched <- Command.branch exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known reference Nothing recorded 0 seed
     asked <- IORef.readIORef askedRef
     Spec.assertEqWith s "the exchange asked" asked 0
     Spec.assertBool s (Either.isRight outcome) ("the game has a result: " <> show (fmap fst outcome))
     Spec.assertEqWith s "the game played on's result" (fmap fst branched) (fmap (Just . fst) outcome)
+
+  Spec.it s "a decision the bot gets wrong is saved with the game so far, both answers and its place, dealt or played on, and replays to it" $ do
+    matchup <- BotSpec.sevens s registry
+    let seed = Generator.key (S.seeded 7)
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
+        silent _ = pure Nothing
+    (report, _) <- capturing
+    -- Alice's `nth` priority, passed, which the bot would answer otherwise.
+    let saving nth savedRef underway =
+          pure
+            Observer.MkObserver
+              { Observer.before = \_ -> pure (),
+                Observer.after = \asked _ -> case Asked.prompt asked of
+                  Prompt.ChooseAction _ pid (other : _) | pid == S.alice -> Game.underneath $ do
+                    (count, held) <- IORef.readIORef savedRef
+                    soFar <- Command.soFar underway
+                    IORef.writeIORef savedRef (count + 1, if count == nth then Just (Record.disputed (Record.answerOf (Command.labelled underway) asked other) soFar) else held)
+                  _ -> pure ()
+              }
+        checked what savedRef = do
+          (_, held) <- IORef.readIORef savedRef
+          file <- maybe (Spec.assertFailure s (what <> ": saved")) pure held
+          read' <- either (Spec.assertFailure s . Text.unpack) pure (Common.parse (Command.rendered file) >>= Codec.decode Codec.Scenario.codec)
+          Spec.assertEqWith s (what <> ": read back") read' file
+          Misplay.MkMisplay at bot <- maybe (Spec.assertFailure s (what <> ": the decision")) pure (Scenario.misplay file)
+          Spec.assertEqWith s (what <> ": the player's answer is the last entry") (at + 1) (Natural.length (Scenario.timeline file))
+          Spec.assertEqWith s (what <> ": the bot's answer") (Answer.prompt bot, Answer.with bot) (Text.pack "ChooseAction", R.Number 0)
+          (_, stopped) <- Scenario.Runner.replay registry Scenario.Runner.unkept (Just at) file
+          case stopped of
+            Right (Stop.MkBefore taken _ asked) -> case Asked.prompt asked of
+              Prompt.ChooseAction _ pid _ -> Spec.assertEqWith s (what <> ": the replay stops at Alice's priority") (taken, pid) (at, S.alice)
+              _ -> Spec.assertBool s False (what <> ": the replay stops at another prompt")
+            Right (Stop.MkEnded _) -> Spec.assertBool s False (what <> ": the replay ended")
+            Left failure -> Spec.assertBool s False (what <> ": " <> Text.unpack (Scenario.Runner.render failure))
+          (_, whole) <- Scenario.Runner.replay registry Scenario.Runner.unkept Nothing file
+          Spec.assertBool s (Either.isRight whole) (what <> ": the player's answer replays")
+    dealtRef <- IORef.newIORef (0 :: Int, Nothing)
+    (_, recorded) <- Command.game report (Text.pack "the web client") silent (pure Nothing) (const (pure ())) (saving 1 dealtRef) (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    checked "dealt" dealtRef
+    reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
+    playedOnRef <- IORef.newIORef (0 :: Int, Nothing)
+    _ <- Command.branch silent (pure Nothing) (const (pure ())) (saving 0 playedOnRef) (pure ()) (pure options) Sample.known reference Nothing recorded 9 seed
+    checked "played on" playedOnRef
+
+  Spec.it s "CR 104.3a / 800.4 a seat leaving a game of three played on from a position, as another discards, is in the game so far, which replays past it" $ do
+    matchup <- BotSpec.bears s registry
+    reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
+    let seed = Generator.key (S.seeded 7)
+        decks = fmap snd matchup <> pure (snd (NonEmpty.head matchup))
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1}
+    (report, _) <- capturing
+    (_, dealt) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    leftRef <- IORef.newIORef False
+    soFarRef <- IORef.newIORef Nothing
+    let exchange request = do
+          left <- IORef.readIORef leftRef
+          soFar <- IORef.readIORef soFarRef
+          let question = Request.question request
+          case soFar of
+            Just _ -> pure Nothing
+            Nothing
+              | not left && Question.seat question == S.bob && Question.kind question == Text.pack "ChooseDiscard" -> do
+                  IORef.writeIORef leftRef True
+                  Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.carol))
+              | otherwise -> pure (Just (Right (RemoteSeatSpec.answer request)))
+        -- The game so far as the next turn's first priority is answered.
+        watching underway =
+          pure
+            Observer.MkObserver
+              { Observer.before = \_ -> pure (),
+                Observer.after = \asked _ -> case Asked.prompt asked of
+                  Prompt.ChooseAction {} -> Game.underneath $ do
+                    left <- IORef.readIORef leftRef
+                    Monad.when left (Command.soFar underway >>= IORef.writeIORef soFarRef . Just)
+                  _ -> pure ()
+              }
+    _ <- Command.branch exchange (pure Nothing) (const (pure ())) watching (pure ()) (pure options) Sample.known reference Nothing dealt 1000 seed
+    file <- IORef.readIORef soFarRef >>= maybe (Spec.assertFailure s "played on past the seat leaving") pure
+    Spec.assertEqWith s "it holds the one concession" (Foldable.length (Seq.filter ((== Entry.Do Move.Concede) . Timed.entry) (Scenario.timeline file))) 1
+    (_, replayed) <- Scenario.Runner.replay registry Scenario.Runner.unkept Nothing file
+    Spec.assertBool s (Either.isRight replayed) ("it replays: " <> either (Text.unpack . Scenario.Runner.render) (const "") replayed)
 
   Spec.it s "CR 104.3a a concession while a game played on from a position is pending ends it there" $ do
     matchup <- BotSpec.bears s registry
@@ -858,10 +947,10 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     let seed = Generator.key (S.seeded 7)
         options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     (report, _) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) (const []) (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a
         exchange request = Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
-    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none {PlayOptions.goldfish = Set.singleton 1}) Sample.known reference Nothing recorded 0 seed
+    branched <- Command.branch exchange (pure Nothing) (const (pure ())) (const []) (pure ()) (pure PlayOptions.none {PlayOptions.goldfish = Set.singleton 1}) Sample.known reference Nothing recorded 0 seed
     Spec.assertEqWith s "the game stops" (fmap fst branched) (Left (Text.pack "conceded"))
 
   Spec.it s "a bot's decision clock runs out once its think limit has passed, and never at 0" $ do

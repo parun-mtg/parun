@@ -10,6 +10,7 @@ module Parun.DepartureSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -30,13 +31,16 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EntryLink as EntryLink
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -44,6 +48,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Links as Links
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Moved as Moved
@@ -61,6 +66,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
@@ -512,6 +518,26 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         landing holder = fmap (Object.zone . snd) (soleObjectOf island (S.runPure S.identityAnswer (boardWith holder) (Departure.leaveGame Departure.Type.Conceded S.alice)))
     Spec.assertEqWith s "bob, in alice's range as the turn began, diverts the Island to carol's graveyard" (landing S.bob) (Just Zone.Graveyard)
     Spec.assertEqWith s "carol, two seats from alice, does not reach it, so it is exiled" (landing S.carol) (Just Zone.Exile)
+
+  -- CR 104.2b: Princess Twilight Sparkle's five friends are left out of the pool
+  -- (docs/sets.md), so Grizzly Bears named for them stand in, and no scenario
+  -- can name them.
+  Spec.it s "CR 104.2b with all five friends Princess Twilight Sparkle wins the game for everyone, and with four for nobody" $ do
+    twilight <- S.cardOf s registry "Princess Twilight Sparkle"
+    bears <- S.cardOf s registry "Grizzly Bears"
+    let friends = ["Applejack", "Fluttershy", "Pinkie Pie", "Rainbow Dash", "Rarity"]
+        named friend = bears {Card.faces = fmap (\face -> face {Face.name = CardName.MkCardName (Text.pack friend)}) (Card.faces bears)}
+        stable = S.fixtureRegistry (twilight : fmap named friends)
+        wubrg = fmap ManaType.Colored [minBound ..]
+        resultWith present =
+          let mine = (S.battlefield S.alice (S.permanent "Princess Twilight Sparkle" : fmap S.permanent present)) {Seat.manaPool = wubrg}
+              seats = mine :| [S.playerSetup S.bob, S.playerSetup S.carol]
+              activation = S.on S.precombatMain S.alice (S.activateAction (S.namedRef "Princess Twilight Sparkle" 1) Choices.none)
+           in fmap GameState.result (S.play s stable (S.board seats S.alice S.precombatMain) (S.turn 1 [activation]) S.priorityGame)
+    five <- resultWith friends
+    Spec.assertEqWith s "all three players win" five (Just (Result.Won (S.alice :| [S.bob, S.carol])))
+    four <- resultWith (drop 1 friends)
+    Spec.assertEqWith s "without Applejack nobody does" four Nothing
 
   -- CR 603.9 on Elbrus, the Binding Blade's back face, written onto Object.face
   -- directly, as a scenario's `face` placement does, so the case is about the trigger

@@ -82,6 +82,7 @@ data Subtype
   | Dakkon
   | Daretti
   | Davriel
+  | Deb
   | Dellian
   | Dihada
   | Domri
@@ -166,6 +167,7 @@ data Subtype
     Advisor
   | Aenar
   | Aetherborn
+  | Alicorn
   | Alien
   | Ally
   | Andorian
@@ -220,6 +222,7 @@ data Subtype
   | Carrier
   | Cat
   | Centaur
+  | Chicken
   | Child
   | Chimera
   | Citizen
@@ -236,6 +239,7 @@ data Subtype
   | Ctan
   | Custodes
   | Cyberman
+  | Cyborg
   | Cyclops
   | Dalek
   | Dauthi
@@ -418,6 +422,7 @@ data Subtype
   | Pirate
   | Plant
   | Platypus
+  | Pony
   | Porcupine
   | Possum
   | Praetor
@@ -728,6 +733,7 @@ subtypeWord subtype = case subtype of
   Dakkon -> Text.pack "Dakkon"
   Daretti -> Text.pack "Daretti"
   Davriel -> Text.pack "Davriel"
+  Deb -> Text.pack "Deb"
   Dellian -> Text.pack "Dellian"
   Dihada -> Text.pack "Dihada"
   Domri -> Text.pack "Domri"
@@ -928,6 +934,7 @@ creatureTypeWord subtype = case subtype of
   Advisor -> Just (Text.pack "Advisor")
   Aenar -> Just (Text.pack "Aenar")
   Aetherborn -> Just (Text.pack "Aetherborn")
+  Alicorn -> Just (Text.pack "Alicorn")
   Alien -> Just (Text.pack "Alien")
   Ally -> Just (Text.pack "Ally")
   Andorian -> Just (Text.pack "Andorian")
@@ -982,6 +989,7 @@ creatureTypeWord subtype = case subtype of
   Carrier -> Just (Text.pack "Carrier")
   Cat -> Just (Text.pack "Cat")
   Centaur -> Just (Text.pack "Centaur")
+  Chicken -> Just (Text.pack "Chicken")
   Child -> Just (Text.pack "Child")
   Chimera -> Just (Text.pack "Chimera")
   Citizen -> Just (Text.pack "Citizen")
@@ -998,6 +1006,7 @@ creatureTypeWord subtype = case subtype of
   Ctan -> Just (Text.pack "C'tan")
   Custodes -> Just (Text.pack "Custodes")
   Cyberman -> Just (Text.pack "Cyberman")
+  Cyborg -> Just (Text.pack "Cyborg")
   Cyclops -> Just (Text.pack "Cyclops")
   Dalek -> Just (Text.pack "Dalek")
   Dauthi -> Just (Text.pack "Dauthi")
@@ -1180,6 +1189,7 @@ creatureTypeWord subtype = case subtype of
   Pirate -> Just (Text.pack "Pirate")
   Plant -> Just (Text.pack "Plant")
   Platypus -> Just (Text.pack "Platypus")
+  Pony -> Just (Text.pack "Pony")
   Porcupine -> Just (Text.pack "Porcupine")
   Possum -> Just (Text.pack "Possum")
   Praetor -> Just (Text.pack "Praetor")

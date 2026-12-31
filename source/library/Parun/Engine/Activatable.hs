@@ -52,6 +52,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -93,9 +94,8 @@ sicknessOkGiven grants pcs pid srcId ability =
   Cost.sicknessOkGiven grants pcs pid srcId (ActivatedAbility.cost ability)
 
 -- The abilities to consider activating, by the zone the object is in
--- (abilitiesForGiven's arms). None from a library: flashback and its like are
--- casting permissions (CR 702.34a), so they reach Parun.Engine.Cast, and no
--- cost in the vocabulary is payable from there.
+-- (abilitiesForGiven's arms). Flashback and its like are casting permissions
+-- (CR 702.34a), so they reach Parun.Engine.Cast.
 --
 -- This gates activation and not existence (CR 702.29b, 702.77b): an effect
 -- depending on objects having activated abilities reads
@@ -170,6 +170,9 @@ abilitiesForGiven pcs offBoard oid gs =
         -- pump Lightning Storm"). An ability on the stack has no card, so
         -- zoneAbilitiesOf offers it none.
         Just Zone.Stack -> zoneAbilitiesOf offProjected Zone.Stack oid gs
+        -- CR 113.6b: only a row stating the library functions here (1996 World
+        -- Champion).
+        Just Zone.Library -> zoneAbilitiesOf offProjected Zone.Library oid gs
         _ -> []
 
 -- CR 113.6j, 113.6m, 702.178b: the AUTHORED abilities a card outside the
@@ -227,6 +230,7 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
     Zone.Command -> Just (Plane.commandControllerOf oid obj gs)
     -- CR 108.4a: an exiled card has no controller, so its owner.
     Zone.Exile -> Just (Object.owner obj)
+    Zone.Library -> Just (Object.owner obj)
     -- CR 112.2 through CR 108.4: a spell's controller.
     Zone.Stack -> Projection.controllerOfGiven grants oid gs
     _ -> Nothing
@@ -243,9 +247,10 @@ mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcI
 
 -- The objects whose activated abilities `pid` may be offered: what this player
 -- controls, plus their own hand, graveyard, command zone and exiled cards (CR
--- 400.3, 108.4a, 902.6, 114.2), plus a permanent someone else controls whose
--- ability says this player may activate it (CR 602.1b), plus a spell on the
--- stack, whoever controls it, with an ability functioning there that this
+-- 400.3, 108.4a, 902.6, 114.2) and a card in their library printed with an
+-- ability functioning there (CR 113.6b), plus a permanent someone else controls
+-- whose ability says this player may activate it (CR 602.1b), plus a spell on
+-- the stack, whoever controls it, with an ability functioning there that this
 -- player may activate (CR 113.6b; Lightning Storm).
 --
 -- Unprinted: "any player may activate" on a card in a hand, graveyard, command
@@ -264,7 +269,11 @@ activationSourcesGiven grants pcs pid gs =
       openToThem oid ability = ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You && mayActivateGiven grants pid oid ability gs
       others = filter (\oid -> not (Set.member oid mine) && Foldable.any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
       spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
-   in own <> others <> Game.activationZoneMembers pid gs <> spells
+      -- Read off the printed face, so no library is projected card by card.
+      statesLibrary oid = case Game.faceOf oid gs of
+        Nothing -> False
+        Just face -> Foldable.any (AbilityZone.functionsIn Zone.Battlefield (Face.delayedAbilities face) Zone.Library) (Face.activatedAbilities face)
+   in own <> others <> Game.activationZoneMembers pid gs <> filter statesLibrary (Game.zoneMembers Zone.Library pid gs) <> spells
 
 -- CR 606.3, 306.5d: a loyalty ability's window and once-per-turn limit.
 -- Vacuously true for every other ability.

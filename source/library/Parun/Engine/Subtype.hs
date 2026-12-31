@@ -84,23 +84,28 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest card, in no CR 205.3 list: Armored
--- (Bolshack Dragon), Athlete (Jeskai Baller), Brainiac (Painiac), Clamfolk
--- (Clam-I-Am), Cow (Dairy Cow), Die (Pippa, Duchess of Dice's token), Elves
--- (Elvish Impersonators), Fan (The Sphere's token), Gunk (Fludge, Gunk
--- Guardian's card), Luxior (Luxior, Ignited), Naga (Hish of the Snake Cult's
--- text), Note (Saheeli, Poet's Muse's token), Pigeon (New Coopenna), Shrimp
--- (Auspicious Aquarium's list), You (Liliana's Undead Minion) and planar types
--- (Mojave Desert). An object printed with one keeps it, but no enumeration of a
--- family reaches it.
+-- | Printed on an un-card or a playtest card, in no CR 205.3 list: Alicorn and
+-- Pony (Princess Twilight Sparkle), Armored (Bolshack Dragon), Athlete (Jeskai
+-- Baller), Brainiac (Painiac), Chicken (Robot Chicken), Clamfolk (Clam-I-Am),
+-- Cow (Dairy Cow), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess
+-- of Dice's token), Elves (Elvish Impersonators), Fan (The Sphere's token), Gunk
+-- (Fludge, Gunk Guardian's card), Luxior (Luxior, Ignited), Naga (Hish of the
+-- Snake Cult's text), Note (Saheeli, Poet's Muse's token), Pigeon (New
+-- Coopenna), Shrimp (Auspicious Aquarium's list), You (Liliana's Undead Minion)
+-- and planar types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
-    [ Subtype.Armored,
+    [ Subtype.Alicorn,
+      Subtype.Armored,
       Subtype.Athlete,
       Subtype.Brainiac,
+      Subtype.Chicken,
       Subtype.Clamfolk,
       Subtype.Cow,
+      Subtype.Cyborg,
+      Subtype.Deb,
       Subtype.Die,
       Subtype.Elves,
       Subtype.Fan,
@@ -109,6 +114,7 @@ printedOnly =
       Subtype.Naga,
       Subtype.Note,
       Subtype.Pigeon,
+      Subtype.Pony,
       Subtype.Shrimp,
       Subtype.You,
       Subtype.Amsterdam,
@@ -252,6 +258,7 @@ correlatedCardTypes subtype
       Subtype.Dakkon -> Set.singleton CardType.Planeswalker
       Subtype.Daretti -> Set.singleton CardType.Planeswalker
       Subtype.Davriel -> Set.singleton CardType.Planeswalker
+      Subtype.Deb -> Set.singleton CardType.Planeswalker
       Subtype.Dellian -> Set.singleton CardType.Planeswalker
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker

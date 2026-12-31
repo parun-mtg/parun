@@ -202,6 +202,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjurePart as ConjurePart
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 import qualified Parun.Types.ControlSpan as ControlSpan
@@ -252,6 +253,8 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.CreatePart as CreatePart
+import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamagePart as DamagePart
@@ -1068,7 +1071,7 @@ playerRefPositions =
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False []), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
-        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj")), [plantedPlayer "cj"]),
+        ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") []), [plantedPlayer "cj"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
         ("skip-phase", Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = plantedPlayer "sn", SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = SkipPhase.defaultCount}, [plantedPlayer "sn"]),
         ("gain-player-counters", Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters (plantedPlayer "gp") PlayerCounterKind.Rad one []), [plantedPlayer "gp"]),
@@ -4544,7 +4547,12 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.BecomesTapState watched -> actingFilters (BecomesTapState.actor watched) <> foldMap (frame Unframed . conditionFilters) (BecomesTapState.while watched)
         -- Skull Skaab's two, both card text.
         TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> actingFilters exploiter <> unframed [exploited]
-        TriggerCondition.Crews _ -> []
+        -- Tiana, Angelic Mechanic's crewer and Goblin Morale Sergeant's enlisted
+        -- creature, card text like Exploits' two.
+        TriggerCondition.Crews role -> case role of
+          CrewRole.Vehicle _ -> []
+          CrewRole.Crewer t -> actingFilters (CrewerTrigger.crewer t)
+          CrewRole.Enlister enlisted -> unframed [enlisted]
         -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
         -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
         -- below; the attachment link carries none.
@@ -4659,7 +4667,7 @@ triggerConditionFilters triggerCondition =
           DiscardSubject.Self -> []
           DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
         TriggerCondition.Mills t -> unframed [MillTrigger.filter t]
-        TriggerCondition.PlayerDrawsNthCard t -> foldMap (frame Unframed . conditionFilters) (PlayerDrawsNthCard.playerWho t)
+        TriggerCondition.PlayerDrawsNthCard t -> foldMap (frame Unframed . conditionFilters) (PlayerDrawsNthCard.playerWho t) <> unframed (Maybe.maybeToList (PlayerDrawsNthCard.card t))
         -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
         TriggerCondition.PlayerBecomesMonarch _ -> []
         -- CR 603.7's slot-named subject holds a SlotName, which is no Filter -- what
@@ -6012,7 +6020,7 @@ effectFilters effect = case effect of
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
-  Effect.Conjure (Conjure.MkConjure quantity cards _ _ _ _ _) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)
+  Effect.Conjure x -> foldMap (\(ConjurePart.MkConjurePart quantity cards) -> frame Unframed (quantityFilters quantity <> conjureReferenceFilters cards) <> foldMap (overFaces cardFilters) (ConjureCards.written cards) <> frame SourceHostFramed (conjureCardsRefFilters cards)) (Conjure.parts x)
   -- An EachMatching ref's Filter is card text like RequireBlock's below, and the
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
@@ -6976,7 +6984,7 @@ createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (one
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You))
+conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (NonEmpty.singleton (oneFaced face))) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You) [])
 
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
@@ -7083,7 +7091,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (anySurveyedOrMinted (cardOffends . surveyedFace) . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
         conjuredReading declared = (vanillaFace "Conjured" instantLine) {Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot slot))] declared}
-    Spec.assertEqWith s "no dangling or unused slots" (fmap (S.nameOf . Printing.card) offenders) []
+    -- CR 400.3: Nice's card goes to its owner's hand, whoever the target is.
+    Spec.assertEqWith s "no dangling or unused slots but Nice's target" (fmap (S.nameOf . Printing.card) offenders) [CardName.MkCardName (Text.pack "Naughty//Nice")]
     -- The rejecting direction through the descent, which the corpus never
     -- exercises: the pair differs in the conjured spell declaring its slot.
     Spec.assertBool s (sweeps (mintingSpell conjureCard (conjuredReading []))) "a conjured spell reading a slot it never declares is caught"

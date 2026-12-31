@@ -3339,6 +3339,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Magus of the Scroll", 1), -- its damage clause's gate
         ("Cursed Scroll", 1), -- its damage clause's gate
         ("Mindblaze", 1), -- its damage clause's gate
+        ("Mise", 1), -- its draw clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
@@ -3475,6 +3476,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
         ("Quash", 1), -- its search's filter, against its countered target
+        ("Teferi's Contingency", 3), -- its perpetual change's objects, a graveyard and two hand and library sweeps, against its countered target
         ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Assembly Hall", 1), -- its search's filter, against its revealed card
@@ -4184,7 +4186,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let conjuring amount =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You))))
+                Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount Nothing)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You) [])))
             }
     Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (conjuring Nothing))) (0, 1)
     Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (conjuring (Just (Quantity.Type.Literal 4))))) (1, 0)

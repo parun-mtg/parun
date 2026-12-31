@@ -14,7 +14,20 @@ otherwise. Every other card of these sets is in the pool.
 | --- | --- |
 | Unlimited (2ED) | Chaos Orb, a dexterity card (#250) |
 | Legends (LEG) | Falling Star, a dexterity card |
-| Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
+| Secret Lair Drop (SLD), no list | Art: Fluttershy, Pinkie Pie |
+| Secret Lair Drop (SLD), no list | Reading what a player owns: Applejack (a toy) |
+| Secret Lair Drop (SLD), no list | Reading what no card data holds: the sticker sheet, whose stickers are published nowhere |
+| Secret Lair Drop (SLD), no list | Blacker Lotus (#16376) and, until its issue lands, Rainbow Dash (#16646) |
+| Happy Holidays (HHO), no list | Reading what a player says, does or is: Bog Humbugs; Cheer; Eggnogger's 'Stache; Feldon's Candy Cane; Last-Minute Chopping; Seasonal Sequels; Thopter Pie Network; Yule Ooze |
+| Happy Holidays (HHO), no list | Dexterity: Goblin Sleigh Ride |
+| Happy Holidays (HHO), no list | Reading what no card data holds: Topdeck the Halls (decorated cards) |
+| Happy Holidays (HHO), no list | Until their issue lands: Stocking Tiger (#16504); Chaos Wrap, Decorated Knight, Evil Presents, Heroes of Bloomburrow, Mishra's Toy Workshop, Some Disassembly Required (#16646) |
+| Celebration Cards (PCEL), no list | Reading what a player does or is, or people outside the game: Fraternal Exaltation, Phoenix Heart, Proposal, Splendid Genesis |
+| Promos (PAL04, H17, PTG, PUNH), no list | Reading what a player says, does, owns or is: Ashnod's Coupon; Goblin Mime; Granny's Payback; Grimlock, Dinobot Leader; Rarity |
+| Promos (PAL04, H17, PTG, PUNH), no list | Art: Nightmare Moon // Princess Luna |
+| Promos (PAL04, H17, PTG, PUNH), no list | Dexterity: Nerf War |
+| Promos (PAL04, H17, PTG, PUNH), no list | People outside the game: Ass Whuppin' |
+| Promos (PAL04, H17, P30M, PUST), no list | Until their issue lands: Booster Tutor (#16504); Circle of Protection: Art (#16625); Sword of Dungeons & Dragons (#16628); Richard Garfield, Ph.D. (#16507); Earl of Squirrel (#16646) |
 | Mystery Booster 2 (MB2), no list | Reading what no card data holds: Abbot of the Sacred Meeple (another game's board and sheep) |
 | Mystery Booster 2 (MB2), no list | Its other playtest cards still missing: A to L (#16673), M to Z (#16378) |
 | Unsanctioned (UND), no list | Reading what a player says, does or is: Avatar of Me; Bronze Calendar; Carnivorous Death-Parrot; Cheatyface; Common Courtesy; Emcee; Entirely Normal Armchair; Flavor Judge; Frankie Peanuts; Goblin S.W.A.T. Team; Hoisted Hireling; Infernal Spawn of Evil; Infernal Spawn of Infernal Spawn of Evil; Infernius Spawnington III, Esq.; Knight of the Hokey Pokey; Magic Word; Rings a Bell; Skull Saucer |

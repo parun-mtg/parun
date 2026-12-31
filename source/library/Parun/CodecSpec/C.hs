@@ -101,6 +101,7 @@ import qualified Parun.Codec.ComputedLifeSpec
 import qualified Parun.Codec.ConditionSpec
 import qualified Parun.Codec.ConjureCardsSpec
 import qualified Parun.Codec.ConjureDestinationSpec
+import qualified Parun.Codec.ConjurePartSpec
 import qualified Parun.Codec.ConjureSpec
 import qualified Parun.Codec.ControlChangedSpec
 import qualified Parun.Codec.ControlDirectionSpec
@@ -184,6 +185,7 @@ import qualified Parun.Codec.CreatePartSpec
 import qualified Parun.Codec.CreateSpec
 import qualified Parun.Codec.CrewRoleSpec
 import qualified Parun.Codec.CrewSpec
+import qualified Parun.Codec.CrewerTriggerSpec
 import qualified Parun.Codec.CrewingSpec
 import qualified Parun.Codec.CrownSpec
 import qualified Parun.Codec.CrownedSpec
@@ -274,6 +276,7 @@ spec s = do
   Parun.Codec.ConjureCardsSpec.spec s
   Parun.Codec.ConjureDestinationSpec.spec s
   Parun.Codec.CardSelectionSpec.spec s
+  Parun.Codec.ConjurePartSpec.spec s
   Parun.Codec.ConjureSpec.spec s
   Parun.Codec.ControlChangedSpec.spec s
   Parun.Codec.ControlDirectionSpec.spec s
@@ -353,6 +356,7 @@ spec s = do
   Parun.Codec.CreatePartSpec.spec s
   Parun.Codec.CreateSpec.spec s
   Parun.Codec.CrewRoleSpec.spec s
+  Parun.Codec.CrewerTriggerSpec.spec s
   Parun.Codec.CoinFlipTriggerSpec.spec s
   Parun.Codec.CrewingSpec.spec s
   Parun.Codec.CyclingSpec.spec s
