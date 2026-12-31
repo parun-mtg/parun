@@ -281,6 +281,7 @@ commands mood =
     Counters.kindred,
     Lending.lending,
     Grammar.only Control.exchanged,
+    Control.restored,
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
     Grammar.only Library.returned,
@@ -296,6 +297,7 @@ commands mood =
     Mana.mana,
     Grammar.only Mana.hued,
     KeywordAction.repeated,
+    Conjuring.heists,
     Prevention.prevention rider
   ]
 

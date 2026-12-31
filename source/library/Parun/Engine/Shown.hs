@@ -21,9 +21,8 @@ import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.Zone as Zone
 
--- | CR 401.5 / 400.2 / 406.3 / 708.5: does a player effect show this player a
--- hand, a top card, a face-down creature or a card exiled with its source? With
--- no player, does one show it to everyone?
+-- | CR 401.5 / 400.2 / 406.3 / 708.5: does a player effect show this player the
+-- object? With no player, does one show it to everyone?
 shownTo :: [PlayerEffect.PrintedRow] -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 shownTo printed viewer oid gs =
   let holder = if Game.zoneOf oid gs == Just Zone.Battlefield then View.controllerOf oid gs else fmap Object.owner (Game.lookupObject oid gs)
@@ -33,8 +32,7 @@ shownTo printed viewer oid gs =
         Audience.Controller -> Foldable.any (\seat -> RowSource.controller row == Just seat) viewer
    in Foldable.any reaches (grantsShowing printed oid gs)
 
--- | CR 701.20a / 400.2: is this object revealed by a player effect, one showing
--- it to every player (Telepathy, Future Sight)? A grant showing it to fewer is a
+-- | CR 701.20a / 400.2. A grant showing the object to fewer than every player is a
 -- look, whoever they are:
 -- docs/decisions/whether-a-card-discarded-from-a-revealed-hand-is-revealed.md.
 revealedByGrant :: [PlayerEffect.PrintedRow] -> ObjectId.ObjectId -> GameState.GameState -> Bool

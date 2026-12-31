@@ -4,11 +4,7 @@
 -- foretell from a hand FACE DOWN, and the stamp that makes the exiled card a
 -- FORETOLD one, which CR 702.143d's Effect opcode also writes. The later cast
 -- is permitted by Parun.Engine.Cast.permitsCastFromExile and priced by
--- Parun.Engine.Cost.costsFor, off that stamp. Parun.Engine.Plot is the same
--- module for CR 702.170.
---
--- Keyword.Foretell is rulebook (CR 702). This module never asks which CARD is
--- being foretold.
+-- Parun.Engine.Cost.costsFor, off that stamp.
 module Parun.Engine.Foretell where
 
 import qualified Control.Monad as Monad
@@ -46,8 +42,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 116.2h: what the special action costs. The rule fixes this amount for
--- every printing; the keyword's own payload is the later CAST's cost
+-- CR 116.2h, a fixed amount; the keyword's own payload is the later CAST's cost
 -- (Parun.Engine.Keyword.foretellCosts).
 actionCost :: Cost.Type.Cost Keyword.Type.Keyword
 actionCost =
@@ -56,40 +51,32 @@ actionCost =
       Cost.Type.components = []
     }
 
--- Does this object have foretell at all, and with what CAST costs? Empty for a
--- hand member with no card behind it.
+-- The CAST costs of this object's foretell, empty where it has none.
 --
 -- Read through the projection (CR 613.1f), since an effect may grant the
--- ability in the hand (Dream Devourer).
--- data/scenarios/special-action/cr-613-1f-a-card-in-its-controller-s-hand-*.json
--- proves it.
+-- ability in the hand
+-- (data/scenarios/special-action/cr-613-1f-a-card-in-its-controller-s-hand-may-be-foretold-and-one-in-an-opponent-s-may-not.json).
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
--- the card afresh (#9709).
+-- the card afresh.
 foretellCostsOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [KeywordCost.KeywordCost Keyword.Type.Keyword]
 foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
   Nothing -> []
   Just _ -> Keyword.foretellCosts (Map.keysSet (PC.keywords (Projection.projectEachGiven offBoard oid gs)))
 
--- CR 702.143a / 116.2h: may this player foretell this card right now? Three
--- conjuncts:
+-- CR 702.143a / 116.2h: may this player foretell this card right now?
 --
--- - the card is in THIS PLAYER'S HAND with foretell on it.
--- - it is THIS PLAYER'S OWN TURN, or any player's under a grant (Cosmos
---   Charger). Deliberately NOT Parun.Engine.Turn.sorcerySpeedWindow: the rule
---   asks for neither a main phase nor an empty stack.
---   data/scenarios/special-action/cr-116-2h-foretell-is-offered-*.json proves
---   the difference.
--- - the {2}, as an effect changes it, is payable. It is paid FOR the card
---   (PaymentSubject.Foretelling), which Karfell Harbinger's "only to foretell a
---   card" asks about.
+-- On THIS PLAYER'S OWN TURN, or any player's under a grant. Deliberately NOT
+-- Parun.Engine.Turn.sorcerySpeedWindow: the rule asks for neither a main phase
+-- nor an empty stack
+-- (data/scenarios/special-action/cr-116-2h-foretell-is-offered-only-for-a-card-with-foretell-on-its-owner-s-turn.json).
 --
--- The payability check is Cost.canPay and NOT Cost.total's CR 601.2f
--- adjustments, a special action being neither a cast nor an activation (#90).
--- What an effect changes about foretelling (CR 118.7) is asked instead,
--- `foretellCost`'s adjustments, any total they reach sufficing.
--- data/scenarios/cosmos-charger-foretells-on-an-opponents-turn-for-one-less
--- proves both grants.
+-- The {2} is paid FOR the card (PaymentSubject.Foretelling), which a mana
+-- restriction can ask about. The payability check is Cost.canPay and NOT
+-- Cost.total's CR 601.2f adjustments, a special action being neither a cast nor
+-- an activation. What an effect changes about foretelling (CR 118.7) is
+-- asked instead, `foretellCost`'s adjustments, any total they reach sufficing
+-- (data/scenarios/cosmos-charger-foretells-on-an-opponents-turn-for-one-less.json).
 --
 -- The PRIORITY clause has no conjunct: legalActions is asked only of the
 -- priority holder.
@@ -104,23 +91,17 @@ canForetell offBoard pid oid gs =
              Nothing -> payableWith Nothing
              Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
--- CR 118.7 / 116.2h: what an effect changes about foretelling this card (Cosmos
--- Charger's "Foretelling cards from your hand costs {1} less"), gathered over
--- the rows whose subject is CostSubject.SpecialActions Foretell, and the cost
--- with their added components -- Plot.plotCost's shape, asked of the card in
--- hand before the exile.
+-- CR 118.7 / 116.2h: what an effect changes about foretelling this card, and the
+-- cost with the adjustments' added components.
 foretellCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 foretellCost pid oid gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Foretell pid oid gs
    in (adjustments, Cost.plusComponents adjustments actionCost)
 
--- Every card this player may foretell right now -- what Action.Foretell is built
--- from, and the shape Plot.plottable has.
 foretellable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 foretellable offBoard pid gs = filter (\oid -> canForetell offBoard pid oid gs) (Game.zoneMembers Zone.Hand pid gs)
 
--- CR 702.143a: pay {2} and exile the card from hand face down, leaving it a
--- foretold card. REJECT-NOT-REPAIR, and the payment first: a payment that fails
+-- CR 702.143a. REJECT-NOT-REPAIR, and the payment first: a payment that fails
 -- restores the state from before it was attempted.
 --
 -- FACE DOWN through Event.changeZoneEntering's rider (CR 406.3), so the card is
@@ -129,10 +110,9 @@ foretellable offBoard pid gs = filter (\oid -> canForetell offBoard pid oid gs) 
 -- exile.
 --
 -- Its owner's right to look at it is read off this stamp by
--- Parun.Engine.Exile.mayLookAt, so they may NAME it out of exile where another
--- player may only pick its pile (CR 406.4). The exile scenario "CR 406.4 the
--- owner of a foretold card shuffles it out of exile and an opponent aiming at
--- it by name gets the face-up one" proves it.
+-- Parun.Engine.Exile.mayLookAt (data/scenarios/exile's "CR 406.4 the owner of a
+-- foretold card shuffles it out of exile and an opponent aiming at it by name
+-- gets the face-up one").
 foretell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 foretell perform pid oid = do
   before <- State.get
@@ -141,9 +121,8 @@ foretell perform pid oid = do
     announced <- Cost.announceReductions pid oid before cost adjustments
     paid <- Cost.payAction perform before (PaymentSubject.Foretelling oid) 0 pid oid (Cost.totalWith announced cost)
     Foldable.for_ paid $ \_ -> do
-      -- One stamp per arrival, Parun.Engine.Plot's reason: the funnel answers
-      -- with more than one only for a melded permanent leaving the battlefield
-      -- (CR 713.8), and this action exiles a card from a hand.
+      -- One stamp per arrival: the funnel answers with more than one only for a
+      -- melded permanent leaving the battlefield (CR 713.8).
       exiled <- Event.changeZoneEntering (ManaAbilityPerformer.settle perform) oid Zone.Exile LibraryPosition.defaultValue riders Nothing
       Foldable.for_ exiled (State.modify' . becomeForetold (Maybe.listToMaybe (Maybe.mapMaybe reductionOf (foretellCostsOf Map.empty oid before))))
       -- CR 702.143c: "foretelling a card" is this special action.
@@ -162,18 +141,15 @@ reductionOf payload = case payload of
   KeywordCost.Stated _ -> Nothing
   KeywordCost.ManaCostReducedBy amount -> Just amount
 
--- CR 406.3's rider and nothing else: every other rider is battlefield-only, and
--- this move names exile.
---
--- The funnel's instantiation, a settled count rather than a Quantity: nothing
--- here is resolving, so there is no CR 608.2h moment to evaluate one at.
+-- CR 406.3's rider and nothing else: every other rider is battlefield-only. A
+-- settled count rather than a Quantity: nothing here is resolving, so there is
+-- no CR 608.2h moment to evaluate one at.
 riders :: EntryRiders.EntryRiders Natural.Natural ability
 riders =
   EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}
 
 -- "It becomes a foretold card": the stamp and CR 702.143d's granted cost
--- together, for the special action above, which grants none, and for
--- Effect.MakeForetold, which may.
+-- together.
 --
 -- The stamp is the TURN it became one, which CR 702.143a's "after the current
 -- turn has ended" is compared against. What is written is the REDUCTION the

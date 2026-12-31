@@ -1,10 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- One GameState's shared reads, taken once and handed to every question an
--- enumeration asks of it: the whole-board projection (#200, #716), the
--- off-battlefield one, the control-grant walk, the CR 101.2 prohibition sets a cost gate reads per
--- ability, and the CR 613.10 player rows. Answers nothing a fresh read would not, the board being a snapshot
--- of one state (Parun.Engine.Projection.projectGiven).
+-- enumeration asks of it. Answers nothing a fresh read would not, the board
+-- being a snapshot of one state (Parun.Engine.Projection.projectGiven).
 module Parun.Engine.Snapshot where
 
 import qualified Data.Map.Lazy as Map.Lazy
@@ -41,7 +39,7 @@ data Snapshot = MkSnapshot
     -- permanent.
     projected :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     -- Every object off the battlefield, each projected against one gather
-    -- when first read (Projection.projectOffBoard, #6472).
+    -- when first read (Projection.projectOffBoard).
     offBoard :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     grants :: [Projection.ControlGrant],
     -- Projection.viewsOf's answer, read off `projected` for a permanent.
@@ -72,8 +70,7 @@ given pcs offBoard_ grants_ gs =
   let fresh = Projection.viewsOf gs
       battlefield = Set.toList (GameState.battlefield gs)
       -- One view per projected object, each built when first read and then
-      -- shared, so a pool every ability walks (a crew cost's) builds each
-      -- view once per enumeration rather than once per ability (#6483).
+      -- shared by every ability that walks the pool.
       viewed = Map.Lazy.fromSet (\oid -> Projection.viewOfObjectGiven pcs grants_ oid gs) (Map.keysSet pcs)
       printed = PlayerEffect.printedRows gs
    in MkSnapshot

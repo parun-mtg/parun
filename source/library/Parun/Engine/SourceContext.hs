@@ -44,8 +44,7 @@ import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- | Filter.contextFor framed by `source`, with every source-derived field
--- filled (framedBy), objects read through `viewOf`.
+-- | Objects are read through `viewOf`.
 sourceContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 sourceContext viewOf gs perspective source =
   framedBy viewOf source gs (Filter.contextIn gs perspective (Just source))
@@ -53,10 +52,10 @@ sourceContext viewOf gs perspective source =
 -- | sourceContext for one of `source`'s STATIC abilities (CR 604.1). With no
 -- resolution to bind a slot, its slot objects are the ones the engine stamped
 -- on the object itself (Binding.sacrificedAsEntered, Binding.devoured), and CR
--- 113.7's source slot (Count.withSourceSlot);
--- data/scenarios/entropic-specter-is-as-big-as-the-hand-of-the-opponent-it-chose.json
--- proves the last. Parun.AbilitySlotLintSpec's "every slot a static ability
--- reads is one its frame seeds" holds a condition to them.
+-- 113.7's source slot (Count.withSourceSlot;
+-- data/scenarios/entropic-specter-is-as-big-as-the-hand-of-the-opponent-it-chose.json).
+-- Parun.AbilitySlotLintSpec's "every slot a static ability reads is one its
+-- frame seeds" holds a condition to them.
 staticContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 staticContext viewOf gs perspective source =
   Count.withSourceSlot (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}
@@ -88,8 +87,8 @@ framedWith viewOf choices source gs context =
             positions = foldMap (Set.fromList . Map.elems) (Game.choiceWithLastKnown Chosen.NumberBy acquisition source gs)
             named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.Attacking, SourcePlayer.AttackedThisTurn, SourcePlayer.Owner] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
          in Map.filter (not . Set.null) (Map.fromList (fmap (\which -> (which, sourcePlayersWithLastKnown (const viewOf) acquisition which source gs)) named)),
-      -- CR 108.3 fixes an owner when the game starts, so a live read; a source
-      -- the state no longer holds answers Nothing.
+      -- CR 108.3: a live read; a source the state no longer holds answers
+      -- Nothing.
       Filter.sourceOwner = fmap Object.owner (Game.lookupObject source gs),
       -- CR 607.5: only those the abilities doing the reading put there, and
       -- for a delayed ability only those the resolution that created it put
@@ -104,40 +103,37 @@ framedWith viewOf choices source gs context =
       -- whose nest reads sourceExiled above.
       Filter.exiledViews = Seq.fromList (Maybe.mapMaybe viewOf (Foldable.toList (GameState.exile gs))),
       -- CR 401.2: the top card of every library, for a group anchor over that
-      -- pool (Skybreen); a top CR 401.5 holds back is none, per the
+      -- pool; a top CR 401.5 holds back is none, per the
       -- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
       Filter.libraryTopViews = Seq.fromList (Maybe.mapMaybe (\pid -> Game.shownTop pid gs >>= viewOf) (Map.keys (GameState.players gs))),
-      -- CR 601.2i / 801.11: every spell cast this turn in range, for a group anchor over that
-      -- pool (Mana Maze); framedBySlots reads it too.
+      -- CR 601.2i / 801.11: every spell cast this turn in range, for a group
+      -- anchor over that pool; framedBySlots reads it too.
       Filter.castViews = Count.castViewsThisTurn viewOf context gs,
       -- CR 405.1: every stack's objects (Game.allStacks), for TargetedBy.
       Filter.stackViews = Seq.fromList (Maybe.mapMaybe viewOf (Game.allStacks gs)),
       -- CR 109.2: the permanents the reader sees (seenPermanents), for a
-      -- group anchor over that pool, whose nest reads sourceAttachedTo above
-      -- (Konda's Banner's "equipped creature"); framedBySlots' reading, which
-      -- overrides this one where it frames a resolution.
+      -- group anchor over that pool, whose nest reads sourceAttachedTo above;
+      -- framedBySlots' reading, which overrides this one where it frames a
+      -- resolution.
       Filter.battlefieldViews = Seq.fromList (Maybe.mapMaybe viewOf (seenPermanents (Filter.controller Monad.<=< viewOf) context gs)),
       -- CR 607.2d: the objects the source last chose under the choices'
       -- acquisition, read off the board as sourceExiled is.
       Filter.sourceChosenObjects = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Objects (SourceChoices.acquisition choices) source gs),
       -- CR 508.5, for a source that is attacking or was removed from combat,
       -- and CR 506.4e's protector for a planeswalker that became only a
-      -- battle, whose card types `viewOf` answers. data/scenarios/
-      -- planeswalker-combat's "swathcutter-giant" scenario proves it for an
-      -- ability's own resolution, and its "gaeas-liege" one inside the layer
-      -- fold.
+      -- battle, whose card types `viewOf` answers: planeswalker-combat's
+      -- "swathcutter-giant" scenario for an ability's own resolution, and its
+      -- "gaeas-liege" one inside the layer fold.
       Filter.defendingPlayers = Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) source gs),
       -- CR 110.2: each player's view, its board atoms baked for that player,
-      -- for Filter.HeldByMatching (Sheltering Prayers' "as long as that player
-      -- controls three or fewer lands").
+      -- for Filter.HeldByMatching.
       Filter.holderMatches = \matchContext pid f -> Count.playerMatches viewOf matchContext gs f pid
     }
 
 -- | CR 109.2 / 801.11: the permanents a reader sees -- every one but a batch
 -- still entering (CR 614.12, Scratch.enteringBeside), within the ability's
 -- reach (Count.reachOf). `ctrl` answers each permanent's controller: the layer
--- fold's running one inside it. Filter.Context.battlefieldViews, so every
--- AnchorPool.Permanents reader; data/scenarios' cr-801-11 Barrin's Unmaking,
+-- fold's running one inside it. data/scenarios' cr-801-11 Barrin's Unmaking,
 -- Heroic Defiance and Cornered Market cases prove it.
 seenPermanents :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Filter.Context -> GameState.GameState -> [ObjectId.ObjectId]
 seenPermanents ctrl context gs =
@@ -146,9 +142,8 @@ seenPermanents ctrl context gs =
         (\oid -> Foldable.all (\you -> Game.objectInRangeBy Game.inRangeOf ctrl (\o -> Battle.protectorOf o gs) you oid gs) reach)
         (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))
 
--- | The choices `source`'s abilities acquired as `acquisition` have made so
--- far (CR 607.5), carrying that acquisition, through CR 608.2h's last known
--- information; what a stored effect bakes as it begins.
+-- | CR 607.5, through CR 608.2h's last known information; what a stored effect
+-- bakes as it begins.
 choicesOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> SourceChoices.SourceChoices
 choicesOf acquisition source gs =
   SourceChoices.MkSourceChoices
@@ -161,9 +156,8 @@ choicesOf acquisition source gs =
       SourceChoices.resolution = Nothing
     }
 
--- | `context` with these choices as the source's: CR 105.2's colours, CR
--- 205.3's subtype, CR 201.4's names and CR 607.2d's number, and the
--- acquisition they belong to (CR 607.5).
+-- | CR 105.2's colours, CR 205.3's subtype, CR 201.4's names and CR 607.2d's
+-- number, and the acquisition they belong to (CR 607.5).
 withChoices :: SourceChoices.SourceChoices -> Filter.Context -> Filter.Context
 withChoices choices context =
   context
@@ -175,9 +169,8 @@ withChoices choices context =
       Filter.sourceAcquisition = Just (SourceChoices.acquisition choices)
     }
 
--- | CR 607.5 / 603.7: whether a reader framed by `choices` of `source` reads
--- this entry link: the same source and acquisition, and the resolution that
--- made it where the reader names one.
+-- | CR 607.5 / 603.7: the same source and acquisition, and the resolution that
+-- made the link where the reader names one.
 readsEntrant :: SourceChoices.SourceChoices -> ObjectId.ObjectId -> EntryLink.EntryLink -> Bool
 readsEntrant choices source link =
   EntryLink.source link == source

@@ -1,7 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | The slots a Filter names (CR 700.2d's rename among them): one traversal
--- over Parun.Engine.Children, kept below Parun.Engine.Filter so a module
+-- | The slots a Filter names, kept below Parun.Engine.Filter so a module
 -- renaming slots need not wait for the matcher.
 module Parun.Engine.BoundSlots where
 
@@ -17,20 +16,17 @@ import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
 
 -- The slots a Filter READS: `slotArities`' keys, which
--- Parun.Engine.Resolve.Slots.modeSlots folds over a mode's target slots, which
--- is what makes the card dataflow lint see a slot
+-- Parun.Engine.Resolve.Slots.modeSlots folds over a mode's target slots, which is what makes the card dataflow lint see a slot
 -- named in a FILTER rather than in an effect: a card reading "that player" under
 -- a condition that never binds one is then a failing test rather than a slot that
--- silently admits nothing. Parun.Engine.Resolve.Slots.replacementRowReads is the second,
--- behavioural consumer -- see overBoundSlotsWith.
+-- silently admits nothing.
 boundSlots :: Filter.Filter Keyword.Type.Keyword -> Set.Set SlotName.SlotName
 boundSlots = Const.getConst . overBoundSlots (Const.Const . Set.singleton)
 
 -- Every slot a Filter NAMES, with the arity its atom reads it at, as one
--- traversal, because consumers disagreeing about which atoms name a slot is a
--- live defect shape (#2802). The arities are
--- Parun.Engine.Children.filterChildren's, so a new atom naming a slot is named
--- by -Werror there. More than the lints rides on it:
+-- traversal, so that consumers cannot disagree about which atoms name a slot. The
+-- arities are Parun.Engine.Children.filterChildren's, so a new atom naming a slot
+-- is named by -Werror there. More than the lints rides on it:
 -- Parun.Engine.Resolve.Slots.replacementRowReads decides which bindings a
 -- waiting replacement CAPTURES through here, and
 -- Parun.Engine.Target.jointlyJudged fires CR 601.2c's joint check on
@@ -59,17 +55,14 @@ overBoundSlots f = overBoundSlotsWith (const f)
 slotArities :: Filter.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 slotArities = Map.fromListWith min . Const.getConst . overBoundSlotsWith (\arity slot -> Const.Const [(slot, arity)])
 
--- The slots a Filter reads as ONE object or ONE player -- the classification
--- Parun.Engine.Resolve.Slots.filterSlotsOf's arity lint and Parun.CardSpec's
--- clash lint both read.
+-- The slots a Filter reads as ONE object or ONE player.
 singularSlots :: Filter.Filter Keyword.Type.Keyword -> Set.Set SlotName.SlotName
 singularSlots = Map.keysSet . Map.filter (== SlotArity.One) . slotArities
 
--- Every slot NAME a Filter carries, rewritten. CR 700.2d: a mode chosen twice
--- renames its slots per occurrence (Parun.Engine.Modal.instanceScope), so a
--- filter naming a SIBLING slot (Fall of the Hammer) would otherwise read
--- occurrence 0's. The rename is PARTIAL (Modal.ownSlot): a name the mode does
--- not declare belongs to CR 603.2's environment, which no occurrence copies,
--- and must come back unchanged.
+-- CR 700.2d: a mode chosen twice renames its slots per occurrence
+-- (Parun.Engine.Modal.instanceScope), so a filter naming a SIBLING slot would
+-- otherwise read occurrence 0's. The rename is PARTIAL (Modal.ownSlot): a name
+-- the mode does not declare belongs to CR 603.2's environment, which no
+-- occurrence copies, and must come back unchanged.
 renameBound :: (SlotName.SlotName -> SlotName.SlotName) -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 renameBound rename = Identity.runIdentity . overBoundSlots (Identity.Identity . rename)

@@ -34,6 +34,15 @@ isEngaged f = case f of
   Filter.Or fs -> not (Foldable.null fs) && Foldable.all isEngaged fs
   _ -> False
 
+-- | Whether it says whom its creatures are attacking, or what blocks them.
+isAttacking :: Conjunct -> Bool
+isAttacking f = case f of
+  Filter.IsBlockPartnerOf _ BlockRole.Attacker -> True
+  Filter.IsAttackingPlayer _ -> True
+  Filter.IsAttackingPlaneswalker _ -> True
+  Filter.Or fs -> not (Foldable.null fs) && Foldable.all isAttacking fs
+  _ -> False
+
 -- | " blocking it", " that's attacking you": "it" is the source or the object
 -- named last.
 clause :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
@@ -53,6 +62,7 @@ clause number =
           ("attacking you or a planeswalker you control", Filter.Or [player PlayerRelation.You, Filter.IsAttackingPlaneswalker PlayerRelation.You]),
           ("attacking enchanted player", Filter.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)),
           ("attacking your opponents", player PlayerRelation.Opponent),
+          ("attacking one of your opponents", player PlayerRelation.Opponent),
           ("attacking your opponents and/or planeswalkers they control", Filter.Or [player PlayerRelation.Opponent, Filter.IsAttackingPlaneswalker PlayerRelation.Opponent])
         ]
       player = Filter.IsAttackingPlayer . ControllerRelation.Related
@@ -60,9 +70,10 @@ clause number =
       -- What left was fighting as it last existed (CR 603.10a).
       known s slot = if Foldable.elem slot [Target.becameSlot, Trigger.departedCard] then Maybe.fromMaybe slot (Scope.departed s) else slot
       others s = take 1 (filter (/= Target.selfSlot) (Scope.antecedent s <> Scope.befallen s))
+      pressed s = fmap (\slot -> ("attacking that player", Filter.IsAttackingPlayer (ControllerRelation.InSlot slot))) (Foldable.toList (Scope.person s))
       said s =
         Grammar.choice $
-          foldMap (\(w, f) -> [Grammar.exactly (" " <> w) f, Grammar.exactly (being <> w) f]) (fought <> aimed <> foldMap (\slot -> named slot "it") (last_ s) <> foldMap (\slot -> named slot "that creature") (others s))
+          foldMap (\(w, f) -> [Grammar.exactly (" " <> w) f, Grammar.exactly (being <> w) f]) (fought <> aimed <> pressed s <> foldMap (\slot -> named slot "it") (last_ s) <> foldMap (\slot -> named slot "that creature") (others s))
             <> foldMap (\slot -> [Grammar.exactly " it's blocking" (attackers slot)]) (last_ s)
             <> [Grammar.exactly " ~ is blocking" (attackers Target.selfSlot), Grammar.exactly (being <> "attacking alone") (Filter.IsAttacking (Just AloneAmong.EveryAttacker))]
       holding = Grammar.expecting (Grammar.anyOf (fmap Grammar.verbatim ["attacking", "block"]))

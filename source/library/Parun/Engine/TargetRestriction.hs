@@ -2,13 +2,11 @@
 
 -- CR 115 / 101.2 / 613.11: the continuous effects that FORBID targeting an
 -- object with one kind of spell or ability, other than shroud, hexproof and
--- protection, which are keywords the object has and are read off its projection
--- by Parun.Engine.Target.targetable; and CR 601.2c's converse, the effects that
--- REQUIRE one such object be chosen.
+-- protection, which Parun.Engine.Target.targetable reads off the projection; and
+-- CR 601.2c's converse, the effects that REQUIRE one such object be chosen.
 --
 -- The reader of a PRINTED Parun.Types.TargetRestriction; a resolved one riding
--- a player effect (Autumn's Veil) is
--- Parun.Engine.PlayerEffect.forbidsTargeting's.
+-- a player effect is Parun.Engine.PlayerEffect.forbidsTargeting's.
 module Parun.Engine.TargetRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -31,9 +29,8 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetStance as TargetStance
 
--- One prohibition or requirement in force: the permanent whose ability states
--- it, the kind of spell or ability it binds, its affected set and aimers after
--- CR 612.1's word swap, and which of the two it is.
+-- One prohibition or requirement in force, its affected set and aimers after CR
+-- 612.1's word swap.
 data Row = MkRow
   { source :: ObjectId.ObjectId,
     kind :: StackObjectKind.StackObjectKind,
@@ -43,12 +40,10 @@ data Row = MkRow
     stance :: TargetStance.TargetStance
   }
 
--- Every prohibition and requirement in force right now, gathered off the
--- battlefield with Parun.Engine.KeywordCostRestriction.prohibited's gates: CR
--- 613.1f's ability loss and the CR 305.7 land-type rewrite asked of the
--- SOURCE, CR 612.1's word swap applied to its affected set, and a stored
--- grant's rows (CR 613.1f) taken as given. Empty on almost every board, which is what makes it cheap to ask per
--- candidate: Parun.Engine.Target.Pools holds it as a thunk.
+-- Every prohibition and requirement in force right now: CR 613.1f's ability loss
+-- and the CR 305.7 land-type rewrite asked of the SOURCE, CR 612.1's word swap
+-- applied to its affected set, and a stored grant's rows (CR 613.1f) taken as
+-- given. Parun.Engine.Target.Pools holds it as a thunk, asked per candidate.
 rows :: GameState.GameState -> [Row]
 rows gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -68,7 +63,6 @@ rows gs =
               }
       fromGrant src = fmap (row src []) (RuleAbilities.targetRestrictions (grantedRules src))
       fromPermanent src = case RuleAbilities.targetRestrictions (Projection.ruleAbilitiesOf src gs) of
-        -- Every permanent in almost every game.
         [] -> []
         restrictions ->
           if Projection.liveAfterLayers anySetter src gs
@@ -77,27 +71,22 @@ rows gs =
             else []
    in Foldable.concatMap (\src -> fromPermanent src <> fromGrant src) (GameState.battlefield gs)
 
--- CR 115 with CR 101.2: may a spell or ability of this kind, whose projection
--- is `aimerView` and whose every target requirement is `requirements`, NOT
--- target the candidate? Asked against the caller's
--- whole-board projection and control grants, for CR 613.11's reason: the
--- affected set is read after every layer.
+-- CR 115 with CR 101.2, for a spell or ability whose projection is `aimerView`
+-- and whose every target requirement is `requirements`. `pcs` and `grants` are
+-- whole-board: CR 613.11 reads the affected set after every layer.
 stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
   Foldable.any
     (\r -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
     (binding TargetStance.CantBeChosen rowsInForce aimer requirements aimerView gs)
 
--- CR 601.2c: the requirements a spell or ability of this kind, whose projection
--- is `aimerView`, must obey, each as the test of whether a chosen object meets
--- it. Matched as `stops` matches, so its aimers are the requiring permanent's
--- to read (Standard Bearer's "an opponent").
+-- CR 601.2c: the requirements such a spell or ability must obey, each as the test
+-- of whether a chosen object meets it.
 --
 -- CR 801.10: a requirement binds the choosing player only where that player is
--- within the range of influence of the requiring permanent's controller.
--- data/scenarios/target's
--- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves
--- it.
+-- within the range of influence of the requiring permanent's controller
+-- (data/scenarios/target's
+-- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range).
 demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
 demands pcs grants rowsInForce aimer requirements aimerView gs =
   let reaches r = Foldable.and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
@@ -105,8 +94,6 @@ demands pcs grants rowsInForce aimer requirements aimerView gs =
         (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
         (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer requirements aimerView gs))
 
--- The rows of one stance that bind a spell or ability of this kind, whose
--- projection is `aimerView` and whose target requirements are `requirements`.
 binding :: TargetStance.TargetStance -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [Row]
 binding wanted rowsInForce aimer requirements aimerView gs =
   filter
@@ -120,10 +107,9 @@ binding wanted rowsInForce aimer requirements aimerView gs =
 
 -- CR 115.1: can a spell or ability whose every target requirement, in every
 -- mode, is `requirements` target only objects this Filter matches? Each
--- requirement must name it outright or among its conjuncts (Glyph of
--- Destruction's "blocking Wall you control"), so a modal spell with one mode
--- that can target something else is not one (Wall of Shadows' ruling, Chaos
--- Charm), nor is a spell with no target at all.
+-- requirement must name it outright or among its conjuncts, so a modal spell with
+-- one mode that can target something else is not one (Wall of Shadows' ruling,
+-- Chaos Charm), nor is a spell with no target at all.
 canTargetOnlyMatching :: Filter.Type.Filter Keyword.Keyword -> [TargetSlot.TargetSlot] -> Bool
 canTargetOnlyMatching only requirements =
   let names f =

@@ -27,11 +27,10 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 
 -- The binding slots a quantity READS, the read half of the dataflow lint whose
--- write half is Resolve.definedSlots: a card whose "for each ... destroyed this
--- way" names a slot nothing binds is a failing test, not a silent no-op.
+-- write half is Resolve.definedSlots.
 --
--- Binding.variableX is reported like any other slot (#14): Parun.CardSpec puts
--- it on the AVAILABLE side exactly when the cost prints an {X}.
+-- Binding.variableX is reported like any other slot: Parun.CardSpec puts it on
+-- the AVAILABLE side exactly when the cost prints an {X}.
 --
 -- A PlayerRef's slots name a TARGET slot rather than an amount, so `slots`
 -- leaves them to nestedRefs below.
@@ -64,10 +63,8 @@ assuming amounts quantity =
 -- the same mode, so a mode chosen twice would otherwise judge occurrence 1's
 -- bound against occurrence 0's answer. The function it is given is a PARTIAL
 -- rename (Modal.ownSlot), so a name the mode does not declare comes back
--- unchanged.
---
--- Parun.AbilitySlotLintSpec's "the lint itself catches a chained sibling count"
--- proves the Count arm.
+-- unchanged. The Count arm: Parun.AbilitySlotLintSpec's "the lint itself
+-- catches a chained sibling count".
 renameSlots :: (SlotName.SlotName -> SlotName.SlotName) -> Quantity.Quantity -> Quantity.Quantity
 renameSlots rename =
   let go quantity =
@@ -98,10 +95,8 @@ nestedRefs =
           Children.scope = Const.Const . scopeRefs
         }
 
--- Every Count reachable from a Quantity: a leaf Count directly, plus the ones
--- nested through the arms that compose one and through AgainstSlot's redirected
--- payload. ONE enumeration, so its readers cannot disagree about where a Count
--- sits.
+-- Every Count reachable from a Quantity. ONE enumeration, so its readers cannot
+-- disagree about where a Count sits.
 nestedCounts :: Quantity.Quantity -> [Count.Type.Count Quantity.Quantity]
 nestedCounts quantity =
   let own = case quantity of
@@ -109,13 +104,10 @@ nestedCounts quantity =
         _ -> []
    in own <> Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . nestedCounts)) quantity)
 
--- A scope's own read. Every scope that names players takes a PlayerRef, except
--- CR 400.7j's fold, which names a slot, and CR 608.2i's look-back, which names
--- none of its own (a damage look-back's recipients reach the player visitor
--- through Children.scopeChildren).
---
--- Parun.AbilitySlotLintSpec's "the lint itself catches a computed bound naming
--- a slot through a player" proves the OverBound arm.
+-- A scope's own read. CR 608.2i's look-back names none of its own: a damage
+-- look-back's recipients reach the player visitor through
+-- Children.scopeChildren. The OverBound arm: Parun.AbilitySlotLintSpec's "the
+-- lint itself catches a computed bound naming a slot through a player".
 scopeRefs :: Scope.Scope keyword -> Set.Set (Either PlayerRef.PlayerRef SlotName.SlotName)
 scopeRefs scope = case scope of
   Scope.InZone (InZone.MkInZone _ ref) -> Set.singleton (Left ref)
@@ -126,54 +118,39 @@ scopeRefs scope = case scope of
   Scope.AsTurnBegan (InZone.MkInZone _ ref) -> Set.singleton (Left ref)
   Scope.Anywhere -> Set.empty
 
--- Every slot NAME renameSlots above would rewrite, as a set: `slots`' amount half,
--- the target slots the nested references name, and what each nested Count's
--- filter names. The READING partner of that rename, and the one function a
--- caller wants when the question is "which of this announcement's own slots does
--- this bound depend on" -- Parun.Engine.Target.jointlyJudged, legalSetsGiven and
--- siblingCountOffered all ask it, and Parun.Engine.Resolve.Slots.quantitySlots
--- asks the same question with arities.
+-- Every slot NAME renameSlots above would rewrite, as a set: "which of this
+-- announcement's own slots does this bound depend on".
 allSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 allSlots quantity = Set.unions [slots quantity, refSlots quantity, countFilterSlots quantity]
 
--- What each nested Count's filter names: Reap's "black permanents target
--- opponent controls", a Filter.HeldByBound. renameSlots' Count arm is its
--- rewriting partner.
+-- What each nested Count's filter names (a Filter.HeldByBound). renameSlots'
+-- Count arm is its rewriting partner.
 countFilterSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 countFilterSlots = foldMap (BoundSlots.boundSlots . Count.Type.filter) . nestedCounts
 
--- allSlots' second half on its own: the slots nestedRefs finds, with each
--- PlayerRef turned into the slots it names. renamePlayerRef's reading partner
--- through playerRefSlots, arm for arm.
+-- The slots nestedRefs finds, each PlayerRef turned into the slots it names.
 refSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 refSlots = foldMap (either playerRefSlots Set.singleton) . nestedRefs
 
--- The slots one reference names -- renamePlayerRef's reading partner, derived
--- from the same traversal so the two cannot disagree about which arms name one.
--- Parun.Engine.Resolve.Slots.playerRefSlots is the third reader of this classification
--- and adds the ARITY each read has, which no rename needs.
+-- renamePlayerRef's reading partner, derived from the same traversal so the two
+-- cannot disagree about which arms name a slot.
+-- Parun.Engine.Resolve.Slots.playerRefSlots adds the ARITY each read has.
 playerRefSlots :: PlayerRef.PlayerRef -> Set.Set SlotName.SlotName
 playerRefSlots = Const.getConst . overPlayerRefSlots (Const.Const . Set.singleton)
 
--- One reference's slots, renamed. CR 700.2d's rename reaches a PlayerRef because
--- a target slot's CR 202.3 computed bound may read one ("where X is the amount of
--- life that player gained this turn"), and "that player" is then a sibling slot of
--- the same mode.
+-- CR 700.2d's rename reaches a PlayerRef because a target slot's CR 202.3
+-- computed bound may read one, and "that player" is then a sibling slot of the
+-- same mode.
 renamePlayerRef :: (SlotName.SlotName -> SlotName.SlotName) -> PlayerRef.PlayerRef -> PlayerRef.PlayerRef
 renamePlayerRef rename = Identity.runIdentity . overPlayerRefSlots (Identity.Identity . rename)
 
--- Every slot NAME a reference carries, as one traversal -- the two functions above
--- are its Const and Identity instances. Exhaustive, bakePlayerRef's posture: a new
+-- Every slot NAME a reference carries, as one traversal. Exhaustive: a new
 -- reference naming a slot must answer here rather than keep a printed name.
 overPlayerRefSlots :: (Applicative f) => (SlotName.SlotName -> f SlotName.SlotName) -> PlayerRef.PlayerRef -> f PlayerRef.PlayerRef
 overPlayerRefSlots f ref = case ref of
   PlayerRef.InSlot slot -> fmap PlayerRef.InSlot (f slot)
   PlayerRef.EachInSlot slot -> fmap PlayerRef.EachInSlot (f slot)
-  -- The slot decides who is left OUT rather than who is in, which changes nothing
-  -- about whose namespace the name is in.
   PlayerRef.EachPlayerExcept slot -> fmap PlayerRef.EachPlayerExcept (f slot)
-  -- CR 702.116a's exclusion, the arm above narrowed to opponents and read the
-  -- same way.
   PlayerRef.EachOpponentExcept slot -> fmap PlayerRef.EachOpponentExcept (f slot)
   PlayerRef.RelativeToBound relation slot -> fmap (PlayerRef.RelativeToBound relation) (f slot)
   PlayerRef.HolderOfBound holder hop slot -> fmap (PlayerRef.HolderOfBound holder hop) (f slot)
@@ -183,15 +160,12 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.AttackedByBound during slot -> fmap (PlayerRef.AttackedByBound during) (f slot)
   PlayerRef.DefendingPlayerOfBound slot -> fmap PlayerRef.DefendingPlayerOfBound (f slot)
   PlayerRef.Together refs -> fmap PlayerRef.Together (traverse (overPlayerRefSlots f) refs)
-  -- The arm above's namespace, one record over.
   PlayerRef.ChosenPlayerOfBound slot choice -> PlayerRef.ChosenPlayerOfBound <$> f slot <*> overPlayerChoiceSlots f choice
   -- The granting resolution's slots, which are the namespace of the effect
   -- holding the grant.
   PlayerRef.AtGrant inner -> fmap PlayerRef.AtGrant (overPlayerRefSlots f inner)
   PlayerRef.Attacking attacking -> fmap (\slot -> PlayerRef.Attacking attacking {AttackingPlayers.attacked = slot}) (f (AttackingPlayers.attacked attacking))
-  -- The ones that name no slot at all: the table and who has lost, CR 109.5's
-  -- relation or neighbor, a baked seat or object, and the candidate whichever
-  -- fold is running supplies.
+  -- The ones that name no slot at all.
   PlayerRef.Relative _ -> pure ref
   PlayerRef.Specific _ -> pure ref
   PlayerRef.HolderOfObject _ _ -> pure ref
@@ -211,8 +185,7 @@ overPlayerChoiceSlots f choice = case choice of
   PlayerChoice.SecretChooser -> pure choice
   PlayerChoice.Targeted _ _ -> pure choice
 
--- A scope's own slot, renamed -- scopeRefs' Right arm turned around, and paired
--- with it arm for arm. Only CR 400.7j's fold names a slot outright; the players
+-- A scope's own slot, renamed: scopeRefs' Right arm turned around. The players
 -- the other arms name are PlayerRefs, which renameSlots rewrites through
 -- mapScope instead.
 renameScope :: (SlotName.SlotName -> SlotName.SlotName) -> Scope.Scope keyword -> Scope.Scope keyword
@@ -225,8 +198,7 @@ renameScope rename scope = case scope of
   Scope.AsTurnBegan {} -> scope
   Scope.Anywhere -> scope
 
--- A scope's reference, rewritten. Every scope that names players takes one; CR
--- 608.2i's look-back names none of its own, scopeRefs' reason. Shared by bakeBound, forCandidate and
+-- A scope's reference, rewritten. Shared by bakeBound, forCandidate and
 -- renameSlots, so a new scope carrying a reference fails to compile here rather
 -- than keep an old one in any of them.
 mapScope :: (PlayerRef.PlayerRef -> PlayerRef.PlayerRef) -> Scope.Scope keyword -> Scope.Scope keyword
@@ -234,8 +206,6 @@ mapScope f scope = case scope of
   Scope.InZone (InZone.MkInZone zone ref) -> Scope.InZone (InZone.MkInZone zone (f ref))
   Scope.OverPlayers ref -> Scope.OverPlayers (f ref)
   Scope.InHistory _ -> scope
-  -- CR 400.7j's fold names a SLOT rather than a player reference, so there is
-  -- nothing here for either baking to rewrite.
   Scope.OverBound {} -> scope
   Scope.InPosition position (InZone.MkInZone zone ref) -> Scope.InPosition position (InZone.MkInZone zone (f ref))
   Scope.AsTurnBegan (InZone.MkInZone zone ref) -> Scope.AsTurnBegan (InZone.MkInZone zone (f ref))

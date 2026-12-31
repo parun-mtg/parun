@@ -5,6 +5,7 @@ module Parun.Oracle.Syntax.Move where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -121,6 +122,13 @@ move =
       held r = case r of
         ObjectRef.EachMatching f -> Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts f)
         _ -> False
+      -- "Return all creatures to their owners' hands except for Merfolk and
+      -- Serpents".
+      sparing =
+        Grammar.partial
+          (\(fs, f) -> Just (ObjectRef.EachMatching (Noun.conjunction (fs <> [f]))))
+          (\r -> case r of ObjectRef.EachMatching f | Just (fs, final) <- List.unsnoc (Noun.conjuncts f), Noun.isExcepted final -> Just (fs, final); _ -> Nothing)
+          (Grammar.both (Grammar.before "return all " (Grammar.after (Noun.phrase Noun.Permanent Oracle.Filter.Plural) " to their owners' hands")) Noun.excepting)
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
       many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.targetsAkin, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
@@ -145,6 +153,7 @@ move =
           to Zone.Exile (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "exile " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) Reference.that)) " from your graveyard"),
           -- The card just discarded, or the one sacrificed became.
           to Zone.Battlefield (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "put " (Reference.inSlot (Grammar.admitting (\_ slot -> slot == Target.becameSlot) Reference.asWorded)) " from a graveyard onto the battlefield under your control"),
+          Reference.noting owned (put Zone.Hand (between "return " (Reference.inSlot Reference.targetSpellOrPermanent) " to its owner's hand")),
           put Zone.Hand (between "return " many " to their owners' hands"),
           put Zone.Hand (between "return " many " to their owner's hand"),
           put Zone.Hand (between "return " (Reference.every "each " Oracle.Filter.Singular) " to its owner's hand"),
@@ -156,6 +165,7 @@ move =
           put Zone.Hand (between "return " (Grammar.admitting (const mine) (Grammar.choice [Picking.one, Picking.several])) " to your hand"),
           put Zone.Hand (between "return " (Reference.inSlot (Reference.targetCard PlayerRelation.Opponent Oracle.Filter.Plural)) " to their hand"),
           Scope.rarely (put Zone.Hand (Grammar.before "return to their owners' hands " (Reference.every "all " Oracle.Filter.Plural))),
+          put Zone.Hand sparing,
           Scope.rarely (put Zone.Hand (Grammar.before "return to its owner's hand " (Reference.every "each " Oracle.Filter.Singular))),
           to Zone.Battlefield (Just Zone.Command) LibraryPlacement.defaultValue (between "put " (Reference.inSlot Reference.source) " onto the battlefield from the command zone"),
           -- What another ability of the source exiled (CR 607.2a).

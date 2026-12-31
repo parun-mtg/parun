@@ -130,24 +130,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "AgainstSlot",
-                            "value": {
-                              "quantity": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "PlusOnePlusOne"
-                                }
-                              },
-                              "slot": "self"
-                            }
-                          },
-                          "slot": "counters"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -157,12 +139,28 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "counters"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "PlusOnePlusOne"
+                                    }
+                                  },
+                                  "slot": "self"
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "counters"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "PlusOnePlusOne"
+                                    }
+                                  },
+                                  "slot": "self"
+                                }
                               }
                             }
                           },

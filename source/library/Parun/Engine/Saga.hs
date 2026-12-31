@@ -18,9 +18,8 @@
 -- `chapterTriggers` narrows CR 715.2b's "at least N" for the turn the Saga
 -- entered.
 --
--- BEDTIME STORY, a playtest keyword no CR rule names, is read here too:
--- `entryReplacementsOf` mints no CR 715.3a row for it, and `loreStepOf` moves
--- its Saga's CR 715.3c counter to the end step.
+-- BEDTIME STORY, a playtest keyword no CR rule names, is read by
+-- `entryReplacementsOf` and `loreStepOf`.
 module Parun.Engine.Saga where
 
 import qualified Data.Foldable as Foldable
@@ -61,18 +60,16 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 715.2b's threshold crossing: did a count going from `before` to `after`
--- pass chapter `n`? "At least N", not "exactly N": two lore counters from
--- nothing fire I and II together.
+-- pass chapter `n`? "At least N", not "exactly N".
 --
--- Shared with Parun.Engine.Event.Delayed.matchesTrigger, which the SBA below
--- has to agree with exactly: a drift would sacrifice a Saga with an ability
--- still waiting to go on the stack (CR 704.5s).
+-- Shared by the trigger matcher and the SBA below, which has to agree with it
+-- exactly: a drift would sacrifice a Saga with an ability still waiting to go
+-- on the stack (CR 704.5s).
 crossed :: Natural.Natural -> Natural.Natural -> Natural.Natural -> Bool
 crossed before after n = before < n && n <= after
 
--- | CR 702.155a: is this permanent's chapter triggering restricted right now?
--- It has read ahead, and this is the turn it entered on. MEMBERSHIP of the
--- keyword and not a count (CR 702.155c).
+-- | CR 702.155a: has this permanent read ahead, and is this the turn it entered
+-- on? MEMBERSHIP of the keyword and not a count (CR 702.155c).
 --
 -- "The turn it entered" is read off the turn's event log (CR 608.2i); a Saga
 -- that flickered is a new object (CR 400.7), so only its own entry matches.
@@ -81,14 +78,11 @@ readAheadRestricted pc gs oid =
   Map.member Keyword.ReadAhead (PC.keywords pc)
     && Game.enteredThisTurn oid gs
 
--- | CR 715.2b narrowed by CR 702.155a: does a chapter ability numbered `n`
--- trigger off a placement taking its Saga's lore counters from `before` to
--- `after`? Under `restricted` (`readAheadRestricted`) "at least N" becomes
--- "exactly N", so a Saga entering on chapter II skips chapter I.
+-- | CR 715.2b narrowed by CR 702.155a. Under `restricted`
+-- (`readAheadRestricted`) "at least N" becomes "exactly N".
 --
 -- ONE function for the trigger matcher and for `awaitingChapter` below, for
--- `crossed`'s reason: CR 704.5s would otherwise sacrifice a Saga entering on
--- its final chapter before that chapter reached the stack.
+-- `crossed`'s reason.
 --
 -- `after == n` is asked BEFORE `restricted`, so a caller passing an expensive
 -- projection pays for it only where the two readings differ.
@@ -97,13 +91,9 @@ chapterTriggers restricted before after n = crossed before after n && (after == 
 
 -- | CR 715.2 / 715.2a: is this a chapter ability, and if so which chapter?
 --
--- The whole of what the rules core knows about one. CR 715.2 calls a chapter
--- symbol a keyword ability representing a triggered ability, and CR 715.2b
--- spells that triggered ability out -- so a chapter ability is not a separate
--- kind of card data here, it is an ordinary entry in `triggeredAbilities` whose
--- condition is the one rule 715.2b writes. CR 715.2c's shorthand for two
--- chapters needs no representation at all: that rule says the shorthand MEANS
--- two abilities, so a card prints two entries sharing one modal.
+-- A chapter ability is an ordinary entry in `triggeredAbilities` whose
+-- condition is the one CR 715.2b writes. CR 715.2c's shorthand for two chapters
+-- MEANS two abilities, so a card prints two entries sharing one modal.
 chapterOf :: TriggeredAbility.TriggeredAbility card ability -> Maybe Natural.Natural
 chapterOf ability = case TriggeredAbility.condition ability of
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put _) CounterHolder.Self (Just n) _ _ _) -> Just n
@@ -116,12 +106,7 @@ chapterOf ability = case TriggeredAbility.condition ability of
 chaptersOf :: PC.ProjectedCharacteristics -> [Natural.Natural]
 chaptersOf = Maybe.mapMaybe chapterOf . PC.triggeredAbilities
 
--- | CR 715.2d: "A Saga's final chapter number is the greatest value among chapter
--- abilities it has. If a Saga somehow has no chapter abilities, its final chapter
--- number is 0."
---
--- The same 0 CR 107.2 gives Parun.Engine.Count's Aggregation.Greatest over an
--- empty set, stated here for this one maximum.
+-- | CR 715.2d.
 finalChapterOf :: PC.ProjectedCharacteristics -> Natural.Natural
 finalChapterOf pc = case chaptersOf pc of
   [] -> 0
@@ -131,8 +116,7 @@ finalChapterOf pc = case chaptersOf pc of
 isSaga :: PC.ProjectedCharacteristics -> Bool
 isSaga = Set.member Subtype.Saga . PC.subtypes
 
--- | CR 715.3c / 505.4 / 704.5s: "a Saga ... with one or more chapter
--- abilities".
+-- | CR 715.3c / 505.4 / 704.5s.
 --
 -- The SUBTYPE alone, though CR 505.4 and CR 703.4f say "Saga ENCHANTMENT": an
 -- effect that takes the enchantment type away strips Saga with it (CR 205.1a,
@@ -140,17 +124,14 @@ isSaga = Set.member Subtype.Saga . PC.subtypes
 tracksLore :: PC.ProjectedCharacteristics -> Bool
 tracksLore pc = isSaga pc && not (Foldable.null (chaptersOf pc))
 
--- | CR 715.3a: a Saga without read ahead enters with a lore counter. A
--- replacement effect (CR 614.1c), minted by
--- Parun.Engine.Projection.intrinsicReplacementsOf so the counters join the ones
+-- | CR 715.3a, as a replacement effect (CR 614.1c) minted by
+-- Parun.Engine.Projection.intrinsicReplacementsOf, so the counters join the ones
 -- the Saga is entering with and Doubling Season gives it two (CR 614.16).
 --
 -- Keyed on the SUBTYPE and NOT on `tracksLore`: CR 715.3a says "each Saga",
 -- with no word of chapter abilities. But it is an intrinsic ABILITY, so a CR
--- 613.1f wipe takes it (PC.lostAbilities): a Saga stripped as it enters gets no
--- lore counter. The scenario
--- saga/cr-613-1f-history-of-benalia-under-opalescence-and-humility-enters-with-no-lore
--- proves it.
+-- 613.1f wipe takes it (PC.lostAbilities;
+-- data/scenarios/saga/cr-613-1f-history-of-benalia-under-opalescence-and-humility-enters-with-no-lore.json).
 --
 -- CR 715.3b's arm is the OTHER branch, never a second row: minting both would
 -- enter the Saga with `1 + chosen` lore counters.
@@ -161,15 +142,12 @@ tracksLore pc = isSaga pc && not (Foldable.null (chaptersOf pc))
 entryReplacementsOf :: PC.ProjectedCharacteristics -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 entryReplacementsOf pc
   | not (isSaga pc) || Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc) = []
-  -- CR 614.1c on both branches: the entering object is the ability's own source.
   | Map.member Keyword.ReadAhead (PC.keywords pc) = [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource EntryRewrite.ReadAhead)]
   -- Bedtime story's "Don't put a lore counter on this Saga as it enters".
   | Map.member Keyword.BedtimeStory (PC.keywords pc) = []
   | otherwise = [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.Lore (Quantity.Literal 1))))]
 
--- | The lore counters on a permanent (CR 715.3). Zero for an object the game does
--- not hold, which is the same answer Parun.Engine.Projection.loyaltyOn gives for
--- rule 306.5c's reading.
+-- | CR 715.3. Zero for an object the game does not hold.
 loreOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
 loreOn oid gs = case Game.lookupObject oid gs of
   Nothing -> 0
@@ -184,12 +162,8 @@ loreStepOf pc
   | otherwise = Phase.PrecombatMain
 
 -- | CR 505.4 / 703.4f / 715.3c: the Sagas a player puts a lore counter on as
--- `phase` begins, those whose `loreStepOf` it is. Pure; Parun.Engine.Engine
--- performs it.
---
--- Ascending, so the placements and any transcript are deterministic; the
--- counters go on as one action, and the controller orders the chapter abilities
--- they fire (CR 603.3b).
+-- `phase` begins. Ascending, so the placements and any transcript are
+-- deterministic.
 advancing :: Phase.Phase -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 advancing phase controllerOf pid pcs gs =
   let mine oid = case Map.lookup oid pcs of
@@ -214,10 +188,9 @@ advancing phase controllerOf pid pcs gs =
 awaitingChapter :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> Bool
 awaitingChapter pcs events gs oid =
   let chapters = foldMap chaptersOf (Map.lookup oid pcs)
-      -- On the stack: an ability object whose source is this permanent and
-      -- whose condition is a chapter symbol. The `chapterOf` conjunct is CR
-      -- 704.5s's own word, and a regression fence: only a Saga with some other
-      -- triggered ability (CR 715.1a's Saga creature) would tell it apart.
+      -- The `chapterOf` conjunct is CR 704.5s's own word, and a regression
+      -- fence: only a Saga with some other triggered ability (CR 715.1a's Saga
+      -- creature) would tell it apart.
       onStack sid = case fmap Object.source (Game.lookupObject sid gs) of
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == oid && Maybe.isJust (chapterOf (TriggeredAbilitySource.ability triggered))
         _ -> False
@@ -237,9 +210,8 @@ awaitingChapter pcs events gs oid =
    in Foldable.any onStack (Game.allStacks gs) || Foldable.any pending events
 
 -- | CR 704.5s / 715.4: the Sagas whose controllers sacrifice them, paired with
--- the sacrificing player, ascending. Pure, taking the pre-pass projection so
--- Parun.Engine.Sba can judge it against the same board as every other CR 704.5
--- clause (CR 704.3).
+-- the sacrificing player. Takes the pre-pass projection so Parun.Engine.Sba can
+-- judge it against the same board as every other CR 704.5 clause (CR 704.3).
 sacrificing :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 sacrificing controllerOf pcs events gs =
   let done oid = case Map.lookup oid pcs of

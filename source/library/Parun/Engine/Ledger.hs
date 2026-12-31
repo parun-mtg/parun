@@ -57,8 +57,7 @@ discrepancies before after = case logBetween before after of
 -- length, across at most one turn handoff (Parun.Engine.Engine.handoffTurn
 -- moves the log to History.pastTurns), beside whether the earlier log is its
 -- prefix -- not where a reversal cut it (CR 734.1), or Parun.Engine.Cost
--- rewrote it. Nothing where the two are different games (CR 728.1, 730.1a) or
--- turns further apart.
+-- rewrote it. Nothing where the two are different games (CR 728.1, 730.1a).
 logBetween :: GameState.GameState -> GameState.GameState -> Maybe (Bool, Seq.Seq LoggedEvent.LoggedEvent)
 logBetween before after =
   let earlier = TurnRegisters.events (GameState.turn before)
@@ -93,8 +92,8 @@ tapping before after logged =
         Monad.guard (expected /= actual)
         pure (Discrepancy.MkTapState oid expected actual)
 
--- | One entry of `tapping`'s replay: the statuses after it, and whether it
--- reported a change that did not happen (CR 603.2e).
+-- | Beside the statuses, whether the entry reported a change that did not happen
+-- (CR 603.2e).
 tapStep :: Map.Map ObjectId.ObjectId TapState.TapState -> GameEvent.GameEvent -> (Map.Map ObjectId.ObjectId TapState.TapState, Bool)
 tapStep held event =
   let to status oid = case Map.lookup oid held of

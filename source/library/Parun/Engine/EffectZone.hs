@@ -1,14 +1,11 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 113.6m's "or effect" half, asked of an EFFECT: does it move the object the
--- ability is on out of a particular zone, and which zones? The ABILITY-level
--- readings (Parun.Engine.AbilityZone.zonesFunctionedIn and
--- Parun.Engine.Event.Trigger.zonesFunctionedIn) fold this over an ability's
--- effects.
+-- ability is on out of a particular zone, and which zones?
 --
 -- Casing on Effect here is a CLASSIFICATION, not a breach of design.md section
--- 1, as Parun.Engine.ManaAbility is: every arm below answers the one question
--- in the type, never WHICH effect it is.
+-- 1: every arm below answers the one question in the type, never WHICH effect
+-- it is.
 module Parun.Engine.EffectZone where
 
 import qualified Data.Foldable as Foldable
@@ -37,10 +34,9 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
--- CR 113.6b's and CR 113.6m's clauses taken together, each the zones it says the
--- ability functions only in: every clause applies, so their intersection.
--- Nothing when there is no clause, leaving the caller's default; the empty set,
--- functioning nowhere, when two clauses share no zone.
+-- CR 113.6b's and CR 113.6m's clauses taken together: every clause applies, so
+-- their intersection. Nothing when there is no clause, leaving the caller's
+-- default; the empty set, functioning nowhere, when two clauses share no zone.
 conjoin :: [Set.Set Zone.Zone] -> Maybe (Set.Set Zone.Zone)
 conjoin clauses = case clauses of
   [] -> Nothing
@@ -55,25 +51,23 @@ onlyIn = fmap Set.singleton . Set.toList
 -- place. The callers conjoin the zones.
 --
 -- The effect has to name the zone it moves the object out of, and the object
--- moved has to be "THE OBJECT IT'S ON", the `itself` set: Raise Dead's target
--- says nothing about where its own ability functions. A SET because CR 400.7
+-- moved has to be "THE OBJECT IT'S ON", the `itself` set. A SET because CR 400.7
 -- gives one card two names, CR 113.7's source and CR 400.7e's `became`, and
 -- only the caller knows which of those is the same card here.
 --
 -- The map holds the DELAYED ABILITIES the reading is against (CR 113.6m's final
--- sentence), since an Effect.ArmDelayedTrigger may only name one. Every caller
+-- sentence), since an Effect.ArmDelayedTrigger may only name one: the caller
 -- supplies it off the same characteristics the ability is read from
--- (PC.delayedAbilities). Rule 702's own roster
--- (Parun.Engine.Keyword.mintedDelayedAbilities) is unioned in BEHIND it, the
+-- (PC.delayedAbilities). Rule 702's own roster is unioned in BEHIND it, the
 -- order Parun.Engine.Resolve.Arms.Objects's ArmDelayedTrigger arm resolves a
 -- name in. That union is a regression fence rather than proven: every move on
 -- the roster states no origin.
 zonesFunctionedFrom :: Set.Set SlotName.SlotName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone.Zone
 zonesFunctionedFrom itself delayed = zonesFunctionedAgainst itself (Just (Map.union delayed Keyword.mintedDelayedAbilities))
 
--- zonesFunctionedFrom's walk, against exactly the map it is given -- and with no map
--- inside a delayed ability's own effects, where no arm is read at all.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- Against exactly the map it is given -- and with no map inside a delayed
+-- ability's own effects, where no arm is read at all. Exhaustive, not over
+-- Parun.Engine.Children: a classification, every arm judged by someone reading it.
 zonesFunctionedAgainst :: Set.Set SlotName.SlotName -> Maybe (Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone.Zone
 zonesFunctionedAgainst itself delayed effect =
   let -- InSlot naming an `itself` slot, alone or inside an AllOf.
@@ -122,8 +116,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.AtGrant _ -> Set.empty
           ObjectRef.Specific _ -> Set.empty
           -- CR 608.2f's one action on several objects moves the object it's on when
-          -- any member names it: Sandman, Shifting Scoundrel's "return this card and
-          -- target land card from your graveyard".
+          -- any member names it.
           ObjectRef.AllOf refs -> if Foldable.any namesItself refs then foldMap Set.singleton origin else Set.empty
         Effect.DealDamage (DealDamage.MkDealDamage {}) -> Set.empty
         Effect.Fight {} -> Set.empty
@@ -223,8 +216,6 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Create {} -> Set.empty
         Effect.Conjure {} -> Set.empty
         Effect.CreateCopy {} -> Set.empty
-        -- CR 707.4 changes a permanent's copiable values while it stays on the
-        -- battlefield, so nothing leaves a zone and this functions from none.
         Effect.BecomeCopy {} -> Set.empty
         -- CR 707.10 mints a new object onto the stack; nothing the ability is on
         -- moves out of a zone. A carrier moves another card, Ertai's Meddling's
@@ -273,11 +264,9 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Transform _ -> Set.empty
         Effect.Convert _ -> Set.empty
         Effect.Flip _ -> Set.empty
-        -- CR 113.6m asks which zone an ability functions FROM by where the object it is
-        -- on moves. A meld moves the cards the ability NAMED, and the melding ability's
-        -- own source is one of them only because an earlier instruction exiled it --
-        -- that instruction is the move, and this one puts cards onto the battlefield
-        -- from wherever they already are.
+        -- A meld moves the cards the ability NAMED, and the melding ability's own
+        -- source is one of them only because an earlier instruction exiled it --
+        -- that instruction is the move.
         Effect.Meld {} -> Set.empty
         Effect.PhaseOut _ -> Set.empty
         Effect.AddPhases _ -> Set.empty
@@ -286,14 +275,11 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.EndCombatPhase -> Set.empty
         Effect.GainControl (GainControl.MkGainControl {}) -> Set.empty
         Effect.ExchangeControl _ -> Set.empty
-        -- CR 113.6m's final sentence. Without this Prized Amalgam would
-        -- function on the battlefield, where it can never do its work.
-        --
-        -- ONE LEVEL: the delayed ability's own effects are walked with NO map,
-        -- so a delayed ability that arms a second one contributes nothing. The
-        -- rule names the created ability's effect and not what that in turn
-        -- creates, and the missing map also makes this walk terminate on a card
-        -- that arms itself.
+        -- CR 113.6m's final sentence. ONE LEVEL: the delayed ability's own effects
+        -- are walked with NO map, so a delayed ability that arms a second one
+        -- contributes nothing. The rule names the created ability's effect and not
+        -- what that in turn creates, and the missing map also makes this walk
+        -- terminate on a card that arms itself.
         --
         -- Empty for a name neither a face nor rule 702 declares, which
         -- Parun.CardSpec's D4 dataflow lint rejects.
@@ -350,16 +336,13 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.OfferCast {} -> Set.empty
         Effect.OfferNamedCopy {} -> Set.empty
         Effect.OfferNotedCopy {} -> Set.empty
-        -- CR 113.6m names a zone an ability FUNCTIONS in by moving its own object out
-        -- of it. This opcode moves nothing -- it writes a permission onto objects an
-        -- earlier effect already placed -- so it names no zone.
+        -- Moves nothing: it writes a permission onto objects an earlier effect
+        -- already placed.
         Effect.GrantPlayFromExile {} -> Set.empty
         Effect.GrantCopyCast {} -> Set.empty
         -- Descended into, unlike CR 615.5's rider above: rule 608.2f's body runs as
-        -- part of THIS effect, so a move it states is a move this ability's effect
-        -- states, and CR 113.6m reads it. The loop's own reference names the members
-        -- and is never "the object it's on", so only the body can answer at all. No
-        -- card in the pool writes such a body.
+        -- part of THIS effect. The loop's own reference names the members and is
+        -- never "the object it's on", so only the body can answer at all.
         Effect.ForEach loop -> foldMap (zonesFunctionedAgainst itself delayed) (Children.loopBodies loop)
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _ _) -> foldMap (zonesFunctionedAgainst itself delayed) body
         Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> foldMap (zonesFunctionedAgainst itself delayed) (body <> ifDone <> ifAgain)

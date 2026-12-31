@@ -111199,7 +111199,8 @@
     },
     "YDSK": {
       "21": {"card":"Fear of Change"},
-      "24": {"card":"Mangled Soulrager"}
+      "24": {"card":"Mangled Soulrager"},
+      "26": {"card":"Polterheist"}
     },
     "YECL": {
       "4": {"card":"Aquatic Subtlety"},
@@ -111211,6 +111212,7 @@
       "28": {"card":"Volatile Rift"}
     },
     "YEOE": {
+      "23": {"card":"Axavar, Fate Thief"},
       "31": {"card":"Clifftop Retreat"},
       "32": {"card":"Dragonskull Summit"},
       "33": {"card":"Drowned Catacomb"},
@@ -111263,10 +111265,16 @@
     },
     "YOTJ": {
       "6": {"card":"Emerald Collector"},
+      "9": {"card":"Grave Expectations"},
+      "22": {"card":"Grenzo, Crooked Jailer"},
+      "12": {"card":"Impetuous Lootmonger"},
       "18": {"card":"Jet Collector"},
       "10": {"card":"Pearl Collector"},
       "3": {"card":"Ruby Collector"},
-      "13": {"card":"Sapphire Collector"}
+      "13": {"card":"Sapphire Collector"},
+      "8": {"card":"Thieving Aven"},
+      "27": {"card":"Triumphant Getaway"},
+      "29": {"card":"Weave the Nightmare"}
     },
     "YSNC": {
       "10": {"card":"Big Spender"},
