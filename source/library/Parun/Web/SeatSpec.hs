@@ -39,7 +39,7 @@ import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
 
 -- | That a page's state, held for the whole game, holds on to no view it was
--- shown: each is read as it comes (#16563).
+-- shown: each is read as it comes.
 readingSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 readingSpec s = Spec.describe s "Parun.Web.Seat" . Spec.describe s "witness" $ do
   let shown = PlayerViewSpec.testView

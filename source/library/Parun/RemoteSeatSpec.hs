@@ -110,7 +110,7 @@ import qualified Parun.Web.Table as Table
 
 -- That a game some prompts of which are asked again (Command.rewinding) holds
 -- on only to those it may ask again: whether to keep each is settled as it is
--- answered, not as a seat leaves (#16563).
+-- answered, not as a seat leaves.
 keepingSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 keepingSpec s = Spec.describe s "RemoteSeat" $ do
   Spec.it s "settles at each prompt whether a fold keeps it" $ do

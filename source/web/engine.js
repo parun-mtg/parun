@@ -218,7 +218,7 @@ async function fetchAll() {
 fetchAll();
 
 // A page's memory grows to the heap's peak and never shrinks, and iOS ends a
-// page that takes too much (#16563). GHC's collector by default lets the heap
+// page that takes too much. GHC's collector by default lets the heap
 // double before it collects all of it, then copies what lives beside it:
 // compacted in place once a third larger, it peaks at about half that. The
 // runtime reads its options here, as -with-rtsopts does nothing with

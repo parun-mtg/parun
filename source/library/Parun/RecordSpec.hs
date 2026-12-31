@@ -79,7 +79,7 @@ import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Replay
 
 -- That a recording, held for the whole game, holds on to no game an entry was
--- made in: each is read as it comes (#16563).
+-- made in: each is read as it comes.
 recordingSpec :: (Stack.HasCallStack) => Spec.Spec IO n -> n ()
 recordingSpec s = Spec.describe s "Record" $ do
   Spec.it s "reads the game an entry is made in before keeping it" $ do
