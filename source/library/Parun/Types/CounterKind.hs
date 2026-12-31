@@ -43,6 +43,8 @@ data CounterKind keyword
     Level
   | -- | CR 122.1j: +1/+0 for any creature the Equipment holding it is attached to (CR 613.4c).
     Hone
+  | -- | CR 613.4b: a "base power 4" or "base toughness 4" counter, setting that in layer 7b.
+    BasePowerToughness (Maybe Integer) (Maybe Integer)
   | -- | CR 122.1a: any other +X/+Y counter, made only by 'powerToughness'.
     --
     -- +1/+1 and -1/-1 keep their own constructors because CR 704.5q annihilates

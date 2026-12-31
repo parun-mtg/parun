@@ -2270,9 +2270,9 @@ freezeCounters viewOf context gs resolving source =
 -- naming then. A PlayerRef naming no one seat is left standing and names
 -- nobody.
 --
--- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger,
--- its "may" and either-or askers and its effects' player and object
--- references, or one around a choice or a random pick (CR 608.2d), left
+-- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger, a
+-- granted ability's "may" and either-or askers and its effects' player and
+-- object references, or one around a choice or a random pick (CR 608.2d), left
 -- standing too; Parun.FilterPositionLintSpec's AtGrant sweep keeps both out of
 -- card data.
 bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> (ObjectRef.ObjectRef -> [ObjectId.ObjectId]) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)

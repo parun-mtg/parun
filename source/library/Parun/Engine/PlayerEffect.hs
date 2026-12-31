@@ -608,6 +608,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -748,6 +749,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -828,6 +830,7 @@ searchPortion pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana _ _ -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -921,6 +924,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1053,6 +1057,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1175,6 +1180,7 @@ exemptsFrom action oid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1321,6 +1327,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -1417,6 +1424,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -1541,6 +1549,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -1648,6 +1657,7 @@ attackBans pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -1728,6 +1738,7 @@ combatCostsOver pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -2544,7 +2555,8 @@ playAsCopyPermissions effects pid oid gs
       pure (src, permission)
 
 -- CR 602.5: the clauses of its rider that grants let `pid` activate an ability
--- under this rule-702 keyword of `srcId` past. The keyword is compared against
+-- under this rule-702 keyword of `srcId` past, or under any or none where the
+-- grant names no keyword. The keyword is compared against
 -- Parun.Types.ActivatedAbility.keyword, so reconfigure -- no equip ability, per
 -- Forge Anew's ruling -- is not reached. The criterion is asked of the
 -- permanent from the effect's source.
@@ -2556,7 +2568,7 @@ keywordRiderGrantsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] ->
 keywordRiderGrantsGiven effects stamp srcId gs =
   do
     (source, PlayerEffect.KeywordRiderGrant grant) <- effects
-    Monad.guard (Foldable.any (Keyword.designates (KeywordRiderGrant.abilities grant)) stamp)
+    Monad.guard (maybe True (\named -> Foldable.any (Keyword.designates named) stamp) (KeywordRiderGrant.abilities grant))
     Monad.guard (matchesObjectFrom source (KeywordRiderGrant.permanents grant) srcId gs)
     pure (KeywordRiderGrant.relaxes grant)
 
@@ -2656,6 +2668,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.SetMaximumHandSize _ -> Nothing
   PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
   PlayerEffect.IncreaseDevotion _ -> Nothing
+  PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
   PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -2916,6 +2929,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.SetMaximumHandSize _ -> Nothing
   PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
   PlayerEffect.IncreaseDevotion _ -> Nothing
+  PlayerEffect.MaximumLifeTotal _ -> Nothing
   PlayerEffect.ReduceMaximumHandSize _ -> Nothing
   PlayerEffect.DontLoseUnspentMana {} -> Nothing
   PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -3374,6 +3388,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -3454,6 +3469,7 @@ playLandPiles effects pid gs =
         PlayerEffect.SetMaximumHandSize _ -> []
         PlayerEffect.IncreaseMaximumHandSize _ -> []
         PlayerEffect.IncreaseDevotion _ -> []
+        PlayerEffect.MaximumLifeTotal _ -> []
         PlayerEffect.ReduceMaximumHandSize _ -> []
         PlayerEffect.DontLoseUnspentMana {} -> []
         PlayerEffect.LoseLifeForUnspentMana -> []
@@ -3567,6 +3583,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -3677,6 +3694,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -3771,6 +3789,7 @@ protectionCarriers gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -3863,6 +3882,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -3954,6 +3974,7 @@ votesAllowed pid gs =
         PlayerEffect.SetMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseDevotion {} -> Nothing
+        PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -4036,6 +4057,7 @@ offeredExtras pid gs =
         PlayerEffect.SetMaximumHandSize {} -> False
         PlayerEffect.IncreaseMaximumHandSize {} -> False
         PlayerEffect.IncreaseDevotion {} -> False
+        PlayerEffect.MaximumLifeTotal {} -> False
         PlayerEffect.ReduceMaximumHandSize {} -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -4119,6 +4141,7 @@ cascadeActions pid gs =
         PlayerEffect.SetMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseDevotion {} -> Nothing
+        PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -4201,6 +4224,7 @@ drawReveals pid nth gs =
         PlayerEffect.SetMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseDevotion {} -> Nothing
+        PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -4285,6 +4309,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.SetMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseMaximumHandSize {} -> Nothing
         PlayerEffect.IncreaseDevotion {} -> Nothing
+        PlayerEffect.MaximumLifeTotal {} -> Nothing
         PlayerEffect.ReduceMaximumHandSize {} -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -4382,6 +4407,7 @@ maximumHandSize pid gs =
         PlayerEffect.IncreaseMaximumHandSize extra -> fmap (extra +) current
         PlayerEffect.ReduceMaximumHandSize fewer -> fmap (\limit -> if fewer >= limit then 0 else limit - fewer) current
         PlayerEffect.IncreaseDevotion _ -> current
+        PlayerEffect.MaximumLifeTotal _ -> current
         PlayerEffect.CantCastSpells -> current
         PlayerEffect.CantActivateAbilities {} -> current
         PlayerEffect.CantCastMoreThan {} -> current
@@ -4500,6 +4526,7 @@ unspentManaRows pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -4581,6 +4608,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> True
@@ -4653,6 +4681,19 @@ losesLifeForUnspentMana pid gs =
 prohibitsGainingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsGainingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.GainLife) member gs) (Game.lifeSharers pid gs)
 
+-- You Compleat Me's "your maximum life total": the least any player sharing the
+-- total has. Asked by the one funnel a gain settles through
+-- (Parun.Engine.Event.resolveLifeGainSpent).
+maximumLifeTotal :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
+maximumLifeTotal pid gs =
+  let caps = do
+        member <- Game.lifeSharers pid gs
+        (_, PlayerEffect.MaximumLifeTotal most) <- applying member gs
+        pure most
+   in case caps of
+        [] -> Nothing
+        most : others -> Just (Foldable.foldl' min most others)
+
 -- CR 101.2 / 614.17: does an effect say `pid` can't perform an act `reaches`
 -- names? The one reading of PlayerEffect.Cant. A DISJUNCTION, read LIVE through
 -- `applying` (CR 604.2).
@@ -4675,6 +4716,7 @@ forbids reaches pid live =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -4934,6 +4976,7 @@ precludes outcome pid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -5029,6 +5072,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -5202,6 +5246,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.SetMaximumHandSize _ -> False
         PlayerEffect.IncreaseMaximumHandSize _ -> False
         PlayerEffect.IncreaseDevotion _ -> False
+        PlayerEffect.MaximumLifeTotal _ -> False
         PlayerEffect.ReduceMaximumHandSize _ -> False
         PlayerEffect.DontLoseUnspentMana {} -> False
         PlayerEffect.LoseLifeForUnspentMana -> False
@@ -5286,6 +5331,7 @@ targetingRestrictions =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5383,6 +5429,7 @@ hexproofExemptions =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5539,6 +5586,7 @@ unpreventable gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5627,6 +5675,7 @@ unredirectable gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5708,6 +5757,7 @@ damageAsThough gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5751,6 +5801,7 @@ statedFlips pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -5837,6 +5888,7 @@ rollModifiers pid gs =
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseDevotion _ -> Nothing
+        PlayerEffect.MaximumLifeTotal _ -> Nothing
         PlayerEffect.ReduceMaximumHandSize _ -> Nothing
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
@@ -6019,6 +6071,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.SetMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
+  PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
@@ -6128,6 +6181,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.SetMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
+  PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana {} -> pure effect
   PlayerEffect.LoseLifeForUnspentMana -> pure effect

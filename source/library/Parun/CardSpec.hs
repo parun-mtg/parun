@@ -121,6 +121,7 @@ import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Behold as Behold
@@ -572,6 +573,7 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollDie as RollDie
+import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
@@ -994,6 +996,7 @@ objectRefPositions =
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
+        ("becomes-blocked", Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked (plantedRef "bb") Nothing), [plantedRef "bb"]),
         ("block-attacker", Effect.BlockAttacker (plantedRef "ba"), [plantedRef "ba"]),
         ("reselect-attack", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (ReselectedAttack.Among (Set.singleton AttackTargetKind.OfPlayer))), [plantedRef "ra"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (PlayerRef.Relative PlayerRelation.You))), [plantedRef "ja"]),
@@ -3090,6 +3093,8 @@ namedTokens =
       -- Yotia Declares War's "a 0/2 colorless Thopter artifact creature token
       -- with flying named Ornithopter".
       CardName.MkCardName (Text.pack "Ornithopter"),
+      -- Questing Cosplayer's Questing Role, which no rule defines.
+      CardName.MkCardName (Text.pack "Questing"),
       CardName.MkCardName (Text.pack "Rabid Sheep"),
       -- Dragonbroods' Relic's "a 4/4 Dragon creature token named Reliquary
       -- Dragon".
@@ -3353,6 +3358,7 @@ counterKindFilters kind = case kind of
   CounterKind.Stun -> []
   CounterKind.Level -> []
   CounterKind.Hone -> []
+  CounterKind.BasePowerToughness _ _ -> []
   CounterKind.UnsafePowerToughness _ _ -> []
   CounterKind.Named _ -> []
 
@@ -3564,6 +3570,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.15a: lifelink is a static ability with no payload -- its rider rides
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
+  Keyword.Tantrum -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -4832,6 +4839,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.SetMaximumHandSize limit -> fmap snd (quantityFilters limit)
   PlayerEffect.IncreaseMaximumHandSize _ -> []
   PlayerEffect.IncreaseDevotion _ -> []
+  PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and
   -- this traversal is about the spells a player effect names.
@@ -6103,7 +6111,7 @@ effectFilters effect = case effect of
   Effect.BlockAttacker ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ReselectAttack payload -> frame SourceHostFramed (objectRefFilters (ReselectAttack.creature payload))
   Effect.JoinAttack payload -> frame SourceHostFramed (objectRefFilters (JoinAttack.creature payload))
-  Effect.BecomesBlocked _ -> []
+  Effect.BecomesBlocked payload -> frame SourceHostFramed (objectRefFilters (BecomesBlocked.attackers payload))
   Effect.SwitchBlockers _ -> []
   Effect.ExchangeBlocks _ -> []
   -- Swift Silence's "all other spells" is an ObjectRef Filter like Destroy's,
@@ -6897,6 +6905,16 @@ facePlayerEffects surveyed =
     <> do
       Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- surveyedAuthoredEffects surveyed
       pure (Just duration, effect)
+
+-- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it.
+shiftsRollForMana :: (Surveyable a) => a -> Bool
+shiftsRollForMana face =
+  let shifts effect = case effect of
+        PlayerEffect.ModifyDieRoll offer -> case ModifiedRoll.modifier offer of
+          RollModifier.Shift _ -> Foldable.any (not . Cost.requiresNoMana) (ModifiedRoll.cost offer >>= Cost.Type.mana)
+          RollModifier.Reroll _ -> False
+        _ -> False
+   in Foldable.any (shifts . snd) (surveyedPlayerEffects (survey face))
 
 faceReplacementEffects :: Surveyed -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 faceReplacementEffects surveyed =
@@ -8223,6 +8241,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
+  -- Unprinted: an increase or decrease of a die roll with a mana cost, whose
+  -- payment Parun.Engine.Resolve.Effect.throwSettled's `adjusting` does not run
+  -- with the roll open. None in data/cards (2026-12-31).
+  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost" $ do
+    shift <- S.printingOf s registry "Night Shift of the Living Dead"
+    let face = S.combinedFace shift
+        priced effect = case effect of
+          PlayerEffect.ModifyDieRoll offer -> PlayerEffect.ModifyDieRoll offer {ModifiedRoll.cost = Just (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])}
+          _ -> effect
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (shiftsRollForMana face)) "Night Shift of the Living Dead's 1 life is accepted"
+    Spec.assertBool s (shiftsRollForMana doctored) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertEqWith s "no shift for mana" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any shiftsRollForMana . snd) pool)) []
   -- Unprinted: a branch naming the option paid outside a CR 608.2f loop's
   -- per-member offer, whose reading in Parun.Engine.Resolve.Effect.payOffers no
   -- card reaches. None in MTGJSON (2026-12-19) beside Winter's Chill's loop.
