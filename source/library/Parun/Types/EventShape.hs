@@ -7,6 +7,7 @@ import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.Zone as Zone
@@ -40,8 +41,8 @@ data EventShape keyword
     Sacrificed
   | -- | CR 601.2h / 608.2i: a permanent was tapped to pay a cost, each member as it was tapped.
     TappedToPay
-  | -- | CR 708.7 / 608.2i: a permanent was turned face up; its controller is who turned it.
-    TurnedFaceUp
+  | -- | CR 603.2 / 608.2i: a permanent performed this action; its controller is who had it do so.
+    PermanentActed PermanentAction.PermanentAction
   | -- | CR 120.1 / 608.2i: a source dealt such damage, a member once however often it did.
     SourceDealtDamage (SourceDealtDamage.SourceDealtDamage keyword)
   | -- | CR 120.3 / 608.2i: a permanent was dealt damage, a member once, as it was dealt it.

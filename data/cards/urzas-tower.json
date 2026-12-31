@@ -34,6 +34,10 @@
                                   "value": [
                                     {
                                       "type": "HasSubtype",
+                                      "value": "Urzas"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
                                       "value": "Mine"
                                     },
                                     {
@@ -76,6 +80,10 @@
                                 "filter": {
                                   "type": "And",
                                   "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Urzas"
+                                    },
                                     {
                                       "type": "HasSubtype",
                                       "value": "PowerPlant"
@@ -142,6 +150,10 @@
                                   "value": [
                                     {
                                       "type": "HasSubtype",
+                                      "value": "Urzas"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
                                       "value": "Mine"
                                     },
                                     {
@@ -184,6 +196,10 @@
                                 "filter": {
                                   "type": "And",
                                   "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Urzas"
+                                    },
                                     {
                                       "type": "HasSubtype",
                                       "value": "PowerPlant"

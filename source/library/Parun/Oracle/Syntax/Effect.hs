@@ -86,9 +86,13 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Effect as Effect
@@ -309,7 +313,7 @@ commands mood =
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,
-    Grammar.only (Return.garbed Conjuring.placed),
+    Doing.housed (Grammar.only (Return.garbed Conjuring.placed)),
     Conjuring.sifts,
     Conjuring.incubates,
     Conjuring.samples,
@@ -365,9 +369,29 @@ commands mood =
     KeywordAction.repeated,
     KeywordAction.assembled,
     Conjuring.heists,
+    Grammar.only severally,
     Grammar.only Conjuring.conjuresBoth,
     Prevention.prevention rider
   ]
+
+-- | "For each of them, create a token that's a copy of it", "conjure a duplicate
+-- of it", of what one event befell several of: one instruction makes them all.
+severally :: Grammar Effect
+severally =
+  let words_ = Text.pack "for each of them, "
+      slot = Target.becameSlot
+      many s = Scope.much s == Just (Quantity.BoundCount slot)
+      one s = s {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = False}
+      ofEach e = case e of
+        Effect.CreateCopy c -> CreateCopy.original c == CopyOriginal.OfObject (ObjectRef.InSlot slot)
+        Effect.Conjure c -> Conjure.cards c == ConjureCards.Duplicate (ObjectRef.InSlot slot)
+        _ -> False
+      g = Grammar.admitting (const ofEach) (Grammar.choice [Grammar.before "create " (Copying.duplicate quotation Reference.you), Conjuring.conjures (\base _ -> base <> " ") Reference.you])
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting [Text.unpack words_],
+          Grammar.parse = \s t -> Monad.guard (many s) *> foldMap (Grammar.parse g (one s)) (Text.stripPrefix words_ t),
+          Grammar.render = \s e -> Monad.guard (many s) *> fmap (Bifunctor.first (words_ <>)) (Grammar.render g (one s) e)
+        }
 
 -- | How instructions are said in place of an event.
 instructing :: Replacement.Saying

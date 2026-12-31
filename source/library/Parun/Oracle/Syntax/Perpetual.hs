@@ -465,7 +465,8 @@ later number g =
     (\(f, a) -> let (qs, fs) = List.partition Noun.isQualifier (Noun.conjuncts f) in Monad.guard (not (Foldable.null qs)) *> Just ((Noun.conjunction fs, a), qs))
     (Grammar.both g (Noun.qualifiers Noun.Card number))
 
--- | "~ intensifies", "cards you own named ~ intensify".
+-- | "~ intensifies", "cards you own named ~ intensify", "all Chorus cards you own
+-- intensify".
 intensifies :: Grammar Effect
 intensifies =
   let one = Grammar.after (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it"))) " intensifies"
@@ -474,11 +475,12 @@ intensifies =
           (\name -> Just (everywhere [Filter.HasName name]))
           (\r -> case r of ObjectRef.EachCard (Filter.And [f, Filter.HasName name]) | f == yours -> Just name; _ -> Nothing)
           (Grammar.before "cards you own named " (Grammar.after Reference.cardName " intensify"))
+      titled r = case r of ObjectRef.EachCard (Filter.And [_, Filter.HasName _]) -> True; _ -> False
       by = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " by " Number.amount]
    in Grammar.embed
         (\(r, n) -> modify r (Modification.Intensify n))
         (\e -> case e of Effect.ModifyTarget m | Modification.Intensify n <- ModifyTarget.modification m -> Just (ModifyTarget.ref m, n); _ -> Nothing)
-        (Grammar.both (Grammar.choice [one, named]) by)
+        (Grammar.both (Grammar.choice [one, named, Grammar.after (Grammar.admitting (const (not . titled)) owned) " intensify"]) by)
 
 -- | "A one-time boon with \"When you cast a creature spell, ...\"", an ability of
 -- no object that triggers so many times, after what its getter gets.

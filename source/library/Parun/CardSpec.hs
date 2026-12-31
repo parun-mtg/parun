@@ -4046,6 +4046,7 @@ conjureReferenceFilters cards = case cards of
 namedCopyReferenceFilters :: NamedCopySource.NamedCopySource -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 namedCopyReferenceFilters names = case names of
   NamedCopySource.Unchosen {} -> []
+  NamedCopySource.Choosing from -> namedCopyReferenceFilters (NamedCopySource.AtRandom from)
   NamedCopySource.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   -- The objects whose mana costs narrow the picks are named by a ref of their own.
   NamedCopySource.SameManaCostAs ref from -> namedCopyReferenceFilters (NamedCopySource.AtRandom from) <> objectRefFilters ref
@@ -5822,6 +5823,7 @@ manaRiderEffectFilters :: ManaRiderEffect.ManaRiderEffect -> [(Framing, Filter.T
 manaRiderEffectFilters effect = case effect of
   ManaRiderEffect.CantBeCountered -> []
   ManaRiderEffect.GainsKeyword keyword duration -> keywordFilters keyword <> durationFilters duration
+  ManaRiderEffect.SetsBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness power toughness) duration -> foldMap quantityFilters power <> foldMap quantityFilters toughness <> durationFilters duration
   ManaRiderEffect.EntersWithCounters counters -> withCountersFilters counters
 
 -- The predicate CR 106.7's "could produce" carries, or "each color among".
