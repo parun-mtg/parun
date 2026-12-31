@@ -1457,6 +1457,21 @@ entries =
           line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Horror]}
           horror = Oracle.Face.bare (CardName.MkCardName (Text.pack "Horror Token")) Nothing Nothing Set.empty line (Just (Power.MkPower apart)) (Just (Toughness.MkToughness apart)) Map.empty
        in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
+    -- Asked of the card in exile, or of a library with no card to exile.
+    after [exiled] "if it's a permanent card, you may put it onto the battlefield under your control. if you don't, create a 1/1 blue Fish creature token" $
+      let held fs = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And (Filter.IsBound exiled : fs)) Aggregation.Members))
+          lasting = Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker])
+          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Fish]}
+          fish = Oracle.Face.bare (CardName.MkCardName (Text.pack "Fish Token")) Nothing Nothing (Set.singleton Color.Blue) line (Just (Power.MkPower (Quantity.Literal 1))) (Just (Toughness.MkToughness (Quantity.Literal 1))) Map.empty
+          none = Condition.Compares (Compares.MkCompares (Quantity.WasBound exiled) Comparison.Exactly (Quantity.Literal 0))
+       in Told
+            [ (clause [moving Zone.Battlefield (ObjectRef.InSlot exiled) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (held [lasting]), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+              (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
+            ],
+    entry "put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield" $
+      let cheaper = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (slot "thatDepartedPermanent") Measure.ManaValue)))
+          kin = (anyOne (Filter.And [Filter.IsCard, Filter.HasCardType CardType.Creature, owned, cheaper])) {ChosenPermanents.zone = Zone.Command, ChosenPermanents.ownZones = Set.singleton Zone.Hand}
+       in Instructed [placing (ObjectRef.ChosenPermanents kin) Zone.Battlefield (Just (slot "returned")) EntryRiders.defaultValue],
     -- CR 608.2h: its power is looked at before it leaves.
     entry "return another creature you control to its owner's hand, then put a number of +1/+1 counters equal to that creature's power on ~" $
       let returned = slot "returned"
@@ -1886,7 +1901,12 @@ events :: Grammar.Grammar Scope.Scope TriggerCondition.TriggerCondition
 events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 
 instructions :: Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-instructions = offered (\m -> case m of Instructed es -> Just es; _ -> Nothing)
+instructions =
+  let -- What the last of them puts onto the battlefield is "that creature" after.
+      entered es s = case reverse es of
+        Effect.MoveToZone m : _ | MoveToZone.zone m == Zone.Battlefield, Just to <- MoveToZone.slot m -> s {Scope.antecedent = [to], Scope.arrived = Just to, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.filled = Set.insert to (Scope.filled s)}
+        _ -> s
+   in noting entered (offered (\m -> case m of Instructed es -> Just es; _ -> Nothing))
 
 -- | What that player does.
 deeds :: PlayerRef.PlayerRef -> Grammar.Grammar Scope.Scope [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]

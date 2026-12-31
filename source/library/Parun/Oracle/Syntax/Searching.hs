@@ -297,7 +297,13 @@ seeking person who becoming =
       several e = case e of
         Effect.Search x -> Search.quantity x /= Just (Quantity.Literal 1)
         _ -> False
-   in Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
+      -- One card you put onto the battlefield, which "it" then is, and nothing else.
+      enters e = case e of
+        Effect.Search x -> person == Mood.Imperative && not (several e) && Foldable.elem (Search.destination x) [SearchDestination.Battlefield, SearchDestination.BattlefieldTapped]
+        _ -> False
+      clearing e s = if enters e then s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing} else s
+      entered slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+   in Reference.fillingSuch enters "found" slotted held entered . Reference.noting clearing . Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
             [ undescribed . Grammar.admitting (const isOne) $ Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular),
