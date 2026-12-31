@@ -7,7 +7,7 @@ import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.QualityChooser as QualityChooser
-import qualified Parun.Codec.SlotName as SlotName
+import qualified Parun.Codec.SubtypesHeld as SubtypesHeld
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -49,4 +49,4 @@ codec =
           <*> Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
           <*> Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
           <*> Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser
-          <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) ChooseQuality.among
+          <*> Fields.defaulted "among" Nothing (Common.maybe SubtypesHeld.codec) ChooseQuality.among

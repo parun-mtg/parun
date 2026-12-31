@@ -135,7 +135,7 @@ change quotation mood =
       verb number =
         let says one many = if mood == Mood.Had || number == Oracle.Filter.Plural then many else one
          in Grammar.choice
-              [ Grammar.before (says "gets " "get ") (Grammar.only Changing.resizing),
+              [ Grammar.before (says "gets " "get ") (Grammar.only (Grammar.choice [Changing.resizing, Changing.booked])),
                 Grammar.before (says "gains " "gain ") (Becoming.granted (Grammar.choice [quotation, prismatic, Grammar.exactly "this ability" [Modification.GainThisAbility]])),
                 Grammar.before (says "becomes " "become ") (Becoming.described quotation Count.amount number),
                 Grammar.before (says "has " "have ") (Grammar.only (Becoming.based Count.amount)),
