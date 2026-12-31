@@ -1,0 +1,32 @@
+{
+  "faces": [
+    {
+      "name": "Everyone's an Impostor",
+      "oracleText": "(Start the game with this Conspiracy face up in the command zone. It doesn't count toward your minimum deck size.)\nAll creatures have changeling. (Yes, we know this doesn't actually work. Okay, Gavin didn't know, but we'll humor him.)",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "HasCardType",
+              "value": "Creature"
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Changeling"
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Conspiracy"
+        ]
+      }
+    }
+  ]
+}

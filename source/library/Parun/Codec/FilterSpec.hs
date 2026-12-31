@@ -76,6 +76,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -118,6 +119,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       (Filter.codec Keyword.codec)
       (Filter.NameContains (Text.pack "T"))
       " {\"type\":\"NameContains\",\"value\":\"T\"} "
+  Spec.it s "NameHasChosenLetter carries where the letter is" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameHasChosenLetter LetterPlace.Anywhere)
+      " {\"type\":\"NameHasChosenLetter\",\"value\":\"Anywhere\"} "
+  Spec.it s "NameBeginsWithAny carries its letters" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameBeginsWithAny (Text.pack "ABC"))
+      " {\"type\":\"NameBeginsWithAny\",\"value\":\"ABC\"} "
   Spec.it s "HasCardType" $
     CommonSpec.assertCodec
       s
@@ -322,6 +335,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CardsInZone Zone.Graveyard (ControlMargin.FewerThanYou 2) (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardsInZone\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"margin\":{\"type\":\"FewerThanYou\",\"value\":2},\"zone\":\"Graveyard\"}} "
+  Spec.it s "HasPlayerCounters" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.HasPlayerCounters PlayerCounterKind.Poison (ControlMargin.AtLeast 7))
+      " {\"type\":\"HasPlayerCounters\",\"value\":{\"kind\":\"Poison\",\"margin\":{\"type\":\"AtLeast\",\"value\":7}}} "
   Spec.it s "HasLife" $
     CommonSpec.assertCodec
       s

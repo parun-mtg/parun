@@ -620,6 +620,14 @@ standing ofSource sourceStatus =
           sourced
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n; _ -> Nothing)
           (Grammar.admitting (const (\f -> case f of Filter.HasCardType _ -> True; Filter.HasSubtype _ -> True; _ -> False)) (Cost.articled Noun.Permanent))
+      -- "~ is named ~", which a change of name may have made untrue.
+      titled =
+        Grammar.embed
+          (sourced . Filter.HasName)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Just (Filter.HasName name) <- sourceStatus n -> Just name; _ -> Nothing)
+          (Grammar.before (Reference.self <> " is named ") Reference.cardName)
+      -- "It" is the source after this.
+      intense = Reference.noting (\_ s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False})
       typedOf = Grammar.choice (fmap (\subject -> about subject typed) [named " is ", itself "it's "])
       entered = Comparing.least 1 Quantity.EnteredThisTurn
       before = Comparing.least 1 (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) Reference.you)
@@ -706,7 +714,9 @@ standing ofSource sourceStatus =
           Grammar.exactly (Reference.self <> " is on the battlefield") there,
           Grammar.partial (const (Just there)) (\c -> Monad.guard (c == there) *> Just ()) (itself "it's on the battlefield"),
           Grammar.exactly (Reference.self <> " is in the command zone or on the battlefield") eminent,
-          Comparing.threshold (Comparing.compares Quantity.Intensity Comparison.Exactly) (Grammar.before (Reference.self <> "'s intensity is ") Grammar.digits),
+          intense (Comparing.threshold (Comparing.compares Quantity.Intensity Comparison.Exactly) (Grammar.before (Reference.self <> "'s intensity is ") Grammar.digits)),
+          intense (Comparing.reached Quantity.Intensity (Grammar.before (Reference.self <> "'s intensity is ") (Grammar.closed Grammar.digits " or more"))),
+          titled,
           Grammar.exactly "it's neither day nor night" (Comparing.compares facing Comparison.AtMost 0),
           -- CR 509.1h.
           Grammar.partial (Just . fst) (\c -> Just (c, ())) (Grammar.both (Comparing.tallying permanents [Filter.IsBlocking (Just Filter.IsSource)] (Grammar.closed (Comparing.anySome Noun.Permanent) " are blocking ")) (itself "it")),

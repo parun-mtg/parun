@@ -281,6 +281,8 @@ layer m = case m of
   Modification.Colors {} -> Layer.Color
   Modification.ChosenColor _ -> Layer.Color
   Modification.SwitchPowerToughness -> Layer.SwitchPT
+  -- After every sublayer of layer 7, so none of them moves it.
+  Modification.FixPowerToughness {} -> Layer.Rules
   Modification.AssignCombatDamage _ -> Layer.Rules
   -- CR 613.11: a rules change, not an ability.
   Modification.AssignCombatDamageAs {} -> Layer.Rules
@@ -920,6 +922,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- nothing.
         Modification.SetName naming -> case naming of
           NameSource.Printed named -> pc {PC.names = Set.singleton named}
+          NameSource.Nameless -> pc {PC.names = Set.empty}
           NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
             Just named | not (Set.null named) -> pc {PC.names = named}
             _ -> pc
@@ -949,6 +952,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 613.4d.
         Modification.SwitchPowerToughness ->
           pc {PC.power = PC.toughness pc, PC.toughness = PC.power pc}
+        Modification.FixPowerToughness power toughness ->
+          pc {PC.power = Just power, PC.toughness = Just toughness}
         -- CR 510.1a: a marker read only while assigning combat damage, where
         -- combatDamageAmountOf says which of several holds.
         Modification.AssignCombatDamage amount ->
@@ -1205,6 +1210,7 @@ cardTypesAfter m types = case m of
   Modification.SetBasePowerToughness {} -> types
   Modification.ModifyPowerToughness {} -> types
   Modification.SwitchPowerToughness -> types
+  Modification.FixPowerToughness {} -> types
   Modification.AssignCombatDamage _ -> types
   Modification.AssignCombatDamageAs {} -> types
   Modification.GrantsController _ -> types
@@ -2449,6 +2455,7 @@ freezeQuantities viewOf gs announcedOn source context m =
           Modification.Colors ColorScope.AsCharacteristic mode
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
         Modification.SwitchPowerToughness -> Just m
+        Modification.FixPowerToughness {} -> Just m
         Modification.ExchangeTextBoxes -> Just m
         Modification.AddNamesMatching _ -> Just m
         -- Nothing frozen: no resolution stores a chosen name.
@@ -2516,6 +2523,7 @@ quantitiesOf m = case m of
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
+  Modification.FixPowerToughness {} -> []
   Modification.ExchangeTextBoxes -> []
   Modification.AddNamesMatching _ -> []
   Modification.SetName _ -> []
@@ -2579,6 +2587,7 @@ referenceQuery m = case m of
   Modification.Colors {} -> Nothing
   Modification.ChosenColor _ -> Nothing
   Modification.SwitchPowerToughness -> Nothing
+  Modification.FixPowerToughness {} -> Nothing
   Modification.ExchangeTextBoxes -> Nothing
   Modification.AssignCombatDamage _ -> Nothing
   Modification.GrantsController _ -> Nothing
@@ -2668,6 +2677,7 @@ setsLandSubtype m = case m of
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.SwitchPowerToughness -> False
+  Modification.FixPowerToughness {} -> False
   Modification.ExchangeTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
@@ -4108,6 +4118,7 @@ removesAbilities m = case m of
   Modification.SetBasePowerToughness {} -> False
   Modification.ModifyPowerToughness {} -> False
   Modification.SwitchPowerToughness -> False
+  Modification.FixPowerToughness {} -> False
   -- CR 612.5 REPLACES a text box, at layer 3, rather than removing abilities.
   Modification.ExchangeTextBoxes -> False
   Modification.AddNamesMatching _ -> False
@@ -4846,6 +4857,8 @@ measureReads measure = case measure of
   Measure.PrintedToughness -> Set.singleton PowerA
   Measure.ManaValue -> Set.empty
   Measure.ColorCount -> Set.singleton Colors
+  -- CR 613.1c: names are written in layer 3, which no aspect tracks.
+  Measure.NameCount -> Set.empty
   -- CR 205.3m's creature types are layer 4's (CR 613.1d). A regression fence:
   -- Diligent Zookeeper reads the count in layer 7c, where nothing writes a
   -- subtype.
@@ -4920,6 +4933,7 @@ filterReads f = case f of
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   Filter.Type.NameHasChosenLetter _ -> Set.empty
+  Filter.Type.NameBeginsWithAny _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -4997,6 +5011,7 @@ filterReads f = case f of
   Filter.Type.CardsInZone _ _ g -> filterReads g
   -- A life total, which no Modification writes (CR 119.1).
   Filter.Type.HasLife _ -> Set.empty
+  Filter.Type.HasPlayerCounters {} -> Set.empty
   Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
   -- And the seat it is reframed to.
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
@@ -5274,6 +5289,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasName _ -> False
   Filter.Type.NameContains _ -> False
   Filter.Type.NameHasChosenLetter _ -> False
+  Filter.Type.NameBeginsWithAny _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
@@ -5325,6 +5341,7 @@ filterReadsPeers f = case f of
   -- DESCENT for Controls' reason.
   Filter.Type.CardsInZone _ _ g -> filterReadsPeers g
   Filter.Type.HasLife _ -> False
+  Filter.Type.HasPlayerCounters {} -> False
   -- DESCENT for Controls' reason.
   Filter.Type.FromPerspective _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
@@ -5467,6 +5484,7 @@ modificationWrites m = case m of
   Modification.SetBasePowerToughness {} -> Set.singleton PowerA
   Modification.ModifyPowerToughness {} -> Set.singleton PowerA
   Modification.SwitchPowerToughness -> Set.singleton PowerA
+  Modification.FixPowerToughness {} -> Set.singleton PowerA
   -- CR 305.7's strip writes the rules text too, and only Replace strips.
   Modification.LandSubtype mode _ -> case mode of
     ChangeMode.Replace -> Set.fromList [Subtypes, Keywords]
@@ -5577,6 +5595,7 @@ modificationReads m = case m of
   Modification.LoseKeywordFamily _ -> Set.empty
   Modification.CantHaveKeyword _ -> Set.empty
   Modification.SwitchPowerToughness -> Set.empty
+  Modification.FixPowerToughness {} -> Set.empty
   -- The text boxes it took had the word changes older than it (changesText):
   -- the keywords and ability lists exchangeTextBoxFrom moves. Not Subtypes: CR
   -- 612.5 exchanges the rules text, so the type line stays. The edge to such a
@@ -5647,6 +5666,7 @@ quantityReads q = case q of
   Quantity.Type.Intensity -> Set.empty
   -- CR 707.2: a mana cost is copiable, ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
+  Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
   Quantity.Type.StationMeasure -> Set.singleton PowerA
   -- controllerGrants is declared as Keywords (GrantsController's write).
@@ -7758,6 +7778,7 @@ grantsKeywordWhere p m = case m of
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
+  Modification.FixPowerToughness {} -> False
   -- CR 612.5 moves whatever keywords and replacement effects the other text box
   -- holds, which this function cannot see; True, since a wrong True costs only
   -- a projection
@@ -7840,6 +7861,7 @@ grantsMintingType m = case m of
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
+  Modification.FixPowerToughness {} -> False
   -- CR 612.5: the exchange leaves the type line alone.
   Modification.ExchangeTextBoxes -> False
   Modification.AddNamesMatching _ -> False
@@ -7945,6 +7967,7 @@ grantsAbilityWhere p m = case m of
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
+  Modification.FixPowerToughness {} -> False
   Modification.ExchangeTextBoxes -> False
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False

@@ -151,6 +151,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
@@ -1569,6 +1570,8 @@ part quotation number =
             Grammar.only (Grammar.before is (change (becoming number))),
             -- CR 701.15.
             Grammar.only (Grammar.before is (change (Grammar.exactly "goaded" (Modification.Goaded Nothing)))),
+            -- CR 612.8.
+            Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             Grammar.before loses (changed Becoming.losing),
@@ -2341,6 +2344,7 @@ choices r =
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
           ChosenQuality.Parity -> Set.singleton Scope.Parity
+          ChosenQuality.Letter ChoiceOrdinal.First _ -> Set.singleton Scope.Letter
           ChosenQuality.Number ChoiceOrdinal.First _ _ _ _ -> Set.singleton Scope.Number
           ChosenQuality.Word ws -> Set.singleton (Scope.Word (NonEmpty.toList ws))
           _ -> Set.empty
@@ -2454,6 +2458,7 @@ choosable =
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
+          quality "a letter" (ChosenQuality.Letter ChoiceOrdinal.First Nothing),
           asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
           asked quantified,
           -- Whose ability words the two by where they stand: left is the first.

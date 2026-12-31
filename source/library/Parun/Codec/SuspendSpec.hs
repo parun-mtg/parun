@@ -22,7 +22,7 @@ import qualified Parun.Types.SuspendCounters as SuspendCounters
 codec :: Codec.Codec (Suspend.Suspend Keyword.Keyword)
 codec = Suspend.codec Keyword.codec
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Suspend" $ do
   -- CR 702.62a: Rift Bolt's "Suspend 1--{R}".
   Spec.it s "MkSuspend" $
@@ -31,7 +31,14 @@ spec s = Spec.describe s "Parun.Codec.Suspend" $ do
       codec
       ( Suspend.MkSuspend
           { Suspend.counters = SuspendCounters.Literal 1,
-            Suspend.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]), Cost.components = []}
+            Suspend.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]), Cost.components = []},
+            Suspend.fromCommandZone = False
           }
       )
       " {\"counters\":{\"type\":\"Literal\",\"value\":1},\"cost\":{\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}]}} "
+  Spec.it s "MkSuspend, from the command zone" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal 4, Suspend.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, Suspend.fromCommandZone = True})
+      " {\"counters\":{\"type\":\"Literal\",\"value\":4},\"cost\":{\"mana\":[]},\"fromCommandZone\":true} "

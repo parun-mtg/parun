@@ -6,6 +6,7 @@ import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.EarlierChoices as EarlierChoices
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.NameLikeness as NameLikeness
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
@@ -30,3 +31,4 @@ codec =
       <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) ChooseCardName.among
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseCardName.selection
       <*> Fields.defaulted "earlier" EarlierChoices.Type.Forgotten EarlierChoices.codec ChooseCardName.earlier
+      <*> Fields.defaulted "likeness" Nothing (Common.maybe NameLikeness.codec) ChooseCardName.likeness

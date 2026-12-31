@@ -159,6 +159,7 @@ import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -471,7 +472,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             priceable =
               fmap
                 (if CastOffer.reduction offer == 0 then laden else lessened . laden)
-                (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
+                (if alternative then (if PlayerEffect.prohibitsAlternativeCosts caster proposed then [] else applied) else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits
             -- rather than finding its own, so a prototyped cast that has it
             -- brings no normal one that lacks it
@@ -1233,6 +1234,9 @@ rollToVisit runSubgame pid = do
   Foldable.for_ rolled $ \result -> do
     visited <- State.gets (Attraction.visited pid result)
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}, VisitRoll.visited = visited}))
+    -- "Whenever you visit an Attraction", one act of each.
+    Foldable.for_ visited $ \oid ->
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Visit oid Nothing Nothing [] Nothing)))
 
 -- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect and
 -- recorded; answers its result.
