@@ -97,8 +97,10 @@
                       {
                         "type": "PromoteToCommander",
                         "value": {
-                          "type": "InSlot",
-                          "value": "chosen"
+                          "objects": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          }
                         }
                       }
                     ]

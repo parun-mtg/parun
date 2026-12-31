@@ -120,6 +120,8 @@ data Quantity
     StartingLifeTotal StartingLifeTotal.StartingLifeTotal
   | -- | CR 103.2a: how many cards that player's starting deck held, commander too (CR 903.6).
     StartingDeckSize PlayerRef.PlayerRef
+  | -- | CR 100.2: the fewest cards that player's deck could have, in the format played.
+    MinimumDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
   | -- | CR 726.1 / 727.1: 1 if that player holds, or began the turn with, the designation, else 0.
