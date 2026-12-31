@@ -7068,7 +7068,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (anySurveyedOrMinted (cardOffends . surveyedFace) . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
         conjuredReading declared = (vanillaFace "Conjured" instantLine) {Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot slot))] declared}
-    Spec.assertEqWith s "no dangling or unused slots" (fmap (S.nameOf . Printing.card) offenders) []
+    -- CR 400.3: Nice's card goes to its owner's hand, whoever the target is.
+    Spec.assertEqWith s "no dangling or unused slots but Nice's target" (fmap (S.nameOf . Printing.card) offenders) [CardName.MkCardName (Text.pack "Naughty//Nice")]
     -- The rejecting direction through the descent, which the corpus never
     -- exercises: the pair differs in the conjured spell declaring its slot.
     Spec.assertBool s (sweeps (mintingSpell conjureCard (conjuredReading []))) "a conjured spell reading a slot it never declares is caught"

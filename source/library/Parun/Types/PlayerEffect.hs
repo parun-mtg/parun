@@ -163,7 +163,7 @@ data PlayerEffect
     CantSearchLibraries CantSearchLibraries.CantSearchLibraries
   | -- | CR 614.1a / 701.23f: searches only that many of a library's top cards instead of it all.
     SearchesTopOfLibraries Natural.Natural
-  | -- | CR 704.5i / 704.5j: the state-based action doesn't apply to their matching permanents.
+  | -- | CR 704: the state-based action doesn't apply to their matching permanents.
     StateBasedActionDoesntApply StateBasedAction.StateBasedAction (Filter.Filter Keyword.Keyword)
   | -- | CR 701.32 / 904.9: schemes can't be set in motion.
     CantSetSchemesInMotion

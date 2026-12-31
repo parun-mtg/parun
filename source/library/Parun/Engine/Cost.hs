@@ -4102,9 +4102,9 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
-        -- a cost carrying {Q} twice, or two mana abilities of one permanent
-        -- that a board takes together (Mana.sourceOptions); data/cards/ prints
-        -- neither.
+        -- two mana abilities of one permanent that a board takes together
+        -- (Mana.sourceOptions), which data/cards/ doesn't print, or a cost
+        -- carrying {Q} twice, which `turnedInTurn` judges.
         CostComponent.UntapThis -> Nothing
         -- CR 701.43b: an exerted permanent may be exerted again.
         CostComponent.ExertThis -> Nothing
@@ -4374,7 +4374,40 @@ sameMana pid before after =
 -- the boards `reached` has them paid on, those the cost's own taps leave among
 -- them (`ownTaps`), beside these others, or Nothing.
 payableUnder :: [Claim.Type.Claim] -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Maybe [Claim.Type.Claim]
-payableUnder beside board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid components reached =
+payableUnder beside board slots pid oid components reached = case turnedInTurn components of
+  Nothing -> payableTogether beside board slots pid oid components reached
+  Just (turn, turns, others)
+    | turnsInTurn slots pid oid (turn : turns) (Snapshot.state (reached turn)) -> payableTogether beside board slots pid oid (turn : others) reached
+    | otherwise -> Nothing
+
+-- The {T} and {Q} parts of a cost holding both, in printed order, the first
+-- apart, and the cost's other parts (Snow Mercy). They leave one order payable,
+-- each turning the source back for the next (CR 601.2h), so they are judged and
+-- paid as printed, and only the first spends what the board held.
+turnedInTurn :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Maybe (CostComponent.CostComponent Keyword.Type.Keyword, [CostComponent.CostComponent Keyword.Type.Keyword], [CostComponent.CostComponent Keyword.Type.Keyword])
+turnedInTurn components = case List.partition turnsSource components of
+  (turn : turns, others) | Foldable.any (/= turn) turns -> Just (turn, turns, others)
+  _ -> Nothing
+
+-- CR 107.5 / 107.6.
+turnsSource :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+turnsSource component = component == CostComponent.TapThis || component == CostComponent.UntapThis
+
+-- CR 118.3: can the source be turned by each of these in this order? A stun
+-- counter keeps it tapped through a {Q} (CR 122.1d), which only a last {Q}
+-- can bear.
+turnsInTurn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
+turnsInTurn slots pid oid turns gs = case turns of
+  [] -> True
+  turn : rest ->
+    let stays = turn == CostComponent.UntapThis && Projection.counterCount CounterKind.Stun oid gs > 0
+        becoming = if turn == CostComponent.TapThis || stays then TapState.Tapped else TapState.Untapped
+        turned = gs {GameState.objects = Map.adjust (\object -> object {Object.tapped = becoming}) oid (GameState.objects gs)}
+     in canPayComponent slots pid oid turn gs && turnsInTurn slots pid oid rest turned
+
+-- `payableUnder` for a cost turning its source one way at most.
+payableTogether :: [Claim.Type.Claim] -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Maybe [Claim.Type.Claim]
+payableTogether beside board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid components reached =
   let supposed = ownTaps slots pid oid components reached
       under (judged, unfed) =
         let paid component = canPayComponentGiven (judged component) slots pid oid component
@@ -8423,9 +8456,11 @@ bindArrivals slot arrived = case arrived of
 -- NOT `sourceForced`: CR 601.2h's "unpayable costs can't be paid" leaves one
 -- order where the source's own parts are all there is (data/scenarios/cost's
 -- "CR 601.2h Evolving Wilds is tapped then sacrificed without being asked").
+-- NOT the source's own {T}s and {Q}s alone, whose order is forced likewise
+-- (`turnedInTurn`).
 orderObservable :: [NonEmpty.NonEmpty (CostComponent.CostComponent Keyword.Type.Keyword)] -> Bool
 orderObservable instructions = case filter (Foldable.any orderSensitive) instructions of
-  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced sensitive)
+  sensitive@(first : rest@(_ : _)) -> not (Foldable.all (== first) rest) && not (sourceForced sensitive) && not (Foldable.all (Foldable.all turnsSource) sensitive)
   _ -> False
 
 -- Do these order-sensitive instructions each move the source or touch nothing

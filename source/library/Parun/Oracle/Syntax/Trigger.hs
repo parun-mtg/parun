@@ -201,6 +201,8 @@ condition =
       Befalling.opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
       Grammar.exactly "At the beginning of the game" TriggerCondition.GameBegins,
+      -- Fruitcake Elemental's, which no Oracle text says.
+      Scope.rarely (Grammar.exactly "At the end of your turn" (stepAt (Phase.Ending EndingStep.EndStep) PlayerRelation.You)),
       Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.exactly "At end of combat on your turn" (stepAt (Phase.Combat CombatStep.EndOfCombat) PlayerRelation.You),
       Grammar.before "When " lacking,

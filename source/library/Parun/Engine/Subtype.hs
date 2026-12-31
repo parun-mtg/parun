@@ -84,17 +84,24 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Clamfolk
--- (Clam-I-Am), Die (Pippa, Duchess of Dice's token), Fan (The Sphere's token),
--- Pigeon (New Coopenna) and planar types (Mojave Desert). An object printed
--- with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card or a playtest plane, in no CR 205.3 list: Alicorn and
+-- Pony (Princess Twilight Sparkle), Chicken (Robot Chicken), Clamfolk
+-- (Clam-I-Am), Cyborg (Rules Lawyer), Deb (Deb Thomas), Die (Pippa, Duchess of
+-- Dice's token), Fan (The Sphere's token), Pigeon (New Coopenna) and planar
+-- types (Mojave Desert). An object printed with one keeps it, but no
+-- enumeration of a family reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
-    [ Subtype.Clamfolk,
+    [ Subtype.Alicorn,
+      Subtype.Chicken,
+      Subtype.Clamfolk,
+      Subtype.Cyborg,
+      Subtype.Deb,
       Subtype.Die,
       Subtype.Fan,
       Subtype.Pigeon,
+      Subtype.Pony,
       Subtype.Amsterdam,
       Subtype.Atlanta,
       Subtype.BlindEternities,
@@ -235,6 +242,7 @@ correlatedCardTypes subtype
       Subtype.Dakkon -> Set.singleton CardType.Planeswalker
       Subtype.Daretti -> Set.singleton CardType.Planeswalker
       Subtype.Davriel -> Set.singleton CardType.Planeswalker
+      Subtype.Deb -> Set.singleton CardType.Planeswalker
       Subtype.Dellian -> Set.singleton CardType.Planeswalker
       Subtype.Dihada -> Set.singleton CardType.Planeswalker
       Subtype.Domri -> Set.singleton CardType.Planeswalker
