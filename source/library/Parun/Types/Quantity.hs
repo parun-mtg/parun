@@ -96,8 +96,6 @@ data Quantity
     LettersOnNameStickers Text.Text
   | -- | CR 201.1: how many of these letters, either case, or of the source's chosen one, are in its names.
     LettersInName (Maybe Text.Text)
-  | -- | CR 201.1: how many words the object's names have together, a blank not being one (CR 123.6a).
-    WordsInName
   | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
   | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.

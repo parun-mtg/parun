@@ -553,7 +553,6 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
-  Quantity.Type.WordsInName -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False

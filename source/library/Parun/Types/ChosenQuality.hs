@@ -38,8 +38,8 @@ data ChosenQuality keyword
     Parity
   | -- | CR 607.2f / 614.12c: one of these words, as its 1-based position in ObjectChoices.number.
     Word (NonEmpty.NonEmpty Text.Text)
-  | -- | CR 123.6d: one letter of the alphabet, as its 1-based position in ObjectChoices.number.
-    Letter
+  | -- | CR 123.6d: a letter, one of these if given, as its 1-based alphabet position in ObjectChoices.number.
+    Letter (Maybe Text.Text)
   | -- | CR 607.2d: a card of the pile the Filter matches, replacing the last (ExileLink.chosen).
     ExiledCard ExiledPile.ExiledPile (Filter.Filter keyword)
   | -- | CR 201.4a: the name of a card the Filter matches, replacing the last (ObjectChoices.names).

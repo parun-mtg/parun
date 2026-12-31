@@ -17,11 +17,12 @@ import qualified Parun.Types.RollModifier as RollModifier
 -- is paid by the modifier's "you" (CR 109.5), not always the roller. `limit` is
 -- spent only when the modifier is taken.
 --
--- Unprinted: a modifier that is MANDATORY. CR 706.2a allows one and no printing
--- states one (Scryfall o:reroll, 2026-09-22). It would need a STOP first: the
--- offer is re-read against each new natural result, so the decline is what ends
--- Parun.Engine.Resolve.Arms.Damage's `rerolling`, and a mandatory modifier
--- stating neither `sides` nor `natural` would match its own output forever.
+-- Unprinted: a REROLL that is mandatory, as a shift may be (RollShift.mandatory).
+-- CR 706.2a allows one and no printing states one (Scryfall o:reroll,
+-- 2026-09-22). It would need a STOP first: the offer is re-read against each new
+-- natural result, so the decline is what ends Parun.Engine.Resolve.Arms.Damage's
+-- `rerolling`, and a mandatory one stating neither `sides` nor `natural` would
+-- match its own output forever.
 --
 -- Construct with brace syntax: transposing `sides` and `natural` would compile.
 data ModifiedRoll = MkModifiedRoll

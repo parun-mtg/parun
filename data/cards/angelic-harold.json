@@ -51,8 +51,15 @@
                   }
                 },
                 {
-                  "type": "NameWordsAtLeast",
-                  "value": 3
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measure": "NameWords",
+                    "operand": {
+                      "type": "Literal",
+                      "value": 3
+                    }
+                  }
                 }
               ]
             }

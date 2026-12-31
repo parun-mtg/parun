@@ -24,5 +24,5 @@ spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
     CommonSpec.assertCodec
       s
       RollModifier.codec
-      (RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay))
+      (RollModifier.Shift (RollShift.MkRollShift 1 RollShift.eitherWay False))
       " {\"type\":\"Shift\",\"value\":{\"amount\":1}} "
