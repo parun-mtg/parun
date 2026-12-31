@@ -2065,6 +2065,7 @@ stubView table oid =
                 Filter.storedResults = Map.empty,
                 Filter.dieResult = Nothing,
                 Filter.classLevel = Nothing,
+                Filter.markedDamage = 0,
                 Filter.unlockedHalves = Set.empty,
                 Filter.lockedHalves = Set.empty,
                 Filter.paidCosts = Map.empty,

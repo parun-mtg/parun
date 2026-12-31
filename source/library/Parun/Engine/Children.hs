@@ -506,6 +506,7 @@ import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -724,7 +725,6 @@ filterChildren children predicate = case predicate of
   Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
-  Filter.NameWordsAtLeast _ -> pure predicate
   Filter.NameContains _ -> pure predicate
   Filter.NameBeginsWithChosenLetter -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
@@ -780,6 +780,7 @@ filterChildren children predicate = case predicate of
   Filter.OfBoundPlayer name -> fmap Filter.OfBoundPlayer (slot children SlotArity.One name)
   -- ONE: HeldBy's neighbor above.
   Filter.IsPlayer (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.IsPlayer . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
+  Filter.IsPlayer (ControllerRelation.InSlot name) -> fmap (Filter.IsPlayer . ControllerRelation.InSlot) (slot children SlotArity.One name)
   Filter.IsPlayer _ -> pure predicate
   Filter.IsPlayerInRole _ -> pure predicate
   -- ONE: the controller of the one object the slot names (CR 608.2h), read
@@ -1055,7 +1056,6 @@ quantityChildren children quantity =
         Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
         Quantity.LettersOnNameStickers _ -> pure quantity
         Quantity.LettersInName _ -> pure quantity
-        Quantity.WordsInName -> pure quantity
         Quantity.NameStickers _ -> pure quantity
         Quantity.PowerOfStickers -> pure quantity
         Quantity.ToughnessOfStickers -> pure quantity
@@ -1067,6 +1067,7 @@ quantityChildren children quantity =
         Quantity.LifeTotal ref -> fmap Quantity.LifeTotal (player children ref)
         Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> fmap (\renamed -> Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal renamed start)) (player children ref)
         Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
+        Quantity.MinimumDeckSize ref -> fmap Quantity.MinimumDeckSize (player children ref)
         Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
         Quantity.IsMonarch (CrownHeld.MkCrownHeld crown ref moment) -> fmap (\renamed -> Quantity.IsMonarch (CrownHeld.MkCrownHeld crown renamed moment)) (player children ref)
         Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
@@ -1707,8 +1708,8 @@ effectChildren c effect = case effect of
           <*> pure controlWhileResolving
           <*> traverse (onSlot c) named
       )
-  Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) ->
-    fmap Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy <$> namedCopySourceChildren c names <*> pure count <*> castOfferChildren c offer <*> traverse (onPayGate c) payGate <*> pure choice)
+  Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice optionality) ->
+    fmap Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy <$> namedCopySourceChildren c names <*> pure count <*> castOfferChildren c offer <*> traverse (onPayGate c) payGate <*> pure choice <*> pure optionality)
   Effect.OfferNotedCopy offer -> fmap Effect.OfferNotedCopy (castOfferChildren c offer)
   Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast duration who spending recopy) ->
     fmap Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast <$> onDuration c duration <*> onPlayer c who <*> pure spending <*> traverse (onCondition c) recopy)
@@ -1735,7 +1736,7 @@ effectChildren c effect = case effect of
   Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled cards who followsExiler) ->
     fmap Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled <$> onObjectRef c cards <*> onPlayer c who <*> pure followsExiler)
   Effect.MakePlotted ref -> fmap Effect.MakePlotted (onObjectRef c ref)
-  Effect.PromoteToCommander ref -> fmap Effect.PromoteToCommander (onObjectRef c ref)
+  Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander objects only) -> fmap (\rewritten -> Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander rewritten only)) (onObjectRef c objects)
   Effect.MakeForetold (MakeForetold.MkMakeForetold cards reducedBy) -> fmap (\rewritten -> Effect.MakeForetold (MakeForetold.MkMakeForetold rewritten reducedBy)) (onObjectRef c cards)
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes order) ->
@@ -2286,6 +2287,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.DoubleStrike -> pure keyword_
   Keyword.Equip (Equip.MkEquip cost choices defined quality onto limit) -> fmap Keyword.Equip (Equip.MkEquip <$> keywordCost c cost <*> traverse (traverse (keywordCost c)) choices <*> pure defined <*> traverse (keywordFilter c) quality <*> pure onto <*> pure limit)
   Keyword.FirstStrike -> pure keyword_
+  Keyword.LastStrike -> pure keyword_
+  Keyword.TripleStrike -> pure keyword_
   Keyword.Flash -> pure keyword_
   Keyword.Flying -> pure keyword_
   Keyword.Haste -> pure keyword_
@@ -2780,6 +2783,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.CantSetSchemesInMotion -> pure effect
   PlayerEffect.PhasesReversed -> pure effect
   PlayerEffect.TurnEffectsDontEnd -> pure effect
+  PlayerEffect.StackReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFromBottom -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
@@ -3054,7 +3058,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
-  ChosenQuality.Letter -> pure quality
+  ChosenQuality.Letter _ -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
 
@@ -4327,6 +4331,7 @@ modificationChildren c modification = case modification of
   Modification.GainCastingPermission permission -> Modification.GainCastingPermission <$> modificationCastingPermission c permission
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
   Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
+  Modification.GainThisAbility -> pure Modification.GainThisAbility
   Modification.GainKeywordsAmong designator from among ->
     (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->

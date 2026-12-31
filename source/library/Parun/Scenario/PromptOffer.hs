@@ -127,6 +127,7 @@ import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -476,7 +477,11 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseDredge _ _ offers -> choosing namer prompt "options" Nothing [] (orNone offers)
   Prompt.ChooseEnlist _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
   Prompt.ChooseEncode _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
-  Prompt.ChooseRerolledDie _ _ source candidates -> choosing namer prompt "options" (Just source) [] (orNone candidates)
+  -- CR 608.2d: the throws further out, nearest first, which an option names one
+  -- of by its place and that of its die or coin.
+  Prompt.ChooseRerolledDie _ _ source candidates ->
+    let outer = fmap OpenThrow.showing (drop 1 (Scratch.throwing (GameState.scratch gs)))
+     in choosing namer prompt "options" (Just source) ((Monad.guard (not (Foldable.null outer)) *> [("throws", R.Array (fmap (throwShown namer) outer))]) <> departed namer gs (Foldable.concatMap (Maybe.mapMaybe (Recipient.objectOf Monad.<=< fst) . ThrownBeside.results) outer)) (orNone candidates)
   Prompt.ChooseAssistant _ _ source players -> choosing namer prompt "players" (Just source) [] (orNone players)
   Prompt.ChooseCopyTarget _ _ source candidates -> choosing namer prompt "options" (Just source) [] (fmap Just candidates <> [Nothing])
   Prompt.ChooseRevealOnEntry _ _ source cards -> choosing namer prompt "options" (Just source) [] (orNone cards)
@@ -932,16 +937,22 @@ thrownFor namer gs = foldMap (\one -> ("member", Reply.encode Reply.recipient na
 thrownWith :: Reply.Namer -> GameState.GameState -> Natural.Type.Natural -> [Maybe Recipient.Recipient] -> [(String, R.Reply)]
 thrownWith namer gs place owners =
   let throws = Foldable.toList (Scratch.thrownBeside (GameState.scratch gs))
-      named = Reply.encode Reply.recipient namer
-      members ms = [("members", R.Array (fmap (maybe R.Null named) ms))]
-      others throw =
-        let ms = fmap fst (ThrownBeside.results throw)
-         in Monad.guard (Foldable.any (Foldable.any (/= Recipient.ToPlayer (ThrownBeside.thrower throw))) ms) *> members ms
-      shown throw = fields ([("thrower", Reply.encode Reply.player namer (ThrownBeside.thrower throw)), ("results", R.Array (fmap (snd . thrown . snd) (ThrownBeside.results throw)))] <> others throw)
-   in foldMap (\one -> [("member", named one)]) (Monad.join (Maybe.listToMaybe (List.genericDrop place owners)))
-        <> (Monad.guard (Foldable.any (/= take 1 owners) (fmap List.singleton owners)) *> members owners)
-        <> (Monad.guard (not (Foldable.null throws)) *> [("beside", R.Array (fmap shown throws))])
+   in foldMap (\one -> [("member", Reply.encode Reply.recipient namer one)]) (Monad.join (Maybe.listToMaybe (List.genericDrop place owners)))
+        <> (Monad.guard (Foldable.any (/= take 1 owners) (fmap List.singleton owners)) *> membersOf namer owners)
+        <> (Monad.guard (not (Foldable.null throws)) *> [("beside", R.Array (fmap (throwShown namer) throws))])
         <> departed namer gs (Maybe.mapMaybe (>>= Recipient.objectOf) (owners <> Foldable.concatMap (fmap fst . ThrownBeside.results) throws))
+
+-- | Whom each die or coin of a throw is for, null for no one thing.
+membersOf :: Reply.Namer -> [Maybe Recipient.Recipient] -> [(String, R.Reply)]
+membersOf namer ms = [("members", R.Array (fmap (maybe R.Null (Reply.encode Reply.recipient namer)) ms))]
+
+-- | One throw's results beside its thrower, and whom each is for where any is
+-- for more than its thrower.
+throwShown :: Reply.Namer -> ThrownBeside.ThrownBeside -> R.Reply
+throwShown namer throw =
+  let ms = fmap fst (ThrownBeside.results throw)
+      others = Monad.guard (Foldable.any (Foldable.any (/= Recipient.ToPlayer (ThrownBeside.thrower throw))) ms) *> membersOf namer ms
+   in fields ([("thrower", Reply.encode Reply.player namer (ThrownBeside.thrower throw)), ("results", R.Array (fmap (snd . thrown . snd) (ThrownBeside.results throw)))] <> others)
 
 choosing :: Reply.Namer -> Prompt.Prompt r -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [r] -> R.Reply
 choosing namer prompt key source told = listing namer key source told . fmap (Reply.encode (Reply.shapeOf prompt) namer)

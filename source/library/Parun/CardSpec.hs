@@ -534,6 +534,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -1013,7 +1014,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And [])), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
-        ("promote-to-commander", Effect.PromoteToCommander (plantedRef "pc"), [plantedRef "pc"]),
+        ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
@@ -3185,7 +3186,9 @@ namedTokens =
       -- Grachtengordel's "a 3/2 Rondvaartboot Vehicle artifact token".
       CardName.MkCardName (Text.pack "Rondvaartboot"),
       -- Necropolis of Azar's "a Spawn of Azar token", of no creature type.
-      CardName.MkCardName (Text.pack "Spawn of Azar")
+      CardName.MkCardName (Text.pack "Spawn of Azar"),
+      -- Waste Land's "a Wastes token", a land.
+      CardName.MkCardName (Text.pack "Wastes")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3545,6 +3548,8 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.CumulativeUpkeep cost -> costFilters cost
   Keyword.Echo (Echo.MkEcho cost definedX) -> costFilters cost <> foldMap keywordCountFilters definedX
   Keyword.FirstStrike -> []
+  Keyword.LastStrike -> []
+  Keyword.TripleStrike -> []
   -- CR 702.8a: flash is a static ability with no payload -- it changes WHEN the
   -- card may be cast, and names nothing to filter.
   Keyword.Flash -> []
@@ -4224,6 +4229,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.LifeTotal _ -> []
   Quantity.Type.StartingLifeTotal _ -> []
   Quantity.Type.StartingDeckSize _ -> []
+  Quantity.Type.MinimumDeckSize _ -> []
   Quantity.Type.Speed _ -> []
   Quantity.Type.IsMonarch _ -> []
   Quantity.Type.Boons _ -> []
@@ -4278,7 +4284,6 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.LettersInName _ -> []
-  Quantity.Type.WordsInName -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4437,6 +4442,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbility _ -> []
   -- Minted, and swept as the Backup keyword -- see modificationCounts.
   Modification.GainAbilitiesOfSource _ -> []
+  -- The ability it names is swept where it is written.
+  Modification.GainThisAbility -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -4891,6 +4898,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
   PlayerEffect.TurnEffectsDontEnd -> []
+  PlayerEffect.StackReversed -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
   PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []
@@ -5737,7 +5745,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
-  ChosenQuality.Letter -> []
+  ChosenQuality.Letter _ -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
@@ -6162,7 +6170,7 @@ effectFilters effect = case effect of
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.PromoteToCommander ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PromoteToCommander x -> frame SourceHostFramed (objectRefFilters (PromoteToCommander.objects x))
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
@@ -8579,11 +8587,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
-  -- have" or Can't Quite Recall's "Forbidden"; Parun.Legality reads the field
-  -- and never the text.
+  -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
+  -- the Compleat); Parun.Legality reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let phrases = fmap Text.pack ["A deck can have", "Forbidden ("]
+    let phrases = fmap Text.pack ["A deck can have", "Forbidden (", "Your deck can have only"]
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
@@ -8623,17 +8631,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (investigateMisflagged (S.combinedFace blink))) "Blink's chapters I and III, one line, are accepted"
     Spec.assertBool s (investigateMisflagged (onlyChapterOne (S.combinedFace blink))) "Blink with only chapter I flagged is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any investigateMisflagged . snd) pool)) []
-  -- CR 608.2c / 701.34a: "proliferate X times" is X actions, and Infinite
-  -- Diversity's copies are cast one after another (CR 707.12a, 601.2), so such a
-  -- loop owes ForEachNumber.individually. Any other is one event, as Rottenmouth
+  -- CR 608.2c / 701.34a: "proliferate X times" is X actions, Infinite
+  -- Diversity's copies are cast one after another (CR 707.12a, 601.2), and
+  -- Contraptions are assembled one after another (Work a Double's "then repeat
+  -- this process"), so such a loop owes ForEachNumber.individually. Any other is one event, as Rottenmouth
   -- Viper's ruling of 2024-07-26 has it. Expansion Algorithm unmarked and
   -- Rottenmouth Viper marked prove the lint is not vacuous.
-  Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates or casts" $ do
+  Spec.it s "CR 608.2c a ForEachNumber is individually processed exactly where its body proliferates, casts or assembles" $ do
     algorithm <- S.printingOf s registry "Expansion Algorithm"
     viper <- S.printingOf s registry "Rottenmouth Viper"
     let inSequence effect = case effect of
           Effect.Proliferate {} -> True
           Effect.OfferCast {} -> True
+          Effect.Assemble {} -> True
           _ -> False
         loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEachNumber loop -> Just loop; _ -> Nothing)
         offends loop = ForEachNumber.individually loop /= Foldable.any (Foldable.any inSequence . effectWithNested) (ForEachNumber.body loop)

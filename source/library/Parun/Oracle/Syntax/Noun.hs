@@ -716,7 +716,7 @@ qualifiers kind number =
       -- CR 607.2d.
       alike_ = having (Set.member Scope.Parity) (Grammar.choice (fmap (\(w, m) -> Grammar.exactly (w <> " of the chosen quality") (Filter.MeasureParity m ParityOperand.ChosenParity)) [("mana value", Measure.ManaValue), ("power", Measure.Power)]))
       alike_, parity, adventurous, storied :: Grammar.Grammar Scope.Scope Conjunct
-      parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
+      parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)] <> fmap (\(w, p) -> Grammar.exactly (w <> " number of words in its name") (Filter.MeasureParity Measure.NameWords (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
       -- What is attached to it.
       worn =
         let aura = Filter.HasSubtype Subtype.Aura
@@ -756,7 +756,7 @@ qualifiers kind number =
          in Grammar.admitting (\_ _ -> number == Oracle.Filter.Plural) (Grammar.choice [Grammar.exactly " that are instant cards, sorcery cards, and/or have an Adventure" whole, Scope.rarely (Grammar.exactly " that are instant cards, are sorcery cards, and/or have an Adventure" whole)])
       -- CR 106.3.
       produced :: [Grammar.Grammar Scope.Scope Conjunct]
-      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
+      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " with mana value equal to the chosen number" (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)), Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource, Grammar.exactly " cast from a graveyard" (Filter.WasCastFrom (Just Zone.Graveyard))]
       more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, storied, chosen, unchosen number, namesake, prevalent, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Grammar.before " that " (fought number), Engaged.clause number, titled number, excepting] <> native)))
       prevalent :: Grammar.Grammar Scope.Scope Conjunct
       prevalent = Grammar.exactly " of the most prevalent creature type in your library" (Filter.Shares Trait.CreatureType (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.LibraryCards SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))

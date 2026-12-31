@@ -748,6 +748,25 @@ memberName naming view member =
 memberNotes :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 memberNotes naming view offer = foldMap (\member -> [Text.pack "For " <> memberName naming view member <> Text.pack "."]) (Protocol.field "member" offer)
 
+-- | CR 608.2d: what a Prompt.ChooseRerolledDie option throws again: a Die
+-- creature, one of the `throws` further out by its thrower and what it shows
+-- (its place too where several were thrown), or none for the one under way.
+rerolledName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
+rerolledName naming view offer option =
+  let furtherOut = do
+        numbers <- Protocol.arrayOf option >>= traverse Protocol.naturalOf
+        (index, place) <- case numbers of
+          [index, place] -> Just (index, place)
+          _ -> Nothing
+        throws <- Protocol.field "throws" offer >>= Protocol.arrayOf
+        throw <- Maybe.listToMaybe (List.genericDrop index throws)
+        seat <- Protocol.field "thrower" throw >>= textOf >>= Read.readMaybe . Text.unpack
+        results <- Protocol.field "results" throw >>= Protocol.arrayOf
+        result <- Maybe.listToMaybe (List.genericDrop place (withMembers naming view throw (fmap landedName results)))
+        let which = if Foldable.length results > 1 then Text.pack (" (" <> show (place + 1) <> " of " <> show (Foldable.length results) <> ")") else Text.empty
+        pure (Text.pack "An earlier throw by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> which <> Text.pack ", showing " <> result)
+   in if option == R.Null then Text.pack "The one just thrown" else Maybe.fromMaybe (optionName naming view option) furtherOut
+
 -- | CR 608.2f: a line for each throw made at the same time as the one a
 -- question is over, by its thrower and what it shows.
 besideNotes :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]

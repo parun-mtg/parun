@@ -110,7 +110,6 @@ codec =
       Arm.payload "WasBound" SlotName.codec Quantity.WasBound (\x -> case x of Quantity.WasBound y -> Just y; _ -> Nothing),
       Arm.payload "BoundCount" SlotName.codec Quantity.BoundCount (\x -> case x of Quantity.BoundCount y -> Just y; _ -> Nothing),
       Arm.payload "LettersOnNameStickers" Common.text Quantity.LettersOnNameStickers (\x -> case x of Quantity.LettersOnNameStickers y -> Just y; _ -> Nothing),
-      Arm.nullary "WordsInName" Quantity.WordsInName,
       Arm.optionalPayload "LettersInName" Common.text Quantity.LettersInName (\x -> case x of Quantity.LettersInName y -> Just y; _ -> Nothing),
       Arm.payload "NameStickers" NameStickerTest.codec Quantity.NameStickers (\x -> case x of Quantity.NameStickers y -> Just y; _ -> Nothing),
       Arm.nullary "PowerOfStickers" Quantity.PowerOfStickers,
@@ -137,6 +136,7 @@ codec =
       Arm.payload "LifeTotal" PlayerRef.codec Quantity.LifeTotal (\x -> case x of Quantity.LifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "StartingLifeTotal" StartingLifeTotal.codec Quantity.StartingLifeTotal (\x -> case x of Quantity.StartingLifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "StartingDeckSize" PlayerRef.codec Quantity.StartingDeckSize (\x -> case x of Quantity.StartingDeckSize y -> Just y; _ -> Nothing),
+      Arm.payload "MinimumDeckSize" PlayerRef.codec Quantity.MinimumDeckSize (\x -> case x of Quantity.MinimumDeckSize y -> Just y; _ -> Nothing),
       Arm.payload "Speed" PlayerRef.codec Quantity.Speed (\x -> case x of Quantity.Speed y -> Just y; _ -> Nothing),
       -- CR 726.1's designation, with only a PlayerRef on the wire: the answer is
       -- a 0/1 rather than a stored number, so there is nothing beside the
@@ -427,7 +427,6 @@ tagOf x = case x of
   Quantity.VotesReceived {} -> "VotesReceived"
   Quantity.LettersOnNameStickers {} -> "LettersOnNameStickers"
   Quantity.LettersInName {} -> "LettersInName"
-  Quantity.WordsInName {} -> "WordsInName"
   Quantity.NameStickers {} -> "NameStickers"
   Quantity.PowerOfStickers {} -> "PowerOfStickers"
   Quantity.ToughnessOfStickers {} -> "ToughnessOfStickers"
@@ -445,6 +444,7 @@ tagOf x = case x of
   Quantity.LifeTotal {} -> "LifeTotal"
   Quantity.StartingLifeTotal {} -> "StartingLifeTotal"
   Quantity.StartingDeckSize {} -> "StartingDeckSize"
+  Quantity.MinimumDeckSize {} -> "MinimumDeckSize"
   Quantity.Speed {} -> "Speed"
   Quantity.IsMonarch {} -> "IsMonarch"
   Quantity.Boons {} -> "Boons"

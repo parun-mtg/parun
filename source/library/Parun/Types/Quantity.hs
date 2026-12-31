@@ -96,8 +96,6 @@ data Quantity
     LettersOnNameStickers Text.Text
   | -- | CR 201.1: how many of these letters, either case, or of the source's chosen one, are in its names.
     LettersInName (Maybe Text.Text)
-  | -- | CR 201.1: how many words the object's names have together, a blank not being one (CR 123.6a).
-    WordsInName
   | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
   | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.
@@ -120,6 +118,8 @@ data Quantity
     StartingLifeTotal StartingLifeTotal.StartingLifeTotal
   | -- | CR 103.2a: how many cards that player's starting deck held, commander too (CR 903.6).
     StartingDeckSize PlayerRef.PlayerRef
+  | -- | CR 100.2: the fewest cards that player's deck could have, in the format played.
+    MinimumDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
   | -- | CR 726.1 / 727.1: 1 if that player holds, or began the turn with, the designation, else 0.
@@ -249,8 +249,9 @@ data Quantity
     -- (CR 903.3), so the count survives CR 400.7 (data/scenarios/commander's
     -- Opal Palace case).
     --
-    -- Unprinted: any window but this turn for a happening other than Mutated
-    -- and CastFromCommandZone, and any but this game for those two;
+    -- Unprinted: any window but this turn for a happening other than Attacked,
+    -- Mutated and CastFromCommandZone, any but this turn and this game for the
+    -- first, and any but this game for the other two;
     -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
     -- keeps them out of card data.
     TimesHappened TimesHappened.TimesHappened

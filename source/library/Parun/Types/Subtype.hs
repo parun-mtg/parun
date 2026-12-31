@@ -89,6 +89,7 @@ data Subtype
   | Dihada
   | Domri
   | Dovin
+  | Duck
   | Dyfed
   | Ellywick
   | Elminster
@@ -344,6 +345,7 @@ data Subtype
   | Kangaroo
   | Kavu
   | Kelpien
+  | Killbot
   | Kirin
   | Kithkin
   | Klingon
@@ -745,6 +747,7 @@ subtypeWord subtype = case subtype of
   Dihada -> Text.pack "Dihada"
   Domri -> Text.pack "Domri"
   Dovin -> Text.pack "Dovin"
+  Duck -> Text.pack "Duck"
   Dyfed -> Text.pack "Dyfed"
   Ellywick -> Text.pack "Ellywick"
   Elminster -> Text.pack "Elminster"
@@ -1116,6 +1119,7 @@ creatureTypeWord subtype = case subtype of
   Kangaroo -> Just (Text.pack "Kangaroo")
   Kavu -> Just (Text.pack "Kavu")
   Kelpien -> Just (Text.pack "Kelpien")
+  Killbot -> Just (Text.pack "Killbot")
   Kirin -> Just (Text.pack "Kirin")
   Kithkin -> Just (Text.pack "Kithkin")
   Klingon -> Just (Text.pack "Klingon")

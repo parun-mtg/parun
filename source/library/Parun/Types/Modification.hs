@@ -66,6 +66,12 @@ data Modification ability
     -- Parun.Engine.Projection (data/scenarios/keyword-trigger's CR 702.165a
     -- scenarios).
     GainAbilitiesOfSource (Set.Set Keyword.Keyword)
+  | -- | Layer 6, CR 613.1f: gains the triggered or activated ability this effect is written inside.
+    --
+    -- Expanded as the ability resolves, as GainAbilitiesOfSource is, into a
+    -- GainAbility of the whole ability, this grant included, so the gainer can
+    -- hand it on (the snarlfang-vermin scenarios).
+    GainThisAbility
   | -- | Layer 6, CR 613.1f / 702.1c: gains each designated keyword one of the named objects has.
     GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)
   | -- | Layer 6, CR 613.1f: has the activated (and maybe triggered) abilities of each card named.

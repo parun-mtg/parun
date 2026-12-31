@@ -1475,6 +1475,7 @@ departedAttackerSpec s registry =
                           { Combat.Type.attackers = Map.singleton attacker (AttackTarget.OfPlayer S.bob),
                             Combat.Type.blockers = Map.singleton attacker (Set.singleton blocker),
                             Combat.Type.struckFirst = Nothing,
+                            Combat.Type.struckRegular = False,
                             -- CR 508.1k / 509.1g: each joined combat under its own
                             -- controller, which is what a declaration would have
                             -- recorded and what CR 506.4 compares against.
@@ -1537,6 +1538,7 @@ departedDefenderSpec s registry =
                           { Combat.Type.attackers = Map.singleton attacker (AttackTarget.OfPlayer S.bob),
                             Combat.Type.blockers = Map.empty,
                             Combat.Type.struckFirst = Nothing,
+                            Combat.Type.struckRegular = False,
                             Combat.Type.attackedUnder = Map.singleton attacker S.bob,
                             Combat.Type.attackedControlledBy = Map.empty,
                             Combat.Type.attackedProtectedBy = Map.empty,

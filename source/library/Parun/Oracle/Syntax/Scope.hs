@@ -83,7 +83,11 @@ data Pile = MkPile
     taken :: Maybe SlotName.SlotName,
     -- | Whether an instruction that may not have been carried out made the pile,
     -- so that what more is said of it is said of having done so.
-    contingent :: Bool
+    contingent :: Bool,
+    -- | Whether it was exiled face down, so that what is asked of a card in it is
+    -- as it was before that
+    -- (docs/decisions/whether-a-card-exiled-face-down-still-has-its-mana-value.md).
+    veiled :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -163,6 +167,8 @@ data Chance
     Die SlotName.SlotName
   | -- | Two dice, one result chosen, and the other (CR 706.4).
     Dice SlotName.SlotName SlotName.SlotName
+  | -- | Two dice, each result on its own (CR 706.4).
+    Pair SlotName.SlotName SlotName.SlotName
   deriving (Eq, Ord, Show)
 
 -- | What was voted on last (CR 701.38b), whose votes the words after ask for.

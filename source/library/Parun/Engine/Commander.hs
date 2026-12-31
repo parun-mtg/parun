@@ -307,6 +307,10 @@ promote oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj -> Foldable.foldl' (\g (_, identity) -> designate (Object.owner obj) identity g) gs (Ante.cardsOf obj)
 
+-- | CR 903.3: this player has no commander.
+demoteAll :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+demoteAll pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.empty}) pid (GameState.players gs)}
+
 -- | CR 903.8: this player has cast no commander from the command zone.
 forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
