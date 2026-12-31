@@ -34,6 +34,10 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.StepOrdinal as StepOrdinal
@@ -48,7 +52,10 @@ type Grammar = Reference.Grammar
 durations :: [(String, Duration.Duration)]
 durations =
   let next phase = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = phase, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
+      -- CR 706.2.
+      anyOne = RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.AnyPlayer, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Stated 1, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.FinalResult}
    in [ ("until end of turn", Duration.UntilEndOfTurn),
+        ("until end of turn, or until any player rolls a 1, whichever comes first", Duration.UntilEvent (DurationEvent.DieRolled anyOne) WhileLimit.UntilEndOfTurn),
         ("until your next turn", Duration.UntilNextTurnOf Reference.you),
         ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
         ("until end of combat", Duration.UntilEndOfCombat),
@@ -68,9 +75,9 @@ whiles =
         ("for as long as you control " <> name <> " and " <> name <> " remains tapped", while [yours, Filter.IsTapped]),
         ("for as long as " <> name <> " remains on the battlefield", while []),
         -- An event, which phasing out is not (CR 702.26d).
-        ("until " <> name <> " leaves the battlefield", Duration.UntilEvent DurationEvent.SourceLeftBattlefield),
+        ("until " <> name <> " leaves the battlefield", Duration.UntilEvent DurationEvent.SourceLeftBattlefield WhileLimit.Unlimited),
         -- Said where it was exiled to pay the cost (CR 400.7j).
-        ("until " <> name <> " is cast from exile", Duration.UntilEvent (DurationEvent.BoundCardCast Target.exiledSlot))
+        ("until " <> name <> " is cast from exile", Duration.UntilEvent (DurationEvent.BoundCardCast Target.exiledSlot) WhileLimit.Unlimited)
       ]
 
 -- | A duration after what it is the duration of.

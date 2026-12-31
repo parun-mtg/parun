@@ -3,6 +3,8 @@
 module Parun.Types.TurnTally where
 
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -26,6 +28,10 @@ data TurnTally
     --
     -- docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md.
     PlanarDieRolls
+  | -- | CR 706.2: dice whose result compares thus with this number, an ignored roll being none.
+    DiceRolled Comparison.Comparison Natural.Natural
+  | -- | CR 701.52a: different Attractions visited, those since gone among them.
+    AttractionsVisited
   | -- | CR 305.2a: lands played, but not from these of the player's own zones (CR 400.3).
     LandsPlayed (Set.Set Zone.Zone)
   | -- | CR 107.14 / 122.1: counters of this kind paid or otherwise lost.

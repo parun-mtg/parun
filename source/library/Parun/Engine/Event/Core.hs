@@ -2563,14 +2563,18 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite), ProposedEvent.WouldThrow throw) -> case rewrite of
       DieRollRewrite.ExtraIgnoring which -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        let atWill = which == IgnoredRoll.One
+        let picks = case which of
+              IgnoredRoll.Lowest -> []
+              IgnoredRoll.OnePlanar -> []
+              IgnoredRoll.One -> [Throw.thrower throw]
+              IgnoredRoll.OneByController -> [Maybe.fromMaybe (Throw.thrower throw) (ReplacementCandidate.controller candidate)]
         pure
           ( Just
               ( ProposedEvent.WouldThrow
                   throw
                     { Throw.units = Throw.units throw |> 1,
-                      Throw.ignored = Throw.ignored throw + (if atWill then 0 else 1),
-                      Throw.ignoredAtWill = Throw.ignoredAtWill throw + (if atWill then 1 else 0)
+                      Throw.ignored = Throw.ignored throw + (if Foldable.null picks then 1 else 0),
+                      Throw.ignoredAtWill = Throw.ignoredAtWill throw <> picks
                     }
               )
           )
@@ -3333,7 +3337,7 @@ proposeFlips :: Settle.Settle -> PlayerId.PlayerId -> [(Maybe Recipient.Recipien
 proposeFlips settle pid calls stated = do
   proposals <- Traversable.for (zip [0 ..] calls) $ \(place, (member, called)) -> do
     gs <- State.get
-    let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = 0, Throw.instead = False}
+    let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = [], Throw.instead = False}
         kept :: Replacement.Allowances
         kept = case Settle.throwRecorded settle of
           Just _ -> Map.empty

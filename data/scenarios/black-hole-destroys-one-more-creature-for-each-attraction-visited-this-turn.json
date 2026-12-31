@@ -1,0 +1,299 @@
+{
+  "description": "CR 701.52a: Attractions visited are counted, one gone since among them",
+  "note": "The first Foam Weapons Kiosk is destroyed after its visit; Fortune Teller was not visited.",
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Clown Extruder",
+            "label": "one",
+            "lights": [
+              3,
+              6
+            ]
+          },
+          {
+            "card": "Clown Extruder",
+            "label": "two",
+            "lights": [
+              3,
+              6
+            ]
+          },
+          {
+            "card": "Fortune Teller",
+            "label": "unlit",
+            "lights": [
+              2,
+              6
+            ]
+          },
+          {
+            "card": "Swamp",
+            "label": "s0"
+          },
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          },
+          {
+            "card": "Mountain",
+            "label": "m0"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Black Hole",
+            "label": "hole"
+          },
+          {
+            "card": "Smash",
+            "label": "smash"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "a"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "c"
+          },
+          {
+            "card": "Air Elemental",
+            "label": "d"
+          }
+        ]
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 3
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "OrderTriggers": [
+          "$one",
+          "$two"
+        ]
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Cast": {
+          "object": "$smash",
+          "targets": [
+            "$one"
+          ],
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AnnounceTargets",
+            "offer": {
+              "source": "Black Hole",
+              "recipients": [
+                [
+                  "target2",
+                  [
+                    [
+                      "Creature",
+                      "$a"
+                    ],
+                    [
+                      "Creature",
+                      "$b"
+                    ],
+                    [
+                      "Creature",
+                      "$c"
+                    ],
+                    [
+                      "Creature",
+                      "$d"
+                    ],
+                    [
+                      "Creature",
+                      "Clown Robot Token"
+                    ],
+                    [
+                      "Creature",
+                      "Clown Robot Token#2"
+                    ]
+                  ]
+                ]
+              ],
+              "amounts": [
+                [
+                  "target2",
+                  2
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Cast": {
+          "object": "$hole",
+          "targetsBySlot": {
+            "target": [
+              "$a"
+            ],
+            "target2": [
+              "$b",
+              "$c"
+            ]
+          },
+          "mana": [
+            "$s0",
+            "$s1",
+            "$s2",
+            "$s3"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Battlefield",
+          "is": [
+            "$d"
+          ]
+        }
+      }
+    }
+  ],
+  "final": []
+}

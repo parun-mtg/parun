@@ -15,4 +15,6 @@ data DiceReading
     Both
   | -- | CR 706.4: how many results are of the first class, in `slot`, and the second, in `other`.
     Matching NumberClass.NumberClass (Maybe NumberClass.NumberClass)
+  | -- | CR 706.4: how many different results came up (Circuits Act).
+    Different
   deriving (Eq, Ord, Show)

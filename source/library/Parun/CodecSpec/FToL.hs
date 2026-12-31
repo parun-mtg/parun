@@ -107,6 +107,7 @@ import qualified Parun.Codec.LegalitySpec
 import qualified Parun.Codec.LegalityTableSpec
 import qualified Parun.Codec.LentKeywordSpec
 import qualified Parun.Codec.LethalDamageSpec
+import qualified Parun.Codec.LetterPlaceSpec
 import qualified Parun.Codec.LibraryDepartureSpec
 import qualified Parun.Codec.LibraryDepthSpec
 import qualified Parun.Codec.LibraryPlacementSpec
@@ -190,6 +191,7 @@ spec s = do
   Parun.Codec.ForbiddenActSpec.spec s
   Parun.Codec.ForbiddenCausingSpec.spec s
   Parun.Codec.ForbiddenPaymentSpec.spec s
+  Parun.Codec.LetterPlaceSpec.spec s
   Parun.Codec.LimitedActSpec.spec s
   Parun.Codec.GameOutcomeSpec.spec s
   Parun.Codec.GameSettingsSpec.spec s
