@@ -138,10 +138,19 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$bears"
-          ]
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$bears"
         }
       },
       "player": "alice",

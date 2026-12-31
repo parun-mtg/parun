@@ -160,7 +160,21 @@ phrase kind number =
             Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
             Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split s fs)
           }
-   in Grammar.choice [plain, union kind number, mixed kind number, foremost kind plain]
+   in Grammar.choice [plain, union kind number, mixed kind number, foremost kind plain, sized plain]
+
+-- | "1/1 creature", of both its power and its toughness (CR 208.1).
+sized :: Grammar.Grammar Scope.Scope [Conjunct] -> Grammar.Grammar Scope.Scope [Conjunct]
+sized plain =
+  let is m = Filter.Measures . Measures.MkMeasures m Comparison.Exactly . Operand.Literal
+      sides (p, t) = [is Measure.Power p, is Measure.Toughness t]
+      measuring m f = case f of
+        Filter.Measures (Measures.MkMeasures n Comparison.Exactly (Operand.Literal k)) | m == n -> Just k
+        _ -> Nothing
+      match fs = do
+        p <- Maybe.listToMaybe (Maybe.mapMaybe (measuring Measure.Power) fs)
+        t <- Maybe.listToMaybe (Maybe.mapMaybe (measuring Measure.Toughness) fs)
+        Just ((p, t), fs List.\\ sides (p, t))
+   in Grammar.partial (\(size, fs) -> Just (fs <> sides size)) match (Grammar.both (Grammar.both Grammar.digits (Grammar.before "/" (Grammar.after Grammar.digits " "))) plain)
 
 -- | "Tapped artifact, creature, and land you control", "instant and sorcery card",
 -- as only a count of each puts it.
@@ -290,6 +304,10 @@ coherent kind as ns qs =
         Filter.Not (Filter.HasAttached Filter.IsSource) -> True
         Filter.HeldByBound Holder.Controller _ -> True
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
+        Filter.PaidWithManaFromSource -> True
+        -- "A creature or planeswalker an opponent controls with a bounty counter on
+        -- it": what follows whose they are is of both.
+        Filter.HasCounters {} -> Foldable.any isHeld (takeWhile (/= f) qs)
         Filter.Or _ -> hues f || Maybe.isJust (eitherHeld f)
         -- "Artifact and creature spells of the chosen color", as above.
         _ | isChosen f -> kind /= Permanent
@@ -565,6 +583,8 @@ isQualifier f = case f of
   Filter.HasCountersOfAnyKind -> True
   Filter.HasInsetFrame _ -> True
   Filter.MeasureParity _ _ -> True
+  Filter.PaidWithManaFromSource -> True
+  Filter.Not (Filter.MeasureParity _ _) -> True
   _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
@@ -636,6 +656,8 @@ qualifiers kind number =
           Grammar.before " with lesser " lesser,
           Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Grammar.before " with an " parity,
+          Grammar.before " with " alike_,
+          Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) alike_),
           -- CR 702.33a, CR 702.37a, CR 702.29a.
           Grammar.choice (fmap (\(w, k) -> Grammar.exactly (" with a " <> w <> " ability") (Filter.HasKeywordFamily k)) [("kicker", KeywordFamily.Kicker), ("morph", KeywordFamily.Morph)]),
           Scope.rarely (Grammar.exactly (case number of Oracle.Filter.Singular -> " that has a cycling ability"; Oracle.Filter.Plural -> " that have a cycling ability") (Filter.HasKeywordFamily KeywordFamily.Cycling)),
@@ -652,7 +674,9 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      parity, adventurous :: Grammar.Grammar Scope.Scope Conjunct
+      -- CR 607.2d.
+      alike_ = having (Set.member Scope.Parity) (Grammar.choice (fmap (\(w, m) -> Grammar.exactly (w <> " of the chosen quality") (Filter.MeasureParity m ParityOperand.ChosenParity)) [("mana value", Measure.ManaValue), ("power", Measure.Power)]))
+      alike_, parity, adventurous :: Grammar.Grammar Scope.Scope Conjunct
       parity = Grammar.choice (fmap (\(w, p) -> Grammar.exactly (w <> " mana value") (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed p))) [("odd", Parity.Odd), ("even", Parity.Even)])
       -- What is attached to it.
       worn =
@@ -687,7 +711,10 @@ qualifiers kind number =
         Oracle.Filter.Singular -> [wearing, Grammar.exactly " that wasn't cast from your hand" uncast]
         Oracle.Filter.Plural -> [Grammar.exactly " that weren't cast from your hand" uncast]
       adventurous = Grammar.exactly (case number of Oracle.Filter.Singular -> " that has an Adventure"; Oracle.Filter.Plural -> " that have an Adventure") (Filter.HasInsetFrame Layout.Adventure)
-      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> [others, adventurous, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
+      -- CR 106.3.
+      produced :: [Grammar.Grammar Scope.Scope Conjunct]
+      produced = Monad.guard (kind == Spell) *> [Grammar.exactly " using mana produced by ~" Filter.PaidWithManaFromSource]
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> produced <> [others, adventurous, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number, titled number, excepting] <> native)))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
