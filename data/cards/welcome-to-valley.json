@@ -88,6 +88,10 @@
                         },
                         {
                           "type": "HasSubtype",
+                          "value": "Chicken"
+                        },
+                        {
+                          "type": "HasSubtype",
                           "value": "Coyote"
                         },
                         {
@@ -244,6 +248,10 @@
                         },
                         {
                           "type": "HasSubtype",
+                          "value": "Pony"
+                        },
+                        {
+                          "type": "HasSubtype",
                           "value": "Porcupine"
                         },
                         {
@@ -289,6 +297,10 @@
                         {
                           "type": "HasSubtype",
                           "value": "Sheep"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Shrimp"
                         },
                         {
                           "type": "HasSubtype",

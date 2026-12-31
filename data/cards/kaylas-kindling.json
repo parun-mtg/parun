@@ -163,22 +163,11 @@
                             }
                           },
                           "destination": {
-                            "type": "Hand"
+                            "type": "Exile"
                           },
                           "drafted": true,
                           "selection": "ByChoice",
                           "slot": "conjured"
-                        }
-                      },
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "conjured"
-                          },
-                          "slot": "exiled",
-                          "zone": "Exile"
                         }
                       },
                       {
@@ -189,7 +178,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "exiled"
+                            "value": "conjured"
                           },
                           "verb": "Cast"
                         }

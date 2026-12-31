@@ -386,10 +386,10 @@ passagesBy named face =
           -- "During your turn, ~ costs {3} less to cast."
           || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
           || (Text.isPrefixOf (Text.pack "if ") t && Text.isInfixOf (Text.pack ", you may cast ~ ") t)
-      -- What is done "if you do" ends with its paragraph (Witch's Mark), and the
-      -- last of several modes with its own (Blood on the Snow).
+      -- What is done "if you do" ends with its paragraph (Witch's Mark), and so does
+      -- a mode (Bind to Secrecy).
       joined ts = case ts of
-        t : rest@(_ : _) -> t <> Text.pack (if Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". if you do, ", " \8226 "] then "\n" else " ") <> joined rest
+        t : rest@(_ : _) -> t <> Text.pack (if Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". if you do, ", "\8226 "] then "\n" else " ") <> joined rest
         _ -> Text.unwords ts
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart paragraphs
@@ -671,7 +671,10 @@ describedBy heard named =
       keywords = Map.withoutKeys (Face.keywords face) (Set.fromList (exert : fmap fst awakened))
       -- Those only the grammar words: "bushido X, where X is ...".
       beyond = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList (Map.withoutKeys keywords (Map.keysSet spelled)))
-      spelled = Map.filterWithKey (\k _ -> not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k]))) keywords
+      -- A keyword the text says in a sentence about the source (Fruitcake
+      -- Elemental's "is indestructible") is worded as the grammar words it.
+      asserted k = Foldable.any (\(passage, meanings) -> take 1 meanings == [Ability.Keywords [k]] && Text.isPrefixOf (Text.pack "~ is ") passage) heard
+      spelled = Map.filterWithKey (\k _ -> not (asserted k) && (not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k])))) keywords
       -- The option alone, where nothing says "when you do" of it.
       unlinked = Monad.guard (Foldable.null linked && Map.member exert (Face.keywords face)) *> [exert]
       exerting t = do

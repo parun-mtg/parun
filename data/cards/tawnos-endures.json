@@ -25,7 +25,7 @@
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "slot": "moved",
+                      "slot": "handed",
                       "zone": "Exile"
                     }
                   },
@@ -149,7 +149,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "moved"
+                        "value": "handed"
                       }
                     }
                   }

@@ -70,7 +70,7 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "moved",
+                          "slot": "handed",
                           "zone": "Battlefield"
                         }
                       },
@@ -91,7 +91,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "moved"
+                            "value": "handed"
                           }
                         }
                       }

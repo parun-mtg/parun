@@ -306,6 +306,7 @@ commands mood =
     Conjuring.sifts,
     Conjuring.samples,
     Grammar.only Perpetual.chosen,
+    Grammar.only Perpetual.chosenSeveral,
     Grammar.only Picking.chosen,
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
@@ -499,6 +500,8 @@ sentence =
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
           Grammar.only (Sentence.contingent Time.then_ Offer.unplayed (Sentence.alone (Offer.stranded waiting))),
+          -- "If that card is still exiled", asked then.
+          Grammar.only (Sentence.contingent Time.then_ (Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after PhraseBook.conditions ", "))) (Sentence.alone waiting)),
           Grammar.only (Lending.copied (Sentence.awaiting Trigger.next_ waiting)),
           -- "It" in a sentence after is of the event, and so a part of the ability.
           Grammar.only (Reference.forgetting (Sentence.contingent Trigger.watching contingency (Grammar.choice [Sentence.alone (Sentence.enduring sentence waiting), Grammar.mentioning ". if you do, " (Sentence.two optional (Conditional.following 0 branching))])))
@@ -678,6 +681,8 @@ units place =
         (spanning 2 (Sentence.two taking following)) {branched = True},
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
+        -- "You may choose a card in your hand. If you do, ... Otherwise, ..."
+        spanning 3 (Grammar.mentioning " otherwise, " (Grammar.embed (uncurry (:)) List.uncons (Grammar.both (Grammar.admitting (const (Foldable.all Perpetual.isChoice . Clause.effects)) optional) (Sentence.two following (Conditional.refusing place (Grammar.before ". otherwise, " sentences)))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
         (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.coerced sentence modal, Prompting.connived sentence modal, Prompting.spent sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
@@ -901,8 +906,8 @@ chosen =
         ModeSelection.ChooseInstead x -> fmap ((,) (ChooseInstead.condition x)) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
         _ -> []
       items = itemised "\8226 " mode
-      -- What follows whichever was chosen (CR 608.2c), with no target of its own.
-      following = Grammar.partial (\x -> Monad.guard (Map.null (Mode.targetSlots x)) *> Just (Foldable.toList (Mode.clauses x))) (\cs -> Just Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Map.empty}) mode
+      -- What is done whichever is chosen (CR 608.2c), of no target.
+      common = Grammar.before "\n" (Grammar.partial (\x -> Monad.guard (Map.null (Mode.targetSlots x)) *> Just (Foldable.toList (Mode.clauses x))) (\cs -> Just Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Map.empty}) mode)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -915,20 +920,23 @@ chosen =
                 <> fmap (\(more, _, rest) -> (ModeMemory.NoMemory, changed more, rest)) (Grammar.parse changing s t)
             (modes, after, end) <- Grammar.parse items s rest
             selection <- foldMap pure (select (List.genericLength modes))
-            let whole = Sentence.payload selection memory modes
-            pure (whole, after, end) <> do
-              more <- Attempt.strip (Text.pack "\n") end
-              (cs, final, rest_) <- Grammar.parse following s {Scope.supply = Scope.supply after} more
-              pure (whole {Modal.shared = Seq.fromList cs}, final, rest_),
-          Grammar.render = \s m -> do
-            let modes = Foldable.toList (Modal.modes m)
+            let m = Sentence.payload selection memory modes
+                said = Text.take (Text.length rest - Text.length end) rest
+            -- A spell's paragraph after its modes is no part of the last one.
+            Monad.guard (Scope.permanent s || not (Text.isInfixOf (Text.pack "\n") said))
+            pure (m, after, end) <> do
+              Monad.guard (not (Scope.permanent s))
+              (cs, after1, end1) <- Grammar.parse common s {Scope.supply = Scope.supply after} end
+              pure (m {Modal.shared = Seq.fromList cs}, after1, end1),
+          Grammar.render = \s whole -> do
+            let modes = Foldable.toList (Modal.modes whole)
+                m = whole {Modal.shared = Seq.empty}
+                cs = Foldable.toList (Modal.shared whole)
             (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
-            Monad.guard (Foldable.length modes > 1 && m == (Sentence.payload selection memory modes) {Modal.shared = Modal.shared m})
-            (t, after) <- Grammar.render items s modes
-            if Foldable.null (Modal.shared m)
-              then pure (header <> t, after)
-              else fmap (Bifunctor.first ((header <> t <> Text.pack "\n") <>)) (Grammar.render following s (Foldable.toList (Modal.shared m)))
+            Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
+            (t, after) <- fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
+            if Foldable.null cs then [(t, after)] else fmap (Bifunctor.first (t <>)) (Grammar.render common s cs)
         }
 
 -- | "An opponent chooses one \8212", of whom "that player" is said in the modes

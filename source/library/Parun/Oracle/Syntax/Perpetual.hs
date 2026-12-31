@@ -43,12 +43,14 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
@@ -146,7 +148,17 @@ change quotation mood =
         OneOf _ -> True
         Beside one _ -> still s (These [one])
       said number = Grammar.both (Grammar.after (Grammar.admitting still (subject number)) " perpetually ") (Becoming.joined Becoming.separate (verb number))
-   in Grammar.mentioning " perpetually " . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+   in Grammar.mentioning " perpetually " . Grammar.embed make match . Grammar.admitting (const steady) $ Grammar.choice (rebased : whichever (said Oracle.Filter.Singular) : fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+
+-- | "If it's a creature card, it perpetually gets +1/+1", of a card put into a
+-- hand, where no later instruction finds it to ask about (CR 400.7j): the change
+-- is to what of it is one.
+whichever :: Grammar (Subject, [Modification]) -> Grammar (Subject, [Modification])
+whichever said =
+  Grammar.partial
+    (\(f, (who, ms)) -> case who of These [ObjectRef.InSlot slot] | Scope.isHanded slot, not (Becoming.disturbed f ms) -> Just (These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)], ms); _ -> Nothing)
+    (\(who, ms) -> case who of These [ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)] | Scope.isHanded slot -> Just (f, (These [ObjectRef.InSlot slot], ms)); _ -> Nothing)
+    (Grammar.both (Grammar.before "if it's " (Grammar.after (Cost.articled Noun.Card) ", ")) said)
 
 -- | "Target creature's base power perpetually becomes 0", "becomes equal to its
 -- toughness" (CR 613.4b).
@@ -174,6 +186,16 @@ subject number =
       copy = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "duplicate") (Scope.called s))
       -- "That Elf", of a target Elf.
       kindly = Reference.inSlot (Reference.thatCalled (\s -> foldMap (foldMap subtypes . TargetSlot.filter) (Maybe.mapMaybe (\slot -> Map.lookup slot (Scope.slots s)) (Scope.antecedent s))))
+      -- What was sacrificed, or just exiled, as the card it became (CR 400.7).
+      became =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting ["it"],
+            Grammar.parse = \s t -> Grammar.parse (itself s) s t,
+            Grammar.render = \s slot -> Grammar.render (itself s) s slot
+          }
+      itself s =
+        Reference.noting (\slot x -> x {Scope.unread = Set.delete slot (Scope.unread x), Scope.antecedent = [slot]}) . Grammar.choice . fmap (Grammar.exactly "it") $
+          (Monad.guard (Foldable.null (Scope.antecedent s)) *> filter (== Target.becameSlot) (fmap snd (Scope.worded s))) <> foldMap (\(slot, many) -> Monad.guard (not many) *> [slot]) (Scope.exiled s)
       subtypes = Foldable.concatMap (\f -> case f of Filter.HasSubtype _ -> Noun.callings f; _ -> []) . Noun.conjuncts
       beside =
         Grammar.partial
@@ -185,6 +207,7 @@ subject number =
         Oracle.Filter.Singular ->
           Grammar.choice
             [ one (Reference.inSlot (copy (Reference.pronoun "the duplicate"))),
+              one (Reference.inSlot became),
               one (Reference.subject number),
               one (Reference.inSlot (ofYours number)),
               these (Grammar.before "each " (cards number)),
@@ -217,26 +240,31 @@ mixed =
 handed :: [Zone.Zone] -> Grammar Effect -> Grammar Effect
 handed zones g =
   let moved e = case e of
-        Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m, Maybe.isNothing (MoveToZone.slot m) -> Just (slot, whither m)
+        Effect.MoveToZone m | Maybe.isNothing (MoveToZone.slot m) -> fmap (\named -> (named, whither m)) (kept (MoveToZone.ref m))
+        _ -> Nothing
+      -- A slot's object, or one picked as it is moved, which no slot holds.
+      kept ref = case ref of
+        ObjectRef.InSlot slot -> Just (Just slot)
+        ObjectRef.ChosenPermanents c | ChosenPermanents.count c == HowMany.one -> Just Nothing
         _ -> Nothing
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
       slotOf e = case e of
         -- Another exile's slot is 'Move.exiling''s.
-        Effect.MoveToZone m | whither m, ObjectRef.InSlot _ <- MoveToZone.ref m -> Monad.mfilter (\n -> not (exiles e) || Text.isPrefixOf (Text.pack "moved") (SlotName.unwrap n)) (MoveToZone.slot m)
+        Effect.MoveToZone m | whither m, Maybe.isJust (kept (MoveToZone.ref m)) -> Monad.mfilter (\n -> not (exiles e) || Foldable.elem n Scope.handedSlots) (MoveToZone.slot m)
         _ -> Nothing
       whither m = Foldable.elem (MoveToZone.zone m) zones
       exiles e = case e of
         Effect.MoveToZone m -> MoveToZone.zone m == Zone.Exile
         _ -> False
-      marked e s = maybe s (\(slot, _) -> s {Scope.moved = Set.insert slot (Scope.moved s)}) (moved e)
+      marked e s = maybe s (\(slot, _) -> s {Scope.moved = maybe id Set.insert slot (Scope.moved s)}) (moved e)
       became slot s = s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.filled = Set.insert slot (Scope.filled s)}
       -- Said of it, and not of what is conjured or named between.
       asked e rest =
         let (before, after) = Text.breakOn (Text.pack " perpetually ") rest
          in if exiles e then Text.isPrefixOf (Text.pack ". it gains \"") rest else not (Text.null after) && Foldable.any (\w -> Text.isSuffixOf (Text.pack w) before) [" it", " its base power", " that card", " they", " those cards"] && not (Foldable.any (\w -> Text.isInfixOf (Text.pack w) before) ["conjure", "choose ", "seek ", "draft "])
-      fresh s = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap (SlotName.MkSlotName . Text.pack . ("moved" <>)) ("" : fmap show [2 :: Integer .. 9])))
+      fresh s = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) Scope.handedSlots)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
@@ -330,6 +358,23 @@ chosen =
         let place = Grammar.spelled [(Text.pack " in your hand", False), (Text.pack " in your hand or graveyard", True)]
             from = Grammar.before "choose " (Grammar.both (Cost.articled Noun.Card) place)
          in Grammar.choice [from, later Oracle.Filter.Singular from]
+
+-- | "Choose up to two creature cards in your hand", likewise.
+chosenSeveral :: Grammar Effect
+chosenSeveral =
+  let slot = SlotName.MkSlotName (Text.pack "chosenCard")
+      looking (n, f) = Effect.LookAt LookAt.MkLookAt {LookAt.ref = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal n)), ChosenCardInHand.onePer = Nothing}, LookAt.slot = slot, LookAt.looker = Reference.you}
+      match e = case e of
+        Effect.LookAt l | ObjectRef.ChosenCardInHand c <- LookAt.ref l, HowMany.UpTo (Just (Quantity.Literal n)) <- ChosenCardInHand.count c -> let found = (n, ChosenCardInHand.filter c) in Monad.guard (looking found == e) *> Just found
+        _ -> Nothing
+   in Reference.noting (\e s -> Reference.bearing (foldMap (Noun.conjuncts . snd) (match e)) s {Scope.antecedent = [slot], Scope.called = [Text.pack "card"], Scope.gathered = Nothing, Scope.plural = True, Scope.loosed = Just slot, Scope.unread = Set.insert slot (Scope.unread s)}) . Grammar.embed looking match $
+        Grammar.before "choose up to " (Grammar.both (Grammar.after Number.several " ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " in your hand"))
+
+-- | Whether it is a choice of a card in hand.
+isChoice :: Effect -> Bool
+isChoice e = case e of
+  Effect.LookAt l | ObjectRef.ChosenCardInHand _ <- LookAt.ref l -> True
+  _ -> False
 
 -- | "All creature cards you own", wherever they are (CR 108.2).
 owned :: Grammar ObjectRef.ObjectRef

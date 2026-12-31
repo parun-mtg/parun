@@ -71,7 +71,7 @@ codec =
           Arm.payload "AttackedBy" SlotName.codec ObjectRef.AttackedBy (\x -> case x of ObjectRef.AttackedBy y -> Just y; _ -> Nothing),
           Arm.payload "HostOfBound" HostOfBound.codec ObjectRef.HostOfBound (\x -> case x of ObjectRef.HostOfBound y -> Just y; _ -> Nothing),
           Arm.payload "LastDamagerController" filterCodec ObjectRef.LastDamagerController (\x -> case x of ObjectRef.LastDamagerController y -> Just y; _ -> Nothing),
-          Arm.payload "DamageSourcesThisTurn" DamageSources.codec ObjectRef.DamageSourcesThisTurn (\x -> case x of ObjectRef.DamageSourcesThisTurn y -> Just y; _ -> Nothing),
+          Arm.payload "DamageSources" DamageSources.codec ObjectRef.DamageSources (\x -> case x of ObjectRef.DamageSources y -> Just y; _ -> Nothing),
           Arm.payload "FromAnywhere" FromAnywhere.codec ObjectRef.FromAnywhere (\x -> case x of ObjectRef.FromAnywhere y -> Just y; _ -> Nothing),
           Arm.payload "AtGrant" codec ObjectRef.AtGrant (\x -> case x of ObjectRef.AtGrant y -> Just y; _ -> Nothing),
           Arm.payload "Specific" (Common.set ObjectId.codec) ObjectRef.Specific (\x -> case x of ObjectRef.Specific y -> Just y; _ -> Nothing),
@@ -108,7 +108,7 @@ tagOf x = case x of
   ObjectRef.AttackedBy {} -> "AttackedBy"
   ObjectRef.HostOfBound {} -> "HostOfBound"
   ObjectRef.LastDamagerController {} -> "LastDamagerController"
-  ObjectRef.DamageSourcesThisTurn {} -> "DamageSourcesThisTurn"
+  ObjectRef.DamageSources {} -> "DamageSources"
   ObjectRef.FromAnywhere {} -> "FromAnywhere"
   ObjectRef.AtGrant {} -> "AtGrant"
   ObjectRef.Specific {} -> "Specific"
