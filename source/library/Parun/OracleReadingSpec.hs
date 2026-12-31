@@ -65,6 +65,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
@@ -194,6 +195,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
@@ -5420,6 +5422,16 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       "than that player"
       (do t <- triggered "At the beginning of each player's upkeep, any number of target players other than that player each draw cards equal to the number of Curses attached to that player."; m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)); fmap TargetSlot.filter (Map.elems (Mode.targetSlots m)))
       [Just (Filter.Not (Filter.IsBound (slot "thatPlayer")))]
+    Spec.assertEqWith
+      s
+      "for the counters on what attacks"
+      (do Ability.Static x <- heard "Each creature with one or more counters on it can't attack you or planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature."; fmap AttackCost.perAttacker (RuleAbilities.attackCosts (Static.rules x)))
+      [PerCreature.Counted (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (slot "thatAttackingCreature") Quantity.ObjectCountersOfAnyKind))]
+    Spec.assertEqWith
+      s
+      "blocking, not attacking"
+      (do t <- triggered "Whenever ~ attacks, if a creature is blocking, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); Quantity.Count n <- [Compares.measured c]; [Count.Type.filter n])
+      [Filter.And [Filter.HasCardType CardType.Creature, Filter.IsBlocking Nothing]]
     -- Each deals damage of its own toughness, to the other.
     let dealt = do
           Ability.Spell m <- Ability.parse Scope.empty (Text.pack "choose target creature you control and target creature an opponent controls. each of those creatures deals damage equal to its toughness to the other.")
