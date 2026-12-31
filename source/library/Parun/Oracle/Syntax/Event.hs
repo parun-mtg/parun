@@ -36,6 +36,7 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrewerTrigger as CrewerTrigger
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EnteredZone as EnteredZone
@@ -341,14 +342,17 @@ becoming =
           own "becomes saddled for the first time each turn" (designated Designation.Saddled Filter.IsSource),
           -- "That creature" is the one mentored.
           Befalling.about [mentored] (attached TriggerCondition.AttachedCreatureMentors " mentors a creature"),
-          own "enlists a creature" (TriggerCondition.Crews CrewRole.Enlister),
+          own "enlists a creature" (TriggerCondition.Crews (CrewRole.Enlister (Filter.And []))),
+          -- "That creature" is the one enlisted.
+          Befalling.about [Trigger.tappedPermanent] . Subject.shaped [] (TriggerCondition.Crews . CrewRole.Enlister) $
+            Grammar.before (Reference.self <> " enlists ") (Grammar.admitting (const (/= creature)) (Cost.articled Noun.Permanent)),
           eitherZone,
           solely,
           landed,
           copied,
           Befalling.befalling (Subject.nothing (Grammar.exactly "you and/or at least one permanent you control becomes the target of a spell or ability an opponent controls" (allTogether (targeted PlayerRelation.Opponent (Set.fromList [minBound .. maxBound]) (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Subject.yours)))))),
           Subject.nothing (Grammar.exactly "a player or permanent becomes the target of an ability you control" (targeted PlayerRelation.You (Set.fromList [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility]) (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching (Filter.And []))))),
-          ridden $ own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer) [KeywordFamily.Saddle, KeywordFamily.Crew])),
+          ridden $ own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer . CrewerTrigger.self) [KeywordFamily.Saddle, KeywordFamily.Crew])),
           doing "fights" PermanentAction.Fight,
           doing "mutates" PermanentAction.Mutate,
           doing "phases in" PermanentAction.PhaseIn,

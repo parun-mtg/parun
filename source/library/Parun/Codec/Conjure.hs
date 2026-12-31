@@ -6,6 +6,7 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.ConjureCards as ConjureCards
 import qualified Parun.Codec.ConjureDestination as ConjureDestination
+import qualified Parun.Codec.ConjurePart as ConjurePart
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SlotName as SlotName
@@ -27,7 +28,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- number. The selection is elided too, a card naming its card outright asking
 -- neither question, and the conjurer at CR 109.5's "you". The destination has
 -- no default: every conjuring card states it.
-codec :: (Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (Conjure.Conjure card)
+codec :: (Eq card, Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (Conjure.Conjure card)
 codec cardCodec =
   Fields.object $
     Conjure.MkConjure
@@ -38,3 +39,4 @@ codec cardCodec =
       <*> Fields.required "destination" ConjureDestination.codec Conjure.destination
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Conjure.slot
       <*> Fields.defaulted "conjurer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Conjure.conjurer
+      <*> Fields.defaulted "also" [] (Common.list (ConjurePart.codec cardCodec)) Conjure.also

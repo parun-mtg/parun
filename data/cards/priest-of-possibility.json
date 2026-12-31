@@ -1,0 +1,483 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Priest of Possibility",
+      "oracleText": "When this creature enters, look at the top seven cards of your library. If a card among them has flying, this creature perpetually gains flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance. Then shuffle.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "LookAt",
+                        "value": {
+                          "ref": {
+                            "type": "TopOfLibrary",
+                            "value": {
+                              "count": {
+                                "type": "Literal",
+                                "value": 7
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "slot": "looked"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Flying"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "FirstStrike"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "DoubleStrike"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Deathtouch"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Haste"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfFamily",
+                                "value": "Hexproof"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Indestructible"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Lifelink"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Menace"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfFamily",
+                                "value": "Protection"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Reach"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Trample"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Perpetual"
+                          },
+                          "modification": {
+                            "type": "GainKeywordsAmong",
+                            "value": {
+                              "among": {
+                                "type": "IsBound",
+                                "value": "looked"
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Library"
+                              },
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Vigilance"
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Kor",
+          "Cleric"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

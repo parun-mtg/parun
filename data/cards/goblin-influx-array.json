@@ -1,0 +1,169 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Goblin Influx Array",
+      "oracleText": "Goblin spells you cast cost {R} less to cast. (If it doesn't require {R}, it costs {1} less to cast.)\nAt the beginning of your end step, conjure a random card from Goblin Influx Array's spellbook into your hand.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Reduce",
+                "value": {
+                  "amount": [
+                    {
+                      "type": "OfType",
+                      "value": {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    }
+                  ]
+                }
+              },
+              "matching": {
+                "type": "HasSubtype",
+                "value": "Goblin"
+              },
+              "subject": {
+                "type": "Spells"
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Ending",
+                "value": "EndStep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Reference",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasName",
+                                    "value": "Battle Cry Goblin"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Beetleback Chief"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Brash Taunter"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Ember Hauler"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Fanatical Firebrand"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goblin Arsonist"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goblin Chieftain"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goblin Instigator"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goblin Trashmaster"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Goblin Warchief"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Legion Warboss"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Reckless Ringleader"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Relic Robber"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Skirk Prospector"
+                                  },
+                                  {
+                                    "type": "HasName",
+                                    "value": "Wily Goblin"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "destination": {
+                            "type": "Hand"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

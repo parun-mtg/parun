@@ -501,14 +501,16 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- Mount as they were tapped, so an ability that never
                       -- resolves still leaves the relation
                       -- (data/scenarios/crew's "a countered crew ability still
-                      -- crewed the Vehicle"). A case on the rule-702 keyword
-                      -- stamp, never on an effect.
+                      -- crewed the Vehicle"). One event each, since each
+                      -- crewed it (CR 702.122b) and may trigger an ability (CR
+                      -- 603.2c). A case on the rule-702 keyword stamp, never
+                      -- on an effect.
                       let tappers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
                       case Keyword.familyOf =<< stamp of
                         Just KeywordFamily.Crew ->
-                          State.modify' (Event.recordEvent (GameEvent.Crewed Crewing.MkCrewing {Crewing.vehicle = srcId, Crewing.crewedBy = tappers}))
+                          Foldable.traverse_ (\tapper -> State.modify' (Event.recordEvent (GameEvent.Crewed Crewing.MkCrewing {Crewing.vehicle = srcId, Crewing.crewedBy = Set.singleton tapper}))) tappers
                         Just KeywordFamily.Saddle ->
-                          State.modify' (Event.recordEvent (GameEvent.Saddled Saddling.MkSaddling {Saddling.mount = srcId, Saddling.saddledBy = tappers}))
+                          Foldable.traverse_ (\tapper -> State.modify' (Event.recordEvent (GameEvent.Saddled Saddling.MkSaddling {Saddling.mount = srcId, Saddling.saddledBy = Set.singleton tapper}))) tappers
                         _ -> pure ()
                       -- CR 602.2b / 601.2h: each permanent a tap component of
                       -- the cost tapped became tapped to pay for this source's

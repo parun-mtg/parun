@@ -4,6 +4,8 @@ module Parun.Types.PlayerDrawsNthCard where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.StepBegins as StepBegins
 
@@ -20,6 +22,8 @@ data PlayerDrawsNthCard = MkPlayerDrawsNthCard
     -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md)
     exceptFirstInDrawStep :: Bool,
     -- | CR 603.2: a state of the drawer (PlayerRef.Candidate), asked at the event, not re-checked.
-    playerWho :: Maybe Condition.Condition
+    playerWho :: Maybe Condition.Condition,
+    -- | CR 603.2: the card drawn, as it is in the hand; Nothing is any card.
+    card :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)

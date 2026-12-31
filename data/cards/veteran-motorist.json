@@ -64,7 +64,9 @@
             "type": "Crews",
             "value": {
               "type": "Crewer",
-              "value": "Crew"
+              "value": {
+                "keyword": "Crew"
+              }
             }
           },
           "modal": {

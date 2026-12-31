@@ -93,6 +93,7 @@ library
     Parun.ActivateSpec
     Parun.ActivationProhibitionSpec
     Parun.AdventureSpec
+    Parun.AdviceSpec
     Parun.AlternatingTeamsSpec
     Parun.AnteSpec
     Parun.ArchenemySpec
@@ -590,6 +591,8 @@ library
     Parun.Codec.ConjureDestination
     Parun.Codec.ConjureDestinationSpec
     Parun.Codec.ConjureEntry
+    Parun.Codec.ConjurePart
+    Parun.Codec.ConjurePartSpec
     Parun.Codec.ConjureSpec
     Parun.Codec.Connive
     Parun.Codec.ControlChanged
@@ -758,6 +761,8 @@ library
     Parun.Codec.CreatePartSpec
     Parun.Codec.CreateSpec
     Parun.Codec.Crew
+    Parun.Codec.CrewerTrigger
+    Parun.Codec.CrewerTriggerSpec
     Parun.Codec.Crewing
     Parun.Codec.CrewingSpec
     Parun.Codec.CrewRole
@@ -1404,6 +1409,7 @@ library
     Parun.Codec.MillTallySpec
     Parun.Codec.MillTrigger
     Parun.Codec.MillTriggerSpec
+    Parun.Codec.Misplay
     Parun.Codec.Modal
     Parun.Codec.ModalSpec
     Parun.Codec.Mode
@@ -2828,6 +2834,7 @@ library
     Parun.Play.Ab.Score
     Parun.Play.Ab.ScoreSpec
     Parun.Play.AbSpec
+    Parun.Play.Advice
     Parun.Play.Booster
     Parun.Play.BoosterSpec
     Parun.Play.Bot
@@ -3271,6 +3278,7 @@ library
     Parun.Types.ConjureCards
     Parun.Types.ConjureDestination
     Parun.Types.ConjureEntry
+    Parun.Types.ConjurePart
     Parun.Types.Connive
     Parun.Types.Consequence
     Parun.Types.ContinuousEffect
@@ -3371,6 +3379,7 @@ library
     Parun.Types.CreateEmblem
     Parun.Types.CreatePart
     Parun.Types.Crew
+    Parun.Types.CrewerTrigger
     Parun.Types.Crewing
     Parun.Types.CrewRole
     Parun.Types.Crown
@@ -3779,6 +3788,7 @@ library
     Parun.Types.Milled
     Parun.Types.MillTally
     Parun.Types.MillTrigger
+    Parun.Types.Misplay
     Parun.Types.Modal
     Parun.Types.Mode
     Parun.Types.ModeChoice
@@ -4478,6 +4488,7 @@ library
     Parun.Web.StopsMenu
     Parun.Web.StopsMenuSpec
     Parun.Web.StopsSpec
+    Parun.Web.Suggestion
     Parun.Web.Table
     Parun.Web.TableSpec
     Parun.Web.Tournament
