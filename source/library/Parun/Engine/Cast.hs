@@ -2223,7 +2223,8 @@ cardGatesOk (MkProposalReads here spell effects) pid oid name proposed =
 -- `castable` less its payability and fillability, which are later steps than CR
 -- 601.2a's: a card whose targets or mana cannot be found could still be BEGUN.
 --
--- FACE UP, since CR 116.2f's subject is a card in a hand.
+-- FACE UP, since CR 116.2f's subject is a card in a hand, or a commander with
+-- Suspend.fromCommandZone.
 couldBeginToCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 couldBeginToCast pid oid name gs =
   let proposed = asProposed oid name Facing.FaceUp gs
