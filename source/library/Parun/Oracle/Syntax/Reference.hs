@@ -178,7 +178,11 @@ supposing change g = Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar
 -- quotation only the words outside it are looked for, a quoted ability calling its
 -- holder otherwise.
 wanting :: Grammar a -> Grammar a
-wanting = heeding (\s -> Maybe.catMaybes [Scope.wanted s, Scope.aimed s])
+wanting = heeding sought
+
+-- | The texts whose words alone are looked for, if any are.
+sought :: Scope.Scope -> [Text.Text]
+sought s = Maybe.catMaybes [Scope.wanted s, Scope.aimed s]
 
 -- | 'wanting', of the text sought alone.
 seeking :: Grammar a -> Grammar a
@@ -186,14 +190,17 @@ seeking = heeding (Foldable.toList . Scope.aimed)
 
 -- | Words written only where each of the texts given has them.
 heeding :: (Scope.Scope -> [Text.Text]) -> Grammar a -> Grammar a
-heeding texts g =
+heeding texts g = g {Grammar.render = \s a -> filter (textHas texts s . fst) (Grammar.render g s a)}
+
+-- | Whether each of the texts given has these words.
+textHas :: (Scope.Scope -> [Text.Text]) -> Scope.Scope -> Text.Text -> Bool
+textHas texts s t =
   let outside pieces = case pieces of
         before : _ : rest -> before : outside rest
         _ -> pieces
       -- What closes a quotation may move inside it.
       loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
-      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
-   in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+   in Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") ((if Scope.quoted s then unnamed else id) (Text.toLower t))))) (texts s)
 
 -- | Text in lower case with what a quotation inside another calls its holder, "this
 -- token", as the text read has it, "~".
