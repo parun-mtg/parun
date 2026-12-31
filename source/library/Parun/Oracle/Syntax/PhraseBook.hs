@@ -85,6 +85,9 @@ import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -155,6 +158,7 @@ import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.FreeCast as FreeCast
+import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
@@ -241,6 +245,8 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -411,6 +417,22 @@ entries =
        in Instructed
             [ Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 3, PutCounters.ref = ObjectRef.InSlot exiled, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []},
               Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = unsuspended, ModifyTarget.each = Nothing}
+            ],
+    entry "from among cards put into your hand this turn" . Described . Filter.BeforeMove $
+      Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Hand, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, owned],
+    after [slot "conjured"] "perpetually double the power and toughness of ~ and that card, then shuffle them into their owner's library" $
+      let own measure held = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot held (Quantity.Measure measure))
+          doubled held = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (own Measure.Power held) (own Measure.Toughness held)), ModifyTarget.ref = ObjectRef.InSlot held, ModifyTarget.each = Nothing}
+          both = [Target.becameSlot, slot "conjured"]
+       in Instructed (fmap doubled both <> [Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Nothing, ShuffleIntoLibrary.ref = ObjectRef.AllOf (fmap ObjectRef.InSlot (Target.becameSlot :| [slot "conjured"])), ShuffleIntoLibrary.slot = Nothing}]),
+    entry "conjure a card named Plains into your hand. if an opponent has three or more poison counters, you may seek a nonland card instead" $
+      let poison = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate (Just PlayerCounterKind.Poison))
+          corrupted = least 3 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest poison})
+          sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = Filter.Not (Filter.HasCardType CardType.Land), RandomCard.count = Quantity.Literal 1}
+          plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing}
+       in Told
+            [ (clause [moving Zone.Hand sought Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just corrupted, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+              (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
             ],
     after [permanent] "that permanent's activated abilities can't be activated this turn" (Instructed [dormant]),
     after [permanent] "destroy that artifact if it's on the battlefield" $

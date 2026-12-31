@@ -87,6 +87,7 @@ import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.Behold as Behold
+import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
@@ -470,7 +471,8 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's, Effect.LoseLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
--- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
+-- Effect.ChooseQuality's choosers, an Effect.BindPlayers's players, a "may"'s
+-- deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -495,6 +497,11 @@ strayTogethers face =
               Effect.Discard (Discard.These these) <- CardSpec.surveyedAuthoredEffects face
               ObjectRef.RandomCard random <- [TheseDiscard.cards these]
               pure (count (Codec.encode PlayerRef.Codec.codec (RandomCard.player random)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.BindPlayers bound <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (BindPlayers.players bound)))
           )
         - Foldable.sum
           ( do
@@ -3299,6 +3306,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cabal Therapist", 1), -- Cabal Therapy's discard, in a reflexive ability
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
+        ("Denied!", 1), -- its clause gate, over the hand revealed
         ("Lost Legacy", 1), -- its own search
         ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
@@ -3793,6 +3801,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
+        ("Team Spirit", 1), -- its modification's object, relative to the targeted player
         ("Concussive Bolt", 1), -- its metalcraft prohibition's stored class, Mark for Death's shape
         ("Flame Wave", 1), -- its damage's object
         ("Chandra Nalaar", 1), -- its -8, Flame Wave's sentence
@@ -6348,9 +6357,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- either-or's choosers or a "may"'s deciders, asked once per seat
   -- (Resolve.Common.apnapDecidersOf). Another reader may act once per naming,
   -- as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a search's searchers, a payer, a quality's choosers, players bound for a later instruction, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a search's searchers, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a search's searchers, a payer, a quality's choosers, players bound for a later instruction, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6388,6 +6397,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     waker <- S.printingOf s registry "Eumidian Wastewaker"
     let waking = CardSpec.survey (S.combinedFace waker)
     Spec.assertEqWith s "Eumidian Wastewaker's choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") waking, strayTogethers waking) (2, 0)
+    life <- S.printingOf s registry "Get a Life"
+    let trading = CardSpec.survey (S.combinedFace life)
+    Spec.assertEqWith s "Get a Life's pairs are passed" (CardSpec.surveyedAtoms (Text.pack "Together") trading, strayTogethers trading) (1, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

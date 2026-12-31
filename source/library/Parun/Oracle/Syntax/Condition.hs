@@ -155,7 +155,7 @@ laden held kindOf =
   Grammar.embed
     (\(((comparison, k), kind), _) -> Comparing.compares (held kind) comparison k)
     (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> fmap (\kind -> (((comparison, k), kind), Target.selfSlot)) (kindOf q); _ -> Nothing)
-    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after CounterWord.quantifier " ") CounterWord.counterKind) " counters on ") (Grammar.choice [Reference.source, Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it")])))
+    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after (Grammar.choice [CounterWord.quantifier, Grammar.exactly "one or more" (Comparison.AtLeast, 1)]) " ") CounterWord.counterKind) " counters on ") (Grammar.choice [Reference.source, Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it")])))
 
 -- | "Its power is 4 or greater" as the source's own number.
 bare :: Grammar Condition.Condition
@@ -396,6 +396,7 @@ stated ofSource sourceStatus =
           holding (Count.members Zone.Hand Reference.you) (Grammar.before "you have " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your hand")),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
+          holding (Count.members Zone.Library Reference.you) (Grammar.before "there are " (Grammar.after (Grammar.admitting (const ((/= Filter.And []) . snd)) (many Noun.Card)) " in your library")),
           Syntax.Scope.rarely (holding (Count.members Zone.Hand Reference.you) (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your hand"))),
           holding (Count.members Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Grammar.before "there are " (Reference.noting (\_ s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.plural = False}) (Grammar.both (Grammar.after CounterWord.quantifier " ") (Exiled.described Oracle.Filter.Plural)))),
           holding (Count.members Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Grammar.partial (\(q, f) -> Just (q, Exiled.among f)) (\(q, f) -> fmap ((,) q) (Exiled.apart f)) (Grammar.choice [Grammar.after (one Noun.Card) (" is exiled with " <> Reference.self), Syntax.Scope.rarely (Grammar.after (one Noun.Card) " is exiled with it")])),
@@ -702,8 +703,8 @@ there = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.
 eminent :: Condition.Condition
 eminent = Condition.Any [there, Comparing.least 1 (Quantity.Count (Count.members Zone.Command Count.anyone Filter.IsSource))]
 
--- | "~ is on the battlefield or in exile", "~ is in exile with a fetch counter on
--- it", which an ability functioning there says (CR 113.6b).
+-- | "~ is on the battlefield or in exile", "~ is exiled", "~ is in exile with a fetch
+-- counter on it", which an ability functioning there says (CR 113.6b).
 astray :: Grammar Condition.Condition
 astray =
   let exiled fs = Comparing.least 1 (Quantity.Count (Count.members Zone.Exile Count.anyone (Noun.conjunction (Filter.IsSource : fs))))
@@ -711,8 +712,9 @@ astray =
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And [_, f] <- Count.Type.filter n, c == exiled [f] -> Just f
         _ -> Nothing
    in -- "It" is the source after this, a card to be put elsewhere where it is one.
-      Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
+      Reference.noting (\c s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.befallen = [], Syntax.Scope.gathered = Nothing, Syntax.Scope.plural = False, Syntax.Scope.loosed = Monad.guard (c == exiled [] || Maybe.isJust (match c)) *> Just Target.selfSlot}) . Grammar.choice $
         [ Grammar.exactly (Reference.self <> " is on the battlefield or in exile") (Condition.Any [there, exiled []]),
+          Grammar.exactly (Reference.self <> " is exiled") (exiled []),
           Grammar.embed (exiled . pure) match (Grammar.before (Reference.self <> " is in exile with ") (CounterWord.borne Oracle.Filter.Singular))
         ]
 
@@ -736,6 +738,10 @@ leading = Condition.All [yourTurn, Comparing.compares (Quantity.TurnsBegun TurnK
 -- | "~ is in your graveyard", which an ability functioning there says (CR 113.6b).
 buried :: Condition.Condition
 buried = Comparing.least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Filter.IsSource))
+
+-- | "~ is in your graveyard or on the battlefield", likewise of both.
+abroad :: Condition.Condition
+abroad = Condition.Any [there, buried]
 
 -- | CR 702.179e.
 maxSpeed :: Condition.Condition

@@ -14,6 +14,8 @@
   those rulings' word, so one conjured into exile was "put into exile" (CR
   406.2): Bell Borca notes it (CR 607.2e), Ennis, Debate Moderator and Ashiok,
   Wicked Manipulator's Nightmares count it, and Stonebinder's Familiar triggers.
+  One conjured into a hand was likewise "put into your hand" that turn, so
+  Quicksilver Servitor proliferates for it.
   It came from nowhere, so The War Doctor's "from anywhere" does not see it, nor
   one a redirect exiles as it enters (CR 614.6). A card brought in from outside
   the game (CR 400.11b) was somewhere, so both wordings see that one.
@@ -23,9 +25,9 @@
 - **Site**: `Parun.Engine.Event.Mint.mintCard`, reached from
   `Parun.Engine.Resolve.Arms.Objects`'s `Effect.Conjure` arm, proved by
   the scenario `data/scenarios/conjure/cr-603-6-a-conjure-into-a-graveyard-is-no-zone-change-so-planar-void-does-not-se.json`;
-  `Parun.Engine.Event.Record.recordExiled` and
+  `Parun.Engine.Event.Record.recordPlaced` and
   `Parun.Types.PutIntoZoneTrigger.orFromNothing`, proved by the scenarios
   `cr-607-2e-a-card-conjured-into-exile-is-noted`,
-  `cr-406-2-a-card-conjured-into-exile-was-put-into-exile-but-not-from-anywhere`
-  and `hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield`.
+  `cr-406-2-a-card-conjured-into-exile-was-put-into-exile-but-not-from-anywhere`,
+  `quicksilver-servitor-proliferates-for-a-card-conjured-into-hand` and `hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield`.
 - **Issue**: #2809, #15141, #15597.

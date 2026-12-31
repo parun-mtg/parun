@@ -1,0 +1,90 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Get a Life",
+      "oracleText": "Target player and each of that player's teammates exchange life totals.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "BindPlayers",
+                          "value": {
+                            "players": {
+                              "type": "Together",
+                              "value": [
+                                {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                },
+                                {
+                                  "type": "InSlot",
+                                  "value": "teammate"
+                                }
+                              ]
+                            },
+                            "slot": "pair"
+                          }
+                        },
+                        {
+                          "type": "ExchangeLifeTotals",
+                          "value": {
+                            "sides": {
+                              "type": "BetweenTargets",
+                              "value": "pair"
+                            }
+                          }
+                        }
+                      ],
+                      "individually": true,
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "RelativeToBound",
+                            "value": {
+                              "relation": "Teammate",
+                              "slot": "target"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "teammate"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

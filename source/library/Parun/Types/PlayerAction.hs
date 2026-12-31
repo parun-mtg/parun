@@ -76,4 +76,6 @@ data PlayerAction
     ChooseModeAtRandom
   | -- | Arena's, in no CR rule: a GameEvent.CountedAct once for the cards one instruction conjured.
     Conjure
+  | -- | Digital-only: one or more library cards sought into a hand, once per instruction.
+    Seek
   deriving (Bounded, Enum, Eq, Ord, Show)

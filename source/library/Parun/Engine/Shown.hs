@@ -29,6 +29,7 @@ shownTo printed viewer oid gs =
       reaches (row, grant) = case Shows.to grant of
         Audience.Everyone -> True
         Audience.ThatPlayer -> Foldable.any (\seat -> holder == Just seat) viewer
+        Audience.EveryoneElse -> Foldable.any (\seat -> holder /= Just seat) viewer
         Audience.Controller -> Foldable.any (\seat -> RowSource.controller row == Just seat) viewer
    in Foldable.any reaches (grantsShowing printed oid gs)
 
