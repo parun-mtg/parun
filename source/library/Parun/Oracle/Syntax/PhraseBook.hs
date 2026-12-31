@@ -97,6 +97,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
@@ -266,6 +267,7 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -580,6 +582,66 @@ entries =
             ],
     entry "from among cards put into your hand this turn" . Described . Filter.BeforeMove $
       Filter.And [Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = Set.empty, EnteredZone.to = Zone.Hand, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}, owned],
+    entry "a permanent you controlled explored this turn" (Asked (least 1 (recorded (EventShape.PermanentActed PermanentAction.Explore) [yours]))),
+    entry "exile another artifact you control or an artifact card in your graveyard" $
+      Instructed
+        [ moving
+            Zone.Exile
+            ( ObjectRef.OneAmong CardSelection.ByChoice . ObjectRef.AllOf $
+                ObjectRef.EachMatching (Filter.And [Filter.Not Filter.IsSource, Filter.HasCardType CardType.Artifact, yours])
+                  :| [ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInGraveyard.filter = Filter.HasCardType CardType.Artifact})]
+            )
+            Nothing
+            LibraryPlacement.defaultValue
+        ],
+    aiming [(slot "target", TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))] "target opponent reveals each nonland card in their hand with mana value 4 or less. choose a card revealed this way or a card in their graveyard. exile that card" $
+      let theirs = ZoneScope.InSlot (slot "target")
+          shown = EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = theirs, EachCardInHiddenZone.filter = Just (Filter.And [Filter.Not (Filter.HasCardType CardType.Land), Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 4))])}
+       in Instructed
+            [ Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHiddenZone shown) (Just (slot "revealed")) Nothing),
+              moving
+                Zone.Exile
+                ( ObjectRef.OneAmong CardSelection.ByChoice . ObjectRef.AllOf $
+                    those (slot "revealed") (Filter.And [])
+                      :| [ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = theirs, EachCardInGraveyard.filter = Filter.And []})]
+                )
+                Nothing
+                LibraryPlacement.defaultValue
+            ],
+    entry "exile from that player's library a random card with mana value equal to the damage dealt. you may cast that card this turn" $
+      let dealt = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot Target.thatMuchSlot))
+          random = RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = PlayerRef.InSlot (slot "thatPlayer"), RandomCard.filter = dealt, RandomCard.count = Quantity.Literal 1}
+       in Instructed
+            [ placing (ObjectRef.RandomCard random) Zone.Exile (Just exiled) EntryRiders.defaultValue,
+              case playing Duration.UntilEndOfTurn you (ObjectRef.InSlot exiled) ManaSpending.AsProduced of
+                Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.verb = PermissionVerb.Cast}
+                e -> e
+            ],
+    after [slot "excess"] "if excess damage was dealt this way, conjure a card with mana value equal to that excess damage from ~'s spellbook onto the battlefield. if that excess damage is 4 or greater, instead conjure a card named Admiral Beckett Brass onto the battlefield" $
+      let excess = Quantity.InSlot (slot "excess")
+          titled = Filter.HasName . CardName.MkCardName . Text.pack
+          reckoned = Condition.Compares . (\(comparison, k) -> Compares.MkCompares excess comparison (Quantity.Literal k))
+          spellbook = Filter.Or (fmap titled ["Admiral Beckett Brass", "Corsair Captain", "Spyglass Siren", "Staunch Crewmate"])
+       in Told
+            [ (clause [conjuring (Filter.And [spellbook, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)]) (Just excess) Nothing]) {Clause.condition = Just (Condition.All [reckoned (Comparison.AtLeast, 1), reckoned (Comparison.AtMost, 3)])},
+              (clause [conjuring (titled "Admiral Beckett Brass") Nothing Nothing]) {Clause.condition = Just (reckoned (Comparison.AtLeast, 4))}
+            ],
+    -- The card conjured may make the "if" so, which is asked once, first.
+    entry "conjure a card named Arguel's Blood Fast onto the battlefield and you may transform it. if you control an enchantment named Arguel's Blood Fast and a land named Temple of Aclazotz, instead create two 4/3 white and black Vampire Demon creature tokens with flying" $
+      let titled = Filter.HasName . CardName.MkCardName . Text.pack
+          controlled kind name = Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HasCardType kind, titled name, yours]) Aggregation.Members)
+          (fast, temple) = (slot "asked", slot "asked2")
+          none held = Condition.Compares (Compares.MkCompares (Quantity.InSlot held) Comparison.Exactly (Quantity.Literal 0))
+          lacking = Just (Condition.Any [none fast, none temple])
+          line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Vampire, Subtype.Demon]}
+          face = (Predefined.face CardType.Creature Subtype.Vampire [Keyword.Flying] []) {Face.name = CardName.MkCardName (Text.pack "Vampire Demon Token"), Face.typeLine = line, Face.colorIndicator = Set.fromList [Color.White, Color.Black], Face.power = Just (Power.MkPower (Quantity.Literal 4)), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 3))}
+          demon = Predefined.card Layout.Normal (face :| [])
+       in Told
+            [ clause [Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Enchantment "Arguel's Blood Fast") fast), Effect.BindAmount (BindAmount.MkBindAmount (controlled CardType.Land "Temple of Aclazotz") temple)],
+              (clause [conjuring (titled "Arguel's Blood Fast") Nothing (Just (slot "conjured"))]) {Clause.condition = lacking},
+              (clause [Effect.Transform (ObjectRef.InSlot (slot "conjured"))]) {Clause.condition = lacking, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+              (clause [Effect.Create (created demon) {Create.quantity = Quantity.Literal 2}]) {Clause.condition = Just (Condition.All [least 1 (Quantity.InSlot fast), least 1 (Quantity.InSlot temple)])}
+            ],
     after [slot "conjured"] "perpetually double the power and toughness of ~ and that card, then shuffle them into their owner's library" $
       let own measure held = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot held (Quantity.Measure measure))
           doubled held = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Perpetual, ModifyTarget.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (own Measure.Power held) (own Measure.Toughness held)), ModifyTarget.ref = ObjectRef.InSlot held, ModifyTarget.each = Nothing}
@@ -2134,6 +2196,10 @@ created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.car
 -- | One token that is a copy of that (CR 707.2), created by whom.
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+
+-- | A card of the reference conjured by you onto the battlefield, into a slot.
+conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+conjuring f amount to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Battlefield ConjureEntry.MkConjureEntry {ConjureEntry.tapped = TapState.Untapped, ConjureEntry.attacking = False, ConjureEntry.attachedTo = Nothing}, Conjure.slot = to, Conjure.conjurer = you, Conjure.also = []}
 
 -- | What is done for each opponent of whom that holds, one after another or not.
 foreach :: Bool -> Condition.Condition -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

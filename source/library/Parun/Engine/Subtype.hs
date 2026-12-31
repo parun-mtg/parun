@@ -84,8 +84,9 @@ inFamily family = case family of
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
 offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
--- | Printed on an un-card or a playtest card, in no CR 205.3 list. An object
--- printed with one keeps it, but no enumeration of a family reaches it.
+-- | Printed on an un-card, a playtest card or a digital card, in no CR 205.3
+-- list. An object printed with one keeps it, but no enumeration of a family
+-- reaches it.
 printedOnly :: Set.Set Subtype.Subtype
 printedOnly =
   Set.fromList
@@ -95,6 +96,7 @@ printedOnly =
       Subtype.Brainiac, -- Painiac
       Subtype.Cephalid, -- Khod, Etlan Shiis Envoy
       Subtype.Chicken, -- Robot Chicken
+      Subtype.Chorus, -- Ribald Shanty
       Subtype.Clamfolk, -- Clam-I-Am
       Subtype.Cloud, -- Barry's Land
       Subtype.Cow, -- Krazy Kow
@@ -447,6 +449,7 @@ correlatedCardTypes subtype
       -- CR 205.3k: instants and sorceries SHARE the spell types.
       Subtype.Adventure -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Arcane -> Set.fromList [CardType.Instant, CardType.Sorcery]
+      Subtype.Chorus -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Gunk -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Lesson -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Omen -> Set.fromList [CardType.Instant, CardType.Sorcery]
