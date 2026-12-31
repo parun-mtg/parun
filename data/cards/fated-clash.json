@@ -134,26 +134,17 @@
                         }
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "target1"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "modification": {
-                        "type": "GainKeyword",
-                        "value": {
-                          "type": "Indestructible"
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target2"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "target1"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "target2"
+                          }
+                        ]
                       }
                     }
                   }

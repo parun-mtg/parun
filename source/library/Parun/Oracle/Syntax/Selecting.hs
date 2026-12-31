@@ -148,6 +148,13 @@ picks =
       lands = fmap Filter.HasSubtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
       permanents = fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker]
       of_ fs words_ = Grammar.partial (\base -> Just (base, fs)) (\(base, gs) -> Monad.guard (gs == fs) *> Just base) (Grammar.before "a " (Grammar.after one words_))
+      -- "Up to one permanent with mana value 3 or greater from among permanents your
+      -- opponents control".
+      strewn =
+        Grammar.partial
+          (\((n, f), base) -> Monad.guard (Foldable.any Noun.isHeld (Noun.conjuncts base)) *> Just [((n, Noun.conjunction (Noun.conjuncts base <> Noun.conjuncts f)), Nothing)])
+          (\ps -> case ps of [((n, f), Nothing)] | (base@(_ : _), rest@(_ : _)) <- List.partition Noun.isHeld (Noun.conjuncts f) -> Just ((n, Noun.conjunction rest), Noun.conjunction base); _ -> Nothing)
+          (Grammar.both Picking.numbers (Grammar.before " from among " every))
       -- CR 700.8: up to one of each.
       party base = fmap (\t -> ((HowMany.UpTo (Just (Quantity.Literal 1)), Noun.conjunction (Noun.conjuncts base <> [Filter.HasSubtype t])), Nothing)) [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard] :: [Pick]
    in Grammar.choice
@@ -157,7 +164,8 @@ picks =
           among (of_ lands " of each basic land type"),
           among (of_ permanents " of each permanent type"),
           among (Grammar.partial (\base -> Just (base, lands)) (\(base, gs) -> Monad.guard (gs == lands) *> Just base) (Grammar.before "from the " (Grammar.after every " a land of each basic land type"))),
-          single
+          single,
+          Grammar.mentioning " from among permanents " strewn
         ]
 
 -- | What all of these are of.

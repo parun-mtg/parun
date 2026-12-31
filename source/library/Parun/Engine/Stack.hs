@@ -38,6 +38,7 @@ import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -93,8 +94,18 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 resolveTopWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
-resolveTopWith runSubgame = do
-  top <- State.gets (TurnRegisters.stack . GameState.turn)
+resolveTopWith runSubgame = State.gets (TurnRegisters.stack . GameState.turn) >>= resolveIfTop runSubgame . take 1
+
+-- resolveTopWith while the object it began with, if any, is still on top: one
+-- that left with its owner (CR 800.4a) as it began to resolve leaves the next
+-- object waiting (CR 117.4).
+resolveIfTop :: Game.Type.Game Result.Result -> [ObjectId.ObjectId] -> Game.Type.Game ()
+resolveIfTop runSubgame began = Restart.from $ do
+  top <- State.gets (take 1 . TurnRegisters.stack . GameState.turn)
+  Monad.when (top == began) (resolveNow runSubgame top)
+
+resolveNow :: Game.Type.Game Result.Result -> [ObjectId.ObjectId] -> Game.Type.Game ()
+resolveNow runSubgame top = do
   Foldable.for_ (take 1 top) (State.modify' . beginResolutionControl)
   -- CR 104.4b: what this resolution leads to is one link past it.
   Foldable.for_ (take 1 top) (State.modify' . Game.overBookkeeping . LoopTally.resolving)

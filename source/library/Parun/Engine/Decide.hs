@@ -5,17 +5,29 @@ module Parun.Engine.Decide where
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Status as Status
 
 -- CR 724.5. A LOOKUP with no active-player guard: CR 724.2's control is held on
 -- someone else's turn, so the row's own lifetime ends it.
+--
+-- A player who has left decides nothing: the next in turn order still in the
+-- game does (CR 800.4h), a resolving object's own controller gone among them
+-- (docs/decisions/who-chooses-for-a-resolving-objects-controller-who-has-left.md).
 deciderFor :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
-deciderFor pid gs = Decider.MkDecider (NonEmpty.last (controlChain pid gs))
+deciderFor pid gs =
+  let playing seat = fmap Player.status (Map.lookup seat (GameState.players gs)) == Just Status.Playing
+      (before, from) = break (== pid) (Turn.turnOrder gs)
+      answers = Maybe.fromMaybe pid (Foldable.find playing (pid : from <> before))
+   in Decider.MkDecider (NonEmpty.last (controlChain answers gs))
 
 -- | CR 724.5: a player, whoever controls them, whoever controls that player, and
 -- so on.
