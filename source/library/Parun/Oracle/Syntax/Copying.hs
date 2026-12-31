@@ -535,6 +535,34 @@ spell quotation who =
          in Grammar.mentioning " could target" (Grammar.before "copy " (Grammar.choice [one "spell" Reference.thatSpell, one "ability" (Reference.thatCalled (const [Text.pack "ability"])), one "ability" Reference.asWorded]))
    in Grammar.choice [Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing))), Grammar.admitting (const (const yours)) fanned]
 
+-- | "Copy target spell. If c, copy that spell twice instead. You may choose new
+-- targets for the copies" (CR 707.10c), said of every copy the clauses make.
+retargeted :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+retargeted g =
+  let turning from to = traverse (\c -> fmap (\es -> c {Clause.effects = es}) (traverse (turn from to) (Clause.effects c)))
+      turn from to e = case e of
+        Effect.CopyStackObject c -> Monad.guard (CopyStackObject.targets c == from) *> Just (Effect.CopyStackObject c {CopyStackObject.targets = to})
+        -- A copy made later is no copy yet.
+        Effect.ArmDelayedTrigger _ -> Nothing
+        _ -> Just e
+      copies cs = Foldable.any (Foldable.any isCopy . Clause.effects) (cs :: [Clause.Clause Card.Card Ability])
+      isCopy e = case e of
+        Effect.CopyStackObject _ -> True
+        _ -> False
+      closing = Grammar.choice (fmap (\w -> Grammar.word (". you may choose new targets for " <> w)) ["the copy", "the copies"])
+   in Grammar.mentioning ". you may choose new targets for the cop" $
+        Grammar.partial
+          (\(cs, ()) -> Monad.guard (copies cs) *> turning CopyTargets.Copied CopyTargets.ChosenByController cs)
+          (\cs -> Monad.guard (copies cs) *> fmap (\ds -> (ds, ())) (turning CopyTargets.ChosenByController CopyTargets.Copied cs))
+          (Grammar.both g closing)
+
+-- | A clause that copies and then does something more, so that new targets are
+-- said after both.
+unfinished :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+unfinished = Grammar.admitting . const $ \c -> case reverse (Foldable.toList (Clause.effects c)) of
+  Effect.CopyStackObject _ : _ -> False
+  _ -> True
+
 -- | "Copy that spell or ability", of whichever of the two the event was: the
 -- other is none to copy.
 whichever :: Grammar [Effect]

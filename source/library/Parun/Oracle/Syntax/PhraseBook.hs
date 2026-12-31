@@ -13,6 +13,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Predefined as Predefined
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -52,22 +53,29 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
+import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageKind as DamageKind
@@ -81,6 +89,7 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -89,6 +98,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryController as EntryController
+import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventShape as EventShape
@@ -97,6 +107,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
@@ -117,12 +128,16 @@ import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -132,10 +147,15 @@ import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairedAction as PairedAction
+import qualified Parun.Types.PayBranch as PayBranch
+import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
@@ -190,6 +210,7 @@ import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
 -- | What a phrase stands for, by the place in the grammar it is offered at.
@@ -214,6 +235,9 @@ data Meaning
   | -- | The set a card of the reference is picked from, by its code
     -- (Parun.Types.FromReference).
     FromSet Text.Text
+  | -- | What it lets you do with it from your opening hand (CR 103.6), the whole
+    -- passage but its period.
+    Opens (HandAction.HandAction Card.Card)
   deriving (Eq, Ord, Show)
 
 data Entry = MkEntry
@@ -227,8 +251,20 @@ data Entry = MkEntry
 
 entries :: [Entry]
 entries =
-  [ after [slot "permanent"] "activated abilities of that permanent can't be activated this turn" $
-      Instructed [Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot (slot "permanent")), Prohibit.what = Prohibition.Activate}],
+  [ after [permanent] "activated abilities of that permanent can't be activated this turn" (Instructed [dormant]),
+    after [exiled] "if the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. if it doesn't have suspend, it gains suspend" $
+      let unsuspended = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = exiled, EachCardFromAmong.filter = Filter.Not (Filter.HasKeywordFamily KeywordFamily.Suspend)}
+       in Instructed
+            [ Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = CounterKind.Time, PutCounters.alternatives = [], PutCounters.quantity = Quantity.Literal 3, PutCounters.ref = ObjectRef.InSlot exiled, PutCounters.totalAtMost = Nothing, PutCounters.slot = Nothing, PutCounters.putter = Nothing, PutCounters.also = []},
+              Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = unsuspended, ModifyTarget.each = Nothing}
+            ],
+    after [permanent] "that permanent's activated abilities can't be activated this turn" (Instructed [dormant]),
+    after [permanent] "destroy that artifact if it's on the battlefield" $
+      Instructed [Effect.Destroy Destroy.MkDestroy {Destroy.ref = ObjectRef.InSlot permanent, Destroy.regenerability = Regenerability.Regenerable, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}],
+    after [permanent] "if an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as ~ remains on the battlefield" $
+      let kinds = Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Creature, CardType.Planeswalker])
+          there = Condition.Compares (Compares.MkCompares (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) Filter.IsSource Aggregation.Members)) Comparison.Exactly (Quantity.Literal 1))
+       in Instructed [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.ForAsLongAs there WhileLimit.Unlimited, ModifyTarget.modification = Modification.LoseAllAbilities Nothing, ModifyTarget.ref = ObjectRef.EachMatching (Filter.And [Filter.IsBound permanent, kinds]), ModifyTarget.each = Nothing}],
     after [] "return it to the battlefield and it perpetually gets +1/+1" $
       Instructed
         [ placing (ObjectRef.InSlot Target.selfSlot) Zone.Battlefield (Just (slot "returned")) EntryRiders.defaultValue,
@@ -313,6 +349,53 @@ entries =
           left = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Filter.And [Filter.IsBound exiled, away, Filter.CanEnterBattlefield], Count.aggregation = Aggregation.Members}
           everyone = ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.AnyPlayer, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}
        in Instructed [Effect.RepeatIf RepeatIf.MkRepeatIf {RepeatIf.process = Seq.singleton (fromYou (loop everyone picker True turn)), RepeatIf.condition = least 1 left, RepeatIf.ifHolds = Seq.empty, RepeatIf.across = Set.empty}],
+    -- CR 608.2c: once that spell was countered, which an "if" before it asks.
+    entry "its controller may put a creature card from their hand onto the battlefield" $
+      Instructed
+        [ placing
+            (ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = targetsController, ChosenCardInHand.filter = Filter.HasCardType CardType.Creature, ChosenCardInHand.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInHand.onePer = Nothing})
+            Zone.Battlefield
+            Nothing
+            EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner}
+        ],
+    entry "its controller can't cast spells this turn" $
+      Instructed [Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Named targetsController, AffectPlayers.effect = PlayerEffect.CantCastSpells}],
+    entry "its mana value is X" (Asked (ofTarget (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot Target.xSlot))))),
+    entry "it has the same name as that card" (Asked (ofTarget (Filter.Shares Trait.Name (Anchor.Bound Nothing (slot "thatGraveyardedCard"))))),
+    entry "it would destroy a land you control" (Asked (ofTarget (Filter.WouldDestroy (Filter.And [Filter.HasCardType CardType.Land, yours])))),
+    entry "that spell targets a commander you control" (Asked (ofTarget (Filter.TargetsMatching (Filter.And [Filter.IsInZone Zone.Battlefield, Filter.IsCommander, yours])))),
+    entry "you control more creatures than that spell's controller" . Asked . least 1 $
+      Quantity.Count
+        Count.MkCount
+          { Count.scope = Scope.Type.OverPlayers targetsController,
+            Count.filter = Filter.Not (Filter.Controls (ControlMargin.MoreThanYou 0) (Filter.HasCardType CardType.Creature)),
+            Count.aggregation = Aggregation.Members
+          },
+    entry "one or more permanents were sacrificed to activate it" (Asked (least 1 (Quantity.WasBound (slot "thatSacrificedPermanent")))),
+    -- CR 115.7d.
+    entry "you may choose new targets for any number of other spells and/or abilities" $
+      Instructed [Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.EachOnStack (Filter.And [])) you)],
+    entry "seven minus the number of those card types" $
+      Amount (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 7) (Quantity.Arithmetic (Arithmetic.Negate (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Graveyard you)) (Filter.And []) (Aggregation.Distinct DistinctOf.CardTypes)))))))),
+    entry "when each opponent casts their first spell of the game, counter that spell unless that player pays {1}" $
+      let opponent = slot "opponent"
+          cast = TriggerCondition.SpellCast (SpellCast.matching (Filter.HeldByBound Holder.Controller opponent))
+          price = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []}
+       in Instructed
+            [ loop
+                (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.Opponent, PlayersWho.who = Nothing, PlayersWho.whose = Nothing})
+                opponent
+                False
+                [Reflexive.delay ((Onset.Immediately, Nothing), cast) Nothing (taxing (ObjectRef.InSlot Trigger.castSpell) (PlayerRef.InSlot Trigger.thatPlayer) price)]
+            ],
+    entry "If ~ is in your opening hand and you're not the starting player, you may begin the game with ~ on the battlefield with a luck counter on it. If you do, exile a card from your hand" $
+      let lucky = EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "luck")))) (Quantity.Literal 1)}
+          card = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = you, ChosenCardInHand.filter = Filter.And [], ChosenCardInHand.count = HowMany.one, ChosenCardInHand.onePer = Nothing}
+       in Opens
+            HandAction.MkHandAction
+              { HandAction.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.IsStartingPlayer you) Comparison.Exactly (Quantity.Literal 0))),
+                HandAction.effects = [placing (ObjectRef.InSlot Target.selfSlot) Zone.Battlefield Nothing lucky, placing card Zone.Exile Nothing EntryRiders.defaultValue]
+              },
     entry "a Faerie is championed with ~" . Happens . TriggerCondition.CausedBy $
       CausedBy.MkCausedBy
         { CausedBy.controller = PlayerRelation.AnyPlayer,
@@ -671,6 +754,24 @@ entries =
       TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = Comparison.Exactly, RollTrigger.result = RolledNumber.Highest, RollTrigger.roll = RollKind.AnyRoll, RollTrigger.sides = Nothing, RollTrigger.reading = RollReading.NaturalResult}
   ]
 
+-- | Of that permanent, no activated ability may be activated this turn.
+dormant :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+dormant = Effect.Prohibit Prohibit.MkProhibit {Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named (ObjectRef.InSlot permanent), Prohibit.what = Prohibition.Activate}
+
+-- | Who controls the one target, and what is so of it.
+targetsController :: PlayerRef.PlayerRef
+targetsController = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target")
+
+ofTarget :: Filter.Filter Keyword.Keyword -> Condition.Condition
+ofTarget f = least 1 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound (slot "target"), Count.filter = f, Count.aggregation = Aggregation.Members})
+
+-- | Counter that unless the player pays (CR 118.12a).
+taxing :: ObjectRef.ObjectRef -> PlayerRef.PlayerRef -> Cost.Cost Keyword.Keyword -> Reflexive.Payload
+taxing ref who price =
+  let countering = Reflexive.taking [Effect.Counter Counter.MkCounter {Counter.ref = ref, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}]
+      gated c = c {Clause.payGate = Just PayGate.MkPayGate {PayGate.payer = who, PayGate.grouping = PayerGrouping.Severally, PayGate.cost = CostChoice.MkCostChoice (price :| []), PayGate.basis = Nothing, PayGate.branch = PayBranch.IfNotPaid, PayGate.obligation = PayObligation.Optional, PayGate.perEach = Nothing, PayGate.x = Nothing, PayGate.offeredAt = Nothing, PayGate.marks = Map.empty}}
+   in countering {Modal.modes = fmap (\m -> m {Mode.clauses = fmap gated (Mode.clauses m)}) (Modal.modes countering)}
+
 -- | The slot an instruction or an event before the phrase put it in, by the name
 -- the grammar gives it.
 slot :: String -> SlotName.SlotName
@@ -769,6 +870,9 @@ conditions = offered (\m -> case m of Asked c -> Just c; _ -> Nothing)
 descriptions :: Grammar.Grammar Scope.Scope (Filter.Filter Keyword.Keyword)
 descriptions = offered (\m -> case m of Described f -> Just f; _ -> Nothing)
 
+openings :: Grammar.Grammar Scope.Scope (HandAction.HandAction Card.Card)
+openings = offered (\m -> case m of Opens h -> Just h; _ -> Nothing)
+
 events :: Grammar.Grammar Scope.Scope TriggerCondition.TriggerCondition
 events = offered (\m -> case m of Happens c -> Just c; _ -> Nothing)
 
@@ -779,8 +883,9 @@ keywords :: Grammar.Grammar Scope.Scope [(Condition.Condition, Keyword.Keyword)]
 keywords = offered (\m -> case m of Gained ks -> Just ks; _ -> Nothing)
 
 -- | The slots the instructions these entries follow fill, and one of their own.
-exiled, destroyed, discarded, chosen :: SlotName.SlotName
+exiled, permanent, destroyed, discarded, chosen :: SlotName.SlotName
 exiled = slot "exiled"
+permanent = slot "permanent"
 destroyed = slot "destroyed"
 discarded = slot "discarded"
 chosen = slot "chosen"
@@ -828,8 +933,7 @@ offered kind =
       told p s = maybe True (\slots -> Set.isSubsetOf slots (Set.union (Scope.filled s) (Set.fromList (fmap Scope.done (Scope.wrought s))))) (Map.lookup p heeded)
       heeding p s = s {Scope.unread = Set.difference (Scope.unread s) (Map.findWithDefault Set.empty p heeded)}
       meanings = Map.fromList kept
-      phrases = Map.fromList (fmap (\(p, a) -> (a, p)) kept)
-   in Grammar.partial (\p -> Map.lookup p meanings) (\a -> Map.lookup a phrases)
-        . noting heeding
-        . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s)
-        $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+      -- Two may mean the same.
+      phrases = Map.fromListWith (flip (<>)) (fmap (\(p, a) -> (a, [p])) kept)
+      spelled = noting heeding . Grammar.admitting (\s p -> Scope.forgone s /= Just p && told p s) $ Grammar.spelled (fmap (\(p, _) -> (p, p)) kept)
+   in (Grammar.partial (\p -> Map.lookup p meanings) (const Nothing) spelled) {Grammar.render = \s a -> Foldable.concatMap (Grammar.render spelled s) (Map.findWithDefault [] a phrases)}

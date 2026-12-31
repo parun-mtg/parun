@@ -22,19 +22,26 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.RecipientRef as RecipientRef
+import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
 
@@ -46,39 +53,54 @@ type Effect = Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 targetAbility :: Grammar SlotName.SlotName
 targetAbility =
   let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
-      activated = Filter.IsActivatedAbility criteria
-      loyal = Filter.IsActivatedAbility criteria {ActivationCriteria.whichLoyalty = Just LoyaltyKind.LoyaltyAbility}
+      activated = Filter.IsActivatedAbility anyActivated
+      loyal = Filter.IsActivatedAbility anyActivated {ActivationCriteria.whichLoyalty = Just LoyaltyKind.LoyaltyAbility}
       kinds, whose, sources, single :: Grammar [Noun.Conjunct]
       kinds = Grammar.choice [Grammar.exactly "activated or triggered ability" [], Grammar.exactly "triggered ability" [Filter.Not activated], Grammar.exactly "activated ability" [activated], Grammar.exactly "loyalty ability of a planeswalker" [loyal, Filter.FromSource (Filter.HasCardType CardType.Planeswalker)]]
       whose = Grammar.choice [Grammar.exactly "" [], Grammar.exactly " you control" [yours], Grammar.exactly " you don't control" [Filter.Not yours]]
-      sources = Grammar.choice [Grammar.exactly "" [], Grammar.embed (pure . Filter.FromSource) (\fs -> case fs of [Filter.FromSource f] -> Just f; _ -> Nothing) (Grammar.before " from " (Cost.articled Noun.Source))]
+      -- "From an artifact, creature, enchantment, or land", permanents (CR 109.2).
+      standing = Filter.IsInZone Zone.Battlefield
+      permanents = Grammar.partial (\f -> Just (Noun.conjunction (standing : Noun.conjuncts f))) (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem standing fs) *> Just (Noun.conjunction (List.delete standing fs))) (Cost.articled Noun.Permanent)
+      sources = Grammar.choice [Grammar.exactly "" [], Grammar.embed (pure . Filter.FromSource) (\fs -> case fs of [Filter.FromSource f] -> Just f; _ -> Nothing) (Grammar.before " from " permanents), Grammar.embed (pure . Filter.FromSource) (\fs -> case fs of [Filter.FromSource f] -> Just f; _ -> Nothing) (Grammar.before " from " (Cost.articled Noun.Source))]
       single = Grammar.choice [Grammar.exactly "" [], Grammar.exactly " with a single target" [Reference.singly]]
-      make (((k, w), f), a) = let fs = k <> w <> f <> a in TargetSlot.required Pool.Abilities (if Foldable.null fs then Nothing else Just (Noun.conjunction fs))
+      make (n, (((k, w), f), a)) = let fs = k <> w <> f <> a in (TargetSlot.required Pool.Abilities (if Foldable.null fs then Nothing else Just (Noun.conjunction fs))) {TargetSlot.count = SlotCount.Printed n}
+      counts = Grammar.choice [Grammar.exactly "target " TargetCount.one, Grammar.exactly "up to one target " (TargetCount.upTo 1)]
       match t = do
         let fs = foldMap Noun.conjuncts (TargetSlot.filter t)
             own f = Foldable.elem f [activated, Filter.Not activated, loyal]
             (ks, others) = if Foldable.elem loyal fs then ([loyal, Filter.FromSource (Filter.HasCardType CardType.Planeswalker)], fs List.\\ [loyal, Filter.FromSource (Filter.HasCardType CardType.Planeswalker)]) else List.partition own fs
             (ws, rest) = List.partition (\f -> f == yours || f == Filter.Not yours) others
             (as, froms) = List.partition (== Reference.singly) rest
+        SlotCount.Printed n <- Just (TargetSlot.count t)
         Monad.guard (TargetSlot.pool t == Pool.Abilities)
-        Just (((ks, ws), froms), as)
+        Just (n, (((ks, ws), froms), as))
       after_ = Reference.noting (\_ s -> s {Scope.called = [Text.pack "ability"]})
    in after_ . Reference.naming Parun.Oracle.Filter.Singular . Reference.announced $
-        Grammar.embed make match (Grammar.before "target " (Grammar.both (Grammar.both (Grammar.both kinds whose) sources) single))
+        Grammar.embed make match (Grammar.both counts (Grammar.both (Grammar.both (Grammar.both kinds whose) sources) single))
 
--- | "Target spell or ability", said to target such things, or "target activated
--- ability, triggered ability, or legendary spell".
+-- | Every activated ability.
+anyActivated :: ActivationCriteria.ActivationCriteria Keyword.Keyword
+anyActivated = ActivationCriteria.MkActivationCriteria {ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+
+-- | "Target spell or ability", said to target such things, or some kinds of
+-- either: "target activated ability, triggered ability, or legendary spell".
 targetEither :: Grammar Noun.Conjunct -> Grammar SlotName.SlotName
 targetEither what =
   let slot = TargetSlot.required Pool.SpellsAndAbilities
       either_ = Grammar.partial (Just . slot) (\t -> Monad.guard (t == slot (TargetSlot.filter t)) *> Just (TargetSlot.filter t))
+      -- CR 109.4.
+      opposing = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      theirs = Grammar.partial (\f -> Just (Filter.And [opposing, f])) (\f -> case f of Filter.And [g, h] | g == opposing -> Just h; _ -> Nothing) (Grammar.before " an opponent controls" what)
+      triggered = Filter.And [Filter.IsAbility, Filter.Not (Filter.IsActivatedAbility anyActivated)]
+      colorless = Filter.And [Filter.Not Filter.IsAbility, Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))]
       mixed = Grammar.partial (\f -> Monad.guard (f /= Filter.And []) *> Just (slot (Just (Filter.Or [Filter.IsAbility, f])))) (\t -> case TargetSlot.filter t of Just (Filter.Or [Filter.IsAbility, f]) | t == slot (TargetSlot.filter t) -> Just f; _ -> Nothing)
    in Reference.noting (\_ s -> s {Scope.called = [Text.pack "spell or ability"]}) . Reference.naming Parun.Oracle.Filter.Singular . Reference.announced . Grammar.before "target " $
         Grammar.choice
-          [ either_ (Grammar.before "spell or ability" (Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id what])),
+          [ either_ (Grammar.before "spell or ability" (Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id what, Grammar.embed Just id theirs])),
             mixed (Grammar.before "activated ability, triggered ability, or " (Noun.filtered (Noun.phrase Noun.Spell Parun.Oracle.Filter.Singular))),
             Grammar.exactly "instant spell, sorcery spell, activated ability, or triggered ability" (slot (Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery, Filter.IsAbility]))),
+            Grammar.exactly "instant spell, sorcery spell, or triggered ability" (slot (Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery, triggered]))),
+            Grammar.exactly "triggered ability or colorless spell" (slot (Just (Filter.Or [triggered, colorless]))),
             Scope.rarely (either_ (Grammar.exactly "spell, activated ability, or triggered ability" Nothing))
           ]
 
@@ -160,5 +182,7 @@ changing =
    in Grammar.choice
         [ saying ChangeCount.Every "change the target of " (targeted atOne),
           saying ChangeCount.EveryAlike "change the target of " (Grammar.choice [Reference.targetSpellThat alone, targetEither alone]),
+          -- CR 115.7a.
+          saying ChangeCount.One "change a target of " (targeted (Grammar.choice [])),
           Scope.rarely (saying ChangeCount.Every "change the targets of " (targeted (Grammar.choice [])))
         ]
