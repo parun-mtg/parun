@@ -91,6 +91,8 @@ data PlayerEffect
     ReduceMaximumHandSize Natural.Natural
   | -- | CR 700.5a: this player's devotion to each colour and combination of colours is INCREASED.
     IncreaseDevotion Natural.Natural
+  | -- | CR 119.3: this player's life total can't go above this number by a gain (You Compleat Me).
+    MaximumLifeTotal Natural.Natural
   | -- | CR 500.5 / 703.4q: this player keeps matching unspent mana as a step or phase ends.
     --
     -- With a type, mana they would lose becomes it instead (CR 614.1a).

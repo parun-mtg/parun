@@ -858,6 +858,7 @@ counterKindNames _asking onKeyword x = case x of
   CounterKind.Stun -> mempty
   CounterKind.Level -> mempty
   CounterKind.Hone -> mempty
+  CounterKind.BasePowerToughness _ _ -> mempty
   CounterKind.UnsafePowerToughness _ _ -> mempty
   CounterKind.Named _counterName -> mempty
 

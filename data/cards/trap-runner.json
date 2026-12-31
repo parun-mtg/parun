@@ -19,7 +19,12 @@
                     "effects": [
                       {
                         "type": "BecomesBlocked",
-                        "value": "target"
+                        "value": {
+                          "attackers": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
                       }
                     ]
                   }

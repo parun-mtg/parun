@@ -74,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
       s
       ( Foldable.all
           ( \family ->
-              if family == CounterKindFamily.Named || family == CounterKindFamily.PowerToughness
+              if Foldable.elem family [CounterKindFamily.Named, CounterKindFamily.PowerToughness, CounterKindFamily.BasePowerToughness]
                 then Set.null (CounterName.spellings family)
                 else
                   -- The subset conjunct is tautological given CounterName.reserved's
@@ -129,5 +129,6 @@ representative family = case family of
   CounterKindFamily.Stun -> CounterKind.Stun
   CounterKindFamily.Level -> CounterKind.Level
   CounterKindFamily.Hone -> CounterKind.Hone
+  CounterKindFamily.BasePowerToughness -> CounterKind.BasePowerToughness (Just 4) Nothing
   CounterKindFamily.PowerToughness -> CounterKind.powerToughness 2 0
   CounterKindFamily.Named -> CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "conqueror"))

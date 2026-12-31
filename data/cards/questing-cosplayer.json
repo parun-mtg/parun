@@ -1,0 +1,288 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Questing Cosplayer",
+      "oracleText": "When Questing Cosplayer enters the battlefield, create a Questing Role token and attach it to target creature. (If you control another Role on it, put that one into the graveyard. Enchanted creature has all the abilities of Questing Beast.)",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "enchant": [
+                                  {
+                                    "pool": {
+                                      "type": "Creatures"
+                                    }
+                                  }
+                                ],
+                                "name": "Questing",
+                                "staticAbilities": [
+                                  {
+                                    "affected": {
+                                      "type": "Matching",
+                                      "value": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasAttached",
+                                            "value": {
+                                              "type": "IsSource"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "modifications": [
+                                      {
+                                        "type": "GainKeyword",
+                                        "value": {
+                                          "type": "Deathtouch"
+                                        }
+                                      },
+                                      {
+                                        "type": "GainKeyword",
+                                        "value": {
+                                          "type": "Haste"
+                                        }
+                                      },
+                                      {
+                                        "type": "GainKeyword",
+                                        "value": {
+                                          "type": "Vigilance"
+                                        }
+                                      },
+                                      {
+                                        "type": "GainAbility",
+                                        "value": {
+                                          "type": "Rules",
+                                          "value": {
+                                            "combatRestrictions": [
+                                              {
+                                                "type": "CantBeBlockedBy",
+                                                "value": {
+                                                  "affected": {
+                                                    "type": "Matching",
+                                                    "value": {
+                                                      "type": "IsSource"
+                                                    }
+                                                  },
+                                                  "blockers": {
+                                                    "type": "Measures",
+                                                    "value": {
+                                                      "comparison": "AtMost",
+                                                      "measure": "Power",
+                                                      "operand": {
+                                                        "type": "Literal",
+                                                        "value": 2
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "GainAbility",
+                                        "value": {
+                                          "type": "Player",
+                                          "value": {
+                                            "effect": {
+                                              "type": "DamageCantBePrevented",
+                                              "value": {
+                                                "whatSource": {
+                                                  "type": "And",
+                                                  "value": [
+                                                    {
+                                                      "type": "HasCardType",
+                                                      "value": "Creature"
+                                                    },
+                                                    {
+                                                      "type": "HeldBy",
+                                                      "value": {
+                                                        "holder": "Controller",
+                                                        "relation": "You"
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "whichKind": "Combat"
+                                              }
+                                            },
+                                            "scope": {
+                                              "type": "AnyPlayer"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "GainAbility",
+                                        "value": {
+                                          "type": "Triggered",
+                                          "value": {
+                                            "condition": {
+                                              "type": "DealsDamage",
+                                              "value": {
+                                                "actor": {
+                                                  "type": "Self"
+                                                },
+                                                "kind": "Combat",
+                                                "recipients": [
+                                                  {
+                                                    "type": "Player",
+                                                    "value": {
+                                                      "type": "Relative",
+                                                      "value": "Opponent"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "modal": {
+                                              "modes": [
+                                                {
+                                                  "clauses": [
+                                                    {
+                                                      "effects": [
+                                                        {
+                                                          "type": "DealDamage",
+                                                          "value": {
+                                                            "parts": [
+                                                              {
+                                                                "quantity": {
+                                                                  "type": "InSlot",
+                                                                  "value": "thatMuch"
+                                                                },
+                                                                "ref": {
+                                                                  "type": "InSlot",
+                                                                  "value": "target"
+                                                                }
+                                                              }
+                                                            ]
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  ],
+                                                  "targetSlots": {
+                                                    "target": {
+                                                      "filter": {
+                                                        "type": "And",
+                                                        "value": [
+                                                          {
+                                                            "type": "HasCardType",
+                                                            "value": "Planeswalker"
+                                                          },
+                                                          {
+                                                            "type": "HeldByBound",
+                                                            "value": {
+                                                              "holder": "Controller",
+                                                              "slot": "thatPlayer"
+                                                            }
+                                                          }
+                                                        ]
+                                                      },
+                                                      "pool": {
+                                                        "type": "Permanents"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Aura",
+                                    "Role"
+                                  ],
+                                  "types": [
+                                    "Enchantment"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "riders": {
+                            "attachedTo": {
+                              "type": "Specified",
+                              "value": "target"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Bard"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

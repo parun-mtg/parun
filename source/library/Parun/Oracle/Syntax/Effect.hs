@@ -510,7 +510,7 @@ sentence =
   let waiting = Grammar.choice [told, optional, Conditional.trailing told]
       -- What is known as the ability is created 'Conditional.foregone' asks then.
       contingency = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before "if " (Grammar.after (Grammar.admitting (const (not . Condition.declared)) Condition.resolving) ", "))]
-   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.begetting . Sentence.commanded . Choosing.demanded . Grammar.choice $
+   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Counters.lacing . Counters.fitting . Counters.settling . Counters.begetting . Sentence.commanded . Choosing.demanded . Grammar.choice $
         [ Sentence.postponing . Grammar.choice $
             [ Dealing.redirecting (Sentence.defining together),
               recounted,
@@ -659,12 +659,14 @@ units place =
         spanning 2 . settled . Grammar.choice $
           [ Copying.retargeted (Conditional.instead False sentence),
             Conditional.instead False sentence,
+            Conditional.insteadLaden False sentence,
             Conditional.insteadPriced False unless sentence,
             Conditional.otherwise_ False place sentence
           ],
         spanning 3 . settled . Grammar.choice $
           [ Copying.retargeted (Conditional.instead True sentence),
             Conditional.instead True sentence,
+            Conditional.insteadLaden True sentence,
             Conditional.insteadPriced True unless sentence,
             Conditional.otherwise_ True place sentence
           ],

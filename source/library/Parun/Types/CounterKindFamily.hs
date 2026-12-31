@@ -37,10 +37,12 @@ data CounterKindFamily
     Level
   | -- | CR 122.1j: Parun.Types.CounterKind.Hone.
     Hone
+  | -- | CR 613.4b: Parun.Types.CounterKind.BasePowerToughness, whatever its numbers.
+    BasePowerToughness
   | -- | CR 122.1a: Parun.Types.CounterKind.UnsafePowerToughness, whatever its numbers.
     PowerToughness
   | -- | CR 122.1: Parun.Types.CounterKind.Named, whichever name it carries.
     --
-    -- With PowerToughness, one of the two that reserve no spelling.
+    -- With PowerToughness and BasePowerToughness, one of the three that reserve no spelling.
     Named
   deriving (Bounded, Enum, Eq, Ord, Show)
